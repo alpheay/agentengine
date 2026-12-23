@@ -1,0 +1,21 @@
+//! Local control socket of a running game: one JSON object per line on 127.0.0.1.
+//!
+//! The client needs only `serde_json`, because command line tools contain it and must build
+//! quickly. The side of the game is behind the feature `server`.
+mod client;
+mod entry;
+mod lines;
+#[cfg(feature = "server")]
+mod server;
+
+pub use client::{Answer, Client, Failure};
+pub use entry::{Entry, entries};
+#[cfg(feature = "server")]
+pub use server::{Flow, Input, Options, RenderPort, RenderSide, Server, SimPort, SimSide};
+
+/// Raised with every change that an older client or game would misunderstand.
+pub const PROTOCOL: u64 = 1;
+/// The longest line that a game reads, in bytes.
+pub const REQUEST_LIMIT: usize = 1 << 20;
+/// The longest line that a client reads. A larger answer becomes an error.
+pub const ANSWER_LIMIT: usize = 1 << 28;

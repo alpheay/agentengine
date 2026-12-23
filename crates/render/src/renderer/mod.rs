@@ -1,0 +1,1224 @@
+//! One frame: shadows, the sky's reflection, the solid scene, the transparent
+//! scene, then the lens.
+mod batch;
+mod device;
+pub use device::{Preload, Renderer};
+pub use world::Warmup;
+mod materials;
+mod packing;
+#[doc(hidden)]
+pub mod reference {
+    pub use super::packing::{color, half, normal, tangent};
+}
+mod weld;
+mod world;
+use self::{
+    batch::Batch,
+    materials::{DEPTH, HALF, Layouts, Materials, OUTPUT, SHADOW},
+    world::{Call, Frame, Plan, View, World, linear, triangles},
+};
+use crate::{Directional, Shadows, pose::*};
+use agentengine_core::Result;
+use agentengine_gpu::{Frame as Submitted, Gpu, Graph, wgpu::*};
+use bytemuck::{Pod, Zeroable};
+
+use std::ops::Range;
+
+/// Edge of the cube of sky that polished metal reflects, and its levels.
+const SPOT_SIZE: u32 = 1024;
+const REFLECTION: u32 = 32;
+const REFLECTION_LEVELS: u32 = 4;
+/// Main camera, two sun cascades, spotlight and half-size camera.
+const CAMERAS: usize = 5;
+/// Levels of the blurred picture behind the glow of the lens.
+const BLUR_LEVELS: u32 = 6;
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct Rays {
+    count: u32,
+    weight: f32,
+    pad: [f32; 2],
+    items: [[f32; 4]; 128],
+}
+/// Directions a surface of this roughness gathers light from.
+fn rays(level: u32) -> Rays {
+    let roughness = (level as f32 / (REFLECTION_LEVELS - 1) as f32).powi(2);
+    let r4 = roughness.powi(4);
+    let count: u32 = [1, 8, 16, 32, 128][level.min(4) as usize];
+    let mut out = Rays { count: 0, weight: 0.0, pad: [0.0; 2], items: [[0.0; 4]; 128] };
+    let size = REFLECTION >> level;
+    let texel = 4.0 * std::f32::consts::PI / (6 * size * size) as f32;
+    for i in 0..count {
+        let xi = [i as f32 / count as f32, i.reverse_bits() as f32 * 2.328_306_4e-10];
+        let phi = std::f32::consts::TAU * xi[0];
+        let z = ((1.0 - xi[1]) / (1.0 + (r4 - 1.0) * xi[1])).sqrt();
+        let side = (1.0 - z * z).max(0.0).sqrt();
+        let light = [2.0 * z * side * phi.cos(), 2.0 * z * side * phi.sin(), 2.0 * z * z - 1.0];
+        if light[2] <= 0.0 {
+            continue;
+        }
+        let spread = z * z * (r4 - 1.0) + 1.0;
+        let chance = r4 / (std::f32::consts::PI * spread * spread) / 4.0 + 0.0001;
+        let covered = 1.0 / (count as f32 * chance + 0.0001);
+        let mip = (0.5 * (covered / texel).log2() + 1f32.max(level as f32 - 3.0)).max(1.0);
+        out.items[out.count as usize] = [light[0], light[1], light[2], mip];
+        out.weight += light[2];
+        out.count += 1;
+    }
+    out
+}
+
+fn at(binding: u32, view: &TextureView) -> BindGroupEntry<'_> {
+    BindGroupEntry { binding, resource: BindingResource::TextureView(view) }
+}
+
+struct Reflection {
+    strip: TextureView,
+    passes: Vec<(ComputePipeline, BindGroup, u32)>,
+}
+
+/// Counts of one frame, as the graphics card has to draw them.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Stats {
+    pub draws: usize,
+    pub visible: u64,
+    pub shadow: u64,
+    /// What Godot counts as shadow but does not draw, see `Plan::clear`.
+    pub clear: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Quality {
+    pub size: [u32; 2],
+    pub samples: u32,
+    pub shadow_size: u32,
+    pub variants: bool,
+    pub exact: bool,
+}
+impl Default for Quality {
+    fn default() -> Self {
+        Self { size: [1920, 1080], samples: 4, shadow_size: 4096, variants: true, exact: false }
+    }
+}
+impl Quality {
+    /// Counts usable by both the opaque world and transparent views in a gate.
+    /// Only the color targets resolve. Depth is sampled directly by copy_depth.
+    pub fn sample_counts(gpu: &Gpu) -> [u32; 4] {
+        if !gpu.features.contains(Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES) {
+            return [1, 1, 4, 4];
+        }
+        let flags = [materials::SCREEN, OUTPUT, DEPTH].map(|f| gpu.adapter.get_texture_format_features(f).flags);
+        Self::supported(flags)
+    }
+    fn supported([screen, clear, depth]: [TextureFormatFeatureFlags; 3]) -> [u32; 4] {
+        let resolve = TextureFormatFeatureFlags::MULTISAMPLE_RESOLVE;
+        let supports = |n| {
+            screen.contains(resolve)
+                && clear.contains(resolve)
+                && [screen, clear, depth].iter().all(|flags| flags.sample_count_supported(n))
+        };
+        let mut last = 1;
+        [1, 2, 4, 8].map(|n| {
+            if supports(n) {
+                last = n;
+            }
+            last
+        })
+    }
+}
+
+#[test]
+fn samples_require_both_color_resolves_and_depth() {
+    use TextureFormatFeatureFlags as Flags;
+    let all = Flags::MULTISAMPLE_X2 | Flags::MULTISAMPLE_X4 | Flags::MULTISAMPLE_X8 | Flags::MULTISAMPLE_RESOLVE;
+    assert_eq!(Quality::supported([all; 3]), [1, 2, 4, 8]);
+    for i in 0..3 {
+        let mut flags = [all; 3];
+        flags[i].remove(Flags::MULTISAMPLE_X2 | Flags::MULTISAMPLE_X8);
+        assert_eq!(Quality::supported(flags), [1, 1, 4, 4]);
+        flags[i].remove(Flags::MULTISAMPLE_RESOLVE);
+        assert_eq!(Quality::supported(flags)[2], if i == 2 { 4 } else { 1 });
+    }
+}
+
+struct ScenePass {
+    materials: Materials,
+    world: World,
+    pub width: u32,
+    pub height: u32,
+    /// A pass or shader to leave out, to find out what it costs.
+    pub skip: Option<String>,
+    /// Compare one shader against its general pipeline without changing
+    /// optimisations in the rest of the scene.
+    pub general: Option<String>,
+    /// Draw soft materials at full size too, exactly as Godot does.
+    pub exact: bool,
+    batch: Batch,
+    quality: Quality,
+    copy: std::sync::Arc<util::TextureBlitter>,
+    device: Device,
+    samplers: [Sampler; 10],
+    /// For the camera, the shadow maps and the camera at half size.
+    frames: Buffer,
+    lights: Buffer,
+    frame_groups: [BindGroup; CAMERAS],
+    light_group: BindGroup,
+    cube: TextureView,
+    compare: Sampler,
+    behind_group: BindGroup,
+    screen_group: BindGroup,
+    shadow: TextureView,
+    spot: Option<TextureView>,
+    color: TextureView,
+    depth: TextureView,
+    behind: TextureView,
+    behind_depth: TextureView,
+    screen: Vec<TextureView>,
+    depth_group: BindGroup,
+    half: TextureView,
+    half_group: BindGroup,
+    /// The second picture and the depth of the early parts.
+    early: [TextureView; 2],
+    early_group: BindGroup,
+    lens_group: BindGroup,
+    blur_groups: Vec<BindGroup>,
+    reflection: Option<Reflection>,
+    output: Texture,
+}
+
+struct Cascade {
+    view: Pose,
+    clip: M4,
+    /// World to a place in the atlas.
+    bias: f64,
+    normal_bias: f64,
+    planes: Vec<Plane>,
+}
+
+impl ScenePass {
+    fn groups(
+        gpu: &Gpu,
+        layouts: &Layouts,
+        frames: &Buffer,
+        lights: &Buffer,
+        samplers: &[Sampler; 10],
+        world: &mut World,
+    ) -> [BindGroup; CAMERAS] {
+        let device = &gpu.device;
+        let draws = world.table.clone();
+        gpu.queue.write_buffer(&draws, 0, bytemuck::cast_slice(world.draws()));
+        std::array::from_fn(|i| {
+            let mut entries: Vec<_> = [frames, lights, &draws, &world.instances]
+                .iter()
+                .enumerate()
+                .map(|(b, buffer)| BindGroupEntry { binding: b as u32, resource: buffer.as_entire_binding() })
+                .collect();
+            entries[0].resource = BindingResource::Buffer(BufferBinding {
+                buffer: frames,
+                offset: i as u64 * (frames.size() / CAMERAS as u64),
+                size: BufferSize::new(size_of::<Frame>() as u64),
+            });
+            entries.extend(
+                samplers
+                    .iter()
+                    .enumerate()
+                    .map(|(b, s)| BindGroupEntry { binding: b as u32 + 4, resource: BindingResource::Sampler(s) }),
+            );
+            device.create_bind_group(&BindGroupDescriptor {
+                label: Some("frame"),
+                layout: &layouts.frame,
+                entries: &entries,
+            })
+        })
+    }
+    fn lamp_map(
+        device: &Device,
+        enabled: bool,
+        layout: &BindGroupLayout,
+        shadow: &TextureView,
+        compare: &Sampler,
+        cube: &TextureView,
+    ) -> (Option<TextureView>, BindGroup) {
+        let spot = enabled.then(|| {
+            device
+                .create_texture(&TextureDescriptor {
+                    label: Some("suit lamp"),
+                    size: Extent3d { width: SPOT_SIZE, height: SPOT_SIZE, depth_or_array_layers: 1 },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: TextureDimension::D2,
+                    format: SHADOW,
+                    usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
+                    view_formats: &[],
+                    texture_binding_view_dimension: None,
+                })
+                .create_view(&Default::default())
+        });
+        let light = device.create_bind_group(&BindGroupDescriptor {
+            label: Some("light"),
+            layout,
+            entries: &[
+                at(0, shadow),
+                BindGroupEntry { binding: 1, resource: BindingResource::Sampler(compare) },
+                at(2, cube),
+                at(3, spot.as_ref().unwrap_or(shadow)),
+            ],
+        });
+        (spot, light)
+    }
+    /// Replace scene tables while keeping the view targets and samplers,
+    /// and with `same_materials` also those.
+    fn replace(
+        &mut self,
+        gpu: &Gpu,
+        batch: Batch,
+        same_materials: bool,
+        revisions: &[u64],
+        cache: &mut device::Resources,
+    ) -> Result<()> {
+        if !same_materials {
+            self.materials = Materials::new(
+                gpu,
+                &batch,
+                &cache.shaders,
+                &cache.layouts,
+                self.quality.variants,
+                self.quality.samples,
+                &mut cache.programs,
+                &mut cache.textures,
+                Some((self, revisions)),
+            )?;
+        }
+        let previous = Some(&self.world);
+        let mut world = World::new(gpu, &batch, &self.materials, &mut cache.pages, previous, &cache.layouts)?;
+        let groups = Self::groups(gpu, &cache.layouts, &self.frames, &self.lights, &self.samplers, &mut world);
+        gpu.check()?;
+        if self.spot.is_some() != batch.spot().is_some() {
+            (self.spot, self.light_group) = Self::lamp_map(
+                &gpu.device,
+                batch.spot().is_some(),
+                &cache.layouts.light,
+                &self.shadow,
+                &self.compare,
+                &self.cube,
+            );
+        }
+        self.frame_groups = groups;
+        self.world = world;
+        self.batch = batch;
+        Ok(())
+    }
+    /// Materials that are the same in `shared`, another view of this scene, are not made again.
+    fn new(
+        gpu: &Gpu,
+        batch: Batch,
+        cache: &mut device::Resources,
+        quality: Quality,
+        shared: Option<(&Self, &[u64])>,
+    ) -> Result<Self> {
+        let shaders = cache.shaders.as_path();
+        gpu.poll()?;
+
+        let device = &gpu.device;
+        let [width, height] = quality.size;
+        let samples = quality.samples;
+        let max = device.limits().max_texture_dimension_2d;
+        if width.min(height) == 0
+            || width.max(height) > max
+            || !cache.samples.contains(&samples)
+            || quality.shadow_size < 2
+            || quality.shadow_size > max
+            || !quality.shadow_size.is_multiple_of(2)
+        {
+            return Err(agentengine_core::Fault::new(
+                "Expected a nonempty view, a supported sample count and an even shadow size within device limits",
+            ));
+        }
+        let layouts = &cache.layouts;
+        let materials = Materials::new(
+            gpu,
+            &batch,
+            shaders,
+            layouts,
+            quality.variants,
+            samples,
+            &mut cache.programs,
+            &mut cache.textures,
+            shared,
+        )?;
+        let mut world = World::new(gpu, &batch, &materials, &mut cache.pages, None, &cache.layouts)?;
+        let copy = cache.copy.clone();
+        let levels = BLUR_LEVELS.min(width.max(height).ilog2() + 1);
+        let make = |label, width, height, format, samples, mips, layers, usage| {
+            device.create_texture(&TextureDescriptor {
+                label: Some(label),
+                size: Extent3d { width, height, depth_or_array_layers: layers },
+                mip_level_count: mips,
+                sample_count: samples,
+                dimension: TextureDimension::D2,
+                format,
+                usage,
+                view_formats: &[],
+                texture_binding_view_dimension: None,
+            })
+        };
+        let drawn = TextureUsages::RENDER_ATTACHMENT;
+        let read = TextureUsages::TEXTURE_BINDING;
+        let whole = |t: &Texture| t.create_view(&Default::default());
+        let atlas = quality.shadow_size;
+        let shadow = whole(&make("shadow", atlas, atlas, SHADOW, 1, 1, 1, drawn | read));
+        let format = materials::screen(&batch.environment);
+        let color = whole(&make("color", width, height, format, samples, 1, 1, drawn));
+        let depth = whole(&make("depth", width, height, DEPTH, samples, 1, 1, drawn | read));
+        let behind = whole(&make("behind", width, height, format, 1, 1, 1, drawn | read | TextureUsages::COPY_SRC));
+        let behind_depth = whole(&make("depth behind", width, height, TextureFormat::R32Float, 1, 1, 1, drawn | read));
+        let pyramid = make("screen", width, height, format, 1, levels, 1, drawn | read | TextureUsages::COPY_DST);
+        let screen: Vec<_> = (0..levels)
+            .map(|base_mip_level| {
+                pyramid.create_view(&TextureViewDescriptor {
+                    base_mip_level,
+                    mip_level_count: Some(1),
+                    ..Default::default()
+                })
+            })
+            .collect();
+        let output = make("output", width, height, OUTPUT, 1, 1, 1, drawn | read | TextureUsages::COPY_SRC);
+
+        let sampler = |smooth: bool, mips: bool, repeat: bool, anisotropy_clamp| {
+            let address = if repeat { AddressMode::Repeat } else { AddressMode::ClampToEdge };
+            let filter = if smooth { FilterMode::Linear } else { FilterMode::Nearest };
+            device.create_sampler(&SamplerDescriptor {
+                address_mode_u: address,
+                address_mode_v: address,
+                address_mode_w: address,
+                mag_filter: filter,
+                min_filter: filter,
+                mipmap_filter: if mips { MipmapFilterMode::Linear } else { MipmapFilterMode::Nearest },
+                lod_max_clamp: if mips { 32.0 } else { 0.0 },
+                anisotropy_clamp,
+                ..Default::default()
+            })
+        };
+        let samplers = [
+            sampler(false, false, false, 1),
+            sampler(false, false, true, 1),
+            sampler(true, false, false, 1),
+            sampler(true, false, true, 1),
+            sampler(false, true, false, 1),
+            sampler(false, true, true, 1),
+            sampler(true, true, false, 1),
+            sampler(true, true, true, 1),
+            sampler(true, true, false, 4),
+            sampler(true, true, true, 4),
+        ];
+        let buffer = |label, size: usize, usage| {
+            device.create_buffer(&BufferDescriptor {
+                label: Some(label),
+                size: size.max(64) as u64,
+                usage: usage | BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            })
+        };
+        // One upload, with a fixed binding for each camera. No dynamic offset in the draw loop.
+        let alignment = device.limits().min_uniform_buffer_offset_alignment as usize;
+        let stride = size_of::<Frame>().next_multiple_of(alignment);
+        let frames = buffer("frames", stride * CAMERAS, BufferUsages::UNIFORM);
+        let lights = buffer("lights", world::LAMPS * size_of::<world::Light>(), BufferUsages::STORAGE);
+        let frame_groups = Self::groups(gpu, layouts, &frames, &lights, &samplers, &mut world);
+
+        let bind = |label, layout: &BindGroupLayout, resources: &[BindingResource]| {
+            let entries: Vec<_> = resources
+                .iter()
+                .enumerate()
+                .map(|(b, r)| BindGroupEntry { binding: b as u32, resource: r.clone() })
+                .collect();
+            device.create_bind_group(&BindGroupDescriptor { label: Some(label), layout, entries: &entries })
+        };
+        use BindingResource::{Sampler, TextureView as View};
+        let cube_usage = read | TextureUsages::STORAGE_BINDING;
+        let cube = make("reflection", REFLECTION, REFLECTION, OUTPUT, 1, REFLECTION_LEVELS, 6, cube_usage);
+        let as_cube = |t: &Texture| {
+            t.create_view(&TextureViewDescriptor { dimension: Some(TextureViewDimension::Cube), ..Default::default() })
+        };
+        let compare = device.create_sampler(&SamplerDescriptor {
+            mag_filter: FilterMode::Linear,
+            min_filter: FilterMode::Linear,
+            compare: Some(CompareFunction::Greater),
+            ..Default::default()
+        });
+        let reflection_cube = as_cube(&cube);
+        let (spot, light_group) =
+            Self::lamp_map(device, batch.spot().is_some(), &layouts.light, &shadow, &compare, &reflection_cube);
+        let behind_group = bind("behind", &layouts.scene, &[View(&behind), View(&behind_depth)]);
+        // The first lens pass needs only the pyramid. Bind its base level
+        // again in the unused color slot so it does not depend on scene depth.
+        let screen_group = bind("screen", &layouts.early, &[View(&whole(&pyramid)), View(&screen[0])]);
+        let depth_group = device.create_bind_group(&BindGroupDescriptor {
+            label: Some("copy depth"),
+            layout: &layouts.depth[usize::from(samples == 1)],
+            entries: &[at(u32::from(samples == 1), &depth)],
+        });
+        let half = whole(&make("half", width.div_ceil(2), height.div_ceil(2), HALF, 1, 1, 1, drawn | read));
+        let half_group = bind("half", &layouts.scene, &[View(&half), View(&behind_depth)]);
+        let small = |label, format, usage| {
+            let (w, h) = (width.div_ceil(2), height.div_ceil(2));
+            whole(&make(label, w, h, format, 1, 1, 1, usage))
+        };
+        let early = [
+            small("early", HALF, drawn | read),
+            small("early depth", DEPTH, drawn | TextureUsages::TRANSIENT_ATTACHMENT),
+        ];
+        let early_group = bind("early", &layouts.early, &[View(&half), View(&early[0])]);
+        let lens_group = bind("lens", &layouts.early, &[View(&whole(&pyramid)), View(&half)]);
+        let blur_groups = (1..screen.len())
+            .map(|i| bind("blur", &layouts.blur, &[View(&screen[i - 1]), Sampler(&samplers[2])]))
+            .collect();
+
+        let reflection = materials
+            .cube
+            .iter()
+            .any(Option::is_some)
+            .then(|| -> Result<_> {
+                let strip = whole(&make("sky strip", REFLECTION * 6, REFLECTION, OUTPUT, 1, 1, 1, drawn | read));
+                let raw_levels = REFLECTION.ilog2() + 1;
+                let raw = make("raw sky", REFLECTION, REFLECTION, OUTPUT, 1, raw_levels, 6, cube_usage);
+                let level = |t: &Texture, base_mip_level| {
+                    t.create_view(&TextureViewDescriptor {
+                        dimension: Some(TextureViewDimension::D2Array),
+                        base_mip_level,
+                        mip_level_count: Some(1),
+                        ..Default::default()
+                    })
+                };
+                // Each of the shader's entry points uses some of its bindings.
+                let group = |layout: &BindGroupLayout, entries: &[BindGroupEntry]| {
+                    device.create_bind_group(&BindGroupDescriptor { label: Some("reflection"), layout, entries })
+                };
+                let mut passes = Vec::new();
+                for target in [&raw, &cube] {
+                    let p = &materials.unpack;
+                    let group = group(&layouts.unpack, &[at(0, &strip), at(1, &level(target, 0))]);
+                    passes.push((p.clone(), group, REFLECTION / 8));
+                }
+                for i in 1..raw_levels {
+                    let p = &materials.halve;
+                    let group = group(&layouts.halve, &[at(1, &level(&raw, i)), at(5, &level(&raw, i - 1))]);
+                    passes.push((p.clone(), group, (REFLECTION >> i).div_ceil(4)));
+                }
+                for i in 1..REFLECTION_LEVELS {
+                    let uniform =
+                        agentengine_gpu::initialized(gpu, "rays", bytemuck::bytes_of(&rays(i)), BufferUsages::UNIFORM)?;
+                    let p = &materials.soften;
+                    let group = group(
+                        &layouts.soften,
+                        &[
+                            at(1, &level(&cube, i)),
+                            at(2, &as_cube(&raw)),
+                            BindGroupEntry { binding: 3, resource: Sampler(&samplers[6]) },
+                            BindGroupEntry { binding: 4, resource: uniform.as_entire_binding() },
+                        ],
+                    );
+                    passes.push((p.clone(), group, (REFLECTION >> i).div_ceil(4)));
+                }
+                Ok(Reflection { strip, passes })
+            })
+            .transpose()?;
+        gpu.check()?;
+        Ok(Self {
+            materials,
+            world,
+            width,
+            height,
+            skip: None,
+            general: None,
+            exact: quality.exact,
+            batch,
+            quality,
+            copy,
+            device: gpu.device.clone(),
+            samplers,
+            frames,
+            lights,
+            frame_groups,
+            light_group,
+            compare,
+            cube: reflection_cube,
+            behind_group,
+            screen_group,
+            shadow,
+            spot,
+            color,
+            depth,
+            behind,
+            behind_depth,
+            screen,
+            depth_group,
+            half,
+            half_group,
+            early,
+            early_group,
+            lens_group,
+            blur_groups,
+            reflection,
+            output,
+        })
+    }
+
+    pub fn output(&self) -> TextureView {
+        self.output.create_view(&Default::default())
+    }
+
+    /// The space one of the two shadow maps covers.
+    fn cascade(&self, view: &View, sun: &Directional, shadows: &Shadows, far: f64, limit: f64) -> Cascade {
+        let light = sun.pose.orthonormal();
+        let size = f64::from(self.quality.shadow_size);
+        let frustum = view.frustum(view.near.min(limit), far);
+        let center = frustum.center();
+        let radius = frustum.corners.iter().map(|c| length(sub(*c, center))).fold(0.0, f64::max) * size / (size - 2.0);
+        // Move in steps of whole texels so that shadow edges do not crawl.
+        let unit = radius * 4.0 / size;
+        let snap = |v: f64| (v / unit + 0.5).floor() * unit;
+        let origin = sub(self.batch.origin, view.shadow_anchor);
+        let [x, y, z] = light.axes;
+        let side = |axis: V3| {
+            // In the world, or they would jump whenever the origin moves.
+            let (at, home) = (dot(axis, center), dot(axis, origin));
+            (snap(at + home - radius) - home, snap(at + home + radius) - home)
+        };
+        let ((left, right), (bottom, top)) = (side(x), side(y));
+        let z_far = dot(z, center) - radius;
+        let z_near = dot(z, center) + radius + shadows.pancake;
+        let depth = z_near - z_far;
+        let origin = add(add(scale(x, (left + right) * 0.5), scale(y, (bottom + top) * 0.5)), scale(z, z_near));
+        let clip = [
+            [2.0 / (right - left), 0.0, 0.0, 0.0],
+            [0.0, 2.0 / (top - bottom), 0.0, 0.0],
+            [0.0, 0.0, 1.0 / depth, 0.0],
+            [0.0, 0.0, 1.0, 1.0],
+        ];
+        let mut planes = view.frustum(view.near, view.far).casters(z);
+        for axis in [x, y] {
+            for sign in [1.0, -1.0] {
+                let normal = scale(axis, sign);
+                let d = frustum.corners.iter().map(|c| dot(normal, *c)).fold(f64::MIN, f64::max);
+                planes.push(Plane { normal, d });
+            }
+        }
+        let normal = scale(z, -1.0);
+        let d = frustum.corners.iter().map(|c| dot(normal, *c)).fold(f64::MIN, f64::max);
+        planes.push(Plane { normal, d });
+        Cascade {
+            view: Pose { axes: light.axes, origin },
+            clip,
+            bias: shadows.bias / 100.0 * depth,
+            normal_bias: shadows.normal_bias * radius * 2.0 / size,
+            planes,
+        }
+    }
+
+    /// Everything the shaders share, for the camera and for both shadow maps.
+    fn uniforms(&self, view: &View, time: f32) -> ([Frame; 3], [Vec<Plane>; 2]) {
+        let scene = &self.batch;
+        let env = &scene.environment;
+        let world_to_view = view.pose.inverse();
+        let v3 = |v: V3| v.map(|x| x as f32);
+        let sun = env.sun.as_ref();
+        let fill = env.fill.as_ref();
+        let fog = env.fog.unwrap_or_default();
+        let (w, h) = (view.width, view.height);
+        let (near, far) = (view.near, view.far);
+        // From 1 at the near plane to 0 at the far plane, so that precision is
+        // spread evenly over the distance.
+        let (a, b) = (near / (far - near), near * far / (far - near));
+        let clip = [[1.0 / w, 0.0, 0.0, 0.0], [0.0, 1.0 / h, 0.0, 0.0], [0.0, 0.0, a, -1.0], [0.0, 0.0, b, 0.0]];
+        // The same with y down and z from 1 to -1.
+        let (c, d) = (2.0 * a + 1.0, 2.0 * b);
+        let projection = [[1.0 / w, 0.0, 0.0, 0.0], [0.0, -1.0 / h, 0.0, 0.0], [0.0, 0.0, c, -1.0], [0.0, 0.0, d, 0.0]];
+        let inverse = [[w, 0.0, 0.0, 0.0], [0.0, -h, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0 / d], [0.0, 0.0, -1.0, c / d]];
+        let (clip, projection, inverse) = if view.parallel {
+            let depth = 1. / (far - near);
+            let ortho = [[1. / w, 0., 0., 0.], [0., 1. / h, 0., 0.], [0., 0., depth, 0.], [0., 0., far * depth, 1.]];
+            let proj = [
+                [1. / w, 0., 0., 0.],
+                [0., -1. / h, 0., 0.],
+                [0., 0., 2. * depth, 0.],
+                [0., 0., (far + near) * depth, 1.],
+            ];
+            let inv = [[w, 0., 0., 0.], [0., -h, 0., 0.], [0., 0., 0.5 / depth, 0.], [0., 0., -0.5 * (far + near), 1.]];
+            (ortho, proj, inv)
+        } else {
+            (clip, projection, inverse)
+        };
+        let sky = scene.sky.is_some();
+        let reflects = env.reflection;
+        let direction = |l: &Directional| v3(normalize(world_to_view.turn(l.pose.orthonormal().axes[2])));
+        let size = [self.width as f32, self.height as f32];
+        let mut main = Frame {
+            view: to_f32(&world_to_view.matrix()),
+            inv_view: to_f32(&view.pose.matrix()),
+            projection: to_f32(&projection),
+            inv_projection: to_f32(&inverse),
+            clip: to_f32(&clip),
+            camera: v3(view.pose.origin),
+            time,
+            viewport: size,
+            pixel: size.map(|s| 1.0 / s),
+            ambient: linear(env.ambient.to_array(), env.ambient_energy),
+            reflection: if sky && reflects { env.background_energy } else { 0.0 },
+            fog_color: linear(fog.color.to_array(), fog.energy),
+            fog_density: fog.density,
+            fog_begin: fog.begin.min(fog.end - 0.001),
+            fog_end: fog.end,
+            fog_curve: fog.curve,
+            sun_scatter: fog.sun_scatter,
+            fog: f32::from(u8::from(env.fog.is_some())),
+            shadow_pixel: 1.0 / self.quality.shadow_size as f32,
+            sun: [0.0, 1.0, 0.0],
+            fill: [0.0, 1.0, 0.0],
+            origin: v3(scene.origin),
+            ..Default::default()
+        };
+        let power = std::f32::consts::PI;
+        if let Some(l) = fill {
+            main.fill = direction(l);
+            main.fill_color = linear(l.color.to_array(), l.energy * power);
+            main.fill_specular = l.specular;
+        }
+        let Some(l) = sun else {
+            return ([main; 3], Default::default());
+        };
+        main.sun = direction(l);
+        main.sun_color = linear(l.color.to_array(), l.energy * power);
+        main.sun_specular = l.specular;
+        let Some(shadows) = env.shadows.as_ref() else { return ([main; 3], Default::default()) };
+        main.shadow_opacity = shadows.opacity;
+        let limit = shadows.distance.min(far).max(near + 0.001);
+        let split = near + shadows.split * (limit - near);
+        let ends = if shadows.one_map() { vec![limit] } else { vec![split, limit] };
+        // The shader looks into the near map before this depth, and never if there is one map.
+        main.shadow_split = [if shadows.one_map() { 0. } else { split as f32 }, limit as f32];
+        main.shadow_fade = [(limit * shadows.fade.min(0.999)) as f32, limit as f32];
+        let maps: Vec<_> = ends.iter().map(|&end| self.cascade(view, l, shadows, end, limit)).collect();
+        let last = maps.len() - 1;
+        main.shadow_normal_bias = [maps[0].normal_bias as f32, maps[last].normal_bias as f32];
+        // The maps lie above each other in one texture.
+        let height = 1.0 / maps.len() as f64;
+        let mut frames = [main; 3];
+        let mut planes = [vec![], vec![]];
+        for (i, c) in maps.into_iter().enumerate() {
+            let to_light = c.view.inverse();
+            let place = [
+                [0.5, 0.0, 0.0, 0.0],
+                [0.0, -0.5 * height, 0.0, 0.0],
+                [0.0, 0.0, 1.0, 0.0],
+                [0.5, height * (0.5 + i as f64), 0.0, 1.0],
+            ];
+            let lookup = to_f32(&mul(&place, &mul(&c.clip, &to_light.mul(&view.pose).matrix())));
+            if i == 0 {
+                frames[0].shadow_near = lookup;
+            }
+            if i == last {
+                frames[0].shadow_far = lookup;
+            }
+            let mut gl = c.clip;
+            for column in &mut gl {
+                column[1] = -column[1];
+                column[2] = 2.0 * column[2] - column[3];
+            }
+            frames[i + 1] = Frame {
+                view: to_f32(&to_light.matrix()),
+                inv_view: to_f32(&c.view.matrix()),
+                projection: to_f32(&gl),
+                clip: to_f32(&c.clip),
+                camera: v3(c.view.origin),
+                shadow_bias: c.bias as f32,
+                ..main
+            };
+            planes[i] = c.planes;
+        }
+        (frames, planes)
+    }
+
+    /// Record and submit one frame into the output texture.
+    fn encode(&mut self, gpu: &Gpu, graph: &mut Graph, camera: &crate::View, time: f32) -> Result<Stats> {
+        camera.check()?;
+        self.world.directional(gpu, &camera.environment);
+        self.batch.environment = camera.environment.clone();
+        let view = &View::new(camera, self.quality.size);
+        self.world.choose(gpu, view);
+        let ([main, near, far], [a, b]) = self.uniforms(view, time);
+        let mut frames = [main, near, far, main];
+        let mut casters = [a, b, vec![]];
+        if let Some((pose, l)) = self.batch.spot() {
+            let pose = pose.orthonormal();
+            let angle = l.spot.expect("spot").angle;
+            if !(0.0..90.).contains(&angle) || angle == 0. || !l.range.is_finite() || l.range <= 0.05 {
+                return Err(agentengine_core::Fault::new("Invalid spotlight frustum"));
+            }
+            let (near, far) = (0.05, l.range);
+            let half = agentengine_core::real::tan(f64::from(angle).to_radians());
+            let k = near / (far - near);
+            let clip = [[1. / half, 0., 0., 0.], [0., 1. / half, 0., 0.], [0., 0., k, -1.], [0., 0., far * k, 0.]];
+            let inverse = pose.inverse();
+            frames[0].spot_clip = to_f32(&mul(&clip, &inverse.mul(&view.pose).matrix()));
+            frames[3] = Frame {
+                view: to_f32(&inverse.matrix()),
+                inv_view: to_f32(&pose.matrix()),
+                clip: to_f32(&clip),
+                camera: pose.origin.map(|v| v as f32),
+                ..main
+            };
+            casters[2] = Frustum::new(&pose, half, half, near, far, false).planes.to_vec();
+        }
+        {
+            let half = Frame { pixel: frames[0].pixel.map(|p| p * 2.0), ..frames[0] };
+            let size = BufferSize::new(self.frames.size()).expect("five frames");
+            let mut upload = gpu
+                .queue
+                .write_buffer_with(&self.frames, 0, size)
+                .ok_or_else(|| agentengine_core::Fault::new("Cannot stage the frame uniforms"))?;
+            let stride = upload.len() / CAMERAS;
+            for (i, frame) in frames.iter().chain([&half]).enumerate() {
+                let start = stride * i;
+                upload.slice(start..start + size_of::<Frame>()).copy_from_slice(bytemuck::bytes_of(frame));
+            }
+        }
+        let lights = self.world.lights(&view.pose.inverse());
+        if !lights.is_empty() {
+            gpu.queue.write_buffer(&self.lights, 0, bytemuck::cast_slice(&lights));
+        }
+        let mut plan = self.world.plan(&self.materials, view, &casters, self.width);
+        if let Some(name) = &self.general
+            && let Some(base) = self.materials.kinds.iter().position(|k| k.name == *name)
+        {
+            let variants = self.materials.kinds[base].state.variants.len();
+            for call in plan.opaque.iter_mut().chain(&mut plan.transparent).chain(plan.shadow.iter_mut().flatten()) {
+                if (base..=base + variants).contains(&call.kind) {
+                    call.kind = base;
+                }
+            }
+        }
+        if let Some(skip) = &self.skip {
+            let keep = |c: &Call| self.materials.kinds.get(c.kind).is_none_or(|k| k.name != *skip);
+            plan.opaque.retain(keep);
+            plan.transparent.retain(keep);
+            if skip == "solid" || skip == "all" {
+                plan.opaque.clear();
+            }
+            if skip == "transparent" || skip == "all" {
+                plan.transparent.clear();
+            }
+            if skip == "shadow" || skip == "all" {
+                plan.shadow = Default::default();
+            }
+        }
+        self.world.motion(graph);
+        if !self.world.compact.is_empty() {
+            let lines = self.shadow_lines();
+            let mut pass = graph.compute("assembly visibility");
+            for c in &mut self.world.compact {
+                c.issued.clear();
+                c.prepare(gpu, &mut pass, view, &casters, self.width, &frames, lines);
+            }
+            for cmd in plan.opaque.iter().chain(&plan.transparent).chain(plan.shadow[..2].iter().flatten()) {
+                if !cmd.commands.is_empty() {
+                    self.world.compact[cmd.bank].issued.push(cmd.commands.clone());
+                }
+            }
+        }
+        self.record(graph, &plan);
+        let stats = Stats {
+            draws: plan.opaque.len() + plan.transparent.len() + plan.shadow.iter().map(Vec::len).sum::<usize>(),
+            visible: triangles(&plan.opaque) + triangles(&plan.transparent),
+            shadow: plan.shadow.iter().map(|s| triangles(s)).sum(),
+            clear: plan.clear,
+        };
+        Ok(stats)
+    }
+
+    /// The height of one shadow map of the sun.
+    fn shadow_lines(&self) -> u32 {
+        let whole = self.batch.environment.shadows.is_some_and(|s| s.one_map());
+        if whole { self.quality.shadow_size } else { self.quality.shadow_size / 2 }
+    }
+
+    fn record(&self, graph: &mut Graph, plan: &Plan) {
+        let (width, lines) = (self.quality.shadow_size, self.shadow_lines());
+        {
+            let mut pass = graph.render("shadow", &[], Some(depth(&self.shadow, LoadOp::Clear(0.0), StoreOp::Store)));
+
+            for (i, calls) in plan.shadow[..2].iter().enumerate().filter(|(_, calls)| !calls.is_empty()) {
+                let i = i as u32;
+                pass.set_viewport(0.0, (i * lines) as f32, width as f32, lines as f32, 0.0, 1.0);
+                pass.set_scissor_rect(0, i * lines, width, lines);
+                pass.set_bind_group(0, &self.frame_groups[i as usize + 1], &[]);
+                self.calls(&mut pass, calls, true);
+            }
+        }
+        if let Some(map) = &self.spot {
+            let mut pass = graph.render("suit lamp", &[], Some(depth(map, LoadOp::Clear(0.), StoreOp::Store)));
+            pass.set_bind_group(0, &self.frame_groups[3], &[]);
+            self.calls(&mut pass, &plan.shadow[2], true);
+        }
+        let cube = self.sky_kind().and_then(|k| self.materials.cube[k].as_ref());
+        if let (Some(r), Some(pipeline)) = (&self.reflection, cube)
+            && !self.skips("reflection")
+        {
+            {
+                let mut pass = graph.render("sky cube", &[Some(target(&r.strip, LoadOp::Clear(Color::BLACK)))], None);
+                pass.set_pipeline(pipeline);
+                self.sky(&mut pass, 0..0);
+                for face in 0..6 {
+                    let size = REFLECTION as f32;
+                    pass.set_viewport(face as f32 * size, 0.0, size, size, 0.0, 1.0);
+                    pass.set_scissor_rect(face * REFLECTION, 0, REFLECTION, REFLECTION);
+                    pass.draw(0..3, face..face + 1);
+                }
+            }
+            let mut pass = graph.compute("reflection");
+            for (pipeline, group, size) in &r.passes {
+                pass.set_pipeline(pipeline);
+                pass.set_bind_group(0, group, &[]);
+                pass.dispatch_workgroups(*size, *size, 6);
+            }
+        }
+        let is_early = |c: &&Call| self.early(c.kind).is_some();
+        if plan.opaque.iter().any(|c| is_early(&c)) {
+            let targets =
+                [&self.half, &self.early[0]].map(|view| Some(target(view, LoadOp::Clear(Color::TRANSPARENT))));
+            let depth = depth(&self.early[1], LoadOp::Clear(0.0), StoreOp::Discard);
+            let mut pass = graph.render("early", &targets, Some(depth));
+            self.shared(&mut pass);
+            pass.set_bind_group(0, &self.frame_groups[4], &[]);
+            for call in plan.opaque.iter().filter(is_early) {
+                if let Some([early, _]) = self.early(call.kind) {
+                    pass.set_pipeline(early);
+                    self.material(&mut pass, call);
+                    self.world.bind(&mut pass, call.page);
+                    self.issue(&mut pass, call);
+                }
+            }
+        }
+        // Leaving a pass and coming back moves all samples through memory. Only
+        // do it for something that reads the solid scene.
+        let apart = plan.transparent.iter().any(|c| {
+            let kind = self.materials.kinds.get(c.kind);
+            kind.is_some_and(|k| k.state.reads_scene || k.state.half)
+        });
+        {
+            let background = self.batch.environment.background.to_array().map(f64::from);
+            let clear = Color { r: background[0], g: background[1], b: background[2], a: background[3] };
+            let (resolved, store) =
+                if apart { (&self.behind, StoreOp::Store) } else { (&self.screen[0], StoreOp::Discard) };
+            let attachment = if self.quality.samples == 1 {
+                target(resolved, LoadOp::Clear(clear))
+            } else {
+                RenderPassColorAttachment {
+                    resolve_target: Some(resolved),
+                    ops: Operations { load: LoadOp::Clear(clear), store },
+                    ..target(&self.color, LoadOp::Load)
+                }
+            };
+            let depth = depth(&self.depth, LoadOp::Clear(0.0), store);
+            let mut pass = graph.render("solid", &[Some(attachment)], Some(depth));
+            self.shared(&mut pass);
+            pass.set_bind_group(3, &self.early_group, &[]);
+            self.calls(&mut pass, &plan.opaque, false);
+            self.sky_pass(&mut pass);
+            if !apart {
+                self.shared(&mut pass);
+                self.calls(&mut pass, &plan.transparent, false);
+            }
+        }
+        if apart {
+            self.over(graph, plan);
+        }
+        for (view, group) in self.screen[1..].iter().zip(&self.blur_groups) {
+            if self.skips("blur") {
+                break;
+            }
+            let mut pass = graph.render("blur", &[Some(target(view, LoadOp::Clear(Color::BLACK)))], None);
+            pass.set_pipeline(&self.materials.blur);
+            pass.set_bind_group(0, group, &[]);
+            pass.draw(0..3, 0..1);
+        }
+        let output = self.output();
+        let post = self.batch.post.filter(|_| !self.skips_material(self.batch.post));
+        let lens = self.full_screen(post);
+        if lens.is_none() {
+            self.copy.copy(&self.device, &mut graph.encoder, &self.screen[0], &output);
+            return;
+        }
+        let kind = post.and_then(|m| Some(self.materials.bound[m].as_ref()?.kind));
+        let early = kind.and_then(|k| self.early(k));
+        let draw = |pass: &mut RenderPass, pipeline, (group, row): (_, &[u32]), picture| {
+            pass.set_pipeline(pipeline);
+            pass.set_bind_group(0, &self.frame_groups[0], &[]);
+            pass.set_bind_group(1, group, row);
+            pass.set_bind_group(3, picture, &[]);
+            pass.draw(0..3, 0..1);
+        };
+        if let (Some((_, group)), Some([small, _])) = (lens, early) {
+            let targets = [Some(target(&self.half, LoadOp::Clear(Color::BLACK)))];
+            let mut pass = graph.render("lens light", &targets, None);
+            draw(&mut pass, small, group, &self.screen_group);
+        }
+        let targets = [Some(target(&output, LoadOp::Clear(Color::BLACK)))];
+        let mut pass = graph.render("lens", &targets, None);
+        if let Some((whole, group)) = lens {
+            match early {
+                Some([_, late]) => draw(&mut pass, late, group, &self.lens_group),
+                None => draw(&mut pass, whole, group, &self.screen_group),
+            }
+        }
+    }
+
+    /// Copy the solid scene, then draw what reads that copy and the rest that blends.
+    fn over(&self, graph: &mut Graph, plan: &Plan) {
+        {
+            let mut pass =
+                graph.render("copy depth", &[Some(target(&self.behind_depth, LoadOp::Clear(Color::BLACK)))], None);
+            pass.set_pipeline(&self.materials.copy_depth);
+            pass.set_bind_group(0, &self.depth_group, &[]);
+            pass.draw(0..3, 0..1);
+        }
+        if let Some(call) = self.single_half(&plan.transparent)
+            && let Some(pipeline) = &self.materials.half[call.kind]
+        {
+            let mut pass = graph.render("half", &[Some(target(&self.half, LoadOp::Clear(Color::TRANSPARENT)))], None);
+            self.shared(&mut pass);
+            pass.set_bind_group(0, &self.frame_groups[4], &[]);
+            self.material(&mut pass, call);
+            pass.set_bind_group(3, &self.behind_group, &[]);
+            pass.set_pipeline(pipeline);
+            self.world.bind(&mut pass, call.page);
+            self.issue(&mut pass, call);
+        }
+        if !self.skips("second pass") {
+            let attachment = if self.quality.samples == 1 {
+                graph.encoder.copy_texture_to_texture(
+                    self.behind.texture().as_image_copy(),
+                    self.screen[0].texture().as_image_copy(),
+                    self.behind.texture().size(),
+                );
+                target(&self.screen[0], LoadOp::Load)
+            } else {
+                RenderPassColorAttachment {
+                    resolve_target: Some(&self.screen[0]),
+                    ops: Operations { load: LoadOp::Load, store: StoreOp::Discard },
+                    ..target(&self.color, LoadOp::Load)
+                }
+            };
+            let depth = depth(&self.depth, LoadOp::Load, StoreOp::Discard);
+            let mut pass = graph.render("transparent", &[Some(attachment)], Some(depth));
+            self.shared(&mut pass);
+            pass.set_bind_group(3, &self.behind_group, &[]);
+            self.calls(&mut pass, &plan.transparent, false);
+        }
+    }
+
+    /// Pipeline and textures of a material that covers the whole screen.
+    fn full_screen(&self, material: Option<usize>) -> Option<(&RenderPipeline, (&BindGroup, &[u32]))> {
+        let bound = self.materials.bound.get(material?)?.as_ref()?;
+        let group = (&self.materials.groups[bound.group], bound.row.as_slice());
+        Some((self.materials.color[bound.kind].as_ref()?, group))
+    }
+    fn skips(&self, name: &str) -> bool {
+        self.skip.as_deref().is_some_and(|s| s == name || s == "all")
+    }
+    fn skips_material(&self, material: Option<usize>) -> bool {
+        let bound = material.and_then(|m| self.materials.bound.get(m)?.as_ref());
+        bound.is_some_and(|b| self.skips(&self.materials.kinds[b.kind].name))
+    }
+    /// Everything `skip` understands in this scene.
+    pub fn costs(&self) -> Vec<String> {
+        let passes = ["all", "second pass", "solid", "transparent", "shadow", "reflection", "blur"].map(str::to_owned);
+        let kinds = self.materials.kinds.iter().map(|k| k.name.clone());
+        let mut names: Vec<_> = passes.into_iter().chain(kinds).collect();
+        let mut known = std::collections::HashSet::new();
+        names.retain(|n| known.insert(n.clone()));
+        names
+    }
+    fn sky_kind(&self) -> Option<usize> {
+        let material = self.batch.sky?;
+        Some(self.materials.bound[material].as_ref()?.kind)
+    }
+    fn sky_pass(&self, pass: &mut RenderPass) {
+        if self.skips_material(self.batch.sky) {
+            return;
+        }
+        let material = self.batch.sky;
+        if let Some((pipeline, _)) = self.full_screen(material) {
+            pass.set_pipeline(pipeline);
+            self.sky(pass, 0..1);
+        }
+    }
+    fn sky(&self, pass: &mut RenderPass, faces: Range<u32>) {
+        let material = self.batch.sky;
+        if let Some((_, (group, row))) = self.full_screen(material) {
+            pass.set_bind_group(0, &self.frame_groups[0], &[]);
+            pass.set_bind_group(1, group, row);
+            if !faces.is_empty() {
+                pass.draw(0..3, faces);
+            }
+        }
+    }
+
+    fn shared(&self, pass: &mut RenderPass) {
+        pass.set_bind_group(0, &self.frame_groups[0], &[]);
+        pass.set_bind_group(2, &self.light_group, &[]);
+    }
+    fn material(&self, pass: &mut RenderPass, call: &Call) {
+        pass.set_bind_group(1, &self.materials.groups[call.group], call.row.as_slice());
+    }
+    /// Whether a call belongs to the pass of half the size.
+    fn single_half<'a>(&self, calls: &'a [Call]) -> Option<&'a Call> {
+        let mut half = calls.iter().filter(|c| self.is_half(c));
+        let call = half.next()?;
+        half.next().is_none().then_some(call)
+    }
+    fn is_half(&self, call: &Call) -> bool {
+        !self.exact && self.materials.half.get(call.kind).is_some_and(Option::is_some)
+    }
+    /// The two pipelines of a shader whose soft parts a smaller pass works out.
+    fn early(&self, kind: usize) -> Option<&[RenderPipeline; 2]> {
+        let early = self.materials.early.get(kind)?.as_ref();
+        // All owner IDs up to 2048 are exact in RGBA16Float. Fall back
+        // to full resolution before distinct draws can round to the same ID.
+        early.filter(|_| {
+            !self.exact
+                && (self.world.items.len() <= 2048 || self.materials.kinds[kind].state.pass == crate::Pass::Post)
+        })
+    }
+    fn calls(&self, pass: &mut RenderPass, calls: &[Call], shadow: bool) {
+        let (mut kind, mut group, mut page) = (None, None, None);
+        let half = (!shadow).then(|| self.single_half(calls)).flatten();
+        for call in calls {
+            if half.is_some_and(|c| std::ptr::eq(c, call)) {
+                // Its picture is ready. Blend it in where it belongs in the order.
+                pass.set_pipeline(&self.materials.upsample);
+                pass.set_bind_group(0, &self.half_group, &[]);
+                pass.draw(0..3, 0..1);
+                pass.set_bind_group(0, &self.frame_groups[0], &[]);
+                (kind, group) = (None, None);
+                continue;
+            }
+            let next = if shadow && !call.own { usize::MAX } else { call.kind };
+            let key = (next, if shadow { call.shadow_cull } else { usize::from(call.plain) });
+            if kind != Some(key) {
+                let pipeline = if next == usize::MAX {
+                    Some(&self.materials.plain_shadow[call.shadow_cull])
+                } else if shadow {
+                    let normal = self.materials.shadow[next].as_ref();
+                    if call.shadow_cull == 2 { self.materials.two_sided[next].as_ref().or(normal) } else { normal }
+                } else {
+                    let late = self.early(next).map(|[_, late]| late);
+                    let plain = self.materials.plain[next].as_ref().filter(|_| call.plain);
+                    late.or(plain).or(self.materials.color[next].as_ref())
+                };
+                let Some(pipeline) = pipeline else { continue };
+                pass.set_pipeline(pipeline);
+                kind = Some(key);
+            }
+            if next != usize::MAX && group != Some((call.group, call.row)) {
+                self.material(pass, call);
+                group = Some((call.group, call.row));
+            }
+            if page != Some(call.page) {
+                self.world.bind(pass, call.page);
+                page = Some(call.page);
+            }
+            self.issue(pass, call);
+        }
+    }
+    fn issue(&self, pass: &mut RenderPass, call: &Call) {
+        if !call.commands.is_empty() {
+            let c = &self.world.compact[call.bank];
+            pass.multi_draw_indexed_indirect(
+                &c.indirect,
+                u64::from(call.commands.start) * 20,
+                call.commands.len() as u32,
+            );
+        } else {
+            pass.draw_indexed(call.indices.clone(), call.base_vertex, call.instances.clone());
+        }
+    }
+
+    /// Exact counts after a completed frame. Ordinary stats skip indirect
+    /// triangles so drawing never has to wait for the visibility pass.
+    pub fn assembly_triangles(&self, gpu: &Gpu) -> Result<[u64; 3]> {
+        let size = self.world.compact.iter().map(|c| c.indirect.size()).sum::<u64>();
+        if size == 0 {
+            return Ok([0; 3]);
+        }
+        let read = gpu.device.create_buffer(&BufferDescriptor {
+            label: Some("assembly counts"),
+            size,
+            usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        let mut offset = 0;
+        for c in &self.world.compact {
+            encoder.copy_buffer_to_buffer(&c.indirect, 0, &read, offset, c.indirect.size());
+            offset += c.indirect.size();
+        }
+        let data = gpu.map_read(&read, gpu.submit(encoder)?)?;
+        let draws: &[[u32; 5]] = bytemuck::cast_slice(&data);
+        let mut totals = [0; 3];
+        let mut first = 0;
+        for c in &self.world.compact {
+            for range in &c.issued {
+                for i in range.clone() {
+                    let d = draws[first + i as usize];
+                    totals[(i / c.commands) as usize] += u64::from(d[0] / 3) * u64::from(d[1]);
+                }
+            }
+            first += 4 * c.commands as usize;
+        }
+        Ok(totals)
+    }
+    /// The finished picture in main memory.
+    pub fn read_back(&self, gpu: &Gpu) -> Result<Vec<u8>> {
+        let pitch = (4 * self.width).next_multiple_of(COPY_BYTES_PER_ROW_ALIGNMENT);
+        let buffer = gpu.device.create_buffer(&BufferDescriptor {
+            label: Some("read back"),
+            size: u64::from(pitch) * u64::from(self.height),
+            usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        encoder.copy_texture_to_buffer(
+            self.output.as_image_copy(),
+            TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(pitch), rows_per_image: None },
+            },
+            self.output.size(),
+        );
+        let index = gpu
+            .queue
+            .submit([encoder.finish()])
+            .ok_or_else(|| agentengine_core::Fault::new("Could not submit the read back"))?;
+        let data = gpu.map_read(&buffer, index)?;
+        let row = 4 * self.width as usize;
+        let mut rgba: Vec<u8> = data.chunks_exact(pitch as usize).flat_map(|r| &r[..row]).copied().collect();
+        if materials::screen(&self.batch.environment) != OUTPUT {
+            rgba.iter_mut().skip(3).step_by(4).for_each(|a| *a = 255);
+        }
+        Ok(rgba)
+    }
+}
+
+fn target(view: &TextureView, load: LoadOp<Color>) -> RenderPassColorAttachment<'_> {
+    RenderPassColorAttachment {
+        view,
+        depth_slice: None,
+        resolve_target: None,
+        ops: Operations { load, store: StoreOp::Store },
+    }
+}
+fn depth(view: &TextureView, load: LoadOp<f32>, store: StoreOp) -> RenderPassDepthStencilAttachment<'_> {
+    RenderPassDepthStencilAttachment { view, depth_ops: Some(Operations { load, store }), stencil_ops: None }
+}

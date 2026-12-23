@@ -1,0 +1,31 @@
+[package]
+name = "agentengine-core"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Math, colour, structured errors, a job pool and data tables that reload while the program runs"
+
+[lints]
+workspace = true
+
+[features]
+# Lets GPU code upload the maths types as plain bytes.
+bytemuck = ["dep:bytemuck"]
+# Only for tests against the reference on a Mac. See src/math/real.rs.
+system-math = []
+
+[dependencies]
+bytemuck = { workspace = true, optional = true }
+libm.workspace = true
+rayon.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+bytemuck.workspace = true
+agentengine-core = { path = ".", features = ["bytemuck", "system-math"] }
+agentengine-testkit.workspace = true

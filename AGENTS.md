@@ -1,0 +1,45 @@
+# Instructions for coding agents
+
+Agent Engine is a library in Rust for desktop games. Read the README of a crate before you change it:
+it holds the interface, the invariants and how to test.
+
+## This repository is public
+
+Everything here can be read by anybody, and stays in the history. Write nothing about the games that
+use the engine: no names, story, assets, file paths, plans, saves or keys. If a test needs an asset,
+make a small one in the test.
+
+## Work
+
+1. Keep the engine general. A rule that only one game has belongs in that game. Give the engine the
+   hook, and let the game pass a value, a shader or a closure.
+2. No crate here may depend on a crate outside this repository, other than those on crates.io.
+3. `agentengine-core` and `agentengine-sim` never reach the GPU, the window or a clock. The same
+   commands give the same state on every computer. Use `math::real`, never `f64::sin`.
+4. Report a problem as a `Fault` with a cause and a fix that the reader can act on. Do not panic on
+   the content of a file.
+5. After `finish_loading` nothing compiles a shader. Prepare a new pipeline while loading.
+6. Test behaviour with small tests, next to those that exist. A test that draws must also work
+   without a window.
+
+## Before a commit
+
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
+Type check the other platform when you touch `gpu`, `platform` or `audio`. The tests need a graphics
+card with Metal or Direct3D 12. `AGENTENGINE_GPU=software` uses WARP on Windows.
+
+The version of Rust is pinned in `rust-toolchain.toml`. Keep a crate README below 100 lines.
+
+## Change something for a game
+
+A game can hold this repository as a submodule. Change the engine there, test it with the game, then:
+
+1. Commit on a branch in the submodule, push it and open a pull request here.
+2. After the merge, move the submodule of the game to the merge commit in a pull request there.
+
+Never let a game point to a commit that only exists on one computer.

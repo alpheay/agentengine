@@ -1,0 +1,30 @@
+[package]
+name = "agentengine-assets"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Asset cooker, packed files and hot reload"
+
+[lints]
+workspace = true
+
+[dependencies]
+agentengine-core.workspace = true
+blake3.workspace = true
+bytemuck.workspace = true
+image.workspace = true
+indexmap = { workspace = true, features = ["serde"] }
+lewton.workspace = true
+notify.workspace = true
+resvg.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+zstd.workspace = true
+
+[dev-dependencies]
+agentengine-testkit.workspace = true
+sha2.workspace = true
+tempfile.workspace = true

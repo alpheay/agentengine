@@ -1,0 +1,3 @@
+# The test threads get as much as every thread of a game, `agentengine_core::jobs::STACK`.
+[env]
+RUST_MIN_STACK = "8388608"

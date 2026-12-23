@@ -1,0 +1,25 @@
+[package]
+name = "agentengine-render"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Scene tree and forward renderer with materials, shadows, fog and GPU-culled assemblies"
+
+[lints]
+workspace = true
+
+[dependencies]
+agentengine-canvas.workspace = true
+agentengine-core.workspace = true
+agentengine-gpu.workspace = true
+wgpu.workspace = true
+bytemuck.workspace = true
+
+[dev-dependencies]
+agentengine-core = { workspace = true, features = ["system-math"] }
+agentengine-platform.workspace = true
+image.workspace = true
+agentengine-testkit.workspace = true

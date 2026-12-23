@@ -1,0 +1,11 @@
+//! Foundation shared by every crate: maths, ids, fixed-step time, jobs and errors.
+pub mod fault;
+pub mod jobs;
+pub mod math;
+pub mod table;
+pub mod time;
+
+pub use fault::{Fault, Result};
+pub use math::*;
+pub use table::{Reload, Table};
+pub use time::Tick;

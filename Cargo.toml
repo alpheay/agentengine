@@ -1,0 +1,108 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+# An application that holds this repository in a folder of its own must list it under `exclude`.
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/alpheay/agentengine"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+unused_must_use = "deny"
+
+[workspace.lints.cargo]
+unused_dependencies = "warn"
+unused_workspace_dependencies = "allow"
+unused_workspace_package_fields = "allow"
+
+[workspace.lints.clippy]
+too_many_arguments = "allow"
+type_complexity = "allow"
+needless_range_loop = "allow"
+collapsible_if = "allow"
+collapsible_else_if = "allow"
+excessive_precision = "allow"
+approx_constant = "allow"
+chunks_exact_to_as_chunks = "allow"
+
+[workspace.dependencies]
+agentengine = { path = "crates/agentengine" }
+agentengine-core = { path = "crates/core" }
+agentengine-sim = { path = "crates/sim" }
+agentengine-gpu = { path = "crates/gpu" }
+agentengine-render = { path = "crates/render" }
+agentengine-canvas = { path = "crates/canvas" }
+agentengine-audio = { path = "crates/audio" }
+agentengine-platform = { path = "crates/platform" }
+agentengine-assets = { path = "crates/assets" }
+agentengine-remote = { path = "crates/remote" }
+agentengine-testkit = { path = "crates/testkit" }
+
+arboard = { version = "=3.7.0", default-features = false }
+blake3 = "=1.8.9"
+block2 = "=0.6.2"
+bytemuck = { version = "1.25", features = ["derive"] }
+cpal = "0.18"
+dirs-sys = "=0.5.0"
+freetype-rs = { version = "=0.39.0", features = ["bundled"] }
+gilrs = "0.11"
+harfbuzz_rs = "=3.0.1"
+image = { version = "0.25", default-features = false, features = ["png", "webp", "jpeg"] }
+indexmap = "2.15"
+lewton = "=0.10.2"
+libm = "0.2"
+nix = { version = "=0.31.4", default-features = false, features = ["user"] }
+notify = "9"
+objc2 = "=0.6.5"
+objc2-app-kit = { version = "=0.3.2", default-features = false }
+objc2-foundation = { version = "=0.3.2", default-features = false }
+png = "0.18"
+pollster = "1"
+rayon = "1.12"
+resvg = { version = "=0.51.0", default-features = false }
+rtrb = "=0.4.1"
+same-file = "=1.0.6"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+sha2 = "0.11"
+tempfile = "3"
+toml = { version = "1", features = ["preserve_order"] }
+unicode-linebreak = "=0.1.5"
+wgpu = { version = "31", default-features = false, features = ["std", "metal", "dx12", "wgsl"] }
+winit = "0.30"
+zstd = "0.14"
+
+# Level 1 costs little per edit and runs numeric tests five times faster.
+[profile.dev]
+opt-level = 1
+# Enough for a backtrace. The rest fills a disk with several checkouts.
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 1
+debug = false
+
+# Only used for whole images, archives and fonts, where level 1 is felt.
+[profile.dev.package.png]
+opt-level = 3
+[profile.dev.package.zstd-sys]
+opt-level = 3
+
+[profile.dev.build-override]
+opt-level = 0
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 8
+debug = "line-tables-only"
+
+# FreeType with the options that text needs. An application must repeat this patch, because
+# Cargo reads patches only from the workspace that is built. See vendor/freetype-sys/README.md.
+[patch.crates-io]
+freetype-sys = { path = "vendor/freetype-sys" }

@@ -1,0 +1,19 @@
+[package]
+name = "agentengine-testkit"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Image comparison, contact sheets and tests in a process of their own"
+
+[lints]
+workspace = true
+
+[dependencies]
+agentengine-core.workspace = true
+png.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

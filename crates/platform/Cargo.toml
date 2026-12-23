@@ -1,0 +1,44 @@
+[package]
+name = "agentengine-platform"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Window, keyboard, mouse, gamepads, clipboard and the folder of a player"
+
+[lints.rust]
+unused_must_use = "deny"
+
+[lints.cargo]
+unused_dependencies = "allow"
+
+[dependencies]
+agentengine-core.workspace = true
+winit.workspace = true
+gilrs.workspace = true
+arboard.workspace = true
+tempfile.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+nix.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-core = "=0.62.2"
+dirs-sys.workspace = true
+same-file.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2.workspace = true
+objc2.workspace = true
+objc2-app-kit = { workspace = true, features = ["NSEvent", "NSScreen", "NSApplication", "NSAlert", "NSResponder", "block2"] }
+objc2-foundation = { workspace = true, features = ["NSString"] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2-app-kit = { workspace = true, features = ["NSApplication", "NSMenu", "NSResponder", "NSGraphicsContext"] }
+objc2-foundation = { workspace = true, features = ["NSString", "NSGeometry"] }
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "=0.62.2"
+features = ["Win32_Graphics_DirectWrite", "Win32_System_SystemInformation", "Win32_UI_WindowsAndMessaging"]

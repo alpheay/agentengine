@@ -1,0 +1,95 @@
+# Drawing
+
+```rust,ignore
+let mut renderer = Renderer::new(&gpu, shader_folder, Quality::default())?;
+renderer.load(&gpu, &scene, &view)?;
+renderer.finish_loading();
+let (frame, stats) = renderer.draw(&gpu, &mut graph, &scene, &view)?;
+```
+
+Call `load` for each scene and quality at the loading screen. After
+`finish_loading`, an undeclared pipeline is a Fault. Set `view.time` in
+seconds. `draw` submits a graph. For several cameras or scenes use
+`renderer.record(&gpu, &mut graph, &scene, &view)?` for each, then
+`graph.submit(&gpu)?`. Call `graph.begin(&gpu)` after abandoning a graph.
+A view can read the texture of a previous view in the same submission.
+
+`renderer.texture(&gpu, &texture)?` returns a wgpu texture, including the
+one to give to CanvasPass::image or to draw a page into. View targets are
+RGBA8 with a single layer and one sample after resolving. Window views
+use `resize(width,height)` and `set_quality(quality)`. Present the last
+`output()?` by blitting to an unorm surface. `read_back(&gpu)?` waits for
+the last submitted picture and returns tightly packed RGBA8 bytes.
+
+## Changing a live view
+
+Use `scene[id]` or `get_mut` to change a node. Motion uploads the draw
+table. Compute composes moving nodes from the persistent local transforms.
+An ordinary material edit writes one row. Each draw binds its own row as
+`materials[MATERIAL]`, which is always index 0. The compiler then works out
+once per draw what depends only on the material, instead of for each pixel.
+Do not index the array with a value from the vertex. A shader with `lighting.wgsl`
+gets a second pipeline without lamps, for objects that only the sun and the
+fill light reach. Switching textures or a shader
+variant, changing instance counts and changing the tree rebuild the draw
+list. A MultiMesh edit writes changed runs and updates the union of active
+instance bounds unless the node supplies explicit bounds. Assemblies retain GPU transforms
+and bounds across unrelated edits. A part replacement writes its slot and
+changes the slot lists when a part changes meshes. Each assembly has independent source
+buffers. Hiding a ship keeps them resident, and growing a ship reallocates
+only its own buffers. Unchanged meshes keep their vertex and index buffers.
+Each scene, target and layer mask has its own view resources. Calling
+`load` retains them until the scene is dropped. Other views expire after
+60 unused recordings.
+
+After `finish_loading`, a plain mesh of at least 64 KiB is prepared on a
+worker. The old mesh on that node stays visible until the replacement is
+ready. A new node appears once uploaded. A recorded view admits up to
+2 MiB of fresh plain meshes, or one larger mesh, using the uncompressed
+size with both index lists. At most 16 meshes wait on workers. Use
+`load` before play for assemblies, MultiMeshes and textures. Their first
+uploads are synchronous. `mesh_bytes()` counts allocated geometry buffers,
+excluding driver overhead and resources held only by in-flight commands.
+
+A visible `Spot { shadow: true, .. }` uses a dedicated 1024² depth map.
+Only one spot per view can cast shadows. Hide or remove the light to release
+its map. The directional light uses a separate two-split atlas. Up to eight
+omni and eight spot lights per object are selected from 32 visible lamps.
+
+Assemblies need `INDIRECT_FIRST_INSTANCE`. The compute passes test bounds,
+select up to four levels of detail and compact in stable slot order for
+each surface and level. Statistics exclude indirect primitives until
+`assembly_triangles(&gpu)?` reads the camera, near and far counts after
+submission. Use `reload` to replace a shader set after editing WGSL.
+
+Use `preload(&gpu, &shaders)` for a registry without a scene. Each shader
+and sample count can be reused across scenes. An uppercase WGSL override
+matching a parameter specializes a pipeline per value tuple at load.
+The default must read the material row for unseen values in play. Use
+ordinary row reads for animated parameters. `pipeline_count()` counts
+loaded render and compute stages, including general fallbacks.
+
+A background alpha below one selects an RGBA8 scene target, preserving
+eight bits of coverage through MSAA, the lens and readback. Opaque views
+use RGB10A2. Load both modes before play if the view switches between them.
+Use a transparent black clear for icons. The sky still covers its pixels.
+The view texture and `read_back` return premultiplied RGB. When using
+straight-alpha blending (including the current canvas), divide RGB by
+nonzero alpha once before compositing to avoid dark edges.
+
+Only the first opaque pass casts a shadow. Shadows honor the material's
+cull mode unless the node requests both sides. Directional masks affect
+lighting and sun casters. Range margins use hysteresis. A hidden object
+enters at the inner edge and leaves at the outer edge. The renderer rejects
+`depth=prepass` at load until it has an alpha-tested depth stage.
+
+## Numbers on the card
+
+Normals, tangents, vertex colors, and the colors and custom data of instances
+are cut to fewer bits, not rounded, bit for bit like Godot. Pass them as they
+are. A normal or tangent read back from 16 bits keeps its direction, where
+Godot would move it a step if a script stored it again.
+
+A node's normals turn by the inverse transpose of its transform. The copies of a
+MultiMesh or an Assembly turn theirs by their plain matrix like in Godot, also
+when squeezed. Set `Node::upright_normals` where they stand for Godot's nodes.

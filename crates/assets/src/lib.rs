@@ -1,0 +1,36 @@
+//! Cooked asset formats, loading, hot reload and schema checks.
+//!
+//! [`cook()`] turns source files into a folder of content-addressed blobs and a
+//! manifest. [`Assets`] loads from that folder, or from one pack file, by path.
+//! [`Watcher`] cooks and reloads what changes while the game runs, and the
+//! tuning tables of [`agentengine_core::Table`] too.
+mod assets;
+mod blob;
+mod cook;
+mod dds;
+mod font;
+mod gltf;
+mod manifest;
+mod model;
+mod numbers;
+mod ogg;
+mod pattern;
+mod qoa;
+mod recipe;
+mod sound;
+mod sources;
+mod store;
+mod svg;
+mod texture;
+mod watch;
+
+pub use assets::{Asset, Assets, Handle};
+pub use cook::{Report, Root, cook};
+pub use font::Font;
+pub use manifest::{Entry, Kind, Manifest};
+pub use model::{Lod, Material, Mesh, Model, Node, Surface, octahedral_decode, octahedral_encode};
+pub use numbers::{NumberType, Numbers};
+pub use sound::{Codec, Sound, Stream};
+pub use store::write_pack;
+pub use texture::{Format, Region, Texture, add_levels};
+pub use watch::{Change, Watcher};

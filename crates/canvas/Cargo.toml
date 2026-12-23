@@ -1,0 +1,26 @@
+[package]
+name = "agentengine-canvas"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "2D paths, style boxes and shaped text"
+
+[lints]
+workspace = true
+
+[dependencies]
+agentengine-core = { workspace = true, features = ["bytemuck"] }
+bytemuck.workspace = true
+freetype-rs.workspace = true
+harfbuzz_rs.workspace = true
+unicode-linebreak.workspace = true
+
+[dev-dependencies]
+agentengine-testkit.workspace = true
+agentengine-platform.workspace = true
+agentengine-core = { workspace = true, features = ["system-math"] }
+image.workspace = true
+serde_json.workspace = true

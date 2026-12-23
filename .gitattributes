@@ -1,0 +1,5 @@
+# Text has the same bytes on every platform, because hashes cover some of it.
+* text=auto eol=lf
+*.ttf binary
+*.ogg binary
+*.png binary

@@ -1,0 +1,44 @@
+[package]
+name = "agentengine"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "A game engine that coding agents can run, inspect and test"
+
+[lints]
+workspace = true
+
+[features]
+default = ["sim", "gpu", "render", "canvas", "audio", "platform", "assets"]
+sim = ["dep:agentengine-sim"]
+gpu = ["dep:agentengine-gpu"]
+render = ["gpu", "canvas", "dep:agentengine-render"]
+canvas = ["dep:agentengine-canvas"]
+audio = ["dep:agentengine-audio"]
+platform = ["dep:agentengine-platform"]
+assets = ["dep:agentengine-assets"]
+# The socket for agents. Leave it out of a build for players, so that it has no code that could listen.
+remote = ["dep:agentengine-remote", "agentengine-remote/server"]
+testkit = ["dep:agentengine-testkit"]
+# Shaders are only what was compiled in, never the files next to the sources.
+packaged = ["agentengine-gpu?/packaged"]
+
+[dependencies]
+agentengine-core.workspace = true
+agentengine-sim = { workspace = true, optional = true }
+agentengine-gpu = { workspace = true, optional = true }
+agentengine-render = { workspace = true, optional = true }
+agentengine-canvas = { workspace = true, optional = true }
+agentengine-audio = { workspace = true, optional = true }
+agentengine-platform = { workspace = true, optional = true }
+agentengine-assets = { workspace = true, optional = true }
+agentengine-remote = { workspace = true, optional = true }
+agentengine-testkit = { workspace = true, optional = true }
+
+[dev-dependencies]
+agentengine = { path = ".", features = ["remote", "testkit"] }
+serde_json.workspace = true
+tempfile.workspace = true

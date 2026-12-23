@@ -1,0 +1,21 @@
+[package]
+name = "agentengine-audio"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "3D sound mixer with buses, filters and streamed Vorbis"
+
+[lints.rust]
+unused_must_use = "deny"
+
+[lints.cargo]
+unused_dependencies = "allow"
+
+[dependencies]
+agentengine-core.workspace = true
+cpal.workspace = true
+lewton.workspace = true
+rtrb.workspace = true

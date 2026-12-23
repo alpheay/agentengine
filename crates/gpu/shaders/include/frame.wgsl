@@ -1,0 +1,116 @@
+// What all draws of one pass share: group 0.
+#include "std.wgsl"
+
+struct Frame {
+    // View space looks along -z. The shaders' own projection has z from 1 at the
+    // near plane to -1 at the far plane and y pointing down the screen.
+    view: mat4x4f,
+    inv_view: mat4x4f,
+    projection: mat4x4f,
+    inv_projection: mat4x4f,
+    // View space to clip space of the GPU.
+    clip: mat4x4f,
+    // View space to a place in the shadow atlas.
+    shadow_near: mat4x4f,
+    shadow_far: mat4x4f,
+    camera: vec3f,
+    time: f32,
+    viewport: vec2f,
+    pixel: vec2f,
+    ambient: vec3f,
+    reflection: f32,
+    fog_color: vec3f,
+    fog_density: f32,
+    fog_begin: f32,
+    fog_end: f32,
+    fog_curve: f32,
+    sun_scatter: f32,
+    // The sun casts shadows, the fill light does not. Both directions are in
+    // view space and point to the light.
+    sun: vec3f,
+    sun_specular: f32,
+    sun_color: vec3f,
+    shadow_opacity: f32,
+    fill: vec3f,
+    fill_specular: f32,
+    fill_color: vec3f,
+    fog: f32,
+    shadow_split: vec2f,
+    shadow_fade: vec2f,
+    shadow_normal_bias: vec2f,
+    shadow_pixel: f32,
+    shadow_bias: f32,
+    spot_clip: mat4x4f,
+    // Where the zero of all positions is in the world, on whole multiples of 1024 m.
+    origin: vec3f,
+}
+
+struct Light {
+    position: vec3f,
+    inv_radius: f32,
+    color: vec3f,
+    attenuation: f32,
+    direction: vec3f,
+    specular: f32,
+    // Below -1 for a light that shines everywhere.
+    cone: f32,
+    cone_attenuation: f32,
+    casts_shadow: f32,
+    pad: f32,
+}
+
+struct Draw {
+    // Rows of the node's own transform.
+    model: array<vec4f, 3>,
+    // One bit per light that reaches the object.
+    lights: u32,
+    first_instance: u32,
+    // Bit 0 requests motion. Bits 1 and 2 exclude the sun and fill light. Bit 3 marks
+    // copies with plain normals.
+    mode: u32,
+    pad: u32,
+}
+
+struct Instance {
+    // Instance transform relative to the floating origin.
+    model: array<vec4f, 3>,
+    color: vec2u,
+    custom: vec2u,
+    draw: u32,
+    pad: array<u32, 3>,
+}
+
+@group(0) @binding(0) var<uniform> frame: Frame;
+@group(0) @binding(1) var<storage, read> lights: array<Light>;
+@group(0) @binding(2) var<storage, read> draws: array<Draw>;
+@group(0) @binding(3) var<storage, read> instances: array<Instance>;
+
+@group(0) @binding(4) var nearest_clamp: sampler;
+@group(0) @binding(5) var nearest_repeat: sampler;
+@group(0) @binding(6) var linear_clamp: sampler;
+@group(0) @binding(7) var linear_repeat: sampler;
+@group(0) @binding(8) var nearest_mipmap_clamp: sampler;
+@group(0) @binding(9) var nearest_mipmap_repeat: sampler;
+@group(0) @binding(10) var linear_mipmap_clamp: sampler;
+@group(0) @binding(11) var linear_mipmap_repeat: sampler;
+@group(0) @binding(12) var linear_mipmap_anisotropic_clamp: sampler;
+@group(0) @binding(13) var linear_mipmap_anisotropic_repeat: sampler;
+
+// Only the color passes bind these.
+@group(2) @binding(0) var shadow_atlas: texture_depth_2d;
+@group(2) @binding(1) var shadow_compare: sampler_comparison;
+@group(2) @binding(2) var radiance: texture_cube<f32>;
+@group(2) @binding(3) var spot_depth: texture_depth_2d;
+@group(3) @binding(0) var scene_color_texture: texture_2d<f32>;
+@group(3) @binding(1) var scene_depth_texture: texture_2d<f32>;
+
+// The solid scene behind a transparent surface, one texel of its only level.
+// Godot's OpenGL renderer makes such a copy, so a reflection in rough
+// water is broken up by the waves and never blurred.
+fn scene_color(uv: vec2f) -> vec4f {
+    return textureSampleLevel(scene_color_texture, nearest_clamp, uv, 0.0);
+}
+fn scene_depth(uv: vec2f) -> vec4f {
+    let at = clamp(vec2i(floor(uv * frame.viewport)), vec2i(0), vec2i(frame.viewport) - 1);
+    return vec4f(textureLoad(scene_depth_texture, at, 0).r, 0.0, 0.0, 1.0);
+}

@@ -1,0 +1,51 @@
+// A sky draws behind everything and into the small cube that metal reflects.
+#include "frame.wgsl"
+
+override AT_CUBEMAP_PASS: bool = false;
+const MATERIAL: u32 = 0u;
+
+var<private> EYEDIR: vec3f;
+var<private> COLOR: vec3f;
+
+struct SkyIn {
+    @builtin(position) clip: vec4f,
+    @location(0) at: vec2f,
+    @location(1) @interpolate(flat) face: u32,
+}
+
+@vertex
+fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) face: u32) -> SkyIn {
+    let at = vec2f(f32(vertex & 1u) * 4.0 - 1.0, f32(vertex >> 1u) * 4.0 - 1.0);
+    // Depth 0 is infinitely far away.
+    return SkyIn(vec4f(at, 0.0, 1.0), at, face);
+}
+
+fn cube_direction(at: vec2f, face: u32) -> vec3f {
+    let p = vec2f(at.x, -at.y);
+    switch face {
+        case 0u: { return vec3f(1.0, -p.y, -p.x); }
+        case 1u: { return vec3f(-1.0, -p.y, p.x); }
+        case 2u: { return vec3f(p.x, 1.0, p.y); }
+        case 3u: { return vec3f(p.x, -1.0, -p.y); }
+        case 4u: { return vec3f(p.x, -p.y, 1.0); }
+        default: { return vec3f(-p.x, -p.y, -1.0); }
+    }
+}
+
+@fragment
+fn fs(in: SkyIn) -> @location(0) vec4f {
+    if AT_CUBEMAP_PASS {
+        EYEDIR = normalize(cube_direction(in.at, in.face));
+    } else {
+        let ray = vec3f(in.at.x / frame.clip[0][0], in.at.y / frame.clip[1][1], -1.0);
+        EYEDIR = normalize(mat3_from4(frame.inv_view) * ray);
+    }
+    sky();
+    let color = max(COLOR, vec3f(0.0));
+    if AT_CUBEMAP_PASS {
+        return vec4f(color, 1.0);
+    }
+    // The two curves are approximations and no exact inverses. The pair of them
+    // turns the darkest greys of a night sky black.
+    return vec4f(linear_to_srgb(srgb_to_linear(color)), 1.0);
+}

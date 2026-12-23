@@ -1,0 +1,31 @@
+[package]
+name = "agentengine-gpu"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Device, frame graph and WGSL pipelines on Metal and Direct3D 12"
+
+[lints.rust]
+unused_must_use = "deny"
+
+[lints.cargo]
+unused_dependencies = "allow"
+
+[features]
+packaged = []
+counters = ["wgpu/counters"]
+
+[dependencies]
+agentengine-core.workspace = true
+wgpu.workspace = true
+pollster.workspace = true
+bytemuck.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+libloading = "0.8"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2.workspace = true
