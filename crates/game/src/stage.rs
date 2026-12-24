@@ -648,17 +648,7 @@ impl Stage {
                             Err(fault) => self.faults.push(fault.at(format!("assets/{file}"), 0)),
                         }
                     }
-                    let look = surface.material.and_then(|m| model.materials.get(m as usize)).map(|m| Material {
-                        color: m.color,
-                        metallic: m.metallic,
-                        roughness: m.roughness,
-                        emission: m.color,
-                        energy: m.glow,
-                        texture: m.image.clone(),
-                        normal: m.normal_map.as_ref().map(|(file, _)| file.clone()),
-                        ..Material::default()
-                    });
-                    let look = look.unwrap_or_default();
+                    let look = surface.material.map(|m| still(model, m as usize)).unwrap_or_default();
                     pieces.push(Piece { form, place, bounds: surface.bounds, look });
                 }
             }
@@ -716,6 +706,34 @@ impl Group {
             upright_normals: true,
             ..Node::from(MultiMesh::new(self.mesh.clone(), copies.clone())).material(self.material.clone())
         }));
+    }
+}
+
+/// The look of a surface in a file, for a model that stands still. An entity can only say the same.
+fn still(file: &agentengine_assets::Model, i: usize) -> Material {
+    let Some(m) = file.materials.get(i) else { return Material::default() };
+    let none = agentengine_assets::Finish::default();
+    let finish = file.finishes.get(i).unwrap_or(&none);
+    // Light in a file is linear and can be stronger than a color.
+    let (emission, energy) = finish.emission.map_or((m.color, m.glow), |light| {
+        let strength = light.into_iter().fold(1., f32::max);
+        let [r, g, b] = light.map(|part| part / strength);
+        (Color::new(r, g, b, 1.).linear_to_srgb(), strength)
+    });
+    Material {
+        color: m.color,
+        metallic: m.metallic,
+        roughness: m.roughness,
+        emission,
+        energy,
+        finish: match finish.alpha {
+            agentengine_assets::Alpha::Blend => Finish::Glass,
+            _ if finish.unlit => Finish::Unshaded,
+            _ => Finish::Lit,
+        },
+        texture: m.image.clone(),
+        normal: m.normal_map.as_ref().map(|(file, _)| file.clone()),
+        ..Material::default()
     }
 }
 
@@ -882,4 +900,24 @@ fn tangents(points: &[Vec3], normals: &[Vec3], uv: &[Vec2], indices: &[u32]) -> 
         Vec4::new(flat.x, flat.y, flat.z, side)
     };
     normals.iter().zip(&sums).map(make).collect()
+}
+
+#[test]
+fn a_model_that_stands_still_shines_as_its_file_says() {
+    let plain: agentengine_assets::Material = serde_json::from_value(
+        serde_json::json!({"name": "", "color": [1., 1., 1., 1.], "metallic": 0., "roughness": 1., "glow": 0.}),
+    )
+    .unwrap();
+    let finish = |emission, unlit| agentengine_assets::Finish { emission, unlit, ..Default::default() };
+    let mut file = agentengine_assets::Model::default();
+    file.materials = vec![plain; 3];
+    file.finishes = vec![finish(Some([4., 1., 0.]), false), finish(Some([0., 0.5, 0.]), true), finish(None, false)];
+    let light = |i| {
+        let look = still(&file, i);
+        let color = look.emission.srgb_to_linear();
+        ([color.r, color.g, color.b].map(|part| (part * look.energy * 100.).round() / 100.), look.finish)
+    };
+    assert_eq!(light(0), ([4., 1., 0.], Finish::Lit));
+    assert_eq!(light(1), ([0., 0.5, 0.], Finish::Unshaded));
+    assert_eq!(light(2).0, [0.; 3]);
 }
