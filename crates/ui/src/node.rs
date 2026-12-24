@@ -443,6 +443,10 @@ impl Node {
     pub fn visible(&self) -> Rect2 {
         self.rect().intersection(self.clip)
     }
+    /// Whether there is more in it than fits.
+    pub fn scrolls(&self, axis: usize) -> bool {
+        self.layout.scroll[axis] && self.content[axis] > self.size[axis] + 0.5
+    }
     /// Can have the focus.
     pub fn takes_focus(&self) -> bool {
         self.flags & (is::ACTIVE | is::DISABLED | is::PASSIVE) == is::ACTIVE

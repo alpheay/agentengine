@@ -405,6 +405,22 @@ impl Ui {
         }
         if let Act::Scroll(lines) = act {
             let at = node.visible().get_center();
+            let hit = self.hit_by_wheel(at);
+            if let Some(cover) = hit
+                && !self.scene.below(i).contains(&cover)
+                && !self.scene.below(cover).contains(&i)
+            {
+                return Err(self.covered(&path, i, cover));
+            }
+            let out = |i: &usize| {
+                let node = &self.scene.nodes[*i];
+                (*i != 0 && !node.is(is::LAYER)).then_some(node.parent as usize)
+            };
+            if !std::iter::successors(hit, out).any(|i| self.scene.nodes[i].scrolls(1)) {
+                return Err(
+                    Fault::new(format!("there is nothing to scroll in `{path}`")).fix("all of it is there already")
+                );
+            }
             self.point(at);
             self.input(Event::Wheel(Vec2::new(0., -lines)));
             return Ok(());

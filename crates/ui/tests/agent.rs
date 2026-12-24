@@ -141,6 +141,37 @@ fn an_act_scrolls_to_its_widget_first() {
 }
 
 #[test]
+fn a_list_of_texts_scrolls_unless_something_is_in_the_way() {
+    let mut stage = stage();
+    let mut sure = false;
+    let page = |ui: &mut Ui, sure: &mut bool| {
+        ui.height(200).list("lines", 1000, |ui, row| ui.label(format!("line {row}")));
+        ui.id("alone").label("One");
+        ui.modal("Sure", sure, |ui| ui.button("Yes").clicked());
+    };
+    stage.frame(|ui| page(ui, &mut sure));
+    stage.point("lines");
+    assert!(stage.ui.input(Event::Wheel(Vec2::new(0., -3.))), "the game does not get it too");
+    stage.wait(0.5, |ui| page(ui, &mut sure));
+    assert!(stage.ui.get("lines/0").is_err() && stage.ui.get("lines/5").is_ok());
+    // The bar at its right edge.
+    let (list, before) = (stage.ui.get("lines").unwrap().rect, stage.ui.tree().to_string());
+    let bar = |y: f32| Vec2::new(list.end().x - 3., list.position.y + y);
+    stage.ui.input(Event::Pointer(bar(2.)));
+    assert!(stage.left(true));
+    stage.ui.input(Event::Pointer(bar(100.)));
+    stage.left(false);
+    stage.wait(0.5, |ui| page(ui, &mut sure));
+    assert_ne!(stage.ui.tree().to_string(), before);
+    let refusal = stage.ui.act("alone", Act::Scroll(3.)).unwrap_err();
+    assert_eq!(refusal.cause, "there is nothing to scroll in `alone`");
+    sure = true;
+    stage.frame(|ui| page(ui, &mut sure));
+    let refusal = stage.ui.act("lines", Act::Scroll(3.)).unwrap_err();
+    assert_eq!(refusal.cause, "`lines` is covered by the dialog `sure`");
+}
+
+#[test]
 fn problems_tell_what_a_picture_would_show() {
     let mut stage = stage();
     let mut tell = |describe: &mut dyn FnMut(&mut Ui)| {
