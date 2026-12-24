@@ -638,10 +638,10 @@ impl Stage {
             let made = models::soft_material(&*library.model(file)?, *i as usize, |path| Ok(library.texture(path)));
             made.map_err(|fault| self.faults.push(fault)).ok()
         });
-        let made = match skin.finish {
-            _ if from_file.is_some() => from_file.expect("it is there"),
-            Finish::Glass => render::Material::new(SoftGlass::default()),
-            finish => render::Material::new(Soft {
+        let made = match (from_file, skin.finish) {
+            (Some(material), _) => material,
+            (None, Finish::Glass) => render::Material::new(SoftGlass::default()),
+            (None, finish) => render::Material::new(Soft {
                 unshaded: finish == Finish::Unshaded,
                 normal_scale: skin.normal.as_ref().map_or(0., |(_, strength)| f32::from_bits(*strength)),
                 albedo_texture: skin.texture.as_ref().map_or(Texture::White, |file| library.texture(file)),

@@ -140,7 +140,7 @@ fn gather(world: &mut World, ground: &dyn Ground, seconds: f64, options: &Option
     }
     for other in options.passing {
         let entity = other.entity;
-        if !(other.at.is_finite() && other.velocity.is_finite() && other.radius >= 0.)
+        if !(other.at.is_finite() && other.velocity.is_finite() && other.radius.is_finite() && other.radius >= 0.)
             || world.has::<Walker>(entity)
             || world.has::<Obstacle>(entity)
         {

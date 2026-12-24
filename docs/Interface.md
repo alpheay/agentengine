@@ -82,7 +82,7 @@ impl Game for State {
                     if let Some(ghost) = world.get_mut::<Ghost>(hero) {
                         ghost.fear += random.range(0.5, 1.);
                     }
-                    step.sound("hit", ()).pitch = 1.2; // Everywhere. In space also at a `Vec3`.
+                    step.sound("hit", at).pitch = 1.2; // At a `Vec2` or a `Vec3`, or `()` for everywhere.
                     step.effect(world, "sparks", at);
                     step.spawn(world, "coin", "", at); // `None` and a line in the log if it does not work.
                     self.score += 1;
@@ -101,7 +101,7 @@ impl Game for State {
     fn world_mut(&mut self) -> Option<&mut World> {
         Some(&mut self.world)
     }
-    /// For a page with settings.
+    /// For a page with settings. Steps, jumps, hits and music need no code: `describe sounds`, `describe sound`.
     fn preferences(&self) -> Preferences {
         Preferences { volume: self.volume, ..Preferences::default() }
     }
