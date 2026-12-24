@@ -1,5 +1,6 @@
 //! Scripts, pictures, recordings and tests.
 use crate::helper::{Project, says};
+use std::process::Stdio;
 
 #[test]
 fn a_round_is_one_call() {
@@ -53,6 +54,8 @@ fn a_round_is_one_call() {
     says(&game.good(&["stats"]), &["median", "squares  0.25"]);
     let (code, said) = game.call(&["do", "-"], "step 5\nhash\n");
     assert!(code == 0 && said.contains("\nhash "), "{said}");
+    // The quotes can be forgotten.
+    says(&game.good(&["do", "until", "ball/on_floor", "--max", "600"]), &["on_floor = true"]);
 }
 
 #[test]
@@ -90,6 +93,53 @@ fn a_mistake_says_where_it_is() {
     let said = game.bad(1, &["--json", "expect", "ball/at", "==", "3"]);
     let error: serde_json::Value = serde_json::from_str(&said).unwrap();
     assert_eq!((&error["error"]["code"], error["error"]["cause"].is_string()), (&1.into(), true));
+}
+
+/// As in `agentengine do SCRIPT | head -1`.
+#[test]
+fn a_script_goes_on_when_nobody_reads_it() {
+    let game = Project::new();
+    game.good(&["run"]);
+    let unread = |script: &str| {
+        let mut command = game.command(&["do", script]);
+        let mut child = command.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        drop((child.stdout.take(), child.stderr.take()));
+        child.wait().unwrap().code()
+    };
+    assert_eq!(unread("state; state; step 40"), Some(0));
+    assert_eq!(unread("state; step 2; expect ball/at == 9; step 100"), Some(1));
+    says(&game.good(&["hash"]), &["tick 42\n"]);
+}
+
+#[test]
+fn a_block_without_steps_ends_too() {
+    let game = Project::new();
+    game.good(&["run"]);
+    let said = game.bad(6, &["--timeout", "1", "do", "repeat 100000000 { let x = ball/at }; step"]);
+    says(&said, &["the time is over: ", " of 100000000 rounds are done", "not run: step", "`--timeout 600`"]);
+}
+
+#[test]
+fn a_try_that_cannot_be_leaves_the_game_alone() {
+    let game = Project::new();
+    game.good(&["run", "step 30; resume"]);
+    let runs = || {
+        says(&game.good(&["list"]), &["runs"]);
+        assert!(!game.good(&["hash"]).contains("interrupted"));
+    };
+    says(&game.bad(1, &["try", "step", "--diff", "bal"]), &["did you mean `ball`?"]);
+    runs();
+    // The folder for the state is none.
+    std::fs::remove_dir_all(game.root.join(".x/saves")).unwrap();
+    game.write(".x/saves", "");
+    game.bad(1, &["try", "step"]);
+    runs();
+    std::fs::remove_file(game.root.join(".x/saves")).unwrap();
+    // Going back is no command, so the recording would prove nothing.
+    game.good(&["do", "pause; record start tests/a.replay; step 5"]);
+    says(&game.bad(1, &["try", "step 5"]), &["a recording is running", "`record stop` first"]);
+    game.good(&["do", "step 5; record stop"]);
+    says(&game.good(&["replay", "tests/a.replay"]), &["the recording agrees"]);
 }
 
 #[test]

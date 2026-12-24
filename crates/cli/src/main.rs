@@ -22,6 +22,7 @@ use args::{Args, duration};
 use launch::Start;
 use out::Context;
 use problem::{Kind, Problem, Result, closest};
+use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use step::Step;
@@ -48,7 +49,8 @@ fn main() -> ExitCode {
         Context::new(PathBuf::new(), None, out::PATIENCE)
             .say(&serde_json::json!({"error": problem.to_value()}).to_string());
     } else {
-        eprintln!("{problem}");
+        // With `2>&1 | head` nobody reads this either.
+        let _ = writeln!(std::io::stderr(), "{problem}");
     }
     ExitCode::from(problem.kind as u8)
 }
@@ -106,7 +108,8 @@ pub fn execute(context: &mut Context, command: &str, words: Vec<Word>) -> Result
             launch::restart(context, &steps)
         }
         "do" => {
-            let steps = script(context, args.rest()?)?;
+            // Without quotes the options belong to the step.
+            let steps = script(context, args.left())?;
             if steps.is_empty() {
                 return Err(Problem::usage("`do` needs steps").fix("such as `agentengine do \"step 60; state\"`"));
             }
@@ -114,7 +117,7 @@ pub fn execute(context: &mut Context, command: &str, words: Vec<Word>) -> Result
         }
         "try" => {
             let diff = args.text("--diff")?;
-            let steps = script(context, args.rest()?)?;
+            let steps = script(context, args.left())?;
             play::attempt(&mut play::find(context)?, context, &steps, diff.as_deref())
         }
         "check" => {
@@ -165,7 +168,7 @@ pub fn execute(context: &mut Context, command: &str, words: Vec<Word>) -> Result
         name => {
             let known: Vec<&str> = COMMANDS.iter().chain(step::NAMES).copied().collect();
             Err(Problem::usage(format!("there is no command `{name}`")).fix(format!(
-                "{} `agentengine help` shows all; a verb of the game itself: `call {name}`",
+                "{}`agentengine help` shows all; a verb of the game itself: `call {name}`",
                 nearest(name, &known)
             )))
         }
@@ -175,7 +178,7 @@ pub fn execute(context: &mut Context, command: &str, words: Vec<Word>) -> Result
 /// The advice without the whole list, which `help` has.
 fn nearest(name: &str, known: &[&str]) -> String {
     let advice = closest(name, known);
-    if advice.starts_with("use one of") { String::new() } else { advice }
+    if advice.starts_with("use one of") { String::new() } else { advice + " " }
 }
 
 /// A step as a command of its own.

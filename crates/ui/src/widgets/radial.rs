@@ -25,6 +25,14 @@ pub(crate) fn sector_at(node: &Node, at: Vec2) -> Option<u32> {
     Some((turn * count as f32 + 0.5).rem_euclid(count as f32) as u32 % count)
 }
 
+/// The middle of the sector that is chosen.
+pub(crate) fn chosen_at(node: &Node) -> Option<Vec2> {
+    let Look::Radial { count, chosen: Some(chosen) } = node.look else { return None };
+    let (center, _, outer) = ring_of(node);
+    let (sin, cos) = real::sincosf(chosen as f32 / count as f32 * std::f32::consts::TAU);
+    Some(center + Vec2::new(sin, -cos) * f64::from(outer * 0.71))
+}
+
 impl Ui {
     /// Choose one of a few around a centre, with the pointer, the arrow keys or the shoulder of a stick. `chosen` is
     /// the marked one. [`clicked`](Response::clicked) when the player takes it.

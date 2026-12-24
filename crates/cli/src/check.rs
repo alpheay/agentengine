@@ -21,7 +21,10 @@ pub fn run(context: &mut Context, start: &Start, types_only: bool) -> Result<()>
         // Only the game knows what its files mean.
         match read_by_the_game(context, start) {
             Ok(more) => {
-                faults.extend(more.into_iter().filter(|fault| !faults.contains(fault)).collect::<Vec<_>>());
+                // One that does not parse is told already, and the game may name it by its whole path.
+                let known: Vec<PathBuf> = faults.iter().map(file).filter(|file| file.file_name().is_some()).collect();
+                let told = |fault: &Problem| known.iter().any(|known| file(fault).ends_with(known));
+                faults.extend(more.into_iter().filter(|fault| !told(fault)));
                 scenes = ", and the game reads its files";
             }
             Err(e) if e.kind == Kind::No || e.kind == Kind::Usage => scenes = "; no game has read them",
@@ -47,6 +50,16 @@ pub fn run(context: &mut Context, start: &Start, types_only: bool) -> Result<()>
         None if faults.is_empty() => Ok(()),
         None => Err(Problem::no(format!("{} in the files of the game", many(faults.len(), "mistake")))),
     }
+}
+
+/// The file in a place such as `scenes/arena.toml:12`.
+fn file(problem: &Problem) -> PathBuf {
+    let place = &problem.place;
+    place
+        .rsplit_once(':')
+        .filter(|(_, line)| line.parse::<u32>().is_ok())
+        .map_or(place.as_str(), |(file, _)| file)
+        .into()
 }
 
 /// Start the game for a moment, away from the one that may run, and let it read its files again.

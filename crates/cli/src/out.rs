@@ -27,6 +27,8 @@ pub struct Context {
     collected: Option<String>,
     /// The pictures of this call.
     pub pictures: Vec<PathBuf>,
+    /// Whoever read the answers has closed the other end, such as `head`.
+    unread: bool,
 }
 
 /// Agents often stop a command after two minutes. It is better to say before that how far it is.
@@ -46,6 +48,7 @@ impl Context {
             cancelled: Arc::default(),
             collected: None,
             pictures: Vec::new(),
+            unread: false,
         }
     }
 
@@ -70,12 +73,11 @@ impl Context {
                 all.push_str(text);
                 all.push('\n');
             }
+            None if self.unread => {}
             None => {
                 let mut out = std::io::stdout().lock();
-                // Whoever closed the other end, such as `head`, wants no more.
-                if writeln!(out, "{text}").and_then(|()| out.flush()).is_err() {
-                    std::process::exit(0);
-                }
+                // The rest of a script still has to run, and the exit code to tell how it went.
+                self.unread = writeln!(out, "{text}").and_then(|()| out.flush()).is_err();
             }
         }
     }
