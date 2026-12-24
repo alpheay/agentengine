@@ -184,12 +184,12 @@ impl Reflect for Physics {
         codec::hash(&*self.state, hash);
     }
     fn each_part(&self, visit: &mut dyn FnMut(Part<'_>)) {
-        let mut part = |key, item: &dyn Reflect| visit(Part { key, item, saved: true });
-        part("gravity", &self.gravity);
-        part("unit", &self.unit);
-        part("iterations", &self.iterations);
+        let mut part = |key, item: &dyn Reflect, saved| visit(Part { key, item, saved });
+        part("gravity", &self.gravity, true);
+        part("unit", &self.unit, true);
+        part("iterations", &self.iterations, true);
         for key in &VIEWS[1..] {
-            self.view(key, &mut |item| part(key, item));
+            self.view(key, &mut |item| part(key, item, false));
         }
     }
     fn with_part(&self, key: &str, visit: &mut dyn FnMut(&dyn Reflect)) -> bool {

@@ -21,6 +21,7 @@ pub struct Animator {
     /// The name of a graph in the library. Without one, every clip of the model is a state.
     pub graph: String,
     /// The state or clip that is shown.
+    #[reflect(live)]
     pub state: String,
     /// Seconds that a change takes when `state` is written.
     #[reflect(min = 0)]
@@ -35,6 +36,7 @@ pub struct Animator {
     /// Where hands, feet and eyes should go, by the name of the bone.
     pub goals: BTreeMap<String, Goal>,
     /// What is shown now, and what fades away below it.
+    #[reflect(memory)]
     pub playing: Vec<Playing>,
     /// The events of the last step, such as `footstep`. A rule may read them before the next one, so
     /// they are saved, and so is `moved`.
@@ -52,6 +54,7 @@ pub struct Animator {
 pub struct Track {
     /// The state or clip that is shown, or empty for none.
     pub state: String,
+    #[reflect(memory)]
     pub playing: Vec<Playing>,
 }
 
@@ -113,6 +116,7 @@ pub struct Goal {
     #[reflect(min = 0, max = 1)]
     pub weight: f64,
     /// The part of the weight that is reached by now. It changes within `fade` seconds.
+    #[reflect(memory)]
     pub now: f64,
     #[reflect(min = 0)]
     pub fade: f64,

@@ -23,12 +23,15 @@ pub struct SpriteAnimation {
     #[reflect(min = 0)]
     pub speed: f32,
     /// Seconds since the start of the clip.
+    #[reflect(memory)]
     pub time: f64,
     /// Play the clip once and then this one, whatever the sheet says.
     pub then: Option<String>,
     /// Whether the clip was played to its end and stays at its last frame.
+    #[reflect(live)]
     pub finished: bool,
     /// Whether the first frame has been shown, and so its events have happened.
+    #[reflect(memory)]
     pub started: bool,
 }
 

@@ -119,10 +119,13 @@ pub struct Walker {
     pub patience: f32,
     /// What areas and links cost for this one, if that is not what they cost for all. `inf` forbids one.
     pub costs: Costs,
+    #[reflect(live)]
     pub state: WalkerState,
     /// The velocity that `navigate` has chosen for this tick.
+    #[reflect(live)]
     pub wanted: Vec3,
     /// What `navigate` remembers between two ticks.
+    #[reflect(memory)]
     pub memory: Memory,
 }
 
@@ -233,6 +236,7 @@ pub struct Obstacle {
     /// How far the position of its transform is above its lowest point.
     pub lift: f32,
     /// Where it was in the last tick, which tells how fast it is.
+    #[reflect(memory)]
     pub seen: Option<Vec3>,
 }
 

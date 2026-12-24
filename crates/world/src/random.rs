@@ -8,6 +8,7 @@ use agentengine_reflect::Reflect;
 /// happens in the others.
 #[derive(Clone, Debug, PartialEq, Eq, Reflect)]
 pub struct Random {
+    #[reflect(memory)]
     state: u64,
 }
 

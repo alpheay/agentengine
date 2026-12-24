@@ -45,6 +45,7 @@ pub struct Camera2 {
     #[reflect(min = 0)]
     pub smoothing: f32,
     /// Whether it has reached what it follows for the first time. The first step jumps there.
+    #[reflect(memory)]
     pub arrived: bool,
 
     /// How hard the camera shakes now, from 0 to 1. It fades by itself. See [`shake`](Self::shake).
@@ -59,6 +60,7 @@ pub struct Camera2 {
     #[reflect(min = 0.01)]
     pub shake_seconds: f32,
     /// How long it has been shaking altogether.
+    #[reflect(memory)]
     pub shaken: f64,
 }
 
