@@ -11,7 +11,7 @@ mod server;
 pub use client::{Answer, Client, Failure};
 pub use entry::{Entry, entries};
 #[cfg(feature = "server")]
-pub use server::{Flow, Input, Options, RenderPort, RenderSide, Server, SimPort, SimSide};
+pub use server::{Flow, Input, Options, Picture, RenderPort, RenderSide, Server, SimPort, SimSide};
 
 /// Raised with every change that an older client or game would misunderstand.
 pub const PROTOCOL: u64 = 1;

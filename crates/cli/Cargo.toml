@@ -1,0 +1,20 @@
+[package]
+name = "agentengine-cli"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The program with which agents make, run, inspect and test games"
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "agentengine"
+path = "src/main.rs"
+
+[dependencies]
+agentengine-remote.workspace = true
+serde_json.workspace = true

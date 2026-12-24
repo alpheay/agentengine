@@ -1,0 +1,26 @@
+[package]
+name = "agentengine-game"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The loop of a game: window or none, state, scenes, pictures and the socket for agents"
+
+[lints]
+workspace = true
+
+[dependencies]
+agentengine-core.workspace = true
+agentengine-reflect.workspace = true
+agentengine-world.workspace = true
+agentengine-sim.workspace = true
+agentengine-gpu.workspace = true
+agentengine-render.workspace = true
+agentengine-canvas.workspace = true
+agentengine-platform.workspace = true
+agentengine-assets.workspace = true
+
+[dev-dependencies]
+agentengine-testkit.workspace = true

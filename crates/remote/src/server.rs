@@ -4,7 +4,7 @@ mod port;
 mod render;
 mod sim;
 
-pub use render::{Input, RenderPort, RenderSide};
+pub use render::{Input, Picture, RenderPort, RenderSide};
 pub use sim::{Flow, SimPort, SimSide};
 
 use crate::entry::{Entry, folder};

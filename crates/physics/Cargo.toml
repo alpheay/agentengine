@@ -1,0 +1,20 @@
+[package]
+name = "agentengine-physics"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Rigid bodies, colliders, characters and casts in space and in the plane, the same on every computer"
+
+[lints]
+workspace = true
+
+[dependencies]
+agentengine-core.workspace = true
+agentengine-reflect.workspace = true
+agentengine-world.workspace = true
+
+[dev-dependencies]
+agentengine-testkit.workspace = true

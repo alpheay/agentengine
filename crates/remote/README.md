@@ -47,7 +47,9 @@ for entry in entries(&worktree) {
 
 | Verb | Arguments | Answer |
 | --- | --- | --- |
-| `state` | `paths`; `*` matches within one key, `""` is everything | value by path, all of one tick |
+| `state` | `paths`; `*` matches within one key, `""` is everything. With `depth`, `{12}` stands for what is deeper | value by path, all of one tick |
+| `describe` | `about`, or nothing | the types of commands and state as text |
+| `save`, `load` | `file` | the whole state, to go back to it or to go on after a rebuild |
 | `set` | `path`, `text` | the new value |
 | `hash` | | 16 hex digits |
 | `pause`, `resume` | | |
@@ -59,7 +61,8 @@ for entry in entries(&worktree) {
 | `log` | `since`, a tick | list of `tick`, `event` |
 | `stats` | | `ticks`, and `median`, `p99`, `worst` in ms |
 | `quit` | | comes before the game ends |
-| `shot`, `sheet` | `file`, then `size` or `views` | `file` |
+| `shot` | `file`, and `size`, `view`, `overlays` if wanted | `file` |
+| `sheet` | `file`, `views` | `file` |
 | `reload` | | `errors`: what failed and keeps its old contents |
 | `frame` | | list of `pass`, `ms` |
 | `input` | `kind`: `key`, `button` (`name`, `down`), `pointer`, `wheel` (`x`, `y`), `text` (`text`) | |
@@ -79,7 +82,7 @@ renderer (`other` in the traits).
 - `step` and `until` hold the world and leave it held, also after the client is
   gone, until `resume`. They run in slices of 20 ms, so the loop of the game
   still sees its own orders and other clients are answered in between.
-- `set` and `scenario` are no commands. A replay recorded across one is true
+- `set`, `load` and `scenario` are no commands. A replay recorded across one is true
   only up to there, so `record` writes `<file>.edited` beside it.
 - `record` replaces no file, `shot` and `sheet` only a `.png`, and never what a
   link leads to.

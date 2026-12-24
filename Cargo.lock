@@ -29,18 +29,39 @@ name = "agentengine"
 version = "0.1.0"
 dependencies = [
  "agentengine",
+ "agentengine-animation",
  "agentengine-assets",
  "agentengine-audio",
  "agentengine-canvas",
  "agentengine-core",
+ "agentengine-game",
  "agentengine-gpu",
+ "agentengine-nav",
+ "agentengine-particles",
+ "agentengine-physics",
  "agentengine-platform",
+ "agentengine-reflect",
  "agentengine-remote",
  "agentengine-render",
+ "agentengine-scene",
  "agentengine-sim",
+ "agentengine-sprite",
  "agentengine-testkit",
+ "agentengine-ui",
+ "agentengine-world",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "agentengine-animation"
+version = "0.1.0"
+dependencies = [
+ "agentengine-assets",
+ "agentengine-core",
+ "agentengine-reflect",
+ "agentengine-testkit",
+ "agentengine-world",
 ]
 
 [[package]]
@@ -89,6 +110,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "agentengine-cli"
+version = "0.1.0"
+dependencies = [
+ "agentengine-remote",
+ "serde_json",
+]
+
+[[package]]
 name = "agentengine-core"
 version = "0.1.0"
 dependencies = [
@@ -103,6 +132,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "agentengine-game"
+version = "0.1.0"
+dependencies = [
+ "agentengine-assets",
+ "agentengine-canvas",
+ "agentengine-core",
+ "agentengine-gpu",
+ "agentengine-platform",
+ "agentengine-reflect",
+ "agentengine-render",
+ "agentengine-sim",
+ "agentengine-testkit",
+ "agentengine-world",
+]
+
+[[package]]
 name = "agentengine-gpu"
 version = "0.1.0"
 dependencies = [
@@ -112,6 +157,38 @@ dependencies = [
  "objc2 0.6.5",
  "pollster",
  "wgpu",
+]
+
+[[package]]
+name = "agentengine-nav"
+version = "0.1.0"
+dependencies = [
+ "agentengine-core",
+ "agentengine-reflect",
+ "agentengine-testkit",
+ "agentengine-world",
+]
+
+[[package]]
+name = "agentengine-particles"
+version = "0.1.0"
+dependencies = [
+ "agentengine-core",
+ "agentengine-gpu",
+ "agentengine-reflect",
+ "agentengine-render",
+ "agentengine-testkit",
+ "agentengine-world",
+]
+
+[[package]]
+name = "agentengine-physics"
+version = "0.1.0"
+dependencies = [
+ "agentengine-core",
+ "agentengine-reflect",
+ "agentengine-testkit",
+ "agentengine-world",
 ]
 
 [[package]]
@@ -132,6 +209,25 @@ dependencies = [
  "windows",
  "windows-core",
  "winit",
+]
+
+[[package]]
+name = "agentengine-reflect"
+version = "0.1.0"
+dependencies = [
+ "agentengine-core",
+ "agentengine-reflect-derive",
+ "agentengine-sim",
+ "serde_json",
+]
+
+[[package]]
+name = "agentengine-reflect-derive"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -162,6 +258,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "agentengine-scene"
+version = "0.1.0"
+dependencies = [
+ "agentengine-core",
+ "agentengine-reflect",
+ "agentengine-testkit",
+ "agentengine-world",
+]
+
+[[package]]
 name = "agentengine-sim"
 version = "0.1.0"
 dependencies = [
@@ -171,12 +277,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "agentengine-sprite"
+version = "0.1.0"
+dependencies = [
+ "agentengine-core",
+ "agentengine-gpu",
+ "agentengine-reflect",
+ "agentengine-render",
+ "agentengine-testkit",
+ "agentengine-world",
+]
+
+[[package]]
 name = "agentengine-testkit"
 version = "0.1.0"
 dependencies = [
  "agentengine-core",
  "png",
  "tempfile",
+]
+
+[[package]]
+name = "agentengine-ui"
+version = "0.1.0"
+dependencies = [
+ "agentengine-canvas",
+ "agentengine-core",
+ "agentengine-reflect",
+ "agentengine-testkit",
+]
+
+[[package]]
+name = "agentengine-world"
+version = "0.1.0"
+dependencies = [
+ "agentengine-core",
+ "agentengine-reflect",
 ]
 
 [[package]]

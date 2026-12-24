@@ -36,6 +36,27 @@ pub trait SimSide {
     /// empty path is the whole state.
     fn state(&self, path: &str) -> Result<Vec<(String, Value)>>;
 
+    /// Like [`state`](Self::state), but only down to `depth`: `{12}` stands for a part with 12 parts.
+    fn outline(&self, path: &str, _depth: usize) -> Result<Vec<(String, Value)>> {
+        self.state(path)
+    }
+
+    /// The types of commands and state with their comments and limits, for somebody who has not
+    /// read the code. `about` is the name of a type or a part of it. Empty is everything.
+    fn describe(&self, _about: &str) -> Result<String> {
+        Err(Fault::new("this game does not describe its types"))
+    }
+
+    /// The whole state, from which [`load`](Self::load) goes on.
+    fn save(&self) -> Result<Vec<u8>> {
+        Err(Fault::new("this game cannot save its state here"))
+    }
+
+    /// Put a saved state in place of the present one.
+    fn load(&mut self, _state: &[u8]) -> Result<()> {
+        Err(Fault::new("this game cannot load a state here"))
+    }
+
     /// Change a part of the state, written as JSON or as plain text.
     fn set(&mut self, path: &str, text: &str) -> Result<()>;
 
@@ -114,7 +135,7 @@ struct Recording {
 }
 
 impl SimPort {
-    pub(super) const VERBS: [&str; 14] = [
+    pub(super) const VERBS: [&str; 17] = [
         "state",
         "set",
         "hash",
@@ -129,6 +150,9 @@ impl SimPort {
         "log",
         "stats",
         "quit",
+        "describe",
+        "save",
+        "load",
     ];
 
     pub(super) fn new(inbox: Inbox, status: Arc<Status>) -> Self {
@@ -191,6 +215,12 @@ impl SimPort {
                 game.log(Tick(since)).into_iter().map(entry).collect()
             }),
             "stats" => Ok(stats(game.times())),
+            "describe" => {
+                let about = &request.args()["about"];
+                game.describe(about.as_str().unwrap_or_default()).map(Value::from)
+            }
+            "save" => write(&request, game),
+            "load" => self.load(&request, game),
             "quit" => game.quit().map(|()| {
                 self.held = false;
                 self.jobs.clear();
@@ -217,6 +247,14 @@ impl SimPort {
         let name = request.text("name")?;
         game.scenario(name)?;
         self.edited(game, &format!("scenario {name}"));
+        Ok(Value::Null)
+    }
+
+    fn load(&mut self, request: &Request, game: &mut impl SimSide) -> Result<Value> {
+        let file = request.file("file")?;
+        let state = std::fs::read(&file).map_err(|e| Fault::from(e).at(file.to_string_lossy(), 0))?;
+        game.load(&state)?;
+        self.edited(game, "load");
         Ok(Value::Null)
     }
 
@@ -412,17 +450,35 @@ fn compare_decimal(integer: &str, decimal: &str) -> std::cmp::Ordering {
 /// JSON has no infinity and no NaN, so they arrive as texts.
 fn number(value: &Value) -> Option<f64> {
     match value.as_str() {
-        Some(text @ ("inf" | "-inf" | "NaN")) => text.parse().ok(),
+        Some(text @ ("inf" | "-inf" | "NaN" | "nan")) => text.parse().ok(),
         _ => value.as_f64(),
     }
 }
 
 fn state(request: &Request, game: &impl SimSide) -> Result<Value> {
+    let depth = if request.args()["depth"].is_null() { None } else { Some(request.whole("depth")?) };
     let mut found = Map::new();
     for path in request.paths("paths")? {
-        found.extend(game.state(&path)?);
+        found.extend(match depth {
+            Some(depth) => game.outline(&path, usize::try_from(depth).unwrap_or(usize::MAX))?,
+            None => game.state(&path)?,
+        });
     }
     Ok(found.into())
+}
+
+/// The state in a file of its own. It replaces an older one only when it is complete.
+fn write(request: &Request, game: &impl SimSide) -> Result<Value> {
+    let file = request.file("file")?;
+    let state = game.save()?;
+    let new = file.with_extension(format!("{}.new", std::process::id()));
+    let fault = |e: std::io::Error| Fault::from(e).at(file.to_string_lossy(), 0);
+    let done = std::fs::write(&new, &state).and_then(|()| std::fs::rename(&new, &file));
+    if done.is_err() {
+        let _ = std::fs::remove_file(&new);
+    }
+    done.map_err(fault)?;
+    Ok(json!({"file": file.to_string_lossy(), "bytes": state.len()}))
 }
 
 fn stats(mut times: Vec<Duration>) -> Value {

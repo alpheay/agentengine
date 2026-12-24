@@ -41,6 +41,17 @@ agentengine-audio = { path = "crates/audio" }
 agentengine-platform = { path = "crates/platform" }
 agentengine-assets = { path = "crates/assets" }
 agentengine-remote = { path = "crates/remote" }
+agentengine-reflect = { path = "crates/reflect" }
+agentengine-reflect-derive = { path = "crates/reflect-derive" }
+agentengine-world = { path = "crates/world" }
+agentengine-physics = { path = "crates/physics" }
+agentengine-nav = { path = "crates/nav" }
+agentengine-ui = { path = "crates/ui" }
+agentengine-sprite = { path = "crates/sprite" }
+agentengine-particles = { path = "crates/particles" }
+agentengine-animation = { path = "crates/animation" }
+agentengine-scene = { path = "crates/scene" }
+agentengine-game = { path = "crates/game" }
 agentengine-testkit = { path = "crates/testkit" }
 
 arboard = { version = "=3.7.0", default-features = false }

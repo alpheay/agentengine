@@ -1,0 +1,156 @@
+use agentengine_core::{Quat, Transform3D, Vec3};
+use agentengine_reflect::*;
+use agentengine_world::*;
+use std::sync::Arc;
+
+#[derive(Clone, Debug, PartialEq, Reflect, Component)]
+struct Health(i32);
+#[derive(Clone, Debug, PartialEq, Reflect, Component)]
+struct Target {
+    who: Option<Entity>,
+}
+#[derive(Clone, Debug, PartialEq, Reflect, Component)]
+struct Dead;
+
+fn types() -> Types {
+    let mut types = Types::new();
+    types.add::<Health>().add::<Target>().add::<Dead>().add::<Transform>();
+    types
+}
+
+fn sample() -> World {
+    let mut world = World::with_types(types());
+    let gone = world.spawn("gone");
+    let ship = world.spawn("ship");
+    let gun = world.spawn("gun");
+    let bullet = world.spawn_unnamed();
+    world.with(ship, Health(9)).with(ship, Transform::at(Vec3::new(1., 2., 3.)));
+    world.with(gun, Transform::at(Vec3::UP)).with(gun, Target { who: Some(ship) });
+    world.with(bullet, Dead);
+    world.attach(gun, Some(ship)).unwrap();
+    world.despawn(gone);
+    world
+}
+
+fn reload(world: &World) -> World {
+    load_with(&save(world), Reader::tolerant().give(Arc::new(types()))).unwrap().0
+}
+
+#[test]
+fn a_save_gives_the_same_world_and_the_same_future() {
+    let mut before = sample();
+    let mut after = reload(&before);
+    assert_eq!(state_hash(&before), state_hash(&after));
+    // The free place is known too.
+    assert_eq!(before.spawn("next"), after.spawn("next"));
+    assert_eq!(before.spawn("more"), after.spawn("more"));
+    assert_eq!(state_hash(&before), state_hash(&after));
+    assert_eq!(before.to_value(), after.to_value());
+}
+
+#[test]
+fn a_type_that_nobody_has_does_not_count() {
+    let (mut a, b) = (sample(), sample());
+    let e = a.find("ship").unwrap();
+    a.insert(e, Dead);
+    a.remove::<Dead>(e);
+    assert_eq!(state_hash(&a), state_hash(&b));
+}
+
+#[test]
+fn an_old_handle_is_noticed() {
+    let mut world = sample();
+    let ship = world.find("ship").unwrap();
+    assert!(world.despawn(ship));
+    // The gun was attached to it.
+    assert_eq!((world.len(), world.find("gun")), (1, None));
+    let new = world.spawn("ship");
+    assert_ne!(new, ship);
+    assert!(world.get::<Health>(ship).is_none() && !world.despawn(ship));
+}
+
+#[test]
+fn queries_take_what_they_name() {
+    let mut world = sample();
+    let mut seen = Vec::new();
+    world.each::<(&Transform, Option<&mut Health>)>(|entity, (_, health)| {
+        if let Some(health) = health {
+            health.0 += 1;
+        }
+        seen.push(entity.index());
+    });
+    assert_eq!(seen, [1, 2]);
+    assert_eq!(world.first::<Health>().unwrap().1, &Health(10));
+    assert_eq!(world.having::<(&Transform, Without<Health>)>(), [world.find("gun").unwrap()]);
+    assert_eq!(world.having::<(&Health, &Dead)>(), []);
+    assert_eq!(world.all::<Transform>().count(), 2);
+}
+
+#[test]
+#[should_panic(expected = "takes `health` twice")]
+fn a_query_cannot_take_a_type_twice() {
+    sample().each::<(&mut Health, &Health)>(|_, _| {});
+}
+
+#[test]
+fn names_are_unique() {
+    let mut world = World::new();
+    let names: Vec<_> = ["box", "box", "a/b*"].map(|n| world.spawn(n)).iter().map(|e| world.label(*e)).collect();
+    assert_eq!(names, ["box", "box-2", "a_b_"]);
+}
+
+#[test]
+fn agents_can_change_everything() {
+    let mut world = sample();
+    write(&mut world, "ship/health", "5").unwrap();
+    write(&mut world, "gun/parent", "null").unwrap();
+    write(&mut world, "#0", r#"{"health": 1}"#).unwrap_err();
+    write(&mut world, "rock", r#"{"health": 1, "transform": {"position": [1, 0, 0]}, "parent": "ship"}"#).unwrap();
+    assert_eq!(find(&world, "*/health").unwrap().len(), 2);
+    assert_eq!(world.parent(world.find("rock").unwrap()), world.find("ship"));
+    write(&mut world, "rock/health", "null").unwrap();
+    write(&mut world, "gun", "null").unwrap();
+    assert_eq!((world.all::<Health>().count(), world.find("gun")), (1, None));
+}
+
+#[test]
+fn a_mistake_leaves_the_world_as_it_was() {
+    let mut world = sample();
+    let before = state_hash(&world);
+    for (path, text, fix) in [
+        ("shp/health", "1", "did you mean `ship`?"),
+        ("ship/helth", "1", "did you mean `health`?"),
+        ("rock", r#"{"health": "many"}"#, ""),
+        ("ship", r#"{"health": 3, "dad": {}}"#, "did you mean `dead`?"),
+    ] {
+        let fault = write(&mut world, path, text).unwrap_err();
+        assert_eq!(fault.fix, fix, "{fault}");
+        assert_eq!(state_hash(&world), before, "{path}");
+    }
+}
+
+#[test]
+fn a_child_moves_with_its_parent() {
+    let mut world = sample();
+    let (ship, gun) = (world.find("ship").unwrap(), world.find("gun").unwrap());
+    world.get_mut::<Transform>(ship).unwrap().rotation = Quat::from_euler(Vec3::new(0., 0., std::f32::consts::PI));
+    let global: Transform3D = world.global(gun);
+    assert!((global.origin - Vec3::new(1., 1., 3.)).length() < 1e-5, "{:?}", global.origin);
+    assert!(world.attach(ship, Some(gun)).is_err());
+}
+
+#[test]
+fn a_damaged_save_is_a_fault() {
+    for bad in [r#"{"entities": [{"id": "9v0"}]}"#, r#"{"entities": [{"id": "0v0"}, {"id": "0v0"}]}"#, "3"] {
+        assert!(load::<World>(bad.as_bytes()).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn random_numbers_never_change() {
+    let mut random = Random::new(1234567);
+    assert_eq!([random.bits(), random.bits()], [6457827717110365317, 3203168211198807973]);
+    let rolls: Vec<i64> = (0..1000).map(|_| random.whole(1, 6)).collect();
+    assert!((1..=6).all(|n| rolls.contains(&n)) && rolls.iter().all(|n| (1..=6).contains(n)));
+    assert!((random.direction().length() - 1.).abs() < 1e-6);
+}

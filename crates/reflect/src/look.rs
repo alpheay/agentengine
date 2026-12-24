@@ -1,0 +1,165 @@
+//! Reading and changing state by path.
+use crate::{Kind, Map, Reader, Reflect, StateHash, Value};
+use agentengine_core::{Fault, Result};
+
+/// Everything at `path`, each with its own path. Keys are joined by `/`. `*` stands for any
+/// characters within one key, and may match nothing. The empty path is the whole.
+pub fn find(root: &dyn Reflect, path: &str) -> Result<Vec<(String, Value)>> {
+    visit(root, path, &mut |item| item.to_value())
+}
+
+/// Like [`find`], but only down to `depth`: `{12}` stands for an object with 12 parts.
+/// Use it to look around in a large state.
+pub fn outline(root: &dyn Reflect, path: &str, depth: usize) -> Result<Vec<(String, Value)>> {
+    visit(root, path, &mut |item| shallow(item, depth))
+}
+
+fn shallow(item: &dyn Reflect, depth: usize) -> Value {
+    if item.part_kind() == Kind::Leaf {
+        return item.to_value();
+    }
+    let mut parts = Vec::new();
+    item.each_part(&mut |part| {
+        parts.push((part.key.to_owned(), if depth == 0 { Value::Null } else { shallow(part.item, depth - 1) }));
+    });
+    match (item.part_kind(), depth) {
+        (Kind::List, 0) => format!("[{}]", parts.len()).into(),
+        (_, 0) => format!("{{{}}}", parts.len()).into(),
+        (Kind::List, _) => parts.into_iter().map(|(_, value)| value).collect(),
+        _ => Value::Object(parts.into_iter().collect::<Map<_, _>>()),
+    }
+}
+
+type Look<'a> = &'a mut dyn FnMut(&dyn Reflect) -> Value;
+
+fn visit(root: &dyn Reflect, path: &str, look: Look<'_>) -> Result<Vec<(String, Value)>> {
+    let keys: Vec<&str> = split(path);
+    let mut found = Vec::new();
+    descend(root, &keys, "", false, look, &mut found)?;
+    Ok(found)
+}
+
+fn split(path: &str) -> Vec<&str> {
+    let path = path.trim_matches('/');
+    if path.is_empty() { Vec::new() } else { path.split('/').collect() }
+}
+
+fn descend(
+    item: &dyn Reflect,
+    keys: &[&str],
+    at: &str,
+    starred: bool,
+    look: Look<'_>,
+    found: &mut Vec<(String, Value)>,
+) -> Result<()> {
+    let Some((key, rest)) = keys.split_first() else {
+        found.push((at.to_owned(), look(item)));
+        return Ok(());
+    };
+    let join = |key: &str| if at.is_empty() { key.to_owned() } else { format!("{at}/{key}") };
+    let mut result = Ok(());
+    if key.contains('*') {
+        item.each_part(&mut |part| {
+            if result.is_ok() && fits(key, part.key) {
+                result = descend(part.item, rest, &join(part.key), true, look, found);
+            }
+        });
+        return result;
+    }
+    let here = item.with_part(key, &mut |part| result = descend(part, rest, &join(key), starred, look, found));
+    // Not every match of a star has all the parts.
+    if here || starred {
+        return result;
+    }
+    let mut keys = Vec::new();
+    item.each_part(&mut |part| keys.push(part.key.to_owned()));
+    let place = if at.is_empty() { String::new() } else { format!(" in `{at}`") };
+    let cause = if keys.is_empty() {
+        format!("there is no `{key}`{place}: it has no parts")
+    } else {
+        format!("there is no `{key}`{place}")
+    };
+    Err(Fault::new(cause).fix(closest(key, keys.iter().map(String::as_str))))
+}
+
+/// Whether `text` fits a pattern in which `*` stands for any characters.
+fn fits(pattern: &str, text: &str) -> bool {
+    let mut parts = pattern.split('*');
+    let Some(mut rest) = parts.next().and_then(|first| text.strip_prefix(first)) else { return false };
+    let mut parts = parts.peekable();
+    while let Some(part) = parts.next() {
+        if parts.peek().is_none() {
+            return rest.ends_with(part);
+        }
+        match rest.find(part) {
+            Some(at) => rest = &rest[at + part.len()..],
+            None => return false,
+        }
+    }
+    rest.is_empty()
+}
+
+/// Advice for a name that does not exist: the one that was probably meant, or all.
+pub fn closest<'a>(name: &str, known: impl Iterator<Item = &'a str>) -> String {
+    let known: Vec<&str> = known.collect();
+    let lower = name.to_lowercase();
+    let best = known.iter().map(|k| (distance(&lower, &k.to_lowercase()), *k)).min();
+    match best {
+        Some((far, best)) if far <= 1 + name.len() / 4 => format!("did you mean `{best}`?"),
+        None => String::new(),
+        _ if known.len() <= 24 => format!("use one of: {}", known.join(", ")),
+        _ => format!("use one of {}: {}, ...", known.len(), known[..16].join(", ")),
+    }
+}
+
+/// How many letters have to change.
+fn distance(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, x) in a.chars().enumerate() {
+        let mut corner = row[0];
+        row[0] = i + 1;
+        for (j, y) in b.iter().enumerate() {
+            let change = corner + usize::from(x != *y);
+            corner = row[j + 1];
+            row[j + 1] = change.min(corner + 1).min(row[j] + 1);
+        }
+    }
+    row[b.len()]
+}
+
+/// Change what is at `path`. `text` is JSON or plain text. After a fault everything is as before.
+pub fn write(root: &mut dyn Reflect, path: &str, text: &str) -> Result<()> {
+    let plain = Value::String(text.to_owned());
+    match serde_json::from_str::<Value>(text) {
+        // `5` can also be a name.
+        Ok(value) => write_value(root, path, &value).or_else(|fault| {
+            if value.is_string() { Err(fault) } else { write_value(root, path, &plain).map_err(|_| fault) }
+        }),
+        Err(_) => write_value(root, path, &plain),
+    }
+}
+
+/// Like [`write`], with a value.
+pub fn write_value(root: &mut dyn Reflect, path: &str, value: &Value) -> Result<()> {
+    let keys = split(path);
+    if path.contains('*') {
+        return Err(Fault::new("only one part can be changed at a time").fix("use a path without `*`"));
+    }
+    let before = visit(root, path, &mut |item| item.to_save()).ok().and_then(|mut found| found.pop());
+    let mut reader = Reader::strict();
+    root.set_at(&keys, value, &mut reader);
+    if !reader.problems().is_empty() {
+        if let Some((_, before)) = before {
+            root.set_at(&keys, &before, &mut Reader::tolerant());
+        }
+    }
+    reader.finish()
+}
+
+/// The hash of a whole state.
+pub fn state_hash(root: &dyn Reflect) -> u64 {
+    let mut hash = StateHash::new();
+    root.hash_state(&mut hash);
+    hash.finish()
+}
