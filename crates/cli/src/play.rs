@@ -110,7 +110,10 @@ impl<'a> Player<'a> {
                 if let Some(depth) = depth {
                     args["depth"] = (*depth).into();
                 }
-                let answer = self.call("state", args)?;
+                let answer = match self.call("state", args) {
+                    Err(problem) if paths.len() > 1 => return Err(self.others(paths, *depth, problem)),
+                    answer => answer?,
+                };
                 let mut text = Vec::new();
                 for (path, value) in answer.value.as_object().into_iter().flatten() {
                     show::lines(path, value, &mut text);
@@ -208,7 +211,8 @@ impl<'a> Player<'a> {
                 })
             }
             Action::Reload => self.reload(),
-            Action::Stats => {
+            Action::Stats { pictures, size } => {
+                let frames = self.frames(*pictures, size)?;
                 let answer = self.call("stats", Value::Null)?;
                 let mut value = json!({"ticks": answer.value});
                 let ms = |key: &str| show::brief(&value["ticks"][key]);
@@ -221,7 +225,11 @@ impl<'a> Player<'a> {
                 );
                 let mut text = vec![line];
                 // A game without a renderer has no frames.
-                if let Ok(frame) = self.optional("frame")? {
+                if let Some(frame) = frames {
+                    text.push(format!("{pictures} pictures of this moment, in ms:"));
+                    text.extend(show::anything(&frame));
+                    value["frame"] = frame;
+                } else if let Ok(frame) = self.optional("frame")? {
                     text.extend(show::anything(&frame));
                     value["frame"] = frame;
                 }
@@ -247,6 +255,55 @@ impl<'a> Player<'a> {
                 })
             }
         }
+    }
+
+    /// One wrong path of several does not take the values of the others away.
+    fn others(&mut self, paths: &[String], depth: Option<u64>, mut problem: Problem) -> Problem {
+        let mut text = Vec::new();
+        for path in paths {
+            let mut args = json!({"paths": [path]});
+            if let Some(depth) = depth {
+                args["depth"] = depth.into();
+            }
+            if let Ok(answer) = self.call("state", args) {
+                let parts = answer.value.as_object().cloned().unwrap_or_default();
+                parts.iter().for_each(|(path, value)| show::lines(path, value, &mut text));
+            }
+        }
+        text.truncate(self.context.most);
+        if !text.is_empty() {
+            problem.cause = format!("{}\nthe others:\n{}", problem.cause, text.join("\n"));
+        }
+        problem
+    }
+
+    /// Draw this moment again and again, and how long each pass took.
+    fn frames(&mut self, pictures: u64, size: &Value) -> Result<Option<Value>> {
+        if pictures == 0 {
+            return Ok(None);
+        }
+        let file = folder(&self.game.root, "shots")?.join(".stats.png");
+        let mut passes: Vec<(String, Vec<f64>)> = Vec::new();
+        for _ in 0..pictures {
+            self.call("shot", json!({"file": file, "size": size}))?;
+            let frame = self.call("frame", Value::Null)?.value;
+            for (i, pass) in frame.as_array().into_iter().flatten().enumerate() {
+                let (name, ms) = (pass["pass"].as_str().unwrap_or_default(), pass["ms"].as_f64().unwrap_or_default());
+                // Several can have one name, and not every picture has all of them.
+                if i == passes.len() {
+                    passes.push((name.to_owned(), Vec::new()));
+                }
+                if let Some((_, times)) = passes.get_mut(i).filter(|(own, _)| own == name) {
+                    times.push(ms);
+                }
+            }
+        }
+        let _ = std::fs::remove_file(file);
+        let row = |(name, mut times): (String, Vec<f64>)| {
+            times.sort_by(f64::total_cmp);
+            json!({"pass": name, "median": times[times.len() / 2], "worst": times[times.len() - 1]})
+        };
+        Ok(Some(passes.into_iter().map(row).collect()))
     }
 
     /// Ask for something that a game can lack.
@@ -572,7 +629,8 @@ impl<'a> Player<'a> {
         let answer = self.call("log", json!({"since": since.unwrap_or(0), "level": level}))?;
         let events: Vec<Value> = answer.value.as_array().cloned().unwrap_or_default();
         let rank = |level: &str| ["trace", "debug", "info", "warn", "error"].iter().position(|l| level.starts_with(l));
-        let least = level.and_then(rank).unwrap_or(0);
+        // Sounds are `debug`, and so many that they hide the rest.
+        let least = rank(level.unwrap_or("info")).unwrap_or(0);
         let loud = |entry: &&Value| entry["event"]["level"].as_str().and_then(rank).is_none_or(|rank| rank >= least);
         let line = |entry: &Value| {
             let event = &entry["event"];
@@ -589,12 +647,16 @@ impl<'a> Player<'a> {
             format!("{} {}{whole}", entry["tick"], level.unwrap_or_default())
         };
         let mut text: Vec<String> = events.iter().filter(loud).map(line).collect();
+        let quiet = events.len() - text.len();
         // The newest count most.
         let most = self.context.most / 2;
         if text.len() > most {
             let hidden = text.len() - most;
             text.drain(..hidden);
             text.insert(0, format!("... {hidden} older events: `--since TICK`, `--lines N` or `--all`"));
+        }
+        if level.is_none() && quiet > 0 {
+            text.push(format!("and {quiet} sounds and other details: `--level debug`"));
         }
         let mut value = json!({"events": events});
         if let Some(record) = self.game.record.as_ref().filter(|_| since.is_none()) {
@@ -785,6 +847,7 @@ fn sign(compare: Compare) -> &'static str {
         Compare::AtMost => "<=",
         Compare::Greater => ">",
         Compare::AtLeast => ">=",
+        Compare::In => "in",
         Compare::There => "there",
         Compare::Gone => "gone",
     }

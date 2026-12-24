@@ -83,6 +83,20 @@ fn key_names() -> impl Iterator<Item = (String, u32)> {
     })
 }
 
+/// The names of all keys, buttons and sticks, for somebody who writes bindings or a `press`.
+pub(crate) fn describe() -> String {
+    let own: Vec<String> = sources().keys().cloned().collect();
+    let sticks = STICKS.iter().map(|(name, ..)| format!("pad {name}")).collect::<Vec<_>>();
+    let others = ALIASES.iter().map(|(other, own)| format!("{other} = {own}")).collect::<Vec<_>>();
+    format!(
+        "Keys and buttons, for `Bindings::action`, `input.toml` and `press`:\n{}\n\nSticks and triggers, for \
+         `Bindings::axis`, which also takes two keys such as `a/d`:\n{}\n\nOther names: {}\n",
+        own.join(", "),
+        sticks.join(", "),
+        others.join(", ")
+    )
+}
+
 /// Every source by its name.
 fn sources() -> &'static BTreeMap<String, Source> {
     static ALL: OnceLock<BTreeMap<String, Source>> = OnceLock::new();

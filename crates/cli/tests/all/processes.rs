@@ -168,7 +168,8 @@ fn ctrl_c_leaves_nothing_behind() {
         let child = game.command(words).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
         wait_until("it works", after);
         let pid = child.id().to_string();
-        assert!(Command::new("kill").args(["-INT", &pid]).status().unwrap().success());
+        // It ends the program as Ctrl-C does. INT itself is ignored by all that a shell has started with `&`.
+        assert!(Command::new("kill").args(["-TERM", &pid]).status().unwrap().success());
         assert_eq!(finish(child, words).status.code(), None);
     };
     game.good(&["run"]);

@@ -34,6 +34,8 @@ pub struct Timings {
     pub passes: Vec<(&'static str, f64)>,
     /// Earliest to latest valid timestamp. Passes may overlap.
     pub span_ms: f64,
+    /// The time of each pass after the end of all before it. Together they are not more than the span.
+    pub own_ms: Vec<f64>,
 }
 impl Graph {
     pub fn new(gpu: &Gpu, max_passes: u32) -> Result<Self> {
@@ -282,15 +284,32 @@ impl Frame {
             .zip(ticks.as_chunks::<2>().0.iter())
             .map(|(label, pair)| (label, ms(pair[0], pair[1])))
             .collect();
+        let own_ms = own(&ticks.as_chunks::<2>().0[..p.labels.len()]).into_iter().map(|t| ms(0, t)).collect();
         drop(data);
         self.timestamps = None;
-        Ok(Some(Timings { passes, span_ms }))
+        Ok(Some(Timings { passes, span_ms, own_ms }))
     }
+}
+
+/// How much of each pass comes after the end of those before it. Some cards begin with the vertices of a later pass
+/// while the pixels of an earlier one are drawn, so its whole time says little about what it costs.
+fn own(passes: &[[u64; 2]]) -> Vec<u64> {
+    let mut done = 0;
+    let mut share = |&[begin, end]: &[u64; 2]| {
+        let own = end.saturating_sub(begin.max(done));
+        done = done.max(end);
+        own
+    };
+    passes.iter().map(&mut share).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_pass_does_not_count_the_wait_for_the_one_before() {
+        assert_eq!(own(&[[10, 20], [12, 50], [15, 55], [60, 70], [61, 65]]), [10, 30, 5, 10, 0]);
+    }
     #[test]
     fn abandoned_frames_recycle_their_targets() -> Result<()> {
         let gpu = Gpu::headless()?;

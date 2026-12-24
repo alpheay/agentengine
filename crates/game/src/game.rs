@@ -305,7 +305,6 @@ pub(crate) struct Ran {
     pub navigate: bool,
     pub navigate2: bool,
 }
-
 impl Ran {
     /// And what another tick has called.
     pub fn add(&mut self, other: Self) {

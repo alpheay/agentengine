@@ -156,6 +156,13 @@ scenes/walls.toml:1: `wall` is in scenes/lights.toml too (column 11) (fix: renam
 }
 
 #[test]
+fn an_entity_cannot_remove_another_one() {
+    let level = "[entities.wall]\nprefab = \"box\"\n[entities.other]\nprefab = \"box\"\nremove = [\"wall\"]";
+    let told = told(&more(&[("scenes/level.toml", level)]), false);
+    assert!(told.contains("there is no `wall` to remove") && told.contains("at the top of the scene"), "{told}");
+}
+
+#[test]
 fn a_reference_of_a_prefab_can_be_met_by_the_scene() {
     let files = [("prefabs/wolf.toml", "hunts = \"sheep\"")];
     let lost = more(&[files[0], ("scenes/level.toml", "[entities.goat]")]);
@@ -176,6 +183,7 @@ fn warnings_tell_of_what_is_probably_not_meant() {
     let scenes = more(&[
         ("prefabs/lost.toml", "[solid]"),
         ("prefabs/bullet.toml", "spawned = true\n[solid]"),
+        ("prefabs/shell.toml", "extends = \"bullet\""),
         ("values.toml", "tall = 3\nwide = 2"),
         (
             "scenes/level.toml",

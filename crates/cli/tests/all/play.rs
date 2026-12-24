@@ -44,7 +44,10 @@ fn a_round_is_one_call() {
         &["ball/name = big ball"],
     );
     says(&game.good(&["log", "--level", "warn"]), &["warn: a coin is gone"]);
-    says(&game.good(&["log"]), &["info: the ball lands", "output, from ", "ball starts with seed 0"]);
+    let log = game.good(&["log"]);
+    says(&log, &["info: the ball lands", "other details: `--level debug`", "output, from ", "ball starts with seed 0"]);
+    assert!(!log.contains("a thud"), "{log}");
+    says(&game.good(&["log", "--level", "debug"]), &["debug: a thud"]);
     says(&game.good(&["press", "space", "--for", "3"]), &["tick "]);
     says(&game.good(&["call", "keys"]), &["space", "down: true", "down: false"]);
     says(&game.good(&["act", "menu/start", "click"]), &["done"]);
@@ -54,6 +57,9 @@ fn a_round_is_one_call() {
     assert!(game.good(&["state", "ball/height"]).ends_with("ball/height = 4\n"));
     says(&game.good(&["reload"]), &["reloaded"]);
     says(&game.good(&["stats"]), &["median", "squares  0.25"]);
+    says(&game.good(&["stats", "3"]), &["3 pictures", "pass     median  worst", "squares  0.25"]);
+    says(&game.bad(1, &["state", "ball/heigt", "ball/on_floor"]), &["the others:", "on_floor = ", "did you mean"]);
+    says(&game.good(&["until", "ball/on_floor", "in", "[true, 3]"]), &["on_floor = true"]);
     let (code, said) = game.call(&["do", "-"], "step 5\nhash\n");
     assert!(code == 0 && said.contains("\nhash "), "{said}");
     // The quotes can be forgotten.

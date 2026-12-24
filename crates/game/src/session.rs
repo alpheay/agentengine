@@ -30,7 +30,7 @@ const TIMES: usize = 600;
 pub struct State<G: Game> {
     pub game: G,
     pub(crate) told: Told,
-    /// In any tick so far. A game that waits behind a menu has not forgotten its physics.
+    /// What any tick so far has called. A game that waits behind a menu has not forgotten its physics. It is not saved.
     ran: Ran,
     pub(crate) base: Base,
 }

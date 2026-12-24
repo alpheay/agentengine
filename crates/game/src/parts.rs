@@ -613,6 +613,40 @@ fn a_forgotten_line_is_told() {
     assert!(told.len() == 1 && told[0].contains("fn world("), "{told:?}");
 }
 
+/// Its first tick is about the title alone, and later it can be paused.
+#[derive(Clone, Reflect)]
+struct Late {
+    world: World,
+    physics: Physics,
+}
+
+impl Game for Late {
+    const NAME: &str = "late";
+    type Command = ();
+    fn new(start: &mut Start) -> Result<Self> {
+        let mut world = start.world();
+        let hero = world.spawn("hero");
+        world.with(hero, Transform::default()).with(hero, Character::default());
+        Ok(Self { world, physics: Physics::new() })
+    }
+    fn step(&mut self, step: &mut Step<()>) {
+        if (2..100).contains(&step.tick.0) {
+            step.physics(&mut self.world, &mut self.physics);
+        }
+    }
+    fn world(&self) -> Option<&World> {
+        Some(&self.world)
+    }
+}
+
+#[test]
+fn a_tick_without_physics_is_no_mistake() {
+    let mut session = Session::<Late>::new(1, None, std::env::temp_dir()).unwrap();
+    (0..300).for_each(|_| session.step());
+    let log = session.log(Tick(0));
+    assert!(!log.iter().any(|(_, event)| event["level"] == "warn"), "{log:?}");
+}
+
 #[test]
 fn a_test_names_the_line_that_waited() {
     let mut play = Play::<Waits>::new(1).unwrap();

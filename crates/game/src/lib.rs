@@ -3,6 +3,7 @@
 #![cfg_attr(not(all(feature = "remote", not(feature = "packaged"))), allow(dead_code))]
 #[cfg(all(feature = "remote", not(feature = "packaged")))]
 mod agent;
+mod api;
 mod args;
 mod base;
 #[cfg(any(feature = "physics", feature = "physics-flat"))]
@@ -64,6 +65,8 @@ pub use walking::Navigation2;
 
 /// Figures with bones: [`Animator`](animation::Animator) on an entity shows one.
 pub use agentengine_animation as animation;
+/// What [`Frame::canvas`] draws with: shapes, text and its `Align`, images.
+pub use agentengine_canvas as canvas;
 /// Vectors, colours and [`real`](math::real): the sine and its like that are the same on every computer.
 pub use agentengine_core::math;
 /// Ways around walls and each other: a [`Walker`](nav::Walker) on an entity goes to its goal.

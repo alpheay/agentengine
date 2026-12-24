@@ -10,6 +10,8 @@ pub enum Compare {
     AtMost,
     Greater,
     AtLeast,
+    /// Equal to one of a list, such as `[won, lost]`.
+    In,
     /// Something is at the path, whatever it is.
     There,
     /// Nothing is at the path any more.
@@ -18,7 +20,7 @@ pub enum Compare {
 
 impl Compare {
     /// What [`read`](Self::read) takes.
-    pub const WORDS: &str = "eq, ne, lt, le, gt, ge, there or gone";
+    pub const WORDS: &str = "eq, ne, lt, le, gt, ge, in, there or gone";
 
     /// `None` when it is no comparison. The words need no quotes in a shell.
     pub fn read(text: &str) -> Option<Self> {
@@ -29,6 +31,7 @@ impl Compare {
             "<=" | "le" => Self::AtMost,
             ">" | "gt" => Self::Greater,
             ">=" | "ge" => Self::AtLeast,
+            "in" => Self::In,
             "there" => Self::There,
             "gone" => Self::Gone,
             _ => return None,
@@ -45,6 +48,13 @@ impl Compare {
     pub fn fits(self, value: &Value, wanted: &str) -> Result<bool, String> {
         if self.is_alone() {
             return Ok(self == Self::There);
+        }
+        if self == Self::In {
+            let Ok(Value::Array(all)) = serde_json::from_str(wanted) else {
+                return Err(format!("`in` needs a list such as [1, 2], not {wanted}"));
+            };
+            let text = |one: &Value| one.as_str().map_or_else(|| one.to_string(), str::to_owned);
+            return Ok(all.iter().any(|one| Self::Equal.fits(value, &text(one)) == Ok(true)));
         }
         // Wide enough for every whole number of the state and the one after it.
         let whole = value.as_i64().map(i128::from).or(value.as_u64().map(i128::from));
@@ -77,7 +87,7 @@ impl Compare {
             Self::AtMost => order.is_some_and(|order| order.is_le()),
             Self::Greater => order.is_some_and(|order| order.is_gt()),
             Self::AtLeast => order.is_some_and(|order| order.is_ge()),
-            Self::There | Self::Gone => self == Self::There,
+            Self::In | Self::There | Self::Gone => self == Self::There,
         })
     }
 }
@@ -156,6 +166,9 @@ mod tests {
             (json!(true), "eq", "true", true),
             (json!(null), "eq", "null", true),
             (json!([1, 2]), "eq", "[1, 2]", true),
+            (json!("won"), "in", r#"["won", "lost"]"#, true),
+            (json!("fight"), "in", r#"["won", "lost"]"#, false),
+            (json!(2.0), "in", "[1, 2]", true),
         ] {
             assert_eq!(fits(value.clone(), compare, wanted), Ok(expected), "{value} {compare} {wanted}");
         }
