@@ -11,6 +11,8 @@ static NULL: Value = Value::Null;
 pub struct Problem {
     /// Keys joined by `/`, from the value that was read.
     pub path: String,
+    /// The key below `path` that does not exist, if that is the problem. It leads to the line.
+    pub key: Option<String>,
     pub cause: String,
     pub fix: String,
 }
@@ -66,14 +68,22 @@ impl Reader {
     }
 
     pub fn problem(&mut self, cause: impl Into<String>, fix: impl Into<String>) {
+        self.add(None, cause.into(), fix.into());
+    }
+    fn add(&mut self, key: Option<&str>, cause: String, fix: String) {
         if self.quiet {
             // Only whether there is one matters.
             if self.problems.is_empty() {
-                self.problems.push(Problem { path: String::new(), cause: String::new(), fix: String::new() });
+                self.problems.push(Problem {
+                    path: String::new(),
+                    key: None,
+                    cause: String::new(),
+                    fix: String::new(),
+                });
             }
             return;
         }
-        self.problems.push(Problem { path: self.path.join("/"), cause: cause.into(), fix: fix.into() });
+        self.problems.push(Problem { path: self.path.join("/"), key: key.map(str::to_owned), cause, fix });
     }
     pub fn note(&mut self, note: impl Into<String>) {
         if !self.quiet {
@@ -121,12 +131,12 @@ impl Reader {
         if !self.strict {
             return self.note(cause);
         }
-        self.problem(cause, closest(key, known.iter().copied()));
+        self.add(Some(key), cause, closest(key, known.iter().copied()));
     }
 
     /// A variant that does not exist cannot be left out, not even in a save.
     pub fn no_variant(&mut self, whole: &str, key: &str, known: &[&str]) {
-        self.problem(format!("`{whole}` has no `{key}`"), closest(key, known.iter().copied()));
+        self.add(Some(key), format!("`{whole}` has no `{key}`"), closest(key, known.iter().copied()));
     }
 
     pub fn range(&mut self, value: &(impl Reflect + ?Sized), min: Option<f64>, max: Option<f64>) {
@@ -213,7 +223,7 @@ impl Reader {
     ) {
         if let Some((key, rest)) = path.split_first() {
             if !apply(key, rest, value, self) {
-                self.problem(format!("`{whole}` has no `{key}`"), closest(key, known.iter().copied()));
+                self.add(Some(key), format!("`{whole}` has no `{key}`"), closest(key, known.iter().copied()));
             }
             return;
         }
