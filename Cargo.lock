@@ -62,6 +62,7 @@ dependencies = [
  "agentengine-reflect",
  "agentengine-testkit",
  "agentengine-world",
+ "serde_json",
 ]
 
 [[package]]
