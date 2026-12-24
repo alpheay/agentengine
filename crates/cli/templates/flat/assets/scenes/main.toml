@@ -5,33 +5,36 @@
 at = [8, 5]
 camera2 = { height = 12, follow = "player", offset = [0, 1.5], smoothing = 0.12, background = "#8ecbe8", limits = { position = [0, 0], size = [43, 16] } }
 
+# The level as it is drawn: `$plan` below. The lower left letter is the cell from (0, 0) to (1, 1).
+[values]
+plan = [
+    "s.........................................s",
+    "s.........................................s",
+    "s.........................................s",
+    "s.....................o...................s",
+    "s....................ggg..................s",
+    "s...............o............o............s",
+    "s..............ggg.........gggg.......o...s",
+    "s..........o.........................sss..s",
+    "s.........ggg..................s.....sss..s",
+    "s..P....o.....................ss.....sss..s",
+    "gggggggggggggggwwwwwwggggggggggggggwwgggggg",
+    "gggggggggggggggwwwwwwggggggggggggggwwgggggg",
+]
+
 # Tiles without an image: `blocks` belongs to the engine and has `grass`, `stone`, `water` and `floor`. For your own
-# put `tiles.png` and `tiles.toml` into `assets`. The lower left letter is the cell from (0, 0) to (1, 1).
+# put `tiles.png` and `tiles.toml` into `assets`. A letter with "." is no tile: it marks a place for something below.
 [entities.level]
 at = [0, 0]
 solid = {}                                  # Its collider is made of all tiles with the tag `solid`.
 [entities.level.tilemap]
 sets = ["blocks"]
 [[entities.level.tilemap.layers]]
-cells.legend = { g = "grass", s = "stone", w = "water" }
-cells.rows = [
-    "s.........................................s",
-    "s.........................................s",
-    "s.........................................s",
-    "s.........................................s",
-    "s....................ggg..................s",
-    "s.........................................s",
-    "s..............ggg.........gggg...........s",
-    "s....................................sss..s",
-    "s.........ggg..................s.....sss..s",
-    "s.............................ss.....sss..s",
-    "gggggggggggggggwwwwwwggggggggggggggwwgggggg",
-    "gggggggggggggggwwwwwwggggggggggggggwwgggggg",
-]
+cells = { rows = "$plan", legend = { g = "grass", s = "stone", w = "water", P = ".", o = "." } }
 
 # A `character2` walks, falls and jumps. What can be seen of it is made of shapes.
 [entities.player]
-at = [3, 3]
+at = { letter = "P", rows = "$plan" }
 character2 = {}
 shape2 = { form.capsule = { radius = 0.36, height = 0.96 }, fill = "#e8574a", layer = 2 }
 solid = {}
@@ -42,8 +45,8 @@ shape2 = { form.circle = { radius = 0.07 }, fill = "#2b1d1d", layer = 3 }
 
 [entities.crate]
 prefab = "crate"
-at = [[24.5, 3], [25.6, 3], [25, 4.2]]
+at = [[24.5, 3], [25.6, 3], [25, 4.2]]      # Or place by place.
 
 [entities.coin]
 prefab = "coin"
-at = [[8, 2.6], [11.5, 4.8], [16.5, 6.8], [22.5, 8.8], [29, 6.8], [38.5, 5.8]]
+at = { letter = "o", rows = "$plan" }       # One for each: coin-1, coin-2 and so on.

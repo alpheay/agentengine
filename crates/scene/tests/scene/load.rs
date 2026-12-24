@@ -185,6 +185,31 @@ fn a_pattern_of_flat_things_is_flat() {
 }
 
 #[test]
+fn a_drawn_plan_says_where_things_are() {
+    const LEVEL: &str = r##"
+        [values]
+        plan = ["#...o#",
+                "#P.o.#"]
+        [entities]
+        coin = { prefab = "box", at = { letter = "o", rows = "$plan", center = [0, 0] } }
+        me = { at = { letter = "P", rows = "$plan", center = [0, 0] } }
+        eye = { parent = "me" }
+    "##;
+    let mut scenes = more(&[("scenes/level.toml", LEVEL)]);
+    let mut world = loads(&scenes);
+    // What is drawn once has its plain name, so that others can speak of it.
+    assert_eq!(names(&world), "coin-1 coin-2 me eye");
+    assert_eq!((place(&world, "coin-1"), place(&world, "coin-2")), ([1.5, 0., -0.5], [0.5, 0., 0.5]));
+    assert_eq!(place(&world, "me"), [-1.5, 0., 0.5]);
+    assert_eq!(scenes.to_text(&world, "level").unwrap().text, LEVEL);
+    // Drawn elsewhere it moves, and one more is one more.
+    let text = LEVEL.replace("#P.o.#", "#.Po.o");
+    let changes = scenes.reload(&mut world, &Edits::new().write("scenes/level.toml", text)).unwrap();
+    assert!(!changes.is_empty());
+    assert_eq!((place(&world, "me"), place(&world, "coin-3")), ([-0.5, 0., 0.5], [2.5, 0., 0.5]));
+}
+
+#[test]
 fn a_scene_includes_others_and_changes_them() {
     let scenes = more(&[
         ("scenes/lights.toml", "[entities.sun]\nhealth.now = 1\n[entities.lamp]\nat = [[0, 0, 0], [1, 0, 0]]"),

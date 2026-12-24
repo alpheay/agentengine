@@ -112,7 +112,8 @@ pub fn schema(types: &Types) -> Value {
         .map(|word| {
             let schema = match *word {
                 "at" => json!({"anyOf": [place, {"type": "array", "items": place},
-                    pattern("Grid"), pattern("Ring"), pattern("Line"), pattern("Scatter"), {"type": "string"}]}),
+                    pattern("Grid"), pattern("Ring"), pattern("Line"), pattern("Scatter"), pattern("Letter"),
+                    {"type": "string"}]}),
                 "remove" => names.clone(),
                 "parts" => json!({"type": "object", "additionalProperties": {"$ref": "#/$defs/entity"}}),
                 _ => json!({"type": "string"}),

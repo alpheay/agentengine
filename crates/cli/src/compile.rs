@@ -122,12 +122,14 @@ pub fn program_of(name: &str) -> PathBuf {
 /// finds what it has built by then.
 pub fn cargo(context: &Context, args: &[&str]) -> Result<Output> {
     static COUNT: AtomicU32 = AtomicU32::new(0);
+    // Not `cargo`: the first versions of this program delete such files while others still need them.
+    const SAID: &str = "cargo-said";
     let folder = std::env::temp_dir().join("agentengine");
     fs::create_dir_all(&folder).map_err(|e| Problem::file(&folder, &e))?;
     // Every agent on this computer builds through this folder, and a build can wait long for another one.
-    prune_older(&folder, "cargo", Duration::from_hours(24));
+    prune_older(&folder, SAID, Duration::from_hours(24));
     let base = format!("{}-{}", std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed));
-    let files = ["out", "err"].map(|end| folder.join(format!("{base}-{end}.cargo")));
+    let files = ["out", "err"].map(|end| folder.join(format!("{base}-{end}.{SAID}")));
     let open = |path: &PathBuf| File::create(path).map_err(|e| Problem::file(path, &e));
     let mut command = Command::new(program_of("cargo"));
     let at = args.iter().position(|arg| *arg == "--").unwrap_or(args.len());
