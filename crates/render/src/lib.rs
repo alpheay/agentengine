@@ -1,6 +1,7 @@
 //! A scene is CPU data. Graphics resources belong to the renderer.
 pub mod canvas;
 pub mod instances;
+mod lamps;
 pub mod library;
 mod material;
 mod pose;
@@ -8,6 +9,7 @@ mod resources;
 mod scene;
 mod shaders;
 mod view;
+pub use lamps::*;
 pub use material::*;
 pub use pose::Pose;
 pub use resources::*;

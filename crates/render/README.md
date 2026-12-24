@@ -51,9 +51,9 @@ appends at len, `set(i, None)?` leaves a vacant slot. Reuse vacant slots.
 
 `View` uses vertical FOV in degrees or orthographic height in metres, a
 world-space camera Pose and an Environment with sky, fog, ambient, sun,
-optional shadows, fill and lens. +Z points to the sun. Use Light nodes for
-omni and spot lights. A picture has at most 32 of them: spotlights that reach
-into it first, then the nearest lamps. The default target is the window.
+optional shadows, fill and lens. +Z points to the sun. Use Light nodes for omni
+and spot lights, and `Node::casts` for their shadows. [Lamps](Lamps.md) says how
+many a picture can have. The default target is the window.
 
 ## Places
 
@@ -96,5 +96,4 @@ Pass position, normal, UV and a flat part id between shader stages. Read
 everything else in the fragment shader. Measure again after adding interpolated
 values. See [assembly passes](Instances.md). Run `cargo test -p agentengine-render` or just
 `cargo test -p agentengine-render --test scene` without a graphics card.
-
 See [Drawing](Drawing.md) for Renderer, targets, multiple views and readback.
