@@ -6,7 +6,7 @@ use crate::effects::Trail;
 use crate::figures;
 use crate::files::Files;
 use crate::frame::Marks;
-use crate::game::{Ask, Game, Settings, Sound, Start, Step, Told};
+use crate::game::{Ask, Game, Ran, Settings, Sound, Start, Step, Told};
 use crate::hints;
 use crate::places::Places;
 use agentengine_animation::{Animator, Poses};
@@ -31,6 +31,8 @@ pub struct State<G: Game> {
     pub game: G,
     pub(crate) told: Told,
     pub(crate) base: Base,
+    /// What any tick so far has called. It is not saved.
+    ran: Ran,
 }
 
 /// A state in a recording begins with this, the hash of the scene files, and `MIDDLE`.
@@ -50,7 +52,7 @@ fn reader(types: &Arc<Types>) -> Reader {
 
 impl<G: Game> State<G> {
     pub(crate) fn new(game: G, base: Base) -> Self {
-        Self { game, told: Told::default(), base }
+        Self { game, told: Told::default(), base, ran: Ran::default() }
     }
 }
 
@@ -87,7 +89,8 @@ impl<G: Game> Simulation for State<G> {
             told: &mut self.told,
             base: &self.base,
         });
-        hints::look(&mut self.game, self.told.ran, tick.0, library, &mut self.told.warnings);
+        self.ran.add(self.told.ran);
+        hints::look(&mut self.game, self.ran, tick.0, library, &mut self.told.warnings);
         let Some(world) = self.game.world_mut() else { return };
         if !self.told.animated && figures::moves(world) {
             figures::animate(world, library);

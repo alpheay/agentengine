@@ -14,14 +14,15 @@ use agentengine_world::{Component, Transform2, World};
 /// How many ticks pass from one look to the next.
 const OFTEN: u64 = 120;
 
-/// Called after each tick.
+/// Called after each tick. `ran` is what this and the ticks before have called: a pause is no mistake.
 pub fn look<G: Game>(game: &mut G, ran: Ran, tick: u64, library: &Library, warnings: &mut Vec<Fault>) {
-    if cfg!(feature = "packaged") || tick % OFTEN != 1 {
+    // Not after the first tick, which can be about a button of the title alone.
+    if cfg!(feature = "packaged") || tick % OFTEN != 2 {
         return;
     }
     let mut hint = |cause: &str, fix: &str| warnings.push(Fault::new(cause).fix(fix));
     let Some(world) = game.world() else {
-        if tick == 1 && agentengine_reflect::find(game, "world").is_ok() {
+        if tick == 2 && agentengine_reflect::find(game, "world").is_ok() {
             hint(
                 "the state has a `world`, but its entities cannot be seen",
                 "write `fn world(&self) -> Option<&World> { Some(&self.world) }` in `impl Game`",
