@@ -487,9 +487,30 @@ impl Renderer {
         Ok(())
     }
     pub fn record(&mut self, gpu: &Gpu, graph: &mut Graph, scene: &Scene, view: &View) -> Result<Stats> {
-        self.record_frame(gpu, graph, scene, view).map_err(|e| gpu.failure(e))
+        self.record_frame(gpu, graph, scene, view, None).map_err(|e| gpu.failure(e))
     }
-    fn record_frame(&mut self, gpu: &Gpu, graph: &mut Graph, scene: &Scene, view: &View) -> Result<Stats> {
+    /// The same with a guest, such as particles, that draws itself inside the scene.
+    pub fn record_with(
+        &mut self,
+        gpu: &Gpu,
+        graph: &mut Graph,
+        scene: &Scene,
+        view: &View,
+        guest: &mut dyn super::Guest,
+    ) -> Result<Stats> {
+        self.record_frame(gpu, graph, scene, view, Some(guest)).map_err(|e| gpu.failure(e))
+    }
+    pub(super) fn layouts(&self) -> &Layouts {
+        &self.resources.layouts
+    }
+    fn record_frame(
+        &mut self,
+        gpu: &Gpu,
+        graph: &mut Graph,
+        scene: &Scene,
+        view: &View,
+        guest: Option<&mut dyn super::Guest>,
+    ) -> Result<Stats> {
         let dest = match &view.target {
             Target::Texture(t) => Some(self.texture(gpu, t)?),
             _ => None,
@@ -524,7 +545,7 @@ impl Renderer {
         pass.general.clone_from(&self.general);
         let mut camera = view.clone();
         camera.camera = camera.camera.relative(pass.batch.origin);
-        let stats = pass.encode(gpu, graph, &camera, view.time)?;
+        let stats = pass.encode(gpu, graph, &camera, view.time, guest)?;
         if let Some(t) = dest {
             graph.encoder.copy_texture_to_texture(pass.output.as_image_copy(), t.as_image_copy(), t.size());
         }

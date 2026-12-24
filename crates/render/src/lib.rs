@@ -18,4 +18,5 @@ mod renderer;
 /// How vertices are stored, for tests against other engines.
 #[doc(hidden)]
 pub use renderer::reference;
+pub use renderer::{Guest, GuestLayouts, Offer, Offers, Sight};
 pub use renderer::{Preload, Quality, Renderer, Stats, Warmup};

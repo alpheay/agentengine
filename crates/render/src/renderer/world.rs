@@ -203,6 +203,8 @@ pub struct Call {
     pub shadow_cull: usize,
     pub bank: usize,
     pub commands: Range<u32>,
+    /// Priority and distance of something transparent.
+    pub sort: (i32, f64),
 }
 
 /// All draw calls of one frame.
@@ -779,6 +781,17 @@ impl World {
         &self.draws
     }
 
+    /// The lamps that reach a box, up to 8 of each kind as in `draws`.
+    pub fn reaching(&self, bounds: &Bounds) -> u32 {
+        let mut left = [8, 8];
+        self.lit.iter().map(|&i| &self.lamps[i]).enumerate().fold(0, |mask, (i, lamp)| {
+            let left = &mut left[usize::from(lamp.spot)];
+            let reaches = *left > 0 && lamp.bounds.touches(bounds);
+            *left -= i32::from(reaches);
+            mask | u32::from(reaches) << i
+        })
+    }
+
     /// Decide what to draw. `casters` bounds the space of each shadow map.
     pub fn plan(&mut self, materials: &Materials, view: &View, casters: &[Vec<Plane>; 3], width: u32) -> Plan {
         let frustum = view.frustum(view.near, view.far);
@@ -833,6 +846,7 @@ impl World {
             let (kind, group, row) = item.look.unwrap_or((usize::MAX, usize::MAX, None));
             let state = materials.kinds.get(kind).map(|k| &k.state);
             let call = Call {
+                sort: (item.priority, 0.),
                 page: item.part,
                 bank: item.bank,
                 commands: item.commands.clone(),
@@ -881,6 +895,7 @@ impl World {
                     } else {
                         length(middle)
                     } - node.sorting_offset;
+                    let call = Call { sort: (item.priority, distance), ..call };
                     transparent.push((item.priority, distance, item, call));
                 } else {
                     append(&mut plan.opaque, call);
