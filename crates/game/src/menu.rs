@@ -388,6 +388,7 @@ mod tests {
             }
             ui.anchor(Anchor::Center).width(320).id("menu").panel(|ui| {
                 ui.heading("Shop");
+                ui.paragraph("Everything here is free today, and tomorrow it is not.");
                 let (mut volume, mut name) = (self.volume, self.name.clone());
                 if ui.slider("Volume", &mut volume, 0.0..=1.0).changed() {
                     send.push(Command::Volume(volume));
@@ -421,6 +422,8 @@ mod tests {
         play.press("escape").step(1).press("jump").step(1);
         assert_eq!((play.get("jumps").unwrap(), play.get("open").unwrap()), (2., 1.));
         assert!(!play.shows("nothing like this").unwrap());
+        // It needs two lines, and is found as it was written.
+        assert!(play.shows("free today, and tomorrow it is not").unwrap());
         play.check().unwrap();
     }
 
