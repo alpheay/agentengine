@@ -205,7 +205,7 @@ impl Composer {
         };
         crate::crash::guard(|| session.state.game.draw(&mut frame))
             .map_err(|fault| Fault { cause: format!("{} while it drew", fault.cause), ..fault })?;
-        let Frame { mut canvas, eye, sky, background, mut marks, images, mut flat, mut split, .. } = frame;
+        let Frame { mut canvas, eye, mut sky, background, mut marks, images, mut flat, mut split, .. } = frame;
         let known = || session.settings.overlays.iter().map(String::as_str).chain(OVERLAYS).chain(plane::OVERLAYS);
         if let Some(name) = shot.overlays.iter().find(|name| !known().any(|own| own == *name)) {
             return Err(
@@ -321,6 +321,10 @@ impl Composer {
         }
         if !shot.notice.is_empty() {
             notice(&mut canvas, &shot.notice, pixels, unit);
+        }
+        // The fog is made for the player, who is not as far away as somebody who sees all.
+        if matches!(shot.sight, Sight::Side(_) | Sight::All) {
+            sky.fog = None;
         }
         let lit = eye.as_ref().map(|eye| self.weather.light(&sky, eye, bounds, session.settings.fine));
         if let Some(lit) = &lit {
@@ -986,6 +990,21 @@ mod tests {
         let sight = Sight::parse(&"top".into(), host.session.world()).unwrap();
         let above = host.inspect(&Shot { sight, ..Shot::new([1280, 720]) }, 40).unwrap();
         assert!(above["entities"].as_array().unwrap().iter().any(|one| one["entity"] == "box 2"), "{above}");
+    }
+
+    #[test]
+    fn the_fog_of_the_player_does_not_hide_a_whole_scene_from_above() {
+        let mut host = host("boxes");
+        let sky = host.session.state.game.world.spawn("sky");
+        let mut seen = |fog, view: &str| {
+            host.session.state.game.world.with(sky, Sky { fog, ..Sky::new(Mood::Day) });
+            let sight = Sight::parse(&view.into(), host.session.world()).unwrap();
+            host.take(&Shot { sight, ..Shot::new([320, 180]) }).unwrap()
+        };
+        let (thin, thick) = (seen(None, "top"), seen(Some(0.5), "top"));
+        assert_eq!(thin.mismatches(&thick).unwrap(), 0);
+        let (thin, thick) = (seen(None, "game"), seen(Some(0.5), "game"));
+        assert!(thin.mismatches(&thick).unwrap() > 0);
     }
 
     /// Pictures to look at, with `LOOK=<folder>`.
