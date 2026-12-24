@@ -308,7 +308,8 @@ impl SpriteRenderer {
             wanted.entry(*id).and_modify(|(_, whole)| *whole = true);
         }
         self.atlas.need(gpu, &wanted, &|picture| shot.art.has(picture));
-        let shown = self.maps.update(gpu, shot.world, shot.art, &found.layers, &self.atlas)?;
+        let from = (shot.world, shot.art);
+        let shown = self.maps.update(gpu, &graph.recording(), from, &found.layers, &self.atlas)?;
         self.letters.update(gpu, &shot.art.letters());
 
         for part in

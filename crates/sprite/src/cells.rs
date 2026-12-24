@@ -192,7 +192,8 @@ impl Cells {
             low = [low[0].min(x), low[1].min(y)];
             high = [high[0].max(x), high[1].max(y)];
         }
-        (low[0] <= high[0]).then(|| [low[0], low[1], high[0] - low[0] + 1, high[1] - low[1] + 1])
+        let long = |axis: usize| high[axis].saturating_sub(low[axis]).saturating_add(1);
+        (low[0] <= high[0]).then(|| [low[0], low[1], long(0), long(1)])
     }
     /// All tiles, chunk by chunk and always in the same order.
     pub fn iter(&self) -> impl Iterator<Item = ([i32; 2], Tile)> {

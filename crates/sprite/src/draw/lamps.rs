@@ -188,15 +188,13 @@ pub(crate) fn lamps(shot: &Shot<'_>, view: View2, borders: &mut Borders) -> Opti
                 let cells = *back * reach;
                 let chunk = |v: f32| (v.floor() as i32).div_euclid(SIDE);
                 let (low, high) = (cells.position, cells.end());
-                for cy in chunk(low.y)..=chunk(high.y) {
-                    for (_, edges) in border.edges.range((cy, chunk(low.x))..=(cy, chunk(high.x))) {
-                        for [a, b] in edges {
-                            let point = |p: &[i32; 2]| *look * Vec2::new(p[0] as f32, p[1] as f32);
-                            // A map that is mirrored has its solid side on the right.
-                            let (a, b) = if look.determinant() > 0. { (b, a) } else { (a, b) };
-                            edge(point(a), point(b));
-                        }
-                    }
+                let columns = chunk(low.x)..=chunk(high.x);
+                let rows = border.edges.range((chunk(low.y), i32::MIN)..=(chunk(high.y), i32::MAX));
+                for [a, b] in rows.filter(|((_, cx), _)| columns.contains(cx)).flat_map(|(_, edges)| edges) {
+                    let point = |p: &[i32; 2]| *look * Vec2::new(p[0] as f32, p[1] as f32);
+                    // A map that is mirrored has its solid side on the right.
+                    let (a, b) = if look.determinant() > 0. { (b, a) } else { (a, b) };
+                    edge(point(a), point(b));
                 }
             }
             if lit.edges.len() == before {

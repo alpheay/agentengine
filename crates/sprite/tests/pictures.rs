@@ -390,6 +390,48 @@ fn text_and_the_overlay_are_drawn() -> Check {
     Ok(())
 }
 
+/// Targets of 8 x 8, and their rows with the number 3 after one submission.
+struct Targets(Vec<(wgpu::Texture, wgpu::TextureView)>);
+
+impl Targets {
+    const SIZE: wgpu::Extent3d = wgpu::Extent3d { width: 8, height: 8, depth_or_array_layers: 1 };
+
+    fn new(gpu: &Gpu, count: usize) -> Self {
+        let usage = wgpu::TextureUsages::RENDER_ATTACHMENT
+            | wgpu::TextureUsages::TEXTURE_BINDING
+            | wgpu::TextureUsages::COPY_SRC;
+        let target = |_| {
+            let format = TextureFormat::Rgba8Unorm;
+            let target = agentengine_gpu::texture(&gpu.device, "view", Self::SIZE, format, 1, usage);
+            let view = target.create_view(&Default::default());
+            (target, view)
+        };
+        Self((0..count).map(target).collect())
+    }
+    fn submit(&self, gpu: &Gpu, mut graph: Graph) -> Check<Vec<Vec<[u8; 4]>>> {
+        const PICTURE: u64 = 256 * 8;
+        let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size: PICTURE * self.0.len() as u64,
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        for (i, (target, _)) in self.0.iter().enumerate() {
+            let layout = wgpu::TexelCopyBufferLayout {
+                offset: i as u64 * PICTURE,
+                bytes_per_row: Some(256),
+                rows_per_image: None,
+            };
+            let to = wgpu::TexelCopyBufferInfo { buffer: &buffer, layout };
+            graph.encoder.copy_texture_to_buffer(target.as_image_copy(), to, Self::SIZE);
+        }
+        let frame = graph.submit(gpu)?;
+        let bytes = gpu.map_read(&buffer, frame.index)?;
+        let row = |picture: &[u8]| picture[3 * 256..][..32].as_chunks::<4>().0.to_vec();
+        Ok(bytes.chunks_exact(PICTURE as usize).map(row).collect())
+    }
+}
+
 #[test]
 fn many_pictures_in_one_submission_and_no_new_pipelines() -> Check {
     let art = art()?;
@@ -400,38 +442,42 @@ fn many_pictures_in_one_submission_and_no_new_pipelines() -> Check {
     let (gpu, renderer) = &mut *painter();
     let made = gpu.pipelines_made();
     let mut graph = Graph::new(gpu, 0)?;
-    let size = wgpu::Extent3d { width: 8, height: 8, depth_or_array_layers: 1 };
-    let usage =
-        wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_SRC;
-    let mut targets = Vec::new();
-    for i in 0..3 {
+    let targets = Targets::new(gpu, 3);
+    for (i, (_, view)) in targets.0.iter().enumerate() {
         world.with(hero, Transform2::at(Vec2::new(i as f32 - 1., 0.)));
-        let target = agentengine_gpu::texture(&gpu.device, "view", size, TextureFormat::Rgba8Unorm, 1, usage);
-        let view = target.create_view(&Default::default());
-        let drawn = renderer.draw(gpu, &mut graph, &Shot::new(&world, &art, [8, 8]), &view)?;
+        let drawn = renderer.draw(gpu, &mut graph, &Shot::new(&world, &art, [8, 8]), view)?;
         assert_eq!((drawn.quads, drawn.batches, drawn.lamps), (1, 1, 0));
-        targets.push((target, view));
     }
     // Another picture before the last one, and then the world again without its background.
-    renderer.paste(gpu, &mut graph, &targets[0].1, [8, 8], &targets[2].1);
-    renderer.draw(gpu, &mut graph, &Shot::new(&world, &art, [8, 8]).over(), &targets[2].1)?;
-    let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
-        label: None,
-        size: 256 * 8 * 2,
-        usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-        mapped_at_creation: false,
-    });
-    for (i, target) in [&targets[1].0, &targets[2].0].into_iter().enumerate() {
-        let layout =
-            wgpu::TexelCopyBufferLayout { offset: i as u64 * 2048, bytes_per_row: Some(256), rows_per_image: None };
-        let to = wgpu::TexelCopyBufferInfo { buffer: &buffer, layout };
-        graph.encoder.copy_texture_to_buffer(target.as_image_copy(), to, size);
-    }
-    let frame = graph.submit(gpu)?;
-    let bytes = gpu.map_read(&buffer, frame.index)?;
-    let row = |picture: usize| -> Vec<[u8; 4]> { bytes[picture * 2048 + 3 * 256..][..32].as_chunks::<4>().0.to_vec() };
-    assert_eq!(row(0), [BLACK, BLACK, RED, RED, GREEN, GREEN, BLACK, BLACK]);
-    assert_eq!(row(1), [RED, RED, GREEN, GREEN, RED, RED, GREEN, GREEN]);
+    renderer.paste(gpu, &mut graph, &targets.0[0].1, [8, 8], &targets.0[2].1);
+    renderer.draw(gpu, &mut graph, &Shot::new(&world, &art, [8, 8]).over(), &targets.0[2].1)?;
+    let rows = targets.submit(gpu, graph)?;
+    assert_eq!(rows[1], [BLACK, BLACK, RED, RED, GREEN, GREEN, BLACK, BLACK]);
+    assert_eq!(rows[2], [RED, RED, GREEN, GREEN, RED, RED, GREEN, GREEN]);
     assert_eq!(gpu.pipelines_made(), made);
+    Ok(())
+}
+
+#[test]
+fn a_tile_that_changes_stays_in_a_picture_from_before() -> Check {
+    let art = Art::default().pixels_per_unit(1.);
+    art.insert("four", four(), Sheet::grid(1, 1))?;
+    let mut world = World::new();
+    black(&mut world, 4.);
+    let mut map = Tilemap::new("four");
+    map.fill(0, [-40, -40, 80, 80], 0);
+    let ground = world.spawn("ground");
+    world.with(ground, Transform2::default()).with(ground, map);
+    let (gpu, renderer) = &mut *painter();
+    // Twice, so that places in the buffer are used again.
+    for _ in 0..2 {
+        let mut graph = Graph::new(gpu, 0)?;
+        let targets = Targets::new(gpu, 4);
+        for (number, (_, view)) in (0..).zip(&targets.0) {
+            world.get_mut::<Tilemap>(ground).ok_or("no map")?.fill(0, [-2, 0, 4, 1], number);
+            renderer.draw(gpu, &mut graph, &Shot::new(&world, &art, [8, 8]), view)?;
+        }
+        assert_eq!(targets.submit(gpu, graph)?, [[RED; 8], [GREEN; 8], [BLUE; 8], [WHITE; 8]]);
+    }
     Ok(())
 }

@@ -20,7 +20,10 @@ impl Stream {
     pub fn reserve(&mut self, gpu: &Gpu, size: u64) -> bool {
         let grows = size > self.0.size();
         if grows {
-            *self = Self::new(gpu, self.0.usage(), size.next_power_of_two());
+            // Twice as much as needed at most, and never more than the graphics card allows.
+            let limits = gpu.device.limits();
+            let most = limits.max_storage_buffer_binding_size.min(limits.max_buffer_size);
+            *self = Self::new(gpu, self.0.usage(), size.next_power_of_two().min(most).max(size));
         }
         grows
     }

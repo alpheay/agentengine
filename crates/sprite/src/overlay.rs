@@ -279,7 +279,7 @@ pub(crate) fn overlay(shot: &Shot<'_>, view: View2) -> Gathered {
     drop(letters);
     found = Gathered::default();
     found.parts = part.split();
-    finish(&mut found);
+    finish(&mut found, &mut Vec::new());
     found
 }
 

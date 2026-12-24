@@ -30,7 +30,7 @@ pub struct Camera2 {
     pub pixels_per_unit: f32,
     /// Nothing outside can be seen, as long as it is larger than the picture.
     pub limits: Option<Rect2>,
-    /// What lies behind everything.
+    /// What lies behind everything. Lamps shine on it like on all that is lit.
     pub background: Color,
     pub active: bool,
 

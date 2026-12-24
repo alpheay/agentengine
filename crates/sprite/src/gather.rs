@@ -120,11 +120,20 @@ impl Gathered {
 
 /// Memory that is used again for the next picture.
 #[derive(Default)]
-pub(crate) struct Pool(Mutex<Vec<Part>>, Vec<(u64, u32)>);
+pub(crate) struct Pool(Mutex<Vec<Part>>, Mutex<Vec<Vec<(u64, u32)>>>);
 
 impl Pool {
     fn part(&self) -> Part {
         self.0.lock().unwrap_or_else(PoisonError::into_inner).pop().unwrap_or_default()
+    }
+    /// Two lists for `sort`.
+    fn orders(&self) -> [Vec<(u64, u32)>; 2] {
+        let mut kept = self.1.lock().unwrap_or_else(PoisonError::into_inner);
+        [kept.pop().unwrap_or_default(), kept.pop().unwrap_or_default()]
+    }
+    fn keep_order(&self, mut order: Vec<(u64, u32)>) {
+        order.clear();
+        self.1.lock().unwrap_or_else(PoisonError::into_inner).push(order);
     }
     pub fn give_back(&mut self, gathered: Gathered) {
         let kept = self.0.get_mut().unwrap_or_else(PoisonError::into_inner);
@@ -138,8 +147,7 @@ impl Pool {
             part.follows = false;
             kept.push(part);
         }
-        self.1 = gathered.order;
-        self.1.clear();
+        self.keep_order(gathered.order);
     }
 }
 
@@ -294,12 +302,15 @@ pub(crate) fn gather(shot: &Shot<'_>, view: View2, all: bool, pool: &Pool) -> Ga
         texts.iter().for_each(|(entity, text)| gather.text(*entity, text, &mut letters, &mut part));
         found.parts.extend(part.split());
     }
-    finish(&mut found);
+    let [order, mut other] = pool.orders();
+    found.order = order;
+    finish(&mut found, &mut other);
+    pool.keep_order(other);
     found
 }
 
-/// Put together what the jobs made, and sort it.
-pub(crate) fn finish(found: &mut Gathered) {
+/// Put together what the jobs made, and sort it. `other` is only memory.
+pub(crate) fn finish(found: &mut Gathered, other: &mut Vec<(u64, u32)>) {
     let count = found.parts.iter().map(|part| part.items.len()).sum();
     found.order.reserve(count);
     let mut first_extra = 0;
@@ -316,11 +327,11 @@ pub(crate) fn finish(found: &mut Gathered) {
         found.points.append(&mut part.points);
         found.order.extend(part.keys.iter().enumerate().map(|(i, key)| (*key, (p * PART + i) as u32)));
     }
-    sort(&mut found.order);
+    sort(&mut found.order, other);
 }
 
 /// Stable, by the key. A radix sort: most pictures have few layers and orders, and equal bytes cost nothing.
-fn sort(order: &mut Vec<(u64, u32)>) {
+fn sort(order: &mut Vec<(u64, u32)>, other: &mut Vec<(u64, u32)>) {
     if order.is_sorted_by_key(|(key, _)| *key) {
         return;
     }
@@ -333,7 +344,7 @@ fn sort(order: &mut Vec<(u64, u32)>) {
             counts[(key >> (byte * 8) & 255) as usize] += 1;
         }
     }
-    let mut other = vec![(0, 0); order.len()];
+    other.resize(order.len(), (0, 0));
     for (byte, counts) in counts.iter_mut().enumerate() {
         if counts.iter().any(|count| *count as usize == order.len()) {
             continue;
@@ -347,7 +358,7 @@ fn sort(order: &mut Vec<(u64, u32)>) {
             other[*place as usize] = *entry;
             *place += 1;
         }
-        std::mem::swap(order, &mut other);
+        std::mem::swap(order, other);
     }
 }
 
@@ -668,9 +679,10 @@ impl Gather<'_> {
             let (from, to) = match (empty, self.all) {
                 (true, false) => continue,
                 (false, false) => (from, to),
-                (_, true) => (low.map(|n| n * SIDE), high.map(|n| (n + 1) * SIDE)),
+                (_, true) => (low.map(|n| n * SIDE), high.map(|n| (n + 1).saturating_mul(SIDE))),
             };
-            let size = Vec2::new((to[0] - from[0]) as f32, (to[1] - from[1]) as f32);
+            let size = [0, 1].map(|i| (i64::from(to[i]) - i64::from(from[i])) as f32);
+            let size = Vec2::new(size[0], size[1]);
             // The upper left corner of this part. The cells count from here, so they are exact far away.
             let corner = look * Vec2::new(from[0] as f32, to[1] as f32);
             let (x, y) = (right * size.x(), -up * size.y());
@@ -753,7 +765,7 @@ mod tests {
                 .collect();
             let mut right = order.clone();
             right.sort_by_key(|(key, _)| *key);
-            sort(&mut order);
+            sort(&mut order, &mut Vec::new());
             assert_eq!(order, right);
         }
     }

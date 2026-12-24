@@ -143,7 +143,7 @@ impl Atlas {
         let area = |picture: &Picture| u64::from(picture.image.width + 32) * u64::from(picture.image.height + 32) * 2;
         let free = self.room();
         let draws = self.draws;
-        let stays = |placed: &Placed| is_now(&placed.picture) && placed.used + 1000 > draws;
+        let stays = |placed: &Placed| placed.used == draws || is_now(&placed.picture) && placed.used + 1000 > draws;
         if new.iter().map(|(picture, ..)| area(picture)).sum::<u64>() > free && !self.placed.values().all(stays) {
             let kept: Vec<_> = self.placed.drain().map(|(_, placed)| placed).filter(stays).collect();
             for placed in kept {
@@ -184,7 +184,7 @@ impl Atlas {
             let frames = picture.frames().iter().map(|frame| [frame.rect[2], frame.rect[3]]);
             frames.chain(whole.then_some([picture.image.width as i32, picture.image.height as i32])).flatten()
         });
-        let side = (largest.max().unwrap_or(0) as u32 + 2 * GRID).next_power_of_two().min(self.most);
+        let side = (largest.max().unwrap_or(0) as u32 + 2 * GRID).next_multiple_of(1024).min(self.most);
         let mut new = new;
         if side > self.side {
             let old: Vec<_> = self.placed.drain().map(|(_, placed)| placed).collect();

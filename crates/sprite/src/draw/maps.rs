@@ -6,12 +6,12 @@ use crate::cells::{Chunk, ChunkPlace, Code};
 use crate::gather::TilesAt;
 use crate::tilemap::Tiles;
 use crate::{Art, Picture, Tilemap};
-use agentengine_core::{Result, jobs};
+use agentengine_core::{Fault, Result, jobs};
 use agentengine_gpu::Gpu;
 use agentengine_reflect::StateHash;
 use agentengine_world::{Entity, World};
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 use wgpu::*;
 
 type Chunks = BTreeMap<ChunkPlace, Arc<Chunk>>;
@@ -43,6 +43,8 @@ pub(crate) struct Maps {
     kept: BTreeMap<(Entity, usize), Kept>,
     pub cells: Stream,
     free: Vec<u32>,
+    /// Places in the buffer that are only free when the work that was recorded with them is submitted.
+    leaving: Vec<(Weak<()>, u32)>,
     count: u32,
     draws: u64,
     version: u64,
@@ -70,6 +72,7 @@ impl Maps {
             kept: BTreeMap::new(),
             cells: Stream::new(gpu, BufferUsages::STORAGE | BufferUsages::COPY_SRC, CHUNK_BYTES * 16),
             free: Vec::new(),
+            leaving: Vec::new(),
             count: 0,
             draws: 0,
             version: 0,
@@ -78,21 +81,37 @@ impl Maps {
         }
     }
 
-    pub fn update(&mut self, gpu: &Gpu, world: &World, art: &Art, layers: &[TilesAt], atlas: &Atlas) -> Result<Shown> {
+    pub fn update(
+        &mut self,
+        gpu: &Gpu,
+        recording: &Weak<()>,
+        (world, art): (&World, &Art),
+        layers: &[TilesAt],
+        atlas: &Atlas,
+    ) -> Result<Shown> {
         self.draws += 1;
+        let free = &mut self.free;
+        self.leaving.retain(|(work, slot)| {
+            let needed = work.strong_count() > 0;
+            if !needed {
+                free.push(*slot);
+            }
+            needed
+        });
         let mut shown = Shown::default();
         let mut changed = false;
         for at in layers {
             let Some(map) = world.get::<Tilemap>(at.entity) else { continue };
             let Some(layer) = map.layers.get(at.layer) else { continue };
             let tiles = Tiles::new(map, layer, art);
-            changed |= self.layer(gpu, (at.entity, at.layer), &tiles);
+            changed |= self.layer(gpu, recording, (at.entity, at.layer), &tiles)?;
         }
         let draws = self.draws;
         let old: Vec<_> = self.kept.iter().filter(|(_, kept)| kept.used + 600 < draws).map(|(key, _)| *key).collect();
         for key in old {
             let kept = self.kept.remove(&key);
-            self.free.extend(kept.into_iter().flat_map(|kept| kept.slots.into_values()));
+            let slots = kept.into_iter().flat_map(|kept| kept.slots.into_values());
+            self.leaving.extend(slots.map(|slot| (recording.clone(), slot)));
             changed = true;
         }
 
@@ -124,7 +143,7 @@ impl Maps {
         (&self.tables, self.version)
     }
 
-    fn layer(&mut self, gpu: &Gpu, key: (Entity, usize), tiles: &Tiles<'_>) -> bool {
+    fn layer(&mut self, gpu: &Gpu, recording: &Weak<()>, key: (Entity, usize), tiles: &Tiles<'_>) -> Result<bool> {
         let pictures: Vec<u32> = tiles.pictures.iter().map(|picture| picture.id).collect();
         let new = tiles.cells.chunks();
         let same_kind = |kept: &Kept| {
@@ -139,17 +158,19 @@ impl Maps {
         if let Some(kept) = self.kept.get_mut(&key) {
             kept.used = self.draws;
             if is_known && dirty.is_empty() {
-                return false;
+                return Ok(false);
             }
         }
         if tiles.has_terrains() && is_known {
             dirty = with_neighbours(&dirty);
         }
         let mut slots = self.kept.remove(&key).map(|kept| kept.slots).unwrap_or_default();
+        // A chunk that changed gets another place, because a picture that was recorded before, but not
+        // submitted yet, shows the old one.
         slots.retain(|place, slot| {
-            let stays = new.contains_key(place);
+            let stays = new.contains_key(place) && !dirty.contains(place);
             if !stays {
-                self.free.push(*slot);
+                self.leaving.push((recording.clone(), *slot));
             }
             stays
         });
@@ -161,7 +182,7 @@ impl Maps {
                 })
             });
         }
-        self.grow(gpu);
+        self.grow(gpu)?;
         let dirty: Vec<ChunkPlace> = dirty.into_iter().filter(|place| new.contains_key(place)).collect();
         let made = jobs::map(&dirty, |place| tiles.chunk(*place));
         let mut made: Vec<(u32, Vec<Code>)> = dirty.iter().map(|place| slots[place]).zip(made).collect();
@@ -175,16 +196,25 @@ impl Maps {
         let table = table(&slots);
         let kept = Kept { chunks: new.clone(), slots, pictures, terrains, table, used: self.draws };
         self.kept.insert(key, kept);
-        true
+        Ok(true)
     }
 
-    fn grow(&mut self, gpu: &Gpu) {
+    fn grow(&mut self, gpu: &Gpu) -> Result<()> {
+        let limits = gpu.device.limits();
+        let most = limits.max_storage_buffer_binding_size.min(limits.max_buffer_size) / CHUNK_BYTES;
+        if u64::from(self.count) > most {
+            let cause = format!("the tile maps have {} chunks of 32 x 32 tiles, and {most} fit", self.count);
+            // Begin again with the next picture, which may show less.
+            *self = Self { version: self.version + 1, ..Self::new(gpu) };
+            return Err(Fault::new(cause).fix("show fewer or smaller maps, or make a larger map out of several"));
+        }
         let old = self.cells.0.clone();
         if self.cells.reserve(gpu, u64::from(self.count) * CHUNK_BYTES) {
             let mut encoder = gpu.device.create_command_encoder(&Default::default());
             encoder.copy_buffer_to_buffer(&old, 0, &self.cells.0, 0, old.size());
             gpu.queue.submit([encoder.finish()]);
         }
+        Ok(())
     }
 }
 
