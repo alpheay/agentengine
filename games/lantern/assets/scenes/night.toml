@@ -1,0 +1,23 @@
+# What is behind every level. A factor of 0 stays at its place in the picture.
+[entities.ambient]
+ambient2 = { color = "#8fa4ff", energy = 0.2 }
+[entities.sky]
+at = [0, 0]
+sprite = { image = "sky.png", size = [4, 12.5], layer = -100, lighting = "unlit" }
+parallax = { factor = [0, 0], repeat_x = true }
+[entities.stars]
+at = [0, 2.5]
+sprite = { image = "stars.png", layer = -99, lighting = "unlit" }
+parallax = { factor = [0.02, 0.01], repeat_x = true }
+[entities.moon]
+at = [5.5, 3.6]
+sprite = { image = "moon.png", layer = -98, lighting = "unlit" }
+parallax = { factor = [0.01, 0.01] }
+[entities.hills]
+at = [0, -0.8]
+sprite = { image = "hills.png", layer = -97, lighting = "unlit" }
+parallax = { factor = [0.15, 0.1], repeat_x = true }
+[entities.trees]
+at = [0, -3.6]
+sprite = { image = "trees.png", layer = -96, lighting = "unlit" }
+parallax = { factor = [0.35, 0.2], repeat_x = true }

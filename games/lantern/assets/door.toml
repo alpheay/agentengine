@@ -1,0 +1,4 @@
+pixels_per_unit = 16
+grid = { size = [16, 32] }
+clips.shut = { frames = [0] }
+clips.open = { frames = [1, 1, 2, 3], fps = 8, mode = "once" }

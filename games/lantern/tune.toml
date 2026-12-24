@@ -1,0 +1,12 @@
+# How it feels. The running game takes a change over at once. Lengths are tiles, times are seconds or ticks of 1/60.
+gravity = 36
+fall = 17            # The greatest speed downwards.
+run = 6.6
+jump = 13.6
+cut = 0.45           # What is left of the speed upwards when the button is let go.
+coyote = 6           # Ticks after an edge in which a jump still counts.
+buffer = 8           # Ticks before the ground in which a jump is remembered.
+dash = 17
+dash_ticks = 9
+dash_rest = 18       # Ticks until the next one.
+bounce = 11

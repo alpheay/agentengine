@@ -1,0 +1,13 @@
+about = "A little dust to both sides."
+duration = 0.1
+loop = false
+[emitters.puff]
+burst = 14
+shape = { box = { size = [0.5, 0.05, 0.01] } }
+lifetime = [0.25, 0.5]
+speed = [0.5, 1.6]
+spread = 85
+drag = 3
+size = { value = [0.08, 0.2], over_life = [1, 0.3] }
+color = ["#aab4d0", "#6d779c"]
+alpha = [[0, 0.8], [1, 0]]

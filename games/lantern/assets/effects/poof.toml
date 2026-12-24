@@ -1,0 +1,13 @@
+about = "A shade dissolves."
+duration = 0.1
+loop = false
+[emitters.smoke]
+burst = 26
+speed = [0.8, 3.5]
+spread = 180
+lifetime = [0.3, 0.8]
+drag = 2.5
+gravity = -2
+size = { value = [0.12, 0.3], over_life = [1, 0.2] }
+color = { any = ["#8a63c9", "#5d3f97", "#3d2a68"] }
+alpha = [[0, 0.95], [1, 0]]

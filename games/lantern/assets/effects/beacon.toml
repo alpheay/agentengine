@@ -1,0 +1,14 @@
+about = "Sparks that rise from the fire of a beacon."
+[emitters.sparks]
+rate = 40
+shape = { box = { size = [0.6, 0.2, 0.01] } }
+speed = [1.5, 4]
+spread = 25
+lifetime = [0.7, 1.8]
+gravity = -1
+size = { value = [0.06, 0.14], over_life = [1, 0.2] }
+color = [[0, "#fff6d8"], [0.4, "#ffb93b"], [1, "#d8493f"]]
+brightness = 1.5
+alpha = [[0, 1], [1, 0]]
+turbulence = { strength = 1.2, size = 1.5, change = 0.6 }
+blend = "add"
