@@ -247,12 +247,32 @@ fn main() {
         ("arguments_decide_how_it_ends", arguments_decide_how_it_ends),
         ("a_test_sees_a_panic_of_the_game", a_test_sees_a_panic_of_the_game),
     ];
-    let wanted = std::env::args().skip(1).find(|arg| !arg.starts_with('-')).unwrap_or_default();
+    // As the test programs of Rust do: a part of a name, and `-Z unstable-options --format json` for tools.
+    let (mut wanted, mut json, mut args) = (String::new(), false, std::env::args().skip(1));
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "-Z" | "--format" => json |= args.next().as_deref() == Some("json"),
+            option if option.starts_with('-') => {}
+            _ => wanted = arg,
+        }
+    }
     let window: (&str, fn(&Path)) = ("a_window_shows_what_a_shot_says", a_window_shows_what_a_shot_says);
     let tests = tests.into_iter().chain((wanted == window.0).then_some(window));
-    for (name, test) in tests.filter(|(name, _)| name.contains(&wanted)) {
+    let tests: Vec<_> = tests.filter(|(name, _)| name.contains(&wanted)).collect();
+    let count = tests.len();
+    let tell = |event: String, text: String| println!("{}", if json { event } else { text });
+    tell(
+        format!(r#"{{ "type": "suite", "event": "started", "test_count": {count} }}"#),
+        format!("\nrunning {count} tests"),
+    );
+    for (name, test) in tests {
         let root = tempfile::tempdir().unwrap();
+        // A test that fails ends the program.
         test(root.path());
-        println!("test {name} ... ok");
+        tell(format!(r#"{{ "type": "test", "event": "ok", "name": "{name}" }}"#), format!("test {name} ... ok"));
     }
+    tell(
+        format!(r#"{{ "type": "suite", "event": "ok", "passed": {count}, "failed": 0, "ignored": 0 }}"#),
+        format!("\ntest result: ok. {count} passed; 0 failed; 0 ignored"),
+    );
 }
