@@ -3,6 +3,8 @@
 mod batch;
 mod device;
 pub use device::{Preload, Renderer};
+mod guest;
+pub use guest::{Guest, GuestLayouts, Offer, Offers, Sight};
 pub use world::Warmup;
 mod lamps;
 mod materials;
@@ -760,7 +762,14 @@ impl ScenePass {
     }
 
     /// Record and submit one frame into the output texture.
-    fn encode(&mut self, gpu: &Gpu, graph: &mut Graph, camera: &crate::View, time: f32) -> Result<Stats> {
+    fn encode(
+        &mut self,
+        gpu: &Gpu,
+        graph: &mut Graph,
+        camera: &crate::View,
+        time: f32,
+        guest: Option<&mut dyn Guest>,
+    ) -> Result<Stats> {
         camera.check()?;
         self.world.directional(gpu, &camera.environment);
         self.batch.environment = camera.environment.clone();
@@ -857,7 +866,8 @@ impl ScenePass {
         if let Some(sent) = lamps.sent.take() {
             graph.encoder.on_submitted_work_done(sent);
         }
-        self.record(graph, &plan, &lamps);
+        let visit = guest::Visit::new(self, guest, gpu, graph, view, frames[0].clip)?;
+        self.record(graph, &plan, &lamps, &visit);
         let shadows = || plan.shadow.iter().chain(&lamps.calls);
         let stats = Stats {
             draws: plan.opaque.len() + plan.transparent.len() + shadows().map(Vec::len).sum::<usize>(),
@@ -923,7 +933,7 @@ impl ScenePass {
         }
     }
 
-    fn record(&self, graph: &mut Graph, plan: &Plan, lamps: &Drawn) {
+    fn record(&self, graph: &mut Graph, plan: &Plan, lamps: &Drawn, visit: &guest::Visit) {
         let (width, lines) = (self.quality.shadow_size, self.shadow_lines());
         {
             let mut pass = graph.render("shadow", &[], Some(depth(&self.shadow, LoadOp::Clear(0.0), StoreOp::Store)));
@@ -986,7 +996,7 @@ impl ScenePass {
         let apart = plan.transparent.iter().any(|c| {
             let kind = self.materials.kinds.get(c.kind);
             kind.is_some_and(|k| k.state.reads_scene || k.state.half)
-        });
+        }) || visit.apart();
         {
             let background = self.batch.environment.background.to_array().map(f64::from);
             let clear = Color { r: background[0], g: background[1], b: background[2], a: background[3] };
@@ -1006,14 +1016,15 @@ impl ScenePass {
             self.shared(&mut pass);
             pass.set_bind_group(3, &self.early_group, &[]);
             self.calls(&mut pass, &plan.opaque, false);
+            visit.solid(self, &mut pass);
             self.sky_pass(&mut pass);
             if !apart {
                 self.shared(&mut pass);
-                self.calls(&mut pass, &plan.transparent, false);
+                visit.blend(self, &mut pass, plan);
             }
         }
         if apart {
-            self.over(graph, plan);
+            self.over(graph, plan, visit);
         }
         for (view, group) in self.screen[1..].iter().zip(&self.blur_groups) {
             if self.skips("blur") {
@@ -1056,7 +1067,7 @@ impl ScenePass {
     }
 
     /// Copy the solid scene, then draw what reads that copy and the rest that blends.
-    fn over(&self, graph: &mut Graph, plan: &Plan) {
+    fn over(&self, graph: &mut Graph, plan: &Plan, visit: &guest::Visit) {
         {
             let mut pass =
                 graph.render("copy depth", &[Some(target(&self.behind_depth, LoadOp::Clear(Color::BLACK)))], None);
@@ -1095,7 +1106,7 @@ impl ScenePass {
             let mut pass = graph.render("transparent", &[Some(attachment)], Some(depth));
             self.shared(&mut pass);
             pass.set_bind_group(3, &self.behind_group, &[]);
-            self.calls(&mut pass, &plan.transparent, false);
+            visit.blend(self, &mut pass, plan);
         }
     }
 
@@ -1173,8 +1184,10 @@ impl ScenePass {
         })
     }
     fn calls(&self, pass: &mut RenderPass, calls: &[Call], shadow: bool) {
+        self.calls_with(pass, calls, shadow, (!shadow).then(|| self.single_half(calls)).flatten());
+    }
+    fn calls_with(&self, pass: &mut RenderPass, calls: &[Call], shadow: bool, half: Option<&Call>) {
         let (mut kind, mut group, mut page) = (None, None, None);
-        let half = (!shadow).then(|| self.single_half(calls)).flatten();
         for call in calls {
             if half.is_some_and(|c| std::ptr::eq(c, call)) {
                 // Its picture is ready. Blend it in where it belongs in the order.

@@ -1,0 +1,44 @@
+about = "Rain in a square of 24 metres that falls from 12 metres above the entity, with splashes where it lands."
+duration = 1
+warm_up = 2
+
+[emitters.drops]
+rate = 1500
+shape = { box = { size = [24, 0, 24] } }
+offset = [0, 12, 0]
+direction = [0.05, -1, 0.02]
+lifetime = 1.4
+speed = [10, 12]
+size = [0.016, 0.026]
+color = "#b9cbe0"
+alpha = 0.38
+collide = { planes = [{}], die = true }
+draw = { stretched = { by_speed = 0.045 } }
+texture = "soft"
+fade = { near = [0.4, 1.5] }
+
+[emitters.rings]
+after = { emitter = "drops", on = "Hit" }
+offset = [0, 0.015, 0]
+speed = 0
+lifetime = [0.25, 0.4]
+size = { value = [0.14, 0.26], over_life = [0.15, 1] }
+color = "#c8d8ea"
+alpha = { value = 0.32, over_life = [[0, 1], [1, 0]] }
+draw = "Horizontal"
+texture = "ring"
+soft = 0
+
+[emitters.splashes]
+after = { emitter = "drops", on = "Hit", count = 2, chance = 0.6 }
+offset = [0, 0.02, 0]
+direction = [0, 1, 0]
+spread = 50
+speed = [0.6, 1.5]
+gravity = 9.8
+lifetime = [0.15, 0.28]
+size = [0.012, 0.024]
+color = "#dbe8f5"
+alpha = { value = 0.6, over_life = [1, 0.6, 0] }
+texture = "disc"
+soft = 0

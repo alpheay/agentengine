@@ -1,0 +1,21 @@
+about = "Snow in a square of 20 metres that falls slowly from 8 metres above the entity and lies for a moment."
+duration = 1
+warm_up = 9
+
+[emitters.flakes]
+rate = 330
+shape = { box = { size = [20, 0, 20] } }
+offset = [0, 8, 0]
+direction = [0, -1, 0]
+lifetime = [9, 12]
+speed = [0.7, 1.15]
+size = [0.035, 0.085]
+color = "white"
+alpha = { value = [0.6, 0.95], over_life = [[0, 0], [0.05, 1], [0.93, 1], [1, 0]] }
+angle = [0, 360]
+spin = [-60, 60]
+turbulence = { strength = 0.5, size = 2.2, change = 0.25 }
+collide = { planes = [{}], bounce = 0, friction = 1 }
+texture = "flake"
+soft = 0
+fade = { near = [0.3, 1] }

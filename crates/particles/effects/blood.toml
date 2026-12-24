@@ -1,0 +1,63 @@
+about = "Drops and a fine mist from a hit. They fly along -Z and end on the ground. Give it another `tint` for other blood."
+duration = 0.2
+loop = false
+
+[emitters.mist]
+burst = 7
+shape = { cone = { angle = 28 } }
+direction = [0, 0.25, -1]
+lifetime = [0.2, 0.42]
+speed = [0.4, 1.8]
+drag = 4
+gravity = 2
+size = { value = [0.18, 0.32], over_life = [0.4, 1.3] }
+color = "#8a0b08"
+alpha = { value = 0.5, over_life = [1, 0.6, 0] }
+angle = [0, 360]
+texture = "smoke"
+lit = true
+
+[emitters.blobs]
+burst = 12
+shape = { cone = { angle = 30 } }
+direction = [0, 0.3, -1]
+lifetime = [0.2, 0.4]
+speed = [0.6, 2.2]
+gravity = 6
+size = { value = [0.12, 0.26], over_life = [0.4, 1.2] }
+color = ["#7a0605", "#a30f0b"]
+alpha = { value = 0.95, over_life = [[0, 1], [0.6, 1], [1, 0]] }
+angle = [0, 360]
+texture = "splash"
+lit = true
+layer = 1
+
+[emitters.drops]
+burst = 70
+shape = { cone = { angle = 34 } }
+direction = [0, 0.4, -1]
+lifetime = 1.5
+speed = [0.8, 4]
+gravity = 9.8
+size = [0.008, 0.026]
+color = ["#8c0907", "#5a0403"]
+alpha = 1
+draw = { stretched = { by_speed = 0.03 } }
+collide = { planes = [{ point = [0, -0.6, 0] }], die = true }
+texture = "disc"
+lit = true
+layer = 2
+
+[emitters.stains]
+after = { emitter = "drops", on = "Hit" }
+offset = [0, 0.004, 0]
+speed = 0
+lifetime = [2, 3]
+size = { value = [0.05, 0.15], over_life = [[0, 0.3], [0.05, 1], [1, 1]] }
+color = ["#6d0605", "#460302"]
+alpha = { value = 0.9, over_life = [[0, 1], [0.7, 1], [1, 0]] }
+angle = [0, 360]
+draw = "Horizontal"
+texture = "splash"
+lit = true
+soft = 0

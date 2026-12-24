@@ -21,6 +21,9 @@ use `resize(width,height)` and `set_quality(quality)`. Present the last
 `output()?` by blitting to an unorm surface. `read_back(&gpu)?` waits for
 the last submitted picture and returns tightly packed RGBA8 bytes.
 
+`record_with(.., &mut guest)` lets something else, such as particles, draw inside the scene: a `Guest` is sorted
+with the transparent objects and sees their light, fog and depth. `Renderer::guest_layouts` has the bind groups.
+
 ## Changing a live view
 
 Use `scene[id]` or `get_mut` to change a node. Motion uploads the draw

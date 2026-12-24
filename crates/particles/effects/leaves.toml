@@ -1,0 +1,25 @@
+about = "Autumn leaves that sail down from a tree in a circle of four metres and stay on the ground for a while."
+duration = 2
+warm_up = 3
+
+[emitters.leaves]
+rate = 14
+shape = { disc = { radius = 2 } }
+direction = [0, -1, 0]
+spread = 60
+lifetime = [6, 9]
+speed = [0.1, 0.4]
+gravity = 1.7
+drag = 2
+wind = [0.5, 0, 0.1]
+size = [0.15, 0.27]
+color = { any = ["#c8641c", "#a83a14", "#d99a2b", "#8a5a22", "#b8862a", "#7d7a2c"] }
+alpha = 1
+angle = [0, 360]
+spin = [-190, 190]
+turbulence = { strength = 1.5, size = 1.1, change = 0.5 }
+collide = { planes = [{ point = [0, -2.99, 0] }], bounce = 0, friction = 1 }
+draw = { mesh = { name = "quad" } }
+texture = "leaf"
+blend = "Solid"
+lit = true

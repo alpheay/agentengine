@@ -82,45 +82,6 @@ fn sun_shadow(normal: vec3f) -> f32 {
     return mix(1.0, shadow, frame.shadow_opacity);
 }
 
-// The cell of the grid that this pixel lies in: where its lamps start and end in `lamp_cells`,
-// counted in half words.
-fn lamp_cell() -> vec2u {
-    let depth = -VERTEX.z;
-    if depth > frame.lamp_depth.z {
-        return vec2u(0u);
-    }
-    let grid = frame.lamp_grid.xyz;
-    let w = frame.clip[2].w * VERTEX.z + frame.clip[3].w;
-    let picture = vec2f(frame.clip[0].x * VERTEX.x, -frame.clip[1].y * VERTEX.y) / w * 0.5 + 0.5;
-    let slice = log2(max(depth, 1e-6)) * frame.lamp_depth.x + frame.lamp_depth.y;
-    let cell = vec3u(clamp(vec3f(picture * vec2f(grid.xy), slice), vec3f(0.0), vec3f(grid) - 1.0));
-    let index = (cell.z * grid.y + cell.y) * grid.x + cell.x;
-    return vec2u(lamp_cells[index], lamp_cells[index + 1u]);
-}
-
-// Which face of a cube a direction points to, and the direction as this face sees it: right, up
-// and the distance along its axis. `turn` in maps.rs of the renderer does the same.
-fn lamp_side(v: vec3f) -> u32 {
-    let size = abs(v);
-    if size.z >= size.x && size.z >= size.y {
-        return select(1u, 0u, v.z < 0.0);
-    }
-    if size.x >= size.y {
-        return select(3u, 2u, v.x < 0.0);
-    }
-    return select(5u, 4u, v.y < 0.0);
-}
-fn lamp_face(face: u32, v: vec3f) -> vec3f {
-    switch face {
-        case 0u: { return vec3f(v.x, v.y, -v.z); }
-        case 1u: { return vec3f(-v.x, v.y, v.z); }
-        case 2u: { return vec3f(-v.z, v.y, -v.x); }
-        case 3u: { return vec3f(v.z, v.y, v.x); }
-        case 4u: { return vec3f(v.x, -v.z, -v.y); }
-        default: { return vec3f(v.x, v.z, v.y); }
-    }
-}
-
 // What the filter of a shadow needs for each of its texels.
 struct LampFilter {
     // The corner between the four texels around the pixel, in the atlas.
@@ -212,7 +173,7 @@ fn add_lamps(lit: ptr<function, Lit>, s: Surface, front_normal: vec3f) {
     let flat_normal = select(front_normal, sides / size, size > 0.0);
     // A side that gets no light needs no shadow.
     let see_through = DIFFUSE == DIFFUSE_WRAP || any(BACKLIGHT != vec3f(0.0));
-    let cell = lamp_cell();
+    let cell = lamp_cell(VERTEX);
     for (var i = cell.x; i < cell.y; i++) {
         let index = (lamp_cells[i >> 1u] >> (16u * (i & 1u))) & 0xffffu;
         let light = lights[index];
