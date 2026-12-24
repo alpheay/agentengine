@@ -330,6 +330,7 @@ fn fs(in: Seen) -> @location(0) vec4f {
     var rgb = color.rgb;
     let soft = nearness(in.clip, in.view, in.thick);
     let a = saturate(color.a) * soft;
+    if has(SOLID) && color.a < 0.5 { discard; }
     if has(LIT) {
         var normal = unit(in.up, vec3f(0.0, 0.0, 1.0));
         var shadow_side = 0.0;
@@ -345,14 +346,13 @@ fn fs(in: Seen) -> @location(0) vec4f {
             let l = vec2f(dot(sun_way(), in.right), -dot(sun_way(), in.up));
             shadow_side = textureSample(picture, smooth_edge, in.uv.xy + l * 0.12 / kind.sheet.xy).a * t.a;
         }
+        // The light costs most, and a good part of a puff is empty.
+        if a <= 0.0 && !has(PREMULTIPLIED) && !has(SOLID) { return vec4f(0.0); }
         rgb = lit_color(rgb, normal, in.view, in.glow, shadow_side, has(SOLID) || kind.draw == DRAW_MESH);
     } else {
         rgb = fogged(rgb, in.view, has(ADD));
     }
-    if has(SOLID) {
-        if color.a < 0.5 { discard; }
-        return vec4f(rgb, 1.0);
-    }
+    if has(SOLID) { return vec4f(rgb, 1.0); }
     if has(ADD) { return vec4f(rgb * a, 0.0); }
     if has(PREMULTIPLIED) { return vec4f(rgb * saturate(in.color.a) * soft, a); }
     return vec4f(rgb * a, a);

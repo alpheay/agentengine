@@ -481,3 +481,84 @@ fn a_tile_that_changes_stays_in_a_picture_from_before() -> Check {
     }
     Ok(())
 }
+
+#[test]
+fn what_a_renderer_keeps_is_never_seen() -> Check {
+    let gpu = Gpu::headless()?;
+    let mut kept = SpriteRenderer::new(&gpu, TextureFormat::Rgba8Unorm)?;
+    let mut seed = 7u32;
+    let mut roll = move |sides: u32| {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (seed >> 8) % sides
+    };
+    let picture = |size: [u32; 2], c: u32| {
+        let c = color([c as u8, (c * 7) as u8, (c * 31) as u8, 255]);
+        Image::from_fn(size[0], size[1], move |x, y| if (x / 3 + y / 2) % 3 == 0 { Color::TRANSPARENT } else { c })
+    };
+    // Two worlds, which one renderer draws in turn: a game and its map, for example.
+    let art = Art::default();
+    art.insert("tiles", picture([64, 16], 90), Sheet::grid(16, 16).tag("solid", 1))?;
+    let mut worlds = Vec::new();
+    for _ in 0..2 {
+        let mut world = World::new();
+        black(&mut world, 12.);
+        let ambient = world.spawn("ambient");
+        world.with(ambient, Ambient2 { color: Color::WHITE, energy: 0.4 });
+        let ground = world.spawn("ground");
+        world.with(ground, Transform2::default()).with(ground, Tilemap::new("tiles"));
+        worlds.push((world, ground, Vec::<Entity>::new()));
+    }
+    let mut wrong = Vec::new();
+    for round in 0..240 {
+        let (world, ground, things) = &mut worlds[roll(2) as usize];
+        let place = Transform2::at(Vec2::new(roll(160) as f32 * 0.1 - 8., roll(120) as f32 * 0.1 - 6.));
+        let thing = world.spawn("thing");
+        world.with(thing, place);
+        match roll(9) {
+            0 => {
+                let size = [1 + roll(400), 1 + roll(300)];
+                art.insert(&format!("p{}", roll(12)), picture(size, round), Sheet::default())?;
+            }
+            1..=2 => {
+                let name = format!("p{}", roll(12));
+                world.with(thing, Sprite::new(name).size(2., 2.).layer(roll(3) as i32));
+            }
+            3 => {
+                world.with(
+                    thing,
+                    Text2::new(format!("{} {round}", char::from(33 + roll(90) as u8)), 0.2 + roll(30) as f32 * 0.1),
+                );
+            }
+            4 => {
+                world.with(thing, Light2::point(1. + roll(6) as f32, color([255, 200, 90, 255])));
+            }
+            5 => {
+                world.with(thing, Occluder2::new(Shape2::rect(0.5, 1. + roll(3) as f32).form));
+            }
+            6 => {
+                world.with(thing, Shape2::circle(0.2 + roll(20) as f32 * 0.1).fill(color(BLUE)));
+            }
+            _ => {
+                let map = world.get_mut::<Tilemap>(*ground).ok_or("no map")?;
+                let cells = [roll(90) as i32 - 45, roll(90) as i32 - 45, 1 + roll(40) as i32, 1 + roll(40) as i32];
+                if roll(4) == 0 { map.clear(0, [cells[0], cells[1]]) } else { map.fill(0, cells, roll(4)) }
+            }
+        }
+        things.push(thing);
+        if things.len() > 25 {
+            world.despawn(things.remove(roll(25) as usize));
+        }
+        let size = [[160, 120], [90, 120], [200, 50]][roll(20).min(2) as usize];
+        let shot = Shot::new(world, &art, size).time(f64::from(round));
+        let image = kept.picture(&gpu, &shot)?;
+        if round % 6 == 5 {
+            let new = SpriteRenderer::new(&gpu, TextureFormat::Rgba8Unorm)?.picture(&gpu, &shot)?;
+            let apart = image.rgba.iter().zip(&new.rgba).filter(|(a, b)| a != b).count();
+            if apart > 0 {
+                wrong.push((round, apart));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+    Ok(())
+}

@@ -78,8 +78,9 @@ pub(crate) struct Simulation {
     blocks: Buffer,
     rounds: Buffer,
     seen: Buffer,
-    /// The depth of the last picture.
+    /// The depth of the last picture, and where that had its zero in the world.
     depth: TextureView,
+    pub seen_from: Option<[f64; 3]>,
     listed: Vec<[u32; 2]>,
     revision: u64,
     graph: Graph,
@@ -127,6 +128,7 @@ impl Simulation {
             rounds: buffer(gpu, "particle rounds", 4096, BufferUsages::UNIFORM)?,
             seen,
             depth: nothing.create_view(&Default::default()),
+            seen_from: None,
             listed: Vec::new(),
             revision: 0,
             graph: Graph::new(gpu, 0)?,
@@ -141,7 +143,8 @@ impl Simulation {
         Ok(())
     }
     /// What the last picture saw, for particles that bounce off it.
-    pub fn see(&mut self, gpu: &Gpu, depth: &TextureView, seen: &Seen) {
+    pub fn see(&mut self, gpu: &Gpu, depth: &TextureView, seen: &Seen, origin: [f64; 3]) {
+        self.seen_from = Some(origin);
         if self.depth != *depth {
             self.depth = depth.clone();
             self.revision += 1;
@@ -149,7 +152,9 @@ impl Simulation {
         gpu.queue.write_buffer(&self.seen, 0, bytemuck::bytes_of(seen));
     }
 
-    /// Bring all emitters to `now`. `fill` writes the step of one entity at a tick into the list, by kind.
+    /// Bring all emitters to `now`. `fill` writes the step of one entity at a tick into the list, by kind. `leave` is
+    /// that of [`Store::flush`].
+    #[allow(clippy::too_many_arguments)]
     pub fn run(
         &mut self,
         gpu: &Gpu,
@@ -157,11 +162,12 @@ impl Simulation {
         behind: &[Behind],
         clear: &[Range<u32>],
         now: i64,
+        leave: bool,
         mut fill: impl FnMut(usize, i64, &mut [Step]),
     ) -> Result<()> {
         self.frames.clear();
         self.graph.begin(gpu);
-        store.flush(gpu, &mut self.graph.encoder)?;
+        store.flush(gpu, &mut self.graph.encoder, leave)?;
         for range in clear {
             let bytes = u64::from(range.end - range.start) * PARTICLE;
             self.graph.encoder.clear_buffer(&store.particles, u64::from(range.start) * PARTICLE, Some(bytes));
@@ -185,7 +191,7 @@ impl Simulation {
             parts.push(ends);
         }
         if listed.is_empty() {
-            return if clear.is_empty() { Ok(()) } else { self.submit(gpu) };
+            return if clear.is_empty() && !leave { Ok(()) } else { self.submit(gpu) };
         }
         let mut new = enlarge(gpu, &mut self.blocks, "particle blocks", listed.len() as u64 * 8)?;
         if listed != self.listed || new {

@@ -59,6 +59,6 @@ agentengine-remote = { workspace = true, optional = true }
 agentengine-testkit = { workspace = true, optional = true }
 
 [dev-dependencies]
-agentengine = { path = ".", features = ["remote", "testkit"] }
+agentengine = { path = ".", features = ["remote", "testkit", "animation", "particles", "sprite", "ui"] }
 serde_json.workspace = true
 tempfile.workspace = true

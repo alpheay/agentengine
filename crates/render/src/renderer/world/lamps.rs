@@ -26,13 +26,23 @@ pub(super) fn key(source: &Object, mesh: &crate::Mesh, scene: &Batch, materials:
         (state.pass == Pass::Transparent, state.cull as u8).hash(&mut h);
         if materials.shadow[bound.kind].is_some() {
             let own = &scene.materials[index];
-            (own.key(), own.revision(), bound.kind).hash(&mut h);
+            (own.key(), own.revision(), bound.kind, source.edited).hash(&mut h);
         }
     }
     h.finish()
 }
 
+/// Whether the shader of a material has its own shadow, which can depend on more than the mesh.
+fn own_shadow(material: usize, materials: &Materials) -> bool {
+    materials.bound[material].as_ref().is_some_and(|b| materials.shadow[b.kind].is_some())
+}
+
 impl Lamp {
+    /// False for a lamp that a game has faded out by its range or by its cone.
+    pub fn shines(&self) -> bool {
+        // The shader has the cosine as `f32`, and cannot use a cone that is closed for it.
+        self.range != 0. && self.cone.is_none_or(|(_, cos)| (cos as f32) < 1.)
+    }
     pub(super) fn shape(&self, source: &batch::Lamp, shadow: &LampShadow) -> Result<Shape> {
         let far = source.light.range;
         let angle = source.light.spot.map(|s| s.angle);
@@ -63,7 +73,7 @@ impl Lamp {
 impl World {
     /// Choose the lamps of a picture that sorts them into a grid. Those that come last fade out.
     pub fn choose_many(&mut self, gpu: &Gpu, view: &View, height: u32, scene: &Batch, limit: usize) {
-        let mut next: Vec<usize> = (0..self.lamps.len()).collect();
+        let mut next: Vec<usize> = (0..self.lamps.len()).filter(|&i| self.lamps[i].shines()).collect();
         self.strength.clear();
         if next.len() > limit {
             let planes = view.frustum(view.near, view.far).planes;
@@ -89,9 +99,9 @@ impl World {
             }
         }
     }
-    /// Around the light of a lamp.
-    pub fn lamp_bounds(&self, lamp: usize) -> &Bounds {
-        &self.lamps[lamp].bounds
+    /// Whether the light of a lamp reaches between these planes.
+    pub fn in_picture(&self, lamp: usize, planes: &[Plane]) -> bool {
+        self.lamps[lamp].shines() && self.lamps[lamp].bounds.inside(planes)
     }
     /// The lamps of this picture and how much of their light it has.
     pub fn lit(&self) -> impl Iterator<Item = (usize, f32)> + '_ {
@@ -116,7 +126,7 @@ impl World {
             let (lamp, source) = (&self.lamps[index], &scene.lamps[index]);
             let Some(shadow) = source.shadow() else { continue };
             let shape = lamp.shape(source, &shadow)?;
-            if strength > 0. && lamp.bounds.inside(&planes) {
+            if strength > 0. && self.in_picture(index, &planes) {
                 let pixels = lamp.pixels(view, height) * f64::from(shadow.importance.max(0.));
                 list.push((index, Wanted::new(source.id, shape, pixels, f64::from(shadow.softness))));
             }
@@ -124,27 +134,28 @@ impl World {
         Ok(list)
     }
 
-    /// Something that casts a shadow has changed inside this box, so draw the maps that see it
-    /// again. The renderer calls it for nodes that move, come and go. Call it for a node whose
-    /// vertices move by other means.
-    pub fn disturb(&mut self, bounds: Bounds) {
-        if self.tracks {
-            self.disturbed.push(bounds);
-        }
-    }
     /// For the maps, once per picture.
     pub fn disturbed(&mut self) -> Vec<Bounds> {
         std::mem::take(&mut self.disturbed)
     }
     /// The parameters of a material have changed, which can move the vertices in its shadow.
     pub fn edited(&mut self, material: usize, scene: &Batch, materials: &Materials) {
-        let own = |b: &super::super::materials::Bound| materials.shadow[b.kind].is_some();
-        if !self.tracks || !materials.bound[material].as_ref().is_some_and(own) {
-            return;
+        if own_shadow(material, materials) {
+            self.disturb_all(scene, |o| o.materials.contains(&Some(material)));
         }
-        let nodes = self.nodes.iter().zip(&scene.instances);
-        let hit = nodes.filter(|(_, o)| o.materials.contains(&Some(material))).map(|(n, _)| n.bounds);
-        hit.collect::<Vec<_>>().into_iter().for_each(|b| self.disturb(b));
+    }
+    /// So can the data of the parts of these assemblies.
+    pub fn patched(&mut self, assemblies: &[NodeId], scene: &Batch, materials: &Materials) {
+        if !assemblies.is_empty() {
+            let own = |o: &Object| o.materials.iter().flatten().any(|&m| own_shadow(m, materials));
+            self.disturb_all(scene, |o| assemblies.contains(&o.id) && own(o));
+        }
+    }
+    fn disturb_all(&mut self, scene: &Batch, which: impl Fn(&Object) -> bool) {
+        if self.tracks {
+            let hit = self.nodes.iter().zip(&scene.instances).filter(|(_, o)| which(o));
+            self.disturbed.extend(hit.map(|(n, _)| n.bounds));
+        }
     }
     /// Shaders that move their vertices with the time have a new shadow at any new time.
     pub fn wave(&mut self, time: f32) {

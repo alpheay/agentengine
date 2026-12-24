@@ -96,11 +96,11 @@ impl Slot {
         // A mesh gets ready without a change of the scene. Nodes that come and go
         // count only if they draw: many are hidden or still wait for their mesh.
         if self.stamp.2 != stamp.2 || self.pending != 0 {
-            if !self.pass.batch.moves(scene, view.layers, stream)
-                || !self.pass.batch.assemblies.patch(gpu, scene, uploads)
-            {
+            if !self.pass.batch.moves(scene, view.layers, stream) {
                 return false;
             }
+            let Some(patched) = self.pass.batch.assemblies.patch(gpu, scene, uploads) else { return false };
+            self.pass.world.patched(&patched, &self.pass.batch, &self.pass.materials);
             self.pass.world.moved(gpu, &self.pass.batch);
             self.pass.batch.instances.iter_mut().for_each(|o| o.changed.clear());
             self.stamp = stamp;

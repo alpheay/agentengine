@@ -91,6 +91,9 @@ collision plane. With few particles the card clocks down, so the first rows are 
 | 1,000,000 | alpha, sorted | 0.48 ms | 0.85 ms | 5.19 ms | 0.36 ms |
 | 41,277 | 100 of the library | 0.07 ms | 0.15 ms | 1.25 ms | 1.06 ms |
 
+`lit` costs per pixel and lamp: each layer over the whole picture takes 0.01 ms for every lamp that reaches it, 0.014 ms
+with a shadow. A hundred layers under 33 lamps are 37 ms, so give smoke few large particles, or leave it unlit.
+
 ## Test
 
 `cargo test -p agentengine-particles` draws without a window. The shaders are in `shaders`, put together by `layout.rs`.

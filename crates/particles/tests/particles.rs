@@ -3,10 +3,10 @@ use agentengine_core::{Aabb, Basis, Fault, Result, Transform3D, Vec2, Vec3};
 use agentengine_gpu::{Graph, wgpu::*};
 use agentengine_particles::*;
 use agentengine_render::library::{Glass, Unshaded, cuboid};
-use agentengine_render::{LampQuality, LampShadow, Light, Material, Node};
+use agentengine_render::{LampQuality, LampShadow, Light, Material, Node, Target};
 use agentengine_testkit::Image;
 use agentengine_world::{Entity, Transform, Transform2, World};
-use common::{Stage, difference};
+use common::{Stage, difference, pixels};
 
 const SMALL: [u32; 2] = [160, 120];
 
@@ -508,38 +508,39 @@ fn nonsense_is_survived() -> Result<()> {
 fn solid_things_of_the_last_picture_stop_particles() -> Result<()> {
     let text = "loop = false\n[emitters.a]\nburst = 300\nshape = { box = { size = [1, 0, 1] } }\nspeed = 0\ngravity = 9.8\n\
                 lifetime = 60\nsize = 0.05\ncollide = { depth = true, bounce = 0, friction = 1 }";
-    let (mut stage, mut particles, world, _) = setup(text, [0., 2., 0.])?;
-    stage.look([0., 3., 6.], [0., 0.5, 0.]);
-    stage.block([0., 0.25, 0.], [4., 0.5, 4.], [0.5, 0.5, 0.5, 1.])?;
-    for tick in 1..=120 {
-        particles.follow(&world, tick);
-        stage.draw(&mut particles)?;
+    // A flat picture of the same particles, a map for example, has another zero but no depth.
+    for (x, map) in [(0., false), (65536., true)] {
+        let (mut stage, mut particles, world, _) = setup(text, [x, 2., 0.])?;
+        stage.look([x, 3., 6.], [x, 0.5, 0.]);
+        stage.block([x, 0.25, 0.], [4., 0.5, 4.], [0.5, 0.5, 0.5, 1.])?;
+        for tick in 1..=120 {
+            particles.follow(&world, tick);
+            stage.draw(&mut particles)?;
+            if map {
+                flat(&mut stage, &mut particles, Vec2::ZERO, |_, _, _| Ok(()))?;
+            }
+        }
+        let bounds = particles.report(&stage.gpu)?.remove(0).bounds.expect("they are alive");
+        assert!((bounds.position.y - 0.5).abs() < 0.1, "{bounds:?} at {x}");
     }
-    let bounds = particles.report(&stage.gpu)?.remove(0).bounds.expect("they are alive");
-    assert!((bounds.position.y - 0.5).abs() < 0.1, "{bounds:?}");
     Ok(())
 }
 
-#[test]
-fn a_flat_game_draws_them_with_its_own_camera() -> Result<()> {
-    let text = "[emitters.a]\nburst = 200\nspeed = 0\nlifetime = 9\nsize = 8\nalpha = 1\nshape = { sphere = { radius = 20 } }\n\
-                texture = \"square\"\ncolor = \"lime\"\n[emitters.over]\nburst = 1\nspeed = 0\nlifetime = 9\nsize = 10\n\
-                alpha = 1\nlayer = 1\ntexture = \"square\"\ncolor = \"red\"";
-    let (stage, mut particles, mut world, entity) = setup(text, [0.; 3])?;
-    world.remove::<Transform>(entity);
-    world.insert(entity, Transform2 { position: Vec2::new(300., 100.), ..Default::default() });
-    let target = FlatTarget { format: TextureFormat::Rgba8Unorm, samples: 1, depth: None };
-    particles.for_flat(&stage.gpu, target)?;
-    particles.finish_loading();
-    particles.follow(&world, 3);
-    let gpu = &stage.gpu;
-    let eye = FlatEye { center: Vec2::new(320., 100.), height: 120., degrees: 0., size: SMALL };
-    let mut graph = Graph::new(gpu, 1)?;
-    let items = particles.prepare_flat(gpu, &mut graph, &eye, target)?;
-    assert_eq!(items.iter().map(|i| (i.entity, i.layer)).collect::<Vec<_>>(), [(entity, 0), (entity, 1)]);
+const FLAT: FlatTarget = FlatTarget { format: TextureFormat::Rgba8Unorm, samples: 1, depth: None };
+/// What a flat game shows, and what it was told to draw. `between` can record something else before that is drawn.
+fn flat(
+    stage: &mut Stage,
+    particles: &mut Particles,
+    center: Vec2,
+    between: impl FnOnce(&mut Stage, &mut Graph, &mut Particles) -> Result<()>,
+) -> Result<(Image, Vec<(Entity, i32)>)> {
+    let eye = FlatEye { center, height: 120., degrees: 0., size: SMALL };
+    let mut graph = Graph::new(&stage.gpu, 1)?;
+    let items = particles.prepare_flat(&stage.gpu, &mut graph, &eye, FLAT)?;
+    between(stage, &mut graph, particles)?;
     let size = Extent3d { width: SMALL[0], height: SMALL[1], depth_or_array_layers: 1 };
     let usage = TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC;
-    let picture = agentengine_gpu::texture(&gpu.device, "flat", size, target.format, 1, usage);
+    let picture = agentengine_gpu::texture(&stage.gpu.device, "flat", size, FLAT.format, 1, usage);
     let view = picture.create_view(&Default::default());
     {
         let mut pass = graph.render(
@@ -554,21 +555,82 @@ fn a_flat_game_draws_them_with_its_own_camera() -> Result<()> {
         );
         (0..items.len()).for_each(|i| particles.draw_flat(&mut pass, i));
     }
-    let buffer = gpu.device.create_buffer(&BufferDescriptor {
-        label: None,
-        size: 768 * u64::from(SMALL[1]),
-        usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
-        mapped_at_creation: false,
-    });
-    let layout = TexelCopyBufferLayout { bytes_per_row: Some(768), ..Default::default() };
-    let to = TexelCopyBufferInfo { buffer: &buffer, layout };
-    graph.encoder.copy_texture_to_buffer(picture.as_image_copy(), to, size);
-    let index = graph.submit(gpu)?.index;
-    let bytes = gpu.map_read(&buffer, index)?;
+    graph.submit(&stage.gpu)?;
+    Ok((pixels(&stage.gpu, &picture)?, items.iter().map(|i| (i.entity, i.layer)).collect()))
+}
+
+#[test]
+fn a_flat_game_draws_them_with_its_own_camera() -> Result<()> {
+    let text = "[emitters.a]\nburst = 200\nspeed = 0\nlifetime = 9\nsize = 8\nalpha = 1\nshape = { sphere = { radius = 20 } }\n\
+                texture = \"square\"\ncolor = \"lime\"\n[emitters.over]\nburst = 1\nspeed = 0\nlifetime = 9\nsize = 10\n\
+                alpha = 1\nlayer = 1\ntexture = \"square\"\ncolor = \"red\"";
+    let (mut stage, mut particles, mut world, entity) = setup(text, [0.; 3])?;
+    world.remove::<Transform>(entity);
+    world.insert(entity, Transform2 { position: Vec2::new(300., 100.), ..Default::default() });
+    particles.for_flat(&stage.gpu, FLAT)?;
+    particles.finish_loading();
+    particles.follow(&world, 3);
+    let center = Vec2::new(320., 100.);
+    let (alone, items) = flat(&mut stage, &mut particles, center, |_, _, _| Ok(()))?;
+    assert_eq!(items, [(entity, 0), (entity, 1)]);
     // One unit is one pixel. The middle of the effect is 20 to the left of the middle of the picture.
-    let at = |x: usize, y: usize| [0, 1, 2].map(|c| bytes[y * 768 + x * 4 + c]);
+    let at = |x: usize, y: usize| [0, 1, 2].map(|c| alone.rgba[(y * SMALL[0] as usize + x) * 4 + c]);
     assert_eq!(at(60, 60), [255, 0, 0]);
     assert_eq!(at(60, 50), [0, 255, 0]);
     assert_eq!([at(60, 30), at(95, 60), at(110, 60)], [[0; 3]; 3]);
+    // A scene that is recorded before the flat pass has a picture of its own.
+    let (with, _) = flat(&mut stage, &mut particles, center, |stage, graph, particles| {
+        stage.renderer.record_with(&stage.gpu, graph, &stage.scene, &stage.view, particles).map(|_| ())
+    })?;
+    assert_eq!(difference(&alone, &with), 0);
+    Ok(())
+}
+
+#[test]
+fn a_picture_keeps_its_moment_until_it_is_submitted() -> Result<()> {
+    let text = "[emitters.a]\nburst = 1\nspeed = 3\nspread = 0\nlifetime = 9\nsize = 1\nalpha = 1\ntexture = \"square\"\n\
+                color = \"red\"";
+    let (mut stage, mut particles, world, _) = setup(text, [0.; 3])?;
+    stage.look([0., 0., 8.], [0.; 3]);
+    let targets = [(); 3].map(|()| agentengine_render::Texture::target(SMALL[0], SMALL[1]));
+    let mut pictures = [vec![], vec![]];
+    for (joined, made) in pictures.iter_mut().enumerate() {
+        particles.clear();
+        particles.read("it", "it.toml", text).expect("it is right");
+        // A later tick, then other colours in the same tick.
+        for (target, (tick, color)) in targets.iter().zip([(10, "red"), (60, "red"), (60, "blue")]) {
+            particles.read("it", "it.toml", &text.replace("red", color)).expect("it is right");
+            particles.follow(&world, tick);
+            stage.view.target = Target::Texture(target.clone()?);
+            stage.renderer.record_with(&stage.gpu, &mut stage.graph, &stage.scene, &stage.view, &mut particles)?;
+            if joined == 0 {
+                stage.graph.submit(&stage.gpu)?;
+            }
+        }
+        if joined == 1 {
+            stage.graph.submit(&stage.gpu)?;
+        }
+        for target in &targets {
+            made.push(pixels(&stage.gpu, &stage.renderer.texture(&stage.gpu, &target.clone()?)?)?);
+        }
+    }
+    let [apart, joined] = pictures;
+    assert!(difference(&apart[0], &apart[1]) > 10000 && difference(&apart[1], &apart[2]) > 10000);
+    let wrong: Vec<_> = apart.iter().zip(&joined).map(|(a, b)| difference(a, b)).collect();
+    assert_eq!(wrong, [0; 3]);
+    Ok(())
+}
+
+#[test]
+fn a_changed_mesh_reaches_what_uses_it() -> Result<()> {
+    let text = "[emitters.a]\nburst = 1\nspeed = 0\nlifetime = 9\nsize = 1\nalpha = 1\nblend = \"Solid\"\n\
+                draw = { mesh = { name = \"thing\" } }";
+    let (mut stage, mut particles, world, _) = setup(text, [0.; 3])?;
+    stage.look([0., 0., 8.], [0.; 3]);
+    particles.add_mesh("thing", &cuboid(Vec3::splat(1.))?)?;
+    particles.follow(&world, 2);
+    let small = stage.draw(&mut particles)?;
+    particles.add_mesh("thing", &cuboid(Vec3::splat(3.))?)?;
+    assert!(difference(&small, &stage.draw(&mut particles)?) > 100_000);
     Ok(())
 }

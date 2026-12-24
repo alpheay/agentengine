@@ -1,7 +1,7 @@
 //! A small place to look at particles, without a window.
 #![allow(dead_code)]
 use agentengine_core::{Basis, Color, Result, Transform3D, Vec3};
-use agentengine_gpu::{Gpu, Graph};
+use agentengine_gpu::{Gpu, Graph, wgpu};
 use agentengine_particles::Particles;
 use agentengine_render::library::{Standard, cuboid};
 use agentengine_render::*;
@@ -47,6 +47,25 @@ impl Stage {
         self.graph.submit(&self.gpu)?.wait(&self.gpu)?;
         Ok(Image { width: self.size[0], height: self.size[1], rgba: self.renderer.read_back(&self.gpu)? })
     }
+}
+/// What a texture with four bytes for each pixel holds.
+pub fn pixels(gpu: &Gpu, texture: &wgpu::Texture) -> Result<Image> {
+    let size = texture.size();
+    let row = (size.width * 4).next_multiple_of(256);
+    let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+        label: None,
+        size: u64::from(row * size.height),
+        usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    let mut graph = Graph::new(gpu, 0)?;
+    let layout = wgpu::TexelCopyBufferLayout { bytes_per_row: Some(row), ..Default::default() };
+    let to = wgpu::TexelCopyBufferInfo { buffer: &buffer, layout };
+    graph.encoder.copy_texture_to_buffer(texture.as_image_copy(), to, size);
+    let index = graph.submit(gpu)?.index;
+    let bytes = gpu.map_read(&buffer, index)?;
+    let rgba = bytes.chunks_exact(row as usize).flat_map(|r| &r[..size.width as usize * 4]).copied().collect();
+    Ok(Image { width: size.width, height: size.height, rgba })
 }
 /// How much brighter or darker each picture is than another one, summed over all pixels.
 pub fn difference(a: &Image, b: &Image) -> u64 {
