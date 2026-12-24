@@ -148,6 +148,7 @@ dependencies = [
  "agentengine-core",
  "agentengine-game",
  "agentengine-gpu",
+ "agentengine-nav",
  "agentengine-particles",
  "agentengine-physics",
  "agentengine-platform",

@@ -18,7 +18,8 @@ pub use flat::{
 };
 #[cfg(feature = "space")]
 pub use space::{
-    Axis, Body, Character, Collider, Event, Filter, Hit, Joint, JointKind, Line, Physics, Piece, Shape, Show, Touch,
+    Axis, Body, Character, Collider, Event, Filter, Hit, Joint, JointKind, Line, Physics, Piece, Scenery, Shape, Show,
+    Surface, Touch,
 };
 
 /// Register the components, so that scenes and agents can name them.

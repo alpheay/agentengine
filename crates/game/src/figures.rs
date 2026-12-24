@@ -107,6 +107,8 @@ pub fn moves(world: &World) -> bool {
 /// Let one tick pass for all figures.
 pub fn animate(world: &mut World, library: &Library) {
     library.prepare(world);
+    #[cfg(feature = "physics")]
+    crate::bodies::tell(world, &library.figures());
     animation::animate(world, &library.figures(), Tick::DT);
 }
 

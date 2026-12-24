@@ -529,6 +529,12 @@ impl<G: Game> Session<G> {
         for fault in told.faults {
             self.once(&fault);
         }
+        for warning in told.warnings {
+            let event = json!({"level": "warn", "text": warning.to_string()});
+            if !self.log.iter().any(|(_, known)| *known == event) {
+                self.remember(event);
+            }
+        }
         // Nobody may listen for hours.
         if self.sounds.len() < 256 {
             self.sounds.extend(told.sounds);

@@ -298,7 +298,7 @@ fn window<G: Game>(host: Host<G>, args: &Args) -> Result<bool> {
         speed: args.speed,
         slow: false,
         once: false,
-        overlays: false,
+        overlays: 0,
         full: false,
         photo: false,
         end: args.ticks,
@@ -335,7 +335,8 @@ struct Screen<G: Game> {
     speed: f64,
     slow: bool,
     once: bool,
-    overlays: bool,
+    /// Which of the stages, from 1. 0 is none.
+    overlays: usize,
     full: bool,
     photo: bool,
     end: Option<u64>,
@@ -422,7 +423,7 @@ impl<G: Game> Screen<G> {
             return;
         }
         match code {
-            KEY_F3 => self.overlays = !self.overlays,
+            KEY_F3 => self.overlays = (self.overlays + 1) % (crate::picture::STAGES.len() + 1),
             KEY_F8 => self.slow = !self.slow,
             KEY_F9 => {
                 let held = self.socket.is_held();
@@ -517,8 +518,8 @@ impl<G: Game> Screen<G> {
         let mut shot = Shot::new(self.host.size);
         shot.exact = false;
         shot.weight = if held { 1. } else { self.clock.fraction() };
-        if self.overlays {
-            shot.overlays = crate::picture::OVERLAYS.map(String::from).into();
+        if let Some(stage) = self.overlays.checked_sub(1).and_then(|n| crate::picture::STAGES.get(n)) {
+            shot.overlays = stage.iter().map(|name| (*name).to_owned()).collect();
             shot.overlays.extend(session.settings.overlays.iter().cloned());
         }
         let speed = self.speed * if self.slow { 0.25 } else { 1. };

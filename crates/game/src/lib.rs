@@ -3,6 +3,8 @@
 mod agent;
 mod args;
 mod base;
+#[cfg(any(feature = "physics", feature = "physics-flat"))]
+mod bodies;
 mod controls;
 mod crash;
 mod describe;
@@ -32,8 +34,11 @@ mod stage;
 mod textures;
 mod tuning;
 mod view;
+mod walking;
 
 pub use args::{Args, HELP};
+#[cfg(feature = "physics")]
+pub use bodies::Turns;
 pub use controls::{Bindings, Controls, Device};
 pub use crash::UNFINISHED;
 pub use frame::{Flat, Frame, Marks, Painter2, fonts};
@@ -45,9 +50,14 @@ pub use session::State;
 pub use sound::SOUNDS;
 pub use tuning::Tuning;
 pub use view::{Eye, SIDES, Sight};
+#[cfg(feature = "physics")]
+pub use walking::Navigation;
+pub use walking::Navigation2;
 
 /// Figures with bones: [`Animator`](animation::Animator) on an entity shows one.
 pub use agentengine_animation as animation;
+/// Ways around walls and each other: a [`Walker`](nav::Walker) on an entity goes to its goal.
+pub use agentengine_nav as nav;
 /// Particle effects: [`Emitter`](particles::Emitter) on an entity shows one, see also [`Step::effect`].
 pub use agentengine_particles as particles;
 /// Bodies, colliders and characters, with the features `physics` and `physics-flat`.
@@ -64,12 +74,20 @@ pub use agentengine_ui as ui;
 
 /// What almost every file of a game needs: `use agentengine_game::prelude::*;`
 pub mod prelude {
+    #[cfg(feature = "physics-flat")]
+    pub use crate::physics::{Body2, Character2, Collider2, Physics2};
     pub use crate::{
-        Bindings, Camera, Controls, Finish, Frame, Game, Hidden, Light, Material, Mesh, Mood, Mouse, Play, Settings,
-        Sky, Start, Step, Tuning,
+        Bindings, Camera, Controls, Finish, Frame, Game, Hidden, Light, Material, Mesh, Mood, Mouse, Navigation2, Play,
+        Settings, Sky, Start, Step, Tuning,
+    };
+    #[cfg(feature = "physics")]
+    pub use crate::{
+        Navigation,
+        physics::{Body, Character, Collider, Physics},
     };
     pub use agentengine_animation::Animator;
     pub use agentengine_core::{Color, Fault, Quat, Rect2, Result, Tick, Vec2, Vec3};
+    pub use agentengine_nav::Walker;
     pub use agentengine_particles::Emitter;
     pub use agentengine_reflect::{Component, Reflect, Value, json};
     pub use agentengine_sprite::{Camera2, Light2, Shape2, Sprite, SpriteAnimation, Text2, Tilemap};

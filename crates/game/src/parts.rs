@@ -1,28 +1,37 @@
 //! Tests of everything that a game gets from the other crates by a line in a scene file.
 use crate::host::Host;
-use crate::physics::{Body, Character, Collider, Physics, Physics2};
 use crate::picture::{Pixels, Shot};
 use crate::prelude::*;
 use crate::session::{Session, State};
 use crate::view::Sight;
 use std::path::Path;
 
-/// What a template does: a world, both physics, and nothing of its own.
+/// What a template does: a world, both physics, both grounds, and nothing of its own.
 #[derive(Clone, Reflect)]
 struct Parts {
     world: World,
     physics: Physics,
     physics2: Physics2,
+    navigation: Navigation,
+    navigation2: Navigation2,
 }
 impl Game for Parts {
     const NAME: &str = "parts";
     type Command = ();
     fn new(start: &mut Start) -> Result<Self> {
-        Ok(Self { world: start.load("main")?, physics: Physics::new(), physics2: Physics2::new() })
+        Ok(Self {
+            world: start.load("main")?,
+            physics: Physics::new(),
+            physics2: Physics2::new(),
+            navigation: Navigation::default(),
+            navigation2: Navigation2::default(),
+        })
     }
-    fn step(&mut self, _: &mut Step<()>) {
-        self.physics.step(&mut self.world);
-        self.physics2.step(&mut self.world);
+    fn step(&mut self, step: &mut Step<()>) {
+        step.navigate(&mut self.world, &mut self.navigation, &mut self.physics);
+        step.navigate2(&mut self.world, &mut self.navigation2);
+        step.physics(&mut self.world, &mut self.physics);
+        step.physics2(&mut self.world, &mut self.physics2);
     }
     fn world(&self) -> Option<&World> {
         Some(&self.world)
@@ -280,7 +289,8 @@ fn a_recording_with_every_part_gives_the_same_again() {
     let (_folder, mut host) = game(&format!("{SPACE}{}", FLAT.replace("[entities.ground]", "[entities.ground2]")));
     step(&mut host, 90);
     let replay = host.session.recorded().unwrap();
-    assert!(agentengine_sim::check::<State<Parts>>(&replay).unwrap().difference.is_none());
+    let check = agentengine_sim::check::<State<Parts>>(&replay).unwrap();
+    assert!(check.difference.is_none(), "{:?}", check.difference);
     // And from a saved state in the middle.
     let saved = host.session.save();
     step(&mut host, 60);
@@ -299,4 +309,182 @@ fn what_the_physics_refuses_is_told_once() {
     step(&mut host, 200);
     let told = faults(&host);
     assert!(told.len() == 1 && told[0].contains("`odd`"), "{told:?}");
+}
+
+/// A guard behind a wall who wants to get to somebody, on ground that nobody has described but by colliders.
+const HUNT: &str = r##"
+[entities.sky]
+sky = { mood = "day" }
+[entities.eye]
+at = [0, 7, 9]
+transform.rotation = [-38, 0, 0]
+camera = {}
+[entities.ground]
+at = [0, -0.5, 0]
+mesh.box = { size = [16, 1, 16] }
+collider.shape.box = { size = [16, 1, 16] }
+[entities.wall]
+at = [0, 1, 0]
+mesh.box = { size = [8, 2, 0.5] }
+material = { color = "#c98a5a" }
+collider.shape.box = { size = [8, 2, 0.5] }
+[entities.prey]
+at = [0, 0, 4]
+character = {}
+collider = { shape.capsule = { radius = 0.3, height = 1.8 }, offset = [0, 0.9, 0] }
+animator = { model = "mannequin", graph = "person" }
+[entities.guard]
+at = [1, 0, -4]
+character = {}
+collider = { shape.capsule = { radius = 0.3, height = 1.8 }, offset = [0, 0.9, 0] }
+walker = { goal.entity = "prey", speed = 3 }
+turns = {}
+animator = { model = "mannequin", graph = "person" }
+"##;
+
+#[test]
+fn a_walker_finds_its_way_around_the_scenery_by_itself() {
+    let (_folder, mut host) = game(HUNT);
+    step(&mut host, 100);
+    let place = |host: &Host<Parts>, name: &str| {
+        let world = &host.session.state.game.world;
+        *world.get::<Transform>(world.find(name).unwrap()).unwrap()
+    };
+    let guard = place(&host, "guard");
+    assert!(guard.position.y.abs() < 0.05, "the feet are on the ground: {guard:?}");
+    assert!(guard.position.x > 3., "it goes around the wall: {guard:?}");
+    let world = &host.session.state.game.world;
+    let animator = world.get::<Animator>(world.find("guard").unwrap()).unwrap();
+    assert!((animator.parameters["speed"].number() - 3.).abs() < 0.1 && animator.parameters["grounded"].is_on());
+    // It looks where it goes: along the way and not where it was put.
+    let heading = guard.rotation * Vec3::FORWARD;
+    assert!(heading.x > 0.5, "{heading:?}");
+    let plain = host.take(&with(&[])).unwrap();
+    let ways = host.take(&with(&["nav"])).unwrap();
+    keep(&ways, "nav");
+    assert!(differ(&plain, &ways) > 200);
+
+    step(&mut host, 300);
+    let (guard, prey) = (place(&host, "guard").position, place(&host, "prey").position);
+    assert!((guard - prey).length() < 1.2, "{guard:?} {prey:?}");
+    assert_eq!(faults(&host), Vec::<String>::new());
+
+    let replay = host.session.recorded().unwrap();
+    let check = agentengine_sim::check::<State<Parts>>(&replay).unwrap();
+    assert!(check.difference.is_none(), "{:?}", check.difference);
+
+    // Another wall while it stands there: nobody has to say so.
+    let version = host.session.state.game.navigation.mesh.version();
+    let world = &mut host.session.state.game.world;
+    let wall = world.find("wall").unwrap();
+    world.get_mut::<Transform>(wall).unwrap().position.x = 3.;
+    step(&mut host, 30);
+    assert!(host.session.state.game.navigation.mesh.version() > version);
+}
+
+const MAZE: &str = r##"
+[entities.camera]
+at = [6, 4]
+camera2 = { height = 9 }
+[entities.level]
+at = [0, 0]
+collider2 = {}
+[entities.level.tilemap]
+sets = ["blocks"]
+[[entities.level.tilemap.layers]]
+cells.legend = { X = "stone", "~" = "water", "g" = "grass" }
+cells.rows = [
+    "XXXXXXXXXXXX",
+    "X....X.....X",
+    "X....X.....X",
+    "X.gg.X.~~..X",
+    "X.gg....~..X",
+    "X....X.....X",
+    "XXXXXXXXXXXX",
+]
+[entities.rat]
+at = [1.5, 5.5]
+shape2 = { form.circle = { radius = 0.3 }, fill = "#ffcc44", layer = 1 }
+collider2.shape.ball = { radius = 0.3 }
+character2 = { gravity_scale = 0 }
+walker = { goal.point = [10.5, 5.5, 0], speed = 3, radius = 0.3 }
+[entities.ball]
+at = [8.5, 5]
+shape2 = { form.circle = { radius = 0.3 }, fill = "#ff8844", layer = 1 }
+collider2.shape.ball = { radius = 0.3 }
+body2 = {}
+"##;
+
+#[test]
+fn a_tile_map_is_ground_and_wall_without_code() {
+    let (_folder, mut host) = game(MAZE);
+    step(&mut host, 60);
+    let picture = host.take(&with(&[])).unwrap();
+    keep(&picture, "maze");
+    let ways = host.take(&with(&["nav"])).unwrap();
+    keep(&ways, "maze-nav");
+    assert!(differ(&picture, &ways) > 100);
+    step(&mut host, 300);
+    assert_eq!(faults(&host), Vec::<String>::new());
+    let place = |name: &str| {
+        let world = &host.session.state.game.world;
+        world.get::<Transform2>(world.find(name).unwrap()).unwrap().position
+    };
+    assert!((place("rat") - Vec2::new(10.5, 5.5)).length() < 0.3, "{:?}", place("rat"));
+    // The ball fell onto the lowest row.
+    assert!((place("ball").y - 1.3).abs() < 0.05, "{:?}", place("ball"));
+}
+
+#[test]
+fn a_collider_takes_the_triangles_of_a_model_file() {
+    let folder = tempfile::tempdir().unwrap();
+    // A ramp of two triangles and nothing else, as an OBJ would have it.
+    write(folder.path(), "ramp.glb", ramp());
+    write(
+        folder.path(),
+        "scenes/main.toml",
+        "[entities.ramp]\nat = [0, 0, 0]\nmesh.model.file = \"ramp.glb\"\ncollider.shape.model.name = \"ramp.glb\"\n\
+        [entities.ball]\nat = [0, 3, 0]\nbody = {}\ncollider.shape.ball.radius = 0.2\n\
+        [entities.walker]\nat = [0, 0, 0]\nwalker = {}",
+    );
+    let mut host = host(folder.path());
+    step(&mut host, 45);
+    assert_eq!(faults(&host), Vec::<String>::new());
+    let world = &host.session.state.game.world;
+    let ball = world.get::<Transform>(world.find("ball").unwrap()).unwrap().position;
+    assert!(ball.y > 0. && ball.x.abs() < 1.9 && ball.z > 0.05, "it rolls down the ramp: {ball:?}");
+    assert!(host.session.state.game.navigation.mesh.polygon_count() > 0, "one can walk on it");
+}
+
+/// 4 x 4 metres that rise by 1 metre towards -Z.
+fn ramp() -> Vec<u8> {
+    let points: [[f32; 3]; 4] = [[-2., 0., 2.], [2., 0., 2.], [2., 1., -2.], [-2., 1., -2.]];
+    let mut data: Vec<u8> = points.iter().flatten().flat_map(|number| number.to_le_bytes()).collect();
+    data.extend([0u16, 1, 2, 0, 2, 3].iter().flat_map(|corner| corner.to_le_bytes()));
+    let mut text = json!({
+        "asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"name": "ramp", "mesh": 0}],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}],
+        "accessors": [
+            {"bufferView": 0, "componentType": 5126, "count": 4, "type": "VEC3", "min": [-2, 0, -2], "max": [2, 1, 2]},
+            {"bufferView": 1, "componentType": 5123, "count": 6, "type": "SCALAR"}
+        ],
+        "bufferViews": [
+            {"buffer": 0, "byteOffset": 0, "byteLength": 48}, {"buffer": 0, "byteOffset": 48, "byteLength": 12}
+        ],
+        "buffers": [{"byteLength": data.len()}],
+    })
+    .to_string()
+    .into_bytes();
+    text.resize(text.len().next_multiple_of(4), b' ');
+    let mut file = b"glTF".to_vec();
+    let mut word = |number: usize| file.extend((number as u32).to_le_bytes());
+    word(2);
+    word(12 + 8 + text.len() + 8 + data.len());
+    word(text.len());
+    file.extend(b"JSON");
+    file.extend(&text);
+    file.extend((data.len() as u32).to_le_bytes());
+    file.extend(b"BIN\0");
+    file.extend(data);
+    file
 }

@@ -1,7 +1,7 @@
 //! A mesh as state. It is saved as what it was built from, and built again when it is read. That gives the same
 //! mesh, because a mesh depends on nothing else.
 use super::{Link, NavMesh, NavSettings, Piece, plan};
-use agentengine_core::Vec3;
+use agentengine_core::{Color, Vec3};
 use agentengine_reflect::{Kind, Map, Part, Reader, Reflect, Shape, Shapes, StateHash, Value};
 use std::collections::BTreeMap;
 
@@ -100,6 +100,11 @@ impl Reflect for NavMesh {
     }
     fn each_part(&self, visit: &mut dyn FnMut(Part<'_>)) {
         self.view().each_part(visit);
+    }
+    fn overlay_lines(&self, overlay: &str, draw: &mut dyn FnMut(Vec3, Vec3, Color)) {
+        if overlay == "nav" {
+            self.overlay().lines.iter().for_each(|line| draw(line.from, line.to, line.color));
+        }
     }
     /// Links and the costs of areas can be changed by path. For the rest there are methods.
     fn set_at(&mut self, path: &[&str], value: &Value, reader: &mut Reader) {

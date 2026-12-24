@@ -38,6 +38,7 @@ agentengine-audio.workspace = true
 agentengine-particles.workspace = true
 agentengine-animation.workspace = true
 agentengine-sprite.workspace = true
+agentengine-nav.workspace = true
 # Not from the workspace, which would take both dimensions.
 agentengine-physics = { path = "../physics", optional = true, default-features = false }
 agentengine-remote = { workspace = true, optional = true, features = ["server"] }

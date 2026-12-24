@@ -29,6 +29,8 @@ struct Shelf {
     art: RefCell<Option<Arc<Art>>>,
     fonts: RefCell<BTreeSet<String>>,
     figures: RefCell<Option<Figures>>,
+    /// The models that the physics has, and the version of the files at that time.
+    given: RefCell<BTreeMap<String, u32>>,
     looked: Cell<Instant>,
 }
 
@@ -152,14 +154,17 @@ fn is_named(path: &str, name: &str) -> bool {
 struct Sheets(Arc<Stock>);
 impl Source for Sheets {
     fn image(&self, path: &str) -> Result<Image> {
-        let (path, stored) = self.0.find::<Stored>(path)?;
-        crate::textures::image(&path, &stored)
+        match self.0.find::<Stored>(path) {
+            Err(_) if path == "blocks" => Ok(crate::textures::blocks()),
+            found => found.and_then(|(path, stored)| crate::textures::image(&path, &stored)),
+        }
     }
     fn text(&self, path: &str) -> Result<Option<String>> {
-        let Some(assets) = self.0.assets() else { return Ok(None) };
+        let own = || (path == "blocks.toml").then(|| crate::textures::BLOCKS.to_owned());
+        let Some(assets) = self.0.assets() else { return Ok(own()) };
         let found: Vec<String> = assets.contains(path).then(|| path.to_owned()).into_iter().collect();
         self.0.note(&assets, Kind::Text, path, &found);
-        found.first().map(|path| assets.get::<Text>(path).map(|text| text.0.clone())).transpose()
+        found.first().map_or_else(|| Ok(own()), |path| assets.get::<Text>(path).map(|text| Some(text.0.clone())))
     }
 }
 
@@ -175,11 +180,21 @@ impl Library {
             art: RefCell::default(),
             fonts: RefCell::default(),
             figures: RefCell::default(),
+            given: RefCell::default(),
             looked: Cell::new(Instant::now()),
         }))
     }
     pub fn version(&self) -> u32 {
         self.0.version.get()
+    }
+    /// Whether the physics has got a model as it is now.
+    #[cfg(feature = "physics")]
+    pub fn gave(&self, model: &str) -> bool {
+        self.0.given.borrow().get(model) == Some(&self.version())
+    }
+    #[cfg(feature = "physics")]
+    pub fn give(&self, model: &str) {
+        self.0.given.borrow_mut().insert(model.into(), self.version());
     }
     pub fn fault(&self, fault: Fault) {
         self.0.faults.borrow_mut().push(fault);

@@ -166,6 +166,12 @@ fn links_lead_where_no_ground_does() {
 }
 
 #[test]
+fn an_empty_mesh_is_the_same_after_a_save() {
+    let (read, _): (NavMesh, _) = load(&save(&NavMesh::default())).unwrap();
+    assert_eq!(state_hash(&read), state_hash(&NavMesh::default()));
+}
+
+#[test]
 fn a_teleporter_is_shorter_than_the_straight_line() {
     let mut mesh = build([("floor", floor(0., 0., 60., 60., 0.))]);
     mesh.put_link("portal", Link::new(v(5., 0., 10.), v(55., 0., 50.)).cost(1.)).unwrap();

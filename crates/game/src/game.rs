@@ -307,6 +307,8 @@ pub(crate) struct Told {
     pub cuts: Vec<Entity>,
     pub asks: Vec<Ask>,
     pub faults: Vec<Fault>,
+    /// What may be wrong.
+    pub warnings: Vec<Fault>,
 }
 
 /// One tick of a game.
@@ -386,8 +388,86 @@ impl<C> Step<'_, C> {
             crate::figures::animate(world, &self.base.library);
         }
     }
-    /// Put the feet of all figures with [`Feet`](crate::animation::Feet) on the ground that the physics knows. Call
-    /// it after the step of the physics.
+    /// Let one tick pass in space: bodies fall, characters walk, figures with `turns` look where they go, and those
+    /// with [`Feet`](crate::animation::Feet) stand on the ground. Call it once in each step, after everything that
+    /// pushes or steers.
+    ///
+    /// It is `physics.step(world)` and what belongs to it: colliders with the shape `model` get the triangles of the
+    /// file with that name.
+    #[cfg(feature = "physics")]
+    pub fn physics(&mut self, world: &mut World, physics: &mut crate::physics::Physics) {
+        crate::bodies::give_models(world, physics, &self.base.library);
+        physics.step(world);
+        crate::bodies::turn(world);
+        if world.first::<agentengine_animation::Feet>().is_some() {
+            self.plant_feet(world, physics);
+        }
+    }
+    /// The same in the plane. A `collider2` on a tile map gets the shape of all tiles with the tag `solid`.
+    #[cfg(feature = "physics-flat")]
+    pub fn physics2(&mut self, world: &mut World, physics: &mut crate::physics::Physics2) {
+        crate::bodies::fit_tiles(world, &self.base.library);
+        physics.step(world);
+    }
+
+    /// Let everybody with a [`Walker`](crate::nav::Walker) go towards its goal, around walls and each other. Call it
+    /// once in each step, after goals were set and before [`physics`](Self::physics).
+    ///
+    /// The ground is made of all colliders that stand still, and again when they change. Who has a
+    /// [`Character`](crate::physics::Character) too walks with it, on slopes and stairs.
+    #[cfg(feature = "physics")]
+    pub fn navigate(
+        &mut self,
+        world: &mut World,
+        navigation: &mut crate::Navigation,
+        physics: &mut crate::physics::Physics,
+    ) -> Vec<agentengine_nav::Event> {
+        if navigation.is_new() {
+            crate::bodies::give_models(world, physics, &self.base.library);
+            physics.sync(world);
+        }
+        if let Err(fault) = navigation.look(world, physics, self.tick.0) {
+            self.told.faults.push(fault);
+        }
+        crate::walking::prepare(world, crate::walking::feet);
+        let events = self.walk(world, &navigation.mesh);
+        crate::walking::lead(world);
+        events
+    }
+    /// The same in a flat world seen from above: around the tiles with the tag `solid`.
+    pub fn navigate2(&mut self, world: &mut World, navigation: &mut crate::Navigation2) -> Vec<agentengine_nav::Event> {
+        navigation.look(world, &self.base.library.art(), self.tick.0);
+        #[cfg(feature = "physics-flat")]
+        crate::walking::prepare(world, |world, entity| world.has::<crate::physics::Character2>(entity).then_some(0.));
+        let events = self.walk(world, &navigation.grid);
+        #[cfg(feature = "physics-flat")]
+        crate::walking::lead2(world);
+        events
+    }
+    /// Move the walkers that are on this kind of ground, and tell now and then why somebody does not get to the goal.
+    fn walk(&mut self, world: &mut World, ground: &dyn agentengine_nav::Ground) -> Vec<agentengine_nav::Event> {
+        let flat = ground.is_flat();
+        let others: Vec<Entity> = world
+            .all::<agentengine_nav::Walker>()
+            .map(|(entity, _)| entity)
+            .filter(|entity| world.has::<agentengine_world::Transform>(*entity) == flat)
+            .collect();
+        let only = |entity: Entity, _: &agentengine_nav::Walker| !others.contains(&entity);
+        let options = agentengine_nav::Options { only: Some(&only), ..agentengine_nav::Options::default() };
+        let options = if others.is_empty() { agentengine_nav::Options::default() } else { options };
+        let events = agentengine_nav::navigate_with(world, ground, self.seconds, &options);
+        if self.tick.0.is_multiple_of(60) && !cfg!(feature = "packaged") {
+            let mut faults = agentengine_nav::explain(world, ground);
+            let names: Vec<String> =
+                others.iter().map(|entity| format!("walker `{}`:", world.label(*entity))).collect();
+            faults.retain(|fault| !names.iter().any(|name| fault.cause.starts_with(name)));
+            self.told.warnings.extend(faults);
+        }
+        events
+    }
+
+    /// Put the feet of all figures with [`Feet`](crate::animation::Feet) on the ground that the physics knows.
+    /// [`physics`](Self::physics) does it by itself.
     #[cfg(feature = "physics")]
     pub fn plant_feet(&mut self, world: &mut World, physics: &crate::physics::Physics) {
         self.animate(world);

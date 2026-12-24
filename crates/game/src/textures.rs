@@ -1,6 +1,6 @@
 //! Pictures of files for the renderer and for sprites, and the patterns that need no file.
 use agentengine_assets::{Format, Texture as Stored};
-use agentengine_core::{Fault, Result};
+use agentengine_core::{Color, Fault, Result};
 use agentengine_render::{Format as Pixel, Pixels, Texture, TextureKind};
 use agentengine_sprite::Image;
 
@@ -86,4 +86,105 @@ pub fn own(name: &str) -> Option<Result<Texture>> {
     }
     let size = [SIDE as u32, SIDE as u32, 1];
     Some(Texture::mipmapped(Pixels { size, kind: TextureKind::D2, format: Pixel::Rgba8, bytes }, levels))
+}
+
+/// Tiles for a map without a file: `sets = ["blocks"]`. Each terrain has a tile for every way in which its
+/// neighbours can lie.
+pub const BLOCKS: &str = r#"
+grid = { size = [16, 16] }
+terrains.grass = { kind = "blob", tiles = "0-46", tags = ["solid"] }
+terrains.stone = { kind = "blob", tiles = "47-93", tags = ["solid"] }
+terrains.water = { kind = "blob", tiles = "94-140", tags = ["water"] }
+terrains.floor = { kind = "blob", tiles = "141-187" }
+"#;
+
+pub fn blocks() -> Image {
+    const SIDE: u32 = 16;
+    // The neighbours around the clock from above, as bits. A corner only counts between two sides.
+    let counts = |mask: &u32| (0..4).all(|i| mask & 2 << (2 * i) == 0 || mask >> (2 * i) & 1 == 1 && beside(*mask, i));
+    let masks: Vec<u32> = (0..256).filter(counts).collect();
+    Image::from_fn(SIDE * masks.len() as u32, SIDE * 4, |x, y| {
+        let mask = masks[(x / SIDE) as usize];
+        block(y / SIDE, mask, (x % SIDE) as i32, (y % SIDE) as i32)
+    })
+}
+
+/// Whether the side after a corner is there too.
+fn beside(mask: u32, corner: u32) -> bool {
+    mask >> ((2 * corner + 2) % 8) & 1 == 1
+}
+
+fn block(kind: u32, mask: u32, x: i32, y: i32) -> Color {
+    const LAST: i32 = 15;
+    let open = |bit: u32| mask & bit == 0;
+    let (up, right, down, left) = (open(1), open(4), open(16), open(64));
+    // How far it is to the nearest edge on each side, or far away if the terrain goes on there.
+    let to = |open: bool, distance: i32| if open { distance } else { 99 };
+    let (top, sides, bottom) = (to(up, y), to(left, x).min(to(right, LAST - x)), to(down, LAST - y));
+    let grain = (x * 7 + y * 13 + x * y * 3 + (x ^ y) * 5) % 11;
+    let shade = |color: &str, by: f32| {
+        let color = Color::html(color);
+        Color::new(color.r * by, color.g * by, color.b * by, color.a)
+    };
+    let round =
+        [(up, left, x, y), (up, right, LAST - x, y), (down, left, x, LAST - y), (down, right, LAST - x, LAST - y)];
+    if round.iter().any(|(a, b, x, y)| *a && *b && x + y < 2) && kind != 3 {
+        return Color::new(0., 0., 0., 0.);
+    }
+    // Where two sides go on and the corner between them does not.
+    let inner = !up && ((!left && open(128) && x < 3) || (!right && open(2) && x > LAST - 3)) && y < 3;
+    match kind {
+        0 => {
+            let blades = 4 + (x * 5 + x / 3) % 3;
+            match top {
+                0 => Color::html("#a4dd6c"),
+                1 => Color::html("#86c95a"),
+                _ if top < blades => shade("#5fa84a", if (x + y) % 5 == 0 { 0.93 } else { 1. }),
+                _ if top == blades => Color::html("#4a3527"),
+                _ if inner => Color::html("#5fa84a"),
+                _ if sides == 0 || bottom == 0 => Color::html("#4f3829"),
+                _ => shade(
+                    "#73513a",
+                    if grain == 0 {
+                        0.84
+                    } else if grain == 5 {
+                        1.12
+                    } else {
+                        1.
+                    },
+                ),
+            }
+        }
+        1 => {
+            let row = y / 8;
+            let seam = y % 8 == 7 || (x + row * 8) % 16 == 15;
+            match (top, sides, bottom) {
+                (0, ..) => Color::html("#b3bccb"),
+                (_, 0, _) | (_, _, 0) => Color::html("#4a5161"),
+                _ if seam => Color::html("#596173"),
+                _ if y % 8 == 0 => Color::html("#8a93a5"),
+                _ => shade("#7a8394", if grain == 0 { 0.92 } else { 1. }),
+            }
+        }
+        2 => match top {
+            0 | 1 => Color::new(0.75, 0.93, 1., 0.9),
+            _ => Color::new(0.2, 0.5, 0.85, if grain == 3 { 0.7 } else { 0.62 }),
+        },
+        _ => {
+            let edge = top.min(sides).min(bottom) == 0;
+            let seam = x == LAST || y == LAST;
+            shade(
+                "#5b6472",
+                if edge {
+                    0.72
+                } else if seam {
+                    0.88
+                } else if grain == 0 {
+                    0.96
+                } else {
+                    1.
+                },
+            )
+        }
+    }
 }

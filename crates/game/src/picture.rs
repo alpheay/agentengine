@@ -57,7 +57,9 @@ impl Shot {
 }
 
 /// The overlays of this crate. A game can have more, see [`Frame::overlay`].
-pub const OVERLAYS: [&str; 7] = ["names", "bounds", "axes", "physics", "bones", "lights", "grid"];
+pub const OVERLAYS: [&str; 8] = ["names", "bounds", "axes", "physics", "nav", "bones", "lights", "grid"];
+/// What a person sees with F3, one after the other.
+pub const STAGES: [&[&str]; 2] = [&["names", "bounds"], &["physics", "nav", "bones", "lights"]];
 
 /// Everything that makes a picture, before the graphics card.
 pub struct Composed {
@@ -388,6 +390,13 @@ impl Composer {
                 part.item.overlay_lines(name, &mut line);
                 part.item.each_part(&mut |part| part.item.overlay_lines(name, &mut line));
             });
+        }
+        if has("nav") {
+            // The ground has drawn itself, as a part of the state.
+            let ways = agentengine_nav::Overlay::walkers(world);
+            let ways = if space { ways } else { ways.flat() };
+            ways.lines.iter().for_each(|line| marks.line(line.from, line.to, line.color));
+            ways.labels.into_iter().for_each(|label| marks.label(label.at, label.text, label.color));
         }
         let soft = Color::rgb(1., 0.82, 0.35);
         if !space {
