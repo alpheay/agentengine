@@ -393,7 +393,7 @@ mod tests {
         }
 
         let (text, data) = crate::gltf::tests::triangle();
-        let model = crate::gltf::cook("kits/tri.gltf", text.as_bytes(), &data).unwrap();
+        let model = crate::gltf::tests::cook("kits/tri.gltf", text.as_bytes(), &data).unwrap();
         abuse::<Model>(&model.encode().unwrap(), |model| {
             for surface in model.meshes.iter().flat_map(|mesh| &mesh.surfaces) {
                 assert_eq!(model.points(surface).len(), surface.vertices as usize);

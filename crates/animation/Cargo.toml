@@ -18,4 +18,5 @@ agentengine-world.workspace = true
 agentengine-assets.workspace = true
 
 [dev-dependencies]
+serde_json.workspace = true
 agentengine-testkit.workspace = true

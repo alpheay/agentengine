@@ -9,6 +9,7 @@ pub use world::Warmup;
 mod lamps;
 mod materials;
 mod packing;
+mod skin;
 #[doc(hidden)]
 pub mod reference {
     pub use super::packing::{color, half, normal, tangent};
@@ -774,6 +775,7 @@ impl ScenePass {
         self.world.directional(gpu, &camera.environment);
         self.batch.environment = camera.environment.clone();
         let view = &View::new(camera, self.quality.size);
+        self.world.follow(gpu, &self.batch);
         let limit = self.lamps.limit(&self.batch);
         match limit {
             Some(limit) => self.world.choose_many(gpu, view, self.height, &self.batch, limit),
@@ -850,6 +852,7 @@ impl ScenePass {
             }
         }
         self.world.motion(graph);
+        self.world.bend(gpu, graph, &plan, &lamps.calls)?;
         if !self.world.compact.is_empty() {
             let lines = self.shadow_lines();
             let mut pass = graph.compute("assembly visibility");
