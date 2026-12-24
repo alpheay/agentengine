@@ -850,7 +850,7 @@ fn upload(gpu: &Gpu, texture: &Texture) -> Result<wgpu::Texture> {
     Ok(made)
 }
 
-fn read_back(gpu: &Gpu, texture: &wgpu::Texture) -> Result<Vec<u8>> {
+pub fn read_back(gpu: &Gpu, texture: &wgpu::Texture) -> Result<Vec<u8>> {
     let (width, height) = (texture.width(), texture.height());
     let pitch = (4 * width).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
     let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {

@@ -5,7 +5,8 @@ use crate::crash::{UNFINISHED, guard};
 use crate::files::Files;
 use crate::game::{Game, Mouse, Settings};
 use crate::host::Host;
-use crate::picture::Shot;
+use crate::picture::{Pixels, Shot, read_back};
+use crate::proof::Proof;
 use crate::session::{Saves, Session, State, same_scenes};
 use crate::sound::Speaker;
 use agentengine_core::{Fault, Result};
@@ -315,6 +316,7 @@ fn window<G: Game>(host: Host<G>, args: &Args) -> Result<bool> {
         full: false,
         photo: false,
         end: args.ticks,
+        proof: args.proof.clone().map(Proof::new).transpose()?,
         failed: false,
     };
     screen.host.session.smooth = true;
@@ -353,6 +355,7 @@ struct Screen<G: Game> {
     full: bool,
     photo: bool,
     end: Option<u64>,
+    proof: Option<Proof>,
     failed: bool,
 }
 
@@ -385,8 +388,15 @@ impl<G: Game> Screen<G> {
         // The picture already has the curve of the screen.
         let format = able.formats.iter().copied().find(|f| !f.has_srgb_suffix()).or(able.formats.first().copied());
         let format = format.ok_or_else(|| Fault::new("the window has no format that can be drawn"))?;
+        let mut usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
+        if self.proof.is_some() {
+            usage |= wgpu::TextureUsages::COPY_SRC;
+            if !able.usages.contains(usage) {
+                return Err(Fault::new("this system does not let a program read its own window"));
+            }
+        }
         let config = wgpu::SurfaceConfiguration {
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            usage,
             format,
             color_space: wgpu::SurfaceColorSpace::Auto,
             width: 0,
@@ -470,8 +480,15 @@ impl<G: Game> Screen<G> {
             self.socket.hold(true);
         }
         let session = &mut self.host.session;
-        if session.quit || self.end.is_some_and(|end| session.tick.0 >= end) {
+        let mut ends = session.quit;
+        if let Some(proof) = &mut self.proof {
+            self.failed = ends || !proof.ok;
+            ends |= !proof.goes_on(&desktop.window)?;
+        } else if ends || self.end.is_some_and(|end| session.tick.0 >= end) {
             self.failed = session.broken.is_some();
+            ends = true;
+        }
+        if ends {
             return Ok(false);
         }
         let mouse = if held || session.broken.is_some() { Mouse::Visible } else { session.state.game.mouse() };
@@ -487,10 +504,10 @@ impl<G: Game> Screen<G> {
             Mouse::Hidden => MouseMode::Hidden,
             Mouse::Captured => MouseMode::Captured,
         });
-        if self.full != desktop.window.fullscreen().is_some() {
+        if self.proof.is_none() && self.full != desktop.window.fullscreen().is_some() {
             desktop.fullscreen(self.full);
         }
-        self.present(held)?;
+        self.present(held, &desktop.window)?;
         if let Some(speaker) = &mut self.speaker {
             let session = &self.host.session;
             speaker.update(session.world(), self.host.ear, session.state.game.volume(), &self.host.composer.library);
@@ -502,7 +519,12 @@ impl<G: Game> Screen<G> {
     fn advance(&mut self, held: bool, elapsed: Duration) {
         let session = &mut self.host.session;
         let waits = session.settings.pauses && !session.controls.focused();
-        if held || waits {
+        if self.proof.is_some() {
+            // The same picture all the time, whenever somebody looks.
+            while self.end.is_some_and(|end| session.tick.0 < end) && session.broken.is_none() {
+                session.step();
+            }
+        } else if held || waits {
             // This time is not caught up, and the picture is the last tick and not one between two.
             self.clock = Clock::default();
             if std::mem::take(&mut self.once) {
@@ -531,7 +553,7 @@ impl<G: Game> Screen<G> {
         let session = &self.host.session;
         let mut shot = Shot::new(self.host.size);
         shot.exact = false;
-        shot.weight = if held { 1. } else { self.clock.fraction() };
+        shot.weight = if held || self.proof.is_some() { 1. } else { self.clock.fraction() };
         if let Some(stage) = self.overlays.checked_sub(1).and_then(|n| crate::picture::STAGES.get(n)) {
             shot.overlays = stage.iter().map(|name| (*name).to_owned()).collect();
             shot.overlays.extend(session.settings.overlays.iter().cloned());
@@ -549,7 +571,7 @@ impl<G: Game> Screen<G> {
         shot
     }
 
-    fn present(&mut self, held: bool) -> Result<()> {
+    fn present(&mut self, held: bool, window: &Window) -> Result<()> {
         let Some(output) = &mut self.surface else { return Ok(()) };
         let size = output.gpu.frame_size(self.host.size);
         if output.stale {
@@ -594,7 +616,16 @@ impl<G: Game> Screen<G> {
         let target = frame.texture.create_view(&wgpu::TextureViewDescriptor::default());
         output.blitter.copy(&output.gpu.device, &mut encoder, &shown, &target);
         output.gpu.submit(encoder)?;
+        let wanted = self.proof.as_mut().is_some_and(|proof| proof.wants(size));
+        let shown = wanted.then(|| read_back(&output.gpu, &frame.texture)).transpose()?;
         output.gpu.queue.present(frame);
+        if let (Some(mut rgba), Some(proof)) = (shown, &mut self.proof) {
+            if matches!(output.config.format, wgpu::TextureFormat::Bgra8Unorm) {
+                rgba.chunks_exact_mut(4).for_each(|pixel| pixel.swap(0, 2));
+            }
+            let told = self.host.take(&Shot::new(self.host.size))?;
+            proof.compare(window, &Pixels { width: size[0], height: size[1], rgba }, &told)?;
+        }
         Ok(())
     }
 

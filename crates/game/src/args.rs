@@ -26,6 +26,8 @@ pub struct Args {
     pub mute: bool,
     /// Build the game for players into this folder, and end.
     pub export: Option<PathBuf>,
+    /// For the tests of this crate, and not in `--help`: a window compares itself with `shot`, and ends.
+    pub proof: Option<PathBuf>,
     pub help: bool,
 }
 
@@ -44,6 +46,7 @@ impl Default for Args {
             speed: 1.,
             mute: false,
             export: None,
+            proof: None,
             help: false,
         }
     }
@@ -119,6 +122,7 @@ impl Args {
                 "--scene" => out.scene = Some(value("the name of a scene")?),
                 "--replay" => out.replay = Some(value("a file")?.into()),
                 "--export" => out.export = Some(value("a folder")?.into()),
+                "--proof" => out.proof = Some(value("a folder")?.into()),
                 "--root" => out.root = Some(value("a folder")?.into()),
                 other => {
                     return Err(Fault::new(format!("there is no argument `{other}`"))
