@@ -213,7 +213,7 @@ pub struct Light {
     #[reflect(min = 0)]
     pub energy: f32,
     /// In metres. Beyond it there is no light.
-    #[reflect(min = 0)]
+    #[reflect(min = 0, was = "radius")]
     pub range: f32,
     /// For a spotlight that shines forward, along -Z: half the angle of its cone in degrees.
     #[reflect(min = 0, max = 90)]

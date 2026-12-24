@@ -117,10 +117,18 @@ pub fn describe<G: Game>(base: &Base, about: &str) -> Result<String> {
     Ok(out)
 }
 
-/// Without the links of the documentation: "see [`Sky`](crate::Sky)" becomes "see `Sky`".
+/// Without the links of the documentation, "see [`Sky`](crate::Sky)" becomes "see `Sky`", and without the lines of its
+/// examples that only the compiler needs.
 fn plain(text: &str) -> String {
+    let mut example = false;
+    let shown = |line: &&str| {
+        let comment = line.trim_start().strip_prefix("//").unwrap_or_default().trim_start();
+        example ^= comment.starts_with("```");
+        !(example && comment.starts_with("# "))
+    };
+    let text = text.split_inclusive('\n').filter(shown).collect::<String>().replace("[`crate::", "[`");
     let mut out = String::with_capacity(text.len());
-    let mut rest = text;
+    let mut rest = &*text;
     while let Some(start) = rest.find("[`") {
         out.push_str(&rest[..start]);
         let link = &rest[start + 1..];

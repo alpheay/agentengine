@@ -14,7 +14,7 @@ pub struct Light2 {
     #[reflect(min = 0)]
     pub energy: f32,
     /// How far it reaches, in units of the world.
-    #[reflect(min = 0)]
+    #[reflect(min = 0, was = "range")]
     pub radius: f32,
     /// How fast it gets weaker. 1 is an even disc with a soft edge, 4 is only bright near the middle.
     #[reflect(min = 0.1, max = 16)]

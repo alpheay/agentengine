@@ -87,7 +87,7 @@ impl<G: Game> Simulation for State<G> {
             told: &mut self.told,
             base: &self.base,
         });
-        hints::look(&mut self.game, self.told.ran, tick.0, &mut self.told.warnings);
+        hints::look(&mut self.game, self.told.ran, tick.0, library, &mut self.told.warnings);
         let Some(world) = self.game.world_mut() else { return };
         if !self.told.animated && figures::moves(world) {
             figures::animate(world, library);

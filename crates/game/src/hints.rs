@@ -1,9 +1,11 @@
 //! What a scene asks for and the code of the game does not do. Nothing breaks then, and nothing moves, which is hard to
 //! find for somebody who does not know the one line that is missing.
 use crate::game::{Game, Ran};
-use agentengine_animation::Animator;
+use crate::library::Library;
+use agentengine_animation::{Animator, Attached};
 use agentengine_core::Fault;
 use agentengine_nav::Walker;
+use agentengine_reflect::closest;
 use agentengine_sprite::{Camera2, SpriteAnimation};
 use agentengine_world::{Component, Transform2, World};
 
@@ -11,7 +13,7 @@ use agentengine_world::{Component, Transform2, World};
 const OFTEN: u64 = 120;
 
 /// Called after each tick.
-pub fn look<G: Game>(game: &mut G, ran: Ran, tick: u64, warnings: &mut Vec<Fault>) {
+pub fn look<G: Game>(game: &mut G, ran: Ran, tick: u64, library: &Library, warnings: &mut Vec<Fault>) {
     if cfg!(feature = "packaged") || tick % OFTEN != 1 {
         return;
     }
@@ -30,12 +32,40 @@ pub fn look<G: Game>(game: &mut G, ran: Ran, tick: u64, warnings: &mut Vec<Fault
             hint(cause, fix);
         }
     }
+    figures(world, library, warnings);
     let moves = has::<Animator>(world) || has::<SpriteAnimation>(world) || has::<Camera2>(world);
     if moves && game.world_mut().is_none() {
-        hint(
-            "figures, sprites and cameras stand still, because nobody may change the world",
-            "write `fn world_mut(&mut self) -> Option<&mut World> { Some(&mut self.world) }` in `impl Game`",
-        );
+        let cause = "figures, sprites and cameras stand still, because nobody may change the world";
+        let fix = "write `fn world_mut(&mut self) -> Option<&mut World> { Some(&mut self.world) }` in `impl Game`";
+        warnings.push(Fault::new(cause).fix(fix));
+    }
+}
+
+/// What a scene says about a figure and its model does not have.
+fn figures(world: &World, library: &Library, warnings: &mut Vec<Fault>) {
+    for (entity, animator) in world.all::<Animator>().filter(|(_, animator)| !animator.problem.is_empty()) {
+        warnings.push(Fault::new(format!("figure `{}`: {}", world.label(entity), animator.problem)));
+    }
+    for (entity, attached) in world.all::<Attached>() {
+        let name = world.label(entity);
+        let Some(animator) = world.parent(entity).and_then(|figure| world.get::<Animator>(figure)) else {
+            let fix = "make it a part of the entity with the `animator`";
+            warnings.push(Fault::new(format!("`{name}` is `attached` to something without a figure")).fix(fix));
+            continue;
+        };
+        let figures = library.figures();
+        let Some(rig) = figures.rig(&animator.model) else { continue };
+        if rig.skeleton.find(&attached.bone).is_none() {
+            let bones = rig.skeleton.bones.iter().map(|bone| &*bone.name);
+            let advice = closest(&attached.bone, bones);
+            let fix = format!(
+                "{advice}{}`describe {}` lists them",
+                if advice.is_empty() { "" } else { "; " },
+                animator.model
+            );
+            warnings
+                .push(Fault::new(format!("`{name}`: `{}` has no bone `{}`", animator.model, attached.bone)).fix(fix));
+        }
     }
 }
 
