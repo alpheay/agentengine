@@ -33,6 +33,11 @@ pub(super) fn key(source: &Object, mesh: &crate::Mesh, scene: &Batch, materials:
 }
 
 impl Lamp {
+    /// False for a lamp that a game has faded out by its range or by its cone.
+    pub fn shines(&self) -> bool {
+        // The shader has the cosine as `f32`, and cannot use a cone that is closed for it.
+        self.range != 0. && self.cone.is_none_or(|(_, cos)| (cos as f32) < 1.)
+    }
     pub(super) fn shape(&self, source: &batch::Lamp, shadow: &LampShadow) -> Result<Shape> {
         let far = source.light.range;
         let angle = source.light.spot.map(|s| s.angle);
@@ -63,7 +68,7 @@ impl Lamp {
 impl World {
     /// Choose the lamps of a picture that sorts them into a grid. Those that come last fade out.
     pub fn choose_many(&mut self, gpu: &Gpu, view: &View, height: u32, scene: &Batch, limit: usize) {
-        let mut next: Vec<usize> = (0..self.lamps.len()).collect();
+        let mut next: Vec<usize> = (0..self.lamps.len()).filter(|&i| self.lamps[i].shines()).collect();
         self.strength.clear();
         if next.len() > limit {
             let planes = view.frustum(view.near, view.far).planes;
@@ -89,9 +94,9 @@ impl World {
             }
         }
     }
-    /// Around the light of a lamp.
-    pub fn lamp_bounds(&self, lamp: usize) -> &Bounds {
-        &self.lamps[lamp].bounds
+    /// Whether the light of a lamp reaches between these planes.
+    pub fn in_picture(&self, lamp: usize, planes: &[Plane]) -> bool {
+        self.lamps[lamp].shines() && self.lamps[lamp].bounds.inside(planes)
     }
     /// The lamps of this picture and how much of their light it has.
     pub fn lit(&self) -> impl Iterator<Item = (usize, f32)> + '_ {
@@ -116,7 +121,7 @@ impl World {
             let (lamp, source) = (&self.lamps[index], &scene.lamps[index]);
             let Some(shadow) = source.shadow() else { continue };
             let shape = lamp.shape(source, &shadow)?;
-            if strength > 0. && lamp.bounds.inside(&planes) {
+            if strength > 0. && self.in_picture(index, &planes) {
                 let pixels = lamp.pixels(view, height) * f64::from(shadow.importance.max(0.));
                 list.push((index, Wanted::new(source.id, shape, pixels, f64::from(shadow.softness))));
             }

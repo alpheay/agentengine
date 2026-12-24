@@ -532,3 +532,30 @@ fn the_report_names_every_lamp() -> Result<()> {
     assert!(stage.draw(&scene, &view).unwrap_err().fix.contains("Light::range"));
     Ok(())
 }
+
+#[test]
+fn a_lamp_can_fade_to_nothing() -> Result<()> {
+    let mut stage = Stage::new()?;
+    let view = view(Vec3::new(0., 6., 6.), Vec3::ZERO);
+    let (mut scene, _) = floor_with_box()?;
+    let other = scene.add(Node::from(omni(5.)).casts(LampShadow::default()).at(at(3., 3., 0.)));
+    let alone = stage.draw(&scene, &view)?;
+    for (range, angle) in [(0., None), (0., Some(40.)), (8., Some(0.)), (8., Some(1e-3))] {
+        for shadow in [false, true] {
+            let spot = angle.map(|angle| Spot { shadow: false, angle, attenuation: 1. });
+            let node = Node::from(Light { spot, ..omni(range) }).at(aim(Vec3::new(-3., 3., 0.), Vec3::ZERO));
+            let lamp = scene.add(if shadow { node.casts(LampShadow::default()) } else { node });
+            assert_eq!(apart(&stage.draw(&scene, &view)?, &alone, 0), (0, 0), "{range} m, {angle:?} degrees");
+            let shadows = stage.report().lamps.iter().map(|l| l.shadow).collect::<Vec<_>>();
+            assert!(matches!(shadows[0], LampMap::Atlas { .. }));
+            assert_eq!(shadows[1], if shadow { LampMap::Refused(Refusal::OutOfPicture) } else { LampMap::None });
+            scene.remove(lamp);
+        }
+    }
+    // Numbers that cannot be meant are still named.
+    for range in [-1., f64::NAN, f64::INFINITY] {
+        light_of(&mut scene, other).range = range;
+        assert!(stage.draw(&scene, &view).unwrap_err().fix.contains("Light::range"));
+    }
+    Ok(())
+}
