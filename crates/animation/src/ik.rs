@@ -52,7 +52,7 @@ pub(crate) fn limb(skeleton: &Skeleton, end: usize, target: Vec3, bend: Option<V
     let old = direction(c - a, Vec3::DOWN);
     let new = direction(target - a, old);
     // Not quite straight, or the knee would snap at the last bit.
-    let reach = length(target - a).clamp((first - second).abs() + 1e-4, (first + second) * 0.9995);
+    let reach = length(target - a).max((first - second).abs() + 1e-4).min((first + second) * 0.9995);
     let side = |v: Vec3, along: Vec3| v - along.by(dot(v, along));
     // The joint bends the way it does already, seen along with the limb.
     let own = side(b - a, old);

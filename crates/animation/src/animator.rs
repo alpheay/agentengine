@@ -36,11 +36,10 @@ pub struct Animator {
     pub goals: BTreeMap<String, Goal>,
     /// What is shown now, and what fades away below it.
     pub playing: Vec<Playing>,
-    /// The events of the last step, such as `footstep`.
-    #[reflect(transient)]
+    /// The events of the last step, such as `footstep`. A rule may read them before the next one, so
+    /// they are saved, and so is `moved`.
     pub fired: Vec<String>,
     /// How far clips with `root = "move"` have moved the entity in the last step, in its own space.
-    #[reflect(transient)]
     pub moved: Vec3,
     /// Why it does not do what it should, or empty.
     #[reflect(transient)]
@@ -77,7 +76,6 @@ pub struct Playing {
     /// Where it is in its blend space. It follows the parameters with a short delay.
     pub at: [f64; 2],
     /// How much of it can be seen, from 0 to 1.
-    #[reflect(transient)]
     pub weight: f64,
 }
 
