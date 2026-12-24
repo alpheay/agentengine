@@ -3,6 +3,8 @@ pub mod canvas;
 pub mod instances;
 pub mod library;
 mod material;
+#[cfg(feature = "models")]
+pub mod models;
 mod pose;
 mod resources;
 mod scene;

@@ -248,11 +248,14 @@ dependencies = [
 name = "agentengine-render"
 version = "0.1.0"
 dependencies = [
+ "agentengine-animation",
+ "agentengine-assets",
  "agentengine-canvas",
  "agentengine-core",
  "agentengine-gpu",
  "agentengine-platform",
  "agentengine-testkit",
+ "agentengine-world",
  "bytemuck",
  "image",
  "wgpu",
