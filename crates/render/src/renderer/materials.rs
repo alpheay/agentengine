@@ -778,7 +778,7 @@ impl Materials {
         let find = |values: &[(String, f64)]| {
             self.kinds.iter().position(|k| k.base && k.name == name && k.constants == values)
         };
-        find(constants).or_else(|| find(&[])).ok_or_else(|| Fault::new(format!("Unloaded shader {name} in play")))
+        find(constants).or_else(|| find(&[])).ok_or_else(|| unloaded(name))
     }
     /// Declare the pipelines for `kinds`. Those that all targets have in common are in `shared`.
     fn draft(
@@ -1283,6 +1283,11 @@ type ShaderRecipe = (String, Constants);
 #[derive(Clone, Default)]
 pub(super) struct Recipes(Vec<(TextureFormat, Vec<ShaderRecipe>)>);
 
+fn unloaded(shader: &str) -> Fault {
+    Fault::new(format!("Unloaded shader {shader} in play"))
+        .fix("Give the registry that holds it to Renderer::preload before finish_loading.")
+}
+
 impl Programs {
     pub fn recipes(&self, samples: u32) -> Recipes {
         Recipes(
@@ -1350,7 +1355,7 @@ impl Programs {
     fn sources(&mut self, gpu: &Gpu, shaders: &Path, names: &[&str], registry: Option<&crate::Shaders>) -> Result<()> {
         let missing: Vec<_> = names.iter().copied().filter(|name| !self.sources.contains_key(*name)).collect();
         if self.sealed && !missing.is_empty() {
-            return Err(Fault::new(format!("Unloaded shader {} in play", missing[0])));
+            return Err(unloaded(missing[0]));
         }
         let missing: std::collections::BTreeSet<_> = missing.into_iter().collect();
         for k in jobs::map(&Vec::from_iter(missing), |name| {
@@ -1376,7 +1381,9 @@ impl Programs {
             let mut own: Vec<(TextureFormat, Vec<ShaderRecipe>)> =
                 vec![(SCREEN, registry.iter().map(|name| (name.to_string(), vec![])).collect())];
             for (scene, view) in &set.scenes {
-                let scene = Batch::new(scene, view, &Default::default(), Default::default(), None);
+                let mut assemblies = super::world::assembly::Assemblies::default();
+                assemblies.sync(gpu, scene, view.layers, &mut 0)?;
+                let scene = Batch::new(scene, view, &Default::default(), assemblies, None);
                 let names: Vec<_> = scene.materials.iter().map(|m| m.shader()).collect();
                 self.sources(gpu, shaders, &names, Some(set.shaders))?;
                 let constants =
@@ -1439,7 +1446,10 @@ impl Programs {
     /// Whether pipelines can still be made. In play a target must be there already.
     fn open(&self, key: TargetKey) -> Result<bool> {
         if self.sealed && !self.loaded.contains_key(&key) {
-            return Err(Fault::new("Unloaded sample count or background alpha mode in play"));
+            return Err(Fault::new("Unloaded sample count or background alpha mode in play").fix(
+                "Give each Quality and each View with a see-through background that the game shows to \
+                 Renderer::preload_with, together with a scene that has their materials, before finish_loading.",
+            ));
         }
         Ok(!self.sealed)
     }
