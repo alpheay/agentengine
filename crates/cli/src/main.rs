@@ -113,11 +113,13 @@ pub fn execute(context: &mut Context, command: &str, words: Vec<Word>) -> Result
         "run" => {
             let start = Start::read(&mut args)?;
             let steps = script(context, args.rest()?)?;
-            launch::run(context, &start, &steps)
+            launch::run(context, &start, &steps)?;
+            last(context, &steps)
         }
         "restart" => {
             let steps = script(context, args.rest()?)?;
-            launch::restart(context, &steps)
+            launch::restart(context, &steps)?;
+            last(context, &steps)
         }
         "do" => {
             // Without quotes the options belong to the step.
@@ -125,7 +127,8 @@ pub fn execute(context: &mut Context, command: &str, words: Vec<Word>) -> Result
             if steps.is_empty() {
                 return Err(Problem::usage("`do` needs steps").fix("such as `agentengine do \"step 60; state\"`"));
             }
-            play::run(&mut play::find(context)?, context, &steps)
+            play::run(&mut play::find(context)?, context, &steps)?;
+            last(context, &steps)
         }
         "try" => {
             let diff = step::optional_path(&mut args, "--diff")?;
@@ -180,6 +183,11 @@ pub fn execute(context: &mut Context, command: &str, words: Vec<Word>) -> Result
         name if step::NAMES.contains(&name) => one(context, name, args.left()),
         name => Err(unknown(name)),
     }
+}
+
+/// A script can end with `quit`. After a step that failed the game stays, so that somebody can look at it.
+fn last(context: &mut Context, steps: &[Step]) -> Result<()> {
+    if steps.last().is_some_and(Step::quits) { launch::quit(context, false) } else { Ok(()) }
 }
 
 /// There is no such command. The whole list is in `help`, so the advice has only what is near.

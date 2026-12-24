@@ -78,7 +78,8 @@ impl<'a> Player<'a> {
 
     fn steps(&mut self, steps: &[Step], alone: bool) -> Result<u64> {
         let mut tick = 0;
-        for (i, step) in steps.iter().enumerate() {
+        // Whoever has read the script ends the game.
+        for (i, step) in steps.iter().enumerate().filter(|(_, step)| !step.quits()) {
             let done = self.step(step).map_err(|problem| place(problem, steps, i, alone))?;
             tick = done.tick;
             if self.context.json {
@@ -234,6 +235,7 @@ impl<'a> Player<'a> {
                 })
             }
             Action::Reload => self.reload(),
+            Action::Quit => Ok(Done::default()),
             Action::Stats { pictures, size } => {
                 let frames = self.frames(*pictures, size)?;
                 let answer = self.call("stats", Value::Null)?;

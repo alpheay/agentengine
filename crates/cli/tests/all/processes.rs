@@ -35,9 +35,11 @@ fn a_panic_is_told_with_its_reason() {
     // A new game has nothing to do with it.
     game.good(&["run"]);
     // Many call it so, and it is no mistake when the game has ended before.
-    says(&game.bad(2, &["do", "tick 2; stop"]), &["there is no step `stop`", "`agentengine quit` is a command"]);
+    says(&game.bad(2, &["do", "stop; step 2"]), &["line 1, `stop`", "put `quit` last"]);
     says(&game.good(&["stop"]), &["ended"]);
     says(&game.good(&["kill"]), &["no game runs"]);
+    says(&game.good(&["run", "step 9; quit"]), &["tick 9", "ended"]);
+    assert_eq!(game.games(), [0; 0]);
     assert!(!game.bad(3, &["state"]).contains("burst"));
     // `try` leaves a way back to the state before.
     game.good(&["run", "step 9"]);

@@ -130,7 +130,8 @@ log [--since TICK] [--level debug|info|warn|error]
   ended. --since leaves out what is older, and the output."),
     ("quit", "\
 quit [--all]
-  Ends the game as a player would. One that is stuck is ended by force, but only if this tool started it."),
+  Ends the game as a player would, also as the last step of a script. One that is stuck is ended by force, but
+  only if this tool started it."),
     ("mcp", "\
 mcp
   A server for the Model Context Protocol on stdin and stdout. Start it in the folder of the game.

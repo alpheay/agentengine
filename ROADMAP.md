@@ -13,7 +13,7 @@ Nothing here is promised or dated. What a crate leaves out is also in its own RE
 - **Sound.** Reverb, occlusion and Doppler in the mixer.
 - **Compressed textures** (BC7, ASTC) from the cooker, and in models.
 - **Localisation and accessibility:** string tables, screen readers, right-to-left text.
-- **Input:** rumble, touch, and bindings that players can change.
+- **Input:** rumble and touch. A ready page where players change their keys: the calls for it are there.
 
 ## Then: what some kinds of games need
 

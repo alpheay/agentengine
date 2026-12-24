@@ -63,6 +63,8 @@ pub struct Step {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Action {
+    /// End the game after the script.
+    Quit,
     Step {
         count: u64,
         watch: Watch,
@@ -174,7 +176,24 @@ impl Watch {
 }
 
 pub fn script(text: &str, first: usize) -> Result<Vec<Step>> {
-    words::split(text, first)?.into_iter().map(read).collect()
+    all(words::split(text, first)?)
+}
+
+pub fn all(lines: Vec<Line>) -> Result<Vec<Step>> {
+    let steps: Vec<Step> = lines.into_iter().map(read).collect::<Result<_>>()?;
+    match steps.iter().rev().skip(1).find(|step| step.quits()) {
+        Some(step) => Err(Problem {
+            place: format!("line {}, `{}`", step.line, step.text),
+            ..Problem::usage("the game has ended, and steps follow").fix("put `quit` last")
+        }),
+        None => Ok(steps),
+    }
+}
+
+impl Step {
+    pub fn quits(&self) -> bool {
+        matches!(self.action, Action::Quit)
+    }
 }
 
 /// The meaning of one line. All of a script is read before the first step runs.
@@ -251,7 +270,11 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
             let block = args.need("steps in { }")?.text;
             let inner = block.strip_prefix('{').and_then(|block| block.strip_suffix('}'));
             let inner = inner.ok_or_else(|| args.wrong(format!("`repeat` needs steps in {{ }}, not `{block}`")))?;
-            Action::Repeat { count, steps: script(inner, line)? }
+            let steps = script(inner, line)?;
+            if steps.last().is_some_and(Step::quits) {
+                return Err(args.wrong("a game ends only once".into()).fix("put `quit` last, after the `}`"));
+            }
+            Action::Repeat { count, steps }
         }
         "shot" => {
             let (overlays, size) = (args.list("--overlay")?, args.text("--size")?);
@@ -316,6 +339,7 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
         "describe" => plain(name, json!({"about": args.maybe()?.map(|word| word.text).unwrap_or_default()})),
         "scene" | "scenario" => plain(name, json!({"name": args.need("a name")?.text})),
         "reload" => Action::Reload,
+        "quit" => Action::Quit,
         "stats" => {
             let size = args.text("--size")?.map_or(Ok(Value::Null), |size| side(&size))?;
             Action::Stats { pictures: args.count("a number of pictures")?.unwrap_or(0).min(1000), size }

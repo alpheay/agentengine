@@ -4,6 +4,13 @@ A game engine in Rust that is made for coding agents. One command builds a game,
 what happened and takes a picture. Everything in a running game can be read, changed, repeated and undone
 as text, without a window.
 
+| [![Ember](docs/ember.jpg)](games/ember) | [![Lantern](docs/lantern.jpg)](games/lantern) | [![Skirmish](docs/skirmish.jpg)](games/skirmish) |
+|---|---|---|
+
+Agents made these three with nothing but the documentation: an [arena in 3D](games/ember), a
+[platformer in pixels](games/lantern) and a [board with cards](games/skirmish). They are in this repository, with their
+tests, to play and to look things up in.
+
 ```sh
 cargo install --git https://github.com/alpheay/agentengine agentengine-cli   # from a checkout: --path crates/cli
 agentengine new hike          # or --flat for two dimensions
@@ -42,6 +49,8 @@ most of the newer parts have only been compiled for Windows. [ROADMAP.md](ROADMA
   a mannequin, sounds and effects are built in, so a game looks like something before anybody has drawn for it.
 - **Edits show at once.** Scenes, art, effects, shaders and tables reload in the running game. A bad edit keeps
   the last good version.
+- **It feels right in the hand.** The window reads the mouse as late as it can, and a view turns evenly on every
+  screen, between the steps of the game too.
 - **Players get none of it.** The build for players has no socket and nothing that listens.
 
 ## What is in it
@@ -83,7 +92,8 @@ how the pieces fit together.
 Install Rust with [rustup](https://rustup.rs), and on a Mac the command line tools (`xcode-select --install`).
 
 ```sh
-cargo run --release -p agentengine-game --example marble          # a game in space, one file, no assets
+cargo run --release -p ember                                      # or lantern, or skirmish
+cargo run --release -p agentengine-game --example marble          # a game in space in one file, without assets
 cargo run --release -p agentengine-game --example bricks          # a flat one
 cargo run --release -p agentengine-render --example ship          # 124,005 parts, with frame times
 cargo test --workspace

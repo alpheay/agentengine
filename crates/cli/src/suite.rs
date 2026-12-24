@@ -179,7 +179,7 @@ pub fn read_script(text: &str) -> Result<(Vec<Word>, Vec<Step>)> {
     let mut lines = words::split(text, 1)?;
     let first = lines.first().is_some_and(|line| line.words[0].text == "start");
     let options = if first { lines.remove(0).words.split_off(1) } else { Vec::new() };
-    Ok((options, lines.into_iter().map(step::read).collect::<Result<_>>()?))
+    Ok((options, step::all(lines)?))
 }
 
 fn script(context: &Context, built: &Built, start: &Start, file: &Path) -> Result<()> {
