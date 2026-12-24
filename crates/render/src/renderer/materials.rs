@@ -317,6 +317,8 @@ pub struct Materials {
     pub shadow: Vec<Option<RenderPipeline>>,
     pub two_sided: Vec<Option<RenderPipeline>>,
     pub half: Vec<Option<RenderPipeline>>,
+    /// For a shader at half size that has its own way back to the full one, `fs_over`.
+    pub over: Vec<Option<RenderPipeline>>,
     /// For shaders with early parts: their smaller pass and the surface that uses it.
     pub early: Vec<Option<[RenderPipeline; 2]>>,
     pub plain_shadow: [RenderPipeline; 3],
@@ -902,8 +904,15 @@ impl Materials {
                         add(format!("{} shadow", kind.label), name, shadow)?;
                     }
                     if s.half {
-                        let half = Recipe { fragment: &[HALF], blend: None, depth: None, samples: 1, ..color.clone() };
+                        let has = |entry: &str| kind.module.entry_points.iter().any(|e| e.name == entry);
+                        let pixel = if has("fs_half") { "fs_half" } else { "fs" };
+                        let half =
+                            Recipe { pixel, fragment: &[HALF], blend: None, depth: None, samples: 1, ..color.clone() };
                         add(format!("{} half", kind.label), name, half)?;
+                        if has("fs_over") {
+                            let over = Recipe { pixel: "fs_over", ..color.clone() };
+                            add(format!("{} over", kind.label), name, over)?;
+                        }
                     }
                     if s.early {
                         let half = Recipe {
@@ -1049,6 +1058,7 @@ impl Draft {
             two_sided: kinds.iter().map(|k| render(&format!("{} two-sided", k.label)).ok()).collect(),
             shadow: kinds.iter().map(|k| render(&format!("{} shadow", k.label)).ok()).collect(),
             half: kinds.iter().map(|k| render(&format!("{} half", k.label)).ok()).collect(),
+            over: kinds.iter().map(|k| render(&format!("{} over", k.label)).ok()).collect(),
             early: kinds
                 .iter()
                 .map(|k| {
@@ -1347,7 +1357,7 @@ impl Programs {
                     + m.plain.iter().flatten().count()
                     + m.shadow.iter().flatten().count()
                     + m.cube.iter().flatten().count()
-                    + m.half.iter().flatten().count()
+                    + m.half.iter().chain(&m.over).flatten().count()
                     + 2 * m.early.iter().flatten().count()
             })
             .sum()
@@ -1520,6 +1530,7 @@ impl Programs {
             old.two_sided.extend(next.two_sided);
             old.cube.extend(next.cube);
             old.half.extend(next.half);
+            old.over.extend(next.over);
             old.early.extend(next.early);
         } else {
             self.loaded.insert(key, next);

@@ -888,28 +888,32 @@ mod tests {
         const NAME: &str = "boxes";
         type Command = ();
         fn scenes() -> Vec<String> {
-            ["boxes", "shapes"].map(String::from).into()
+            ["boxes", "shapes", "post"].map(String::from).into()
         }
         fn new(start: &mut Start) -> Result<Self> {
             let mut world = start.world();
             let ground = world.spawn("ground");
             world.with(ground, Mesh::plane(20., 20.));
-            if start.scene.as_deref() == Some("shapes") {
-                shapes(&mut world);
-                return Ok(Self { world });
-            }
-            for i in 0..5 {
-                let one = world.spawn(format!("box {i}").as_str());
-                let side = 0.7 + 0.15 * i as f32;
-                world.with(one, Mesh::cube(side));
-                let at = Vec3::new(i as f32 * 1.6 - 3.2, side * 0.5, (i % 2) as f32 * -1.2);
-                world.with(one, Transform::at(at).turned(Vec3::UP, 20. * i as f32));
+            match start.scene.as_deref() {
+                Some("shapes") => shapes(&mut world),
+                Some("boxes") => boxes(&mut world),
+                _ => {}
             }
             Ok(Self { world })
         }
         fn step(&mut self, _: &mut Step<()>) {}
         fn world(&self) -> Option<&World> {
             Some(&self.world)
+        }
+    }
+
+    fn boxes(world: &mut World) {
+        for i in 0..5 {
+            let one = world.spawn(format!("box {i}").as_str());
+            let side = 0.7 + 0.15 * i as f32;
+            world.with(one, Mesh::cube(side));
+            let at = Vec3::new(i as f32 * 1.6 - 3.2, side * 0.5, (i % 2) as f32 * -1.2);
+            world.with(one, Transform::at(at).turned(Vec3::UP, 20. * i as f32));
         }
     }
 
@@ -1012,6 +1016,66 @@ mod tests {
                 eprintln!("{scene} {mood:?} {:?} {:?}", began.elapsed(), painter.times());
             }
             Pixels::contact_sheet(&cells, 2).unwrap().write_png(folder.join(format!("{scene}.png"))).unwrap();
+        }
+    }
+
+    /// The ground beside a post gets darker towards it, evenly and without grain.
+    #[test]
+    fn contact_shading_is_smooth() {
+        let mut host = host("post");
+        let world = &mut host.session.state.game.world;
+        let (post, eye) = (world.spawn("post"), world.spawn("eye"));
+        world.with(post, Mesh::cuboid(0.2, 1.6, 0.2)).with(post, Transform::at(Vec3::new(0., 0.8, 0.)));
+        world.with(eye, crate::Camera::default()).with(eye, Transform::at(Vec3::new(0., 2.5, 5.)).look_at(Vec3::ZERO));
+        let shot = Shot::new([1280, 720]);
+        let gpu = Arc::new(Gpu::headless().unwrap());
+        let mut painter = Painter::new(gpu, std::path::Path::new(""), true).unwrap();
+        let mut take = |skip: Option<&str>| {
+            if let Some(renderer) = &mut painter.renderer {
+                renderer.skip = skip.map(str::to_owned);
+            }
+            let picture = host.composer.compose(&host.session, &shot, None).unwrap();
+            let painted = painter.paint(picture, &mut host.composer, host.session.live(), false).unwrap();
+            painter.read(&painted, shot.size).unwrap().rgba
+        };
+        let (with, without) = (take(None), take(Some("contact")));
+        // Just below the foot of the post, from its middle to the side.
+        let row = |y: usize| -> Vec<i32> {
+            let green = |x: usize| (y * 1280 + x) * 4 + 1;
+            (660..700).map(|x| i32::from(without[green(x)]) - i32::from(with[green(x)])).collect()
+        };
+        let rows: Vec<_> = (372..380).map(row).collect();
+        assert!(rows.iter().all(|r| r[0] >= 3 && r[39] <= 1), "{rows:?}");
+        let rises = rows.iter().flat_map(|r| r.windows(2)).map(|w| (w[1] - w[0]).max(0)).sum::<i32>();
+        assert!(rises <= 4, "{rises} steps up on the way to the light: {rows:?}");
+    }
+
+    /// What the contact shading costs: the mean time of a picture with it and without.
+    #[test]
+    #[ignore = "for people"]
+    fn contact_time() {
+        let gpu = Arc::new(Gpu::headless().unwrap());
+        let mut painter = Painter::new(gpu.clone(), std::path::Path::new(""), true).unwrap();
+        let session = host("shapes").session;
+        let mut composer = Composer::new(session.base().library.clone());
+        for size in [[1280, 720], [1920, 1080], [3840, 2160]] {
+            let shot = Shot::new(size);
+            let mut run = |skip: Option<&str>, count: u32| {
+                if let Some(renderer) = &mut painter.renderer {
+                    renderer.skip = skip.map(str::to_owned);
+                }
+                let began = std::time::Instant::now();
+                for _ in 0..count {
+                    let picture = composer.compose(&session, &shot, None).unwrap();
+                    painter.paint(picture, &mut composer, session.live(), false).unwrap();
+                    gpu.device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+                }
+                began.elapsed().as_secs_f64() * 1000. / f64::from(count)
+            };
+            // The first ones wake the graphics card.
+            run(None, 60);
+            let times: Vec<_> = (0..3).map(|_| [run(None, 60), run(Some("contact"), 60)]).collect();
+            eprintln!("{size:?} with and without: {times:.2?} ms");
         }
     }
 }
