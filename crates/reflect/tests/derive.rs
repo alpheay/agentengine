@@ -213,3 +213,69 @@ fn a_type_can_be_generic() {
     write(&mut pack, "items/1", "2").unwrap();
     assert_eq!(pack.items, [1, 2]);
 }
+
+/// Rust does not look at `min` when the game takes more health than there was.
+#[test]
+fn a_save_can_be_loaded_whatever_the_game_did() {
+    let dead = HealthPoints { now: -5, most: 200, flash: 0., cache: None };
+    assert_eq!(load::<HealthPoints>(&save(&dead)).unwrap(), (dead, vec![]));
+    let far = Creature { aim: Vec3::new(f32::NAN, 1e30, 0.), ..wolf() };
+    assert_eq!(state_hash(&load::<Creature>(&save(&far)).unwrap().0), state_hash(&far));
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Reflect)]
+#[reflect(default)]
+struct Crew {
+    list: Vec<Creature>,
+    by_name: BTreeMap<String, Creature>,
+    captain: Option<Creature>,
+    pet: Creature,
+    #[reflect(min = 0, max = 9)]
+    rank: f32,
+    #[reflect(transient)]
+    shout: f32,
+    size: u8,
+}
+
+#[test]
+fn a_refused_value_changes_nothing() {
+    let before = Crew { list: vec![wolf()], shout: 7., size: 1, ..Default::default() };
+    for (path, text) in [
+        ("list/1", r#"{"aim": [3, 0, 0]}"#),
+        ("by_name/a", r#"{"aim": [3, 0, 0]}"#),
+        ("captain", r#"{"aim": [3, 0, 0]}"#),
+        ("list", r#"[{"name": "x"}, {"aim": [3, 0, 0]}]"#),
+        ("pet", "null"),
+        ("pet/aim/x", "nan"),
+        ("rank", "inf"),
+        ("rank", "nan"),
+        ("shout", "1e300"),
+        ("", r#"{"shout": 1, "list": [], "size": 300}"#),
+    ] {
+        let mut crew = before.clone();
+        assert!(write(&mut crew, path, text).is_err(), "{path} = {text}");
+        assert_eq!(crew, before, "{path} = {text}");
+    }
+}
+
+#[allow(non_camel_case_types)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Reflect, Key)]
+enum Version {
+    V1_10,
+    V11_0,
+}
+#[derive(Clone, Debug, PartialEq, Reflect)]
+enum Arm {
+    #[reflect(was = "gun")]
+    Rifle(u8),
+    Gun(u8),
+}
+
+#[test]
+fn names_that_look_alike_stay_apart() {
+    let versions: BTreeMap<_, _> = [(Version::V1_10, Version::V11_0), (Version::V11_0, Version::V1_10)].into();
+    assert_eq!(load::<BTreeMap<Version, Version>>(&save(&versions)).unwrap().0, versions);
+    // One has the name that another one had before.
+    let arms = vec![Arm::Rifle(1), Arm::Gun(2)];
+    assert_eq!(load::<Vec<Arm>>(&save(&arms)).unwrap().0, arms);
+}

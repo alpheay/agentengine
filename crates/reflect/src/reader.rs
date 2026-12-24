@@ -1,3 +1,4 @@
+use crate::implement::number;
 use crate::{Map, Reflect, Value, closest, same_name};
 use agentengine_core::{Fault, Result};
 use std::any::Any;
@@ -51,6 +52,13 @@ impl Reader {
     pub fn give<T: Any + Send + Sync>(mut self, context: Arc<T>) -> Self {
         self.context.push(context);
         self
+    }
+    /// The same for as long as `read` runs.
+    pub fn giving<T: Any + Send + Sync, R>(&mut self, context: Arc<T>, read: impl FnOnce(&mut Self) -> R) -> R {
+        self.context.push(context);
+        let result = read(self);
+        self.context.pop();
+        result
     }
     pub fn context<T: Any + Send + Sync>(&self) -> Option<Arc<T>> {
         self.context.iter().rev().find_map(|c| c.clone().downcast().ok())
@@ -125,6 +133,13 @@ impl Reader {
         self.problem(format!("expected {what}, found {found}"), "");
     }
 
+    fn no_fields(&mut self, whole: &str, known: &[&str], found: &Value) {
+        self.expected(&format!("the fields of `{whole}`"), found);
+        if let Some(problem) = self.problems.last_mut().filter(|_| !self.quiet && !known.is_empty()) {
+            problem.fix = format!("name them: {}", known.join(", "));
+        }
+    }
+
     /// A name that does not exist. For a save this is only a note.
     pub fn unknown(&mut self, whole: &str, key: &str, known: &[&str]) {
         let cause = format!("`{whole}` has no `{key}`");
@@ -139,15 +154,21 @@ impl Reader {
         self.add(Some(key), format!("`{whole}` has no `{key}`"), closest(key, known.iter().copied()));
     }
 
-    pub fn range(&mut self, value: &(impl Reflect + ?Sized), min: Option<f64>, max: Option<f64>) {
+    /// Whether a value that somebody has written is within the limits of its field. A save is not
+    /// checked: Rust code can go past a limit, and what a game has saved must load.
+    pub fn range(&mut self, value: &(impl Reflect + ?Sized), min: Option<f64>, max: Option<f64>) -> bool {
+        if !self.strict {
+            return true;
+        }
         // A vector has to fit in each of its parts.
         let value = value.to_value();
-        let numbers: Vec<f64> = match &value {
-            Value::Array(list) => list.iter().filter_map(Value::as_f64).collect(),
-            other => other.as_f64().into_iter().collect(),
+        let fits = |n: f64| min.is_none_or(|min| n >= min) && max.is_none_or(|max| n <= max);
+        let fits = match &value {
+            Value::Array(list) => list.iter().filter_map(number).all(fits),
+            other => number(other).is_none_or(fits),
         };
-        if numbers.iter().all(|n| min.is_none_or(|min| *n >= min) && max.is_none_or(|max| *n <= max)) {
-            return;
+        if fits {
+            return true;
         }
         let fix = match (min, max) {
             (Some(min), Some(max)) => format!("use {min} to {max}"),
@@ -156,6 +177,7 @@ impl Reader {
             (None, None) => String::new(),
         };
         self.problem(format!("{value} is out of range"), fix);
+        false
     }
 
     /// Nothing may be given for a variant without fields.
@@ -182,7 +204,7 @@ impl Reader {
                 Cow::Owned(items.iter().enumerate().map(|(i, item)| (i.to_string(), item.clone())).collect())
             }
             other => {
-                self.expected(&format!("the fields of `{whole}`"), other);
+                self.no_fields(whole, known, other);
                 return None;
             }
         };
@@ -227,6 +249,9 @@ impl Reader {
             }
             return;
         }
+        if value.is_null() {
+            return self.no_fields(whole, known, value);
+        }
         // `map` has already told of those that do not exist.
         if let Some(map) = self.map(whole, known, list, value) {
             for (key, value) in map.iter() {
@@ -235,11 +260,13 @@ impl Reader {
         }
     }
 
-    /// Which variant of an enum is meant: `"stop"` or `{"go": {"speed": 3}}`.
+    /// Which variant of an enum is meant: `"stop"` or `{"go": {"speed": 3}}`. The name comes back
+    /// as it is among the known ones, or in a save as the new one of an old name in `was`.
     pub fn choice<'v>(
         &mut self,
         whole: &str,
-        known: &[&str],
+        known: &[&'static str],
+        was: &[(&str, &'static str)],
         path: &'v [&'v str],
         value: &'v Value,
     ) -> Option<(&'v str, &'v [&'v str], &'v Value)> {
@@ -255,10 +282,19 @@ impl Reader {
                 return None;
             }
         };
-        if !known.iter().any(|k| same_name(k, key)) && self.strict {
+        if let Some(key) = exact(known, key) {
+            return Some((key, rest, value));
+        }
+        if self.strict {
             self.unknown(whole, key, known);
             return None;
         }
-        Some((key, rest, value))
+        let old = was.iter().find(|(old, _)| *old == key).or_else(|| was.iter().find(|(old, _)| same_name(old, key)));
+        Some((old.map_or(key, |(_, new)| new), rest, value))
     }
+}
+
+/// The name among these that is meant. `v1_10` is not `v11_0`, so the same letters come first.
+pub fn exact(known: &[&'static str], name: &str) -> Option<&'static str> {
+    known.iter().find(|k| **k == name).or_else(|| known.iter().find(|k| same_name(k, name))).copied()
 }

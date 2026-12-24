@@ -206,7 +206,7 @@ impl Shape {
     fn set(&self, root: &TokenStream, name: &str) -> TokenStream {
         if self.bare {
             let (held, range) = (&self.fields[0].held, self.range(root, &self.fields[0]));
-            return quote!(#root::Reflect::set_at(#held, path, value, reader); #range);
+            return quote!(#root::Reflect::set_at(#held, path, value, reader); #range;);
         }
         let (known, list) = (self.known(), self.list);
         let arms = self.seen().map(|f| {
@@ -214,7 +214,7 @@ impl Shape {
             quote!(#key => {
                 reader.within(#key, |reader| {
                     #root::Reflect::set_at(#held, path, value, reader);
-                    #range
+                    #range;
                 });
                 true
             })
@@ -235,7 +235,7 @@ impl Shape {
             return TokenStream::new();
         }
         let (min, max) = (limit(&field.options.min), limit(&field.options.max));
-        quote!(reader.range(&*#held, #min, #max);)
+        quote!(reader.range(&*#held, #min, #max))
     }
 
     /// The value of a field that is not there, as an `Option`.
@@ -255,11 +255,8 @@ impl Shape {
         if self.bare {
             let field = &self.fields[0];
             let (kind, held, member, range) = (&field.kind, &field.held, &field.member, self.range(root, field));
-            return quote!({
-                let read = <#kind as #root::Reflect>::from_value(value, reader);
-                if let Some(#held) = &read { #range }
-                read.map(|#held| #make { #member: #held })
-            });
+            let check = (!range.is_empty()).then(|| quote!(.filter(|#held| #range)));
+            return quote!(<#kind as #root::Reflect>::from_value(value, reader)#check.map(|#held| #make { #member: #held }));
         }
         let whole = self.whole_default.then(|| quote!(let whole = <Self as ::core::default::Default>::default();));
         let known = self.seen().flat_map(|f| std::iter::once(&f.key).chain(&f.options.was));
@@ -271,7 +268,7 @@ impl Shape {
             }
             let range = self.range(root, f);
             let check = (!range.is_empty())
-                .then(|| quote!(if let Some(#held) = &#held { reader.within(#key, |reader| { #range }); }));
+                .then(|| quote!(let #held = #held.filter(|#held| reader.within(#key, |reader| #range));));
             quote!(let #held = reader.field(&map, #key, &[#(#was),*], || #missing); #check)
         });
         let pairs = self.fields.iter().map(|f| {
@@ -399,13 +396,14 @@ fn of_struct(root: &TokenStream, title: &str, about: &str, shape: &Shape) -> Tok
 fn of_enum(root: &TokenStream, title: &str, about: &str, data: &syn::DataEnum, whole: bool) -> Result<TokenStream> {
     let mut parts = [const { Vec::<TokenStream>::new() }; 7];
     let [each, kinds, names, sets, reads, shapes, numbers] = &mut parts;
-    let mut keys = Vec::new();
+    let (mut keys, mut old_names) = (Vec::new(), Vec::new());
     let mut first_choice = None;
     for (i, variant) in data.variants.iter().enumerate() {
         let options = options(&variant.attrs, &["was"])?;
         let shape = Shape::new(&variant.fields, false)?;
         let (name, key, about) = (&variant.ident, snake(&variant.ident.to_string()), doc(&variant.attrs));
-        let (braces, number, was) = (shape.braces(), i as u64, &options.was);
+        let (braces, number) = (shape.braces(), i as u64);
+        old_names.extend(options.was.iter().map(|was| quote!((#was, #key))));
         let unit = variant.fields.is_empty();
         if variant.attrs.iter().any(|a| a.path().is_ident("default")) {
             first_choice = Some(quote!(Self::#name {}));
@@ -423,7 +421,7 @@ fn of_enum(root: &TokenStream, title: &str, about: &str, data: &syn::DataEnum, w
             };
             each.push(quote!(Self::#name #braces => visit(#root::Part { key: #key, item: #item, saved: true }),));
             let set = shape.set(root, &format!("{title}::{name}"));
-            sets.push(quote!(Self::#name #braces if #root::same_name(key, #key) => {
+            sets.push(quote!(Self::#name #braces if key == #key => {
                 reader.within(#key, |reader| { #set });
                 return;
             }));
@@ -431,7 +429,7 @@ fn of_enum(root: &TokenStream, title: &str, about: &str, data: &syn::DataEnum, w
         let read = shape.read(root, &format!("{title}::{name}"), &quote!(Self::#name));
         let read = if unit { quote!(reader.nothing(value).then_some(Self::#name {})) } else { read };
         reads.push(quote! {
-            if #root::same_name(key, #key) #(|| #root::same_name(key, #was))* {
+            if key == #key {
                 return reader.within(#key, |reader| #read);
             }
         });
@@ -467,17 +465,21 @@ fn of_enum(root: &TokenStream, title: &str, about: &str, data: &syn::DataEnum, w
             match self { #(#each)* #[allow(unreachable_patterns)] _ => {} }
         }
         fn set_at(&mut self, path: &[&str], value: &#root::Value, reader: &mut #root::Reader) {
-            let Some((key, path, value)) = reader.choice(#title, &[#(#keys),*], path, value) else { return };
+            let named = path.is_empty() && value.is_string();
+            let found = reader.choice(#title, &[#(#keys),*], &[#(#old_names),*], path, value);
+            let Some((key, path, value)) = found else { return };
+            let now = match self { #(#names)* };
+            // It is that one already, and nothing is said about its fields.
+            if named && key == now { return; }
             match self { #(#sets)* #[allow(unreachable_patterns)] _ => {} }
             if !path.is_empty() {
-                let now = match self { #(#names)* };
                 return reader.problem(format!("it is `{now}` now, not `{key}`"), format!("set the whole `{key}` first"));
             }
             let whole = #root::Value::Object([(key.to_owned(), value.clone())].into_iter().collect());
             if let Some(new) = Self::from_value(&whole, reader) { *self = new; }
         }
         fn from_value(value: &#root::Value, reader: &mut #root::Reader) -> Option<Self> {
-            let (key, _, value) = reader.choice(#title, &[#(#keys),*], &[], value)?;
+            let (key, _, value) = reader.choice(#title, &[#(#keys),*], &[#(#old_names),*], &[], value)?;
             #(#reads)*
             reader.no_variant(#title, key, &[#(#keys),*]);
             None
@@ -531,7 +533,8 @@ fn expand_key(input: &DeriveInput) -> Result<TokenStream> {
         impl #root::Key for #name {
             fn text(&self) -> String { match self { #(Self::#names => #keys),* }.to_owned() }
             fn parse(text: &str) -> Option<Self> {
-                #(if #root::same_name(text, #keys) { return Some(Self::#names); })*
+                let text = #root::exact(&[#(#keys),*], text)?;
+                #(if text == #keys { return Some(Self::#names); })*
                 None
             }
         }

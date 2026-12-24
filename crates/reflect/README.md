@@ -43,7 +43,7 @@ assert!(notes.is_empty());
 |---|---|---|
 | `#[reflect(default)]` | type | A file may leave out any field; `Default` of the type fills it |
 | `#[reflect(default = 3.0)]`, `#[reflect(default)]` | field | The same for one field |
-| `#[reflect(min = 0, max = 100)]` | field | Checked whenever the field is read or set |
+| `#[reflect(min = 0, max = 100)]` | field | Checked in what people and agents write. A save is not: what a game has done must load |
 | `#[reflect(was = "hp")]` | field, variant | The name in older saves |
 | `#[reflect(transient)]` | field | Can be seen and set, but is neither hashed nor saved |
 | `#[reflect(skip)]` | field | Not there at all. It starts as `Default` |
