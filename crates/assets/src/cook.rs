@@ -84,6 +84,8 @@ struct Made {
     inputs: String,
     /// Made just now, not taken from the last run.
     fresh: bool,
+    /// The images inside a model, if it was made just now.
+    inside: Vec<(String, Entry)>,
 }
 
 /// Bring the cooked folder `out` up to date with the sources. Waits if another
@@ -115,9 +117,14 @@ pub fn cook(roots: &[Root], out: &Path) -> Result<Report> {
             let done = state.done.get(&job.path);
             done.is_some_and(|done| done.inputs == inputs && done.blob == entry.blob)
                 && store::is_intact(&blobs, &entry.blob)
+                && entry
+                    .uses
+                    .iter()
+                    .filter(|image| is_inside(image, &job.path))
+                    .all(|image| old.assets.get(image).is_some_and(|image| store::is_intact(&blobs, &image.blob)))
         });
         match known {
-            Some(entry) => Ok(Made { entry: entry.clone(), inputs, fresh: false }),
+            Some(entry) => Ok(Made { entry: entry.clone(), inputs, fresh: false, inside: Vec::new() }),
             None => job.run(&blobs).map_err(|fault| vec![fault]),
         }
     });
@@ -127,7 +134,8 @@ pub fn cook(roots: &[Root], out: &Path) -> Result<Report> {
     state.done.clear();
     for (job, made) in jobs.iter().zip(made) {
         match made {
-            Ok(Made { entry, inputs, fresh }) => {
+            Ok(Made { entry, inputs, fresh, inside }) => {
+                manifest.assets.extend(inside);
                 if fresh {
                     report.cooked.push(job.path.clone());
                 } else {
@@ -144,7 +152,8 @@ pub fn cook(roots: &[Root], out: &Path) -> Result<Report> {
             }
         }
     }
-    // What a held-back model shows stays as long as the model does.
+    // What a held-back model shows stays as long as the model does, and so do the images inside one that
+    // did not change.
     let needed: Vec<String> = manifest.assets.values().flat_map(|entry| entry.uses.clone()).collect();
     for name in needed {
         if let Some(entry) = old.assets.get(&name) {
@@ -194,6 +203,7 @@ fn hold_back(jobs: &[Job], made: Vec<Result<Made, Vec<Fault>>>, old: &Manifest) 
             .iter()
             // The fault of an image is enough if the model itself did not change.
             .filter(|name| !good.contains(&***name) && !(same && known.contains(&***name)))
+            .filter(|name| !is_inside(name, &job.path))
             .map(|name| {
                 Fault::new(format!("uses {name}, which is not an image that could be cooked"))
                     .at(job.shown(), 0)
@@ -203,6 +213,11 @@ fn hold_back(jobs: &[Job], made: Vec<Result<Made, Vec<Fault>>>, old: &Manifest) 
         if faults.is_empty() { Ok(made) } else { Err(faults) }
     };
     jobs.iter().zip(made).map(check).collect()
+}
+
+/// Whether an image is inside the file of a model and has no source of its own.
+fn is_inside(image: &str, model: &str) -> bool {
+    image.strip_prefix(model).is_some_and(|rest| rest.starts_with('#'))
 }
 
 /// All source files by asset path, and the recipe of each root that has one.
@@ -264,20 +279,34 @@ fn plan<'a>(files: &'a [Source], recipes: &[RecipeFile], faults: &mut Vec<Fault>
             });
         }
     }
+    // The data of a model usually has its name. Look inside only if it does not.
+    let mut data_of: BTreeMap<&str, Vec<&Source>> = BTreeMap::new();
+    for file in files.iter().filter(|f| f.name.ends_with(".gltf")) {
+        let found = match by_name.get(&*file.name.replace(".gltf", ".bin")) {
+            Some(data) => vec![*data],
+            None => {
+                let named = gltf::companions(&file.name, &file.read().unwrap_or_default());
+                named.iter().filter_map(|name| by_name.get(&**name).copied()).collect()
+            }
+        };
+        data_of.insert(&file.name, found);
+    }
+    let data: BTreeSet<&str> = data_of.values().flatten().map(|file| &*file.name).collect();
     for file in files.iter().filter(|f| !taken.contains(f.name.as_str())) {
         let mut inputs = vec![file];
         let recipe = match file.name.rsplit_once('.').map_or("", |(_, extension)| extension) {
-            "png" | "webp" | "jpg" | "svg" | "dds" => Recipe::Texture(texture_settings(&file.name)),
+            "png" | "webp" | "jpg" | "jpeg" | "svg" | "dds" => Recipe::Texture(texture_settings(&file.name)),
             "wav" | "ogg" | "qoa" => {
                 let mut settings = SoundSettings::default();
                 recipes.iter().for_each(|r| r.adjust_sound(&file.name, &mut settings));
                 Recipe::Sound(settings)
             }
             "gltf" => {
-                inputs.extend(by_name.get(&*file.name.replace(".gltf", ".bin")));
+                inputs.extend(data_of.remove(&*file.name).unwrap_or_default());
                 Recipe::Model
             }
-            "bin" if by_name.contains_key(&*file.name.replace(".bin", ".gltf")) => continue,
+            "glb" => Recipe::Model,
+            "bin" if data.contains(&*file.name) => continue,
             "ttf" | "otf" => Recipe::Font,
             "npy" => Recipe::Numbers,
             _ => {
@@ -340,19 +369,29 @@ impl Job<'_> {
         let inputs = self.inputs(|file| hashes.get(&*file.name).map(String::as_str));
         let mut entry =
             Entry { kind: self.kind(), blob: String::new(), bytes: 0, uses: Vec::new(), shaders: Vec::new() };
+        let mut inside = Vec::new();
         let bytes = self
-            .cook(contents, &mut entry)
+            .cook(contents, &mut entry, &mut inside)
             .map_err(|fault| if fault.file.is_empty() { Fault { file: self.shown(), ..fault } } else { fault })?;
-        entry.blob = hash(&bytes);
-        entry.bytes = bytes.len() as u64;
-        if !store::is_intact(blobs, &entry.blob) {
-            store::replace(&blobs.join(&entry.blob), &bytes)?;
-        }
-        Ok(Made { entry, inputs, fresh: true })
+        let keep = |bytes: Vec<u8>, entry: &mut Entry| {
+            entry.blob = hash(&bytes);
+            entry.bytes = bytes.len() as u64;
+            if store::is_intact(blobs, &entry.blob) { Ok(()) } else { store::replace(&blobs.join(&entry.blob), &bytes) }
+        };
+        keep(bytes, &mut entry)?;
+        let store = |(path, bytes)| {
+            let mut entry =
+                Entry { kind: Kind::Texture, blob: String::new(), bytes: 0, uses: Vec::new(), shaders: Vec::new() };
+            keep(bytes, &mut entry)?;
+            Ok((path, entry))
+        };
+        let inside = inside.into_iter().map(store).collect::<Result<_>>()?;
+        Ok(Made { entry, inputs, fresh: true, inside })
     }
 
-    /// The blob for the contents of the files. Notes in `entry` what it names.
-    fn cook(&self, contents: Vec<Vec<u8>>, entry: &mut Entry) -> Result<Vec<u8>> {
+    /// The blob for the contents of the files. Notes in `entry` what it names, and puts the images inside a
+    /// model into `inside`.
+    fn cook(&self, contents: Vec<Vec<u8>>, entry: &mut Entry, inside: &mut Vec<(String, Vec<u8>)>) -> Result<Vec<u8>> {
         let name = &self.path;
         if let Recipe::Sheet { atlas, settings } = &self.recipe {
             let load = |((file, settings), bytes): ((&&Source, _), Vec<u8>)| -> Result<(String, Texture)> {
@@ -369,12 +408,15 @@ impl Job<'_> {
             Recipe::Texture(settings) => texture::cook(name, &first, settings)?.encode(),
             Recipe::Sound(settings) => sound::cook(name, first, settings)?.encode(),
             Recipe::Model => {
-                let model = gltf::cook(name, &first, &contents.next().unwrap_or_default())?;
-                let images = model.materials.iter().flat_map(|m| {
-                    let normal_map = m.normal_map.iter().map(|(image, _)| image);
-                    m.image.iter().chain(normal_map)
-                });
-                entry.uses = images.cloned().collect::<BTreeSet<_>>().into_iter().collect();
+                let data: BTreeMap<&str, Vec<u8>> =
+                    self.files.iter().skip(1).map(|file| &*file.name).zip(contents).collect();
+                let (model, images) = gltf::read(name, &first, &|path| data.get(path).cloned())?;
+                for (path, bytes) in images {
+                    let image = gltf::embedded_texture(&bytes)
+                        .map_err(|fault| Fault { cause: format!("the image {path}: {}", fault.cause), ..fault })?;
+                    inside.push((path, image.encode()?));
+                }
+                entry.uses = model.images().into_iter().map(str::to_owned).collect();
                 let shaders = model.materials.iter().filter_map(|m| m.shader.clone());
                 entry.shaders = shaders.collect::<BTreeSet<_>>().into_iter().collect();
                 model.encode()
@@ -394,8 +436,14 @@ static COOKER: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
         include_str!("blob.rs"),
         include_str!("cook.rs"),
         include_str!("dds.rs"),
+        include_str!("figure.rs"),
         include_str!("font.rs"),
         include_str!("gltf.rs"),
+        include_str!("gltf/materials.rs"),
+        include_str!("gltf/motion.rs"),
+        include_str!("gltf/reader.rs"),
+        include_str!("gltf/source.rs"),
+        include_str!("gltf/surfaces.rs"),
         include_str!("model.rs"),
         include_str!("numbers.rs"),
         include_str!("ogg.rs"),
