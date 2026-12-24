@@ -1,4 +1,5 @@
 //! Files that are read again when they change.
+use crate::library::walk;
 use agentengine_core::{Fault, Reload};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
@@ -9,7 +10,7 @@ struct Watched {
     table: Option<&'static dyn Reload>,
 }
 
-/// The tuning tables, `input.toml` and the scenes. Looking costs a few microseconds for each file, so it needs no thread,
+/// The tuning tables, `input.toml`, the scenes, the effects and the graphs of animations. Looking costs a few microseconds for each file, so it needs no thread,
 /// and a change is there before the next tick that somebody asks for.
 pub struct Files {
     watched: Vec<Watched>,
@@ -20,8 +21,10 @@ pub struct Files {
     /// The folder with the scene files, and all of them with their time and length.
     assets: Option<PathBuf>,
     scenes: Vec<Stamp>,
-    /// Whoever takes them over sets this back.
+    texts: Vec<Stamp>,
+    /// Whoever takes them over sets these back.
     pub scenes_changed: bool,
+    pub texts_changed: bool,
     /// How long nothing has to happen until every step looks again: longer than between two ticks that are
     /// computed one after the other.
     pub pause: Duration,
@@ -35,26 +38,24 @@ fn changed(file: &Path) -> Option<SystemTime> {
     std::fs::metadata(file).and_then(|data| data.modified()).ok()
 }
 
-/// The scene files as `agentengine_scene` finds them.
-fn stamps(assets: &Path) -> Vec<Stamp> {
-    fn walk(folder: &Path, depth: usize, found: &mut Vec<Stamp>) {
-        for item in std::fs::read_dir(folder).into_iter().flatten().flatten() {
-            let (path, Ok(data)) = (item.path(), item.metadata()) else { continue };
-            if data.is_dir() && depth > 0 {
-                walk(&path, depth - 1, found);
-            } else if path.extension().is_some_and(|ending| ending == "toml") {
-                found.push((path, data.modified().ok(), data.len()));
-            }
-        }
-    }
+fn stamps(assets: &Path, folders: [&str; 2]) -> Vec<Stamp> {
     let mut found = Vec::new();
-    walk(&assets.join("scenes"), 8, &mut found);
-    walk(&assets.join("prefabs"), 8, &mut found);
-    if let Ok(data) = std::fs::metadata(assets.join("values.toml")) {
-        found.push((assets.join("values.toml"), data.modified().ok(), data.len()));
+    for folder in folders {
+        walk(&assets.join(folder), 8, &mut |path, data| found.push((path.into(), data.modified().ok(), data.len())));
     }
     found.sort();
     found
+}
+/// The scene files as `agentengine_scene` finds them.
+fn scenes(assets: &Path) -> Vec<Stamp> {
+    let mut found = stamps(assets, ["scenes", "prefabs"]);
+    if let Ok(data) = std::fs::metadata(assets.join("values.toml")) {
+        found.push((assets.join("values.toml"), data.modified().ok(), data.len()));
+    }
+    found
+}
+fn texts(assets: &Path) -> Vec<Stamp> {
+    stamps(assets, [crate::effects::FOLDER, crate::figures::FOLDER])
 }
 
 impl Files {
@@ -71,9 +72,11 @@ impl Files {
             looked: now.checked_sub(OFTEN).unwrap_or(now),
             seen: now,
             bindings: true,
-            scenes: assets.as_deref().map(stamps).unwrap_or_default(),
+            scenes: assets.as_deref().map(scenes).unwrap_or_default(),
+            texts: assets.as_deref().map(texts).unwrap_or_default(),
             assets,
             scenes_changed: false,
+            texts_changed: false,
             pause: Duration::from_millis(4),
         }
     }
@@ -87,7 +90,9 @@ impl Files {
             bindings: false,
             assets: None,
             scenes: Vec::new(),
+            texts: Vec::new(),
             scenes_changed: false,
+            texts_changed: false,
             pause: OFTEN,
         }
     }
@@ -108,9 +113,13 @@ impl Files {
     pub fn read(&mut self, all: bool) -> Vec<Fault> {
         let mut faults = Vec::new();
         if let Some(assets) = &self.assets {
-            let now = stamps(assets);
+            let now = scenes(assets);
             if now != self.scenes {
                 (self.scenes, self.scenes_changed) = (now, true);
+            }
+            let now = texts(assets);
+            if now != self.texts {
+                (self.texts, self.texts_changed) = (now, true);
             }
         }
         for one in &mut self.watched {

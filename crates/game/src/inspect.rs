@@ -3,13 +3,14 @@
 //! The scene is drawn once more into a small grid, by hand and only with names, so it needs no graphics card.
 use crate::picture::{Composed, Composer};
 use crate::places::Places;
-use crate::stage::Stage;
+use crate::plane;
+use crate::session::Live;
+use crate::stage::{Shell, Stage};
 use crate::view::Eye;
 use crate::{Flat, frame::fonts};
 use agentengine_canvas::{Align, Draw};
 use agentengine_core::{Transform2D, Transform3D, Vec2, Vec3};
 use agentengine_reflect::{Value, json};
-use agentengine_render::{Instance, Surface};
 use agentengine_world::{Transform2, World};
 
 const ROWS: usize = 180;
@@ -79,9 +80,10 @@ struct Lens<'a> {
 
 impl Lens<'_> {
     /// The triangles of a surface in the grid, cut off in front of the eye.
-    fn triangles(&self, copy: &Instance, surface: &Surface, mut visit: impl FnMut([Corner; 3])) {
-        let place = self.into * copy.transform;
-        let points: Vec<Vec3> = surface.positions.iter().map(|p| place * *p).collect();
+    fn triangles(&self, shell: &Shell, mut visit: impl FnMut([Corner; 3])) {
+        let place = self.into * shell.place;
+        let surface = shell.surface;
+        let points: Vec<Vec3> = shell.points.iter().map(|p| place * *p).collect();
         // The coarsest mesh has the same outline, nearly.
         let indices = surface.lods.last().map_or(&surface.indices, |lod| &lod.indices);
         let near = f64::from(self.eye.lens.near);
@@ -135,30 +137,30 @@ fn look(stage: &Stage, eye: &Eye, size: [u32; 2]) -> (Vec<Seen>, usize) {
     let mut all = vec![nothing; stage.items.len()];
     let mut parts = stage.surfaces();
     // One entity after the other, so that a cell is counted once for each.
-    parts.sort_by_key(|part| part.0);
-    for (owner, copy, surface, glass) in &parts {
-        lens.triangles(copy, surface, |triangle| {
-            let seen = &mut all[*owner];
+    parts.sort_by_key(|part| part.owner);
+    for part in &parts {
+        lens.triangles(part, |triangle| {
+            let seen = &mut all[part.owner];
             seen.behind = false;
             for [x, y, _] in triangle {
                 seen.rect = [seen.rect[0].min(x), seen.rect[1].min(y), seen.rect[2].max(x), seen.rect[3].max(y)];
             }
-            if !glass {
+            if !part.glass {
                 Grid::fill(triangle, width, height, |cell, depth| {
                     if depth > grid.depth[cell] {
-                        (grid.depth[cell], grid.owner[cell]) = (depth, *owner as u32);
+                        (grid.depth[cell], grid.owner[cell]) = (depth, part.owner as u32);
                     }
                 });
             }
         });
     }
     let mut counted = vec![(NOBODY, false); width * height];
-    for (owner, copy, surface, glass) in &parts {
-        let name = *owner as u32;
-        let seen = &mut all[*owner];
-        lens.triangles(copy, surface, |triangle| {
+    for part in &parts {
+        let name = part.owner as u32;
+        let seen = &mut all[part.owner];
+        lens.triangles(part, |triangle| {
             Grid::fill(triangle, width, height, |cell, depth| {
-                let shows = grid.owner[cell] == name || *glass && depth > grid.depth[cell];
+                let shows = grid.owner[cell] == name || part.glass && depth > grid.depth[cell];
                 let first = counted[cell].0 != name;
                 if first {
                     seen.covered += 1;
@@ -185,7 +187,7 @@ fn look(stage: &Stage, eye: &Eye, size: [u32; 2]) -> (Vec<Seen>, usize) {
 }
 
 /// Rounded for people.
-fn round(value: f64, digits: i32) -> f64 {
+pub fn round(value: f64, digits: i32) -> f64 {
     let scale = 10f64.powi(digits);
     (value * scale).round() / scale
 }
@@ -193,22 +195,19 @@ fn point(v: Vec3) -> Value {
     json!([round(v.x(), 3), round(v.y(), 3), round(v.z(), 3)])
 }
 /// Left, top, width and height within the picture.
-fn rect([left, top, right, bottom]: [f32; 4], size: [u32; 2]) -> Value {
+pub fn rect([left, top, right, bottom]: [f32; 4], size: [u32; 2]) -> Value {
     let [w, h] = size.map(|v| v as f32);
     let (left, top, right, bottom) = (left.clamp(0., w), top.clamp(0., h), right.clamp(0., w), bottom.clamp(0., h));
     json!([left.round() as i32, top.round() as i32, (right - left).round() as i32, (bottom - top).round() as i32])
 }
 
 /// The entities and texts of a picture, the largest first and no more than `most`.
-pub fn inspect(
-    composer: &mut Composer,
-    picture: &Composed,
-    world: Option<&World>,
-    places: &Places,
-    most: usize,
-) -> Value {
+pub fn inspect(composer: &mut Composer, picture: &Composed, live: Live, places: &Places, most: usize) -> Value {
     let size = picture.size;
     let mut out = json!({"size": size});
+    let world = live.world;
+    let art = composer.library.art();
+    let shot = picture.plane(live, &art);
     match (&picture.eye, world) {
         (Some(eye), Some(world)) => {
             let place = eye.place.orthonormalized();
@@ -217,7 +216,18 @@ pub fn inspect(
                 Some(height) => out["camera"]["height"] = json!(height),
                 None => out["camera"]["fov"] = json!(eye.lens.fov),
             }
-            space(&composer.stage, world, eye, size, most, &mut out);
+            let mut lists = space(&composer.stage, world, eye, size, &mut out);
+            if let Some(shot) = &shot {
+                // In front of the scene.
+                let camera = out["camera"].take();
+                lists.iter_mut().zip(plane::inspect(shot, &mut out)).for_each(|(all, more)| all.extend(more));
+                out["camera2"] = std::mem::replace(&mut out["camera"], camera);
+            }
+            share(lists, most, &mut out);
+        }
+        (None, Some(_)) if let Some(shot) = &shot => {
+            let lists = plane::inspect(shot, &mut out);
+            share(lists, most, &mut out);
         }
         (None, Some(world)) if picture.flat.is_some() => {
             let Some(flat) = picture.flat else { return out };
@@ -229,7 +239,7 @@ pub fn inspect(
     out
 }
 
-fn space(stage: &Stage, world: &World, eye: &Eye, size: [u32; 2], most: usize, out: &mut Value) {
+fn space(stage: &Stage, world: &World, eye: &Eye, size: [u32; 2], out: &mut Value) -> [Vec<Value>; 3] {
     let (seen, cells) = look(stage, eye, size);
     let from = eye.place.origin;
     let name = |item: u32| stage.items.get(item as usize).map(|item| world.label(item.entity));
@@ -294,7 +304,52 @@ fn space(stage: &Stage, world: &World, eye: &Eye, size: [u32; 2], most: usize, o
         };
         out["note"] = note.into();
     }
-    for (key, mut all) in [("entities", list), ("hidden", hidden), ("outside", outside)] {
+    [list, hidden, outside]
+}
+
+/// Every entity on the way from the eye through a pixel, the nearest first.
+pub fn pick(stage: &Stage, world: &World, eye: &Eye, size: [u32; 2], at: Vec2) -> Vec<Value> {
+    let (from, way) = eye.ray(at, Vec2::new(size[0] as f32, size[1] as f32));
+    let mut nearest: Vec<Option<f64>> = vec![None; stage.items.len()];
+    for shell in stage.surfaces() {
+        // In the space of the mesh, where lengths along the ray stay as they are.
+        let back = shell.place.affine_inverse();
+        let (start, way) = (back * from, back.basis * way);
+        let mut triangle = |a: Vec3, b: Vec3, c: Vec3| {
+            let (e, f) = (b - a, c - a);
+            let across = way.cross(f);
+            let area = e.dot(across);
+            if area.abs() < 1e-12 {
+                return;
+            }
+            let to = start - a;
+            let u = to.dot(across) / area;
+            let over = to.cross(e);
+            let (v, along) = (way.dot(over) / area, f.dot(over) / area);
+            if u >= 0. && v >= 0. && u + v <= 1. && along >= f64::from(eye.lens.near) {
+                let known = &mut nearest[shell.owner];
+                *known = Some(known.map_or(along, |old| old.min(along)));
+            }
+        };
+        let get = |i: u32| shell.points.get(i as usize).copied().unwrap_or_default();
+        if shell.surface.indices.is_empty() {
+            shell.points.chunks_exact(3).for_each(|t| triangle(t[0], t[1], t[2]));
+        } else {
+            shell.surface.indices.chunks_exact(3).for_each(|t| triangle(get(t[0]), get(t[1]), get(t[2])));
+        }
+    }
+    let mut hits: Vec<(f64, usize)> = nearest.iter().enumerate().filter_map(|(i, t)| Some(((*t)?, i))).collect();
+    hits.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let entry = |(along, i): (f64, usize)| {
+        json!({"entity": world.label(stage.items[i].entity), "distance": round(along, 3),
+            "at": point(from + way * along)})
+    };
+    hits.into_iter().map(entry).collect()
+}
+
+/// No more than anybody wants to read.
+fn share(lists: [Vec<Value>; 3], most: usize, out: &mut Value) {
+    for (key, mut all) in ["entities", "hidden", "outside"].into_iter().zip(lists) {
         if all.is_empty() && key != "entities" {
             continue;
         }

@@ -3,9 +3,10 @@ use crate::base::{Base, shown};
 use crate::controls::{Bindings, Controls};
 use crate::frame::{Frame, Marks};
 use crate::tuning::Tuning;
-use agentengine_core::{Color, Fault, Reload, Result, Tick, Vec3};
+use agentengine_core::{Color, Fault, Reload, Result, Tick, Vec2, Vec3};
 use agentengine_reflect::{Reflect, Value, closest};
 use agentengine_scene::{Changes, Scenes};
+use agentengine_sprite::AnimationEvent;
 use agentengine_ui::{Theme, Ui};
 use agentengine_world::{Entity, Random, Types, World};
 use std::path::Path;
@@ -51,7 +52,8 @@ pub trait Game: Reflect + Sized + 'static {
         None
     }
 
-    /// The same to change it. With this, scene files change the entities while the game runs.
+    /// The same to change it. With this, figures and sprites move, cameras follow, effects end, and scene files change
+    /// the entities while the game runs.
     fn world_mut(&mut self) -> Option<&mut World> {
         None
     }
@@ -255,6 +257,23 @@ impl From<Vec3> for Place {
     }
 }
 
+/// A place in space or in a flat world.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Spot {
+    Space(Vec3),
+    Flat(Vec2),
+}
+impl From<Vec3> for Spot {
+    fn from(at: Vec3) -> Self {
+        Self::Space(at)
+    }
+}
+impl From<Vec2> for Spot {
+    fn from(at: Vec2) -> Self {
+        Self::Flat(at)
+    }
+}
+
 /// A sound that a tick has made.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sound {
@@ -283,6 +302,8 @@ pub(crate) struct Told {
     pub music: Option<Option<String>>,
     pub log: Vec<Value>,
     pub marks: Marks,
+    /// The figures have moved in this tick already.
+    pub animated: bool,
     pub cuts: Vec<Entity>,
     pub asks: Vec<Ask>,
     pub faults: Vec<Fault>,
@@ -298,6 +319,9 @@ pub struct Step<'a, C> {
     pub seconds: f64,
     /// Since the start, by the count of ticks.
     pub time: f64,
+    /// What the clips of sprites have reached at the beginning of this tick: the events of their sheets, and
+    /// `finished`.
+    pub sprite_events: &'a [AnimationEvent],
     pub(crate) told: &'a mut Told,
     pub(crate) base: &'a Base,
 }
@@ -345,6 +369,33 @@ impl<C> Step<'_, C> {
     }
     pub fn silence(&mut self) {
         self.told.music = Some(None);
+    }
+
+    /// Show a particle effect once at a place, such as `explosion`: a file `assets/effects/<name>.toml`, or one of
+    /// the engine. The place is a `Vec3`, or a `Vec2` in a flat world. The entity that comes back goes by itself.
+    ///
+    /// For an effect that stays, give an entity an [`Emitter`](crate::particles::Emitter).
+    pub fn effect(&mut self, world: &mut World, name: &str, at: impl Into<Spot>) -> Entity {
+        crate::effects::play(world, name, at.into(), self.tick.0)
+    }
+
+    /// Move all figures on by this tick, now and not after the step. Only needed for what depends on it in the same
+    /// tick, such as a sword that hangs on a hand.
+    pub fn animate(&mut self, world: &mut World) {
+        if !std::mem::replace(&mut self.told.animated, true) {
+            crate::figures::animate(world, &self.base.library);
+        }
+    }
+    /// Put the feet of all figures with [`Feet`](crate::animation::Feet) on the ground that the physics knows. Call
+    /// it after the step of the physics.
+    #[cfg(feature = "physics")]
+    pub fn plant_feet(&mut self, world: &mut World, physics: &crate::physics::Physics) {
+        self.animate(world);
+        let library = self.base.library.figures();
+        agentengine_animation::plant_feet(world, &library, Tick::DT, |entity, from, depth| {
+            let hit = physics.ray(from, Vec3::DOWN, depth as f32, &crate::physics::Filter::all().without(entity))?;
+            Some((hit.point, hit.normal))
+        });
     }
 
     /// Tell what happened. Agents read it with `log`. Takes a text, a number or `json!({"hit": 3})`.

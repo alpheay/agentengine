@@ -45,6 +45,48 @@ impl Marks {
             }
         }
     }
+    /// How far a lamp reaches.
+    pub(crate) fn lamp(&mut self, place: Transform3D, light: &crate::Light) {
+        let place = place.orthonormalized();
+        let range = f64::from(light.range);
+        let color = light.color.with_alpha(0.7);
+        let mut ring = |center: Vec3, x: Vec3, y: Vec3| {
+            let at = |i: i32| {
+                let angle = f64::from(i) * std::f64::consts::TAU / 32.;
+                place * (center + x * angle.cos() + y * angle.sin())
+            };
+            (0..32).for_each(|i| self.line(at(i), at(i + 1), color));
+        };
+        let [x, y, z] = [Vec3::RIGHT, Vec3::UP, Vec3::new(0., 0., 1.)];
+        match light.spot {
+            None => {
+                ring(Vec3::ZERO, x * range, y * range);
+                ring(Vec3::ZERO, y * range, z * range);
+                ring(Vec3::ZERO, z * range, x * range);
+            }
+            Some(degrees) => {
+                let (sin, cos) = f64::from(degrees).to_radians().sin_cos();
+                let end = Vec3::FORWARD * (range * cos);
+                ring(end, x * (range * sin), y * (range * sin));
+                for side in [x, -x, y, -y] {
+                    self.line(place.origin, place * (end + side * (range * sin)), color);
+                }
+            }
+        }
+    }
+    /// Metres on the ground around a place. Every tenth line is brighter.
+    pub(crate) fn grid(&mut self, center: Vec3) {
+        let middle = [center.x.round(), center.z.round()];
+        for i in -20..=20 {
+            let one = |axis: usize| {
+                let at = middle[axis] + i as f32;
+                (at, Color::WHITE.with_alpha(if at.rem_euclid(10.) == 0. { 0.6 } else { 0.18 }))
+            };
+            let ((x, first), (z, second)) = (one(0), one(1));
+            self.line(Vec3::new(x, 0., middle[1] - 20.), Vec3::new(x, 0., middle[1] + 20.), first);
+            self.line(Vec3::new(middle[0] - 20., 0., z), Vec3::new(middle[0] + 20., 0., z), second);
+        }
+    }
     pub fn axes(&mut self, place: Transform3D, length: f64) {
         let place = place.orthonormalized();
         for (axis, color) in [
@@ -88,6 +130,8 @@ pub struct Frame<'a> {
     pub(crate) images: Vec<String>,
     /// How the last flat world was shown, for the overlays.
     pub(crate) flat: Option<Flat>,
+    /// How many commands belong to it. What comes later is in front of its particles.
+    pub(crate) split: usize,
     pub(crate) fonts: RefCell<&'a mut Fonts>,
 }
 
@@ -182,7 +226,13 @@ impl Frame<'_> {
     pub fn flat(&mut self, center: Vec2, height: f64) -> Painter2<'_> {
         let flat = Flat::new(center, height, self.size);
         self.flat = Some(flat);
-        Painter2 { canvas: &mut self.canvas, images: &mut self.images, flat }
+        Painter2 { canvas: &mut self.canvas, images: &mut self.images, split: &mut self.split, flat }
+    }
+    /// Draw on the flat world as the [`Camera2`](crate::sprite::Camera2) of the world shows it, for example the line
+    /// along which something is aimed. A turned camera is not followed.
+    pub fn over(&mut self) -> Painter2<'_> {
+        let flat = self.flat.unwrap_or(Flat::new(Vec2::ZERO, 10., self.size));
+        Painter2 { canvas: &mut self.canvas, images: &mut self.images, split: &mut self.split, flat }
     }
 }
 
@@ -229,33 +279,42 @@ impl Flat {
 pub struct Painter2<'a> {
     canvas: &'a mut Canvas,
     images: &'a mut Vec<String>,
+    split: &'a mut usize,
     pub flat: Flat,
 }
 
 impl Painter2<'_> {
+    fn done(&mut self) {
+        *self.split = self.canvas.commands.len();
+    }
     pub fn circle(&mut self, center: Vec2, radius: f32, color: Color) {
         let radius = (f64::from(radius) * self.flat.scale) as f32;
         self.canvas.draw_circle(self.flat.to_canvas(center), radius, color, true, -1., true);
+        self.done();
     }
     pub fn ring(&mut self, center: Vec2, radius: f32, width: f32, color: Color) {
         let [radius, width] = [radius, width].map(|v| (f64::from(v) * self.flat.scale) as f32);
         self.canvas.draw_circle(self.flat.to_canvas(center), radius, color, false, width, true);
+        self.done();
     }
     pub fn line(&mut self, from: Vec2, to: Vec2, width: f32, color: Color) {
         let width = (f64::from(width) * self.flat.scale) as f32;
         self.canvas.draw_line(self.flat.to_canvas(from), self.flat.to_canvas(to), color, width, true);
+        self.done();
     }
     /// Around its middle.
     pub fn rect(&mut self, center: Vec2, size: Vec2, color: Color) {
         let size = size * self.flat.scale;
         let rect = Rect2 { position: self.flat.to_canvas(center) - size * 0.5, size };
         self.canvas.draw_rect(rect, color, true, -1., false);
+        self.done();
     }
     /// The same with round corners.
     pub fn rounded(&mut self, center: Vec2, size: Vec2, radius: f32, color: Color) {
         let size = size * self.flat.scale;
         let rect = Rect2 { position: self.flat.to_canvas(center) - size * 0.5, size };
         rounded(self.canvas, rect, (f64::from(radius) * self.flat.scale) as f32, color);
+        self.done();
     }
     /// A shape around the place of an entity, turned and scaled with it.
     pub fn shape(&mut self, place: &Transform2, points: &[Vec2], color: Color) {
@@ -266,12 +325,14 @@ impl Painter2<'_> {
         let mut edge = points;
         edge.extend(edge.first().copied());
         self.canvas.draw_polyline(&edge, color, 1., true);
+        self.done();
     }
     /// Around its middle, `size` units high.
     pub fn text(&mut self, text: &str, at: Vec2, size: f32, color: Color) {
         let size = (f64::from(size) * self.flat.scale) as f32;
         let at = self.flat.to_canvas(at) - Vec2::new(0., size * 0.6);
         write(self.canvas, fonts::TEXT, text, at, size, color, Align::Center);
+        self.done();
     }
     /// A picture below `assets` at the place of an entity. `size` is that of the picture in the world.
     pub fn image(&mut self, file: &str, place: &Transform2, size: Vec2, tint: Color) {
@@ -282,6 +343,7 @@ impl Painter2<'_> {
         self.canvas.draw_texture_rect(&Image::new(file, 1, 1), rect, false, tint, false);
         self.canvas.draw_set_transform(Vec2::ZERO, 0., Vec2::ONE);
         self.images.push(file.into());
+        self.done();
     }
 }
 

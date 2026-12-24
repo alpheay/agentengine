@@ -95,12 +95,19 @@ pub enum Sight {
     Game,
     /// The whole scene from this direction. The name is one of [`SIDES`].
     Side(Vec3),
+    /// Everything: the scene from `iso`, or the whole flat world.
+    All,
     /// Near an entity and what belongs to it, or through it if it has a camera.
     Entity(String),
     Free {
         eye: Vec3,
         target: Vec3,
         fov: f32,
+    },
+    /// A flat world around this place.
+    Flat {
+        center: Vec2,
+        height: f32,
     },
 }
 
@@ -132,7 +139,7 @@ impl Sight {
     }
 
     /// A name, or an object: `{"eye": [0, 3, 8], "target": [0, 1, 0], "fov": 40}`, `{"entity": "player"}`,
-    /// or both to look at an entity from a place.
+    /// or both to look at an entity from a place. In a flat world `{"center": [3, 2], "height": 8}`.
     pub fn parse(value: &Value, world: Option<&World>) -> Result<Self> {
         let entity = |name: &str| {
             let world = world.ok_or_else(|| Fault::new("this game has no entities to look at"))?;
@@ -140,7 +147,7 @@ impl Sight {
                 let names: Vec<String> = world.entities().map(|e| world.label(e)).collect();
                 let known = names.iter().map(String::as_str);
                 Fault::new(format!("there is no view and no entity `{name}`"))
-                    .fix(closest(name, known.chain(SIDES.iter().map(|(name, _)| *name)).chain(["game"])))
+                    .fix(closest(name, known.chain(SIDES.iter().map(|(name, _)| *name)).chain(["game", "all"])))
             })
         };
         if let Some(name) = value.as_str() {
@@ -152,6 +159,7 @@ impl Sight {
             }
             return match SIDES.iter().find(|(own, _)| *own == name) {
                 _ if name.is_empty() || name == "game" => Ok(Self::Game),
+                _ if name == "all" => Ok(Self::All),
                 Some((_, direction)) => Ok(Self::Side(*direction)),
                 None => entity(name).map(|_| Self::Entity(name.into())),
             };
@@ -161,6 +169,9 @@ impl Sight {
                 .fix(r#"use a name, {"entity": "player"}, or {"eye": [0, 3, 8], "target": [0, 1, 0], "fov": 50}"#)
         };
         let object = value.as_object().ok_or_else(|| odd("there is no name or object"))?;
+        if let Some(flat) = crate::plane::parse(object) {
+            return flat.map(|(center, height)| Self::Flat { center, height });
+        }
         if let Some(key) = object.keys().find(|key| !["eye", "target", "fov", "entity"].contains(&key.as_str())) {
             return Err(odd(&format!("`{key}` is not known")));
         }

@@ -505,9 +505,9 @@ impl<G: Game> Screen<G> {
         let (mut sounds, music) = (std::mem::take(&mut session.sounds), session.music.take());
         sounds.append(&mut self.host.menu.sounds);
         if let Some(speaker) = &mut self.speaker {
-            speaker.play(sounds, &mut self.host.composer.library);
+            speaker.play(sounds, &self.host.composer.library);
             if let Some(music) = music {
-                speaker.music(music, &mut self.host.composer.library);
+                speaker.music(music, &self.host.composer.library);
             }
         }
     }

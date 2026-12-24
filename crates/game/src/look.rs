@@ -218,7 +218,8 @@ pub struct Light {
     /// For a spotlight that shines forward, along -Z: half the angle of its cone in degrees.
     #[reflect(min = 0, max = 90)]
     pub spot: Option<f32>,
-    /// Only a spotlight casts a shadow, and only the first one of a scene.
+    /// Whether things in its light cast shadows. A lamp that shines to all sides needs six times the work of a
+    /// spotlight.
     pub shadow: bool,
 }
 
@@ -349,5 +350,10 @@ pub struct Hidden;
 pub fn types(types: &mut Types) {
     // The transforms too.
     agentengine_scene::types(types);
+    agentengine_animation::types(types);
+    agentengine_particles::types(types);
+    agentengine_sprite::types(types);
+    #[cfg(any(feature = "physics", feature = "physics-flat"))]
+    agentengine_physics::types(types);
     types.add::<Mesh>().add::<Material>().add::<Light>().add::<Camera>().add::<Sky>().add::<Hidden>();
 }

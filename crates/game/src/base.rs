@@ -1,5 +1,6 @@
 //! What a state is made with, beside itself: the folder of the game, the components and the scene files.
 use crate::game::Game;
+use crate::library::Library;
 use agentengine_assets::{Kind, Text};
 use agentengine_core::{Fault, Result};
 use agentengine_scene::Scenes;
@@ -14,6 +15,7 @@ pub(crate) struct Base {
     pub folder: PathBuf,
     pub types: Arc<Types>,
     pub scenes: Arc<Scenes>,
+    pub library: Library,
     /// There was a folder `assets` when the scenes were read.
     assets: bool,
 }
@@ -32,6 +34,7 @@ impl Base {
             folder: folder.to_owned(),
             types: Arc::new(types),
             scenes: Arc::new(read(folder)?),
+            library: Library::new(folder.to_owned()),
             assets: folder.join("assets").is_dir(),
         };
         base.keep::<G>();

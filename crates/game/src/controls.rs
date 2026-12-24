@@ -316,6 +316,8 @@ pub struct Controls {
     /// From the pixels of the window to the canvas.
     pub(crate) scale: f64,
     pub(crate) eye: Option<crate::view::Eye>,
+    /// How the flat world lies on the canvas.
+    pub(crate) flat: Option<crate::Flat>,
     pub(crate) asks: RefCell<Asks>,
 }
 
@@ -343,6 +345,7 @@ impl Controls {
             size: Vec2::new(1600., 900.),
             scale: 1.,
             eye: None,
+            flat: None,
             asks: RefCell::default(),
         })
     }
@@ -419,6 +422,11 @@ impl Controls {
     /// The pointer in a flat world, seen as [`Frame::flat`](crate::Frame::flat) shows it.
     pub fn pointer_in(&self, center: Vec2, height: f64) -> Vec2 {
         crate::Flat::new(center, height, self.size).to_world(self.pointer)
+    }
+    /// The pointer in the flat world, as the [`Camera2`](crate::sprite::Camera2) or [`Frame::flat`](crate::Frame::flat)
+    /// has shown it in the last picture.
+    pub fn pointer2(&self) -> Vec2 {
+        self.flat.map_or(Vec2::ZERO, |flat| flat.to_world(self.pointer))
     }
     /// From the camera through the pointer into the scene: a point and a direction of length 1. The camera is
     /// that of the last tick. `None` without one.

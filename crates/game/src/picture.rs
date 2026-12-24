@@ -1,18 +1,23 @@
 //! From a session to a picture. The first half needs no graphics card, the second is all of it.
+use crate::effects::Effects;
+use crate::figures;
 use crate::frame::{self, Frame, Marks, fonts};
 use crate::game::Game;
 use crate::library::Library;
-use crate::look::{Camera, Hidden, Sky};
+use crate::look::{Camera, Hidden, Light, Sky};
 use crate::menu::{Menu, append};
-use crate::session::Session;
+use crate::plane;
+use crate::session::{Live, Session};
 use crate::sky::{Lit, Weather};
 use crate::stage::{Stage, around, has_scene};
 use crate::view::{self, Eye, Sight};
 use agentengine_canvas::{Align, Canvas, Draw, Fonts, Image, StyleBox, Tessellator};
 use agentengine_core::{Aabb, Color, Fault, Rect2, Result, Transform2D, Vec2, Vec3};
 use agentengine_gpu::{Gpu, Graph};
+use agentengine_particles::{FlatEye, FlatTarget};
 use agentengine_render::canvas::{CanvasPass, Layer};
 use agentengine_render::{Quality, Renderer, Scene, Target, Texture, View};
+use agentengine_sprite::{self as sprite, SpriteRenderer, View2};
 use agentengine_world::{Entity, Transform2, World};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
@@ -52,7 +57,7 @@ impl Shot {
 }
 
 /// The overlays of this crate. A game can have more, see [`Frame::overlay`].
-pub const OVERLAYS: [&str; 3] = ["names", "axes", "bounds"];
+pub const OVERLAYS: [&str; 7] = ["names", "bounds", "axes", "physics", "bones", "lights", "grid"];
 
 /// Everything that makes a picture, before the graphics card.
 pub struct Composed {
@@ -70,8 +75,36 @@ pub struct Composed {
     pub place: Transform2D,
     /// How a flat world lies on the canvas.
     pub flat: Option<crate::Flat>,
+    /// From where the sprites are seen. `None` without any.
+    pub look: Option<View2>,
+    pub overlay: sprite::Overlay,
+    pub weight: f64,
+    /// How many commands of the canvas belong to a flat world, which particles are in front of.
+    pub split: usize,
     pub images: BTreeSet<String>,
     pub faults: Vec<Fault>,
+}
+
+impl Composed {
+    /// The flat world as the sprite renderer and its questions take it.
+    pub fn plane<'a>(&self, live: Live<'a>, art: &'a sprite::Art) -> Option<sprite::Shot<'a>> {
+        let (look, world) = (self.look?, live.world?);
+        let shot = sprite::Shot::new(world, art, self.size).view(look).between(live.past, self.weight);
+        let shot = shot.time(self.time).overlay(self.overlay);
+        Some(if self.eye.is_some() { shot.over() } else { shot })
+    }
+    fn flat_eye(&self) -> Option<FlatEye> {
+        match self.look {
+            _ if self.eye.is_some() => None,
+            Some(look) => Some(FlatEye {
+                center: look.center,
+                height: look.size[1] as f32 / look.scale,
+                degrees: look.degrees,
+                size: self.size,
+            }),
+            None => self.flat.map(|flat| plane::flat_eye(&flat, self.place, self.size)),
+        }
+    }
 }
 
 /// Does all of the work that needs no graphics card.
@@ -80,6 +113,11 @@ pub struct Composer {
     pub stage: Stage,
     fonts: Option<Fonts>,
     weather: Weather,
+}
+
+fn on(mut look: View2, background: Color) -> View2 {
+    look.background = background;
+    look
 }
 
 /// The camera with the highest priority.
@@ -127,9 +165,19 @@ impl Composer {
         let scale = frame::scale(size, session.settings.canvas.into());
         let extent = Vec2::new((f64::from(size[0]) / scale) as f32, (f64::from(size[1]) / scale) as f32);
         let aspect = f64::from(size[0]) / f64::from(size[1].max(1));
-        if let Some(world) = scene {
-            self.stage.sync(world, &session.places, shot.weight, &mut self.library, shot.exact);
+        if let Some(world) = world {
+            self.library.prepare(world);
         }
+        if let Some(world) = scene {
+            let shown = figures::shown(world, &self.library, &session.poses, shot.weight);
+            self.stage.sync(world, &session.places, shot.weight, &shown, &self.library, shot.exact);
+        }
+        let art = self.library.art();
+        let mut look = world.filter(|world| plane::has_plane(world)).map(|world| {
+            let look = sprite::Shot::new(world, &art, size).between(&session.past, shot.weight).look();
+            let own = world.all::<sprite::Camera2>().any(|(_, camera)| camera.active);
+            if own { look } else { on(look, session.settings.background) }
+        });
         let sky = scene.and_then(|world| world.first::<Sky>()).map_or_else(Sky::default, |(_, sky)| *sky);
         let tick = session.tick.seconds() - (1. - shot.weight) * agentengine_core::Tick::DT;
         self.fonts()?;
@@ -149,28 +197,50 @@ impl Composer {
             places: &session.places,
             before: session.previous.as_ref().map(|game| game as &dyn std::any::Any),
             images: Vec::new(),
-            flat: None,
+            flat: look.map(|look| plane::on_canvas(&look, scale)),
+            split: 0,
             fonts: std::cell::RefCell::new(fonts),
         };
         crate::crash::guard(|| session.state.game.draw(&mut frame))
             .map_err(|fault| Fault { cause: format!("{} while it drew", fault.cause), ..fault })?;
-        let Frame { mut canvas, eye, sky, background, mut marks, images, flat, .. } = frame;
-        if let Some(name) = shot.overlays.iter().find(|name| !OVERLAYS.contains(&name.as_str()))
-            && !session.settings.overlays.iter().any(|own| own == name)
-        {
-            let known = session.settings.overlays.iter().map(String::as_str).chain(OVERLAYS);
+        let Frame { mut canvas, eye, sky, background, mut marks, images, mut flat, mut split, .. } = frame;
+        let known = || session.settings.overlays.iter().map(String::as_str).chain(OVERLAYS).chain(plane::OVERLAYS);
+        if let Some(name) = shot.overlays.iter().find(|name| !known().any(|own| own == *name)) {
             return Err(
-                Fault::new(format!("there is no overlay `{name}`")).fix(agentengine_reflect::closest(name, known))
+                Fault::new(format!("there is no overlay `{name}`")).fix(agentengine_reflect::closest(name, known()))
             );
         }
-        let mut faults = std::mem::take(&mut self.library.faults);
+        let mut faults = self.library.take_faults();
         faults.append(&mut self.stage.faults);
 
         let mut place =
             Transform2D { x: Vec2::new(scale as f32, 0.), y: Vec2::new(0., scale as f32), origin: Vec2::ZERO };
         let bounds = self.stage.bounds();
+        // Another view of the flat world, or of the scene without it.
+        let flat_sight = match (&shot.sight, world, look) {
+            (_, _, None) | (_, None, _) | (Sight::Game, ..) => None,
+            (Sight::Entity(name), Some(world), Some(old)) => {
+                let entity = world.find(name).filter(|entity| scene.is_none() || plane::is_flat(world, *entity));
+                entity.map(|entity| on(plane::near(world, &art, size, entity), old.background))
+            }
+            (Sight::All, Some(world), Some(old)) if scene.is_none() => {
+                Some(on(plane::whole(world, &art, size), old.background))
+            }
+            (Sight::Flat { center, height }, _, Some(old)) => {
+                Some(on(View2::new(*center, *height, size), old.background))
+            }
+            _ => None,
+        };
+        if shot.sight != Sight::Game && look.is_some() {
+            canvas.clear();
+            split = 0;
+            look = flat_sight;
+            flat = look.map(|look| plane::on_canvas(&look, scale));
+        }
+        let scene = scene.filter(|_| flat_sight.is_none());
         let eye = match (scene, &shot.sight) {
             (None, Sight::Game) => None,
+            (None, _) if look.is_some() => None,
             (None, Sight::Entity(name)) => {
                 // Nearer to the place of the entity on the canvas.
                 let at = world.and_then(|w| w.get::<Transform2>(w.find(name)?)).map(|t| t.position);
@@ -185,7 +255,7 @@ impl Composer {
                 None
             }
             (None, _) => {
-                return Err(Fault::new("this game is flat and has nothing to look at from a side")
+                return Err(Fault::new("this game is flat and has nothing to look at from there")
                     .fix("leave out the view, or name an entity"));
             }
             (Some(world), sight) => {
@@ -196,13 +266,18 @@ impl Composer {
                 Some(match sight {
                     Sight::Game => eye.unwrap_or_else(|| view::fit(whole, view::SIDES[0].1, aspect)),
                     Sight::Side(direction) => view::fit(whole, *direction, aspect),
+                    Sight::All => view::fit(whole, view::SIDES[0].1, aspect),
+                    Sight::Flat { .. } => {
+                        return Err(Fault::new("this game has no flat world")
+                            .fix(r#"look from a place: {"eye": [0, 3, 8], "target": [0, 1, 0]}"#));
+                    }
                     Sight::Free { eye, target, fov } => Eye::looking(*eye, *target, Camera::fov(*fov)),
                     Sight::Entity(name) => self.near(session, world, name, aspect, shot.weight)?,
                 })
             }
         };
         if let Some(world) = world {
-            self.overlay(world, session, shot, eye.is_some(), flat, &mut marks);
+            self.overlay(world, session, shot, eye.is_some(), look.is_none() && flat.is_some(), &mut marks);
         }
         let back = place.affine_inverse();
         if let Some((menu, laid_out)) = menu.filter(|(menu, _)| !menu.canvas.commands.is_empty()) {
@@ -219,6 +294,7 @@ impl Composer {
         let unit = (f64::from(size[1]) / 720.).clamp(0.6, 3.) as f32;
         let project = |at: Vec3| match (&eye, flat) {
             (Some(eye), _) => eye.project(at, pixels),
+            _ if look.is_some() => look.map(|look| look.to_screen(Vec2::new(at.x, at.y))),
             (None, Some(flat)) => Some(place * flat.to_canvas(Vec2::new(at.x, at.y))),
             _ => Some(place * Vec2::new(at.x, at.y)),
         };
@@ -254,7 +330,23 @@ impl Composer {
             _ => None,
         });
         let images = images.into_iter().chain(drawn).collect();
-        Ok(Composed { size, eye, lit, background, time: tick, canvas, own, place, flat, images, faults })
+        Ok(Composed {
+            size,
+            eye,
+            lit,
+            background,
+            time: tick,
+            canvas,
+            own,
+            place,
+            flat,
+            look,
+            overlay: plane::overlay(&shot.overlays),
+            weight: shot.weight,
+            split,
+            images,
+            faults,
+        })
     }
 
     /// Through the camera of an entity, or at it with some of what is around.
@@ -284,17 +376,22 @@ impl Composer {
         session: &Session<G>,
         shot: &Shot,
         space: bool,
-        flat: Option<crate::Flat>,
+        drawn_by_hand: bool,
         marks: &mut Marks,
     ) {
         let has = |name: &str| shot.overlays.iter().any(|own| own == name);
         let (names, axes, bounds) = (has("names"), has("axes"), has("bounds"));
-        if !(names || axes || bounds) {
-            return;
+        for name in &shot.overlays {
+            // The parts of the state, and theirs: a game can keep its physics with other things.
+            let mut line = |from: Vec3, to: Vec3, color: Color| marks.line(from, to, color);
+            session.state.game.each_part(&mut |part| {
+                part.item.overlay_lines(name, &mut line);
+                part.item.each_part(&mut |part| part.item.overlay_lines(name, &mut line));
+            });
         }
         let soft = Color::rgb(1., 0.82, 0.35);
         if !space {
-            for (entity, _) in world.all::<Transform2>().filter(|_| flat.is_some()) {
+            for (entity, _) in world.all::<Transform2>().filter(|_| drawn_by_hand) {
                 let place = session.places.flat(world, entity, shot.weight);
                 let at = Vec3::new(place.position.x, place.position.y, 0.);
                 if names {
@@ -319,6 +416,27 @@ impl Composer {
         }
         if axes {
             marks.axes(agentengine_core::Transform3D::IDENTITY, 1.);
+        }
+        if has("bones") {
+            let library = self.library.figures();
+            for (entity, _) in world.all::<agentengine_animation::Animator>() {
+                if let Some(bones) = agentengine_animation::overlay(world, &library, entity, names) {
+                    bones.lines.iter().for_each(|(from, to, color)| marks.line(*from, *to, *color));
+                    bones.labels.into_iter().for_each(|(at, text, color)| marks.label(at, text, color));
+                }
+            }
+        }
+        if has("lights") {
+            for (entity, light) in world.all::<Light>() {
+                marks.lamp(session.places.global(world, entity, shot.weight), light);
+                if names {
+                    marks.label(world.global(entity).origin, world.label(entity), light.color);
+                }
+            }
+        }
+        if has("grid") {
+            let center = self.stage.bounds().map_or(Vec3::ZERO, |all| all.get_center());
+            marks.grid(center);
         }
     }
 }
@@ -372,6 +490,10 @@ pub struct Painter {
     /// Of pictures beside the window, by their size.
     targets: Vec<([u32; 2], Texture)>,
     flat: Option<([u32; 2], wgpu::Texture)>,
+    sprites: Option<SpriteRenderer>,
+    pub effects: Effects,
+    /// Of what is in front of particles in a flat world.
+    above: Tessellator,
     shaders: std::path::PathBuf,
     fine: bool,
     timings: Vec<(String, Duration)>,
@@ -395,6 +517,9 @@ impl Painter {
             library: 0,
             targets: Vec::new(),
             flat: None,
+            sprites: None,
+            effects: Effects::default(),
+            above: Tessellator::default(),
             shaders: root.join("shaders"),
             fine,
             timings: Vec::new(),
@@ -409,8 +534,15 @@ impl Painter {
     }
 
     /// Draw. For the window the renderer keeps its own target, whatever other pictures are taken.
-    pub fn paint(&mut self, mut picture: Composed, composer: &mut Composer, window: bool) -> Result<Painted> {
-        self.register(&mut picture, &mut composer.library)?;
+    pub fn paint(
+        &mut self,
+        mut picture: Composed,
+        composer: &mut Composer,
+        live: Live,
+        window: bool,
+    ) -> Result<Painted> {
+        self.register(&mut picture, &composer.library)?;
+        self.effects.follow(&self.gpu, live.trail, &composer.library, picture.weight)?;
         let size = picture.size;
         let (painted, view) = match (&picture.eye, &picture.lit) {
             (Some(eye), Some(lit)) => {
@@ -423,7 +555,11 @@ impl Painter {
                 if window {
                     renderer.resize(size[0], size[1]);
                 }
-                renderer.record(&self.gpu, &mut self.graph, &composer.stage.scene, &view)?;
+                let scene = &composer.stage.scene;
+                match self.effects.scene(&self.gpu, renderer, quality.samples)? {
+                    Some(particles) => renderer.record_with(&self.gpu, &mut self.graph, scene, &view, particles)?,
+                    None => renderer.record(&self.gpu, &mut self.graph, scene, &view)?,
+                };
                 (Painted::Scene, renderer.output()?)
             }
             _ => {
@@ -440,16 +576,41 @@ impl Painter {
                 (Painted::Flat, texture.create_view(&wgpu::TextureViewDescriptor::default()))
             }
         };
-        let fonts = composer.fonts()?;
-        let shown = self.tessellator.tessellate(&picture.canvas, picture.place, Some(fonts))?;
-        let load = match painted {
+        let mut load = match painted {
             Painted::Scene => wgpu::LoadOp::Load,
             Painted::Flat => {
                 let c = picture.background;
                 wgpu::LoadOp::Clear(wgpu::Color { r: c.r.into(), g: c.g.into(), b: c.b.into(), a: 1. })
             }
         };
-        self.pass.prepare(&self.gpu, size, &[Layer::new(shown)], Some(fonts), |_| None)?;
+        let art = composer.library.art();
+        if let Some(shot) = picture.plane(live, &art) {
+            let sprites = match &mut self.sprites {
+                Some(sprites) => sprites,
+                None => self.sprites.insert(SpriteRenderer::new(&self.gpu, OUTPUT)?),
+            };
+            sprites.draw(&self.gpu, &mut self.graph, &shot, &view)?;
+            load = wgpu::LoadOp::Load;
+        }
+        // Particles of a flat world lie between it and the score.
+        let eye = picture.flat_eye().filter(|_| self.effects.flat);
+        let particles = eye.zip(self.effects.particles.as_mut());
+        let above = particles.is_some().then(|| cut(&mut picture.canvas, picture.split));
+        let count = match particles {
+            Some((eye, particles)) => {
+                let target = FlatTarget { format: OUTPUT, samples: 1, depth: None };
+                particles.prepare_flat(&self.gpu, &mut self.graph, &eye, target)?.len()
+            }
+            None => 0,
+        };
+        let fonts = composer.fonts()?;
+        let mut shown = self.tessellator.tessellate(&picture.canvas, picture.place, Some(fonts))?;
+        let empty = Canvas::default();
+        let front = self.above.tessellate(above.as_ref().unwrap_or(&empty), picture.place, Some(fonts))?;
+        if shown.atlas_generation != front.atlas_generation {
+            shown = self.tessellator.tessellate(&picture.canvas, picture.place, Some(fonts))?;
+        }
+        self.pass.prepare(&self.gpu, size, &[Layer::new(shown), Layer::new(front)], Some(fonts), |_| None)?;
         {
             let attachment = wgpu::RenderPassColorAttachment {
                 view: &view,
@@ -458,7 +619,11 @@ impl Painter {
                 ops: wgpu::Operations { load, store: wgpu::StoreOp::Store },
             };
             let mut pass = self.graph.render("canvas", &[Some(attachment)], None);
-            self.pass.draw(&mut pass);
+            self.pass.draw_layer(&mut pass, 0);
+            if let Some(particles) = self.effects.particles.as_ref().filter(|_| count > 0) {
+                (0..count).for_each(|item| particles.draw_flat(&mut pass, item));
+            }
+            self.pass.draw_layer(&mut pass, 1);
         }
         self.pending.push(self.graph.submit(&self.gpu)?);
         self.look_at_times()?;
@@ -496,9 +661,9 @@ impl Painter {
     }
 
     /// Give the canvas its pictures, and the pictures their size.
-    fn register(&mut self, picture: &mut Composed, library: &mut Library) -> Result<()> {
-        if self.library != library.version {
-            self.library = library.version;
+    fn register(&mut self, picture: &mut Composed, library: &Library) -> Result<()> {
+        if self.library != library.version() {
+            self.library = library.version();
             for image in self.images.drain().filter_map(|(_, image)| image) {
                 self.pass.remove_image(&image);
             }
@@ -602,6 +767,19 @@ impl Painter {
         let view = View::to(&Texture::target(size[0], size[1])?)?;
         renderer.reload(&self.gpu, stage, &view)
     }
+}
+
+/// Leave the first commands in a canvas, and move the others to a new one that goes on in the same way.
+fn cut(canvas: &mut Canvas, at: usize) -> Canvas {
+    let mut above = canvas.clone();
+    canvas.commands.truncate(at);
+    let mut place = 0;
+    above.commands.retain(|command| {
+        place += 1;
+        let sets = matches!(command, Draw::Transform(_) | Draw::Clip(_) | Draw::Group { .. } | Draw::EndGroup);
+        place > at || sets
+    });
+    above
 }
 
 fn upload(gpu: &Gpu, texture: &Texture) -> Result<wgpu::Texture> {
@@ -762,9 +940,10 @@ mod tests {
         assert_eq!(old.take(&shot).unwrap().mismatches(&first).unwrap(), 0);
         // As a window draws it.
         let picture = old.composer.compose(&old.session, &shot, None).unwrap();
-        let Host { composer, .. } = &mut fresh;
+        let Host { composer, session, .. } = &mut fresh;
+        let fresh_live = session.live();
         let mut painter = Painter::new(Arc::new(Gpu::headless().unwrap()), std::path::Path::new(""), true).unwrap();
-        let painted = painter.paint(picture, composer, true).unwrap();
+        let painted = painter.paint(picture, composer, fresh_live, true).unwrap();
         assert_eq!(painter.read(&painted, shot.size).unwrap().mismatches(&first).unwrap(), 0);
     }
 
@@ -796,10 +975,10 @@ mod tests {
         let folder = std::path::PathBuf::from(std::env::var("LOOK").unwrap());
         let gpu = Arc::new(Gpu::headless().unwrap());
         let root = tempfile::tempdir().unwrap();
-        let mut composer = Composer::new(Library::new(root.path().into()));
         let mut painter = Painter::new(gpu, root.path(), true).unwrap();
         for scene in ["boxes", "shapes"] {
             let mut session = Session::<Boxes>::new(1, Some(scene), root.path().into()).unwrap();
+            let mut composer = Composer::new(session.base().library.clone());
             let sky = session.state.game.world.spawn("sky");
             let mut cells = Vec::new();
             for mood in [Mood::Studio, Mood::Day, Mood::Dusk, Mood::Overcast, Mood::Night, Mood::Space] {
@@ -808,7 +987,7 @@ mod tests {
                 let began = std::time::Instant::now();
                 let picture = composer.compose(&session, &shot, None).unwrap();
                 assert!(picture.faults.is_empty(), "{:?}", picture.faults);
-                let painted = painter.paint(picture, &mut composer, false).unwrap();
+                let painted = painter.paint(picture, &mut composer, session.live(), false).unwrap();
                 cells.push(painter.read(&painted, shot.size).unwrap());
                 eprintln!("{scene} {mood:?} {:?} {:?}", began.elapsed(), painter.times());
             }

@@ -2,13 +2,17 @@
 use crate::base::{Base, shown};
 use crate::controls::Controls;
 use crate::crash::{UNFINISHED, guard};
+use crate::effects::Trail;
+use crate::figures;
 use crate::files::Files;
 use crate::frame::Marks;
 use crate::game::{Ask, Game, Settings, Sound, Start, Step, Told};
 use crate::places::Places;
+use agentengine_animation::{Animator, Poses};
 use agentengine_core::{Fault, Result, Tick};
 use agentengine_reflect::{Reader, Reflect, Shape, Shapes, TypeKind, Value, closest, json, state_hash};
 use agentengine_sim::{Player, Recorder, Replay, Simulation};
+use agentengine_sprite::{self as sprite, Camera2, Past, SpriteAnimation};
 use agentengine_world::{Random, Types, World};
 use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
@@ -66,9 +70,30 @@ impl<G: Game> Simulation for State<G> {
     }
     fn step(&mut self, tick: Tick, commands: &[G::Command]) {
         self.told = Told::default();
-        let mut step =
-            Step { commands, tick, seconds: Tick::DT, time: tick.seconds(), told: &mut self.told, base: &self.base };
-        self.game.step(&mut step);
+        let library = &self.base.library;
+        let sprite_events = match self.game.world_mut() {
+            Some(world) if world.first::<SpriteAnimation>().is_some() => {
+                sprite::animate(world, &library.art(), Tick::DT)
+            }
+            _ => Vec::new(),
+        };
+        self.game.step(&mut Step {
+            commands,
+            tick,
+            seconds: Tick::DT,
+            time: tick.seconds(),
+            sprite_events: &sprite_events,
+            told: &mut self.told,
+            base: &self.base,
+        });
+        let Some(world) = self.game.world_mut() else { return };
+        if !self.told.animated && figures::moves(world) {
+            figures::animate(world, library);
+        }
+        if world.first::<Camera2>().is_some() {
+            sprite::follow(world, Tick::DT);
+        }
+        agentengine_particles::sweep(world, tick.0);
     }
     fn state_hash(&self) -> u64 {
         state_hash(&self.game)
@@ -122,6 +147,14 @@ fn plain(name: &str) -> String {
     name.chars().map(|c| if c.is_alphanumeric() || "-_ ".contains(c) { c } else { '_' }).collect()
 }
 
+/// What the graphics card needs beside a composed picture.
+#[derive(Clone, Copy)]
+pub(crate) struct Live<'a> {
+    pub world: Option<&'a World>,
+    pub past: &'a Past,
+    pub trail: &'a Trail,
+}
+
 /// Commands of a recording that is played.
 struct Script {
     replay: Replay,
@@ -141,7 +174,12 @@ pub(crate) struct Session<G: Game> {
     pub files: Files,
     /// The transforms of the tick before, when somebody draws between two ticks.
     pub places: Places,
+    /// The same for the drawing of sprites and of figures.
+    pub past: Past,
+    pub poses: Poses,
     pub smooth: bool,
+    /// Where the particles come from.
+    pub trail: Trail,
     pub previous: Option<G>,
     pub sounds: Vec<Sound>,
     pub music: Option<Option<String>>,
@@ -191,7 +229,10 @@ impl<G: Game> Session<G> {
             root: folder,
             files,
             places: Places::default(),
+            past: Past::default(),
+            poses: Poses::new(),
             smooth: false,
+            trail: Trail::default(),
             previous: None,
             sounds: Vec::new(),
             music: None,
@@ -212,6 +253,7 @@ impl<G: Game> Session<G> {
         };
         session.read_bindings();
         session.files.take_changed_bindings();
+        session.trail.begin(session.state.game.world(), session.tick);
         faults.iter().for_each(|fault| session.fault(fault));
         session.advise();
         Ok(session)
@@ -271,6 +313,10 @@ impl<G: Game> Session<G> {
     pub fn world(&self) -> Option<&World> {
         self.state.game.world()
     }
+    /// What a picture takes from the game itself.
+    pub fn live(&self) -> Live<'_> {
+        Live { world: self.world(), past: &self.past, trail: &self.trail }
+    }
 
     /// A recording gives the commands, and nobody else.
     pub fn is_played(&self) -> bool {
@@ -298,8 +344,12 @@ impl<G: Game> Session<G> {
         if self.keeps && self.black_box.is_none() {
             self.black_box = Some(Recorder::new(self.seed, self.tick, &self.state, EVERY));
         }
+        self.look_at_files();
         if self.smooth {
             self.places.keep(self.state.game.world());
+            if let Some(world) = self.state.game.world() {
+                self.past.remember(world);
+            }
             self.previous = self.state.game.previous();
         }
         let tick = self.tick.next();
@@ -319,12 +369,80 @@ impl<G: Game> Session<G> {
             return self.stop(fault, tick, &commands);
         }
         self.tick = tick;
+        self.trail.keep(self.state.game.world(), tick);
+        self.pose();
         self.compare();
         for recorder in [&mut self.black_box, &mut self.recording].into_iter().flatten() {
             recorder.record(tick, &commands, &self.state);
         }
         self.controls.end_tick();
         self.listen();
+        self.look_for_problems();
+    }
+
+    /// What the entities ask for and cannot have: missing images, clips, effects and bones, and bodies that the physics
+    /// refuses. Without `all` only what is quick to find.
+    pub fn problems(&self, all: bool) -> Vec<Fault> {
+        let mut faults = Vec::new();
+        let game = &self.state.game;
+        let mut told = |item: &dyn Reflect| {
+            for one in item.to_value().as_array().into_iter().flatten() {
+                if let (Some(entity), Some(cause)) = (one["entity"].as_str(), one["cause"].as_str()) {
+                    faults.push(Fault::new(format!("`{entity}`: {cause}")).fix(one["fix"].as_str().unwrap_or("")));
+                }
+            }
+        };
+        // Whatever part of the state has a list of this name and form.
+        game.each_part(&mut |part| {
+            if part.item.part_kind() == agentengine_reflect::Kind::Object {
+                part.item.with_part("problems", &mut told);
+            }
+        });
+        let Some(world) = game.world() else { return faults };
+        for (entity, animator) in world.all::<Animator>().filter(|(_, animator)| !animator.problem.is_empty()) {
+            faults.push(Fault::new(format!("the animator of `{}`: {}", world.label(entity), animator.problem)));
+        }
+        if all {
+            let library = &self.state.base.library;
+            faults.extend(crate::effects::problems(world, library));
+            if crate::plane::has_plane(world) {
+                faults.extend(crate::plane::problems(world, &library.art()));
+            }
+        }
+        faults
+    }
+    /// Tell them now and then, each once. Nobody reads them in a build for players.
+    fn look_for_problems(&mut self) {
+        let all = self.tick.0 == 1 || self.tick.0.is_multiple_of(600);
+        if cfg!(feature = "packaged") || !self.keeps || !(all || self.tick.0.is_multiple_of(30)) {
+            return;
+        }
+        for fault in self.problems(all) {
+            self.once(&fault);
+        }
+    }
+
+    /// Models, sheets, effects and graphs that have changed. A recording needs the old ones: how long a clip lasts can
+    /// decide what comes next.
+    pub fn look_at_files(&mut self) {
+        if self.recording.is_some() || self.script.is_some() {
+            return;
+        }
+        let library = &self.state.base.library;
+        if std::mem::take(&mut self.files.texts_changed) {
+            library.refresh();
+        }
+        library.poll();
+    }
+    /// Keep how the figures stand, to draw them between two ticks.
+    fn pose(&mut self) {
+        if self.smooth
+            && let Some(world) = self.state.game.world().filter(|world| world.first::<Animator>().is_some())
+        {
+            let library = &self.state.base.library;
+            library.prepare(world);
+            self.poses.update(world, &library.figures());
+        }
     }
 
     /// Take over changed scene files, unless a recording needs the old ones.
@@ -418,6 +536,7 @@ impl<G: Game> Session<G> {
         self.music = told.music.or(self.music.take());
         self.marks = told.marks;
         self.places.cut(&told.cuts);
+        told.cuts.iter().for_each(|entity| self.past.forget(*entity));
         let asks = std::mem::take(self.controls.asks.get_mut());
         for name in asks.unknown {
             self.once(&self.controls.unknown(&name));
@@ -486,7 +605,10 @@ impl<G: Game> Session<G> {
         self.broken = None;
         self.previous = None;
         self.places.forget();
+        self.past = Past::default();
+        self.poses = Poses::new();
         self.marks = Marks::default();
+        self.trail.keep(self.state.game.world(), self.tick);
     }
 
     pub fn hash(&self) -> u64 {
@@ -525,6 +647,7 @@ impl<G: Game> Session<G> {
         self.tick = Tick(saved["tick"].as_u64().unwrap_or(0));
         self.seed = saved["seed"].as_u64().unwrap_or(self.seed);
         self.edited();
+        self.trail.begin(self.state.game.world(), self.tick);
         notes.iter().for_each(|note| self.note(note));
         Ok(())
     }
@@ -546,6 +669,7 @@ impl<G: Game> Session<G> {
         self.state = State::new(game, base);
         self.tick = Tick(0);
         self.edited();
+        self.trail.begin(self.state.game.world(), self.tick);
         Ok(())
     }
 
@@ -574,6 +698,7 @@ impl<G: Game> Session<G> {
         self.state = State::restore_replay(replay.seed, &replay.start)?;
         (self.seed, self.tick) = (replay.seed, replay.from);
         self.edited();
+        self.trail.begin(self.state.game.world(), self.tick);
         self.script = Some(Script { replay, next: 0, differs: false });
         Ok(())
     }
@@ -688,7 +813,10 @@ impl<G: Game> Session<G> {
             root: other.root.clone(),
             files: Files::none(),
             places: Places::default(),
+            past: Past::default(),
+            poses: Poses::new(),
             smooth: false,
+            trail: other.trail.branch(),
             previous: None,
             sounds: Vec::new(),
             music: None,

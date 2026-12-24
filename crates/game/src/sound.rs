@@ -137,7 +137,7 @@ fn make(name: &str) -> Option<Vec<f32>> {
 }
 
 /// A file below `assets`, or one of [`SOUNDS`].
-fn load(name: &str, library: &mut Library, looping: bool) -> Result<Clip> {
+fn load(name: &str, library: &Library, looping: bool) -> Result<Clip> {
     if let Some(samples) = make(name) {
         return Clip::generated(RATE, samples.into_iter().map(|s| [s; 2]).collect::<Vec<_>>());
     }
@@ -214,16 +214,16 @@ impl Speaker {
         self.controller.collect();
     }
 
-    pub fn play(&mut self, sounds: Vec<Sound>, library: &mut Library) {
-        if self.library != library.version {
-            self.library = library.version;
+    pub fn play(&mut self, sounds: Vec<Sound>, library: &Library) {
+        if self.library != library.version() {
+            self.library = library.version();
             self.clips.clear();
         }
         for sound in sounds.into_iter().take(AT_ONCE) {
             let clip = self
                 .clips
                 .entry(sound.name.clone())
-                .or_insert_with(|| load(&sound.name, library, false).map_err(|fault| library.faults.push(fault)).ok());
+                .or_insert_with(|| load(&sound.name, library, false).map_err(|fault| library.fault(fault)).ok());
             let Some(clip) = clip.clone() else { continue };
             // The first ones belong to the music.
             let next = self.ids.len() as u32 + 8;
@@ -245,7 +245,7 @@ impl Speaker {
         }
     }
 
-    pub fn music(&mut self, wanted: Option<String>, library: &mut Library) {
+    pub fn music(&mut self, wanted: Option<String>, library: &Library) {
         if self.music == wanted {
             return;
         }
@@ -256,12 +256,12 @@ impl Speaker {
         let source = music(&file, library);
         let player = Player { id: MUSIC[self.side], volume_db: -8., ..Player::default() };
         if let Err(fault) = source.and_then(|source| self.controller.play(player, source)) {
-            library.faults.push(fault);
+            library.fault(fault);
         }
     }
 }
 
-fn music(file: &str, library: &mut Library) -> Result<Source> {
+fn music(file: &str, library: &Library) -> Result<Source> {
     if file.ends_with(".ogg") {
         // Decoded while it plays.
         let bytes: Arc<[u8]> = library.sound(file)?.data().into();
@@ -279,6 +279,6 @@ fn every_sound_is_heard_and_does_not_click() {
         assert!((0.15..1.).contains(&peak) && samples[0].abs() < 0.05 && end < 0.02, "{name}: {peak} {end}");
     }
     assert!(make("expolsion").is_none());
-    let mut library = Library::new(std::env::temp_dir().join("no such folder"));
-    assert!(load("expolsion", &mut library, false).err().unwrap().fix.contains("`explosion`"));
+    let library = Library::new(std::env::temp_dir().join("no such folder"));
+    assert!(load("expolsion", &library, false).err().unwrap().fix.contains("`explosion`"));
 }

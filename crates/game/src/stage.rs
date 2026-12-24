@@ -1,14 +1,19 @@
 //! Keeps the scene of the renderer like the world. Needs no graphics card.
+use crate::figures;
 use crate::library::Library;
 use crate::look::{Finish, Hidden, Light, Material, Mesh};
 use crate::places::Places;
 use crate::shapes;
+use agentengine_animation::{Animator, Shown};
 use agentengine_core::{Aabb, Basis, Color, Fault, Transform3D, Vec2, Vec3, Vec4};
+use agentengine_particles::Emitter;
 use agentengine_render::{
-    self as render, Content, Instance, MultiMesh, Node, NodeId, Scene, Shadow, Spot, Surface, Texture, params,
+    self as render, Content, Figure, Instance, LampShadow, MultiMesh, Node, NodeId, Scene, Shadow, Skin as Suit, Spot,
+    Surface, Texture, models, params,
 };
-use agentengine_world::{Entity, World};
-use std::collections::HashMap;
+use agentengine_world::{Entity, Transform2, World};
+use std::borrow::Cow;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 params! {
@@ -107,6 +112,27 @@ struct Seen {
     bounds: Aabb,
 }
 
+/// An entity with bones.
+struct Dressed {
+    model: String,
+    material: Option<Material>,
+    figure: Figure,
+    mesh: render::Mesh,
+    node: Option<NodeId>,
+    owner: usize,
+    place: Transform3D,
+}
+
+/// A surface as it is in the picture, for somebody who asks what is there.
+pub struct Shell<'a> {
+    /// The place in `items`.
+    pub owner: usize,
+    pub place: Transform3D,
+    pub points: Cow<'a, [Vec3]>,
+    pub surface: &'a Surface,
+    pub glass: bool,
+}
+
 /// What was drawn of an entity.
 #[derive(Clone, Copy, Debug)]
 pub struct Item {
@@ -148,7 +174,10 @@ pub struct Stage {
     seen: Vec<Option<Seen>>,
     versions: [u64; 2],
     library: u32,
-    lights: Vec<(Entity, NodeId, Option<(Light, bool)>)>,
+    /// One for each model with bones. `None` after a fault.
+    suits: HashMap<String, Option<Suit>>,
+    figures: BTreeMap<Entity, Dressed>,
+    lights: Vec<(Entity, NodeId, Option<Light>)>,
     contact: Option<(NodeId, render::Material, [f32; 2])>,
     pub faults: Vec<Fault>,
 }
@@ -166,6 +195,8 @@ impl Default for Stage {
             seen: Vec::new(),
             versions: [u64::MAX; 2],
             library: 0,
+            suits: HashMap::new(),
+            figures: BTreeMap::new(),
             lights: Vec::new(),
             contact: None,
             faults: Vec::new(),
@@ -179,16 +210,25 @@ pub fn has_scene(world: &World) -> bool {
         || world.first::<crate::Camera>().is_some()
         || world.first::<Light>().is_some()
         || world.first::<crate::Sky>().is_some()
+        || world.first::<Animator>().is_some()
+        || world.all::<Emitter>().any(|(entity, _)| !world.has::<Transform2>(entity))
 }
 
 impl Stage {
     /// Take over what has changed. `exact` also puts everything into the order that follows from the state
     /// alone, whatever was drawn before, so that equal states give equal pictures.
-    pub fn sync(&mut self, world: &World, places: &Places, weight: f64, library: &mut Library, exact: bool) {
-        library.poll();
-        if self.library != library.version {
+    pub fn sync(
+        &mut self,
+        world: &World,
+        places: &Places,
+        weight: f64,
+        figures: &[(Entity, Shown)],
+        library: &Library,
+        exact: bool,
+    ) {
+        if self.library != library.version() {
             self.forget();
-            self.library = library.version;
+            self.library = library.version();
         }
         let versions = [world.version::<Mesh>(), world.version::<Material>()];
         // The versions of another world could be the same.
@@ -236,8 +276,64 @@ impl Stage {
                 group.next.push(Instance { transform: place * part.place, color: part.color, custom: part.custom });
             }
         }
+        self.dress(world, places, weight, figures, library, hides);
         self.commit(exact);
         self.shine(world, places, weight, hides);
+    }
+
+    /// Give every entity with bones its figure, in its pose.
+    fn dress(
+        &mut self,
+        world: &World,
+        places: &Places,
+        weight: f64,
+        figures: &[(Entity, Shown)],
+        library: &Library,
+        hides: bool,
+    ) {
+        let mut old = std::mem::take(&mut self.figures);
+        for (entity, shown) in figures {
+            let Some(animator) = world.get::<Animator>(*entity) else { continue };
+            let place = places.global(world, *entity, weight);
+            if hides && hidden(world, *entity) || !place.is_finite() {
+                continue;
+            }
+            let material = world.get::<Material>(*entity);
+            let known = old
+                .remove(entity)
+                .filter(|known| known.model == animator.model && known.material.as_ref() == material)
+                .or_else(|| self.tailor(&animator.model, material, library));
+            let Some(mut dressed) = known else { continue };
+            if let Err(fault) = dressed.figure.pose(&shown.matrices, &shown.morphs) {
+                self.faults.push(fault);
+            }
+            (dressed.owner, dressed.place) = (self.items.len(), place);
+            self.items.push(Item { entity: *entity, place, bounds: dressed.figure.bounds(), flat: false });
+            self.figures.insert(*entity, dressed);
+        }
+        for node in old.into_values().filter_map(|dressed| dressed.node) {
+            self.scene.remove(node);
+        }
+    }
+    fn tailor(&mut self, model: &str, material: Option<&Material>, library: &Library) -> Option<Dressed> {
+        if !self.suits.contains_key(model) {
+            let made = figures::with_model(model, library, |file| {
+                let materials = models::materials(file, |path| Ok(library.texture(path)))?;
+                models::skin(file, &materials)
+            });
+            let made = made.and_then(|made| made.map_err(|fault| self.faults.push(fault)).ok());
+            self.suits.insert(model.to_owned(), made);
+        }
+        let figure = self.suits.get(model)?.as_ref()?.figure();
+        Some(Dressed {
+            model: model.to_owned(),
+            material: material.cloned(),
+            mesh: figure.mesh(),
+            figure,
+            node: None,
+            owner: 0,
+            place: Transform3D::IDENTITY,
+        })
     }
 
     /// Files have changed.
@@ -250,13 +346,14 @@ impl Stage {
         if exact {
             let mut order: Vec<usize> = (0..self.groups.len()).filter(|i| !self.groups[*i].next.is_empty()).collect();
             order.sort_by_key(|i| self.groups[*i].first);
-            let wanted: Vec<NodeId> = order.iter().filter_map(|i| self.groups[*i].node).collect();
-            let present: Vec<NodeId> = self.scene.roots().iter().copied().take(wanted.len()).collect();
-            if wanted.len() != order.len() || wanted != present {
+            let groups = order.iter().map(|i| self.groups[*i].node);
+            let wanted: Vec<Option<NodeId>> = groups.chain(self.figures.values().map(|one| one.node)).collect();
+            if !wanted.iter().copied().eq(self.scene.roots().iter().take(wanted.len()).map(|node| Some(*node))) {
                 self.scene = Scene::new();
                 self.lights.clear();
                 self.contact = None;
                 self.groups.iter_mut().for_each(|group| group.node = None);
+                self.figures.values_mut().for_each(|one| one.node = None);
             }
             for i in order {
                 self.groups[i].commit(&mut self.scene);
@@ -264,6 +361,19 @@ impl Stage {
         }
         for group in &mut self.groups {
             group.commit(&mut self.scene);
+        }
+        for one in self.figures.values_mut() {
+            let node = *one.node.get_or_insert_with(|| {
+                let material = one.material.as_ref();
+                self.scene.add(Node {
+                    shadow: if material.is_none_or(|own| own.shadow) { Shadow::On } else { Shadow::Off },
+                    material_override: material.map(plain),
+                    ..Node::from(one.mesh.clone())
+                })
+            });
+            if self.scene[node].transform != one.place {
+                self.scene[node].transform = one.place;
+            }
         }
     }
 
@@ -277,22 +387,21 @@ impl Stage {
                 self.lights.push((*entity, self.scene.add(render::Light::default()), None));
             }
         }
-        let mut shadow = true;
         for ((entity, light), (_, node, known)) in lamps.iter().zip(&mut self.lights) {
-            let casts = light.shadow && light.spot.is_some() && std::mem::take(&mut shadow);
             let place = places.global(world, *entity, weight).orthonormalized();
-            let now = Some((**light, casts));
+            let now = Some(**light);
             if *known == now && self.scene[*node].transform == place {
                 continue;
             }
             *known = now;
             let node = &mut self.scene[*node];
             node.transform = place;
+            node.casts = light.shadow.then(LampShadow::default);
             node.content = Content::Light(render::Light {
                 color: light.color,
                 energy: light.energy,
                 range: f64::from(light.range.max(0.06)),
-                spot: light.spot.map(|angle| Spot { shadow: casts, angle: angle.clamp(1., 89.), attenuation: 0.6 }),
+                spot: light.spot.map(|angle| Spot { shadow: false, angle: angle.clamp(1., 89.), attenuation: 0.6 }),
                 ..Default::default()
             });
         }
@@ -346,13 +455,28 @@ impl Stage {
         }
     }
 
-    /// Every surface of the scene with the item that it belongs to, its place, and whether it is glass.
-    pub fn surfaces(&self) -> Vec<(usize, &Instance, &Surface, bool)> {
+    /// Every surface of the scene.
+    pub fn surfaces(&self) -> Vec<Shell<'_>> {
         let mut all = Vec::new();
         for group in &self.groups {
             for (owner, copy) in group.owners.iter().zip(&group.next) {
-                all.extend(group.mesh.surfaces().iter().map(|surface| (*owner, copy, surface, group.glass)));
+                all.extend(group.mesh.surfaces().iter().map(|surface| Shell {
+                    owner: *owner,
+                    place: copy.transform,
+                    points: Cow::Borrowed(&surface.positions),
+                    surface,
+                    glass: group.glass,
+                }));
             }
+        }
+        for one in self.figures.values() {
+            all.extend(one.mesh.surfaces().iter().enumerate().map(|(i, surface)| Shell {
+                owner: one.owner,
+                place: one.place,
+                points: one.mesh.points(i),
+                surface,
+                glass: false,
+            }));
         }
         all
     }
@@ -364,7 +488,7 @@ impl Stage {
         mesh: &Mesh,
         material: Option<&Material>,
         place: Transform3D,
-        library: &mut Library,
+        library: &Library,
     ) -> (Arc<[Part]>, Aabb) {
         let mut plain = Material::default();
         if let Mesh::Plane { .. } = mesh {
@@ -421,7 +545,7 @@ impl Stage {
         offset: Transform3D,
         look: &Material,
         place: Transform3D,
-        library: &mut Library,
+        library: &Library,
     ) -> Part {
         let mirrored = (place * offset).basis.determinant() < 0.;
         let glass = look.finish == Finish::Glass;
@@ -463,7 +587,7 @@ impl Stage {
         Part { group, place: offset, color, custom: [look.metallic, look.roughness, light[0], light[1]] }
     }
 
-    fn skin(&mut self, skin: &Skin, library: &mut Library) -> render::Material {
+    fn skin(&mut self, skin: &Skin, library: &Library) -> render::Material {
         if let Some(known) = self.skins.get(skin) {
             return known.clone();
         }
@@ -481,7 +605,7 @@ impl Stage {
     }
 
     /// The surfaces below one node of a model, or all of them.
-    fn model(&mut self, file: &str, part: &str, library: &mut Library) -> Arc<Vec<Piece>> {
+    fn model(&mut self, file: &str, part: &str, library: &Library) -> Arc<Vec<Piece>> {
         let name = (file.to_owned(), part.to_owned());
         if let Some(known) = self.models.get(&name) {
             return known.clone();
@@ -580,6 +704,21 @@ impl Group {
             ..Node::from(MultiMesh::new(self.mesh.clone(), copies.clone())).material(self.material.clone())
         }));
     }
+}
+
+/// A material of an entity in place of those of its model with bones.
+fn plain(own: &Material) -> render::Material {
+    let light = own.emission.srgb_to_linear();
+    let light = [light.r, light.g, light.b].map(|v| v * own.energy);
+    render::Material::new(models::Look {
+        albedo: own.color,
+        metallic: own.metallic,
+        roughness: own.roughness,
+        emission: Color::new(light[0], light[1], light[2], 1.).linear_to_srgb(),
+        unlit: own.finish == Finish::Unshaded,
+        occlusion: 0.,
+        ..models::Look::default()
+    })
 }
 
 fn hidden(world: &World, entity: Entity) -> bool {

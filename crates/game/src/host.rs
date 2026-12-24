@@ -1,7 +1,6 @@
 //! A session with everything around it that can show it. The window, the socket and the tests share it.
 use crate::game::Game;
 use crate::inspect::inspect;
-use crate::library::Library;
 use crate::menu::{Menu, act_of};
 use crate::picture::{Composed, Composer, Painter, Pixels, Shot};
 use crate::session::Session;
@@ -38,7 +37,7 @@ pub struct Host<G: Game> {
 
 impl<G: Game> Host<G> {
     pub fn new(session: Session<G>) -> Self {
-        let composer = Composer::new(Library::new(session.base().folder.clone()));
+        let composer = Composer::new(session.base().library.clone());
         let size = session.settings.size;
         Self {
             session,
@@ -95,6 +94,9 @@ impl<G: Game> Host<G> {
 
     /// Everything of a picture that needs no graphics card.
     pub fn compose(&mut self, shot: &Shot) -> Result<Composed> {
+        if !self.ahead {
+            self.session.look_at_files();
+        }
         if shot.sight != Sight::Game {
             return self.composer.compose(&self.session, shot, None);
         }
@@ -113,16 +115,16 @@ impl<G: Game> Host<G> {
         let composed = began.elapsed();
         self.tell(std::mem::take(&mut picture.faults));
         if shot.sight == Sight::Game {
-            self.session.controls.eye = picture.eye;
+            (self.session.controls.eye, self.session.controls.flat) = (picture.eye, picture.flat);
         }
         self.painter()?;
         let Graphics::Open(painter) = &mut self.graphics else { return Err(Fault::new("there is no graphics card")) };
-        let painted = painter.paint(picture, &mut self.composer, false)?;
+        let painted = painter.paint(picture, &mut self.composer, self.session.live(), false)?;
         let recorded = began.elapsed() - composed;
         let pixels = painter.read(&painted, shot.size)?;
         self.spent = vec![("compose (processor)".into(), composed), ("record (processor)".into(), recorded)];
         self.spent.extend(painter.times());
-        let faults = std::mem::take(&mut self.composer.library.faults);
+        let faults = self.composer.library.take_faults();
         self.tell(faults);
         Ok(pixels)
     }
@@ -131,10 +133,10 @@ impl<G: Game> Host<G> {
     pub fn show(&mut self, shot: &Shot) -> Result<wgpu::TextureView> {
         let mut picture = self.compose(shot)?;
         self.tell(std::mem::take(&mut picture.faults));
-        self.session.controls.eye = picture.eye;
+        (self.session.controls.eye, self.session.controls.flat) = (picture.eye, picture.flat);
         self.painter()?;
         let Graphics::Open(painter) = &mut self.graphics else { return Err(Fault::new("there is no graphics card")) };
-        let painted = painter.paint(picture, &mut self.composer, true)?;
+        let painted = painter.paint(picture, &mut self.composer, self.session.live(), true)?;
         self.spent = painter.latest().to_vec();
         painter.output(&painted)
     }
@@ -191,7 +193,7 @@ impl<G: Game> Host<G> {
     /// What is in a picture, without drawing it.
     pub fn inspect(&mut self, shot: &Shot, most: usize) -> Result<Value> {
         let picture = self.compose(shot)?;
-        Ok(inspect(&mut self.composer, &picture, self.session.world(), &self.session.places, most))
+        Ok(inspect(&mut self.composer, &picture, self.session.live(), &self.session.places, most))
     }
 
     /// Read tables, shaders, models and pictures again.
@@ -204,6 +206,11 @@ impl<G: Game> Host<G> {
         {
             faults.push(fault);
         }
+        if let Some(world) = self.session.world() {
+            self.composer.library.prepare(world);
+        }
+        faults.extend(self.session.problems(true));
+        faults.extend(self.composer.library.take_faults());
         faults
     }
 
@@ -228,6 +235,7 @@ impl<G: Game> Host<G> {
             "point" => self.point(args),
             "controls" => Ok(self.session.controls.to_value()),
             "inspect" => self.look(args),
+            "particles" => self.particles(args),
             "ui" => self.tree(args),
             "act" => self.act_verb(args),
             "restart" => self.restart(args),
@@ -311,7 +319,7 @@ impl<G: Game> Host<G> {
             _ => return Err(Fault::new("`point` needs `x` and `y` in pixels, or an `entity`")),
         };
         self.pointer(at)?;
-        Ok(json!([at.x.round(), at.y.round()]))
+        Ok(json!([at.x.round() as i32, at.y.round() as i32]))
     }
 
     /// Move the pointer to a pixel.
@@ -341,8 +349,51 @@ impl<G: Game> Host<G> {
         Err(Fault::new(format!("`{name}` is not in the picture")).fix("ask `inspect` for what is"))
     }
 
+    /// What the particles do, from the graphics card. This takes a picture first.
+    fn particles(&mut self, args: &Value) -> Result<Value> {
+        known(args, "particles", &["view"])?;
+        let sight = Sight::parse_optional(&args["view"], self.session.world())?;
+        self.take(&Shot { sight, ..Shot::new(self.size) })?;
+        let Graphics::Open(painter) = &mut self.graphics else { return Err(Fault::new("there is no graphics card")) };
+        let Some(particles) = painter.effects.particles.as_mut() else { return Ok(json!([])) };
+        let world = self.session.world();
+        let number = |v: f64| crate::inspect::round(v, 3);
+        let reports = particles.report(&painter.gpu)?.into_iter().map(|one| {
+            let bounds =
+                one.bounds.map(|all| [all.position, all.end()].map(|p| [number(p.x()), number(p.y()), number(p.z())]));
+            let mut entry = json!({
+                "entity": world.map(|world| world.label(one.entity)),
+                "effect": one.effect,
+                "emitter": one.emitter,
+                "alive": one.alive,
+                "spawned": one.spawned,
+                "in_picture": one.in_picture,
+                "share": number(one.coverage.into()),
+                "overdraw": number(one.overdraw.into()),
+                "bounds": bounds,
+            });
+            if let Some(warning) = one.warning {
+                entry["warning"] = warning.into();
+            }
+            entry
+        });
+        Ok(reports.collect())
+    }
+
+    /// What lies at a pixel, from front to back.
+    fn pick(&mut self, shot: &Shot, at: Vec2) -> Result<Value> {
+        let picture = self.compose(shot)?;
+        let live = self.session.live();
+        let art = self.composer.library.art();
+        let mut found = picture.plane(live, &art).map(|shot| crate::plane::pick(&shot, at)).unwrap_or_default();
+        if let (Some(eye), Some(world)) = (&picture.eye, live.world) {
+            found.extend(crate::inspect::pick(&self.composer.stage, world, eye, picture.size, at));
+        }
+        Ok(found.into())
+    }
+
     fn look(&mut self, args: &Value) -> Result<Value> {
-        known(args, "inspect", &["view", "size", "most"])?;
+        known(args, "inspect", &["view", "size", "most", "at"])?;
         let size = match args["size"].as_array().map(Vec::as_slice) {
             Some([w, h]) => match (w.as_u64(), h.as_u64()) {
                 (Some(w @ 1..=16_384), Some(h @ 1..=16_384)) => [w as u32, h as u32],
@@ -352,7 +403,11 @@ impl<G: Game> Host<G> {
         };
         let most = whole(args, "most", 40)? as usize;
         let shot = Shot { sight: Sight::parse_optional(&args["view"], self.session.world())?, ..Shot::new(size) };
-        self.inspect(&shot, most)
+        match args["at"].as_array().map(|at| at.iter().filter_map(Value::as_f64).collect::<Vec<_>>()) {
+            Some(at) if at.len() == 2 => self.pick(&shot, Vec2::new(at[0] as f32, at[1] as f32)),
+            _ if !args["at"].is_null() => Err(Fault::new("`at` is no pixel").fix("use a list such as [640, 360]")),
+            _ => self.inspect(&shot, most),
+        }
     }
 
     fn restart(&mut self, args: &Value) -> Result<Value> {
