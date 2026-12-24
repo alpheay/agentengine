@@ -1,0 +1,49 @@
+# The first scene. Change it while the game runs: `agentengine reload` or the next step takes it over.
+# `agentengine describe scenes` tells how such a file is written, and `describe NAME` what a component can do.
+
+[entities.camera]
+at = [8, 5]
+camera2 = { height = 12, follow = "player", offset = [0, 1.5], smoothing = 0.12, background = "#8ecbe8", limits = { position = [0, 0], size = [43, 16] } }
+
+# Tiles without an image: `blocks` belongs to the engine and has `grass`, `stone`, `water` and `floor`. For your own
+# put `tiles.png` and `tiles.toml` into `assets`. The lower left letter is the cell from (0, 0) to (1, 1).
+[entities.level]
+at = [0, 0]
+solid = {}                                  # Its collider is made of all tiles with the tag `solid`.
+[entities.level.tilemap]
+sets = ["blocks"]
+[[entities.level.tilemap.layers]]
+cells.legend = { g = "grass", s = "stone", w = "water" }
+cells.rows = [
+    "s.........................................s",
+    "s.........................................s",
+    "s.........................................s",
+    "s.........................................s",
+    "s....................ggg..................s",
+    "s.........................................s",
+    "s..............ggg.........gggg...........s",
+    "s....................................sss..s",
+    "s.........ggg..................s.....sss..s",
+    "s.............................ss.....sss..s",
+    "gggggggggggggggwwwwwwggggggggggggggwwgggggg",
+    "gggggggggggggggwwwwwwggggggggggggggwwgggggg",
+]
+
+# A `character2` walks, falls and jumps. What can be seen of it is made of shapes.
+[entities.player]
+at = [3, 3]
+character2 = {}
+shape2 = { form.capsule = { radius = 0.36, height = 0.96 }, fill = "#e8574a", layer = 2 }
+solid = {}
+player = { speed = 6, jump = 9.5 }
+[entities.player.parts.eye]
+at = [[-0.12, 0.16], [0.12, 0.16]]
+shape2 = { form.circle = { radius = 0.07 }, fill = "#2b1d1d", layer = 3 }
+
+[entities.crate]
+prefab = "crate"
+at = [[24.5, 3], [25.6, 3], [25, 4.2]]
+
+[entities.coin]
+prefab = "coin"
+at = [[8, 2.6], [11.5, 4.8], [16.5, 6.8], [22.5, 8.8], [29, 6.8], [38.5, 5.8]]

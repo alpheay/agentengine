@@ -8,11 +8,15 @@ use tempfile::TempDir;
 
 /// Far beyond what a slow and busy computer needs.
 const LIMIT: Duration = Duration::from_secs(120);
+/// For a call with `--timeout`, such as the first build of the whole engine.
+const LONG: Duration = Duration::from_secs(900);
 pub const CRATES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
 
 pub struct Project {
     _folder: TempDir,
     pub root: PathBuf,
+    /// Where cargo builds its game. Whoever builds there keeps the others waiting.
+    pub builds: &'static str,
 }
 
 impl Project {
@@ -34,7 +38,7 @@ impl Project {
         fs::create_dir(&root).unwrap();
         // The end of the project, so that nobody looks for games above it.
         fs::create_dir(root.join(".git")).unwrap();
-        Self { _folder: folder, root }
+        Self { _folder: folder, root, builds: "games" }
     }
 
     /// The versions of the engine are on this computer already.
@@ -57,7 +61,7 @@ impl Project {
         command.args(words).current_dir(&self.root).stdin(Stdio::null());
         // Each game has its own program, and what it is built from lies in one place.
         command.env_remove("CARGO_TARGET_DIR").env("CARGO_NET_OFFLINE", "true").env_remove("AGENTENGINE_GAME");
-        command.env("CARGO_BUILD_BUILD_DIR", Path::new(env!("CARGO_TARGET_TMPDIR")).join("games"));
+        command.env("CARGO_BUILD_BUILD_DIR", Path::new(env!("CARGO_TARGET_TMPDIR")).join(self.builds));
         command
     }
 
@@ -102,8 +106,9 @@ impl Drop for Project {
 pub fn finish(mut child: Child, what: &[&str]) -> Output {
     // Answers here are shorter than what a pipe holds, except pictures, which `mcp` reads by itself.
     let began = Instant::now();
+    let limit = if what.contains(&"--timeout") { LONG } else { LIMIT };
     while child.try_wait().unwrap().is_none() {
-        if began.elapsed() > LIMIT {
+        if began.elapsed() > limit {
             child.kill().unwrap();
             panic!("{what:?} hangs: {:?}", child.wait_with_output());
         }

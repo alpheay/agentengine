@@ -4,8 +4,12 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[features]
+# For players: `cargo build --release --features packaged`. No socket, and saves in the folder of the player.
+packaged = ["agentengine-game/packaged"]
+
 [dependencies]
-agentengine = { {{engine}}, default-features = false, features = ["reflect", "remote"] }
+agentengine-game = { {{engine}}, features = ["{{physics}}"] }
 
 # A workspace of its own, because profiles and patches count only at its top.
 [workspace]

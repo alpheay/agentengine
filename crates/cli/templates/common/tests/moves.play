@@ -1,5 +1,0 @@
-# Each script runs in a game of its own.
-let before = player/position
-send push right
-step 10
-expect player/position != $before

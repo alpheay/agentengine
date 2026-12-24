@@ -1,9 +1,39 @@
 # {{title}}
 
-A game on Agent Engine. `agentengine help` explains the program that builds, runs, inspects and tests it.
+A game on Agent Engine. `agentengine help` is one page about the program that builds, runs, inspects and tests it.
 
-- `src/state.rs`: the state, its commands and one step. Everything in it can be seen and set by path.
-- `src/main.rs`: the loop, and what agents can ask.
+- `src/state.rs`: the state, its commands, one step of the game, and its panels. Everything in the state can be
+  seen and set by path.
+- `assets/scenes/*.toml`: what stands where. `assets/prefabs/*.toml`: things that are used more than once.
 - `tests/*.play`: scripts with expectations. `agentengine test` runs them with the tests of cargo.
 
-One round: edit, then `agentengine restart "step 60; state; stats"`. It keeps the present state.
+## One round
+
+A scene, prefab, picture, model or shader needs no build. The running game takes the change over:
+
+    agentengine do "reload; scene main; step 60; shot"
+
+After a change of the code, the same situation goes on with the new program:
+
+    agentengine restart "step 60; state world/player; shot"
+
+`shot` prints the path of a picture. `inspect` says the same as data, `--overlay names,physics,nav` draws over it what
+cannot be seen, and `sheet game,game+30,game+60` shows several moments in one picture.
+Try something without keeping it: `agentengine try "set world/player/player/jump 12; send jump; step 30; shot"`.
+
+## What needs no code
+
+Ask before you write: `agentengine describe` lists commands, state and components, `describe NAME` explains one
+of them, `describe scenes` how scene files are written. These work from a scene file alone:
+
+{{parts}}
+
+Sounds, effects, tiles and textures have built-in names, so a game can begin without files. A file of the same name in
+`assets` takes the place of the built-in one.
+
+## Rules that keep it easy to test
+
+- `step` depends on the state and the commands alone: no clock, no chance but a `Random` that is part of
+  the state, nothing kept outside of it. Then a recording gives the same game again, and `restart` can go on.
+- What a player does becomes a `Command` in `controls` or `ui`. Agents send the same with `send`.
+- Pictures come from the state alone. `draw` can add to them, and changes nothing.

@@ -1,0 +1,4 @@
+# With a `body2` it falls and can be pushed.
+shape2 = { form.rect = { size = [1, 1], corner = 0.1 }, fill = "#c98a4b", edge = "#8a5a2e", edge_width = 0.08, layer = 1 }
+solid = {}
+body2 = {}

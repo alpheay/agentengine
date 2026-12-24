@@ -23,6 +23,27 @@ const SUBMODULE: &str = "engine";
 /// More steps up than this lead out of the project, and then the whole path is easier to read.
 const FAR: usize = 4;
 
+/// What the instructions of a new game say about its scene files.
+const FLAT: &str = "\
+| | |
+| --- | --- |
+| `shape2`, `sprite`, `sprite_animation`, `text2`, `tilemap` | what can be seen |
+| `solid = {}` | a collider in the form of the shape, or of all tiles with the tag `solid` |
+| `body2`, `character2`, `joint2` | what falls and rolls, what walks and jumps, what holds them together |
+| `walker` with a goal | finds its way over the free tiles, with `step.navigate2` in the code |
+| `camera2`, `light2`, `ambient2`, `parallax`, `emitter` | the view, light, the distance, effects |
+";
+const SPACE: &str = "\
+| | |
+| --- | --- |
+| `mesh`, `material`, `light`, `sky`, `camera` | what can be seen |
+| `solid = {}` | a collider in the form of the mesh or model |
+| `body`, `character`, `joint` | what falls and rolls, what walks and jumps, what holds them together |
+| `walker` with a goal | finds its way around everything solid |
+| `animator` with a model and `graph = \"person\"` | stands, walks, runs and jumps as its `character` does |
+| `emitter`, `attached`, `turns` | effects, what is held in a hand, looking where one goes |
+";
+
 /// Where the engine of the new game comes from.
 #[derive(Clone, Debug, PartialEq)]
 enum Engine {
@@ -76,8 +97,10 @@ fn fill_in(context: &mut Context, name: &str, folder: &Path, flat: bool, engine:
         let problem = Problem::usage(format!("there is no Agent Engine in {}", path.display()));
         return Err(problem.fix("name its folder, `git`, `submodule` or an address with `--engine`"));
     }
-    let values = values(name, folder, &engine);
+    let mut values = values(name, folder, &engine);
     let kind = if flat { "flat" } else { "space" };
+    values.push(("physics", if flat { "physics-flat" } else { "physics" }.to_owned()));
+    values.push(("parts", if flat { FLAT } else { SPACE }.trim_end().to_owned()));
     let mut count = 0;
     // What is in the second folder replaces the first.
     for part in ["common", kind] {
@@ -169,7 +192,7 @@ fn values(name: &str, folder: &Path, engine: &Engine) -> Vec<(&'static str, Stri
         ("name", name.to_owned()),
         ("title", title.trim_end().to_owned()),
         ("crate", name.replace('-', "_")),
-        ("engine", source("crates/agentengine")),
+        ("engine", source("crates/game")),
         ("freetype", source("vendor/freetype-sys")),
         ("exclude", inside.unwrap_or_default()),
         ("rust", env!("AGENTENGINE_RUST").to_owned()),
@@ -237,7 +260,7 @@ mod tests {
         };
         assert_eq!(
             get(Engine::Path("/no/big-ball/engine".into())),
-            "big-ball Big Ball big_ball path = \"engine/crates/agentengine\" [exclude = [\"engine\"]\n]"
+            "big-ball Big Ball big_ball path = \"engine/crates/game\" [exclude = [\"engine\"]\n]"
         );
         assert_eq!(
             get(Engine::Git { url: "https://a/b".into(), rev: "12".into() }),

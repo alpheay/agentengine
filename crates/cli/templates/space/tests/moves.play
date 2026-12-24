@@ -1,0 +1,9 @@
+# Each script runs in a game of its own.
+step 10
+expect world/player/character/on_ground
+send walk x=0 y=1 --for 20
+expect world/player/transform/position/z < 5
+send jump
+step 10
+expect world/player/transform/position/y > 0.5
+until world/player/character/on_ground

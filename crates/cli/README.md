@@ -63,7 +63,8 @@ A program that serves `agentengine-remote` and knows these options: `--headless`
 
 `new` writes `templates/common`, then `templates/flat` or `templates/space` over it. A file put there is part of
 every new game, with nothing else to change. The ending `.template` is removed, and `{{name}}`, `{{title}}`,
-`{{crate}}`, `{{engine}}`, `{{freetype}}`, `{{exclude}}` and `{{rust}}` are filled in, see `src/new.rs`.
+`{{engine}}`, `{{physics}}`, `{{freetype}}` and others are filled in, see `src/new.rs`. The game stands on
+`agentengine-game`, which brings the loop, the pictures and every verb above.
 
 ## Speed
 
