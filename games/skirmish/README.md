@@ -1,8 +1,8 @@
 # Skirmish
 
-Three pieces against three on a small board. Each turn you walk and play cards for energy, and what the other side is
-going to do is shown before you end the turn. A game of rules, made by an agent with nothing but the documentation of
-the engine. Begin with [`src/rules.rs`](src/rules.rs), which knows nothing of pictures.
+Three pieces against three on a small board. Each turn you walk and play cards for energy. A game of rules, made by an
+agent with nothing but the documentation of the engine. Begin with [`src/rules.rs`](src/rules.rs), which knows nothing
+of pictures.
 
 ```sh
 cargo run                                              # play with the mouse, the keys or a gamepad
