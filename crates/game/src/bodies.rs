@@ -7,7 +7,7 @@ mod space;
 #[cfg(feature = "physics-flat")]
 pub use flat::fit2;
 #[cfg(feature = "physics")]
-pub use space::{fit, give_models, tell, turn};
+pub use space::{fit, give_models, hold, tell, turn};
 
 /// The entity stops others where it can be seen: its collider gets the shape of its [`Mesh`](crate::Mesh), or in a flat
 /// world that of its [`Shape2`](crate::sprite::Shape2). `solid = {}` in a scene file. With a `body` too it falls and

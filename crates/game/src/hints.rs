@@ -5,6 +5,8 @@ use crate::library::Library;
 use agentengine_animation::{Animator, Attached};
 use agentengine_core::Fault;
 use agentengine_nav::Walker;
+#[cfg(feature = "physics")]
+use agentengine_physics::BodyKind;
 use agentengine_reflect::closest;
 use agentengine_sprite::{Camera2, SpriteAnimation};
 use agentengine_world::{Component, Transform2, World};
@@ -48,6 +50,11 @@ fn figures(world: &World, library: &Library, warnings: &mut Vec<Fault>) {
     }
     for (entity, attached) in world.all::<Attached>() {
         let name = world.label(entity);
+        #[cfg(feature = "physics")]
+        if world.get::<agentengine_physics::Body>(entity).is_some_and(|body| body.kind == BodyKind::Dynamic) {
+            let fix = "leave `body` out while it is held, and insert it when it is let go";
+            warnings.push(Fault::new(format!("`{name}` has a `body` that falls, and hangs on a bone")).fix(fix));
+        }
         let Some(animator) = world.parent(entity).and_then(|figure| world.get::<Animator>(figure)) else {
             let fix = "make it a part of the entity with the `animator`";
             warnings.push(Fault::new(format!("`{name}` is `attached` to something without a figure")).fix(fix));

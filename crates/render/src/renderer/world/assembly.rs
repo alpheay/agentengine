@@ -246,16 +246,18 @@ impl Assemblies {
         let bank = &self.banks[&id];
         bank.groups[bank.by_mesh[&mesh.key()]].resident.get_or_init(|| parts.to_vec());
     }
-    /// A stable draw list may still need fresh colours or custom data.
-    pub fn patch(&mut self, gpu: &Gpu, scene: &Scene, uploaded: &mut u64) -> bool {
+    /// A stable draw list may still need fresh colours or custom data. Which assemblies got them, or
+    /// `None` if the list has to be made again.
+    pub fn patch(&mut self, gpu: &Gpu, scene: &Scene, uploaded: &mut u64) -> Option<Vec<NodeId>> {
+        let mut patched = vec![];
         for (&id, bank) in &mut self.banks {
             let Some(Content::Assembly(a)) = scene.get(id).map(|n| &n.content) else { continue };
             if bank.generation == a.generation && bank.revision != a.revision() {
-                let Some(edits) = a.changes_since(bank.revision) else { return false };
-                bank.update(gpu, a, edits, uploaded);
+                bank.update(gpu, a, a.changes_since(bank.revision)?, uploaded);
+                patched.push(id);
             }
         }
-        true
+        Some(patched)
     }
     pub fn sync(&mut self, gpu: &Gpu, scene: &Scene, layers: u32, uploaded: &mut u64) -> Result<()> {
         self.banks.retain(|&id,bank| {

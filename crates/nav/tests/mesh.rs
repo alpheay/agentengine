@@ -368,4 +368,13 @@ fn agents_see_a_mesh_without_its_triangles() {
     write(&mut mesh, "settings/areas/mud", "3").unwrap();
     assert_eq!(mesh.settings().areas["mud"], 3.);
     assert!(write(&mut mesh, "polygons", "3").unwrap_err().fix.contains("links/..."));
+    // What is refused leaves no trace, and what is not named stays.
+    let before = state_hash(&mesh);
+    assert!(write(&mut mesh, "links/lift/open", "5").is_err());
+    assert_eq!(state_hash(&mesh), before);
+    write(&mut mesh, "", r#"{"links": {}}"#).unwrap();
+    assert_eq!(
+        (find(&mesh, "links"), find(&mesh, "pieces/floor/triangles")),
+        (agentengine_reflect::json!({}), 2.into())
+    );
 }

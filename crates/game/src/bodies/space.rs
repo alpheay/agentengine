@@ -2,8 +2,8 @@
 use super::{Solid, Turns};
 use crate::library::Library;
 use crate::look::Mesh;
-use crate::physics::{Body, Character, Collider, Physics, Shape};
-use agentengine_animation::{Animator, Parameter};
+use crate::physics::{Body, BodyKind, Character, Collider, Physics, Shape};
+use agentengine_animation::{Animator, Attached, Parameter};
 use agentengine_core::math::real;
 use agentengine_core::{Quat, Tick, Transform3D, Vec3};
 use agentengine_world::{Entity, Transform, World};
@@ -157,6 +157,18 @@ pub fn turn(world: &mut World) {
     for (entity, rotation) in news {
         if let Some(place) = world.get_mut::<Transform>(entity) {
             place.rotation = rotation;
+        }
+    }
+}
+
+/// What hangs on a bone goes where the bone goes, so its body must not fall faster and faster meanwhile. Let go, it
+/// falls from rest.
+pub fn hold(world: &mut World) {
+    for entity in world.having::<(&Attached, &Body)>() {
+        if let Some(body) = world.get_mut::<Body>(entity)
+            && body.kind == BodyKind::Dynamic
+        {
+            (body.velocity, body.spin) = (Vec3::ZERO, Vec3::ZERO);
         }
     }
 }

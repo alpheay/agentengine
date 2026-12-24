@@ -48,6 +48,12 @@ pub(crate) struct Stages {
     free: Vec<Stage>,
 }
 
+/// The last picture of a kind, and which pipelines draw it: the name of its target and its samples.
+pub(crate) struct Drawn {
+    pub stage: Stage,
+    pub target: (String, u32),
+}
+
 /// The buffers of one picture. Another picture of the same submission has its own.
 pub(crate) struct Stage {
     busy: Weak<()>,
@@ -130,6 +136,11 @@ impl Stages {
         })
     }
 
+    /// Whether a picture that nobody has submitted yet shows particles.
+    pub fn waits(&self, last: [&Option<Drawn>; 2]) -> bool {
+        let last = last.into_iter().flatten().map(|drawn| &drawn.stage);
+        self.free.iter().chain(last).any(|stage| stage.busy.strong_count() > 0 && !stage.items.is_empty())
+    }
     /// Decide what this picture shows, and record the work for it.
     pub fn prepare(
         &mut self,

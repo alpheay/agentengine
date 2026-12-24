@@ -2,12 +2,12 @@
 use crate::build::{Piece, Template, value_at};
 use crate::file::Kind;
 use crate::look::place_of;
-use crate::spawn::{connect, fill, linked};
+use crate::spawn::{connect, fill, linked, nobody};
 use crate::{Origin, Scenes, is_warning};
 use agentengine_core::Fault;
-use agentengine_reflect::{Change, Reader, StateHash, Value};
+use agentengine_reflect::{Change, Key, Reader, StateHash, Value};
 use agentengine_world::{Entity, World};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// Files with their new contents, by path. `None` for one that is gone.
@@ -80,7 +80,7 @@ impl Scenes {
             // Without a file there is nothing to compare with, so what lives goes on.
             let (Some(old), Some(new)) = templates else { continue };
             if !Arc::ptr_eq(&old, &new) {
-                Update { world, group, old: &old, new: &new, changes: &mut changes }.run();
+                Update { world, group, old: &old, new: &new, freed: BTreeSet::new(), changes: &mut changes }.run();
             }
         }
         *self = new;
@@ -93,6 +93,8 @@ struct Update<'a> {
     group: Group,
     old: &'a Template,
     new: &'a Template,
+    /// Those that stay although what they were attached to goes.
+    freed: BTreeSet<Entity>,
     changes: &'a mut Vec<Change>,
 }
 
@@ -102,7 +104,9 @@ impl Update<'_> {
     }
 
     fn run(mut self) {
-        for piece in self.old.pieces.iter().filter(|piece| self.new.find(&piece.name).is_none()) {
+        let gone: Vec<_> = self.old.pieces.iter().filter(|piece| self.new.find(&piece.name).is_none()).collect();
+        self.free(&gone);
+        for piece in gone {
             if let Some(entity) = self.alive(&piece.name) {
                 let path = self.world.label(entity);
                 self.world.despawn(entity);
@@ -142,15 +146,32 @@ impl Update<'_> {
         }
     }
 
+    /// An entity goes with its parent, so take off those that the new file still has. `update` attaches them.
+    fn free(&mut self, gone: &[&Piece]) {
+        let gone: BTreeSet<Entity> = gone.iter().filter_map(|piece| self.alive(&piece.name)).collect();
+        if gone.is_empty() {
+            return;
+        }
+        let kept: Vec<Entity> = self.new.pieces.iter().filter_map(|piece| self.alive(&piece.name)).collect();
+        for entity in kept {
+            let mut above = std::iter::successors(self.world.parent(entity), |parent| self.world.parent(*parent));
+            if above.any(|parent| gone.contains(&parent)) && self.world.attach(entity, None).is_ok() {
+                self.freed.insert(entity);
+            }
+        }
+    }
+
     fn update(&mut self, entity: Entity, old: &Piece, new: &Piece) {
         let (was, is) = (above(self.old, old), above(self.new, new));
-        if was != is {
+        let freed = self.freed.contains(&entity);
+        if was != is || freed {
             let parent = is.as_deref().and_then(|name| match self.new.find(name) {
                 Some(piece) => self.alive(&piece.name),
                 None => self.world.find(name),
             });
             // The game can have attached the parent to this one meanwhile. Then it stays.
-            if self.world.parent(entity) != parent && self.world.attach(entity, parent).is_ok() {
+            let other = self.world.parent(entity) != parent;
+            if (other || (freed && was != is)) && self.world.attach(entity, parent).is_ok() {
                 let path = format!("{}/parent", self.world.label(entity));
                 self.changes.push(Change { path, before: was.into(), after: is.into() });
             }
@@ -167,7 +188,7 @@ impl Update<'_> {
             let name = component.name();
             let path = format!("{}/{name}", self.world.label(entity));
             let Some(before) = old.get(name) else {
-                let whole = self.resolved(new, name, &component.item().to_save());
+                let whole = self.resolved(self.new, new, name, &component.item().to_save());
                 if self.world.component(entity, name).is_some_and(|now| now.to_save() == whole) {
                     continue;
                 }
@@ -183,19 +204,24 @@ impl Update<'_> {
             }
             // The game has taken the component away. That is its decision.
             let Some(now) = self.world.component(entity, name).map(|now| now.to_save()) else { continue };
-            let whole = component.item().to_save();
-            let (before, after) = (named(self.old, old, name), named(self.new, new, name));
+            // With the real entities, since the key of a map can be one of them.
+            let (was, is) = (
+                self.resolved(self.old, old, name, &before.item().to_save()),
+                self.resolved(self.new, new, name, &component.item().to_save()),
+            );
             let mut parts = Vec::new();
-            compare(&before, &after, &mut Vec::new(), &mut parts);
+            compare(&was, &is, &mut Vec::new(), &mut parts);
+            let (before, after) = (named(self.old, old, name), named(self.new, new, name));
             for part in parts {
                 // The file says what is so already, for example because it was written from the world.
-                let wanted = value_at(&whole, &part).map(|value| self.resolved(new, name, value));
-                if wanted.as_ref() == value_at(&now, &part) {
+                // And nothing can be said of an entity that the game has removed.
+                if value_at(&is, &part) == value_at(&now, &part) || part.contains(&nobody().to_string()) {
                     continue;
                 }
-                self.apply(entity, new, name, &part);
-                let path = part.iter().fold(path.clone(), |path, step| format!("{path}/{step}"));
-                let at = |value: &Value| value_at(value, &part).cloned().unwrap_or_default();
+                self.apply(entity, new, name, &part, &is);
+                let told: Vec<String> = part.iter().map(|step| self.told(step)).collect();
+                let path = told.iter().fold(path.clone(), |path, step| format!("{path}/{step}"));
+                let at = |value: &Value| value_at(value, &told).cloned().unwrap_or_default();
                 self.changes.push(Change { path, before: at(&before), after: at(&after) });
             }
         }
@@ -203,13 +229,12 @@ impl Update<'_> {
 
     /// Set one part to what the file says. If the game has changed the value around it so much
     /// that the part does not exist any more, set that instead.
-    fn apply(&mut self, entity: Entity, new: &Piece, name: &str, part: &[String]) {
+    fn apply(&mut self, entity: Entity, new: &Piece, name: &str, part: &[String], whole: &Value) {
         let Some(component) = new.get(name) else { return };
-        let whole = component.item().to_save();
         let mut path = part;
         loop {
-            let value = value_at(&whole, path).cloned().unwrap_or_default();
-            if self.set(entity, name, path, &self.resolved(new, name, &value)) {
+            let value = value_at(whole, path).cloned().unwrap_or_default();
+            if self.set(entity, name, path, &value) {
                 return;
             }
             let Some((_, shorter)) = path.split_last() else { break };
@@ -233,19 +258,26 @@ impl Update<'_> {
 
     fn link(&mut self, entity: Entity, piece: &Piece, name: &str) {
         for link in piece.links.iter().filter(|link| link.component == name) {
-            let value = self.resolved(piece, name, &link.value);
+            let value = self.resolved(self.new, piece, name, &link.value);
             self.set(entity, name, &link.path, &value);
         }
     }
 
-    /// With living entities in place of names.
-    fn resolved(&self, piece: &Piece, name: &str, value: &Value) -> Value {
-        let of = |at: usize| self.alive(&self.new.pieces[at].name);
+    /// With real entities in place of names. One that this reload has removed is still the same one.
+    fn resolved(&self, template: &Template, piece: &Piece, name: &str, value: &Value) -> Value {
+        let of = |at: usize| self.group.living.get(&template.pieces[at].name).copied();
         piece
             .links
             .iter()
             .filter(|link| link.component == name)
             .fold(value.clone(), |value, link| linked(self.world, link, &value, &of))
+    }
+
+    /// The key of a map as [`named`] gives it.
+    fn told(&self, step: &str) -> String {
+        let Some(entity) = Entity::parse(step) else { return step.into() };
+        let piece = self.group.living.iter().find(|(_, living)| **living == entity).map(|(name, _)| name.as_str());
+        piece.or_else(|| self.world.name(entity)).map_or(step, |name| if name.is_empty() { "." } else { name }).into()
     }
 }
 

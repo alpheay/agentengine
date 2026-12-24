@@ -70,7 +70,8 @@ turn = 180
 - `Graph::parse` tells all faults with their lines, `library.check(model, graph)` what the model does not have.
 - `events(&world)` lists what happened in the last step, `animator.has_fired("footstep")` asks one figure.
 - `Feet` with `plant_feet(&mut world, &library, seconds, ground)` puts feet on slopes and stairs.
-- `attach_to_bone(&mut world, sword, player, "hand.r")?` lets a figure carry something.
+- `attach_to_bone(&mut world, sword, player, "hand.r")?` lets a figure carry something. Without a dynamic
+  `Body`: that would go on falling, faster and faster, while `animate` puts it back.
 - `library.add_clips("hero.glb", "run.glb", &model)?` takes clips from a file with other proportions.
 - `describe(&model)` is a model in words, with warnings. `overlay` draws bones as lines and names.
 - `mannequin()` is the figure of the engine: `idle`, `walk`, `run`, `jump`, `fall`, `wave`. Bones are `hips`,

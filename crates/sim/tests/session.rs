@@ -300,7 +300,8 @@ fn ticks_come_evenly() {
             return;
         }
     }
-    panic!("{} gaps between ticks: {all:?}", all.len());
+    let wide = all.iter().filter(|gap| **gap > WIDE).count();
+    panic!("{wide} of {} gaps between ticks are wider than {WIDE:?}, up to {:?}", all.len(), all.iter().max());
 }
 
 /// Commands that came too late for a tick wait in the driver.

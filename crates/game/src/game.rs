@@ -414,6 +414,7 @@ impl<C> Step<'_, C> {
         crate::bodies::give_models(world, physics, &self.base.library);
         physics.step(world);
         crate::bodies::turn(world);
+        crate::bodies::hold(world);
         if world.first::<agentengine_animation::Feet>().is_some() {
             self.plant_feet(world, physics);
         }

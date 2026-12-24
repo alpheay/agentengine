@@ -539,12 +539,16 @@ fn what_a_hand_holds_needs_no_place_and_a_wrong_bone_is_told() {
         at = [2, 0, 0]
         parts.torch.attached.bone = "hand.r"
         parts.lamp.attached.bone = "hand.rigth"
+        parts.sword = { attached.bone = "hand.l", solid = {}, body = {}, mesh.box.size = [0.1, 0.1, 0.8] }
         "#,
     );
-    step(&mut host, 2);
+    step(&mut host, 60);
     let world = &host.session.state.game.world;
     let place = world.global(world.find("hero.torch").unwrap()).origin;
     assert!(place.y > 0.5 && (place.x - 2.).abs() < 1., "{place:?}");
+    let sword = world.get::<Body>(world.find("hero.sword").unwrap()).unwrap();
+    assert!(sword.velocity == Vec3::ZERO, "it falls faster and faster: {sword:?}");
     let told = faults(&host);
-    assert!(told.len() == 1 && told[0].contains("hero.lamp") && told[0].contains("hand.r"), "{told:?}");
+    assert!(told.len() == 2 && told[0].contains("hero.lamp") && told[0].contains("hand.r"), "{told:?}");
+    assert!(told[1].contains("hero.sword") && told[1].contains("let go"), "{told:?}");
 }

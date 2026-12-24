@@ -205,9 +205,16 @@ impl Physics {
             if body.velocity == Point::ZERO && body.spin == Spin::default() {
                 continue;
             }
+            // `adopt` has told of it, and that it counts as 0.
+            if !(body.velocity.is_finite() && spin_is_finite(body.spin)) {
+                continue;
+            }
             let entity = Entity::from_bits(link.entity);
             let (pose, _) = super::sync::global(world, entity);
             let next = advance(&pose, body.velocity, body.spin, Self::SECONDS);
+            if !super::shape::is_near(next.translation) {
+                continue;
+            }
             link.place = super::sync::seen_from_parent(world, entity, &next, link.place);
             world.insert(entity, link.place);
         }

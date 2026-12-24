@@ -254,8 +254,7 @@ impl Lamps {
         world.lit().for_each(|(i, strength)| light[i] = strength);
         let single = scene.spot().is_some();
         let state = |(i, l): (usize, &super::batch::Lamp)| {
-            let bounds = world.lamp_bounds(i);
-            let in_picture = self.planes.is_some_and(|p| bounds.inside(&p));
+            let in_picture = self.planes.is_some_and(|p| world.in_picture(i, &p));
             let shadow = || {
                 let Some(shadow) = l.shadow() else { return LampMap::None };
                 if single {

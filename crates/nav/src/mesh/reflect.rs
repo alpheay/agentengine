@@ -111,13 +111,19 @@ impl Reflect for NavMesh {
         let before = reader.problems().len();
         match path {
             [] => {
-                if let Some(mesh) = Self::from_value(value, reader) {
+                // What the value does not name stays as it is.
+                let mut whole = self.to_save();
+                match (&mut whole, value) {
+                    (Value::Object(whole), Value::Object(named)) => whole.extend(named.clone()),
+                    _ => return reader.expected("the parts of a mesh by name", value),
+                }
+                if let Some(mesh) = Self::from_value(&whole, reader).filter(|_| reader.problems().len() == before) {
                     *self = mesh;
                 }
             }
             ["links", rest @ ..] => {
                 let mut links = self.links.clone();
-                links.set_at(rest, value, reader);
+                reader.within("links", |reader| links.set_at(rest, value, reader));
                 if reader.problems().len() == before {
                     self.links = links;
                     self.version += 1;
@@ -125,7 +131,8 @@ impl Reflect for NavMesh {
                 }
             }
             ["settings", "areas", area] => {
-                if let Some(cost) = f32::from_value(value, reader) {
+                let cost = reader.within("settings/areas", |reader| reader.within(area, |r| f32::from_value(value, r)));
+                if let Some(cost) = cost {
                     self.set_area_cost(area, cost);
                 }
             }

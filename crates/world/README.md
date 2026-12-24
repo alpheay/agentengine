@@ -51,8 +51,10 @@ assert!(world.has::<Frozen>(player));
 - Entities are visited by index, and a new one takes the lowest free index. So the order depends only on
   what happened, not on memory, threads or a save in between.
 - A name is unique: a second `crate` is called `crate-2`. An entity without a name is `#` and its index in
-  paths. A name never contains `/`, `*` or `#`.
+  paths. A name never contains `/`, `*` or `#`. No component is called `id` or `parent`.
 - An `Entity` in a component is a handle that notices when its entity is gone: `get` gives `None`.
+  In a path it can be written by name: `gun/target/who` to `ship`.
+- The hash counts handles too, so the same things after another history of spawning have another hash.
 - One `each` cannot name a type twice, and inside it the world is borrowed. Collect with `having` first
   when a system needs other entities.
 - `version::<T>()` changes with every access that could change a component of this type.

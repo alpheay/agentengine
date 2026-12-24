@@ -20,8 +20,11 @@ impl Types {
         Self::default()
     }
 
-    /// Panics if another type already has this name, which `#[component(name = "...")]` changes.
+    /// Panics if another type already has this name, or if it is `id` or `parent`, which every entity shows
+    /// next to its components. `#[component(name = "...")]` gives a type another name.
     pub fn add<T: Component>(&mut self) -> &mut Self {
+        let taken = ["id", "parent"].contains(&T::NAME);
+        assert!(!taken, "a component cannot be called `{0}`: use `#[component(name = \"my_{0}\")]`", T::NAME);
         let id = TypeId::of::<T>();
         let set = |world: &mut World, entity: Entity, path: &[&str], value: &Value, reader: &mut Reader| {
             use crate::column::AnyColumn;

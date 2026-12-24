@@ -5,12 +5,12 @@ use crate::emitters::{Emitters, Emitting};
 use crate::layout::{BLOCK, Eye, RIBBON, Seen, Show, Step, TRAIL};
 use crate::meshes::Models;
 use crate::simulate::{Behind, Simulation};
-use crate::stage::{Item, Shape, Stage, Stages};
+use crate::stage::{Drawn, Item, Shape, Stages};
 use crate::store::{Store, Stream};
 use crate::textures::{self, Picture};
 use crate::timing::Moment;
 use crate::track::{Places, Track, blend};
-use crate::{Blend, Draw, Effect, Sheet, library};
+use crate::{Blend, Draw, Effect, Form, Sheet, library};
 use agentengine_core::{Fault, Result, Vec2};
 use agentengine_gpu::{Gpu, Graph, wgpu::*};
 use agentengine_reflect::closest;
@@ -47,8 +47,9 @@ pub struct Particles {
     pub(crate) runs: Vec<Run>,
     pub(crate) now: Option<i64>,
     weight: f32,
-    pub(crate) stage: Option<Stage>,
-    target: (String, u32),
+    /// The last picture of a scene and that of a flat game, which can be recorded one within the other.
+    scene: Option<Drawn>,
+    flat: Option<Drawn>,
     /// The camera of the last picture and where its zero was.
     pub(crate) eye: Option<View>,
 }
@@ -129,8 +130,8 @@ impl Particles {
             runs: Vec::new(),
             now: None,
             weight: 1.,
-            stage: None,
-            target: (String::new(), 1),
+            scene: None,
+            flat: None,
             eye: None,
         };
         for (name, picture) in textures::all() {
@@ -224,7 +225,10 @@ impl Particles {
     pub fn add_mesh(&mut self, name: &str, mesh: &Mesh) -> Result<()> {
         self.models.add_mesh(name, mesh)?;
         self.tables_changed = true;
-        self.bake_again(|_| false);
+        self.bake_again(|used| {
+            let drawn = matches!(&used.source.draw, Draw::Mesh { name: own } if own == name);
+            drawn || matches!(&used.source.shape, Form::Mesh { name: own } if own == name)
+        });
         Ok(())
     }
     /// Effects that waited for a texture or a mesh find it now, and those that use something that changed follow.
@@ -315,10 +319,12 @@ impl Particles {
     /// work done at another time.
     pub fn update(&mut self, gpu: &Gpu) -> Result<()> {
         let Some(now) = self.now else { return Ok(()) };
+        // What is recorded shows the buffers as they are when it is submitted, and this goes to the card at once.
+        let waits = self.stages.waits([&self.scene, &self.flat]);
         if std::mem::take(&mut self.tables_changed) {
-            self.write_tables(gpu)?;
+            self.write_tables(gpu, waits)?;
         }
-        let Self { runs, effects, store, simulation, tick, eye, .. } = self;
+        let Self { runs, effects, store, simulation, tick, .. } = self;
         let (mut clear, mut behind, mut which) = (Vec::new(), Vec::new(), Vec::new());
         for (i, run) in runs.iter_mut().enumerate() {
             let baked = effects.get(&run.track.emitter.effect);
@@ -335,8 +341,9 @@ impl Particles {
             }
         }
         let mut anchors: Vec<_> = which.iter().map(|&i| runs[i].anchor).collect();
-        let seen_from = eye.as_ref().map(|view| view.origin);
-        simulation.run(gpu, store, &behind, &clear, now, |n, tick_now, steps| {
+        let seen_from = simulation.seen_from;
+        let leave = waits && (store.changed() || !behind.is_empty() || !clear.is_empty());
+        simulation.run(gpu, store, &behind, &clear, now, leave, |n, tick_now, steps| {
             let run = &runs[which[n]];
             if let Some(baked) = effects.get(&run.track.emitter.effect) {
                 run.fill(baked, tick_now, &mut anchors[n], seen_from, steps);
@@ -348,13 +355,13 @@ impl Particles {
         runs.retain(|run| !run.track.gone || !run.streams.is_empty());
         Ok(())
     }
-    fn write_tables(&mut self, gpu: &Gpu) -> Result<()> {
+    fn write_tables(&mut self, gpu: &Gpu, leave: bool) -> Result<()> {
         let mut rows = Vec::new();
         for source in self.effects.values_mut().flat_map(|baked| &mut baked.sources) {
             source.table = rows.len() as u32;
             rows.extend(source.table());
         }
-        self.store.set_tables(gpu, &rows, &self.models.surfaces)?;
+        self.store.set_tables(gpu, &rows, &self.models.surfaces, leave)?;
         let corners = bytemuck::cast_slice(&self.models.corners);
         if self.corners.size() != corners.len() as u64 {
             self.corners = agentengine_gpu::initialized(gpu, "particle meshes", corners, BufferUsages::VERTEX)?;
@@ -436,11 +443,11 @@ impl Particles {
         items
     }
 
-    fn draw_item(&self, pass: &mut RenderPass<'_>, index: usize) {
-        let Some(stage) = &self.stage else { return };
+    fn draw_item(&self, drawn: &Option<Drawn>, pass: &mut RenderPass<'_>, index: usize) {
+        let Some(Drawn { stage, target }) = drawn else { return };
         let Some(item) = stage.items.get(index) else { return };
         let look = Look { shape: item.shape, soft: item.soft, solid: item.solid };
-        let Some(pipeline) = self.pipelines.get(look, &self.target.0, self.target.1) else { return };
+        let Some(pipeline) = self.pipelines.get(look, &target.0, target.1) else { return };
         pass.set_pipeline(pipeline);
         if item.shape == Shape::Mesh {
             pass.set_vertex_buffer(0, self.corners.slice(..));
@@ -465,7 +472,6 @@ impl Particles {
             }
             self.pipelines.for_flat(gpu, target)?;
         }
-        self.target = (name, target.samples);
         let angle = f64::from(eye.degrees).to_radians();
         let (sin, cos) = (agentengine_core::real::sin(angle), agentengine_core::real::cos(angle));
         let camera = Pose {
@@ -499,17 +505,15 @@ impl Particles {
         });
         let list = list.collect();
         self.eye = Some(View { eye, camera, origin: [0.; 3], size: [eye.size[0] as u32, eye.size[1] as u32] });
-        self.stage_items(gpu, graph, &eye, items.into_iter().map(|i| i.0).collect())?;
+        let items = items.into_iter().map(|i| i.0).collect();
+        let old = self.flat.take().map(|drawn| drawn.stage);
+        let stage = self.stages.prepare(gpu, graph, &self.store, &self.pictures, &eye, items, old)?;
+        self.flat = Some(Drawn { stage, target: (name, target.samples) });
         Ok(list)
     }
     /// Draw one item of [`prepare_flat`](Self::prepare_flat). It uses bind group 1 and vertex buffer 0.
     pub fn draw_flat(&self, pass: &mut RenderPass<'_>, item: usize) {
-        self.draw_item(pass, item);
-    }
-    fn stage_items(&mut self, gpu: &Gpu, graph: &mut Graph, eye: &Eye, items: Vec<Item>) -> Result<()> {
-        let old = self.stage.take();
-        self.stage = Some(self.stages.prepare(gpu, graph, &self.store, &self.pictures, eye, items, old)?);
-        Ok(())
+        self.draw_item(&self.flat, pass, item);
     }
 
     /// What is wrong with the effects in use, for a log: names that do not exist, with the closest one that does.
@@ -767,7 +771,6 @@ impl Guest for Particles {
             };
             self.pipelines.for_scene(gpu, layouts, sight.samples)?;
         }
-        self.target = (name, sight.samples);
         let view = sight.camera.inverse();
         let c = sight.clip;
         // The sides of the picture through the camera, or beside it in a parallel projection.
@@ -819,24 +822,26 @@ impl Guest for Particles {
             });
             items.push(item);
         }
-        self.stage_items(gpu, graph, &eye, items)?;
+        let old = self.scene.take().map(|drawn| drawn.stage);
+        let stage = self.stages.prepare(gpu, graph, &self.store, &self.pictures, &eye, items, old)?;
+        self.scene = Some(Drawn { stage, target: (name, sight.samples) });
         self.eye = Some(View { eye, camera: sight.camera, origin: sight.origin, size: sight.size });
         if offers.keeps_depth {
             let seen = Seen { view: eye.view, clip: eye.clip, size: eye.size, exists: 1, pad: 0 };
-            self.simulation.see(gpu, sight.depth, &seen);
+            self.simulation.see(gpu, sight.depth, &seen, sight.origin);
         }
         Ok(offers)
     }
     fn solid(&self, pass: &mut RenderPass<'_>) {
-        let count = self.stage.as_ref().map_or(0, |s| s.items.len());
-        for i in (0..count).filter(|&i| self.stage.as_ref().is_some_and(|s| s.items[i].solid)) {
-            self.draw_item(pass, i);
+        let items = self.scene.iter().flat_map(|drawn| &drawn.stage.items);
+        for (i, _) in items.enumerate().filter(|(_, item)| item.solid) {
+            self.draw_item(&self.scene, pass, i);
         }
     }
     fn draw(&self, pass: &mut RenderPass<'_>, offer: usize) {
         // Solid ones are there already.
-        if self.stage.as_ref().is_some_and(|s| s.items.get(offer).is_some_and(|item| !item.solid)) {
-            self.draw_item(pass, offer);
+        if self.scene.as_ref().is_some_and(|d| d.stage.items.get(offer).is_some_and(|item| !item.solid)) {
+            self.draw_item(&self.scene, pass, offer);
         }
     }
 }

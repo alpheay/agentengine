@@ -604,3 +604,16 @@ fn an_overlay_shows_bones_names_and_goals() {
     assert!(shown.lines.iter().any(|(_, to, _)| *to == Vec3::new(0.0, 1.0, -1.0)));
     assert_eq!(shown.labels.last().unwrap().1, "idle 100%");
 }
+
+/// In many games the rules run before the movement, so they read what the last step has left.
+#[test]
+fn a_rule_sees_the_last_step_also_after_a_load() {
+    let (mut world, library, hero) = hero();
+    world.get_mut::<Animator>(hero).unwrap().set("speed", 3.0);
+    for _ in 0..90 {
+        animate(&mut world, &library, STEP);
+        let types = Types::new().add::<Animator>().add::<Transform>().clone();
+        let again: World = load_with(&save(&world), Reader::tolerant().give(Arc::new(types))).unwrap().0;
+        assert_eq!(animator(&world, hero), animator(&again, hero));
+    }
+}

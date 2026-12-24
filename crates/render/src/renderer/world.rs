@@ -285,6 +285,7 @@ pub struct World {
     grid: bool,
     /// Whether lamps have maps in the atlas, so that somebody asks for `disturbed`.
     tracks: bool,
+    /// Where something that casts a shadow has changed since the maps were drawn.
     disturbed: Vec<Bounds>,
     time: Option<f32>,
 }
@@ -660,7 +661,8 @@ impl World {
             && let Some(i) = nodes.iter().position(|n| n.pose.mirrored())
         {
             return Err(Fault::new("Mirrored objects need pipelines with the other winding")
-                .at(format!("{:?}", scene.instances[i].id), 0));
+                .at(format!("{:?}", scene.instances[i].id), 0)
+                .fix("Give the node a scale above 0 on every axis, and mirror the vertices of its mesh instead"));
         }
 
         let buffer = |label, contents: &[u8], usage| agentengine_gpu::initialized(gpu, label, contents, usage);

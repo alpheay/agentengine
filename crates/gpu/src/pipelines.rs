@@ -300,10 +300,9 @@ impl Pipelines {
         Ok(())
     }
     pub fn get(&self, name: &str) -> Result<&Pipeline> {
-        self.recipes
-            .iter()
-            .position(|r| r.name == name)
-            .and_then(|i| self.loaded.as_ref()?.get(i))
-            .ok_or_else(|| Fault::new(format!("Unloaded pipeline: {name}")))
+        self.recipes.iter().position(|r| r.name == name).and_then(|i| self.loaded.as_ref()?.get(i)).ok_or_else(|| {
+            Fault::new(format!("Unloaded pipeline: {name}"))
+                .fix("Declare it under this name, then load all pipelines before the first picture.")
+        })
     }
 }
