@@ -53,15 +53,19 @@ fn main() {
 `agentengine new NAME` writes such a game with a level, tests and instructions for agents, `--flat` one in two
 dimensions. `examples/marble.rs` and `examples/bricks.rs` are games in one file. `ui` describes panels and buttons,
 `draw` adds to a picture. A test plays as a player does: `Play::<Hop>::new(1)?.axis("ahead", 1.).step(20)`.
-`cargo run -- --export dist` builds a game for players: the program without the socket, and one pack of files.
+
+`cargo run -- --export dist` builds a game for players, without the socket and with all files in one pack: on a Mac an
+application, on Windows a program without a console. Its icon is `icon.png` beside Cargo.toml, else a made up one.
+Signing is up to you: `codesign --options runtime`, then `notarytool` and `stapler`, with a Developer ID; or `signtool`.
 
 ## What a scene file does alone
 
 `describe` has every component, `describe assets` every built-in texture, tile, model, sound and effect.
 
-- `mesh`, `material`, `light`, `sky`, `camera`; a model keeps the materials of its file, with holes and glass; flat `shape2`, `sprite`, `text2`, `tilemap`, `light2`, `camera2`.
-- `solid = {}` gives a collider in the form of what is drawn. `body`, `character`, `joint` need `step.physics`, flat ones
-  `step.physics2`. The log names a line that is missing.
+- `mesh`, `material`, `light`, `sky`, `camera`, flat `shape2`, `sprite`, `text2`, `tilemap`, `light2`, `camera2`. A
+  model keeps the materials of its file, with holes and glass.
+- `solid = {}` gives a collider in the form of what is drawn. `body`, `character`, `joint` need `step.physics`, flat
+  ones `step.physics2`. The log names a line that is missing.
 - A `walker` with a goal needs `step.navigate` before that, or `step.navigate2` in a flat world seen from above. It goes
   around whatever is solid, and around bodies that move. `link = { to = [0, 3, -1] }` is a ladder, a jump or a door, and
   `area = { size = [6, 2, 3], cost = 5 }` is mud, or a road below 1, or closed with `inf`.

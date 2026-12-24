@@ -330,12 +330,11 @@ pub fn walk(folder: &Path, depth: usize, visit: &mut dyn FnMut(&Path, &std::fs::
     }
 }
 
-/// `assets.pack` beside the program. It is opened once, for the scenes and for everything else.
+/// `assets.pack` of a program for players. It is opened once, for the scenes and for everything else.
 pub fn pack() -> Result<Option<Assets>> {
     static PACK: OnceLock<Result<Option<Assets>>> = OnceLock::new();
     let open = || {
-        let exe = std::env::current_exe()?;
-        let pack = exe.parent().map(|folder| folder.join("assets.pack")).filter(|pack| pack.is_file());
+        let pack = crate::args::beside().map(|folder| folder.join("assets.pack")).filter(|pack| pack.is_file());
         pack.map(Assets::open).transpose()
     };
     PACK.get_or_init(open).clone()

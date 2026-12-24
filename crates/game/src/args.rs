@@ -1,7 +1,7 @@
 //! What a game is told when it starts.
 use agentengine_core::{Fault, Result};
 use agentengine_reflect::closest;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// The arguments of every game. `--help` prints them.
 #[derive(Clone, Debug, PartialEq)]
@@ -79,7 +79,8 @@ pub const HELP: &str = "\
 --root FOLDER     where `.x` goes, with the socket, saves and recordings. The files of the game are then in the
                   present folder, and without this both are in that of its Cargo.toml
 --mute            no sound
---export FOLDER   build the game for players into this folder: `cargo run -- --export dist`";
+--export FOLDER   build the game for players into this folder: `cargo run -- --export dist`. `icon.png` beside
+                  Cargo.toml becomes its icon";
 
 impl Args {
     /// Without the name of the program.
@@ -134,9 +135,8 @@ impl Args {
     /// The folder with the files of the game. A tool that names a root starts the game there, and can itself have
     /// been started by cargo for another package.
     pub(crate) fn folder(&self) -> PathBuf {
-        // Players start the program from anywhere, and its files lie beside it.
         if cfg!(feature = "packaged")
-            && let Some(folder) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(PathBuf::from))
+            && let Some(folder) = beside()
         {
             return folder;
         }
@@ -146,6 +146,24 @@ impl Args {
         let above = || here.ancestors().find(|folder| folder.join("Cargo.toml").is_file()).map(PathBuf::from);
         cargo.or_else(above).unwrap_or(here.clone())
     }
+}
+
+/// The files of a program for players. It is started from anywhere, and they lie beside it.
+pub(crate) fn beside() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    Some(files_of(exe.parent()?))
+}
+
+/// In an application for the Mac only the program itself lies in its folder.
+fn files_of(program: &Path) -> PathBuf {
+    let contents = program.parent().filter(|_| program.ends_with("Contents/MacOS"));
+    contents.map_or(program.to_owned(), |contents| contents.join("Resources"))
+}
+
+#[test]
+fn an_application_for_the_mac_has_its_files_in_its_resources() {
+    assert_eq!(files_of(Path::new("/a/Hop.app/Contents/MacOS")), Path::new("/a/Hop.app/Contents/Resources"));
+    assert_eq!(files_of(Path::new("/a/dist")), Path::new("/a/dist"));
 }
 
 #[test]

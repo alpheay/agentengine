@@ -22,8 +22,10 @@ cannot be seen, and `sheet game,game+30,game+60` shows several moments in one pi
 heard, from where and how loud, and `log` when it began.
 Try something without keeping it: `agentengine try "set world/player/player/jump 12; send jump; step 30; shot"`.
 
-For players: `cargo run -- --export dist` builds the program and one pack with all files into `dist`. It has no socket
-and nothing else for agents.
+For players: `cargo run -- --export dist` builds the program with all files, and without the socket or anything else for
+agents. On a Mac it is an application with the `title` of the settings, on Windows and Linux a folder. The icon is
+`icon.png` beside this file, a square of 1024 pixels, or one that is made up. Before others can open it without a
+warning, its owner signs it: on a Mac with `codesign --options runtime` and `notarytool`, on Windows with `signtool`.
 
 ## What needs no code
 

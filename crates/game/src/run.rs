@@ -295,6 +295,12 @@ fn window<G: Game>(host: Host<G>, args: &Args) -> Result<bool> {
     let attrs = WindowAttributes::default()
         .with_title(settings.title.clone())
         .with_inner_size(winit::dpi::LogicalSize::new(width, height));
+    // `--export` has linked it in.
+    #[cfg(all(windows, feature = "packaged"))]
+    let attrs = {
+        use winit::platform::windows::IconExtWindows;
+        attrs.with_window_icon(winit::window::Icon::from_resource(1, None).ok())
+    };
     let mut screen = Screen {
         socket: Socket::open(&host, args.hold)?,
         speaker: (!args.mute).then(Speaker::new),
