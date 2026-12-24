@@ -30,3 +30,7 @@ zstd.workspace = true
 
 [dev-dependencies]
 agentengine-testkit.workspace = true
+
+[[example]]
+name = "measure"
+required-features = ["space"]
