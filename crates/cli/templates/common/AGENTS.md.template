@@ -27,7 +27,8 @@ and nothing else for agents.
 ## What needs no code
 
 Ask before you write: `agentengine describe` lists commands, state and components, `describe NAME` explains one
-of them, `describe scenes` how scene files are written. These work from a scene file alone:
+of them, `describe scenes` how scene files are written, `describe Step` or `describe Physics` what the code can call,
+and `describe keys` the names of keys. These work from a scene file alone:
 
 {{parts}}
 

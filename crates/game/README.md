@@ -58,6 +58,7 @@ dimensions. `examples/marble.rs` and `examples/bricks.rs` are games in one file.
 ## What a scene file does alone
 
 `describe` has every component, `describe assets` every built-in texture, tile, model, sound and effect.
+`describe Step`, `Frame`, `Physics`, … has the functions that the code can call, `describe keys` the names of keys.
 
 - `mesh`, `material`, `light`, `sky`, `camera`; flat `shape2`, `sprite`, `text2`, `tilemap`, `light2`, `camera2`.
 - `solid = {}` gives a collider in the form of what is drawn. `body`, `character`, `joint` need `step.physics`, flat ones

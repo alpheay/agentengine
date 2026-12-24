@@ -167,12 +167,15 @@ shot [FILE] [--view V] [--eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME
     ("press", "\
 press KEY [--for N] | click X Y [--button right] | type TEXT
 input key NAME down|up | input button NAME down|up | input pointer X Y | input wheel X Y | input text TEXT
-  What a player does. `press` holds the key for N ticks (1), `click` for one. `controls` lists the names.
+  What a player does. `press` holds the key for N ticks (1), `click` for one. `controls` lists
+  what this game uses, `describe keys` all names.
   Commands (`send`) are more exact; use these to test the input itself."),
     ("act", "\
 ui | act WIDGET ACTION [VALUE]
   `ui` shows the widgets as text with their paths. `act menu/start click`, `act settings/volume set 0.5`."),
-    ("describe", "describe [NAME]\n  The commands and the state as types with their comments, limits and defaults. NAME asks for one of them."),
+    ("describe", "describe [NAME]\n  The commands and the state as types with their comments, limits and defaults. NAME asks for one of them,
+  or for a type of the code, such as Step, Frame, World or Physics: its functions with their comments. Also
+  `describe scenes`, `describe assets` and `describe keys`."),
     ("save", "\
 save [NAME] | load [NAME]
   The whole state in .x/saves/NAME.state (`quick` without a name), or in a file when NAME is a path."),
