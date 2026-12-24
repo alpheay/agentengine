@@ -77,6 +77,8 @@ pub enum Action {
     State {
         paths: Vec<String>,
         depth: Option<u64>,
+        /// Also what has its default.
+        full: bool,
     },
     Set {
         path: String,
@@ -205,10 +207,12 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
         }
         "state" => {
             let depth = args.number("--depth")?;
+            // Whoever wants to see the defaults guesses one of them.
+            let full = args.flag("--full") | args.flag("--defaults");
             let paths: Vec<String> = args.rest()?.into_iter().map(|word| word.text).collect();
             // All of a state is long, so without a path only its outline is shown.
             let depth = if paths.is_empty() { depth.or(Some(2)) } else { depth };
-            Action::State { paths: if paths.is_empty() { vec![String::new()] } else { paths }, depth }
+            Action::State { paths: if paths.is_empty() { vec![String::new()] } else { paths }, depth, full }
         }
         "set" => {
             let path = args.need("a path and a value")?.text;
@@ -344,12 +348,12 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
 }
 
 /// `--diff` may stand alone or have a path.
-fn optional_path(args: &mut Args, name: &'static str) -> Result<Option<String>> {
+pub fn optional_path(args: &mut Args, name: &'static str) -> Result<Option<String>> {
     match args.text(name) {
         Err(_) => Ok(Some(String::new())),
-        // `step --diff 5` means five steps.
-        Ok(Some(count)) if count.parse::<u64>().is_ok() => {
-            args.put(count);
+        // `step --diff 5` means five steps, and `try --diff "send jump; step"` has a script behind it.
+        Ok(Some(other)) if other.parse::<u64>().is_ok() || other.contains([' ', ';', '\n']) => {
+            args.put(other);
             Ok(Some(String::new()))
         }
         found => found,
@@ -552,6 +556,8 @@ mod tests {
         assert_eq!(step("step 5 --diff a/b"), (5, String::new(), 1, Some("a/b".into())));
         assert_eq!(step("step 5 --diff"), (5, String::new(), 1, Some(String::new())));
         assert!(one("step 5 --every 3").is_err());
+        let full = |text: &str| matches!(one(text), Ok(Action::State { full: true, .. }));
+        assert!(full("state a --full") && full("state --defaults a") && !full("state a"));
     }
 
     #[test]

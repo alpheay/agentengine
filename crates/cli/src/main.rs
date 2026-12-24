@@ -3,6 +3,7 @@ mod args;
 mod check;
 mod compare;
 mod compile;
+mod digest;
 mod doctor;
 mod games;
 mod help;
@@ -116,7 +117,7 @@ pub fn execute(context: &mut Context, command: &str, words: Vec<Word>) -> Result
             play::run(&mut play::find(context)?, context, &steps)
         }
         "try" => {
-            let diff = args.text("--diff")?;
+            let diff = step::optional_path(&mut args, "--diff")?;
             let steps = script(context, args.left())?;
             play::attempt(&mut play::find(context)?, context, &steps, diff.as_deref())
         }

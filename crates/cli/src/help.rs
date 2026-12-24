@@ -9,7 +9,7 @@ A round is one call: agentengine restart \"until player/on_floor; send jump; ste
   run [SCRIPT]                 build, start without a window, held at its first tick; replaces the old one
   restart [SCRIPT]             build again and go on from the present state; the old game stays if that fails
   do SCRIPT | FILE | -         steps separated by ; or lines, up to the first that fails
-  try SCRIPT [--diff PATH]     the same, tell what changed, then put everything back
+  try SCRIPT [--diff PATH]     the same, tell what changed that matters (--all: everything), put all back
   check [--types]              compiler errors, warnings, and mistakes in scene and data files
   test [NAME]                  tests of cargo, tests/*.play (scripts) and tests/*.replay (recordings)
   record FILE SCRIPT           play a script and keep its commands and hashes; replay FILE checks them
@@ -20,7 +20,7 @@ A round is one call: agentengine restart \"until player/on_floor; send jump; ste
 Steps, alone as commands or in a SCRIPT:
   step [N] [--watch PATH,..] [--every K] [--diff [PATH]]     let ticks pass (60 a second); table or changes
   until PATH [OP VALUE] [--max N] [--watch PATH,..]          step until it is so. OP: == != < <= > >= gone there
-  state [PATH ..] [--depth N]        values; * matches within one key; without a path an outline of all
+  state [PATH ..] [--depth N] [--full]     values; * within one key; --full with those at their default
   set PATH VALUE                     change the state itself (a recording is then no proof any more)
   send jump | send move x=1 y=0 | send {move: {x: 1}} [--for N]     give a command; it counts in the next step
   expect PATH [OP VALUE] [--within X]     fail unless every match is so
@@ -81,7 +81,8 @@ do SCRIPT | do FILE | do -
     ("try", "\
 try SCRIPT [--diff PATH]
   Saves the state, runs the script, and goes back to the state before, also after a failed step. A script
-  that only sends, sets and steps is followed by everything it has changed; --diff PATH asks for a part."),
+  that only sends, sets and steps is followed by what it has changed; --diff PATH asks for a part. Changes
+  too small to matter and what the engine notes for itself are named in the last line; --all shows them."),
     ("check", "\
 check [--types]
   Compiles everything including tests and shows errors and warnings, parses every .toml file, then starts
@@ -128,7 +129,9 @@ step [N] [--watch PATH,..] [--every K] [--diff [PATH]]
   Computes N ticks (one without a number) as fast as it can and holds the world after them.
   --watch PATH   a table of the values over time, about 20 rows or one every K ticks. Values that never
                  change stand below it in one line.
-  --diff [PATH]  what has changed: `path: old -> new`, + for a new part and - for one that is gone"),
+  --diff [PATH]  what has changed: `path: old -> new`, + for a new part and - for one that is gone. What is
+                 too small to matter, and the notes of the engine, are named in the last line. --all or a
+                 PATH to one value shows them"),
     ("until", "\
 until PATH [OP VALUE] [--max N] [--watch PATH,..] [--every K]
   Steps until the value at PATH fits, at most N ticks (3600), and fails if it never does. Without OP the
@@ -136,10 +139,12 @@ until PATH [OP VALUE] [--max N] [--watch PATH,..] [--every K]
   after the jump. With a * one match is enough. `gone` waits until nothing is there any more, and `there`
   until something is. In a shell without quotes: eq ne lt le gt ge."),
     ("state", "\
-state [PATH ..] [--depth N]
+state [PATH ..] [--depth N] [--full]
   `path = value`, one line for each part of what is long. * stands for any characters within one key:
   `state \"enemy*/health\"`. --depth 1 shows only the next level, with {12} for a part that has 12 parts.
-  Without a path it is an outline of the whole state."),
+  Without a path it is an outline of the whole state. Settings of the engine's components that have their
+  default are counted, not shown; --full (or --defaults) shows them, and so does a path to one of them.
+  Position, velocity and what else moves by itself is always shown."),
     ("set", "\
 set PATH VALUE
   VALUE is JSON or plain text. An object changes only the fields that it names. The answer is the value as

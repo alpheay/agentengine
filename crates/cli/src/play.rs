@@ -1,4 +1,5 @@
 //! Runs the steps of a script in a game.
+use crate::digest::{Marks, digest};
 use crate::games::{self, Game, folder, prune};
 use crate::out::Context;
 use crate::problem::{Kind, Problem, Result};
@@ -25,7 +26,19 @@ struct Done {
     /// Only worth a line when nothing else was asked.
     quiet: bool,
     advice: &'static str,
+    /// Said also when the text is too long to be shown.
+    note: String,
 }
+
+/// A state to compare a later one with.
+pub struct Before {
+    state: Value,
+    /// With them only what matters is told.
+    marks: Option<Marks>,
+}
+
+/// How to see more of a long list of changes.
+const PART: &str = "name a part with `--diff PATH`, or use `--lines N` or `--all`";
 
 pub struct Player<'a> {
     pub game: &'a mut Game,
@@ -72,7 +85,8 @@ impl<'a> Player<'a> {
                 let value = json!({"step": step.text, "tick": tick, "ok": done.value});
                 self.context.say(&value.to_string());
             } else if !done.text.is_empty() && (alone || !done.quiet) {
-                let text = show::cut(done.text, self.context.most, done.advice);
+                let mut text = show::cut(done.text, self.context.most, done.advice);
+                text.extend((!done.note.is_empty()).then_some(done.note));
                 self.say(tick, &text);
             }
         }
@@ -105,27 +119,35 @@ impl<'a> Player<'a> {
                 let value = self.filled(value)?;
                 self.until(path, *compare, &value, *max, watch)
             }
-            Action::State { paths, depth } => {
-                let mut args = json!({"paths": paths});
+            Action::State { paths, depth, full } => {
+                let whole = *full || self.context.json || self.context.most == usize::MAX;
+                let mut args = json!({"paths": paths, "brief": !whole});
                 if let Some(depth) = depth {
                     args["depth"] = (*depth).into();
                 }
                 let answer = self.call("state", args)?;
+                // An older game knows only the whole.
+                let (values, note) = match (answer.value.get("values"), answer.value.get("left_out")) {
+                    (Some(values), Some(left)) if left["defaults"].is_u64() => (values, left_out(left)),
+                    _ => (&answer.value, String::new()),
+                };
                 let mut text = Vec::new();
-                for (path, value) in answer.value.as_object().into_iter().flatten() {
+                for (path, value) in values.as_object().into_iter().flatten() {
                     show::lines(path, value, &mut text);
                 }
                 if text.is_empty() {
                     text.push(format!("nothing is at {}", paths.join(", ")));
                 }
                 let advice = "name a part, use `--depth 1`, `--lines N` or `--all`";
-                Ok(Done { tick: answer.tick, value: answer.value, text, advice, ..Done::default() })
+                Ok(Done { tick: answer.tick, value: answer.value, text, advice, note, ..Done::default() })
             }
             Action::Set { path, text } => {
-                let args = json!({"path": path, "text": self.written(text)?});
-                let answer = self.call("set", args)?;
+                let written = self.written(text)?;
+                let answer = self.call("set", json!({"path": path, "text": written}))?;
                 let mut text = Vec::new();
-                show::lines(path, &answer.value, &mut text);
+                // Nobody who makes an entity wants to read all that it has by itself.
+                let given = serde_json::from_str(&written).unwrap_or(Value::Null);
+                show::lines(path, &named(&given, &answer.value), &mut text);
                 Ok(Done { tick: answer.tick, value: answer.value, text, quiet: true, ..Done::default() })
             }
             Action::Send { command, count } => self.send(command, *count),
@@ -244,6 +266,7 @@ impl<'a> Player<'a> {
                     text,
                     quiet: empty,
                     advice: "`--lines N` or `--all`",
+                    ..Done::default()
                 })
             }
         }
@@ -324,7 +347,7 @@ impl<'a> Player<'a> {
     }
 
     fn pass(&mut self, count: u64, watch: &Watch, diff: Option<&str>) -> Result<Done> {
-        let before = diff.map(|path| self.whole(path)).transpose()?;
+        let before = diff.map(|path| self.seen(path)).transpose()?;
         let mut rows = Vec::new();
         let mut tick;
         if watch.paths.is_empty() {
@@ -348,22 +371,30 @@ impl<'a> Player<'a> {
             value["rows"] = rows.iter().map(row).collect();
         }
         if let (Some(before), Some(path)) = (before, diff) {
-            let after = self.whole(path)?;
-            let changes = changes(path, &before, &after);
+            let changes = self.changes(path, &before)?;
             value["changes"] = changes.clone().into();
             text.extend(changes);
         }
-        Ok(Done {
-            tick,
-            value,
-            text,
-            advice: "name a part with `--diff PATH`, or use `--lines N` or `--all`",
-            ..Done::default()
+        Ok(Done { tick, value, text, advice: PART, ..Done::default() })
+    }
+
+    /// The state at a path, to ask for the [`changes`](Self::changes) since then.
+    pub fn seen(&mut self, path: &str) -> Result<Before> {
+        // Somebody who names a part wants all of it, and so does a program.
+        let digested = path.is_empty() && !self.context.json && self.context.most != usize::MAX;
+        let marks = if digested { self.optional("marks")?.ok() } else { None };
+        Ok(Before { marks: marks.map(|marks| Marks::read(&marks)), state: self.whole(path)? })
+    }
+
+    pub fn changes(&mut self, path: &str, before: &Before) -> Result<Vec<String>> {
+        let after = self.whole(path)?;
+        Ok(match &before.marks {
+            Some(marks) => digest(&before.state, &after, marks),
+            None => changes(path, &before.state, &after),
         })
     }
 
-    /// Everything at a path, to compare it with later.
-    pub fn whole(&mut self, path: &str) -> Result<Value> {
+    fn whole(&mut self, path: &str) -> Result<Value> {
         let (_, parts) = self.look(&[path.to_owned()])?;
         Ok(match <[_; 1]>::try_from(parts) {
             Ok([(only, value)]) if only == path => value,
@@ -709,6 +740,34 @@ pub fn faults(game: &mut Game, context: &Context) -> Result<(Vec<Problem>, u64)>
     if known { Ok((faults, tick)) } else { Err(Problem::no("this game has nothing that can be read again")) }
 }
 
+/// What a short look at the state does not show.
+fn left_out(left: &Value) -> String {
+    let defaults = left["defaults"].as_u64().unwrap_or(0);
+    let memory: Vec<&str> = left["memory"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+    let settings = if defaults == 1 {
+        "1 setting at its default".into()
+    } else {
+        format!("{defaults} settings at their defaults")
+    };
+    let parts = [
+        (defaults > 0).then_some(settings),
+        (!memory.is_empty()).then(|| format!("what the engine notes for itself in {}", memory.join(", "))),
+    ];
+    let parts: Vec<String> = parts.into_iter().flatten().collect();
+    if parts.is_empty() { String::new() } else { format!("left out: {}. `--full` shows them", parts.join(", and ")) }
+}
+
+/// The parts of a value that somebody has named, as the state has them now.
+fn named(given: &Value, value: &Value) -> Value {
+    match (given, value) {
+        // A name can be an older one, and then all is shown.
+        (Value::Object(given), Value::Object(value)) if given.keys().all(|key| value.contains_key(key)) => {
+            given.iter().map(|(key, given)| (key.clone(), named(given, &value[key]))).collect::<Map<_, _>>().into()
+        }
+        _ => value.clone(),
+    }
+}
+
 /// Where in the script a step failed, and what has therefore not run.
 fn place(problem: Problem, steps: &[Step], i: usize, alone: bool) -> Problem {
     if alone {
@@ -760,7 +819,7 @@ fn close(value: &Value, wanted: &str, within: f64) -> std::result::Result<bool, 
     all.map(|all| all.into_iter().all(|near| near)).ok_or_else(|| format!("{value} and {wanted} are not both numbers"))
 }
 
-pub fn changes(path: &str, before: &Value, after: &Value) -> Vec<String> {
+fn changes(path: &str, before: &Value, after: &Value) -> Vec<String> {
     let mut out = Vec::new();
     // The parts at a path with a star have their whole path as key.
     show::diff(if path.contains('*') { "" } else { path }, before, after, &mut out);
@@ -850,12 +909,11 @@ pub fn attempt(game: &mut Game, context: &mut Context, steps: &[Step], diff: Opt
     player.told = Some(before);
     // A path that is not there is no reason to stay in the middle.
     let mut play = || {
-        let state = diff.map(|path| player.whole(path)).transpose()?;
+        let state = diff.map(|path| player.seen(path)).transpose()?;
         player.script(steps)?;
         let (Some(path), Some(state)) = (diff, state) else { return Ok(()) };
-        let changes = changes(path, &state, &player.whole(path)?);
-        let advice = "name a part with `--diff PATH`, or use `--lines N` or `--all`";
-        player.context.answer(changes.clone(), &json!({"changes": changes}), advice);
+        let changes = player.changes(path, &state)?;
+        player.context.answer(changes.clone(), &json!({"changes": changes}), PART);
         Ok(())
     };
     let result: Result<()> = play();

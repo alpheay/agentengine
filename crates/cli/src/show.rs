@@ -11,7 +11,7 @@ pub fn brief(value: &Value) -> String {
     brief_with(value, DIGITS)
 }
 
-fn brief_with(value: &Value, digits: i32) -> String {
+pub fn brief_with(value: &Value, digits: i32) -> String {
     let mut out = String::new();
     write(value, digits, false, &mut out);
     out
@@ -61,7 +61,9 @@ fn is_plain(text: &str, inside: bool) -> bool {
         return true;
     }
     let word = |c: char| c.is_alphanumeric() || "_-./#".contains(c) || (!inside && c == ' ');
-    let first = text.chars().next().is_some_and(|c| c.is_alphabetic() || "_#./".contains(c));
+    // `4s` is a text, and `4` or `4e5` would be a number.
+    let digit = text.starts_with(|c: char| c.is_ascii_digit()) && text.parse::<f64>().is_err();
+    let first = digit || text.starts_with(|c: char| c.is_alphabetic() || "_#./".contains(c));
     first && text.chars().all(word) && !text.ends_with(' ') && !["true", "false", "null"].contains(&text)
 }
 
@@ -178,8 +180,34 @@ fn is_vector(list: &[Value]) -> bool {
     list.len() <= 4 && list.iter().all(Value::is_number)
 }
 
+/// One part that differs between two states. A part that came has no `old`, and one that is gone no `new`.
+pub struct Change<'a> {
+    pub path: String,
+    pub old: Option<&'a Value>,
+    pub new: Option<&'a Value>,
+}
+
 /// What differs between two states, a line for each part. A part that came or went is told as a whole.
 pub fn diff(path: &str, before: &Value, after: &Value, out: &mut Vec<String>) {
+    let mut changes = Vec::new();
+    changed(path, before, after, &mut changes);
+    out.extend(changes.iter().map(|change| match (change.old, change.new) {
+        (Some(old), Some(new)) => format!("{}: {}", change.path, arrow(old, new, DIGITS)),
+        (Some(old), None) => format!("- {}", clip(&change.path, old)),
+        (None, new) => format!("+ {}", clip(&change.path, new.unwrap_or(&Value::Null))),
+    }));
+}
+
+/// `old -> new`, with as many digits as it takes to see the difference.
+pub fn arrow(old: &Value, new: &Value, digits: i32) -> String {
+    let pair = |digits| (brief_with(old, digits), brief_with(new, digits));
+    let shown = [digits, DIGITS].into_iter().map(pair).find(|(old, new)| old != new);
+    let (old, new) = shown.unwrap_or_else(|| (old.to_string(), new.to_string()));
+    format!("{old} -> {new}")
+}
+
+/// The parts that [`diff`] tells of.
+pub fn changed<'a>(path: &str, before: &'a Value, after: &'a Value, out: &mut Vec<Change<'a>>) {
     if before == after {
         return;
     }
@@ -187,36 +215,28 @@ pub fn diff(path: &str, before: &Value, after: &Value, out: &mut Vec<String>) {
         (Value::Object(a), Value::Object(b)) => {
             for (key, old) in a {
                 match b.get(key) {
-                    Some(new) => diff(&join(path, key), old, new, out),
-                    None => out.push(format!("- {}", clip(&join(path, key), old))),
+                    Some(new) => changed(&join(path, key), old, new, out),
+                    None => out.push(Change { path: join(path, key), old: Some(old), new: None }),
                 }
             }
             for (key, new) in b.iter().filter(|(key, _)| !a.contains_key(*key)) {
-                out.push(format!("+ {}", clip(&join(path, key), new)));
+                out.push(Change { path: join(path, key), old: None, new: Some(new) });
             }
         }
         (Value::Array(a), Value::Array(b)) if !(is_vector(a) && is_vector(b)) => {
             for i in 0..a.len().max(b.len()) {
                 let path = join(path, &i.to_string());
                 match (a.get(i), b.get(i)) {
-                    (Some(old), Some(new)) => diff(&path, old, new, out),
-                    (Some(old), None) => out.push(format!("- {}", clip(&path, old))),
-                    (None, Some(new)) => out.push(format!("+ {}", clip(&path, new))),
-                    (None, None) => {}
+                    (Some(old), Some(new)) => changed(&path, old, new, out),
+                    (old, new) => out.push(Change { path, old, new }),
                 }
             }
         }
-        _ => {
-            let (old, new) = (brief(before), brief(after));
-            // They differ in a digit that is not shown.
-            let same = old == new;
-            let (old, new) = if same { (before.to_string(), after.to_string()) } else { (old, new) };
-            out.push(format!("{path}: {old} -> {new}"));
-        }
+        _ => out.push(Change { path: path.to_owned(), old: Some(before), new: Some(after) }),
     }
 }
 
-fn clip(path: &str, value: &Value) -> String {
+pub fn clip(path: &str, value: &Value) -> String {
     let text = brief(value);
     match text.char_indices().nth(WIDTH) {
         Some((end, _)) => format!("{path} = {}...", &text[..end]),
@@ -328,13 +348,14 @@ mod tests {
     #[test]
     fn what_is_shown_can_be_read_again() {
         let value = json!({"name": "big crate", "kind": "crate-2", "at": [1.5, 0, -2], "on": true, "text": "true",
-            "empty": "", "number": "5", "odd key": {"a": null}, "quote": "say \"hi\"", "list": [], "é": "ü"});
+            "empty": "", "number": "5", "large": "4e5", "time": "4s", "id": "3v0", "odd key": {"a": null}, "quote": "say \"hi\"", "list": [], "é": "ü"});
         let text = brief(&value);
         assert!(
             text.starts_with("{name: \"big crate\", kind: crate-2, at: [1.5, 0, -2], on: true, text: \"true\""),
             "{text}"
         );
         assert_eq!(words::json(&text.as_str().into()).unwrap(), value);
+        assert!(text.contains("number: \"5\", large: \"4e5\", time: 4s, id: 3v0"), "{text}");
         assert_eq!(brief(&json!("two words")), "two words");
         assert_eq!(brief(&json!({"a": "{12}", "b": "[3]"})), "{a: {12}, b: [3]}");
     }
