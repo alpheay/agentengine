@@ -29,7 +29,7 @@ Steps, alone as commands or in a SCRIPT:
   shot [FILE] [--view NAME | --eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME,..]     prints the path
   sheet VIEW,VIEW [FILE]             several views in one picture
   press KEY [--for N], click X Y, type TEXT, input ..     as a player does
-  ui, act WIDGET ACTION [VALUE]      the widgets as text; use one
+  ui [WIDGET], act WIDGET ACTION [VALUE]     the widgets as text; use one
   inspect                            what is visible in the picture, as data
   describe [NAME]                    commands and state with their comments and limits
   scenes, scene NAME, scenarios, scenario NAME, controls, reload
@@ -170,8 +170,9 @@ input key NAME down|up | input button NAME down|up | input pointer X Y | input w
   What a player does. `press` holds the key for N ticks (1), `click` for one. `controls` lists the names.
   Commands (`send`) are more exact; use these to test the input itself."),
     ("act", "\
-ui | act WIDGET ACTION [VALUE]
-  `ui` shows the widgets as text with their paths. `act menu/start click`, `act settings/volume set 0.5`."),
+ui [WIDGET] | act WIDGET ACTION [VALUE]
+  `ui` shows the widgets as text with their paths, `ui menu` only those in `menu`.
+  `act menu/start click`, `act settings/volume set 0.5`."),
     ("describe", "describe [NAME]\n  The commands and the state as types with their comments, limits and defaults. NAME asks for one of them."),
     ("save", "\
 save [NAME] | load [NAME]

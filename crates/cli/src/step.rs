@@ -287,9 +287,8 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
             let value = joined(args)?.map(|word| words::json(&word)).transpose()?;
             plain("act", json!({"path": path, "act": act, "value": value}))
         }
-        "ui" | "inspect" | "controls" | "scenes" | "scenarios" | "hash" | "pause" | "resume" => {
-            plain(name, Value::Null)
-        }
+        "ui" => plain(name, args.maybe()?.map_or(Value::Null, |word| json!({"path": word.text}))),
+        "inspect" | "controls" | "scenes" | "scenarios" | "hash" | "pause" | "resume" => plain(name, Value::Null),
         "describe" => plain(name, json!({"about": args.maybe()?.map(|word| word.text).unwrap_or_default()})),
         "scene" | "scenario" => plain(name, json!({"name": args.need("a name")?.text})),
         "reload" => Action::Reload,
@@ -482,6 +481,13 @@ mod tests {
         assert_eq!(one("call find name=x n=2"), call(json!({"name": "x", "n": 2})));
         assert_eq!((one("call find {n: 2}"), one("call find")), (call(json!({"n": 2})), call(json!({}))));
         assert!(one("call find x").is_err());
+    }
+
+    #[test]
+    fn widgets_are_shown_all_or_below_a_path() {
+        let call = |args| Ok(Action::Call { verb: "ui".into(), args });
+        assert_eq!((one("ui"), one("ui menu/sound")), (call(Value::Null), call(json!({"path": "menu/sound"}))));
+        assert!(one("ui menu sound").is_err());
     }
 
     #[test]
