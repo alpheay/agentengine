@@ -53,6 +53,44 @@ impl Client {
     }
 }
 
+/// Nothing that a client writes ends the server or stays without an answer.
+#[test]
+fn the_protocol_has_an_answer_for_everything() {
+    let folder = Project::empty();
+    let mut client = Client::start(&folder);
+    let mut raw = |line: &[u8]| {
+        client.input.as_mut().unwrap().write_all(line).unwrap();
+        client.next()["error"]["code"].clone()
+    };
+    assert_eq!(raw(b"{\"id\": 1, \"method\": \"p\xffng\"}\n"), -32700);
+    assert_eq!(raw(b"[{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"ping\"}]\n"), -32600);
+    let error = client.ask("tools/call", json!({"name": "fly"}))["error"].clone();
+    assert_eq!(error["code"], -32602);
+    says(error["message"].as_str().unwrap(), &["no tool \"fly\"", "\"play\""]);
+    assert_eq!(client.ask("server/discover", json!({}))["error"]["code"], -32601);
+
+    // Since 2026-07-28 there is no `initialize`, and each request says its version.
+    let meta = |version: &str| json!({"io.modelcontextprotocol/protocolVersion": version, "io.modelcontextprotocol/clientCapabilities": {}});
+    let new = |mut params: Value| {
+        params["_meta"] = meta("2026-07-28");
+        params
+    };
+    let found = client.ask("server/discover", new(json!({})))["result"].clone();
+    assert_eq!((&found["resultType"], &found["supportedVersions"]), (&json!("complete"), &json!(["2026-07-28"])));
+    assert_eq!(found["_meta"]["io.modelcontextprotocol/serverInfo"]["name"], "agentengine");
+    assert!(found["ttlMs"].is_u64() && found["cacheScope"].is_string() && found["capabilities"]["tools"].is_object());
+    let tools = client.ask("tools/list", new(json!({})))["result"].clone();
+    assert!(tools["resultType"] == "complete" && tools["ttlMs"].is_u64() && tools["tools"].is_array(), "{tools}");
+    let said = client.ask("tools/call", new(json!({"name": "look", "arguments": {}})))["result"].clone();
+    assert_eq!((&said["resultType"], &said["isError"]), (&json!("complete"), &json!(true)));
+    let error = client.ask("tools/list", json!({"_meta": meta("1900-01-01")}))["error"].clone();
+    assert_eq!((&error["code"], &error["data"]["requested"]), (&json!(-32022), &json!("1900-01-01")));
+    assert!(error["data"]["supported"].as_array().unwrap().contains(&json!("2026-07-28")));
+    let mut poor = meta("2026-07-28");
+    poor.as_object_mut().unwrap().remove("io.modelcontextprotocol/clientCapabilities");
+    assert_eq!(client.ask("tools/list", json!({"_meta": poor}))["error"]["code"], -32602);
+}
+
 #[test]
 fn a_session() {
     let game = Project::new();
@@ -106,8 +144,14 @@ fn a_session() {
     assert_eq!(client.tool("picture", json!({"views": ["ball", "far"]})).2, 1);
     says(&client.tool("test", json!({})).0, &["ok: 1 test of cargo, 1 script, 1 recording passed"]);
     says(&client.tool("check", json!({"types": true})).0, &["ok: the code compiles"]);
-    let (said, failed, _) = client.tool("fly", json!({}));
-    assert!(failed && said.contains("no tool `fly`"));
+    let (said, failed, _) = client.tool("play", json!({"script": "step", "try": "yes"}));
+    assert!(failed && said.contains("`try` has to be a boolean"), "{said}");
+    // Without `replace` a recording stays as it is.
+    let again = json!({"script": "step", "record": "tests/a.replay"});
+    says(&client.tool("play", again.clone()).0, &["already exists", "`--replace`"]);
+    let mut again = again;
+    again["replace"] = true.into();
+    says(&client.tool("play", again).0, &["tests/a.replay"]);
 
     // A cancelled call gets no answer, and the next one does.
     let long = client.send("tools/call", json!({"name": "play", "arguments": {"script": "step 1000000000"}}));

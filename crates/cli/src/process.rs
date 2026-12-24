@@ -1,5 +1,6 @@
 //! Processes of the system: start one that outlives this program, find out what it is, end it.
 use std::io::Read;
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
@@ -43,20 +44,33 @@ pub fn ask(program: &str, args: &[&str]) -> Option<String> {
     said.ok().filter(|_| status.success()).map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
 }
 
-/// Whether the process with this number is still the program that was started with it. A number is given
-/// to another process some time after the first has ended.
-pub fn is_program(pid: u32, program: &std::path::Path) -> bool {
+/// Whether the process with this number is still the program that was started with it by its whole path.
+/// A number is given to another process some time after the first has ended.
+pub fn is_program(pid: u32, program: &Path) -> bool {
+    if cfg!(windows) {
+        return line(pid).contains(&name(program));
+    }
+    line(pid).starts_with(&*program.to_string_lossy())
+}
+
+/// Whether the process with this number is this tool, which a shell has started in whatever way.
+pub fn is_tool(pid: u32) -> bool {
+    line(pid).contains(&name(&std::env::current_exe().unwrap_or_default()))
+}
+
+fn name(program: &Path) -> String {
+    program.file_name().unwrap_or(program.as_os_str()).to_string_lossy().into_owned()
+}
+
+/// How the process with this number was called, or nothing.
+fn line(pid: u32) -> String {
     let pid = pid.to_string();
     let found = if cfg!(windows) {
         ask("tasklist", &["/NH", "/FO", "CSV", "/FI", &format!("PID eq {pid}")])
     } else {
         ask("ps", &["-ww", "-o", "command=", "-p", &pid])
     };
-    let name = if cfg!(windows) { program.file_name() } else { Some(program.as_os_str()) };
-    match (found, name) {
-        (Some(found), Some(name)) => found.contains(&*name.to_string_lossy()),
-        _ => false,
-    }
+    found.unwrap_or_default()
 }
 
 /// End a process without asking it. Only for one that [`is_program`] knows.
@@ -134,7 +148,8 @@ mod tests {
     fn knows_its_own_process() {
         let own = std::env::current_exe().unwrap();
         assert!(is_program(std::process::id(), &own));
-        assert!(!is_program(std::process::id(), std::path::Path::new("/somewhere/else")));
+        assert!(is_tool(std::process::id()) && !is_tool(4_000_000));
+        assert!(!is_program(std::process::id(), Path::new("/somewhere/else")));
         assert!(!is_program(4_000_000, &own));
     }
 

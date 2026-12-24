@@ -59,7 +59,7 @@ beside it. A line is one JSON object:
 | `until` | `path`, `compare` (`eq ne lt le gt ge there gone` or signs), `value`, `max`, `ms`; `soft` | `steps`, `path`, `value`; after `max` steps an error, or `unfinished` with `soft` |
 | `send` | `command`, as the game defines it | |
 | `scenarios`, `scenario` | `name` for the second | names |
-| `record` | `action` (`start` or `stop`), `file` | `file`, `bytes`, `edited` |
+| `record` | `action` (`start`, `stop` or `ask`), `file` | `file`, `bytes`, `edited`; for `ask` `running` |
 | `log` | `since`, a tick | list of `tick`, `event` |
 | `stats` | | `ticks`, and `median`, `p99`, `worst` in ms |
 | `quit` | | comes before the game ends |

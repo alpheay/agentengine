@@ -145,6 +145,8 @@ impl<'a> Player<'a> {
             Action::Repeat { count, steps } => {
                 let mut tick = 0;
                 for round in 1..=*count {
+                    // The steps in it can be such that take no time by themselves.
+                    self.in_time(&format!("{} of {count} rounds are done", round - 1), "")?;
                     tick = self.steps(steps, false).map_err(|mut problem| {
                         problem.place = format!("round {round} of {count}, {}", problem.place);
                         problem
@@ -292,8 +294,9 @@ impl<'a> Player<'a> {
         if !self.context.left().is_zero() {
             return Ok(());
         }
+        let next = if next.is_empty() { String::new() } else { format!("{next}; ") };
         Err(Problem::new(Kind::Late, format!("the time is over: {done}"))
-            .fix(format!("{next}; `--timeout 600` gives more time")))
+            .fix(format!("{next}`--timeout 600` gives more time")))
     }
 
     fn pass(&mut self, count: u64, watch: &Watch, diff: Option<&str>) -> Result<Done> {
@@ -592,8 +595,9 @@ impl<'a> Player<'a> {
             });
         }
         let text = faults.iter().map(|p| p.to_string()).collect::<Vec<_>>().join("\n");
-        let cause = format!("{} files keep their old contents\n{text}", faults.len());
-        Err(Problem::no(cause.replacen("1 files keep", "1 file keeps", 1)))
+        let who =
+            if faults.len() == 1 { "1 file keeps its".into() } else { format!("{} files keep their", faults.len()) };
+        Err(Problem::no(format!("{who} old contents\n{text}")))
     }
 
     /// A value to compare with, in which `$name` stands for what `let` has kept.
@@ -761,12 +765,11 @@ fn sign(compare: Compare) -> &'static str {
 pub fn find(context: &mut Context) -> Result<Game> {
     let mut game = games::find(context)?;
     let start = format!("try-{}-", game.entry.pid);
-    let own = std::env::current_exe().unwrap_or_default();
     for file in std::fs::read_dir(game.root.join(".x").join("saves")).into_iter().flatten().flatten() {
         let name = file.file_name().to_string_lossy().into_owned();
         let tool = name.strip_prefix(&start).and_then(|rest| rest.strip_suffix(".state")?.parse().ok());
         // The other `try` may still be at work.
-        if tool.is_some_and(|tool| !process::is_program(tool, &own)) {
+        if tool.is_some_and(|tool| !process::is_tool(tool)) {
             // The game takes a moment to notice that nobody wants its steps any more.
             let mut tick = None;
             while tick.replace(game.call(context, "hash", Value::Null)?.tick) != tick && !context.left().is_zero() {
@@ -783,13 +786,24 @@ pub fn find(context: &mut Context) -> Result<Game> {
 
 /// Run a script, tell what it did, and put everything back as it was.
 pub fn attempt(game: &mut Game, context: &mut Context, steps: &[Step], diff: Option<&str>) -> Result<()> {
-    let was_held = game.client.held;
-    let before = game.call(context, "pause", Value::Null)?.tick;
-    let hash = game.call(context, "hash", Value::Null)?.value;
+    // An older game does not know the question, and then loses its recording as before.
+    let recording = game.call(context, "record", json!({"action": "ask"}));
+    if recording.is_ok_and(|answer| answer.value["running"] == true) {
+        let cause = "a recording is running, and it would prove nothing after a `try`: going back is no command";
+        return Err(Problem::no(cause).fix("`record stop` first, or `do` instead of `try`"));
+    }
     // The names say who has to put it back, see `find`.
     let name = format!("try-{}-{}.state", game.entry.pid, std::process::id());
     let file = folder(&game.root, "saves")?.join(name);
-    game.call(context, "save", json!({"file": file}))?;
+    let was_held = game.client.held;
+    let before = game.call(context, "pause", Value::Null)?.tick;
+    let hash = game.call(context, "hash", Value::Null)?.value;
+    if let Err(problem) = game.call(context, "save", json!({"file": file})) {
+        if !was_held {
+            game.call(context, "resume", Value::Null)?;
+        }
+        return Err(problem);
+    }
     // A script that asks for nothing wants to know what has changed.
     let looks = |step: &Step| {
         !matches!(
@@ -805,18 +819,17 @@ pub fn attempt(game: &mut Game, context: &mut Context, steps: &[Step], diff: Opt
     let diff = diff.or((!steps.iter().any(looks)).then_some(""));
     let mut player = Player::new(game, context);
     player.told = Some(before);
-    let state = diff.map(|path| player.whole(path)).transpose()?;
-    let mut result = player.script(steps);
-    if let (Ok(()), Some(path), Some(state)) = (&result, diff, state) {
-        result = player.whole(path).map(|after| {
-            let changes = changes(path, &state, &after);
-            context.answer(
-                changes.clone(),
-                &json!({"changes": changes}),
-                "name a part with `--diff PATH`, or use `--lines N` or `--all`",
-            );
-        });
-    }
+    // A path that is not there is no reason to stay in the middle.
+    let mut play = || {
+        let state = diff.map(|path| player.whole(path)).transpose()?;
+        player.script(steps)?;
+        let (Some(path), Some(state)) = (diff, state) else { return Ok(()) };
+        let changes = changes(path, &state, &player.whole(path)?);
+        let advice = "name a part with `--diff PATH`, or use `--lines N` or `--all`";
+        player.context.answer(changes.clone(), &json!({"changes": changes}), advice);
+        Ok(())
+    };
+    let result: Result<()> = play();
     if result.as_ref().is_err_and(|problem| problem.kind == Kind::Lost) {
         // There is no game left to put back. The file is a way to look at it again.
         return result.map_err(|problem| {
