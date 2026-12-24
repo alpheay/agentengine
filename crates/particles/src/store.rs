@@ -152,14 +152,20 @@ impl Store {
             self.changed = true;
         }
     }
-    /// Make room for everything that was taken, and upload what changed. Living particles keep their places.
-    pub fn flush(&mut self, gpu: &Gpu, encoder: &mut CommandEncoder) -> Result<()> {
+    /// Whether the next [`flush`](Self::flush) writes something.
+    pub fn changed(&self) -> bool {
+        self.changed
+    }
+    /// Make room for everything that was taken, and upload what changed. Living particles keep their places. With
+    /// `leave` it goes on in copies, because a picture that is not submitted yet shows what is in these buffers.
+    pub fn flush(&mut self, gpu: &Gpu, encoder: &mut CommandEncoder, leave: bool) -> Result<()> {
         let grow = |old: &mut Buffer, label: &str, bytes: u64, encoder: &mut CommandEncoder| -> Result<bool> {
-            if old.size() >= bytes {
+            let fits = old.size() >= bytes;
+            if fits && !leave {
                 return Ok(false);
             }
-            let new = buffer(gpu, label, (bytes * 5 / 4).max(old.size() * 2), old.usage())
-                .or_else(|_| buffer(gpu, label, bytes, old.usage()))?;
+            let more = if fits { old.size() } else { (bytes * 5 / 4).max(old.size() * 2) };
+            let new = buffer(gpu, label, more, old.usage()).or_else(|_| buffer(gpu, label, bytes, old.usage()))?;
             encoder.copy_buffer_to_buffer(old, 0, &new, 0, old.size());
             *old = new;
             Ok(true)
@@ -167,6 +173,10 @@ impl Store {
         let mut new = grow(&mut self.particles, "particles", u64::from(self.places.end) * PARTICLE, encoder)?;
         new |= grow(&mut self.points, "particle tails", u64::from(self.point_places.end) * 16, encoder)?;
         let bytes: &[u8] = bytemuck::cast_slice(&self.list);
+        if leave {
+            self.kinds = buffer(gpu, "particle emitters", self.kinds.size(), self.kinds.usage())?;
+            (new, self.changed) = (true, true);
+        }
         if enlarge(gpu, &mut self.kinds, "particle emitters", bytes.len() as u64)? {
             (new, self.changed) = (true, true);
         }
@@ -176,8 +186,13 @@ impl Store {
         self.revision += u64::from(new);
         Ok(())
     }
-    pub fn set_tables(&mut self, gpu: &Gpu, tables: &[[f32; 4]], surfaces: &[[f32; 4]]) -> Result<()> {
+    /// The colours and motions of all effects. `leave` is that of [`flush`](Self::flush).
+    pub fn set_tables(&mut self, gpu: &Gpu, tables: &[[f32; 4]], surfaces: &[[f32; 4]], leave: bool) -> Result<()> {
         let (tables, surfaces) = (bytemuck::cast_slice(tables), bytemuck::cast_slice(surfaces));
+        if leave {
+            self.tables = buffer(gpu, "particle colours", self.tables.size(), self.tables.usage())?;
+            self.revision += 1;
+        }
         let mut new = enlarge(gpu, &mut self.tables, "particle colours", tables.len() as u64)?;
         new |= enlarge(gpu, &mut self.surfaces, "particle surfaces", surfaces.len() as u64)?;
         gpu.queue.write_buffer(&self.tables, 0, tables);
