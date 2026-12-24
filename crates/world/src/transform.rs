@@ -23,6 +23,17 @@ impl Transform {
     pub fn at(position: Vec3) -> Self {
         Self { position, ..Self::default() }
     }
+    /// Turned around an axis of its own, on top of what it was: `Transform::at(at).turned(Vec3::UP, 90.)`.
+    pub fn turned(mut self, axis: Vec3, degrees: f32) -> Self {
+        if !axis.is_zero_approx() {
+            self.rotation *= Quat::from_axis_angle(axis.normalized(), f64::from(degrees).to_radians());
+        }
+        self
+    }
+    pub fn scaled(mut self, scale: Vec3) -> Self {
+        self.scale = scale;
+        self
+    }
     pub fn matrix(&self) -> Transform3D {
         Transform3D { basis: Basis::from(self.rotation).scaled_local(self.scale), origin: self.position }
     }
