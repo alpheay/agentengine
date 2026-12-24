@@ -294,6 +294,15 @@ pub(crate) enum Ask {
     Quit,
 }
 
+/// Which parts of the engine this tick has called, see [`crate::hints`].
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Ran {
+    pub physics: bool,
+    pub physics2: bool,
+    pub navigate: bool,
+    pub navigate2: bool,
+}
+
 /// What a tick tells the outside. It is not part of the state, so a recording does not repeat it.
 #[derive(Clone, Default)]
 pub(crate) struct Told {
@@ -309,6 +318,7 @@ pub(crate) struct Told {
     pub faults: Vec<Fault>,
     /// What may be wrong.
     pub warnings: Vec<Fault>,
+    pub ran: Ran,
 }
 
 /// One tick of a game.
@@ -392,10 +402,12 @@ impl<C> Step<'_, C> {
     /// with [`Feet`](crate::animation::Feet) stand on the ground. Call it once in each step, after everything that
     /// pushes or steers.
     ///
-    /// It is `physics.step(world)` and what belongs to it: colliders with the shape `model` get the triangles of the
-    /// file with that name.
+    /// It is `physics.step(world)` and what belongs to it: [`Solid`](crate::Solid) entities get the collider of what is
+    /// drawn, and colliders with the shape `model` the triangles of the file with that name.
     #[cfg(feature = "physics")]
     pub fn physics(&mut self, world: &mut World, physics: &mut crate::physics::Physics) {
+        self.told.ran.physics = true;
+        crate::bodies::fit(world);
         crate::bodies::give_models(world, physics, &self.base.library);
         physics.step(world);
         crate::bodies::turn(world);
@@ -406,7 +418,8 @@ impl<C> Step<'_, C> {
     /// The same in the plane. A `collider2` on a tile map gets the shape of all tiles with the tag `solid`.
     #[cfg(feature = "physics-flat")]
     pub fn physics2(&mut self, world: &mut World, physics: &mut crate::physics::Physics2) {
-        crate::bodies::fit_tiles(world, &self.base.library);
+        self.told.ran.physics2 = true;
+        crate::bodies::fit2(world, &self.base.library);
         physics.step(world);
     }
 
@@ -422,7 +435,9 @@ impl<C> Step<'_, C> {
         navigation: &mut crate::Navigation,
         physics: &mut crate::physics::Physics,
     ) -> Vec<agentengine_nav::Event> {
+        self.told.ran.navigate = true;
         if navigation.is_new() {
+            crate::bodies::fit(world);
             crate::bodies::give_models(world, physics, &self.base.library);
             physics.sync(world);
         }
@@ -436,6 +451,7 @@ impl<C> Step<'_, C> {
     }
     /// The same in a flat world seen from above: around the tiles with the tag `solid`.
     pub fn navigate2(&mut self, world: &mut World, navigation: &mut crate::Navigation2) -> Vec<agentengine_nav::Event> {
+        self.told.ran.navigate2 = true;
         navigation.look(world, &self.base.library.art(), self.tick.0);
         #[cfg(feature = "physics-flat")]
         crate::walking::prepare(world, |world, entity| world.has::<crate::physics::Character2>(entity).then_some(0.));

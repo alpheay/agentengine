@@ -9,6 +9,11 @@ use std::fmt::Write;
 /// Everything, or what has to do with `about`: a type, a component, a command or a field.
 pub fn describe<G: Game>(base: &Base, about: &str) -> Result<String> {
     let types = &*base.types;
+    match about {
+        "scenes" => return Ok(agentengine_scene::describe(types)),
+        "assets" => return Ok(crate::stock::all(&base.library)),
+        _ => {}
+    }
     let mut shapes = Shapes::default();
     let command = G::Command::describe(&mut shapes);
     let commands = shapes.types().count();
@@ -24,9 +29,6 @@ pub fn describe<G: Game>(base: &Base, about: &str) -> Result<String> {
     let text = plain(&shapes.text());
     let blocks: Vec<(&TypeShape, &str)> = shapes.types().zip(text.trim_end().split("\n\n")).collect();
     let mut out = String::new();
-    if about == "scenes" {
-        return Ok(agentengine_scene::describe(types));
-    }
     if about.is_empty() || about == "commands" {
         let _ = writeln!(out, "# {}: commands\n", G::NAME);
         let examples = examples(&command, &shapes);
@@ -63,7 +65,10 @@ pub fn describe<G: Game>(base: &Base, about: &str) -> Result<String> {
         if !scenes.is_empty() {
             let _ = writeln!(out, "\n# Scenes\n\n{}", scenes.join(", "));
         }
-        out.push_str("\nHow scene files are written: {\"about\": \"scenes\"}.\n");
+        out.push_str(
+            "\nHow scene files are written: {\"about\": \"scenes\"}. The names of sounds, effects, models, tiles and\n\
+             textures: {\"about\": \"assets\"}.\n",
+        );
         return Ok(out);
     }
     let same = |name: &str| name.eq_ignore_ascii_case(about) || name.replace('_', "").eq_ignore_ascii_case(about);
@@ -82,6 +87,9 @@ pub fn describe<G: Game>(base: &Base, about: &str) -> Result<String> {
         }
     }
     if wanted.is_empty() {
+        if let Some(found) = crate::stock::one(&base.library, about) {
+            return found;
+        }
         let names = blocks.iter().map(|(shape, _)| shape.name.as_str()).chain(parts.keys().copied());
         return Err(Fault::new(format!("there is no type, component or field `{about}`")).fix(closest(about, names)));
     }

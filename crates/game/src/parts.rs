@@ -321,22 +321,20 @@ transform.rotation = [-38, 0, 0]
 camera = {}
 [entities.ground]
 at = [0, -0.5, 0]
-mesh.box = { size = [16, 1, 16] }
-collider.shape.box = { size = [16, 1, 16] }
+mesh.box.size = [16, 1, 16]
+solid = {}
 [entities.wall]
 at = [0, 1, 0]
-mesh.box = { size = [8, 2, 0.5] }
+mesh.box.size = [8, 2, 0.5]
 material = { color = "#c98a5a" }
-collider.shape.box = { size = [8, 2, 0.5] }
+solid = {}
 [entities.prey]
 at = [0, 0, 4]
 character = {}
-collider = { shape.capsule = { radius = 0.3, height = 1.8 }, offset = [0, 0.9, 0] }
 animator = { model = "mannequin", graph = "person" }
 [entities.guard]
 at = [1, 0, -4]
 character = {}
-collider = { shape.capsule = { radius = 0.3, height = 1.8 }, offset = [0, 0.9, 0] }
 walker = { goal.entity = "prey", speed = 3 }
 turns = {}
 animator = { model = "mannequin", graph = "person" }
@@ -388,7 +386,7 @@ at = [6, 4]
 camera2 = { height = 9 }
 [entities.level]
 at = [0, 0]
-collider2 = {}
+solid = {}
 [entities.level.tilemap]
 sets = ["blocks"]
 [[entities.level.tilemap.layers]]
@@ -405,13 +403,13 @@ cells.rows = [
 [entities.rat]
 at = [1.5, 5.5]
 shape2 = { form.circle = { radius = 0.3 }, fill = "#ffcc44", layer = 1 }
-collider2.shape.ball = { radius = 0.3 }
+solid = {}
 character2 = { gravity_scale = 0 }
 walker = { goal.point = [10.5, 5.5, 0], speed = 3, radius = 0.3 }
 [entities.ball]
 at = [8.5, 5]
 shape2 = { form.circle = { radius = 0.3 }, fill = "#ff8844", layer = 1 }
-collider2.shape.ball = { radius = 0.3 }
+solid = {}
 body2 = {}
 "##;
 
@@ -443,7 +441,7 @@ fn a_collider_takes_the_triangles_of_a_model_file() {
     write(
         folder.path(),
         "scenes/main.toml",
-        "[entities.ramp]\nat = [0, 0, 0]\nmesh.model.file = \"ramp.glb\"\ncollider.shape.model.name = \"ramp.glb\"\n\
+        "[entities.ramp]\nat = [0, 0, 0]\nmesh.model.file = \"ramp.glb\"\nsolid = {}\n\
         [entities.ball]\nat = [0, 3, 0]\nbody = {}\ncollider.shape.ball.radius = 0.2\n\
         [entities.walker]\nat = [0, 0, 0]\nwalker = {}",
     );
@@ -487,4 +485,47 @@ fn ramp() -> Vec<u8> {
     file.extend(b"BIN\0");
     file.extend(data);
     file
+}
+
+/// Loads a scene and forgets the lines that make it live.
+#[derive(Clone, Reflect)]
+struct Forgetful<const SHOWS: bool> {
+    world: World,
+}
+impl<const SHOWS: bool> Game for Forgetful<SHOWS> {
+    const NAME: &str = "forgetful";
+    type Command = ();
+    fn new(start: &mut Start) -> Result<Self> {
+        let mut world = start.world();
+        let hero = world.spawn("hero");
+        world.insert(hero, Transform::default());
+        world.insert(hero, Character::default());
+        world.insert(hero, Walker::default());
+        let ball = world.spawn("ball");
+        world.insert(ball, Transform2::default());
+        world.insert(ball, Body2::default());
+        world.insert(ball, Camera2::default());
+        Ok(Self { world })
+    }
+    fn step(&mut self, _: &mut Step<()>) {}
+    fn world(&self) -> Option<&World> {
+        SHOWS.then_some(&self.world)
+    }
+}
+
+#[test]
+fn a_forgotten_line_is_told() {
+    fn hints<G: Game>() -> Vec<String> {
+        let mut session = Session::<G>::new(1, None, std::env::temp_dir()).unwrap();
+        (0..300).for_each(|_| session.step());
+        let log = session.log(Tick(0)).into_iter();
+        log.filter(|(_, event)| event["level"] == "warn").map(|(_, event)| event["text"].to_string()).collect()
+    }
+    let told = hints::<Forgetful<true>>();
+    for (part, line) in ["step.physics(", "step.navigate(", "step.physics2(", "fn world_mut"].iter().zip(&told) {
+        assert!(line.contains(part), "{line}");
+    }
+    assert_eq!(told.len(), 4, "each only once: {told:?}");
+    let told = hints::<Forgetful<false>>();
+    assert!(told.len() == 1 && told[0].contains("fn world("), "{told:?}");
 }

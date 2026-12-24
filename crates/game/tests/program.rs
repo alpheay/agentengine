@@ -101,6 +101,10 @@ fn agents_steer_a_game_without_a_window(root: &Path) {
     ask("send", json!({"command": {"add": 5}}));
     ask("step", json!({"count": 3}));
     assert_eq!(ask("state", json!({"paths": ["count"]}))["count"], 18);
+    for (about, part) in [("assets", "sparks"), ("mannequin", "clips"), ("person", "[states")] {
+        let text = ask("describe", json!({"about": about})).to_string();
+        assert!(text.contains(part), "{about}: {text}");
+    }
     let seen = ask("inspect", json!({}));
     assert_eq!(seen["texts"][0]["text"], "count 18");
     let file = root.join("a.png");
@@ -138,7 +142,7 @@ fn a_panic_leaves_what_is_needed_to_repair_it(root: &Path) {
     let output = game(root, &["--state", &state, "--headless", "--ticks", "9"]).output().unwrap();
     assert_eq!((output.status.code(), result(&output)["tick"].clone()), (Some(1), json!(4)));
     // And the repair is seen.
-    let output = game(root, &["--replay", &replay]).env("REPAIRED", "1").output().unwrap();
+    let output = game(root, &["--headless", "--replay", &replay]).env("REPAIRED", "1").output().unwrap();
     assert_eq!(output.status.code(), Some(0), "{}", String::from_utf8_lossy(&output.stdout));
 }
 

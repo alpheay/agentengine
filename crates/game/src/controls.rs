@@ -379,9 +379,9 @@ impl Controls {
     }
 
     /// From -1 to 1. The strongest of its keys and sticks counts.
-    pub fn axis(&self, axis: &str) -> f64 {
+    pub fn axis(&self, axis: &str) -> f32 {
         if let Some(value) = self.axes.get(axis) {
-            return *value;
+            return *value as f32;
         }
         let own;
         let ranges = match self.parsed.axes.get(axis) {
@@ -407,12 +407,12 @@ impl Controls {
                 ((value.abs() - dead) / (1. - dead)).clamp(0., 1.) * value.signum()
             }
         };
-        ranges.iter().map(value).fold(0., |a, b| if b.abs() > a.abs() { b } else { a })
+        ranges.iter().map(value).fold(0., |a: f64, b| if b.abs() > a.abs() { b } else { a }) as f32
     }
 
     /// Two axes as a direction, never longer than 1.
     pub fn vector(&self, x: &str, y: &str) -> Vec2 {
-        Vec2::new(self.axis(x) as f32, self.axis(y) as f32).limit_length(1.)
+        Vec2::new(self.axis(x), self.axis(y)).limit_length(1.)
     }
 
     /// The pointer on the canvas, from its upper left corner. See [`Frame::size`](crate::Frame::size).

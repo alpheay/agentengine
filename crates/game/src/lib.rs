@@ -13,6 +13,7 @@ mod figures;
 mod files;
 mod frame;
 mod game;
+mod hints;
 mod host;
 mod inspect;
 mod library;
@@ -31,12 +32,15 @@ mod shapes;
 mod sky;
 mod sound;
 mod stage;
+mod stock;
 mod textures;
 mod tuning;
 mod view;
 mod walking;
 
 pub use args::{Args, HELP};
+#[cfg(any(feature = "physics", feature = "physics-flat"))]
+pub use bodies::Solid;
 #[cfg(feature = "physics")]
 pub use bodies::Turns;
 pub use controls::{Bindings, Controls, Device};

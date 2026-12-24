@@ -354,7 +354,10 @@ pub fn types(types: &mut Types) {
     agentengine_particles::types(types);
     agentengine_sprite::types(types);
     #[cfg(any(feature = "physics", feature = "physics-flat"))]
-    agentengine_physics::types(types);
+    {
+        agentengine_physics::types(types);
+        types.add::<crate::bodies::Solid>();
+    }
     #[cfg(feature = "physics")]
     types.add::<crate::bodies::Turns>();
     agentengine_nav::types(types);

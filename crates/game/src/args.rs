@@ -14,9 +14,9 @@ pub struct Args {
     /// Go on from a saved state.
     pub state: Option<PathBuf>,
     pub scene: Option<String>,
-    /// Play a recording and check that it gives the same states.
+    /// Play a recording and check that it gives the same states. With `window` it is shown, with `hold` looked into.
     pub replay: Option<PathBuf>,
-    /// `--window` was given, which also shows a replay.
+    /// `--window` was given, which is the default for all but a recording.
     pub window: bool,
     /// End after this many ticks.
     pub ticks: Option<u64>,
@@ -69,7 +69,7 @@ pub const HELP: &str = "\
 --scene NAME      start with this scene of the game
 --state FILE      go on from a saved state
 --replay FILE     play a recording, check it, and print the result as JSON; the exit code is 0 or 1.
-                  With --window or --headless it is played there instead
+                  With --window it is shown instead, and with --hold an agent can look into it tick by tick
 --ticks N         end after N ticks. With --headless as fast as possible, and prints the result as JSON
 --speed X         how fast the game runs (default 1)
 --root FOLDER     where `.x` goes, with the socket, saves and recordings. The files of the game are then in the

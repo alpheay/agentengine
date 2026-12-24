@@ -61,8 +61,7 @@ impl Figures {
             let own = library.texts(FOLDER).map(|all| all.into_iter().find(|(name, ..)| name == graph));
             let found = match own {
                 Ok(Some((_, path, text))) => Some((format!("assets/{path}"), text)),
-                Ok(None) if graph == "person" => Some(("person.toml".into(), PERSON.into())),
-                Ok(None) => None,
+                Ok(None) => source(graph).map(|text| (format!("{graph}.toml"), text.to_owned())),
                 Err(fault) => return library.fault(fault),
             };
             match found {
@@ -97,6 +96,11 @@ impl Figures {
             }
         }
     }
+}
+
+/// The file of a graph of the engine.
+pub fn source(name: &str) -> Option<&'static str> {
+    (name == "person").then_some(PERSON)
 }
 
 /// Whether something of this module has to happen in a step.

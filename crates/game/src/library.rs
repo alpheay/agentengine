@@ -30,6 +30,7 @@ struct Shelf {
     fonts: RefCell<BTreeSet<String>>,
     figures: RefCell<Option<Figures>>,
     /// The models that the physics has, and the version of the files at that time.
+    #[cfg(feature = "physics")]
     given: RefCell<BTreeMap<String, u32>>,
     looked: Cell<Instant>,
 }
@@ -180,6 +181,7 @@ impl Library {
             art: RefCell::default(),
             fonts: RefCell::default(),
             figures: RefCell::default(),
+            #[cfg(feature = "physics")]
             given: RefCell::default(),
             looked: Cell::new(Instant::now()),
         }))

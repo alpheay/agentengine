@@ -400,7 +400,10 @@ fn texts(composer: &mut Composer, picture: &Composed) -> Value {
                 if title {
                     entry["title"] = true.into();
                 }
-                list.push(entry);
+                // Bold letters are drawn twice.
+                if list.last() != Some(&entry) {
+                    list.push(entry);
+                }
             }
             _ => {}
         }

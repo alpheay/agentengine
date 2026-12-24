@@ -7,6 +7,7 @@ use crate::figures;
 use crate::files::Files;
 use crate::frame::Marks;
 use crate::game::{Ask, Game, Settings, Sound, Start, Step, Told};
+use crate::hints;
 use crate::places::Places;
 use agentengine_animation::{Animator, Poses};
 use agentengine_core::{Fault, Result, Tick};
@@ -86,6 +87,7 @@ impl<G: Game> Simulation for State<G> {
             told: &mut self.told,
             base: &self.base,
         });
+        hints::look(&mut self.game, self.told.ran, tick.0, &mut self.told.warnings);
         let Some(world) = self.game.world_mut() else { return };
         if !self.told.animated && figures::moves(world) {
             figures::animate(world, library);

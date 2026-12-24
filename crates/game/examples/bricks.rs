@@ -167,7 +167,7 @@ impl Game for Bricks {
     }
 
     fn controls(&self, input: &Controls, send: &mut Vec<Command>) {
-        let by = input.axis("move") as f32;
+        let by = input.axis("move");
         if by != 0. {
             send.push(Command::Move(by));
         } else if input.motion() != Vec2::ZERO || input.held("mouse left") {

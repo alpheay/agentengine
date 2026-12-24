@@ -70,7 +70,7 @@ fn keys<G: Game>(folder: &Path) -> String {
 fn start<G: Game>(args: &Args) -> Result<bool> {
     let replay = args.replay.as_deref().map(read_replay).transpose()?;
     if let Some(replay) = &replay
-        && !args.headless
+        && !args.hold
         && !args.window
     {
         return verify::<G>(replay, &args.folder());
@@ -221,6 +221,8 @@ mod socket {
 
     pub fn headless<G: Game>(mut host: Host<G>, args: &Args) -> Result<bool> {
         let mut socket = Socket::open(&host, true)?;
+        // The tool that has started the game says itself when it ends.
+        let kept = std::env::var_os(agentengine_remote::KEEP).is_some();
         host.warm();
         let mut clock = Clock::default();
         let mut last = Instant::now();
@@ -230,7 +232,7 @@ mod socket {
             host.menu.sounds.clear();
             if held {
                 (clock, last) = (Clock::default(), Instant::now());
-                if host.asked.get().elapsed() > FORGOTTEN {
+                if !kept && host.asked.get().elapsed() > FORGOTTEN {
                     eprintln!("nobody asked for anything in two hours");
                     break;
                 }
