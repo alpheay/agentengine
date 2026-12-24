@@ -74,7 +74,7 @@ impl Host<Sum> for Remote {
     fn before(&mut self, driver: HostDriver<'_, Sum>) -> bool {
         self.0.serve(&mut View(driver)) == Flow::Run
     }
-    fn publish(&mut self, _: &Sum, _: Tick) {}
+    fn publish(&mut self, _: &Sum, _: Tick, _: std::time::Instant) {}
 }
 
 #[test]
