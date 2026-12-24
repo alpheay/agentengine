@@ -1,9 +1,11 @@
 //! How agents see the physics, and how it is saved.
 use super::dim::*;
 use super::events::{Event, Touch};
+use super::overlay::Show;
 use super::physics::{Link, Physics, State};
 use crate::codec;
 use crate::common::{BodyKind, Problem};
+use agentengine_core::{Color, Vec3};
 use agentengine_reflect::{Kind, Part, Reader, Reflect, Shape, Shapes, StateHash, Value, json, whole};
 use agentengine_world::Entity;
 use std::collections::BTreeMap;
@@ -198,6 +200,13 @@ impl Reflect for Physics {
             _ => return self.view(key, visit),
         }
         true
+    }
+    fn overlay_lines(&self, overlay: &str, draw: &mut dyn FnMut(Vec3, Vec3, Color)) {
+        if overlay == "physics" {
+            for line in self.overlay(&Show::default()) {
+                draw(in_space(line.from), in_space(line.to), line.color);
+            }
+        }
     }
     fn set_at(&mut self, path: &[&str], value: &Value, reader: &mut Reader) {
         reader.fields(NAME, &FIELDS, false, path, value, &mut |key, rest, value, reader| {

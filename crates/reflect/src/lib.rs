@@ -17,7 +17,7 @@ pub use reader::{Problem, Reader, exact};
 pub use serde_json::{self, Map, Value, json};
 pub use shape::{FieldShape, Shape, Shapes, TypeKind, TypeShape, VariantShape};
 
-use agentengine_core::{Fault, Result};
+use agentengine_core::{Color, Fault, Result, Vec3};
 
 /// How a value looks from outside.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -86,6 +86,10 @@ pub trait Reflect: Send + Sync {
         });
         found
     }
+
+    /// Lines in the world that show this part over a picture: the shapes of a physics, the ways of a
+    /// navigation. `overlay` is the name that somebody has asked for. In a flat world Z is 0.
+    fn overlay_lines(&self, _overlay: &str, _line: &mut dyn FnMut(Vec3, Vec3, Color)) {}
 
     /// Change what is at `path`, or this value itself when the path is empty. An object
     /// changes only the fields that it names. Problems go to the reader.

@@ -1,5 +1,5 @@
 //! Cooking, loading and reloading with a few small sources.
-use agentengine_assets::{Assets, Change, Kind, Model, Report, Root, Sound, Texture, Watcher, cook, write_pack};
+use agentengine_assets::{Assets, Change, Kind, Model, Report, Root, Sound, Text, Texture, Watcher, cook, write_pack};
 use agentengine_core::{Reload, Table};
 use serde::Deserialize;
 use std::fs::File;
@@ -548,4 +548,16 @@ fn tables_change_while_the_game_runs() {
     // The text that is in use comes back.
     std::fs::write(file, "# More\ncount = 5\nmass = 1.5\n").unwrap();
     assert_eq!(next(&watcher), [good("data/parts.toml")]);
+}
+
+#[test]
+fn texts_are_in_the_pack() {
+    let studio = Studio::new();
+    studio.write("scenes/level.toml", "[entities.one]\n");
+    let assets = studio.assets();
+    assert_eq!(assets.list(Kind::Text, ""), ["scenes/level.toml"]);
+    let pack = studio.out().join("game.pack");
+    agentengine_assets::write_pack(&studio.out(), &pack).unwrap();
+    let text = Assets::open(&pack).unwrap().get::<Text>("scenes/level.toml").unwrap();
+    assert_eq!(text.0, "[entities.one]\n");
 }

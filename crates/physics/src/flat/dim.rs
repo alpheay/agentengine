@@ -2,7 +2,7 @@
 use super::parts::{Axis2, Body2, Collider2, JointKind2, Piece2, Shape2};
 use crate::common::{Refusal, positive, refuse};
 use agentengine_core::math::real;
-use agentengine_core::{Transform2D, Vec2};
+use agentengine_core::{Transform2D, Vec2, Vec3};
 pub use agentengine_world::Transform2 as Place;
 use rapier::parry::shape::TypedShape;
 pub use rapier::prelude::*;
@@ -16,6 +16,9 @@ pub const NAME: &str = "physics2";
 /// Not `Vec2::UP`, which is up on a screen.
 pub const UP: Point = Vec2::new(0., 1.);
 
+pub fn in_space(p: Point) -> Vec3 {
+    Vec3::new(p.x, p.y, 0.)
+}
 pub fn inward(p: Point) -> Vector {
     Vector::new(p.x, p.y)
 }

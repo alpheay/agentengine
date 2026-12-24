@@ -25,7 +25,7 @@ pub fn key(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
     expand_key(&input).unwrap_or_else(Error::into_compile_error).into()
 }
 
-/// The crate as the caller can reach it: directly, or through `agentengine`.
+/// The crate as the caller can reach it: directly, or through `agentengine` or `agentengine-game`.
 fn root() -> TokenStream {
     let folder = std::env::var("CARGO_MANIFEST_DIR").unwrap_or_default();
     let manifest = std::fs::read_to_string(std::path::Path::new(&folder).join("Cargo.toml")).unwrap_or_default();
@@ -37,6 +37,9 @@ fn root() -> TokenStream {
         }
         if key == "agentengine" || line.contains("package = \"agentengine\"") {
             umbrella = Some(key.replace('-', "_"));
+        }
+        if key == "agentengine-game" && umbrella.is_none() {
+            umbrella = Some("agentengine_game".into());
         }
     }
     let name = format_ident!("{}", umbrella.unwrap_or_else(|| "agentengine".into()));

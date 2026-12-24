@@ -10,7 +10,8 @@ use agentengine_core::{Quat, Transform3D, Vec3};
 use agentengine_reflect::{Component, Reflect};
 use agentengine_world::{Entity, World};
 
-/// Lets a figure with an [`Animator`] put its feet on slopes and stairs. Call [`plant_feet`] in each step.
+/// Lets a figure with an [`Animator`] put its feet on slopes and stairs. Somebody has to call [`plant_feet`]
+/// in each step; `step.physics` of `agentengine-game` does.
 #[derive(Clone, Debug, PartialEq, Reflect, Component)]
 #[reflect(default)]
 pub struct Feet {

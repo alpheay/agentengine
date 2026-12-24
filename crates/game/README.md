@@ -1,3 +1,99 @@
 # agentengine-game
 
-The loop of a game: window or none, state, scenes, pictures and the socket for agents.
+A whole game on top of the engine: the loop, input, pictures, sound, scenes, physics, and the socket for agents.
+What a game writes is its state, its commands and one step.
+
+```rust,no_run
+use agentengine_game::prelude::*;
+
+#[derive(Clone, Reflect)]
+struct Hop {
+    world: World,
+    physics: Physics,
+}
+#[derive(Clone, Reflect)]
+enum Command {
+    /// To the right and away from the camera, up to 1.
+    Walk { x: f32, y: f32 },
+}
+
+impl Game for Hop {
+    const NAME: &str = "hop";
+    type Command = Command;
+
+    fn settings(settings: &mut Settings) {
+        settings.bindings.axis("right", ["a/d", "pad left x"]).axis("ahead", ["s/w", "pad left y"]);
+    }
+    fn new(start: &mut Start) -> Result<Self> {
+        Ok(Self { world: start.load("main")?, physics: Physics::new() }) // assets/scenes/main.toml
+    }
+    fn controls(&self, input: &Controls, send: &mut Vec<Command>) {
+        let Vec2 { x, y } = input.vector("right", "ahead");
+        send.push(Command::Walk { x, y });
+    }
+    fn step(&mut self, step: &mut Step<Command>) {
+        for Command::Walk { x, y } in step.commands {
+            self.world.each::<&mut Character>(|_, hero| hero.walk = Vec3::new(*x, 0., -*y) * 5.);
+        }
+        step.physics(&mut self.world, &mut self.physics);
+    }
+    fn world(&self) -> Option<&World> {
+        Some(&self.world)
+    }
+    fn world_mut(&mut self) -> Option<&mut World> {
+        Some(&mut self.world)
+    }
+}
+
+fn main() {
+    agentengine_game::run::<Hop>();
+}
+```
+
+`agentengine new NAME` writes such a game with a level, tests and instructions for agents, `--flat` one in two
+dimensions. `examples/marble.rs` and `examples/bricks.rs` are games in one file. `ui` describes panels and buttons,
+`draw` adds to a picture. A test plays as a player does: `Play::<Hop>::new(1)?.axis("ahead", 1.).step(20)`.
+`cargo run -- --export dist` builds a game for players: the program without the socket, and one pack of files.
+
+## What a scene file does alone
+
+`describe` has every component, `describe assets` every built-in texture, tile, model, sound and effect.
+
+- `mesh`, `material`, `light`, `sky`, `camera`; flat `shape2`, `sprite`, `text2`, `tilemap`, `light2`, `camera2`.
+- `solid = {}` gives a collider in the form of what is drawn. `body`, `character`, `joint` need `step.physics`, flat ones
+  `step.physics2`. A `walker` with a goal needs `step.navigate` before it: its ground is made of all that stands still,
+  or for `step.navigate2` of the tiles without the tag `solid`. The log names a line that is missing.
+- `animator = { model = "mannequin", graph = "person" }` moves as the `character` of its entity does. A part with
+  `attached.bone = "hand.r"` is held. `emitter.effect = "fire"` burns.
+- Files are `assets/{scenes,prefabs,effects,animations}/*.toml`, `assets/values.toml`, art anywhere below `assets`,
+  `input.toml` for keys, and those of `Tuning` values. The running game takes a change of any of them over.
+
+## What agents ask
+
+All verbs of `agentengine-remote`, `ui` and `act`, and: `inspect` (what is visible, where, how much, what hides it;
+`at = [x, y]` for one point), `press`, `hold`, `release`, `axis`, `point`, `controls`, `particles`, `restart`.
+Views of `shot` and `sheet`: `game`, `game+30` (30 ticks later), `all`, `top`, `front`, … or `eye` and `target`.
+Overlays: `names bounds axes physics nav bones lights grid`, flat `cells collision`. In a window F3 shows them, F8 is
+slow, F9 stands still, F10 is one tick, F11 the whole screen, F12 a picture. `--help` lists the arguments.
+
+## Invariants
+
+- The state changes only in `step`, by commands. `controls`, `ui` and `draw` borrow it, so a recording holds all. A
+  `press` of an agent goes the way of a key. A panic leaves a recording and the state before it in `.x/crash`.
+- A picture depends on the state alone: with and without a window it is the same, and equal ticks give equal pixels.
+  Particles also need the way of their emitters, of which the last 600 ticks are kept.
+- Sounds, the log and marks are told by a step and are not in the state. A recording that is checked is silent.
+- Limits: particles of a flat game are over all sprites, and none are over a scene in space. Figures with glass or
+  cut-out materials get no sun from the `sky`. Flat walkers know tile maps, no other colliders.
+
+## Speed
+
+Apple M5 Pro, medians from outside, 1280 x 720.
+
+| | |
+| --- | --- |
+| `examples/marble.rs` in release: start to the first answer, to the first picture | 9 ms, 86 ms |
+| one tick and its picture; ticks per second without pictures | 8.6 ms; 1.7 million |
+| a new game in its dev build, 5000 solid boxes and a figure: one tick | 0.65 ms |
+| `agentengine`: edit of a scene file to a picture, in space and flat | 55 ms, 30 ms |
+| edit of the code to a picture in the same situation, with build and start | 1.4 s |

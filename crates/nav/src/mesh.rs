@@ -159,7 +159,7 @@ impl Default for NavMesh {
     fn default() -> Self {
         let settings = NavSettings::default();
         let plan = plan(&settings).expect("the defaults are right");
-        Self {
+        let mut mesh = Self {
             settings,
             pieces: BTreeMap::new(),
             links: BTreeMap::new(),
@@ -177,7 +177,10 @@ impl Default for NavMesh {
             joints: Vec::new(),
             loose: Vec::new(),
             hash: 0,
-        }
+        };
+        // Its hash has to be the same as after it was saved and read.
+        mesh.finish();
+        mesh
     }
 }
 

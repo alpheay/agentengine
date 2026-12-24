@@ -10,6 +10,7 @@ pub enum Kind {
     Model,
     Font,
     Numbers,
+    Text,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -16,6 +16,7 @@ binary does the same: `cargo run -p agentengine-assets --bin cook -- --out FOLDE
 | `.glb`, or `.gltf` with its `.bin` | `Model` |
 | `.ttf` `.otf` | `Font` |
 | `.npy` | `Numbers` |
+| `.toml` `.json` `.tmj` `.tsj` | `Text`: scenes, sheets, maps and other data, so that they are in the pack |
 
 An asset has the path of its source, extension included. `assets.toml` in the
 top folder of a root holds the exceptions: files to ignore, mipmaps, alpha

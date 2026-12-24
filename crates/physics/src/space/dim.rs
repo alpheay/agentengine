@@ -15,6 +15,9 @@ pub type Matrix = Transform3D;
 pub const NAME: &str = "physics";
 pub const UP: Point = Vec3::UP;
 
+pub fn in_space(p: Point) -> Vec3 {
+    p
+}
 pub fn inward(p: Point) -> Vector {
     Vector::new(p.x, p.y, p.z)
 }

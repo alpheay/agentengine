@@ -141,16 +141,32 @@ dependencies = [
 name = "agentengine-game"
 version = "0.1.0"
 dependencies = [
+ "agentengine-animation",
  "agentengine-assets",
+ "agentengine-audio",
  "agentengine-canvas",
  "agentengine-core",
+ "agentengine-game",
  "agentengine-gpu",
+ "agentengine-nav",
+ "agentengine-particles",
+ "agentengine-physics",
  "agentengine-platform",
  "agentengine-reflect",
+ "agentengine-remote",
  "agentengine-render",
+ "agentengine-scene",
  "agentengine-sim",
+ "agentengine-sprite",
  "agentengine-testkit",
+ "agentengine-ui",
  "agentengine-world",
+ "png",
+ "serde_json",
+ "tempfile",
+ "toml",
+ "wgpu",
+ "winit",
 ]
 
 [[package]]

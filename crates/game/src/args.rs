@@ -1,0 +1,160 @@
+//! What a game is told when it starts.
+use agentengine_core::{Fault, Result};
+use agentengine_reflect::closest;
+use std::path::PathBuf;
+
+/// The arguments of every game. `--help` prints them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Args {
+    /// No window. The game stands still at its first tick and answers on the socket until `quit`.
+    pub headless: bool,
+    /// Stand still at the first tick, in a window too.
+    pub hold: bool,
+    pub seed: u64,
+    /// Go on from a saved state.
+    pub state: Option<PathBuf>,
+    pub scene: Option<String>,
+    /// Play a recording and check that it gives the same states. With `window` it is shown, with `hold` looked into.
+    pub replay: Option<PathBuf>,
+    /// `--window` was given, which is the default for all but a recording.
+    pub window: bool,
+    /// End after this many ticks.
+    pub ticks: Option<u64>,
+    /// Where `.x` goes: the socket, saves and recordings.
+    pub root: Option<PathBuf>,
+    pub speed: f64,
+    pub mute: bool,
+    /// Build the game for players into this folder, and end.
+    pub export: Option<PathBuf>,
+    pub help: bool,
+}
+
+impl Default for Args {
+    fn default() -> Self {
+        Self {
+            headless: false,
+            hold: false,
+            seed: 1,
+            state: None,
+            scene: None,
+            replay: None,
+            window: false,
+            ticks: None,
+            root: None,
+            speed: 1.,
+            mute: false,
+            export: None,
+            help: false,
+        }
+    }
+}
+
+const NAMES: [&str; 13] = [
+    "--headless",
+    "--window",
+    "--hold",
+    "--seed",
+    "--state",
+    "--scene",
+    "--replay",
+    "--ticks",
+    "--root",
+    "--speed",
+    "--mute",
+    "--export",
+    "--help",
+];
+
+pub const HELP: &str = "\
+--window          play in a window (the default)
+--headless        no window: hold at the first tick and answer on the socket until `quit`
+--hold            hold at the first tick, also in a window
+--seed N          for everything that is random (default 1)
+--scene NAME      start with this scene of the game
+--state FILE      go on from a saved state
+--replay FILE     play a recording, check it, and print the result as JSON; the exit code is 0 or 1.
+                  With --window it is shown instead, and with --hold an agent can look into it tick by tick
+--ticks N         end after N ticks. With --headless as fast as possible, and prints the result as JSON
+--speed X         how fast the game runs (default 1)
+--root FOLDER     where `.x` goes, with the socket, saves and recordings. The files of the game are then in the
+                  present folder, and without this both are in that of its Cargo.toml
+--mute            no sound
+--export FOLDER   build the game for players into this folder: `cargo run -- --export dist`";
+
+impl Args {
+    /// Without the name of the program.
+    pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Self> {
+        let mut out = Self::default();
+        let mut args = args.into_iter();
+        while let Some(arg) = args.next() {
+            // `--seed=3` is the same as `--seed 3`.
+            let (name, mut given) = match arg.split_once('=') {
+                Some((name, value)) => (name.to_owned(), Some(value.to_owned())),
+                None => (arg, None),
+            };
+            let mut value = |what: &str| {
+                given.take().or_else(|| args.next()).ok_or_else(|| {
+                    Fault::new(format!("`{name}` needs {what}")).fix(format!("write {name} and then it"))
+                })
+            };
+            fn number<T: std::str::FromStr>(name: &str, text: String) -> Result<T> {
+                text.parse().map_err(|_| Fault::new(format!("`{name}` needs a number, not `{text}`")))
+            }
+            match name.as_str() {
+                "--headless" => out.headless = true,
+                "--window" => out.window = true,
+                "--hold" => out.hold = true,
+                "--mute" => out.mute = true,
+                "--help" | "-h" => out.help = true,
+                "--seed" => out.seed = number(&name, value("a number")?)?,
+                "--ticks" => out.ticks = Some(number(&name, value("a number")?)?),
+                "--speed" => {
+                    out.speed = number(&name, value("a number")?)?;
+                    if !(out.speed.is_finite() && out.speed > 0.) {
+                        return Err(Fault::new("`--speed` needs a number above 0").fix("use --hold to stand still"));
+                    }
+                }
+                "--state" => out.state = Some(value("a file")?.into()),
+                "--scene" => out.scene = Some(value("the name of a scene")?),
+                "--replay" => out.replay = Some(value("a file")?.into()),
+                "--export" => out.export = Some(value("a folder")?.into()),
+                "--root" => out.root = Some(value("a folder")?.into()),
+                other => {
+                    return Err(Fault::new(format!("there is no argument `{other}`"))
+                        .fix(format!("{}\n{HELP}", closest(other, NAMES.into_iter()))));
+                }
+            }
+        }
+        if out.headless && out.window {
+            return Err(Fault::new("a game has a window or not").fix("leave out --headless or --window"));
+        }
+        Ok(out)
+    }
+
+    /// The folder with the files of the game. A tool that names a root starts the game there, and can itself have
+    /// been started by cargo for another package.
+    pub(crate) fn folder(&self) -> PathBuf {
+        // Players start the program from anywhere, and its files lie beside it.
+        if cfg!(feature = "packaged")
+            && let Some(folder) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(PathBuf::from))
+        {
+            return folder;
+        }
+        let here = std::env::current_dir().unwrap_or_default();
+        let cargo = std::env::var_os("CARGO_MANIFEST_DIR").filter(|_| self.root.is_none()).map(PathBuf::from);
+        // Started without cargo, for example from `target/debug` in the folder of the game.
+        let above = || here.ancestors().find(|folder| folder.join("Cargo.toml").is_file()).map(PathBuf::from);
+        cargo.or_else(above).unwrap_or(here.clone())
+    }
+}
+
+#[test]
+fn arguments_are_read_and_mistakes_named() {
+    let parse = |line: &str| Args::parse(line.split_whitespace().map(str::to_owned));
+    let args = parse("--headless --seed=7 --ticks 60 --speed 2.5 --scene cave").unwrap();
+    assert!(args.headless && args.seed == 7 && args.ticks == Some(60) && args.speed == 2.5);
+    assert_eq!(args.scene.as_deref(), Some("cave"));
+    assert!(parse("--sed 3").unwrap_err().fix.contains("`--seed`"));
+    assert!(parse("--seed three").unwrap_err().cause.contains("three"));
+    assert!(parse("--ticks").is_err() && parse("--speed 0").is_err() && parse("--window --headless").is_err());
+}

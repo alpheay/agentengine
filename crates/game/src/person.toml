@@ -1,0 +1,38 @@
+# The movements of a person, for any model with the clips `idle`, `walk`, `run`, `jump` and `fall`.
+# Copy it to `assets/animations/<name>.toml` to change it.
+start = "ground"
+
+[parameters]
+speed = 0.0                                   # Metres per second.
+grounded = true
+
+[states.ground]
+blend = "speed"
+clips = { idle = 0, walk = 1.4, run = 4 }
+pace = "speed"
+
+[states.jump]
+clip = "jump"
+once = true
+then = "fall"
+
+[states.fall]
+clip = "fall"
+
+[[transitions]]
+from = "ground"
+to = "jump"
+when = "not grounded"
+fade = 0.1
+
+[[transitions]]
+from = "jump"
+to = "ground"
+when = "grounded and time > 0.1"
+fade = 0.15
+
+[[transitions]]
+from = "fall"
+to = "ground"
+when = "grounded"
+fade = 0.15

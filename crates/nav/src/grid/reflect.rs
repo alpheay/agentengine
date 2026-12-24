@@ -1,6 +1,6 @@
 //! A grid as text: its rows can be read and written by people and agents.
 use super::{Grid, Neighbours};
-use agentengine_core::Vec2;
+use agentengine_core::{Color, Vec2, Vec3};
 use agentengine_reflect::{Kind, Part, Reader, Reflect, Shape, Shapes, StateHash, Value};
 
 mod file {
@@ -88,6 +88,12 @@ impl Reflect for Grid {
     }
     fn each_part(&self, visit: &mut dyn FnMut(Part<'_>)) {
         self.file().each_part(visit)
+    }
+    /// For a flat game. In space a game draws [`Grid::overlay`] itself, at the height of its ground.
+    fn overlay_lines(&self, overlay: &str, draw: &mut dyn FnMut(Vec3, Vec3, Color)) {
+        if overlay == "nav" {
+            self.overlay(0.).flat().lines.iter().for_each(|line| draw(line.from, line.to, line.color));
+        }
     }
     fn set_at(&mut self, path: &[&str], value: &Value, reader: &mut Reader) {
         let (mut file, before) = (self.file(), reader.problems().len());

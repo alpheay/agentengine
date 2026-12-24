@@ -7,7 +7,7 @@ use crate::manifest::{Entry, Kind, Manifest};
 use crate::recipe::{self, RecipeFile, SoundSettings, TextureSettings};
 use crate::sources::{self, Source, Stamps, hash, stamp};
 use crate::texture::Texture;
-use crate::{font, gltf, numbers, sound, store, texture};
+use crate::{font, gltf, numbers, sound, store, text, texture};
 use agentengine_core::{Fault, Result, jobs};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -69,6 +69,7 @@ enum Recipe {
     Model,
     Font,
     Numbers,
+    Text,
 }
 
 struct Job<'a> {
@@ -309,6 +310,8 @@ fn plan<'a>(files: &'a [Source], recipes: &[RecipeFile], faults: &mut Vec<Fault>
             "bin" if data.contains(&*file.name) => continue,
             "ttf" | "otf" => Recipe::Font,
             "npy" => Recipe::Numbers,
+            // Tables, what an editor exports for a sheet, and maps of Tiled.
+            "toml" | "json" | "tmj" | "tsj" => Recipe::Text,
             _ => {
                 faults.push(
                     Fault::new("no asset uses this file")
@@ -340,6 +343,7 @@ impl Job<'_> {
             Recipe::Model => Kind::Model,
             Recipe::Font => Kind::Font,
             Recipe::Numbers => Kind::Numbers,
+            Recipe::Text => Kind::Text,
         }
     }
 
@@ -423,6 +427,7 @@ impl Job<'_> {
             }
             Recipe::Font => font::cook(first),
             Recipe::Numbers => numbers::cook(&first)?.encode(),
+            Recipe::Text => text::cook(first),
             Recipe::Sheet { .. } => Err(Fault::new("a sheet is made from several images")),
         }
     }
@@ -450,6 +455,7 @@ static COOKER: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
         include_str!("qoa.rs"),
         include_str!("sound.rs"),
         include_str!("svg.rs"),
+        include_str!("text.rs"),
         include_str!("texture.rs"),
     ];
     hash(code.concat().as_bytes())

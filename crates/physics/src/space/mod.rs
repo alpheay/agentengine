@@ -15,6 +15,7 @@ mod parts;
 mod physics;
 #[path = "../shared/push.rs"]
 mod push;
+mod scenery;
 #[path = "../shared/shape.rs"]
 mod shape;
 #[path = "../shared/sync.rs"]
@@ -28,3 +29,4 @@ pub use events::{Event, Touch};
 pub use overlay::{Line, Show};
 pub use parts::{Axis, Body, Character, Collider, Joint, JointKind, Piece, Shape};
 pub use physics::Physics;
+pub use scenery::{Scenery, Surface};

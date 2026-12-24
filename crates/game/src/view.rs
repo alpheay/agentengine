@@ -1,0 +1,280 @@
+//! From where a scene is seen: the camera of the game, a side of the scene, or any other place.
+use crate::look::Camera;
+use agentengine_core::{Aabb, Basis, Fault, Result, Transform3D, Vec2, Vec3};
+use agentengine_reflect::{Value, closest};
+use agentengine_render::{Pose, Projection};
+use agentengine_world::World;
+
+/// A camera at its place.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Eye {
+    /// It looks along -Z.
+    pub place: Transform3D,
+    pub lens: Camera,
+}
+
+impl Eye {
+    pub fn looking(from: Vec3, at: Vec3, lens: Camera) -> Self {
+        let up = if (at - from).normalized().y.abs() > 0.999 { Vec3::FORWARD } else { Vec3::UP };
+        let place = Transform3D { basis: Basis::IDENTITY, origin: from };
+        Self { place: if (at - from).is_zero_approx() { place } else { place.looking_at(at, up) }, lens }
+    }
+
+    pub(crate) fn projection(&self) -> Projection {
+        match self.lens.ortho {
+            Some(height) => Projection::Orthographic { height: f64::from(height) },
+            None => Projection::Perspective { fov_y: f64::from(self.lens.fov) },
+        }
+    }
+
+    /// In front of the eye, with -Z as the distance along the view.
+    pub(crate) fn local(&self, point: Vec3) -> Vec3 {
+        self.place.orthonormalized().inverse() * point
+    }
+    /// Half of the height that is seen at this distance.
+    fn half(&self, distance: f64) -> f64 {
+        match self.lens.ortho {
+            Some(height) => f64::from(height) * 0.5,
+            None => distance * (f64::from(self.lens.fov).to_radians() * 0.5).tan(),
+        }
+    }
+    /// From the space of the eye to a picture of this size, from its upper left corner.
+    pub(crate) fn flatten(&self, local: Vec3, size: Vec2) -> Option<Vec2> {
+        let distance = -local.z();
+        if distance < f64::from(self.lens.near) {
+            return None;
+        }
+        let scale = size.y() * 0.5 / self.half(distance);
+        Some(Vec2::new((size.x() * 0.5 + local.x() * scale) as f32, (size.y() * 0.5 - local.y() * scale) as f32))
+    }
+    /// Where a point of the scene is in a picture. `None` behind the eye.
+    pub fn project(&self, point: Vec3, size: Vec2) -> Option<Vec2> {
+        self.flatten(self.local(point), size)
+    }
+    /// A line of the scene in a picture, cut off where it goes behind the eye.
+    pub(crate) fn project_line(&self, from: Vec3, to: Vec3, size: Vec2) -> Option<(Vec2, Vec2)> {
+        let (mut a, mut b) = (self.local(from), self.local(to));
+        let near = -f64::from(self.lens.near) * 1.01;
+        if a.z() > near && b.z() > near {
+            return None;
+        }
+        if a.z() > near {
+            a = a.lerp(b, (near - a.z()) / (b.z() - a.z()));
+        } else if b.z() > near {
+            b = b.lerp(a, (near - b.z()) / (a.z() - b.z()));
+        }
+        Some((self.flatten(a, size)?, self.flatten(b, size)?))
+    }
+    /// From the eye through a point of the picture.
+    pub fn ray(&self, at: Vec2, size: Vec2) -> (Vec3, Vec3) {
+        let (x, y) = (at.x() - size.x() * 0.5, size.y() * 0.5 - at.y());
+        let place = self.place.orthonormalized();
+        let half = self.half(1.) / (size.y() * 0.5);
+        match self.lens.ortho {
+            Some(_) => {
+                let from = place * Vec3::new((x * half) as f32, (y * half) as f32, 0.);
+                (from, place.basis * Vec3::FORWARD)
+            }
+            None => {
+                let direction = Vec3::new((x * half) as f32, (y * half) as f32, -1.).normalized();
+                (place.origin, place.basis * direction)
+            }
+        }
+    }
+
+    pub(crate) fn pose(&self) -> Pose {
+        self.place.orthonormalized().into()
+    }
+}
+
+/// What to look at in a picture.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum Sight {
+    /// As the player sees it.
+    #[default]
+    Game,
+    /// The whole scene from this direction. The name is one of [`SIDES`].
+    Side(Vec3),
+    /// Everything: the scene from `iso`, or the whole flat world.
+    All,
+    /// Near an entity and what belongs to it, or through it if it has a camera.
+    Entity(String),
+    Free {
+        eye: Vec3,
+        target: Vec3,
+        fov: f32,
+    },
+    /// A flat world around this place.
+    Flat {
+        center: Vec2,
+        height: f32,
+    },
+}
+
+/// The names of the views, with the direction to the eye.
+pub const SIDES: [(&str, Vec3); 7] = [
+    ("iso", Vec3::new(0.75, 0.62, 1.)),
+    ("front", Vec3::new(0., 0., 1.)),
+    ("back", Vec3::new(0., 0., -1.)),
+    ("left", Vec3::new(-1., 0., 0.)),
+    ("right", Vec3::new(1., 0., 0.)),
+    ("top", Vec3::new(0., 1., 0.)),
+    ("bottom", Vec3::new(0., -1., 0.)),
+];
+
+/// A view of a sheet can lie some ticks ahead: `+30`, or `top+30`.
+pub fn moment(name: &str) -> (&str, Option<u64>) {
+    match name.rsplit_once('+') {
+        Some((view, ticks)) if !ticks.is_empty() && ticks.bytes().all(|b| b.is_ascii_digit()) => {
+            (view, ticks.parse().ok())
+        }
+        _ => (name, None),
+    }
+}
+
+impl Sight {
+    /// Nothing is the view of the player.
+    pub(crate) fn parse_optional(value: &Value, world: Option<&World>) -> Result<Self> {
+        if value.is_null() { Ok(Self::Game) } else { Self::parse(value, world) }
+    }
+
+    /// A name, or an object: `{"eye": [0, 3, 8], "target": [0, 1, 0], "fov": 40}`, `{"entity": "player"}`,
+    /// or both to look at an entity from a place. In a flat world `{"center": [3, 2], "height": 8}`.
+    pub fn parse(value: &Value, world: Option<&World>) -> Result<Self> {
+        let entity = |name: &str| {
+            let world = world.ok_or_else(|| Fault::new("this game has no entities to look at"))?;
+            world.find(name).ok_or_else(|| {
+                let names: Vec<String> = world.entities().map(|e| world.label(e)).collect();
+                let known = names.iter().map(String::as_str);
+                Fault::new(format!("there is no view and no entity `{name}`"))
+                    .fix(closest(name, known.chain(SIDES.iter().map(|(name, _)| *name)).chain(["game", "all"])))
+            })
+        };
+        if let Some(name) = value.as_str() {
+            // A place written in a shell.
+            if name.starts_with('{') {
+                let value = agentengine_reflect::serde_json::from_str(name)
+                    .map_err(|e| Fault::new(format!("the view is not JSON: {e}")))?;
+                return Self::parse(&value, world);
+            }
+            return match SIDES.iter().find(|(own, _)| *own == name) {
+                _ if name.is_empty() || name == "game" => Ok(Self::Game),
+                _ if name == "all" => Ok(Self::All),
+                Some((_, direction)) => Ok(Self::Side(*direction)),
+                None => entity(name).map(|_| Self::Entity(name.into())),
+            };
+        }
+        let odd = |what: &str| {
+            Fault::new(format!("{what} in the view {value}"))
+                .fix(r#"use a name, {"entity": "player"}, or {"eye": [0, 3, 8], "target": [0, 1, 0], "fov": 50}"#)
+        };
+        let object = value.as_object().ok_or_else(|| odd("there is no name or object"))?;
+        if let Some(flat) = crate::plane::parse(object) {
+            return flat.map(|(center, height)| Self::Flat { center, height });
+        }
+        if let Some(key) = object.keys().find(|key| !["eye", "target", "fov", "entity"].contains(&key.as_str())) {
+            return Err(odd(&format!("`{key}` is not known")));
+        }
+        let point = |key: &str| {
+            let Some(list) = object.get(key) else { return Ok(None) };
+            let numbers: Option<Vec<f32>> =
+                list.as_array().and_then(|list| list.iter().map(|n| n.as_f64().map(|n| n as f32)).collect());
+            match numbers.as_deref() {
+                Some([x, y, z]) => Ok(Some(Vec3::new(*x, *y, *z))),
+                _ => Err(odd(&format!("`{key}` is no list of three numbers"))),
+            }
+        };
+        let fov = object.get("fov").map_or(Ok(50.), |v| {
+            v.as_f64().filter(|v| (1.0..170.).contains(v)).ok_or_else(|| odd("`fov` is no number from 1 to 170"))
+        })? as f32;
+        let named = object.get("entity").map(|v| v.as_str().ok_or_else(|| odd("`entity` is no name"))).transpose()?;
+        match (point("eye")?, point("target")?, named) {
+            (None, None, Some(name)) => entity(name).map(|_| Self::Entity(name.into())),
+            (Some(eye), None, Some(name)) => {
+                let target = world.map_or(Vec3::ZERO, |w| w.find(name).map_or(Vec3::ZERO, |e| w.global(e).origin));
+                entity(name).map(|_| Self::Free { eye, target, fov })
+            }
+            (Some(eye), Some(target), None) => Ok(Self::Free { eye, target, fov }),
+            (Some(eye), None, None) => Ok(Self::Free { eye, target: Vec3::ZERO, fov }),
+            _ => Err(odd("an `eye` is missing")),
+        }
+    }
+}
+
+/// See all of `bounds` from a direction, in a picture of this shape.
+pub fn fit(bounds: Aabb, direction: Vec3, aspect: f64) -> Eye {
+    let direction = direction.normalized();
+    let lens = Camera { fov: 32., ..Camera::default() };
+    let center = bounds.get_center();
+    let eye = Eye::looking(center + direction, center, lens);
+    let (up, side) = ((16f64.to_radians()).tan(), (16f64.to_radians()).tan() * aspect);
+    // The corner that needs the most distance decides, both ways.
+    let mut distance = 0f64;
+    for i in 0..8 {
+        let corner = bounds.get_endpoint(i) - center;
+        let local = eye.place.basis.inverse() * corner;
+        distance = distance.max(local.z() + (local.y().abs() / up).max(local.x().abs() / side));
+    }
+    let distance = (distance * 1.12).max(0.2);
+    let far = (distance * 4. + bounds.size.length() * 2.).max(100.) as f32;
+    let lens = Camera { near: (distance * 0.01).max(0.01) as f32, far, ..lens };
+    Eye::looking(center + direction * distance, center, lens)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agentengine_reflect::json;
+
+    #[test]
+    fn a_point_and_its_ray_agree() {
+        let size = Vec2::new(1600., 900.);
+        for lens in [Camera::fov(60.), Camera::ortho(12.)] {
+            let eye = Eye::looking(Vec3::new(3., 4., 9.), Vec3::UP, lens);
+            let point = Vec3::new(-1., 0.5, 2.);
+            let at = eye.project(point, size).unwrap();
+            let (from, direction) = eye.ray(at, size);
+            let along = (point - from).dot(direction);
+            assert!((from + direction * along - point).length() < 1e-3, "{lens:?}");
+            let middle = eye.project(Vec3::UP, size).unwrap();
+            assert!((middle - size * 0.5).length() < 1e-2);
+        }
+        let eye = Eye::looking(Vec3::ZERO, Vec3::FORWARD, Camera::default());
+        assert_eq!(eye.project(Vec3::new(0., 0., 5.), size), None);
+        assert!(eye.project_line(Vec3::new(0., 0., 5.), Vec3::new(0., 1., -5.), size).is_some());
+    }
+
+    #[test]
+    fn a_fitted_view_holds_the_whole_box() {
+        let bounds = Aabb { position: Vec3::new(-3., 0., -1.), size: Vec3::new(9., 2., 4.) };
+        for (name, direction) in SIDES {
+            for aspect in [0.5, 1.8] {
+                let eye = fit(bounds, direction, aspect);
+                let size = Vec2::new((100. * aspect) as f32, 100.);
+                let mut most = 0f64;
+                for i in 0..8 {
+                    let at = eye.project(bounds.get_endpoint(i), size).unwrap();
+                    assert!(at.x >= 0. && at.y >= 0. && at.x <= size.x && at.y <= size.y, "{name} {at:?}");
+                    most = most.max((at.x() / size.x() - 0.5).abs()).max((at.y() / size.y() - 0.5).abs());
+                }
+                assert!(most > 0.35, "{name} is small: {most}");
+            }
+        }
+    }
+
+    #[test]
+    fn views_are_named_or_placed() {
+        let mut world = World::new();
+        world.spawn("player");
+        let parse = |value: Value| Sight::parse(&value, Some(&world));
+        assert_eq!(parse(json!("player")).unwrap(), Sight::Entity("player".into()));
+        assert_eq!(parse(json!("game")).unwrap(), Sight::Game);
+        assert!(parse(json!("playr")).unwrap_err().fix.contains("`player`"));
+        assert!(matches!(parse(json!({"eye": [1, 2, 3], "entity": "player"})), Ok(Sight::Free { .. })));
+        assert!(matches!(parse(json!(r#"{"eye": [1, 2, 3]}"#)), Ok(Sight::Free { .. })));
+        assert!(parse(json!({"eyes": [1, 2, 3]})).is_err() && parse(json!({"eye": [1, 2]})).is_err());
+        assert_eq!(moment("top+30"), ("top", Some(30)));
+        assert_eq!(moment("+0"), ("", Some(0)));
+        assert_eq!(moment("a+b"), ("a+b", None));
+    }
+}

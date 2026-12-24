@@ -8,6 +8,11 @@ pub(crate) const FILES: &[(&str, &str)] = files! {
     "snow" "sparks" "splash" "waterfall_mist"
 };
 
+/// The names of the effects of the engine.
+pub fn names() -> impl Iterator<Item = &'static str> {
+    FILES.iter().map(|(name, _)| *name)
+}
+
 /// The file of an effect of the engine, to copy and change: `source("fire")`.
 pub fn source(name: &str) -> Option<&'static str> {
     FILES.iter().find(|(own, _)| *own == name).map(|(_, text)| *text)

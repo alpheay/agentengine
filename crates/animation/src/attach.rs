@@ -50,8 +50,10 @@ pub(crate) fn follow(world: &mut World, library: &Library) {
         let heading = pose.heading(skeleton, Some(bone));
         let position = pose.position(skeleton, bone) + space::turn(heading, attached.position);
         let rotation = space::unit(heading * attached.rotation);
-        if let Some(transform) = world.get_mut::<Transform>(thing) {
-            (transform.position, transform.rotation) = (position, rotation);
+        match world.get_mut::<Transform>(thing) {
+            Some(transform) => (transform.position, transform.rotation) = (position, rotation),
+            // One from a scene file that does not say a place, since the bone gives it.
+            None => drop(world.insert(thing, Transform { position, rotation, ..Transform::default() })),
         }
     }
 }

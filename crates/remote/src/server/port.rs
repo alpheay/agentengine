@@ -83,6 +83,12 @@ impl Outbox {
         self.requests.send(request).ok()?;
         Some(Waiting { reply, abandoned })
     }
+
+    /// End a [`Inbox::wait`] without a request. For a game with one thread, which waits here
+    /// while something for its other port arrives.
+    pub fn nudge(&self) {
+        drop(self.send("", Value::Null));
+    }
 }
 
 impl Inbox {
