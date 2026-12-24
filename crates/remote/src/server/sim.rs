@@ -24,6 +24,12 @@ pub trait SimSide {
     /// Compute exactly one tick, and publish it as the loop of the game does.
     fn step(&mut self);
 
+    /// Why no further tick can be computed, for example after a panic that the game has caught.
+    /// It is asked after every [`step`](Self::step), and ends `step` and `until` with this fault.
+    fn stopped(&self) -> Option<Fault> {
+        None
+    }
+
     /// The state changed without a tick. Publish it again, so that a picture
     /// taken now shows it.
     fn publish(&mut self) {}
@@ -157,6 +163,18 @@ impl SimPort {
 
     pub(super) fn new(inbox: Inbox, status: Arc<Status>) -> Self {
         Self { inbox, status, held: false, jobs: VecDeque::new(), recording: None }
+    }
+
+    /// Hold the world still or let it go on, as the verbs `pause` and `resume` do. A game that starts
+    /// held has its first tick only when a client asks for it.
+    pub fn hold(&mut self, held: bool) {
+        self.held = held;
+        self.status.held.store(held, Ordering::Release);
+    }
+
+    /// Whether the world is held still.
+    pub fn is_held(&self) -> bool {
+        self.held
     }
 
     /// Answer what clients have asked. Call it before every tick. Without a
@@ -311,6 +329,12 @@ impl SimPort {
             }
             game.step();
             stepped = true;
+            if let Some(fault) = game.stopped() {
+                for job in std::mem::take(&mut self.jobs) {
+                    job.request.answer(game.tick(), Err(fault.clone()));
+                }
+                return;
+            }
             if let Some(job) = self.jobs.front_mut() {
                 job.done += 1;
             }

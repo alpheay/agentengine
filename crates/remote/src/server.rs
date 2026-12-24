@@ -226,6 +226,9 @@ impl Connection {
         let Some(waiting) = side.send(verb, args) else {
             return Some(Reply::Absent);
         };
+        if std::ptr::eq(side, &self.0.render) {
+            self.0.sim.nudge();
+        }
         loop {
             match waiting.reply(PULSE) {
                 Reply::Later if self.closing() => return Some(Reply::Later),
