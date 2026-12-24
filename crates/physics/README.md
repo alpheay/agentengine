@@ -87,7 +87,7 @@ physics.step(&mut world);
 
 ## How fast
 
-Milliseconds on an Apple M5 Pro with one thread, from `cargo run --release -p agentengine-physics --example measure`:
+Milliseconds on an Apple M5 Pro with one thread, from `cargo run --release -p agentengine-physics --example physics_times`:
 | | |
 |---|---|
 | 1,000 / 5,000 active boxes in a heap | 1.0 / 6.9 (3.0 with the feature `threads`) |

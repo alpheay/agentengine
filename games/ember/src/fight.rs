@@ -97,7 +97,7 @@ impl State {
             emitter.scale = 2.;
         }
         self.light(step, middle + ahead, WARM, 9., 12);
-        self.view.shake = self.view.shake.max(0.3);
+        self.shake = self.shake.max(0.3);
         step.sound("whoosh", middle).pitch = 0.7;
         step.sound("explosion", middle).volume = 0.25;
     }
@@ -208,7 +208,7 @@ impl State {
         if let Some((_, feet, _)) = self.player() {
             let way = feet + Vec3::UP * 0.9 - at;
             let part = 1. - way.length() / REACH;
-            self.view.shake = self.view.shake.max((1.3 - way.length() / 18.).clamp(0., 1.) as f32);
+            self.shake = self.shake.max((1.3 - way.length() / 18.).clamp(0., 1.) as f32);
             if part > 0. {
                 self.wound(step, (45. * part) as f32, (on_ground(way).normalized() + Vec3::UP * 0.5) * (9. * part));
             }

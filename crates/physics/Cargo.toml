@@ -32,5 +32,5 @@ zstd.workspace = true
 agentengine-testkit.workspace = true
 
 [[example]]
-name = "measure"
+name = "physics_times"
 required-features = ["space"]

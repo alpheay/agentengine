@@ -77,7 +77,7 @@ A number can be `0.5`, a range `[0.2, 0.5]` or a curve over life `[[0, 1], [1, 0
 
 ## Speed
 
-`cargo run --release -p agentengine-particles --example measure`, on an Apple M5 Pro at 1920x1080 with 4 samples.
+`cargo run --release -p agentengine-particles --example particle_times`, on an Apple M5 Pro at 1920x1080 with 4 samples.
 Milliseconds of the graphics card, with other work on the computer. The particles are 3 to 5 pixels large, with swirls and a
 collision plane. With few particles the card clocks down, so the first rows are not smaller.
 

@@ -11,7 +11,7 @@ use crate::session::{Saves, Session, State, same_scenes};
 use crate::sound::Speaker;
 use agentengine_core::{Fault, Result};
 use agentengine_gpu::Gpu;
-use agentengine_platform::{App, Clipboard, Desktop, GameFolders, Input, MouseMode, Window, WindowAttributes};
+use agentengine_platform::{App, Beat, Clipboard, Desktop, GameFolders, Input, MouseMode, Window, WindowAttributes};
 use agentengine_reflect::{Reflect, Shapes, Value, json};
 use agentengine_sim::{Clock, Replay, check};
 use std::path::Path;
@@ -309,6 +309,8 @@ fn window<G: Game>(host: Host<G>, args: &Args) -> Result<bool> {
         surface: None,
         clock: Clock::default(),
         last: Instant::now(),
+        beat: Beat::default(),
+        screen: None,
         speed: args.speed,
         slow: false,
         once: false,
@@ -331,22 +333,56 @@ fn window<G: Game>(host: Host<G>, args: &Args) -> Result<bool> {
 }
 
 struct Output {
+    /// The next picture of the window, which it has given already. It goes before the surface.
+    next: Option<wgpu::SurfaceTexture>,
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
     blitter: wgpu::util::TextureBlitter,
     gpu: Arc<Gpu>,
     stale: bool,
+    /// How long the window let the last picture wait.
+    waited: Duration,
 }
 
-/// A game in its window. Everything happens on this thread, one after the other: answer agents, compute the ticks
-/// that are due, draw. So a key that goes down is in the very next picture.
+impl Output {
+    /// Wait until the window takes a picture. There is none while other windows cover it.
+    fn acquire(&mut self, size: [u32; 2]) -> Result<()> {
+        use wgpu::CurrentSurfaceTexture as Current;
+        self.next = None;
+        let size = self.gpu.frame_size(size);
+        if std::mem::take(&mut self.stale) || [self.config.width, self.config.height] != size {
+            [self.config.width, self.config.height] = size;
+            self.surface.configure(&self.gpu.device, &self.config);
+        }
+        let asked = Instant::now();
+        let found = self.surface.get_current_texture();
+        self.waited = asked.elapsed();
+        match found {
+            Current::Success(frame) => self.next = Some(frame),
+            Current::Suboptimal(frame) => (self.next, self.stale) = (Some(frame), true),
+            Current::Outdated | Current::Lost => self.stale = true,
+            // The loop would run as fast as it can.
+            Current::Occluded | Current::Timeout => std::thread::sleep(Duration::from_millis(8)),
+            Current::Validation => self.gpu.check()?,
+        }
+        Ok(())
+    }
+}
+
+/// A game in its window. Everything happens on this thread, one after the other: wait until the window takes a
+/// picture, read the input, answer agents, compute the ticks that are due, draw. So a key that goes down is in the
+/// very next picture.
 struct Screen<G: Game> {
     socket: Socket,
     speaker: Option<Speaker>,
     host: Host<G>,
     surface: Option<Output>,
     clock: Clock,
+    /// The moment that the last picture was drawn for.
     last: Instant,
+    beat: Beat,
+    /// When somebody has asked last how long the screen shows a picture, and the answer in seconds.
+    screen: Option<(Instant, Option<f64>)>,
     speed: f64,
     slow: bool,
     once: bool,
@@ -369,8 +405,11 @@ impl<G: Game> App for Outer<G> {
     fn ready(&mut self, desktop: &mut Desktop) -> Result<()> {
         self.screen.open(&desktop.window)
     }
+    fn wait(&mut self, desktop: &mut Desktop) -> Result<()> {
+        self.screen.wait(desktop)
+    }
     fn input(&mut self, event: Input) {
-        self.screen.input(&event);
+        self.screen.input(event);
     }
     fn draw(&mut self, desktop: &mut Desktop) -> Result<bool> {
         let goes_on = self.screen.draw(desktop)?;
@@ -407,12 +446,36 @@ impl<G: Game> Screen<G> {
             alpha_mode: wgpu::CompositeAlphaMode::Auto,
             view_formats: Vec::new(),
         };
-        self.surface = Some(Output { surface, config, blitter: gpu.blitter(format), gpu, stale: true });
+        let blitter = gpu.blitter(format);
+        self.surface = Some(Output { next: None, surface, config, blitter, gpu, stale: true, waited: Duration::ZERO });
         self.last = Instant::now();
         Ok(())
     }
 
-    fn input(&mut self, event: &Input) {
+    /// The window lets a picture wait for the screen. What the player does meanwhile is in that picture if it waits
+    /// before the input, and not after the drawing.
+    fn wait(&mut self, desktop: &Desktop) -> Result<()> {
+        // A window that moves to another screen tells nothing.
+        if self.screen.is_none_or(|(asked, _)| asked.elapsed() > Duration::from_secs(1)) {
+            self.screen = Some((Instant::now(), desktop.refresh()));
+        }
+        let refresh = self.screen.and_then(|(_, refresh)| refresh).unwrap_or(1. / 60.);
+        let Some(output) = self.surface.as_mut().filter(|_| !self.host.size.contains(&0)) else { return Ok(()) };
+        let ahead = self.beat.ahead(refresh, output.waited);
+        if std::mem::replace(&mut output.config.desired_maximum_frame_latency, ahead) != ahead {
+            output.stale = true;
+        }
+        output.acquire(self.host.size)
+    }
+
+    fn input(&mut self, mut event: Input) {
+        if let Input::Move { delta, .. } = &mut event
+            && self.socket.is_held()
+        {
+            // Or the view would jump when the game goes on.
+            *delta = Default::default();
+        }
+        let event = &event;
         // The interface comes first. What the window is like concerns both.
         let used = self.host.menu.window(event);
         if used && !matches!(event, Input::Focus(_) | Input::Resize { .. } | Input::Quit) {
@@ -463,8 +526,9 @@ impl<G: Game> Screen<G> {
 
     fn draw(&mut self, desktop: &mut Desktop) -> Result<bool> {
         let held = self.socket.serve(&mut self.host);
-        let now = Instant::now();
-        let elapsed = now - std::mem::replace(&mut self.last, now);
+        // Pictures begin at uneven moments, and the screen shows them at even ones.
+        let now = self.beat.picture(Instant::now());
+        let elapsed = now.saturating_duration_since(std::mem::replace(&mut self.last, now));
         // Animations go on while the game stands still.
         self.host.menu.clock += elapsed.as_secs_f64();
         if self.host.menu.waits && self.host.session.broken.is_none() {
@@ -492,6 +556,7 @@ impl<G: Game> Screen<G> {
             return Ok(false);
         }
         let mouse = if held || session.broken.is_some() { Mouse::Visible } else { session.state.game.mouse() };
+        self.host.session.controls.capture(mouse == Mouse::Captured);
         desktop.cursor(self.host.menu.cursor());
         desktop.text_field(self.host.menu.caret());
         if let Some(text) = self.host.menu.take_clipboard()
@@ -558,7 +623,13 @@ impl<G: Game> Screen<G> {
         let session = &self.host.session;
         let mut shot = Shot::new(self.host.size);
         shot.exact = false;
-        shot.weight = if held || self.proof.is_some() { 1. } else { self.clock.fraction() };
+        let waits = session.settings.pauses && !session.controls.focused();
+        if !held && self.proof.is_none() {
+            shot.weight = self.clock.fraction();
+            if !waits && session.broken.is_none() && !session.is_played() {
+                shot.motion = session.controls.unseen(shot.weight);
+            }
+        }
         if let Some(stage) = self.overlays.checked_sub(1).and_then(|n| crate::picture::STAGES.get(n)) {
             shot.overlays = stage.iter().map(|name| (*name).to_owned()).collect();
             shot.overlays.extend(session.settings.overlays.iter().cloned());
@@ -579,15 +650,17 @@ impl<G: Game> Screen<G> {
     fn present(&mut self, held: bool, window: &Window) -> Result<()> {
         let Some(output) = &mut self.surface else { return Ok(()) };
         let size = output.gpu.frame_size(self.host.size);
-        if output.stale {
-            [output.config.width, output.config.height] = size;
-            output.surface.configure(&output.gpu.device, &output.config);
-            output.stale = false;
+        if output.next.as_ref().is_some_and(|frame| [frame.texture.width(), frame.texture.height()] != size) {
+            // The size has changed meanwhile.
+            output.acquire(self.host.size)?;
         }
+        let next = output.next.take();
         let mut shot = self.shot(held);
         shot.size = size;
-        let shown = match self.host.show(&shot) {
-            Ok(view) => view,
+        let shown =
+            if next.is_some() { self.host.show(&shot).map(Some) } else { self.host.prepare(&shot).map(|_| None) };
+        let shown = match shown {
+            Ok(shown) => shown,
             Err(fault) => {
                 // The state can still be looked at with overlays, or be repaired.
                 self.host.session.once(&fault);
@@ -598,25 +671,7 @@ impl<G: Game> Screen<G> {
         if std::mem::take(&mut self.photo) {
             self.photograph(&shot);
         }
-        let Some(output) = &mut self.surface else { return Ok(()) };
-        use wgpu::CurrentSurfaceTexture as Current;
-        let frame = match output.surface.get_current_texture() {
-            Current::Success(frame) => frame,
-            Current::Suboptimal(frame) => {
-                output.stale = true;
-                frame
-            }
-            Current::Outdated | Current::Lost => {
-                output.stale = true;
-                return Ok(());
-            }
-            // Behind other windows. The loop would run as fast as it can.
-            Current::Occluded | Current::Timeout => {
-                std::thread::sleep(Duration::from_millis(8));
-                return Ok(());
-            }
-            Current::Validation => return output.gpu.check(),
-        };
+        let (Some(output), Some(shown), Some(frame)) = (&mut self.surface, shown, next) else { return Ok(()) };
         let mut encoder = output.gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
         let target = frame.texture.create_view(&wgpu::TextureViewDescriptor::default());
         output.blitter.copy(&output.gpu.device, &mut encoder, &shown, &target);

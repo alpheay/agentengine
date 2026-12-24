@@ -2,7 +2,7 @@
 use crate::effects::{Effects, Spray};
 use crate::figures;
 use crate::frame::{self, Frame, Marks, fonts};
-use crate::game::Game;
+use crate::game::{Game, Mouse};
 use crate::library::Library;
 use crate::look::{Camera, Hidden, Light, Sky};
 use crate::menu::{Menu, append};
@@ -35,6 +35,8 @@ pub struct Shot {
     pub overlays: Vec<String>,
     /// Between the tick before, 0, and the last one, 1.
     pub weight: f64,
+    /// See [`Frame::motion`].
+    pub motion: Vec2,
     /// Equal states give equal pictures, whatever was drawn before.
     pub exact: bool,
     /// Written into a corner.
@@ -50,6 +52,7 @@ impl Shot {
             sight: Sight::Game,
             overlays: Vec::new(),
             weight: 1.,
+            motion: Vec2::ZERO,
             exact: true,
             caption: String::new(),
             notice: String::new(),
@@ -193,12 +196,20 @@ impl Composer {
         let tick = session.tick.seconds() - (1. - shot.weight) * agentengine_core::Tick::DT;
         self.fonts()?;
         let Some(fonts) = &mut self.fonts else { return Err(Fault::new("no fonts")) };
+        let game = &session.state.game;
+        let now = game.view().unwrap_or_default();
+        let mut view = view::View::between(session.view.as_ref().unwrap_or(&now), &now, shot.weight);
+        if game.mouse() == Mouse::Captured {
+            view = view.followed(shot.motion);
+        }
         let mut frame = Frame {
             canvas: Canvas::default(),
             size: extent,
             tick: session.tick,
             time: tick.max(0.),
             weight: shot.weight,
+            view,
+            motion: shot.motion,
             eye: scene.and_then(|world| camera(world, &session.places, shot.weight)),
             sky,
             background: session.settings.background,

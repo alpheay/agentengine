@@ -61,6 +61,8 @@ pub struct Wish {
     pub pulse: bool,
 }
 
+/// Over the feet.
+pub const HEAD: Vec3 = Vec3::new(0., 1.62, 0.);
 const ARM: f32 = 3.7;
 const SIDE: f32 = 0.62;
 pub const PULSE: u32 = 200;
@@ -77,13 +79,6 @@ pub fn on_ground(way: Vec3) -> Vec3 {
     Vec3::new(way.x, 0., way.z)
 }
 
-/// The eye, and the direction in which it looks.
-pub fn eye(feet: Vec3, [yaw, pitch, arm, side]: [f32; 4]) -> (Vec3, Vec3) {
-    let turned = turn(yaw, pitch);
-    let ahead = turned * Vec3::FORWARD;
-    (feet + Vec3::UP * 1.62 + turned * Vec3::RIGHT * f64::from(side) - ahead * f64::from(arm), ahead)
-}
-
 impl State {
     pub fn player(&self) -> Option<(Entity, Vec3, Player)> {
         let (entity, player) = self.world.first::<Player>()?;
@@ -94,7 +89,7 @@ impl State {
     pub fn steer(&mut self, step: &mut Step<Command>, wish: Wish) {
         let Some((me, feet, mut own)) = self.player() else { return };
         let look = self.view;
-        let (from, ahead) = eye(feet, [look.yaw, look.pitch, look.arm, look.side]);
+        let (from, ahead) = (look.eye(feet + HEAD), look.ahead());
         // What lies between the camera and the player does not count.
         let start = from + ahead * f64::from(look.arm);
         let seen = self.physics.ray(start, ahead, 80., &Filter::on(["default", "prop", "foe"]));
@@ -119,11 +114,10 @@ impl State {
             own.health = (own.health + 0.14).min(100.);
         }
 
-        let level = turn(look.yaw, 0.);
-        let walk = level * Vec3::new(wish.walk.x, 0., -wish.walk.y);
+        let walk = look.along(wish.walk);
         let ground = self.world.get::<Character>(me).is_some_and(|character| character.on_ground);
         if wish.dash && own.dash_in == 0 && self.is_played() {
-            let way = if walk.length() > 0.1 { walk.normalized() } else { level * Vec3::new(0., 0., 1.) };
+            let way = if walk.length() > 0.1 { walk.normalized() } else { look.along(Vec2::new(0., -1.)) };
             (own.dash, own.dash_in, own.dash_to) = (11, 60, way);
             step.sound("whoosh", feet).pitch = 1.3;
             step.effect(&mut self.world, "dust", feet);
@@ -137,7 +131,7 @@ impl State {
         if wish.pulse && own.pulse_in == 0 && self.is_played() {
             own.pulse_in = PULSE;
             own.ready = 30;
-            self.pulse(step, feet, level * Vec3::FORWARD);
+            self.pulse(step, feet, look.along(Vec2::new(0., 1.)));
         }
         let up = own.ready > 0;
         own.raised = (own.raised + if up { 0.2 } else { -0.06 }).clamp(0., 1.);
@@ -164,7 +158,7 @@ impl State {
         }
         // The legs go where it walks, as far as the hips can turn away from the aim.
         let target = if up {
-            let aim = level * Vec3::FORWARD;
+            let aim = look.along(Vec2::new(0., 1.));
             if walk.length() > 0.1 && walk.normalized().dot(aim) > -0.2 { aim * 1.1 + walk.normalized() } else { aim }
         } else {
             walk
@@ -181,7 +175,7 @@ impl State {
     }
     /// Where the caster is when it is up.
     pub fn aimed(&self, feet: Vec3, own: &Player) -> Transform {
-        let turned = turn(self.view.yaw, self.view.pitch);
+        let turned = self.view.rotation();
         let at = feet + Vec3::UP * 1.34 + turned * Vec3::new(0.17, 0.02, -0.4 + own.kick * 0.1);
         let mut place = Transform::at(at);
         if own.aim.distance_to(at) > 1. {
@@ -225,9 +219,8 @@ impl State {
     pub fn follow(&mut self) {
         let Some((me, feet, _)) = self.player() else { return };
         let look = &mut self.view;
-        let before = [look.yaw, look.pitch, look.arm, look.side];
-        let turned = turn(look.yaw, look.pitch);
-        let head = Transform::at(feet + Vec3::UP * 1.62);
+        let turned = look.rotation();
+        let head = Transform::at(feet + HEAD);
         let walls = Filter::on(["default", "veil"]);
         let ball = Shape::Ball { radius: 0.22 };
         let free = |from: &Transform, way: Vec3| {
@@ -239,7 +232,6 @@ impl State {
         // In at once, out slowly.
         look.side = if side < look.side { side } else { look.side + (side - look.side) * 0.12 };
         look.arm = if arm < look.arm { arm } else { look.arm + (arm - look.arm) * 0.08 };
-        look.shake = (look.shake - 0.035).max(0.);
         // Too near to see anything but its back.
         let close = look.arm < 1.1;
         if close != self.world.has::<Hidden>(me) {
@@ -249,7 +241,7 @@ impl State {
                 self.world.remove::<Hidden>(me);
             }
         }
-        look.before = before;
+        self.shake = (self.shake - 0.035).max(0.);
     }
 
     /// Somebody hits the player.
@@ -263,7 +255,7 @@ impl State {
         }
         own.health = (own.health - damage).max(0.);
         self.hurt_mark = 26;
-        self.view.shake = (self.view.shake + damage * 0.025).min(1.);
+        self.shake = (self.shake + damage * 0.025).min(1.);
         step.sound("hurt", feet + Vec3::UP);
         if let Some(character) = self.world.get_mut::<Character>(me) {
             character.velocity += push;

@@ -1,7 +1,7 @@
 //! What a game draws by itself: the canvas over the scene, and marks in space.
 use crate::look::{Camera, Sky};
 use crate::places::Places;
-use crate::view::Eye;
+use crate::view::{Eye, View};
 use agentengine_canvas::{Align, Canvas, Font, Fonts, Image, StyleBox};
 use agentengine_core::{Color, Rect2, Tick, Transform3D, Vec2, Vec3};
 use agentengine_world::{Entity, Transform2, World};
@@ -116,6 +116,13 @@ pub struct Frame<'a> {
     pub time: f64,
     /// How far the picture is from the tick before, 0, to the last one, 1. Always 1 for `shot`.
     pub weight: f64,
+    /// The [`Game::view`](crate::Game::view) at the moment of the picture. While the mouse is captured it already
+    /// has what the mouse did since the ticks. See [`View`].
+    pub view: View,
+    /// How far the mouse has moved and the state between the two ticks does not know yet, in the units of
+    /// [`Controls::motion`](crate::Controls::motion). For what follows the mouse and is no [`View`], such as a map that is
+    /// dragged. Always zero for `shot`, and while the game stands still.
+    pub motion: Vec2,
     /// Where the scene is seen from: the [`Camera`](crate::Camera) of the world, or what you put here.
     pub eye: Option<Eye>,
     /// The [`Sky`] of the world, or what you put here.
@@ -153,6 +160,11 @@ impl Frame<'_> {
     /// See the scene from here: the eye, what it looks at, and how much it sees from top to bottom in degrees.
     pub fn look(&mut self, from: Vec3, at: Vec3, fov: f32) {
         self.eye = Some(Eye::looking(from, at, Camera::fov(fov)));
+    }
+
+    /// See the scene from here, the way that a [`View`] looks: `frame.look_along(frame.view.eye(head), frame.view, 70.)`.
+    pub fn look_along(&mut self, from: Vec3, view: View, fov: f32) {
+        self.eye = Some(Eye::along(from, &view, Camera::fov(fov)));
     }
 
     /// Whether somebody wants to see this: `shot` with `overlays: ["paths"]`. A game or a library asks before

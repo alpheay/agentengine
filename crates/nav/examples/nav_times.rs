@@ -1,4 +1,4 @@
-//! How long things take: `cargo run --release --example measure -p agentengine-nav`.
+//! How long things take: `cargo run --release --example nav_times -p agentengine-nav`.
 mod common;
 
 use agentengine_core::{Result, Vec2, Vec2i, Vec3};

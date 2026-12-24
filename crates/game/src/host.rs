@@ -140,12 +140,18 @@ impl<G: Game> Host<G> {
         Ok(pixels)
     }
 
-    /// Draw for a window, whose size this is, and leave the picture on the graphics card.
-    pub fn show(&mut self, shot: &Shot) -> Result<wgpu::TextureView> {
+    /// What a window would show, without drawing it. From here the player also hears, and points into the scene.
+    pub fn prepare(&mut self, shot: &Shot) -> Result<Composed> {
         let mut picture = self.compose(shot)?;
         self.tell(std::mem::take(&mut picture.faults));
         (self.session.controls.eye, self.session.controls.flat) = (picture.eye, picture.flat);
         self.ear = picture.ear();
+        Ok(picture)
+    }
+
+    /// Draw for a window, whose size this is, and leave the picture on the graphics card.
+    pub fn show(&mut self, shot: &Shot) -> Result<wgpu::TextureView> {
+        let picture = self.prepare(shot)?;
         self.painter()?;
         let Graphics::Open(painter) = &mut self.graphics else { return Err(Fault::new("there is no graphics card")) };
         let painted = painter.paint(picture, &mut self.composer, self.session.live(), true)?;

@@ -1,6 +1,6 @@
 //! What the player sees over the scene, and from where.
 use crate::foes::{Foe, Kind};
-use crate::keeper::{PULSE, eye};
+use crate::keeper::{HEAD, PULSE};
 use crate::state::{Command, LAST, Phase, State};
 use agentengine_game::canvas::Align;
 use agentengine_game::fonts;
@@ -29,20 +29,12 @@ impl State {
             return frame.look(from, Vec3::new(0., 2.7, 2.) + aside, 50.);
         }
         let Some((player, own)) = self.world.first::<crate::keeper::Player>() else { return };
-        let look = &self.view;
-        let now = [look.yaw, look.pitch, look.arm, look.side];
-        let mut between = [0.; 4];
-        for (i, value) in between.iter_mut().enumerate() {
-            let mut way = now[i] - look.before[i];
-            if i == 0 {
-                way = agentengine_game::math::scalar::single::wrapf(way, -180., 180.);
-            }
-            *value = look.before[i] + way * frame.weight as f32;
-        }
-        let (mut from, ahead) = eye(frame.place(player).origin, between);
-        let shake = f64::from(look.shake * look.shake) * 0.22;
-        from += Vec3::new(real::sin(time * 71.) as f32, real::sin(time * 83. + 1.) as f32, 0.) * shake;
-        frame.look(from, from + ahead * 10. + Vec3::UP * (real::sin(time * 59.) * shake), 62.);
+        let mut view = frame.view;
+        let shake = f64::from(self.shake * self.shake) * 0.22;
+        let from = view.eye(frame.place(player).origin + HEAD);
+        view.pitch += (real::sin(time * 59.) * shake * 6.) as f32;
+        let aside = Vec3::new(real::sin(time * 71.) as f32, real::sin(time * 83. + 1.) as f32, 0.) * shake;
+        frame.look_along(from + aside, view, 62.);
 
         let size = frame.size;
         let red = self.hurt_mark as f64 / 26.;

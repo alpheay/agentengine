@@ -10,6 +10,7 @@ use crate::game::{Ask, Game, Ran, Settings, Sound, Start, Step, Told};
 use crate::hints;
 use crate::places::Places;
 use crate::sound::{self, Now};
+use crate::view::View;
 use agentengine_animation::{Animator, Poses};
 use agentengine_core::{Fault, Result, Tick};
 use agentengine_reflect::{Reader, Reflect, Shape, Shapes, TypeKind, Value, closest, json, state_hash};
@@ -188,6 +189,8 @@ pub(crate) struct Session<G: Game> {
     /// Where the particles come from.
     pub trail: Trail,
     pub previous: Option<G>,
+    /// The view of the tick before.
+    pub view: Option<View>,
     pub sounds: Vec<Sound>,
     pub music: Option<Option<String>>,
     /// What can be heard at the moment.
@@ -243,6 +246,7 @@ impl<G: Game> Session<G> {
             smooth: false,
             trail: Trail::default(),
             previous: None,
+            view: None,
             sounds: Vec::new(),
             music: None,
             now: Now::default(),
@@ -361,6 +365,7 @@ impl<G: Game> Session<G> {
                 self.past.remember(world);
             }
             self.previous = self.state.game.previous();
+            self.view = self.state.game.view();
         }
         let tick = self.tick.next();
         let mut commands = std::mem::take(&mut self.queue);
@@ -621,7 +626,7 @@ impl<G: Game> Session<G> {
     pub fn edited(&mut self) {
         self.black_box = None;
         self.broken = None;
-        self.previous = None;
+        (self.previous, self.view) = (None, None);
         self.places.forget();
         self.past = Past::default();
         self.poses = Poses::new();
@@ -840,6 +845,7 @@ impl<G: Game> Session<G> {
             smooth: false,
             trail: other.trail.branch(),
             previous: None,
+            view: None,
             sounds: Vec::new(),
             music: None,
             now: Now::default(),

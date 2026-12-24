@@ -3,6 +3,7 @@ use crate::base::{Base, shown};
 use crate::controls::{Bindings, Controls};
 use crate::frame::{Frame, Marks};
 use crate::tuning::Tuning;
+use crate::view::View;
 use agentengine_core::{Color, Fault, Reload, Result, Tick, Vec2, Vec3};
 use agentengine_reflect::{Reflect, Value, closest};
 use agentengine_scene::{Changes, Scenes};
@@ -112,6 +113,11 @@ pub trait Game: Reflect + Sized + 'static {
     /// How loud and how large the player wants it, from the page with the settings. Keep the numbers in the state.
     fn preferences(&self) -> Preferences {
         Preferences::default()
+    }
+
+    /// Which way the player looks, if the mouse turns that. [`Frame::view`] is this one at the moment of a picture.
+    fn view(&self) -> Option<View> {
+        None
     }
 
     /// `Some(self.clone())` lets `draw` see the state of the tick before with

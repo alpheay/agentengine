@@ -1,4 +1,4 @@
-//! How long flat worlds take at 1920 x 1080: `cargo run --release -p agentengine-sprite --example measure`.
+//! How long flat worlds take at 1920 x 1080: `cargo run --release -p agentengine-sprite --example sprite_times`.
 use agentengine_core::{Color, Vec2};
 use agentengine_gpu::{Gpu, Graph, texture};
 use agentengine_sprite::*;

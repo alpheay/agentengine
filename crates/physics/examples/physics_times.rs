@@ -1,5 +1,5 @@
 //! How long the physics takes. Run it in release:
-//! `cargo run --release -p agentengine-physics --example measure`
+//! `cargo run --release -p agentengine-physics --example physics_times`
 use agentengine_core::{Vec2, Vec3};
 use agentengine_physics::{Body, Character, Collider, Filter, Physics, Shape};
 use agentengine_reflect::{Reflect, StateHash};

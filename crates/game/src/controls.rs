@@ -320,6 +320,8 @@ pub struct Controls {
     sticks: [f64; 6],
     pointer: Vec2,
     motion: Vec2,
+    /// The motion that the last tick has seen.
+    turned: Vec2,
     wheel: Vec2,
     text: String,
     device: Device,
@@ -329,6 +331,10 @@ pub struct Controls {
     pub(crate) size: Vec2,
     /// From the pixels of the window to the canvas.
     pub(crate) scale: f64,
+    /// Pixels of the window per point.
+    density: f64,
+    /// The mouse only turns the view.
+    captured: bool,
     pub(crate) eye: Option<crate::view::Eye>,
     /// How the flat world lies on the canvas.
     pub(crate) flat: Option<crate::Flat>,
@@ -351,6 +357,7 @@ impl Controls {
             sticks: [0.; 6],
             pointer: Vec2::ZERO,
             motion: Vec2::ZERO,
+            turned: Vec2::ZERO,
             wheel: Vec2::ZERO,
             text: String::new(),
             device: Device::Keyboard,
@@ -358,6 +365,8 @@ impl Controls {
             last: None,
             size: Vec2::new(1600., 900.),
             scale: 1.,
+            density: 1.,
+            captured: false,
             eye: None,
             flat: None,
             asks: RefCell::default(),
@@ -447,8 +456,9 @@ impl Controls {
     pub fn ray(&self) -> Option<(Vec3, Vec3)> {
         self.eye.as_ref().map(|eye| eye.ray(self.pointer, self.size))
     }
-    /// How far the pointer moved since the last tick, in units of the canvas. It also counts while the mouse
-    /// is captured, see [`Game::mouse`](crate::Game::mouse).
+    /// How far the pointer moved since the last tick, in units of the canvas. While the mouse is captured, see
+    /// [`Game::mouse`](crate::Game::mouse), it is in points of the mouse, so the view turns as fast in every window.
+    /// For a camera see [`View`](crate::View).
     pub fn motion(&self) -> Vec2 {
         self.motion
     }
@@ -504,7 +514,8 @@ impl Controls {
         self.released.clear();
         self.tapped.clear();
         self.lifted.clear();
-        (self.motion, self.wheel, self.last) = (Vec2::ZERO, Vec2::ZERO, None);
+        self.turned = std::mem::take(&mut self.motion);
+        (self.wheel, self.last) = (Vec2::ZERO, None);
         self.text.clear();
         let lifted = &mut self.lifted;
         self.held.retain(|name, hold| {
@@ -523,6 +534,19 @@ impl Controls {
             goes_on
         });
         self.keys = keys;
+    }
+
+    /// Whether the mouse only turns the view. What it did before that turns nothing.
+    pub(crate) fn capture(&mut self, captured: bool) {
+        if std::mem::replace(&mut self.captured, captured) != captured {
+            (self.motion, self.turned) = (Vec2::ZERO, Vec2::ZERO);
+        }
+    }
+
+    /// The motion that a picture between the last two ticks does not show yet: what came after them, and the part of
+    /// the last one that the picture is still away from.
+    pub(crate) fn unseen(&self, weight: f64) -> Vec2 {
+        self.motion + self.turned * (1. - weight)
     }
 
     /// Of a window whose picture has this many pixels.
@@ -565,8 +589,9 @@ impl Controls {
             }
             Input::Move { at, delta } => {
                 self.pointer = *at * self.scale;
-                self.motion += *delta * self.scale;
+                self.motion += *delta * if self.captured { 1. / self.density } else { self.scale };
             }
+            Input::Resize { scale, .. } if *scale > 0. => self.density = f64::from(*scale),
             Input::Wheel { delta, .. } => self.wheel += *delta,
             // A touchpad tells pixels.
             Input::Pan(delta) => self.wheel += *delta * 0.05,

@@ -1,7 +1,9 @@
 //! From where a scene is seen: the camera of the game, a side of the scene, or any other place.
+use crate::Controls;
 use crate::look::Camera;
-use agentengine_core::{Aabb, Basis, Fault, Result, Transform3D, Vec2, Vec3};
-use agentengine_reflect::{Value, closest};
+use agentengine_core::math::scalar::single::wrapf;
+use agentengine_core::{Aabb, Basis, Fault, Quat, Result, Transform3D, Vec2, Vec3};
+use agentengine_reflect::{Reflect, Value, closest};
 use agentengine_render::{Pose, Projection};
 use agentengine_world::World;
 
@@ -18,6 +20,10 @@ impl Eye {
         let up = if (at - from).normalized().y.abs() > 0.999 { Vec3::FORWARD } else { Vec3::UP };
         let place = Transform3D { basis: Basis::IDENTITY, origin: from };
         Self { place: if (at - from).is_zero_approx() { place } else { place.looking_at(at, up) }, lens }
+    }
+
+    pub(crate) fn along(from: Vec3, view: &View, lens: Camera) -> Self {
+        Self { place: Transform3D { basis: Basis::from(view.rotation()), origin: from }, lens }
     }
 
     pub(crate) fn projection(&self) -> Projection {
@@ -84,6 +90,136 @@ impl Eye {
 
     pub(crate) fn pose(&self) -> Pose {
         self.place.orthonormalized().into()
+    }
+}
+
+/// Which way the player looks, for a game that is seen through the eyes of somebody or from behind them.
+///
+/// It is a part of the state. Give it to [`Game::view`](crate::Game::view), and [`Frame::view`](crate::Frame::view)
+/// looks where it does at the moment of the picture, with all that the mouse has done until then. A view that turns
+/// only with the ticks trembles, and follows the hand too late.
+///
+/// ```
+/// use agentengine_game::View;
+/// use agentengine_game::prelude::*;
+///
+/// #[derive(Clone, Reflect)]
+/// struct Walk {
+///     world: World,
+///     view: View,
+/// }
+/// #[derive(Clone, Reflect)]
+/// enum Command {
+///     Look { yaw: f32, pitch: f32 },
+/// }
+/// impl Game for Walk {
+///     const NAME: &str = "walk";
+///     type Command = Command;
+///     fn new(start: &mut Start) -> Result<Self> {
+///         let mut world = start.world();
+///         world.spawn("player");
+///         // `arm: 3.5, side: 0.6` looks over the shoulder.
+///         Ok(Self { world, view: View::default() })
+///     }
+///     fn mouse(&self) -> Mouse {
+///         Mouse::Captured // Only then the mouse turns the view.
+///     }
+///     fn controls(&self, input: &Controls, send: &mut Vec<Command>) {
+///         if let Some([yaw, pitch]) = self.view.turned(input) {
+///             send.push(Command::Look { yaw, pitch });
+///         }
+///     }
+///     fn step(&mut self, step: &mut Step<Command>) {
+///         for Command::Look { yaw, pitch } in step.commands {
+///             self.view.turn(*yaw, *pitch);
+///         }
+///         // Whoever walks goes along `self.view.along(walk)`.
+///     }
+///     fn view(&self) -> Option<View> {
+///         Some(self.view)
+///     }
+///     fn draw(&self, frame: &mut Frame) {
+///         let Some(player) = self.world.find("player") else { return };
+///         let head = frame.place(player).origin + Vec3::UP * 1.7;
+///         frame.look_along(frame.view.eye(head), frame.view, 70.);
+///     }
+/// }
+/// # let mut play = Play::<Walk>::new(1).unwrap();
+/// # play.send(Command::Look { yaw: 90., pitch: 200. }).step(1);
+/// # assert_eq!((play.game().view.yaw, play.game().view.pitch), (90., 85.));
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Reflect)]
+#[reflect(default)]
+pub struct View {
+    /// In degrees, to the left. Zero looks along -Z.
+    pub yaw: f32,
+    /// In degrees, up.
+    pub pitch: f32,
+    /// How far the eye is behind the player. Zero is the first person.
+    pub arm: f32,
+    /// How far it is to the right of that.
+    pub side: f32,
+    /// Degrees for one point of the mouse.
+    pub speed: f32,
+    /// The pitch stays between these.
+    pub limits: [f32; 2],
+}
+
+impl Default for View {
+    fn default() -> Self {
+        Self { yaw: 0., pitch: 0., arm: 0., side: 0., speed: 0.07, limits: [-85., 85.] }
+    }
+}
+
+impl View {
+    /// How far the mouse has turned it since the last tick, as yaw and pitch for a command.
+    pub fn turned(&self, input: &Controls) -> Option<[f32; 2]> {
+        let motion = input.motion() * f64::from(-self.speed);
+        (motion != Vec2::ZERO).then_some([motion.x, motion.y])
+    }
+    /// So many degrees to the left and up, within the limits.
+    pub fn turn(&mut self, yaw: f32, pitch: f32) {
+        self.yaw = wrapf(self.yaw + yaw, -180., 180.);
+        self.pitch = (self.pitch + pitch).clamp(self.limits[0], self.limits[1].max(self.limits[0]));
+    }
+
+    pub fn rotation(&self) -> Quat {
+        self.level() * Quat::from_axis_angle(Vec3::RIGHT, f64::from(self.pitch).to_radians())
+    }
+    fn level(&self) -> Quat {
+        Quat::from_axis_angle(Vec3::UP, f64::from(self.yaw).to_radians())
+    }
+    /// The direction in which it looks.
+    pub fn ahead(&self) -> Vec3 {
+        self.rotation() * Vec3::FORWARD
+    }
+    /// The direction on the ground for a wish such as `input.vector("right", "ahead")`.
+    pub fn along(&self, wish: Vec2) -> Vec3 {
+        self.level() * Vec3::new(wish.x, 0., -wish.y)
+    }
+    /// Where the eye is, for a player whose head is here.
+    pub fn eye(&self, head: Vec3) -> Vec3 {
+        head + self.rotation() * Vec3::new(self.side, 0., self.arm)
+    }
+
+    /// Between two ticks, the short way around.
+    pub(crate) fn between(before: &Self, now: &Self, weight: f64) -> Self {
+        if weight >= 1. {
+            return *now;
+        }
+        let part = weight as f32;
+        let mix = |a: f32, b: f32| a + (b - a) * part;
+        let yaw = before.yaw + wrapf(now.yaw - before.yaw, -180., 180.) * part;
+        let (pitch, arm, side) = (mix(before.pitch, now.pitch), mix(before.arm, now.arm), mix(before.side, now.side));
+        Self { yaw, pitch, arm, side, ..*now }
+    }
+    /// With what the mouse has done and no tick has seen.
+    pub(crate) fn followed(mut self, motion: Vec2) -> Self {
+        if motion != Vec2::ZERO {
+            let motion = motion * f64::from(-self.speed);
+            self.turn(motion.x, motion.y);
+        }
+        self
     }
 }
 
@@ -224,7 +360,92 @@ pub fn fit(bounds: Aabb, direction: Vec3, aspect: f64) -> Eye {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::host::Host;
+    use crate::picture::Shot;
+    use crate::session::Session;
+    use crate::{Frame, Game, Mouse, Start, Step};
+    use agentengine_platform::Input;
     use agentengine_reflect::json;
+    use std::time::Duration;
+
+    /// Somebody who looks around.
+    #[derive(Clone, Reflect)]
+    struct Gaze {
+        world: World,
+        view: View,
+        free: bool,
+    }
+    impl Game for Gaze {
+        const NAME: &str = "gaze";
+        type Command = [f32; 2];
+        fn new(start: &mut Start) -> Result<Self> {
+            let mut world = start.world();
+            let thing = world.spawn("thing");
+            world.with(thing, crate::Mesh::cube(1.));
+            Ok(Self { world, view: View { arm: 3., ..View::default() }, free: false })
+        }
+        fn step(&mut self, step: &mut Step<[f32; 2]>) {
+            step.commands.iter().for_each(|[yaw, pitch]| self.view.turn(*yaw, *pitch));
+        }
+        fn controls(&self, input: &Controls, send: &mut Vec<[f32; 2]>) {
+            send.extend(self.view.turned(input));
+        }
+        fn world(&self) -> Option<&World> {
+            Some(&self.world)
+        }
+        fn mouse(&self) -> Mouse {
+            if self.free { Mouse::Visible } else { Mouse::Captured }
+        }
+        fn view(&self) -> Option<View> {
+            Some(self.view)
+        }
+        fn draw(&self, frame: &mut Frame) {
+            frame.look_along(frame.view.eye(Vec3::ZERO), frame.view, 70.);
+        }
+    }
+
+    /// The mouse moves evenly. Then so does what the player sees, however often the screen shows a picture.
+    #[test]
+    fn a_view_turns_evenly_on_every_screen() {
+        for pictures in [48., 60., 75., 144.] {
+            let mut host =
+                Host::<Gaze>::new(Session::new(1, None, std::env::temp_dir().join("no such folder")).unwrap());
+            host.session.smooth = true;
+            host.session.controls.capture(true);
+            host.session.controls.input(&Input::Resize { width: 3200, height: 1800, scale: 2. });
+            let mut clock = agentengine_sim::Clock::default();
+            let (mut last, step) = (0., 2400. / pictures);
+            for picture in 1..200 {
+                let delta = Vec2::new(-2. * step as f32, 0.);
+                host.session.controls.input(&Input::Move { at: Vec2::ZERO, delta });
+                for _ in 0..clock.advance(Duration::from_secs_f64(1. / pictures)).steps {
+                    host.session.step();
+                }
+                let mut shot = Shot::new([320, 180]);
+                (shot.exact, shot.weight) = (false, clock.fraction());
+                shot.motion = host.session.controls.unseen(shot.weight);
+                let eye = host.prepare(&shot).unwrap().eye.unwrap();
+                let yaw = eye.place.basis.z().x().atan2(eye.place.basis.z().z()).to_degrees();
+                let turned = wrapf((yaw - last) as f32, -180., 180.);
+                assert!((f64::from(turned) - step * 0.07).abs() < 2e-3, "{pictures} Hz, picture {picture}: {turned}");
+                assert!((eye.place.origin - eye.place.basis.z() * 3.).length() < 1e-4, "it goes around the player");
+                last = yaw;
+            }
+            // A menu frees the mouse. Then it turns nothing, and agents see the state alone.
+            host.session.state.game.free = true;
+            let mut shot = Shot::new([320, 180]);
+            shot.motion = Vec2::new(500., 0.);
+            let eye = host.prepare(&shot).unwrap().eye.unwrap();
+            assert_eq!(
+                eye,
+                Eye::along(
+                    host.session.state.game.view.eye(Vec3::ZERO),
+                    &host.session.state.game.view,
+                    Camera::fov(70.)
+                )
+            );
+        }
+    }
 
     #[test]
     fn a_point_and_its_ray_agree() {

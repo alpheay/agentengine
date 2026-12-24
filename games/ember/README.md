@@ -12,7 +12,7 @@ agentengine test                                              # the numbers of t
 
 What to look up here:
 
-- A camera behind the player that stays out of walls, turns with the mouse in every picture, and shakes
+- A camera behind the player: the `View` of the engine, which here stays out of walls and shakes
   ([`src/keeper.rs`](src/keeper.rs), [`src/show.rs`](src/show.rs)).
 - Foes that find their way, wind up before they strike, throw, and give way to each other ([`src/foes.rs`](src/foes.rs)).
 - Shots, blasts, barrels, loose stones, and what a hit looks and sounds like ([`src/fight.rs`](src/fight.rs)).

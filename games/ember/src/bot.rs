@@ -1,7 +1,7 @@
 //! Somebody who plays by the rules: it gives the commands that a player would give. For tests, and to measure.
 use crate::fight::Bolt;
 use crate::foes::{Act, Foe, Kind};
-use crate::keeper::{eye, on_ground, turn};
+use crate::keeper::{HEAD, on_ground, turn};
 use crate::state::{Command, Phase, Pickup, State};
 use agentengine_game::math::{real, scalar::single};
 use agentengine_game::physics::Filter;
@@ -31,7 +31,7 @@ pub fn play(state: &State) -> Vec<Command> {
     if let Some((at, foe)) = target {
         // Turn the camera, not faster than a hand can.
         let look = state.view;
-        let (from, _) = eye(feet, [look.yaw, look.pitch, look.arm, look.side]);
+        let from = look.eye(feet + HEAD);
         let way = *at + height(foe) - from;
         let yaw = real::atan2(-f64::from(way.x), -f64::from(way.z)).to_degrees() as f32;
         let pitch = real::atan2(f64::from(way.y), on_ground(way).length()).to_degrees() as f32;

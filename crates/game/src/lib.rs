@@ -59,7 +59,7 @@ pub use run::run;
 pub use session::State;
 pub use sound::{LOOPS, SOUNDS, SoundSource, Sounds};
 pub use tuning::Tuning;
-pub use view::{Eye, SIDES, Sight};
+pub use view::{Eye, SIDES, Sight, View};
 #[cfg(feature = "physics")]
 pub use walking::Navigation;
 pub use walking::{Navigation2, WalkArea, WalkLink};
@@ -92,7 +92,7 @@ pub mod prelude {
     pub use crate::physics::{Body2, Character2, Collider2, Physics2};
     pub use crate::{
         Bindings, Camera, Controls, Finish, Frame, Game, Hidden, Light, Material, Mesh, Mood, Mouse, Navigation2, Play,
-        Preferences, Settings, Sky, SoundSource, Sounds, Start, Step, Tuning, WalkArea, WalkLink,
+        Preferences, Settings, Sky, SoundSource, Sounds, Start, Step, Tuning, View, WalkArea, WalkLink,
     };
     #[cfg(feature = "physics")]
     pub use crate::{

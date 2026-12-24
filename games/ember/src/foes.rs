@@ -205,7 +205,7 @@ impl State {
                     emitter.scale = 3.;
                 }
                 self.light(step, at + Vec3::UP * 0.4, Color::rgb(0.35, 1., 0.84), 8., 14);
-                self.view.shake = self.view.shake.max(0.55);
+                self.shake = self.shake.max(0.55);
                 let ground = self.world.first::<Player>().and_then(|(e, _)| self.world.get::<Character>(e));
                 let stands = ground.is_some_and(|character| character.on_ground);
                 if at.distance_to(feet) < f64::from(foe.reach) && stands {

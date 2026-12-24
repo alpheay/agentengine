@@ -86,7 +86,7 @@ flips, and `1:12` is from the second set. `problems(&world, &art)` lists wrong n
 
 ## Speed
 
-Apple M5 Pro, 1920 x 1080, release, median of 90 pictures (`--example measure`). CPU is `draw` and `submit`. Other
+Apple M5 Pro, 1920 x 1080, release, median of 90 pictures (`--example sprite_times`). CPU is `draw` and `submit`. Other
 programs ran beside it. The clock of the GPU changes with its load, so its times are the range of two runs.
 
 | Scene | CPU ms | GPU ms |

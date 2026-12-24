@@ -1,5 +1,5 @@
 //! How long particles take on the graphics card at 1920x1080:
-//! `cargo run --release -p agentengine-particles --example measure`
+//! `cargo run --release -p agentengine-particles --example particle_times`
 #[path = "../tests/common/mod.rs"]
 mod common;
 use agentengine_core::{Result, Vec3};

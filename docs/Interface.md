@@ -118,6 +118,8 @@ impl Game for State {
         }
     }
 
+    // A mouse that looks around needs `mouse`, `view` and a `View` in the state: `describe View` has the whole of it.
+
     /// On top of the entities. `frame.size` is about 1600 x 900, whatever the window has.
     fn draw(&self, frame: &mut Frame) {
         frame.text(&format!("Score {}", self.score), Vec2::new(24., 20.), 32., Color::WHITE);

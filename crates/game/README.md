@@ -48,9 +48,10 @@ fn main() { agentengine_game::run::<Hop>() }
 dimensions. `examples/marble.rs` and `examples/bricks.rs` are games in one file, and
 [docs/Interface.md](../../docs/Interface.md) shows the calls that most games need, from settings to tests.
 
+A camera that the mouse turns is a [`View`](src/view.rs) in the state. The window waits for the screen before it reads
+the mouse, and each picture shows all of its motion so far, so the view follows the hand and does not tremble.
 `cargo run -- --export dist` builds a game for players, without the socket and with all files in one pack: on a Mac an
-application, on Windows a program without a console. `icon.png` beside Cargo.toml is its icon, else one is made up.
-You sign it: `codesign --options runtime`, `notarytool` and `stapler` with a Developer ID, on Windows `signtool`.
+application, on Windows a program without a console. `icon.png` beside Cargo.toml is its icon. You sign it.
 
 ## What a scene file does alone
 

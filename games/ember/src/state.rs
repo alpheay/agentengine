@@ -26,7 +26,9 @@ pub struct State {
     pub combo_left: u32,
     /// Where the player last stood on ground that foes can reach.
     pub stood: Vec3,
-    pub view: Look,
+    pub view: View,
+    /// Of the camera, from an explosion or a blow. It goes back to zero.
+    pub shake: f32,
     pub paused: bool,
     /// The game plays itself, see `bot.rs`.
     pub autopilot: bool,
@@ -43,19 +45,6 @@ pub enum Phase {
     Fight,
     Dead,
     Won,
-}
-
-/// Where the camera looks. Degrees: 0 is north, and to the left and up are positive.
-#[derive(Clone, Copy, Debug, Reflect)]
-pub struct Look {
-    pub yaw: f32,
-    pub pitch: f32,
-    /// How far behind and beside the player it is. Walls make both shorter.
-    pub arm: f32,
-    pub side: f32,
-    pub shake: f32,
-    /// One tick ago, for the pictures between.
-    pub before: [f32; 4],
 }
 
 #[derive(Clone, Reflect)]
@@ -180,7 +169,7 @@ impl Game for State {
     fn new(start: &mut Start) -> Result<Self> {
         let mut world = start.load("main")?;
         start.spawn(&mut world, "caster", "caster", ())?;
-        let view = Look { yaw: 0., pitch: -8., arm: 3.6, side: 0.6, shake: 0., before: [0., -8., 3.6, 0.6] };
+        let view = View { pitch: -8., arm: 3.6, side: 0.6, limits: [-60., 55.], ..View::default() };
         Ok(Self {
             world,
             physics: Physics::new(),
@@ -198,6 +187,7 @@ impl Game for State {
             combo_left: 0,
             stood: Vec3::new(0., 0., 5.),
             view,
+            shake: 0.,
             paused: false,
             autopilot: false,
             hit_mark: 0,
@@ -212,10 +202,7 @@ impl Game for State {
         for command in step.commands.iter().chain(&own) {
             match command {
                 Command::Walk { x, y } => wish.walk = Vec2::new(*x, *y).limit_length(1.),
-                Command::Look { yaw, pitch } => {
-                    self.view.yaw = agentengine_game::math::scalar::single::wrapf(self.view.yaw + yaw, -180., 180.);
-                    self.view.pitch = (self.view.pitch + pitch).clamp(-60., 55.);
-                }
+                Command::Look { yaw, pitch } => self.view.turn(*yaw, *pitch),
                 Command::Jump => wish.jump = true,
                 Command::Dash => wish.dash = true,
                 Command::Fire => wish.fire = true,
@@ -269,6 +256,10 @@ impl Game for State {
         if self.is_played() && !self.paused { Mouse::Captured } else { Mouse::Visible }
     }
 
+    fn view(&self) -> Option<View> {
+        Some(self.view)
+    }
+
     /// What the player does becomes commands, so that agents and recordings can do the same.
     fn controls(&self, input: &Controls, send: &mut Vec<Command>) {
         if !self.is_played() {
@@ -284,8 +275,9 @@ impl Game for State {
         if walk != Vec2::ZERO {
             send.push(Command::Walk { x: walk.x, y: walk.y });
         }
-        let (mouse, stick) = (input.motion() * 0.13, input.vector("turn", "tilt") * 2.6);
-        let (yaw, pitch) = (-mouse.x - stick.x, -mouse.y + stick.y * 0.7);
+        let stick = input.vector("turn", "tilt") * 2.6;
+        let [yaw, pitch] = self.view.turned(input).unwrap_or_default();
+        let (yaw, pitch) = (yaw - stick.x, pitch + stick.y * 0.7);
         if yaw != 0. || pitch != 0. {
             send.push(Command::Look { yaw, pitch });
         }
@@ -383,7 +375,7 @@ impl State {
         step.spawn(&mut self.world, "abbot", "abbot", at);
         self.burst(step, at + Vec3::UP * 1.5, cold, 18.);
         step.sound("explosion", at).pitch = 0.5;
-        self.view.shake = 1.;
+        self.shake = 1.;
     }
 
     /// Give the great fire in the middle another flame.

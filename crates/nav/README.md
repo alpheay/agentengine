@@ -75,7 +75,7 @@ assert_eq!(grid.path(cell(0, 0), cell(4, 2)), Err(NoPath::Islands));
 
 ## How fast
 
-`cargo run --release -p agentengine-nav --example measure` on an Apple M5 Pro:
+`cargo run --release -p agentengine-nav --example nav_times` on an Apple M5 Pro:
 
 | | |
 |---|---|

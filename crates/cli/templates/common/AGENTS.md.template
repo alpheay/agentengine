@@ -52,6 +52,8 @@ compiles, and `describe Step` or `describe World` everything of one type.
 - `Controls`: `pressed`, `held`, `released`, `axis`, `vector`. Names come from `settings.bindings`, with the gamepad.
 - `Ui`: containers `panel`, `column`, `row`, `hud`, `modal`; `title`, `label`, `button("Play").clicked()`, `back()`.
   What is said before a widget is for that one: `ui.anchor(Anchor::Top).id("menu").width(300).panel(|ui| ..)`.
+- `View`: a camera that the mouse turns, for the first or the third person. Do not make your own: pictures come between
+  the ticks, and this one is right in all of them. `describe View` has a game with it.
 - `Tuning<T>`: numbers in a file of their own, which the running game reads again.
 - Tests: `Play::<State>::new(1)?`, then `press`, `hold`, `axis`, `send`, `step`, `until`, `click`, `shows`, `shot`.
 - Numbers: the engine keeps `f32` in its components and counts in `f64`: `v.x()`, `length()`, `v * 2.0`. Let your own
