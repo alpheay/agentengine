@@ -233,12 +233,16 @@ fn real(world: &World, target: &Target, of: &dyn Fn(usize) -> Option<Entity>) ->
     }
 }
 
-/// A value of a template with real entities. For one that is gone it is a handle that leads to
-/// nothing, the same in every run.
+/// Leads to nothing, the same in every run.
+pub(crate) fn nobody() -> Entity {
+    Entity::from_bits(u64::MAX)
+}
+
+/// A value of a template with real entities. For one that is gone it is [`nobody`].
 pub(crate) fn linked(world: &World, link: &Link, value: &Value, of: &dyn Fn(usize) -> Option<Entity>) -> Value {
     replace_entities(value, &|handle| {
         let (_, target) = link.targets.iter().find(|(known, _)| *known == handle)?;
-        Some(real(world, target, of).unwrap_or(Entity::from_bits(u64::MAX)).to_string())
+        Some(real(world, target, of).unwrap_or(nobody()).to_string())
     })
 }
 

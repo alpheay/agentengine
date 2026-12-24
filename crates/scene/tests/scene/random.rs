@@ -61,10 +61,10 @@ fn files(level: &str) -> Scenes {
 }
 
 /// `SEEDS=300..9000` looks for longer.
-fn seeds() -> std::ops::Range<u64> {
+pub fn seeds(usual: std::ops::Range<u64>) -> std::ops::Range<u64> {
     let given = std::env::var("SEEDS").ok();
     let range = given.as_deref().and_then(|text| text.split_once(".."));
-    range.map_or(0..300, |(from, to)| from.parse().unwrap()..to.parse().unwrap())
+    range.map_or(usual, |(from, to)| from.parse().unwrap()..to.parse().unwrap())
 }
 
 struct Dice(Random);
@@ -178,7 +178,7 @@ fn all(world: &World) -> Vec<Entity> {
 
 #[test]
 fn written_and_loaded_the_world_has_the_same_hash() {
-    for seed in seeds() {
+    for seed in seeds(0..300) {
         let mut dice = Dice(Random::new(seed));
         let mut scenes = files(dice.one(&LEVELS[..2]));
         let mut world = loads(&scenes);
@@ -204,7 +204,7 @@ fn written_and_loaded_the_world_has_the_same_hash() {
 
 #[test]
 fn entities_that_come_and_go_are_written_too() {
-    for seed in seeds() {
+    for seed in seeds(0..300) {
         let mut dice = Dice(Random::new(seed));
         let mut scenes = files(dice.one(&LEVELS));
         let mut world = loads(&scenes);
@@ -278,7 +278,7 @@ fn whole(world: &World, root: Entity) -> Vec<String> {
 
 #[test]
 fn a_prefab_of_an_entity_gives_the_same_one_again() {
-    for seed in seeds() {
+    for seed in seeds(0..300) {
         let mut dice = Dice(Random::new(seed));
         let mut scenes = files(LEVELS[1]);
         let mut world = empty();
@@ -336,7 +336,7 @@ fn damaged_files_give_faults_and_nothing_worse() {
         "#",
     ];
     let paths = ["scenes/level.toml", "scenes/lights.toml", "prefabs/boss.toml", "prefabs/hero.toml", "values.toml"];
-    for seed in seeds() {
+    for seed in seeds(0..300) {
         let mut dice = Dice(Random::new(seed));
         let scenes = files(dice.one(&LEVELS));
         let path = dice.one(&paths);
