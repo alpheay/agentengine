@@ -1,39 +1,31 @@
 # Roadmap
 
 What a game engine is expected to have and this one does not. The order is by how many games need it.
-Nothing here is promised or dated.
+Nothing here is promised or dated. What a crate leaves out is also in its own README, under its limits.
 
-## First: what keeps another game from starting
+## First: what games run into soonest
 
-- **Agent command line.** The socket and the `Client` exist, but no program here uses them. Add
-  `agentengine state|step|send|shot|record` for any game, and an MCP server on top.
-- **Reflected state.** A derive that gives a struct `query`, `set`, the state hash and versioned saves,
-  so that agents see a new field without extra code. Today each game writes `SimSide` by hand.
-- **Physics.** Colliders, rigid bodies, a character controller, ray and shape casts, deterministic
-  with the rest of the simulation.
-- **Skeletal animation.** Skins, clips, blending and events from glTF. The loader refuses skins today.
-- **Scene files.** A text format for scenes and prefabs that agents can write, diff and reload.
-- **Project template.** One command that makes a small game with a window, a simulation and a test.
+- **Windows.** All of it is type checked there, but the newer crates (world, scene, physics, navigation,
+  animation, sprites, particles, widgets, the command line) have only run on macOS. The same steps should
+  give the same bits on both, and tests with fixed hashes wait to prove it.
+- **Pictures.** Ambient occlusion, temporal or post-process antialiasing, decals, volumetric fog. Particles
+  cast no shadows.
+- **Sound.** Reverb, occlusion and Doppler in the mixer.
+- **Compressed textures** (BC7, ASTC) from the cooker, and in models.
+- **Localisation and accessibility:** string tables, screen readers, right-to-left text.
+- **Input:** rumble, touch, and bindings that players can change.
 
-## Then: what most games need sooner or later
+## Then: what some kinds of games need
 
-- Particles on the GPU.
-- Interface widgets: layout, focus, lists, text fields, themes, all also with a gamepad.
-- Navigation: meshes, grids, paths and avoidance.
-- Shadows for more than one spotlight, and for point lights. More than 32 local lights.
-- Ambient occlusion, temporal or post-process antialiasing, decals, volumetric fog.
-- Reverb, occlusion and Doppler in the mixer.
-- Sprites, sprite animation and tile maps.
-- Compressed textures (BC7, ASTC) from the cooker.
-- Localisation and accessibility: string tables, screen readers, right-to-left text.
-- Structured logs and a profiler that agents can query.
-- Rumble, touch, and bindings that players can change.
+- Vehicles, soft bodies, cloth and water in the physics.
+- Animation with more than four joints for a vertex, dual quaternions, motion matching.
+- Hexagonal and isometric tile maps, compressed layers and Wang sets from Tiled, shaders of a game for sprites.
+- Terrain with levels of detail, foliage, streaming of large worlds, occlusion culling.
+- Scripting or mods in a sandbox.
 
 ## Later: reach
 
 - Linux and Vulkan, then the web, then consoles and phones.
 - Networking: transport, replication, prediction. The deterministic simulation is a good base.
-- An entity component system, if games ask for one. A game brings its own state today.
-- Scripting or mods in a sandbox.
-- Global illumination, occlusion culling, streaming of large worlds, ray tracing, upscaling.
+- Global illumination, ray tracing, upscaling.
 - A visual editor.
