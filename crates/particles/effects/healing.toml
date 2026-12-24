@@ -1,0 +1,47 @@
+about = "Green light that rises around somebody, from a ring on the ground."
+duration = 1.5
+warm_up = 0.5
+
+[emitters.ring]
+rate = 1.6
+offset = [0, 0.02, 0]
+speed = 0
+lifetime = 1.2
+size = { value = 1.9, over_life = [[0, 0.35], [1, 1]] }
+color = "#4dff9a"
+alpha = { value = 0.5, over_life = [0, 1, 0] }
+draw = "Horizontal"
+texture = "ring"
+blend = "add"
+soft = 0
+local = true
+
+[emitters.rays]
+rate = 9
+shape = { disc = { radius = 0.62, hole = 0.7 } }
+offset = [0, 0.55, 0]
+speed = [0.1, 0.3]
+lifetime = [0.7, 1.2]
+size = { value = [0.9, 1.4], over_life = [0.7, 1] }
+aspect = 0.1
+color = "#38e07c"
+alpha = { value = 0.3, over_life = [0, 1, 0] }
+draw = "Vertical"
+texture = "soft"
+blend = "add"
+local = true
+
+[emitters.motes]
+rate = 34
+shape = { disc = { radius = 0.65, hole = 0.3 } }
+speed = [0.7, 1.5]
+lifetime = [0.9, 1.6]
+size = { value = [0.045, 0.11], over_life = [0.3, 1, 0.8, 0] }
+color = ["#a8ffcf", "#3dff8f"]
+brightness = 1.3
+orbit = { turn = 70 }
+turbulence = { strength = 0.25, size = 0.5, change = 0.5 }
+texture = "flare"
+blend = "add"
+local = true
+layer = 1

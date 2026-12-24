@@ -184,6 +184,8 @@ dependencies = [
  "agentengine-render",
  "agentengine-testkit",
  "agentengine-world",
+ "bytemuck",
+ "pollster",
 ]
 
 [[package]]

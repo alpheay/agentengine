@@ -1,0 +1,57 @@
+about = "The white mist and spray at the foot of a waterfall that is four metres wide along X."
+duration = 3
+warm_up = 5
+
+[emitters.mist]
+rate = 15
+shape = { box = { size = [4, 0.1, 0.7] } }
+offset = [0, 0.3, 0]
+direction = [0, 1, 0.5]
+spread = 35
+lifetime = [2.6, 4.4]
+speed = [0.5, 1.3]
+drag = 0.6
+gravity = -0.06
+size = { value = [1.6, 2.6], over_life = [0.5, 1, 1.5] }
+color = "#eaf2f7"
+alpha = { value = 0.3, over_life = [0, 1, 0.6, 0] }
+angle = [0, 360]
+spin = [-14, 14]
+turbulence = { strength = 0.35, size = 1.6, change = 0.3 }
+texture = "smoke"
+lit = true
+
+[emitters.foam]
+rate = 30
+shape = { box = { size = [4, 0, 0.5] } }
+offset = [0, 0.1, 0]
+spread = 40
+lifetime = [0.5, 1]
+speed = [0.8, 2]
+gravity = 4
+size = { value = [0.5, 0.9], over_life = [0.5, 1.4] }
+color = "#f4fafd"
+alpha = { value = 0.3, over_life = [0, 1, 0.6, 0] }
+angle = [0, 360]
+spin = [-40, 40]
+texture = "smoke"
+lit = true
+layer = 1
+
+[emitters.spray]
+rate = 170
+shape = { box = { size = [4, 0, 0.4] } }
+offset = [0, 0.05, 0]
+direction = [0, 1, 0.25]
+spread = 32
+lifetime = [0.5, 1]
+speed = [1.5, 3.8]
+gravity = 9.8
+size = [0.015, 0.04]
+color = "#f2f9ff"
+alpha = { value = 0.7, over_life = [1, 1, 0] }
+collide = { planes = [{}], die = true }
+draw = { stretched = { by_speed = 0.02 } }
+texture = "disc"
+lit = true
+layer = 2

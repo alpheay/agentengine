@@ -265,6 +265,7 @@ impl World {
             instances: item.first_instance..item.first_instance + item.instances,
             shadow_cull: shadow_cull(node, state),
             own,
+            sort: Default::default(),
         })
     }
 }

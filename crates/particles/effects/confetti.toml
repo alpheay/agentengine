@@ -1,0 +1,33 @@
+about = "Colourful paper that is shot into the air and flutters down."
+duration = 0.3
+loop = false
+
+[emitters.paper]
+burst = 150
+shape = { cone = { angle = 24 } }
+lifetime = [3.4, 5]
+speed = [5, 13]
+gravity = 3.4
+drag = 2.6
+size = { value = [0.06, 0.1], over_life = [[0, 1], [0.9, 1], [1, 0]] }
+aspect = 0.62
+color = { any = ["#ff3b5c", "#ffc52e", "#33c26b", "#2f8fff", "#b85cff", "#ff8a2a", "#ffffff"] }
+alpha = 1
+angle = [0, 360]
+spin = [-620, 620]
+turbulence = { strength = 1, size = 0.8, change = 0.6 }
+collide = { planes = [{ point = [0, 0.01, 0] }], bounce = 0, friction = 1 }
+draw = { mesh = { name = "quad" } }
+texture = "square"
+blend = "Solid"
+lit = true
+
+[emitters.pop]
+burst = 1
+speed = 0
+lifetime = 0.15
+size = { value = 1.1, over_life = [0.5, 1] }
+color = "#fff2c8"
+alpha = { value = 0.8, over_life = [1, 0] }
+texture = "flare"
+blend = "add"

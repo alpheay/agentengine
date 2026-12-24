@@ -1,0 +1,31 @@
+about = "A shower of glowing sparks, as from a grinder or a broken cable. They bounce off the ground."
+duration = 0.5
+loop = false
+
+[emitters.flash]
+burst = 1
+speed = 0
+lifetime = 0.12
+size = { value = 0.9, over_life = [0.6, 1] }
+color = "#ffc070"
+alpha = [[0, 1], [1, 0]]
+texture = "flare"
+blend = "add"
+
+[emitters.sparks]
+burst = 60
+rate = 260
+rate_over_time = [1, 0]
+shape = { cone = { angle = 48 } }
+lifetime = [0.45, 1.1]
+speed = [1.8, 5.2]
+gravity = 9.8
+drag = 0.8
+size = { value = [0.022, 0.042], over_life = [1, 0.8, 0.3] }
+color = [[0, "#fff3d0"], [0.25, "#ffcf70"], [0.6, "#ff8a22"], [1, "#d02c00"]]
+brightness = 1.8
+alpha = [[0, 1], [0.7, 1], [1, 0]]
+collide = { planes = [{}], bounce = 0.45, friction = 0.25 }
+draw = { stretched = { by_speed = 0.07 } }
+texture = "spark"
+blend = "add"
