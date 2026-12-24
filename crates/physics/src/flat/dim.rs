@@ -31,6 +31,14 @@ pub fn spin_inward(degrees: Spin) -> AngVector {
 pub fn spin_outward(radians: AngVector) -> Spin {
     radians.to_degrees()
 }
+/// The plane is seen from above here.
+pub fn level(v: Vector) -> Vector {
+    v
+}
+/// Half of the box around a shape, by its sides.
+pub fn sides(half: Vector) -> [Vector; 2] {
+    [Vector::X * half.x, Vector::Y * half.y]
+}
 /// Newton metres have no degrees.
 pub fn torque_inward(torque: Spin) -> AngVector {
     torque

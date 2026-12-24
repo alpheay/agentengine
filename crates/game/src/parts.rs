@@ -8,6 +8,7 @@ use std::path::Path;
 
 mod layers;
 mod sounds;
+mod ways;
 
 /// What a template does: a world, both physics, both grounds, and nothing of its own.
 #[derive(Clone, Reflect)]

@@ -1,12 +1,14 @@
 //! What stands still, as triangles: for a mesh to walk on, or whatever else has to know the level.
 use super::Physics;
 use super::dim::*;
+use super::physics::Outfit;
+use super::posts::{Post, posts};
 use agentengine_core::Vec3;
 use agentengine_reflect::StateHash;
 use agentengine_world::Entity;
 use rapier::parry::shape::TypedShape;
 
-/// A collider that belongs to no moving body.
+/// A collider that stands still.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Scenery {
     pub entity: Entity,
@@ -27,8 +29,9 @@ pub struct Surface {
 const ROUND: u32 = 12;
 
 impl Physics {
-    /// All colliders that stand still and stop others, in the order of their entities: those without a [`Body`], and
-    /// those of a fixed one. Sensors are left out. As of the last step, or of [`sync`](Self::sync).
+    /// All colliders that stand still and stop others, in the order of their entities: those without a [`Body`],
+    /// those of a fixed one, and those of any other one while it rests. Sensors and characters are left out. As of the
+    /// last step, or of [`sync`](Self::sync).
     ///
     /// [`Body`]: super::Body
     pub fn scenery(&self) -> Vec<Scenery> {
@@ -37,7 +40,7 @@ impl Physics {
             let outfit = link.collider.as_ref()?;
             let solid = self.state.colliders.get(outfit.handle?)?;
             let body = solid.parent().and_then(|body| self.state.bodies.get(body));
-            if solid.is_sensor() || body.is_some_and(|body| !body.is_fixed()) {
+            if solid.is_sensor() || body.is_some_and(|body| !rests(body)) || self.walks(outfit) {
                 return None;
             }
             let mut hash = StateHash::new();
@@ -48,6 +51,41 @@ impl Physics {
             Some(Scenery { entity: Entity::from_bits(link.entity), hash: hash.finish() })
         });
         still.collect()
+    }
+
+    /// The bodies that move with not more than `fastest`, and all characters, also those that stand. It is what
+    /// [`scenery`](Self::scenery) leaves out: who goes somewhere has to go around it.
+    pub fn moving(&self, fastest: f32) -> Vec<Post> {
+        let mut all = Vec::new();
+        for link in self.state.links.iter().flatten() {
+            let Some(outfit) = &link.collider else { continue };
+            let Some(solid) = outfit.handle.and_then(|handle| self.state.colliders.get(handle)) else { continue };
+            let (Some(carrier), Some(body)) =
+                (outfit.carrier, solid.parent().and_then(|body| self.state.bodies.get(body)))
+            else {
+                continue;
+            };
+            let walks = self.walks(outfit);
+            let velocity = body.linvel();
+            if solid.is_sensor() || (rests(body) && !walks) || velocity.length_squared() > fastest * fastest {
+                continue;
+            }
+            posts(solid.shape(), solid.position(), &mut |middle, radius, half| {
+                all.push(Post {
+                    entity: Entity::from_bits(carrier),
+                    at: outward(middle - Vector::Y * half),
+                    radius,
+                    height: 2. * half,
+                    velocity: outward(velocity),
+                });
+            });
+        }
+        all
+    }
+
+    /// Whether a collider belongs to a character.
+    fn walks(&self, outfit: &Outfit) -> bool {
+        outfit.carrier.and_then(|carrier| self.link(Entity::from_bits(carrier))).is_some_and(|link| link.walks)
     }
 
     /// The surface of the collider of an entity, in the world.
@@ -62,6 +100,11 @@ impl Physics {
     pub fn has_model(&self, name: &str) -> bool {
         self.state.models.contains_key(name)
     }
+}
+
+/// A body that sleeps has no velocity at all.
+fn rests(body: &RigidBody) -> bool {
+    body.is_fixed() || (body.linvel() == Vector::ZERO && body.angvel() == AngVector::ZERO)
 }
 
 impl Surface {

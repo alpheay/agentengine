@@ -464,8 +464,9 @@ impl<C> Step<'_, C> {
     /// Let everybody with a [`Walker`](crate::nav::Walker) go towards its goal, around walls and each other. Call it
     /// once in each step, after goals were set and before [`physics`](Self::physics).
     ///
-    /// The ground is made of all colliders that stand still, and again when they change. Who has a
-    /// [`Character`](crate::physics::Character) too walks with it, on slopes and stairs.
+    /// The ground is made of all colliders that stand still, and again when they change, with each
+    /// [`WalkArea`](crate::WalkArea) and [`WalkLink`](crate::WalkLink) of the world. Bodies that move and characters are
+    /// in the way. Who has a [`Character`](crate::physics::Character) too walks with it, on slopes and stairs.
     #[cfg(feature = "physics")]
     pub fn navigate(
         &mut self,
@@ -479,27 +480,38 @@ impl<C> Step<'_, C> {
             crate::bodies::give_models(world, physics, &self.base.library);
             physics.sync(world);
         }
-        if let Err(fault) = navigation.look(world, physics, self.tick.0) {
-            self.told.faults.push(fault);
-        }
+        self.told.faults.extend(navigation.look(world, physics, self.tick.0));
         crate::walking::prepare(world, crate::walking::feet);
-        let events = self.walk(world, &navigation.mesh);
+        let passing = crate::walking::passing(world, physics);
+        let events = self.walk(world, &navigation.mesh, &passing);
         crate::walking::lead(world);
         events
     }
-    /// The same in a flat world seen from above: around the tiles with the tag `solid`.
+    /// The same in a flat world seen from above: around the tiles with the tag `solid`, colliders and whatever moves.
     pub fn navigate2(&mut self, world: &mut World, navigation: &mut crate::Navigation2) -> Vec<agentengine_nav::Event> {
         self.told.ran.navigate2 = true;
-        navigation.look(world, &self.base.library.art(), self.tick.0);
+        #[cfg(feature = "physics-flat")]
+        crate::bodies::fit2(world, &self.base.library);
+        let faults = navigation.look(world, &self.base.library.art(), self.tick.0);
+        self.told.faults.extend(faults);
         #[cfg(feature = "physics-flat")]
         crate::walking::prepare(world, |world, entity| world.has::<crate::physics::Character2>(entity).then_some(0.));
-        let events = self.walk(world, &navigation.grid);
+        #[cfg(feature = "physics-flat")]
+        let passing = crate::walking::passing2(world);
+        #[cfg(not(feature = "physics-flat"))]
+        let passing = [];
+        let events = self.walk(world, &navigation.grid, &passing);
         #[cfg(feature = "physics-flat")]
         crate::walking::lead2(world);
         events
     }
     /// Move the walkers that are on this kind of ground, and tell now and then why somebody does not get to the goal.
-    fn walk(&mut self, world: &mut World, ground: &dyn agentengine_nav::Ground) -> Vec<agentengine_nav::Event> {
+    fn walk(
+        &mut self,
+        world: &mut World,
+        ground: &dyn agentengine_nav::Ground,
+        passing: &[agentengine_nav::Passing],
+    ) -> Vec<agentengine_nav::Event> {
         let flat = ground.is_flat();
         let others: Vec<Entity> = world
             .all::<agentengine_nav::Walker>()
@@ -507,8 +519,10 @@ impl<C> Step<'_, C> {
             .filter(|entity| world.has::<agentengine_world::Transform>(*entity) == flat)
             .collect();
         let only = |entity: Entity, _: &agentengine_nav::Walker| !others.contains(&entity);
-        let options = agentengine_nav::Options { only: Some(&only), ..agentengine_nav::Options::default() };
-        let options = if others.is_empty() { agentengine_nav::Options::default() } else { options };
+        let mut options = agentengine_nav::Options { passing, ..agentengine_nav::Options::default() };
+        if !others.is_empty() {
+            options.only = Some(&only);
+        }
         let events = agentengine_nav::navigate_with(world, ground, self.seconds, &options);
         if self.tick.0.is_multiple_of(60) && !cfg!(feature = "packaged") {
             let mut faults = agentengine_nav::explain(world, ground);

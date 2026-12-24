@@ -173,6 +173,11 @@ impl Grid {
         grid
     }
 
+    /// Count on from another grid whose place this one takes, so that walkers notice the change.
+    pub fn after(mut self, other: &Grid) -> Self {
+        self.version += other.version + 1;
+        self
+    }
     /// How wide a cell is.
     pub fn with_cell_size(mut self, size: f32) -> Self {
         if size.is_finite() && size > 0. {
@@ -277,6 +282,25 @@ impl Grid {
             }
         }
         true
+    }
+
+    /// Set the cost of all cells at once, from the lower left, row by row: see [`cells`](Self::cells). What is missing at
+    /// the end stays as it is. `false` if nothing changed. It is fast for few changes, and for many ones too.
+    pub fn set_costs(&mut self, costs: &[u8]) -> bool {
+        let pairs = self.cells.iter().zip(costs).enumerate();
+        let changes: Vec<usize> =
+            pairs.filter(|(_, (old, new))| **old != (**new).min(MAX_COST)).map(|(index, _)| index).collect();
+        if changes.len() * 100 < self.cells.len() {
+            changes.iter().for_each(|index| {
+                self.set_cost(self.at(*index as u32), costs[*index]);
+            });
+        } else {
+            changes.iter().for_each(|index| self.cells[*index] = costs[*index].min(MAX_COST));
+            self.rough = self.cells.iter().filter(|cost| **cost > 1).count();
+            self.version += 1;
+            self.refresh();
+        }
+        !changes.is_empty()
     }
 
     fn index(&self, cell: Vec2i) -> usize {

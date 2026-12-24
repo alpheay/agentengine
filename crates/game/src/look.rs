@@ -362,5 +362,6 @@ pub fn types(types: &mut Types) {
     types.add::<crate::bodies::Turns>();
     agentengine_nav::types(types);
     types.add::<crate::sound::SoundSource>().add::<crate::sound::Sounds>();
+    types.add::<crate::WalkArea>().add::<crate::WalkLink>();
     types.add::<Mesh>().add::<Material>().add::<Light>().add::<Camera>().add::<Sky>().add::<Hidden>();
 }

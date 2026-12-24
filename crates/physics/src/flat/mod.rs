@@ -13,8 +13,11 @@ mod overlay;
 mod parts;
 #[path = "../shared/physics.rs"]
 mod physics;
+#[path = "../shared/posts.rs"]
+mod posts;
 #[path = "../shared/push.rs"]
 mod push;
+mod scenery;
 #[path = "../shared/shape.rs"]
 mod shape;
 #[path = "../shared/sync.rs"]
@@ -32,3 +35,5 @@ use parts::{
     Piece2 as Piece, Shape2 as Shape,
 };
 pub use physics::Physics;
+pub use posts::Post;
+pub use scenery::{Block, Scenery, block, moving, scenery};

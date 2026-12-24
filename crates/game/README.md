@@ -61,8 +61,10 @@ dimensions. `examples/marble.rs` and `examples/bricks.rs` are games in one file.
 
 - `mesh`, `material`, `light`, `sky`, `camera`; flat `shape2`, `sprite`, `text2`, `tilemap`, `light2`, `camera2`.
 - `solid = {}` gives a collider in the form of what is drawn. `body`, `character`, `joint` need `step.physics`, flat ones
-  `step.physics2`. A `walker` with a goal needs `step.navigate` before it: its ground is made of all that stands still,
-  or for `step.navigate2` of the tiles without the tag `solid`. The log names a line that is missing.
+  `step.physics2`. The log names a line that is missing.
+- A `walker` with a goal needs `step.navigate` before that, or `step.navigate2` in a flat world seen from above. It goes
+  around whatever is solid, and around bodies that move. `link = { to = [0, 3, -1] }` is a ladder, a jump or a door, and
+  `area = { size = [6, 2, 3], cost = 5 }` is mud, or a road below 1, or closed with `inf`.
 - `animator = { model = "mannequin", graph = "person" }` moves as the `character` of its entity does. A part with
   `attached.bone = "hand.r"` is held. `emitter.effect = "fire"` burns, in a flat world over all or over a `layer`.
 - `sound = { file = "fire", volume = 0.5 }` goes on at its entity, or everywhere if that has no place, as music does.
@@ -72,8 +74,9 @@ dimensions. `examples/marble.rs` and `examples/bricks.rs` are games in one file.
 
 ## What agents ask
 
-All verbs of `agentengine-remote`, `ui` and `act`, and: `inspect` (what is visible, where, how much, what hides it,
-and what is heard; `at = [x, y]` for one point), `press`, `hold`, `release`, `axis`, `point`, `controls`, `particles`, `restart`.
+All verbs of `agentengine-remote`, `ui` and `act`, and: `inspect` (what is visible, where, how much, what hides it, and
+what is heard; `at = [x, y]` for one point), `press`, `hold`, `release`, `axis`, `point`, `controls`, `particles`,
+`restart`.
 Views of `shot` and `sheet`: `game`, `game+30` (30 ticks later), `all`, `top`, `front`, … or `eye` and `target`.
 Overlays: `names bounds axes physics nav bones lights grid`, flat `cells collision`. In a window F3 shows them, F8 is
 slow, F9 stands still, F10 is one tick, F11 the whole screen, F12 a picture. `--help` lists the arguments.
@@ -83,10 +86,9 @@ slow, F9 stands still, F10 is one tick, F11 the whole screen, F12 a picture. `--
 - The state changes only in `step`, by commands. `controls`, `ui` and `draw` borrow it, so a recording holds all. A
   `press` of an agent goes the way of a key. A panic leaves a recording and the state before it in `.x/crash`.
 - A picture depends on the state alone: with and without a window it is the same, and equal ticks give equal pixels.
-  Particles also need the way of their emitters, of which the last 600 ticks are kept.
-- Sounds, the log and marks are told by a step and are not in the state. A recording that is checked is silent.
-- Limits: figures with glass or cut-out materials get no sun from the `sky`. Flat walkers know tile maps, no other
-  colliders.
+  Particles also need the way of their emitters, of which the last 600 ticks are kept. Sounds, the log and marks are
+  told by a step and are not in the state.
+- Limits: figures with glass or cut-out materials get no sun from the `sky`. Walkers in a flat world take no `link`.
 
 ## Speed
 
@@ -97,5 +99,6 @@ Apple M5 Pro, medians from outside, 1280 x 720.
 | `examples/marble.rs` in release: start to the first answer, to the first picture | 9 ms, 86 ms |
 | one tick and its picture; ticks per second without pictures | 8.6 ms; 1.7 million |
 | a new game in its dev build, 5000 solid boxes and a figure: one tick | 0.65 ms |
+| 400 crates in the way of walkers, 4 times a second; when 350 of them come to rest | 0.4 ms; 8.6 ms |
 | `agentengine`: edit of a scene file to a picture, in space and flat | 55 ms, 30 ms |
 | edit of the code to a picture in the same situation, with build and start | 1.4 s |

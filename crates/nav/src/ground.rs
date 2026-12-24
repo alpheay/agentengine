@@ -142,13 +142,16 @@ pub trait Ground: Sync {
     fn walls(&self, point: Vec3, radius: f32, within: f32, visit: &mut dyn FnMut(Vec2, f32));
 }
 
-/// How far from a wrong point the right one is looked for, in cells.
+/// How far from a wrong point the right one is looked for, in cells or in radii of the widest walker if that is more.
 const SEARCH: f32 = 2.5;
 
 impl Grid {
     /// The width of a walker in cells, as far as the grid knows about it.
     fn width(&self, radius: f32) -> f32 {
         radius.min(self.radius()) / self.cell_size()
+    }
+    fn search(&self) -> f32 {
+        SEARCH * (self.radius() * 2. / self.cell_size()).max(1.)
     }
     fn in_cells(&self, point: Vec3) -> Vec2 {
         (flat(point) - self.origin()) / f64::from(self.cell_size())
@@ -203,14 +206,14 @@ impl Ground for Grid {
     }
     fn nearest(&self, point: Vec3) -> Option<Vec3> {
         let at = self.in_cells(point);
-        let cell = self.nearest_free(at, SEARCH)?;
+        let cell = self.nearest_free(at, self.search())?;
         let low = Vec2::from(cell);
         let inside = self.fit(at.clamp(low, low + Vec2::ONE), self.width(self.radius()));
         Some(self.in_space(inside, point.y))
     }
     fn find_path(&self, from: Vec3, to: Vec3, radius: f32, _: &Costs, work: &mut u32) -> Result<Path, NoPath> {
-        let start = self.nearest_free(self.in_cells(from), SEARCH).ok_or(NoPath::NoStart)?;
-        let goal = self.nearest_free(self.in_cells(to), SEARCH).ok_or(NoPath::NoGoal)?;
+        let start = self.nearest_free(self.in_cells(from), self.search()).ok_or(NoPath::NoStart)?;
+        let goal = self.nearest_free(self.in_cells(to), self.search()).ok_or(NoPath::NoGoal)?;
         Ok(self.stops(&self.counted_path(start, goal, work)?, from, to, radius))
     }
     fn find_paths(
@@ -221,7 +224,7 @@ impl Ground for Grid {
         work: &mut u32,
         most: u32,
     ) -> Vec<Result<Path, NoPath>> {
-        let goal = self.nearest_free(self.in_cells(to), SEARCH);
+        let goal = self.nearest_free(self.in_cells(to), self.search());
         let (Some(goal), true) = (goal, from.len() >= 8) else {
             let mut paths = Vec::with_capacity(from.len());
             for (from, radius) in from {
@@ -236,7 +239,7 @@ impl Ground for Grid {
         let starts: Vec<_> = from
             .iter()
             .map(|(from, _)| {
-                let start = self.nearest_free(self.in_cells(*from), SEARCH).ok_or(NoPath::NoStart)?;
+                let start = self.nearest_free(self.in_cells(*from), self.search()).ok_or(NoPath::NoStart)?;
                 self.check(start, goal).map(|()| start)
             })
             .collect();

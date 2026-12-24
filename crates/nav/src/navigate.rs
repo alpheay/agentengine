@@ -38,11 +38,28 @@ pub struct Options<'a> {
     /// Which walkers to move. The others are only in the way. For a game that has one mesh for people and another one
     /// for giants, and calls this once for each.
     pub only: Option<&'a dyn Fn(Entity, &Walker) -> bool>,
+    /// What else moves around, for example the bodies of a physics engine. Without this only entities with an
+    /// [`Obstacle`] are in the way.
+    pub passing: &'a [Passing],
+}
+
+/// Something that is in the way of walkers for now, as a round post. Something long is a row of several posts with the
+/// same entity. A walker whose goal is this entity does not go around it.
+///
+/// An entity with a [`Walker`] or an [`Obstacle`] is known already and is left out.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Passing {
+    pub entity: Entity,
+    /// The middle of its lower end. In a flat game its Z is not used.
+    pub at: Vec3,
+    pub radius: f32,
+    pub height: f32,
+    pub velocity: Vec3,
 }
 
 impl Default for Options<'_> {
     fn default() -> Self {
-        Self { work: 1000, only: None }
+        Self { work: 1000, only: None, passing: &[] }
     }
 }
 
@@ -121,12 +138,30 @@ fn gather(world: &mut World, ground: &dyn Ground, seconds: f64, options: &Option
         obstacle.seen = Some(at);
         bodies.push(Body::new(entity, at, obstacle.radius, obstacle.height, velocity));
     }
+    for other in options.passing {
+        let entity = other.entity;
+        if !(other.at.is_finite() && other.velocity.is_finite() && other.radius >= 0.)
+            || world.has::<Walker>(entity)
+            || world.has::<Obstacle>(entity)
+        {
+            continue;
+        }
+        let (mut at, mut velocity) = (other.at, other.velocity);
+        if world.has::<Transform2>(entity) && !world.has::<Transform>(entity) {
+            (at, velocity) = (from_map(at), from_map(velocity));
+        }
+        if flat {
+            at.y = 0.;
+        }
+        bodies.push(Body::new(entity, at, other.radius, other.height, velocity).passing());
+    }
     (members, bodies)
 }
 
 /// Where each walker wants to go, and how wide what stands there is. `None` if its goal is gone.
 fn goals(world: &World, members: &[Member], bodies: &[Body], flat: bool) -> Vec<Option<(Vec3, f32)>> {
-    let mut places: Vec<(usize, usize)> = bodies.iter().enumerate().map(|(i, body)| (body.entity.index(), i)).collect();
+    let known = bodies.iter().enumerate().filter(|(_, body)| !body.passing);
+    let mut places: Vec<(usize, usize)> = known.map(|(i, body)| (body.entity.index(), i)).collect();
     places.sort_unstable();
     let find = |entity: Entity| {
         if !world.contains(entity) {
