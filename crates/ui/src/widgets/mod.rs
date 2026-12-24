@@ -10,6 +10,6 @@ mod value;
 pub(crate) use choice::option_named;
 pub use field::Number;
 pub use list::{Column, TableResponse};
-pub(crate) use radial::{ring_of, sector_at};
+pub(crate) use radial::{chosen_at, ring_of, sector_at};
 pub use show::Run;
 pub(crate) use show::covers;

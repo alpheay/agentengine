@@ -86,8 +86,13 @@ pub fn run(context: &mut Context, start: &Start, script: &[Step]) -> Result<()> 
     let mut game = launch(context, &built, &start).map_err(stays)?;
     let (ours, others): (Vec<Game>, Vec<Game>) = old.into_iter().partition(|game| game.record.is_some());
     let mut note = String::new();
-    for problem in ours.into_iter().filter_map(|old| end(old).err()) {
-        note += &format!("\nthe old game stays: {}", problem.cause);
+    for old in ours {
+        // It may have been the game of somebody else who works here.
+        let pid = old.entry.pid;
+        match end(old) {
+            Ok(_) => note += &format!("\nit replaces process {pid}"),
+            Err(problem) => note += &format!("\nthe old game stays: {}", problem.cause),
+        }
     }
     for other in &others {
         note += &format!(
@@ -334,6 +339,10 @@ pub fn restart(context: &mut Context, script: &[Step]) -> Result<()> {
     }
     let args = start.args.clone();
     start.args.extend(["--state".into(), file.to_string_lossy().into_owned()]);
+    // Without a window it is always held at first.
+    if was_held && start.window && !start.args.iter().any(|arg| arg == "--hold") {
+        start.args.push("--hold".into());
+    }
     let new = saved.and_then(|_| launch(context, &built, &start));
     let mut game = match new {
         Ok(game) => game,

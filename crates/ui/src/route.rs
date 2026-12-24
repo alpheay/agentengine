@@ -3,7 +3,7 @@
 use crate::{
     edit::{Op, Step},
     input::{Binding, Button, Device, Dir, Event, Key, Mods, Pad},
-    node::{Look, Role, is},
+    node::{Look, Node, Role, is},
     ui::{Carry, Cue, Grab, Held, Popup, Press, Queued, Source, Told, Ui},
 };
 use agentengine_core::{Rect2, Vec2};
@@ -35,13 +35,18 @@ impl Ui {
             Event::Pad { button, down } => Some((Source::Pad(*button), *down)),
             _ => None,
         };
+        // A key that was down before a menu opened repeats for the game, or that would miss its release.
+        let repeats = matches!(event, Event::Key { repeat: true, down: true, .. });
+        if repeats && !source.is_some_and(|(source, _)| self.owned.contains(&source)) {
+            return false;
+        }
         let used = match source {
             Some((source, false)) => {
                 let owned = self.owned.contains(&source);
                 self.owned.retain(|other| *other != source);
                 owned
             }
-            _ => self.takes(&event),
+            _ => repeats || self.takes(&event),
         };
         if let (true, Some((source, true))) = (used, source)
             && !self.owned.contains(&source)
@@ -63,7 +68,7 @@ impl Ui {
     pub fn wants_pointer(&self) -> bool {
         self.press.is_some_and(|p| matches!(p.source, Source::Button(_)))
             || self.carry.is_some_and(|c| c.pointer)
-            || self.pointer.is_some_and(|at| self.hit(at).is_some())
+            || self.pointer.is_some_and(|at| self.over(at))
     }
     /// Whether keys go to a menu or a text field.
     pub fn wants_keys(&self) -> bool {
@@ -76,12 +81,12 @@ impl Ui {
         match event {
             Event::Pointer(at) => {
                 let at = *at / f64::from(self.area.scale);
-                self.press.is_some_and(|p| matches!(p.source, Source::Button(_))) || self.hit(at).is_some()
+                self.press.is_some_and(|p| matches!(p.source, Source::Button(_))) || self.over(at)
             }
             Event::Button { down: true, .. } => {
-                self.listens.is_some() || self.popup.is_some() || self.pointer.is_some_and(|at| self.hit(at).is_some())
+                self.listens.is_some() || self.popup.is_some() || self.pointer.is_some_and(|at| self.over(at))
             }
-            Event::Wheel(_) => self.pointer.is_some_and(|at| self.hit(at).is_some()),
+            Event::Wheel(_) => self.pointer.is_some_and(|at| self.hit_by_wheel(at).is_some()),
             Event::Key { key, down: true, mods, .. } => {
                 let editing = self.edited().is_some();
                 match key {
@@ -107,7 +112,8 @@ impl Ui {
                 Pad::LeftShoulder | Pad::RightShoulder => self.tabs_around().is_some(),
                 _ => false,
             },
-            Event::Stick(stick) => (modal || menu()) && (stick.length() > 0.3 || self.stick.is_some()),
+            // The game hears that it is at rest, since it may have been moved before a menu opened.
+            Event::Stick(stick) => (modal || menu()) && stick.length() > 0.3,
             Event::RightStick(stick) => stick.length() > 0.2 && self.focused_scroll().is_some(),
             _ => false,
         }
@@ -115,9 +121,19 @@ impl Ui {
 
     /// The topmost node at a point that the pointer cannot pass through.
     pub(crate) fn hit(&self, at: Vec2) -> Option<usize> {
+        self.topmost(at, |node| node.is(is::SOLID | is::ACTIVE))
+    }
+    /// The same for the wheel, which also turns a list without a panel behind it.
+    pub(crate) fn hit_by_wheel(&self, at: Vec2) -> Option<usize> {
+        self.topmost(at, |node| node.is(is::SOLID | is::ACTIVE) || node.scrolls(0) || node.scrolls(1))
+    }
+    fn over(&self, at: Vec2) -> bool {
+        self.hit(at).is_some() || self.bar_at(at).is_some()
+    }
+    fn topmost(&self, at: Vec2, takes: impl Fn(&Node) -> bool) -> Option<usize> {
         self.scene.order.iter().rev().map(|i| *i as usize).find(|i| {
             let node = &self.scene.nodes[*i];
-            node.flags & (is::SOLID | is::ACTIVE) != 0 && node.rect().has_point(at) && node.clip.has_point(at)
+            takes(node) && node.rect().has_point(at) && node.clip.has_point(at)
         })
     }
     fn focused(&self, flag: u32) -> Option<usize> {
@@ -133,10 +149,7 @@ impl Ui {
     }
     /// What the right stick and the page keys scroll.
     fn focused_scroll(&self) -> Option<usize> {
-        let scrolls = |i: &usize| {
-            let node = &self.scene.nodes[*i];
-            node.layout.scroll[1] && node.content[1] > node.size[1] + 0.5
-        };
+        let scrolls = |i: &usize| self.scene.nodes[*i].scrolls(1);
         let around = |mut i: usize| loop {
             if scrolls(&i) {
                 return Some(i);
@@ -449,11 +462,11 @@ impl Ui {
     }
 
     fn bar_at(&self, at: Vec2) -> Option<(usize, Rect2)> {
-        let hit = self.hit(at)?;
+        let hit = self.hit_by_wheel(at)?;
         // The innermost scroll area at the point, if nothing lies over it.
         let found = self.scene.order.iter().rev().map(|i| *i as usize).find(|i| {
             let node = &self.scene.nodes[*i];
-            node.layout.scroll[1] && node.content[1] > node.size[1] + 0.5 && node.visible().has_point(at)
+            node.scrolls(1) && node.visible().has_point(at)
         })?;
         let node = &self.scene.nodes[found];
         let (_, bar) = bar_of(node);
@@ -471,15 +484,15 @@ impl Ui {
     }
 
     fn wheel(&mut self, at: Vec2, lines: Vec2) {
-        let Some(mut i) = self.hit(at) else { return };
+        let Some(mut i) = self.hit_by_wheel(at) else { return };
         // The innermost area that can still move in this direction.
         loop {
             let node = &self.scene.nodes[i];
             let (id, parent, last) = (node.id, node.parent as usize, i == 0 || node.is(is::LAYER));
-            let (scroll, content, size) = (node.layout.scroll, node.content, node.size);
+            let (scrolls, content, size) = ([node.scrolls(0), node.scrolls(1)], node.content, node.size);
             for axis in 0..2 {
                 let most = content[axis] - size[axis];
-                if !scroll[axis] || most <= 0.5 || lines[axis] == 0. {
+                if !scrolls[axis] || lines[axis] == 0. {
                     continue;
                 }
                 let memory = self.recall(id);
@@ -726,7 +739,7 @@ impl Ui {
 }
 
 /// The track of a scroll bar and the bar itself.
-pub(crate) fn bar_of(node: &crate::node::Node) -> (Rect2, Rect2) {
+pub(crate) fn bar_of(node: &Node) -> (Rect2, Rect2) {
     let rect = node.rect();
     let track = Rect2 {
         position: Vec2::new(rect.end().x - 7., rect.position.y + 2.),

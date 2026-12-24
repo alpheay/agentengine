@@ -4,7 +4,7 @@
 //! another thread does the work, one call after the other. A line is one JSON-RPC message.
 use crate::games::{self, Record};
 use crate::out::Context;
-use crate::problem::{Problem, Result};
+use crate::problem::{Problem, Result, closest};
 use crate::words::Word;
 use crate::{help, launch, show};
 use agentengine_remote::entries;
@@ -19,6 +19,10 @@ use std::time::Duration;
 
 /// The versions of the protocol whose messages used here are the same. The first is the newest.
 const VERSIONS: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+/// The version after them has no `initialize`: each request names its version, and each answer is complete by
+/// itself. Both kinds of clients are served.
+const ALONE: &str = "2026-07-28";
+const META: &str = "io.modelcontextprotocol";
 /// Some clients give up after a minute. It is better to say before that how far it is.
 const PATIENCE: Duration = Duration::from_secs(50);
 /// How many pictures one answer holds, and how large one of them can be.
@@ -39,6 +43,7 @@ struct Call {
     id: Value,
     name: String,
     args: Value,
+    alone: bool,
     cancelled: Arc<AtomicBool>,
 }
 
@@ -57,15 +62,19 @@ pub fn serve(context: Context) -> Result<()> {
     let worker = std::thread::spawn(move || {
         Session { shared: own, game: context.game, started: Vec::new(), told: String::new() }.work(&waiting)
     });
-    for line in std::io::stdin().lock().lines() {
+    for line in std::io::stdin().lock().split(b'\n') {
         let Ok(line) = line else { break };
-        if line.trim().is_empty() {
+        if line.trim_ascii().is_empty() {
             continue;
         }
-        let Ok(message) = serde_json::from_str::<Value>(&line) else {
-            send(&json!({"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": "this line is not JSON"}}));
+        let Ok(message) = serde_json::from_slice::<Value>(&line) else {
+            refuse(&Value::Null, -32700, "this line is not JSON");
             continue;
         };
+        if !message.is_object() {
+            refuse(&Value::Null, -32600, "send one message in each line, and no list of them");
+            continue;
+        }
         let (id, params) = (message["id"].clone(), &message["params"]);
         let method = message["method"].as_str().unwrap_or_default();
         if id.is_null() {
@@ -77,7 +86,23 @@ pub fn serve(context: Context) -> Result<()> {
             }
             continue;
         }
+        let meta = |key: &str| &params["_meta"][format!("{META}/{key}")];
+        let version = meta("protocolVersion");
+        let alone = !version.is_null();
+        if alone && version != ALONE {
+            let known: Vec<&str> = [ALONE].into_iter().chain(VERSIONS).collect();
+            let error = json!({"code": -32022, "message": "this version of the protocol is not supported",
+                "data": {"supported": known, "requested": version}});
+            send(&json!({"jsonrpc": "2.0", "id": id, "error": error}));
+            continue;
+        }
+        if alone && !meta("clientCapabilities").is_object() {
+            refuse(&id, -32602, &format!("`_meta` needs `{META}/clientCapabilities`"));
+            continue;
+        }
         let result = match method {
+            "server/discover" if alone => json!({"supportedVersions": [ALONE], "capabilities": {"tools": {}},
+                "instructions": INSTRUCTIONS, "ttlMs": 3_600_000, "cacheScope": "public"}),
             "initialize" => {
                 let asked = params["protocolVersion"].as_str().unwrap_or_default();
                 let version = VERSIONS.iter().find(|version| **version == asked).unwrap_or(&VERSIONS[0]);
@@ -85,24 +110,37 @@ pub fn serve(context: Context) -> Result<()> {
                     "serverInfo": {"name": "agentengine", "version": env!("CARGO_PKG_VERSION")}})
             }
             "ping" => json!({}),
-            "tools/list" => json!({"tools": tools(&commands(&lock(&shared.folder).clone()))}),
+            // The commands in it are those of the game that runs now.
+            "tools/list" => {
+                let tools = tools(&commands(&lock(&shared.folder).clone()));
+                if alone {
+                    json!({"tools": tools, "ttlMs": 0, "cacheScope": "private"})
+                } else {
+                    json!({"tools": tools})
+                }
+            }
+            "tools/call" if schema(&params["name"]).is_none() => {
+                let names =
+                    tools("").as_array().into_iter().flatten().map(|tool| tool["name"].to_string()).collect::<Vec<_>>();
+                refuse(&id, -32602, &format!("there is no tool {}. There is: {}", params["name"], names.join(", ")));
+                continue;
+            }
             "tools/call" => {
                 let cancelled = Arc::<AtomicBool>::default();
                 lock(&shared.open).push_back((id.clone(), cancelled.clone()));
                 let name = params["name"].as_str().unwrap_or_default().to_owned();
                 // The other thread ends only after this one.
-                let _ = calls.send(Call { id, name, args: params["arguments"].clone(), cancelled });
+                let _ = calls.send(Call { id, name, args: params["arguments"].clone(), alone, cancelled });
                 continue;
             }
             // An answer to something that was never asked.
             "" => continue,
             _ => {
-                let error = json!({"code": -32601, "message": format!("there is no method `{method}`")});
-                send(&json!({"jsonrpc": "2.0", "id": id, "error": error}));
+                refuse(&id, -32601, &format!("there is no method `{method}`"));
                 continue;
             }
         };
-        send(&json!({"jsonrpc": "2.0", "id": id, "result": result}));
+        reply(&id, result, alone);
     }
     // The client is gone, and with it whoever needs an answer.
     lock(&shared.open).iter().for_each(|(_, flag)| flag.store(true, Ordering::Release));
@@ -119,6 +157,19 @@ fn send(message: &Value) {
     let mut out = std::io::stdout().lock();
     // Without a reader the input ends too, and that ends the server.
     let _ = writeln!(out, "{message}").and_then(|()| out.flush());
+}
+
+fn reply(id: &Value, mut result: Value, alone: bool) {
+    if alone {
+        result["resultType"] = "complete".into();
+        result["_meta"] =
+            json!({format!("{META}/serverInfo"): {"name": "agentengine", "version": env!("CARGO_PKG_VERSION")}});
+    }
+    send(&json!({"jsonrpc": "2.0", "id": id, "result": result}));
+}
+
+fn refuse(id: &Value, code: i32, message: &str) {
+    send(&json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}}));
 }
 
 struct Session {
@@ -143,7 +194,7 @@ impl Session {
                 // The protocol wants no answer then.
                 continue;
             }
-            send(&json!({"jsonrpc": "2.0", "id": call.id, "result": content(&mut context, result.err())}));
+            reply(&call.id, content(&mut context, result.err()), call.alone);
         }
         // A window can still be in use by a person.
         for (root, pid) in self.started {
@@ -158,6 +209,7 @@ impl Session {
     }
 
     fn answer(&mut self, context: &mut Context, name: &str, args: &Value) -> Result<()> {
+        checked(name, args)?;
         if let Some(folder) = args["folder"].as_str() {
             let folder = context.folder.join(folder);
             if !folder.is_dir() {
@@ -213,6 +265,67 @@ fn described(game: &mut games::Game, context: &Context) -> String {
     show::cut(lines, COMMANDS, "`look` with `what: describe`").join("\n")
 }
 
+/// The arguments that a tool knows.
+fn schema(name: &Value) -> Option<Value> {
+    let tools = tools("");
+    tools.as_array()?.iter().find(|tool| tool["name"] == *name).map(|tool| tool["inputSchema"]["properties"].clone())
+}
+
+/// An argument that is wrong or not for this call must not be left out in silence: a `try` that is not one
+/// changes the game.
+fn checked(name: &str, args: &Value) -> Result<()> {
+    let schema = schema(&name.into()).unwrap_or_default();
+    let known: Vec<&str> = schema.as_object().into_iter().flatten().map(|(key, _)| key.as_str()).collect();
+    if !args.is_null() && !args.is_object() {
+        return Err(Problem::usage(format!("the arguments of `{name}` have to be an object, not {args}")));
+    }
+    let fits = |value: &Value, kind: &Value| match kind.as_str() {
+        Some("boolean") => value.is_boolean(),
+        Some("number") => value.is_number(),
+        _ => value.is_string() || value.is_number(),
+    };
+    // Some clients fill in everything that they leave out.
+    let given = |value: &Value| !["null", "false", "\"\"", "[]"].contains(&value.to_string().as_str());
+    // What a tool does when nobody says it.
+    let does =
+        args["action"].as_str().or(args["what"].as_str()).unwrap_or(if name == "look" { "state" } else { "run" });
+    for (key, value) in args.as_object().into_iter().flatten().filter(|(_, value)| given(value)) {
+        let Some(wanted) = schema.get(key) else {
+            return Err(Problem::usage(format!("`{name}` has no argument `{key}`")).fix(closest(key, &known)));
+        };
+        let (kind, item) = (&wanted["type"], &wanted["items"]["type"]);
+        let list = kind == "array";
+        let good = if list {
+            value.as_array().is_some_and(|all| all.iter().all(|one| fits(one, item)))
+        } else {
+            fits(value, kind)
+        };
+        if !good {
+            let kind = if list { format!("a list, each a {}", text(item)) } else { format!("a {}", text(kind)) };
+            return Err(Problem::usage(format!("`{key}` has to be {kind}, not {value}")));
+        }
+        // The description begins with what the argument is for, such as `run: ` or `log: `.
+        let about = wanted["description"].as_str().unwrap_or_default().split_once(": ").map_or("", |(what, _)| what);
+        if (ACTIONS.contains(&about) || LOOKS.contains(&about)) && about != does {
+            return Err(Problem::usage(format!("`{key}` is only for `{about}`, and `{does}` does not use it")));
+        }
+    }
+    let several = args["views"].as_array().is_some_and(|views| views.len() > 1);
+    let clash = |one: &str, others: &[&str]| {
+        others.iter().find(|other| given(&args[**other])).map_or(Ok(()), |other| {
+            Err(Problem::usage(format!("`{one}` and `{other}` do not go together")).fix("use two calls"))
+        })
+    };
+    if several {
+        clash("views", &["view", "eye", "target", "overlays", "size"])?;
+    }
+    if args["try"] == true { clash("try", &["record"]) } else { Ok(()) }
+}
+
+fn text(value: &Value) -> &str {
+    value.as_str().unwrap_or_default()
+}
+
 /// The words of the command line that a call stands for.
 fn command(name: &str, args: &Value) -> Result<(String, Vec<Word>)> {
     let mut words: Vec<Word> = Vec::new();
@@ -232,9 +345,8 @@ fn command(name: &str, args: &Value) -> Result<(String, Vec<Word>)> {
     let command = match name {
         "game" => {
             let action = text("action").unwrap_or_else(|| "run".into());
-            if !["run", "restart", "quit", "list", "doctor", "new"].contains(&action.as_str()) {
-                return Err(Problem::usage(format!("`game` has no action `{action}`"))
-                    .fix("use run, restart, quit, list, doctor or new"));
+            if !ACTIONS.contains(&action.as_str()) {
+                return Err(Problem::usage(format!("`game` has no action `{action}`")).fix(closest(&action, &ACTIONS)));
             }
             if action == "run" {
                 for key in ["scene", "seed", "state", "keep"] {
@@ -258,6 +370,7 @@ fn command(name: &str, args: &Value) -> Result<(String, Vec<Word>)> {
                 "try"
             } else if let Some(file) = text("record") {
                 words.push(file.as_str().into());
+                words.extend((args["replace"] == true).then(|| "--replace".into()));
                 "record"
             } else {
                 "do"
@@ -269,8 +382,7 @@ fn command(name: &str, args: &Value) -> Result<(String, Vec<Word>)> {
         "look" => {
             let what = text("what").unwrap_or_else(|| "state".into());
             if !LOOKS.contains(&what.as_str()) {
-                return Err(Problem::usage(format!("`look` does not know `{what}`"))
-                    .fix(format!("use one of: {}", LOOKS.join(", "))));
+                return Err(Problem::usage(format!("`look` does not know `{what}`")).fix(closest(&what, &LOOKS)));
             }
             if what == "state" {
                 option(&mut words, "--depth", text("depth"));
@@ -310,6 +422,7 @@ fn command(name: &str, args: &Value) -> Result<(String, Vec<Word>)> {
     Ok((command, words))
 }
 
+const ACTIONS: [&str; 6] = ["run", "restart", "quit", "list", "doctor", "new"];
 const LOOKS: [&str; 11] =
     ["state", "describe", "ui", "inspect", "log", "stats", "scenes", "scenarios", "controls", "hash", "list"];
 
@@ -319,13 +432,19 @@ fn content(context: &mut Context, problem: Option<Problem>) -> Value {
     if let Some(problem) = &problem {
         text.push_str(&problem.to_string());
     }
-    let mut parts = vec![json!({"type": "text", "text": text.trim_end()})];
-    for file in context.pictures.iter().rev().take(PICTURES).rev() {
-        let small = file.metadata().is_ok_and(|data| data.len() <= PICTURE);
-        if let Some(bytes) = small.then(|| std::fs::read(file).ok()).flatten() {
-            parts.push(json!({"type": "image", "data": base64(&bytes), "mimeType": "image/png"}));
+    let mut pictures = Vec::new();
+    let hidden = context.pictures.len().saturating_sub(PICTURES);
+    for file in &context.pictures[hidden..] {
+        if file.metadata().is_ok_and(|data| data.len() > PICTURE) {
+            text += &format!("\n{} is too large to come with this answer: ask for a smaller `size`", file.display());
+        } else if let Ok(bytes) = std::fs::read(file) {
+            pictures.push(json!({"type": "image", "data": base64(&bytes), "mimeType": "image/png"}));
         }
     }
+    if hidden > 0 {
+        text += &format!("\nonly the last {PICTURES} pictures come with this answer");
+    }
+    let parts: Vec<Value> = [json!({"type": "text", "text": text.trim_end()})].into_iter().chain(pictures).collect();
     json!({"content": parts, "isError": problem.is_some()})
 }
 
@@ -366,7 +485,7 @@ fn tools(commands: &str) -> Value {
     let folder = text("Folder of the game, when it is not the one of the server. It stays for later calls");
     json!([
         tool("game", "Build and start the game, held at its first tick, and play a script in it. `restart` after a change of the code: it goes on from the present state, and when the build fails the errors come back and the old game stays.".into(), false, &["action"], json!({
-            "action": {"type": "string", "enum": ["run", "restart", "quit", "list", "doctor", "new"]},
+            "action": {"type": "string", "enum": ACTIONS},
             "script": text("Steps to play when the game answers, as in `play`"),
             "scene": text("run: the scene to start with"),
             "seed": number("run: the seed of its random numbers"),
@@ -382,6 +501,7 @@ fn tools(commands: &str) -> Value {
             "script": text("Such as: send jump; step 20; expect player/on_floor == false; state player; shot"),
             "try": flag("Put everything back afterwards, and tell what the script has changed"),
             "record": text("Keep it as a recording in this file, such as tests/jump.replay"),
+            "replace": flag("With `record`, when there is already such a file"),
         })),
         tool("look", "Read the game without changing it: values of the state by path, its types and commands (`describe`), widgets, what is visible, events and output (`log`), times of ticks (`stats`).".into(), true, &[], json!({
             "what": {"type": "string", "enum": LOOKS, "description": "`state` without it"},
@@ -420,6 +540,53 @@ mod tests {
             assert_eq!(base64(text.as_bytes()), expected);
         }
         assert_eq!(base64(&[0xff, 0xfe, 0xfd]), "//79");
+    }
+
+    #[test]
+    fn an_argument_is_never_left_out() {
+        let bad = |name: &str, args: Value, parts: [&str; 2]| {
+            let problem = checked(name, &args).unwrap_err().to_string();
+            assert!(parts.iter().all(|part| problem.contains(part)), "{problem}");
+        };
+        bad("play", json!({"script": "step", "try": "true"}), ["`try` has to be a boolean", "\"true\""]);
+        bad("play", json!({"script": "step", "trry": true}), ["no argument `trry`", "did you mean `try`?"]);
+        bad("play", json!({"script": "step", "try": true, "record": "a.replay"}), ["`try`", "`record`"]);
+        bad("look", json!({"paths": "ball/at"}), ["`paths` has to be a list, each a string", "\"ball/at\""]);
+        bad("look", json!({"what": "log", "paths": ["ball"]}), ["only for `state`", "`log` does not use it"]);
+        bad("picture", json!({"views": ["a", "b"], "size": "9x9"}), ["`views`", "`size`"]);
+        bad("picture", json!({"eye": [1, "2", 3]}), ["`eye`", "each a number"]);
+        bad("game", json!({"action": "restart", "seed": 5}), ["`seed` is only for `run`", "`restart`"]);
+        bad("game", json!(["run"]), ["have to be an object", "[\"run\"]"]);
+        for (name, args) in [
+            (
+                "game",
+                json!({"action": "restart", "seed": null, "scene": "", "window": false, "timeout": 5, "all": true}),
+            ),
+            ("game", json!({"action": "run", "keep": 60, "script": "step"})),
+            ("look", json!({"since": 5, "what": "log", "paths": []})),
+            ("test", Value::Null),
+        ] {
+            checked(name, &args).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_picture_that_stays_behind_is_named() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut context = Context::new(folder.path().into(), None, PATIENCE);
+        context.collect();
+        for i in 0..=PICTURES {
+            let file = folder.path().join(format!("{i}.png"));
+            // The third is too large to send.
+            std::fs::File::create(&file).unwrap().set_len(if i == 2 { PICTURE + 1 } else { 3 }).unwrap();
+            context.pictures.push(file);
+        }
+        let content = content(&mut context, None)["content"].as_array().unwrap().clone();
+        let text = content[0]["text"].as_str().unwrap();
+        assert!(
+            content.len() == PICTURES && text.contains("2.png is too large") && text.contains("the last 4"),
+            "{text}"
+        );
     }
 
     #[test]

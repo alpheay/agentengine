@@ -57,7 +57,12 @@ impl Project {
     }
 
     pub fn command(&self, words: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agentengine"));
+        // By its name, as somebody types it who has installed it.
+        let program = Path::new(env!("CARGO_BIN_EXE_agentengine"));
+        let paths = std::env::var_os("PATH").unwrap_or_default();
+        let paths = [program.parent().unwrap().to_owned()].into_iter().chain(std::env::split_paths(&paths));
+        let mut command = Command::new(program.file_name().unwrap());
+        command.env("PATH", std::env::join_paths(paths).unwrap());
         command.args(words).current_dir(&self.root).stdin(Stdio::null());
         // Each game has its own program, and what it is built from lies in one place.
         command.env_remove("CARGO_TARGET_DIR").env("CARGO_NET_OFFLINE", "true").env_remove("AGENTENGINE_GAME");
@@ -125,7 +130,7 @@ pub fn wait_until(what: &str, mut so: impl FnMut() -> bool) {
     }
 }
 
-fn copy(from: &Path, to: &Path) {
+pub fn copy(from: &Path, to: &Path) {
     fs::create_dir_all(to).unwrap();
     for item in fs::read_dir(from).unwrap().flatten() {
         let (path, name) = (item.path(), item.file_name());

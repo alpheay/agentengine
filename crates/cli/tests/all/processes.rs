@@ -47,7 +47,7 @@ fn a_panic_is_told_with_its_reason() {
 fn a_stuck_game_is_told_from_a_slow_one() {
     let game = Project::new();
     game.good(&["run"]);
-    says(&game.bad(6, &["--timeout", "1", "do", "repeat 9 { send nap ms=300; step 1 }"]), &["round "]);
+    says(&game.bad(6, &["--timeout", "1", "do", "repeat 9 { send nap ms=300; step 1 }"]), &["the time is over: "]);
     says(&game.good(&["hash"]), &["tick "]);
     let said = game.bad(4, &["--timeout", "2", "do", "send hang; step"]);
     says(
@@ -72,7 +72,7 @@ fn two_games_need_a_name() {
     game.good(&["run"]);
     game.good(&["run", "--beside", "step 5"]);
     let games = game.games();
-    says(&game.bad(3, &["state"]), &["2 games run here: ball (process ", "--game NAME"]);
+    says(&game.bad(3, &["state"]), &["2 games run here: ball (process ", "`--game ", "`, its process"]);
     let of =
         |tick: &str| *games.iter().find(|pid| game.good(&["--game", &pid.to_string(), "hash"]).contains(tick)).unwrap();
     let (first, second) = (of("tick 0"), of("tick 5"));
@@ -83,6 +83,27 @@ fn two_games_need_a_name() {
     assert_eq!(game.games(), [second]);
     says(&game.good(&["quit", "--all"]), &["ended"]);
     says(&game.good(&["quit", "--all"]), &["no game runs"]);
+}
+
+/// Such as `cp -R` to try something out: `.x` comes along, and with it the way to the game.
+#[test]
+fn a_copy_of_the_folder_has_no_part_in_the_game() {
+    let game = Project::new();
+    game.good(&["run", "step 5"]);
+    let copy = Project::empty();
+    crate::helper::copy(&game.root.join(".x"), &copy.root.join(".x"));
+    assert_eq!(copy.root.join(".x/run").read_dir().unwrap().count(), 1);
+    says(&copy.bad(3, &["step", "100"]), &["no game runs in"]);
+    says(&copy.good(&["list"]), &["no game runs"]);
+    says(&copy.good(&["quit", "--all"]), &["no game runs"]);
+    assert_eq!(game.good(&["step"]), "tick 6\n");
+    // A folder that was moved keeps its game, so that somebody can end it.
+    let moved = game.root.with_file_name("moved");
+    std::fs::rename(&game.root, &moved).unwrap();
+    let said = copy.good(&["-C", &moved.to_string_lossy(), "quit"]);
+    // The end of this test needs it again.
+    std::fs::rename(&moved, &game.root).unwrap();
+    says(&said, &["ended"]);
 }
 
 #[test]
@@ -110,6 +131,7 @@ fn only_own_games_are_ended_by_force() {
     entry["pid"] = sleeper.id().into();
     entry["name"] = "other".into();
     entry["port"] = stranger.local_addr().unwrap().port().into();
+    entry["file"] = Value::Null;
     let forged = game.root.join(format!(".x/run/other-{}.json", sleeper.id()));
     std::fs::write(&forged, entry.to_string()).unwrap();
     std::fs::copy(
@@ -159,7 +181,10 @@ fn ctrl_c_leaves_nothing_behind() {
     // What a `try` has done is undone by the next call.
     let before = game.good(&["hash"]);
     let saves = || game.root.join(".x/saves").read_dir().map_or(0, |files| files.count());
-    interrupt(&["try", "send push 1; step 100000000"], &mut || saves() == 1);
+    interrupt(&["try", "send push 1; step 100000000"], &mut || {
+        // Somebody else looks at the game in the meantime, and does not end it.
+        saves() == 1 && !game.good(&["hash"]).contains("interrupted") && saves() == 1
+    });
     says(&game.good(&["hash"]), &["the last `try` was interrupted; it is undone now, back at tick ", &before]);
     assert_eq!((game.good(&["hash"]), saves()), (before, 0));
 

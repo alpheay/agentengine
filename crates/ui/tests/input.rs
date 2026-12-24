@@ -695,3 +695,110 @@ fn a_table_sorts_and_a_tree_unfolds() {
     stage.frame(|ui| game.describe(ui));
     assert!(stage.ui.get(cellar).is_ok());
 }
+
+/// Whoever hears that something goes down also hears the rest of it, whatever opens or closes in between.
+#[test]
+fn a_page_that_opens_leaves_the_game_what_it_holds() {
+    let mut stage = stage();
+    let page = |ui: &mut Ui, open: bool| {
+        if open {
+            let _ = ui.button("Play");
+        }
+    };
+    let repeat = |key| Event::Key { key, down: true, repeat: true, mods: Mods::default() };
+    stage.frame(|ui| page(ui, false));
+    assert!(!stage.ui.input(Event::key(Key::Right)) && !stage.ui.input(Event::Stick(Vec2::new(0., 1.))));
+    stage.frame(|ui| page(ui, true));
+    assert!(!stage.ui.input(repeat(Key::Right)) && !stage.ui.input(Event::key_up(Key::Right)));
+    // The stick has no press. The game must not go on with the last place that it has heard of.
+    assert!(stage.ui.input(Event::Stick(Vec2::new(0., 0.9))) && !stage.ui.input(Event::Stick(Vec2::ZERO)));
+    assert!(stage.ui.input(Event::key(Key::Enter)));
+    stage.frame(|ui| page(ui, false));
+    assert!(stage.ui.input(repeat(Key::Enter)) && stage.ui.input(Event::key_up(Key::Enter)));
+}
+
+#[test]
+fn what_a_player_holds_ends_with_its_widget() {
+    let mut stage = stage();
+    let (mut volume, mut lost, mut resets, mut jump) = (0.5_f32, false, 0, Binding::None);
+    let mut page = |ui: &mut Ui, lost: &mut bool| {
+        ui.width(400).slider("Volume", &mut volume, 0.0..=1.0);
+        if ui.hold(0.5).button("Reset").clicked() {
+            resets += 1;
+        }
+        ui.binding("Jump", &mut jump);
+        let _ = ui.slot(1, |ui| ui.label("x"));
+        ui.modal("Lost", lost, |ui| ui.button("Ok").clicked());
+        (volume, resets)
+    };
+    let mut told = (0., 0);
+    // A button that has to be held, when the focus leaves it.
+    stage.frame(|ui| told = page(ui, &mut lost));
+    stage.ui.act("reset", Act::Focus).unwrap();
+    stage.ui.input(Event::key(Key::Enter));
+    stage.frame(|ui| told = page(ui, &mut lost));
+    stage.key(Key::Up);
+    stage.wait(1., |ui| told = page(ui, &mut lost));
+    assert_eq!(told.1, 0);
+    // A slider, when a dialog opens over it.
+    stage.point("volume");
+    stage.left(true);
+    stage.frame(|ui| told = page(ui, &mut lost));
+    lost = true;
+    stage.frame(|ui| told = page(ui, &mut lost));
+    let (before, away) = (told.0, stage.at(20., 20.));
+    stage.ui.input(away);
+    stage.frame(|ui| told = page(ui, &mut lost));
+    assert_eq!((told.0, stage.left(false)), (before, true));
+    lost = false;
+    stage.frame(|ui| told = page(ui, &mut lost));
+    // What was picked up, and a field that waits for a key, when the page is gone.
+    let mut hud = |ui: &mut Ui| ui.hud(|ui| ui.label("Score"));
+    for (path, cursor) in [("slot-1", Cursor::Grab), ("jump", Cursor::Hand)] {
+        stage.ui.act(path, Act::Focus).unwrap();
+        stage.pad(Pad::A);
+        stage.frame(|ui| told = page(ui, &mut lost));
+        stage.point(path);
+        stage.frame(|ui| told = page(ui, &mut lost));
+        assert_eq!(stage.ui.cursor(), cursor);
+        stage.frame(&mut hud);
+        assert!(stage.ui.cursor() == Cursor::Arrow && !stage.pad(Pad::A) && !stage.key(Key::Char('w')), "{path}");
+        stage.frame(|ui| told = page(ui, &mut lost));
+    }
+}
+
+#[test]
+fn a_dialog_that_opens_later_lies_above_wherever_it_is_described() {
+    let mut stage = stage();
+    let (mut sure, mut options, mut deleted) = (false, true, false);
+    let mut page = |ui: &mut Ui| {
+        ui.modal("Sure", &mut sure, |ui| {
+            if ui.button("Yes").clicked() {
+                deleted = true;
+                ui.close();
+            }
+        });
+        ui.modal("Options", &mut options, |ui| sure |= ui.button("Delete").clicked());
+        ui.id("deleted").label(format!("{deleted}"));
+    };
+    stage.frame(&mut page);
+    stage.key(Key::Enter);
+    stage.wait(0.1, &mut page);
+    assert_eq!(stage.focus(), "sure/yes");
+    stage.click("sure/yes");
+    stage.frame(&mut page);
+    assert_eq!((stage.text("deleted").as_str(), stage.focus().as_str()), ("true", "options/delete"));
+}
+
+#[test]
+fn the_pointer_stays_where_it_is_when_the_window_grows() {
+    let mut stage = stage();
+    let mut page = |ui: &mut Ui| _ = ui.anchor(Anchor::Center).button("Middle");
+    stage.frame(&mut page);
+    stage.point("middle");
+    stage.frame(&mut page);
+    assert!(stage.ui.get("middle").unwrap().is(State::Hovered));
+    stage.screen = Screen::new(2560, 1440, stage.screen.time);
+    stage.frame(&mut page);
+    assert!(!stage.ui.get("middle").unwrap().is(State::Hovered) && !stage.left(true));
+}

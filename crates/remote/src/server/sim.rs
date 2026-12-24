@@ -320,7 +320,8 @@ impl SimPort {
                 Ok(json!({"file": file.to_string_lossy(), "bytes": replay.len(), "edited": edited}))
             }
             ("stop", None) => Err(Fault::new("no recording is running")),
-            (other, _) => Err(Fault::new(format!("`record` needs start or stop, not `{other}`"))),
+            ("ask", running) => Ok(json!({"running": running.is_some()})),
+            (other, _) => Err(Fault::new(format!("`record` needs start, stop or ask, not `{other}`"))),
         }
     }
 

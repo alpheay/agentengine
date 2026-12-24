@@ -48,14 +48,18 @@ A program that serves `agentengine-remote` and knows these options: `--headless`
   program. Everything else is asked, or left alone and named.
 - Every wait has an end: 100 s for a call (50 s in `mcp`), 12 s for one answer. `--timeout` changes both. A build
   that takes longer goes on, and the next call waits for it.
-- A script is read as a whole before its first step runs, and stops at the first step that fails.
+- A script is read as a whole before its first step runs, and stops at the first step that fails. It goes on when
+  nobody reads its answers any more, as in `| head`.
 - `run` and `restart` end the old game only when the new one answers. `test` and `check` start games of their own
   in `.x/aside` and never touch the one that is played.
 - Nothing is written outside of `.x`, the build folder and files that somebody names, except the output of cargo
   in the folder for temporary files. `.x` ignores itself in git.
-- `try` puts the state back also after a failed step, and after Ctrl-C with the next call.
-- `mcp` writes nothing but messages to stdout. The protocol is written by hand in `src/mcp.rs`, because a library
-  for it would bring an async runtime.
+- `try` puts the state back also after a failed step, and after Ctrl-C with the next call. While a recording runs it
+  refuses, because the recording would prove nothing any more.
+- A copy of the folder has no part in the game of the first one, although `.x` was copied too.
+- `mcp` writes nothing but messages to stdout, and refuses an argument that a tool does not know. The protocol, with
+  `initialize` (2024-11-05 to 2025-11-25) and without (2026-07-28), is written by hand in `src/mcp.rs`, because a
+  library for it would bring an async runtime.
 - Few dependencies: the program does not contain the engine. So `src/compare.rs` reads recordings by itself, and
   a test holds it to the format of `agentengine-sim`.
 

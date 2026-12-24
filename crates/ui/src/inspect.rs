@@ -370,7 +370,13 @@ impl Ui {
     /// Do to a widget what a player would do. The next frame tells the program. A refusal says why a player could not
     /// do it either.
     pub fn act(&mut self, path: &str, act: Act) -> Result<()> {
-        let (path, i) = match self.resolve(path)? {
+        let found = self.resolve(path)?;
+        // Everything lies somewhere else once the list has gone to a row that was asked for before.
+        if self.seek.is_some() || self.queue.iter().any(|queued| matches!(queued, Queued::Act(..))) {
+            self.queue.push_back(Queued::Act(path.to_owned(), act));
+            return Ok(());
+        }
+        let (path, i) = match found {
             Ok(found) => found,
             Err(row) => {
                 // It happens in the next frame, when the row is there. Until then nobody can know more.
@@ -399,6 +405,22 @@ impl Ui {
         }
         if let Act::Scroll(lines) = act {
             let at = node.visible().get_center();
+            let hit = self.hit_by_wheel(at);
+            if let Some(cover) = hit
+                && !self.scene.below(i).contains(&cover)
+                && !self.scene.below(cover).contains(&i)
+            {
+                return Err(self.covered(&path, i, cover));
+            }
+            let out = |i: &usize| {
+                let node = &self.scene.nodes[*i];
+                (*i != 0 && !node.is(is::LAYER)).then_some(node.parent as usize)
+            };
+            if !std::iter::successors(hit, out).any(|i| self.scene.nodes[i].scrolls(1)) {
+                return Err(
+                    Fault::new(format!("there is nothing to scroll in `{path}`")).fix("all of it is there already")
+                );
+            }
             self.point(at);
             self.input(Event::Wheel(Vec2::new(0., -lines)));
             return Ok(());
@@ -427,7 +449,12 @@ impl Ui {
         };
         let id = node.id;
         match act {
-            Act::Click => self.click_at(at, Button::Left),
+            Act::Click => match crate::widgets::chosen_at(node) {
+                // Something else may be chosen by then.
+                Some(_) if self.turning() || !self.queue.is_empty() => self.queue.push_back(Queued::Act(path, act)),
+                // The middle of a radial menu is not a choice.
+                chosen => self.click_at(chosen.unwrap_or(at), Button::Left),
+            },
             Act::DoubleClick => {
                 self.click_at(at, Button::Left);
                 self.click_at(at, Button::Left);
@@ -487,6 +514,15 @@ impl Ui {
             Act::Scroll(_) | Act::Release => {}
         }
         Ok(())
+    }
+
+    /// An act that had to wait, before everything that came later.
+    pub(crate) fn act_in_turn(&mut self, path: &str, act: Act) {
+        let later = std::mem::take(&mut self.queue);
+        if let Err(fault) = self.act(path, act) {
+            self.refused.push(fault);
+        }
+        self.queue.extend(later);
     }
 
     fn covered(&self, path: &str, i: usize, cover: usize) -> Fault {

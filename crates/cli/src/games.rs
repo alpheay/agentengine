@@ -5,6 +5,7 @@ use crate::process;
 use agentengine_remote::{Answer, Client, Crash, Entry, Lost, crashes, entries};
 use serde_json::{Value, json};
 use std::fs;
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -40,12 +41,18 @@ impl Record {
             let items = value[key].as_array().into_iter().flatten();
             items.filter_map(|item| item.as_str().map(str::to_owned)).collect()
         };
+        let log = PathBuf::from(value["log"].as_str()?);
+        // In a copy of the folder it names a game that belongs to the first one.
+        let here = root.join(".x").join("log").join(log.file_name()?);
+        if log.exists() && fs::canonicalize(&log).ok() != fs::canonicalize(here).ok() {
+            return None;
+        }
         Some(Self {
             pid,
             exe: value["exe"].as_str()?.into(),
             build: texts("build"),
             start: texts("start"),
-            log: value["log"].as_str()?.into(),
+            log,
             window: value["window"] == true,
             keep: value["keep"].as_u64()?,
             starter: value["starter"].as_u64().and_then(|pid| u32::try_from(pid).ok()).unwrap_or(0),
@@ -64,9 +71,14 @@ impl Record {
     /// The last words of the game.
     pub fn output(&self, lines: usize) -> Vec<String> {
         // Only the end of a file that can be very long.
-        let text = fs::read(&self.log)
-            .map(|bytes| String::from_utf8_lossy(&bytes[bytes.len().saturating_sub(64 << 10)..]).into_owned());
-        let text = text.unwrap_or_default();
+        let end = || {
+            let mut file = fs::File::open(&self.log)?;
+            let start = file.metadata()?.len().saturating_sub(64 << 10);
+            file.seek(SeekFrom::Start(start))?;
+            let mut bytes = Vec::new();
+            file.read_to_end(&mut bytes).map(|_| String::from_utf8_lossy(&bytes).into_owned())
+        };
+        let text = end().unwrap_or_default();
         let all: Vec<&str> = text.lines().map(str::trim_end).filter(|line| !line.is_empty()).collect();
         all[all.len().saturating_sub(lines)..].iter().map(|line| (*line).to_owned()).collect()
     }
@@ -167,8 +179,7 @@ pub fn unanswered(root: &Path, waiting: bool) -> Vec<Record> {
         }
         runs
     };
-    let own = std::env::current_exe().unwrap_or_default();
-    records.filter(runs).filter(|record| waiting || !process::is_program(record.starter, &own)).collect()
+    records.filter(runs).filter(|record| waiting || !process::is_tool(record.starter)).collect()
 }
 
 /// The one game that is meant.
@@ -187,8 +198,17 @@ pub fn find(context: &Context) -> Result<Game> {
             Err(Problem::new(Kind::NoGame, format!("no game `{wanted}` runs here")).fix(format!("there is: {names}")))
         }
         (0, _) => Err(shut.pop().map_or_else(|| nobody(&context.folder), |shut| shut.problem)),
-        _ => Err(Problem::new(Kind::NoGame, format!("{} games run here: {names}", fitting.len()))
-            .fix("name one with `--game NAME` or its process, or set AGENTENGINE_GAME; `quit --all` ends them")),
+        _ => {
+            let first = &fitting[0].entry;
+            let how = if fitting.iter().skip(1).any(|game| game.entry.name == first.name) {
+                // Then only the process tells them apart.
+                format!("`--game {}`, its process", first.pid)
+            } else {
+                format!("`--game {}` or its process", first.name)
+            };
+            Err(Problem::new(Kind::NoGame, format!("{} games run here: {names}", fitting.len()))
+                .fix(format!("name one with {how}, or set AGENTENGINE_GAME; `quit --all` ends them")))
+        }
     }
 }
 
