@@ -189,14 +189,20 @@ impl Lens {
     }
 }
 
+fn number(layer: i32) -> u64 {
+    (layer.clamp(i16::MIN.into(), i16::MAX.into()) - i32::from(i16::MIN)) as u64
+}
+/// The first key that is in front of everything on a layer.
+pub(crate) fn above(layer: i32) -> u64 {
+    (number(layer) + 1) << 40
+}
 fn key(layer: i32, order: f32, by_y: Option<f32>, rank: u64) -> u64 {
-    let layer = (layer.clamp(i16::MIN.into(), i16::MAX.into()) - i32::from(i16::MIN)) as u64;
     // Without a zero that is less than zero.
     let order = by_y.map_or(order, |y| order - y) + 0.;
     let bits = order.to_bits();
     // The bits of numbers go up with them, except that those below zero go the other way.
     let order = if bits >> 31 == 0 { bits | 1 << 31 } else { !bits };
-    layer << 40 | u64::from(order) << 8 | rank
+    number(layer) << 40 | u64::from(order) << 8 | rank
 }
 
 /// The flags of what all things have in common.

@@ -29,6 +29,9 @@ pub struct Emitter {
     /// The height of the ground in the world, for effects that collide with something. It takes the place of the planes
     /// that the effect brings along.
     pub floor: Option<f32>,
+    /// In a flat world: over the images and shapes up to this layer, and under those above it. Without it they are over
+    /// all of them.
+    pub layer: Option<i32>,
     /// Particles on top of those of the effect. Use [`burst`](Self::burst).
     pub bursts: Vec<Extra>,
     /// The tick at which [`sweep`] removes the entity.
@@ -57,6 +60,7 @@ impl Default for Emitter {
             since: 0,
             until: None,
             floor: None,
+            layer: None,
             bursts: Vec::new(),
             remove_at: None,
         }
@@ -85,6 +89,10 @@ impl Emitter {
     }
     pub fn floor(mut self, height: f32) -> Self {
         self.floor = Some(height);
+        self
+    }
+    pub fn layer(mut self, layer: i32) -> Self {
+        self.layer = Some(layer);
         self
     }
     /// The same within the limits of its fields, whatever a program has put into them.

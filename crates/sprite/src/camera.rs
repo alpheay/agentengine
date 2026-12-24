@@ -331,6 +331,11 @@ impl View2 {
         self.matrix().affine_inverse() * picture
     }
 
+    /// As the world is drawn before it is shown: itself, and for `Retro` the small picture that is enlarged later.
+    pub fn drawn(&self) -> Self {
+        if self.pixel_perfect == PixelPerfect::Retro { self.small().0 } else { *self }
+    }
+
     /// For `Retro`: the small picture, and where the first pixel of the large one lies in it, in pixels
     /// of the large one.
     pub(crate) fn small(&self) -> (Self, [i32; 2]) {

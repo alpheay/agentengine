@@ -1,5 +1,5 @@
 //! From a session to a picture. The first half needs no graphics card, the second is all of it.
-use crate::effects::Effects;
+use crate::effects::{Effects, Spray};
 use crate::figures;
 use crate::frame::{self, Frame, Marks, fonts};
 use crate::game::Game;
@@ -15,7 +15,7 @@ use crate::view::{self, Eye, Sight};
 use agentengine_canvas::{Align, Canvas, Draw, Fonts, Image, StyleBox, Tessellator};
 use agentengine_core::{Aabb, Color, Fault, Rect2, Result, Transform2D, Vec2, Vec3};
 use agentengine_gpu::{Gpu, Graph};
-use agentengine_particles::{FlatEye, FlatTarget};
+use agentengine_particles::FlatEye;
 use agentengine_render::canvas::{CanvasPass, Layer};
 use agentengine_render::{Quality, Renderer, Scene, Target, Texture, View};
 use agentengine_sprite::{self as sprite, SpriteRenderer, View2};
@@ -105,14 +105,14 @@ impl Composed {
         }
     }
     fn flat_eye(&self) -> Option<FlatEye> {
-        match self.look {
-            _ if self.eye.is_some() => None,
+        match self.look.map(|look| look.drawn()) {
             Some(look) => Some(FlatEye {
                 center: look.center,
                 height: look.size[1] as f32 / look.scale,
                 degrees: look.degrees,
-                size: self.size,
+                size: look.size,
             }),
+            None if self.eye.is_some() => None,
             None => self.flat.map(|flat| plane::flat_eye(&flat, self.place, self.size)),
         }
     }
@@ -613,33 +613,38 @@ impl Painter {
             }
         };
         let art = composer.library.art();
-        if let Some(shot) = picture.plane(live, &art) {
+        let shot = picture.plane(live, &art);
+        let mut spray = match picture.flat_eye() {
+            Some(eye) => self.effects.flat(&self.gpu, &mut self.graph, &eye, live.world, picture.look, OUTPUT)?,
+            None => Spray::default(),
+        };
+        if let Some(shot) = shot {
             let sprites = match &mut self.sprites {
                 Some(sprites) => sprites,
                 None => self.sprites.insert(SpriteRenderer::new(&self.gpu, OUTPUT)?),
             };
-            sprites.draw(&self.gpu, &mut self.graph, &shot, &view)?;
+            let particles = self.effects.particles.as_ref();
+            let draw = |pass: &mut wgpu::RenderPass<'_>, index: usize, lit: bool| {
+                let Some((particles, item)) = particles.zip(spray.items.get(index)) else { return };
+                if lit { particles.draw_flat_lit(pass, *item) } else { particles.draw_flat(pass, *item) }
+            };
+            let between = sprite::Between { layers: &spray.layers, draw: &draw };
+            sprites.draw_with(&self.gpu, &mut self.graph, &shot, &view, between)?;
             load = wgpu::LoadOp::Load;
+        } else {
+            spray.layers.clear();
         }
-        // Particles of a flat world lie between it and the score.
-        let eye = picture.flat_eye().filter(|_| self.effects.flat);
-        let particles = eye.zip(self.effects.particles.as_mut());
-        let above = particles.is_some().then(|| cut(&mut picture.canvas, picture.split));
-        let count = match particles {
-            Some((eye, particles)) => {
-                let target = FlatTarget { format: OUTPUT, samples: 1, depth: None };
-                particles.prepare_flat(&self.gpu, &mut self.graph, &eye, target)?.len()
-            }
-            None => 0,
-        };
+        // The others lie between a flat world and the score.
+        let front = &spray.items[spray.layers.len()..];
+        let above = (!front.is_empty()).then(|| cut(&mut picture.canvas, picture.split));
         let fonts = composer.fonts()?;
         let mut shown = self.tessellator.tessellate(&picture.canvas, picture.place, Some(fonts))?;
         let empty = Canvas::default();
-        let front = self.above.tessellate(above.as_ref().unwrap_or(&empty), picture.place, Some(fonts))?;
-        if shown.atlas_generation != front.atlas_generation {
+        let over = self.above.tessellate(above.as_ref().unwrap_or(&empty), picture.place, Some(fonts))?;
+        if shown.atlas_generation != over.atlas_generation {
             shown = self.tessellator.tessellate(&picture.canvas, picture.place, Some(fonts))?;
         }
-        self.pass.prepare(&self.gpu, size, &[Layer::new(shown), Layer::new(front)], Some(fonts), |_| None)?;
+        self.pass.prepare(&self.gpu, size, &[Layer::new(shown), Layer::new(over)], Some(fonts), |_| None)?;
         {
             let attachment = wgpu::RenderPassColorAttachment {
                 view: &view,
@@ -649,8 +654,8 @@ impl Painter {
             };
             let mut pass = self.graph.render("canvas", &[Some(attachment)], None);
             self.pass.draw_layer(&mut pass, 0);
-            if let Some(particles) = self.effects.particles.as_ref().filter(|_| count > 0) {
-                (0..count).for_each(|item| particles.draw_flat(&mut pass, item));
+            if let Some(particles) = &self.effects.particles {
+                front.iter().for_each(|item| particles.draw_flat(&mut pass, *item));
             }
             self.pass.draw_layer(&mut pass, 1);
         }

@@ -64,7 +64,7 @@ dimensions. `examples/marble.rs` and `examples/bricks.rs` are games in one file.
   `step.physics2`. A `walker` with a goal needs `step.navigate` before it: its ground is made of all that stands still,
   or for `step.navigate2` of the tiles without the tag `solid`. The log names a line that is missing.
 - `animator = { model = "mannequin", graph = "person" }` moves as the `character` of its entity does. A part with
-  `attached.bone = "hand.r"` is held. `emitter.effect = "fire"` burns.
+  `attached.bone = "hand.r"` is held. `emitter.effect = "fire"` burns, in a flat world over all or over a `layer`.
 - `sound = { file = "fire", volume = 0.5 }` goes on at its entity, or everywhere if that has no place, as music does.
   `sounds = {}` makes steps, jumps, landings and hits heard, each as loud as it is hard.
 - Files are `assets/{scenes,prefabs,effects,animations}/*.toml`, `assets/values.toml`, art anywhere below `assets`,
@@ -85,8 +85,8 @@ slow, F9 stands still, F10 is one tick, F11 the whole screen, F12 a picture. `--
 - A picture depends on the state alone: with and without a window it is the same, and equal ticks give equal pixels.
   Particles also need the way of their emitters, of which the last 600 ticks are kept.
 - Sounds, the log and marks are told by a step and are not in the state. A recording that is checked is silent.
-- Limits: particles of a flat game are over all sprites, and none are over a scene in space. Figures with glass or
-  cut-out materials get no sun from the `sky`. Flat walkers know tile maps, no other colliders.
+- Limits: figures with glass or cut-out materials get no sun from the `sky`. Flat walkers know tile maps, no other
+  colliders.
 
 ## Speed
 

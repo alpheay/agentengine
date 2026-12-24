@@ -55,13 +55,13 @@ A number can be `0.5`, a range `[0.2, 0.5]` or a curve over life `[[0, 1], [1, 0
 
 - `read` or `add` with a known name is the hot reload. Emitters go on as if the new file had always been there. A file
   with mistakes changes nothing.
-- `Emitter` has `restart`, `stop` and `burst`, and `floor` for the height of the ground. Each entity needs its own `seed`
-  to look different: `play` chooses one.
+- `Emitter` has `restart`, `stop`, `burst`, `floor` for the height of the ground, and `layer` between those of a flat
+  world. Each entity needs its own `seed` to look different: `play` chooses one.
 - Look at an effect: `cargo run -p agentengine-particles --example sheets -- FOLDER fire my/geyser.toml` draws eight
   pictures from birth to death, and prints what `report` says.
 - `report(gpu)` counts living, spawned, aged and killed particles of each emitter, with their box, the part of the
   picture that they cover, their overdraw, and a `warning` when something cannot be seen. It waits for the card.
-- Flat games: entities with a `transform2`. Call `prepare_flat` before the pass and `draw_flat` for each item in it.
+- Flat games: entities with a `transform2`. `prepare_flat` comes before the pass, `draw_flat` for each item in it.
 
 ## Invariants
 

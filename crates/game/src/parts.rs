@@ -6,6 +6,7 @@ use crate::session::{Session, State};
 use crate::view::Sight;
 use std::path::Path;
 
+mod layers;
 mod sounds;
 
 /// What a template does: a world, both physics, both grounds, and nothing of its own.

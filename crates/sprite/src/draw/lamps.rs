@@ -4,7 +4,7 @@ use crate::camera::View2;
 use crate::cells::{Chunk, ChunkPlace, SIDE};
 use crate::gather::{By, Lens};
 use crate::tilemap::Tagged;
-use crate::{Ambient2, Light2, Occluder2, Parallax, Shot, Tilemap};
+use crate::{Ambient2, Light2, Occluder2, Parallax, Shot, Tilemap, is_lit};
 use agentengine_core::{Color, Rect2, Transform2D, Vec2, jobs};
 use agentengine_world::Entity;
 use std::collections::{BTreeMap, BTreeSet};
@@ -104,7 +104,7 @@ fn linear(color: Color, energy: f32) -> [f32; 3] {
 pub(crate) fn lamps(shot: &Shot<'_>, view: View2, borders: &mut Borders) -> Option<Lit> {
     let world = shot.world;
     let ambient = world.first::<Ambient2>().map(|(_, ambient)| ambient.clone());
-    if ambient.is_none() && world.first::<Light2>().is_none() {
+    if !is_lit(world) {
         return None;
     }
     let ambient = ambient.unwrap_or_default();

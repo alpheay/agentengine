@@ -81,7 +81,7 @@ flips, and `1:12` is from the second set. `problems(&world, &art)` lists wrong n
 - Pixel art has even squares at every zoom, smooth art (`filter = "smooth"`) has mipmaps, and no line is ever between
   two tiles. `PixelPerfect::Snap` keeps the squares on whole pixels, `Retro` draws in the size of the art.
 - `SpriteRenderer::new` compiles everything. Images go to the graphics card in `load` or when they are first seen.
-- A 3D scene comes behind with `shot.over()`, and in front with `renderer.paste`.
+- A 3D scene comes behind with `shot.over()`, and in front with `paste`. `draw_with` lets others draw between layers.
 - Colours blend as in an image editor, and in linear light if the target has sRGB. Lamps always add in linear light.
 
 ## Speed
