@@ -1,6 +1,6 @@
 //! The side of a tool that talks to a running game.
 use crate::lines::{Lines, Next, deadline};
-use crate::{ANSWER_LIMIT, Entry, PROTOCOL, REQUEST_LIMIT};
+use crate::{ANSWER_LIMIT, Crash, Entry, PROTOCOL, REQUEST_LIMIT};
 use serde_json::{Value, json};
 use std::fmt;
 use std::io::{self, ErrorKind};
@@ -48,15 +48,28 @@ pub struct Answer {
     pub value: Value,
 }
 
+/// Why a game does not answer any more.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lost {
+    /// The connection is closed: the game has ended or is about to.
+    Ended,
+    /// No answer within [`Client::timeout`]. A later request can still get one.
+    Silent,
+}
+
 /// A connection to one game.
 pub struct Client {
     lines: Lines,
-    name: String,
+    entry: Entry,
     last: u64,
     /// How long to wait for an answer.
     pub timeout: Duration,
     /// A client holds the simulation still.
     pub held: bool,
+    /// After a failure: whether it is the game that is gone, and not a refusal.
+    pub lost: Option<Lost>,
+    /// After a failure: the panic behind it.
+    pub crash: Option<Crash>,
 }
 
 impl Entry {
@@ -86,7 +99,8 @@ impl Entry {
     fn greet(&self, stream: TcpStream) -> Result<Client, Failure> {
         let silent = |e: io::Error| Failure::new(format!("{} (process {}): {e}", self.name, self.pid), "");
         let lines = Lines::new(stream, ANSWER_LIMIT, GREETING).map_err(silent)?;
-        let mut client = Client { lines, name: self.name.clone(), last: 0, timeout: GREETING, held: false };
+        let entry = self.clone();
+        let mut client = Client { lines, entry, last: 0, timeout: GREETING, held: false, lost: None, crash: None };
         let hello = client.ask(json!({"token": self.token, "protocol": PROTOCOL}))?.value;
         if hello["protocol"] != PROTOCOL {
             let cause = format!("{} speaks protocol {}, and this tool {PROTOCOL}", self.name, hello["protocol"]);
@@ -106,6 +120,7 @@ impl Client {
 
     fn ask(&mut self, mut request: Value) -> Result<Answer, Failure> {
         self.last += 1;
+        (self.lost, self.crash) = (None, None);
         request["id"] = self.last.into();
         let until = deadline(self.timeout);
         // When a game ends, its last words can still be read after a failed write.
@@ -120,7 +135,8 @@ impl Client {
             let line = match self.lines.next(left) {
                 Ok(Next::Line(line)) => line,
                 Ok(Next::Later) => {
-                    let cause = format!("{} did not answer within {} s", self.name, self.timeout.as_secs());
+                    self.lost = Some(Lost::Silent);
+                    let cause = format!("{} did not answer within {} s", self.entry.name, self.timeout.as_secs());
                     return Err(Failure::new(cause, "it may be stuck, or the work needs more time"));
                 }
                 Ok(Next::TooLong) => return Err(Failure::new("the answer is too long", "ask for a smaller part")),
@@ -128,22 +144,27 @@ impl Client {
                 Err(e) => return Err(self.ended(Some(e))),
             };
             let answer: Value = serde_json::from_slice(&line)
-                .map_err(|e| Failure::new(format!("{} sent a damaged line: {e}", self.name), ""))?;
+                .map_err(|e| Failure::new(format!("{} sent a damaged line: {e}", self.entry.name), ""))?;
             let failed = answer.get("error");
             // Without a number the game could not read this request.
             if answer["id"] != self.last && !(answer["id"].is_null() && failed.is_some()) {
                 continue;
             }
             return match failed {
-                Some(error) => Err(Failure::read(error)),
+                Some(error) => {
+                    self.crash = Crash::parse(&answer["crash"]);
+                    Err(Failure::read(error))
+                }
                 None => Ok(Answer { tick: answer["tick"].as_u64().unwrap_or(0), value: answer["ok"].clone() }),
             };
         }
     }
 
-    fn ended(&self, error: Option<io::Error>) -> Failure {
+    fn ended(&mut self, error: Option<io::Error>) -> Failure {
+        self.lost = Some(Lost::Ended);
+        self.crash = self.entry.crash();
         let why = error.map(|e| format!(": {e}")).unwrap_or_default();
-        Failure::new(format!("{} closed the connection{why}", self.name), "")
+        Failure::new(format!("{} closed the connection{why}", self.entry.name), "")
     }
 
     /// Wait until the game is gone, as after `quit`. False when it is not in time.

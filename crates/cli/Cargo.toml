@@ -7,6 +7,8 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "The program with which agents make, run, inspect and test games"
+# The game that the tests build and start is a workspace of its own.
+exclude = ["tests/ball"]
 
 [lints]
 workspace = true
@@ -15,6 +17,15 @@ workspace = true
 name = "agentengine"
 path = "src/main.rs"
 
+# Keep this list short: the program has to build in seconds.
 [dependencies]
 agentengine-remote.workspace = true
+png.workspace = true
 serde_json.workspace = true
+# Only to find mistakes in the syntax of files. What they mean, only the game knows.
+toml = { version = "1", default-features = false, features = ["std", "parse", "serde"] }
+
+[dev-dependencies]
+agentengine-core.workspace = true
+agentengine-sim.workspace = true
+tempfile.workspace = true

@@ -1,0 +1,23 @@
+[package]
+name = "ball"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "ball"
+path = "src/main.rs"
+
+# The tests copy this folder and put the real path in place of `../../..`.
+[dependencies]
+agentengine-core = { path = "../../../core" }
+agentengine-reflect = { path = "../../../reflect" }
+agentengine-remote = { path = "../../../remote", features = ["server"] }
+agentengine-sim = { path = "../../../sim" }
+png = "0.18"
+toml = { version = "1", default-features = false, features = ["std", "parse", "serde"] }
+
+[workspace]
+
+[profile.dev]
+debug = "line-tables-only"

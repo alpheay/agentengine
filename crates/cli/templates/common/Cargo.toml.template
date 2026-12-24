@@ -1,0 +1,22 @@
+[package]
+name = "{{name}}"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+agentengine = { {{engine}}, default-features = false, features = ["reflect", "remote"] }
+
+# A workspace of its own, because profiles and patches count only at its top.
+[workspace]
+{{exclude}}
+# Level 1 costs little per edit and runs numbers five times faster.
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package."*"]
+debug = false
+
+# The engine draws text with its own build of FreeType. Cargo takes patches only from this file.
+[patch.crates-io]
+freetype-sys = { {{freetype}} }
