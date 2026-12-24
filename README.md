@@ -23,7 +23,8 @@ agentengine test                                         # tests, scripts and re
 ```
 
 `agentengine help` is one page with all of it, and `agentengine mcp` offers the same as tools.
-The times are from an Apple M5 Pro. The first build of a game takes half a minute there.
+The times are from an Apple M5 Pro. The first build of a game takes half a minute there, and longer while other
+programs are busy.
 
 It runs on macOS (Metal) and Windows (Direct3D 12). It is young: the interfaces change, it is not on crates.io, and
 most of the newer parts have only been compiled for Windows. [ROADMAP.md](ROADMAP.md) says what is missing.
