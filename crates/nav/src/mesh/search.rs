@@ -117,7 +117,7 @@ impl NavMesh {
         let mut used = costs[1..].iter().copied().filter(|cost| cost.is_finite());
         if used.next().is_none_or(|first| used.all(|other| other == first)) {
             if let Some(found) = self.exact(start, goal, &costs, &link_costs, least, work) {
-                return found;
+                return Ok(found);
             }
         }
         SEARCH.with_borrow_mut(|search| {

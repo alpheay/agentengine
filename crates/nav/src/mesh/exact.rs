@@ -3,10 +3,11 @@
 //! This is Polyanya (Cui, Harabor and Grastien, 2017). A node is not a point but all points of a door that one can
 //! see from the last corner. Because every way of the rope around the corners is among the nodes, the first one that
 //! gets to the goal is the shortest of all, and its corners are known without another step.
-use super::query::{Place, side};
+use super::query::{NEAR, Place, level, nearest_on, side};
 use super::search::{Total, crossing, same};
+use super::tile::Portal;
 use super::{Joint, NavMesh};
-use crate::{NoPath, Path, Stop};
+use crate::{Path, Stop};
 use agentengine_core::Vec3;
 use std::cell::RefCell;
 use std::cmp::Reverse;
@@ -42,8 +43,8 @@ struct Node {
 struct Search {
     nodes: Vec<Node>,
     open: BinaryHeap<Reverse<(Total, u32)>>,
-    /// The cheapest way to each corner so far. Only for looking up, never in its order.
-    corners: HashMap<[i32; 3], f64>,
+    /// The cheapest way to each corner so far, and its height. Only for looking up, never in its order.
+    corners: HashMap<[i32; 3], (f64, f32)>,
 }
 
 thread_local! {
@@ -56,6 +57,13 @@ enum Sight {
     /// It has to go around the left or the right end first.
     Left,
     Right,
+}
+
+fn flat(a: Vec3, b: Vec3) -> f64 {
+    level(a).distance_to(level(b))
+}
+fn is_near(portal: &Portal, point: Vec3) -> bool {
+    level(nearest_on([portal.left, portal.right], point)).distance_squared_to(level(point)) <= NEAR * NEAR
 }
 
 impl Node {
@@ -75,6 +83,9 @@ impl Node {
             false if right < -TOUCH => Sight::Right,
             _ => Sight::Free,
         }
+    }
+    fn sees(&self, point: Vec3) -> bool {
+        matches!(self.sight(point), Sight::Free)
     }
     /// The parts of another door on the left of the view, in it, and on the right of it: two shares of its width.
     fn cut(&self, left: Vec3, right: Vec3) -> (f64, f64) {
@@ -96,17 +107,24 @@ impl Node {
         } else {
             lr / (lr - rr)
         };
-        (from, to)
+        // Next to an end, take it with its corner. Otherwise rounding could hide the corner from every view.
+        let near = NEAR / left.distance_to(right).max(1e-9);
+        (if from < near { 0. } else { from }, if to > 1. - near { 1. } else { to })
     }
 }
 
 impl Search {
+    /// A corner as it was first seen. Each region has its own idea of how high a corner is, and that must not make one
+    /// way to it look shorter than another.
+    fn known(&mut self, corner: Vec3) -> (&mut f64, Vec3) {
+        let key = [corner.x * 256., corner.z * 256., corner.y * 4.].map(|v| v.round() as i32);
+        let (best, y) = self.corners.entry(key).or_insert((f64::INFINITY, corner.y));
+        (best, Vec3 { y: *y, ..corner })
+    }
     /// Whether this is the cheapest way to a corner so far. Remembers it.
-    fn is_best(&mut self, corner: Vec3, cost: f64) -> bool {
-        // Tiles round the same corner in different ways.
-        let key = [corner.x * 64., corner.z * 64., corner.y * 4.].map(|v| v.round() as i32);
-        let best = self.corners.entry(key).or_insert(f64::INFINITY);
-        let better = cost <= *best + 1e-3;
+    fn is_best(&mut self, corner: Vec3, cost: f64, slack: f64) -> bool {
+        let (best, _) = self.known(corner);
+        let better = cost <= *best + slack;
         *best = best.min(cost);
         better
     }
@@ -117,7 +135,7 @@ impl Search {
 }
 
 impl NavMesh {
-    /// The shortest way. Nothing if it takes too much work, which is not known to happen.
+    /// The shortest way. If there is none, or if it takes too much work, the other search has the last word.
     pub(super) fn exact(
         &self,
         start: Place,
@@ -126,13 +144,18 @@ impl NavMesh {
         link_costs: &[f32],
         least: f64,
         work: &mut u32,
-    ) -> Option<Result<Path, NoPath>> {
+    ) -> Option<Path> {
         let metre = costs[1..].iter().copied().find(|cost| cost.is_finite()).map_or(1., f64::from);
+        let slack = 0.01 * metre;
         let is_open = |poly: u32| {
             let (tile, local) = self.split(poly);
             costs[self.tiles[tile].polys[local].area as usize].is_finite()
         };
-        let (first, last) = (self.number(start.tile, start.poly), self.number(goal.tile, goal.poly));
+        let around = |at: Vec3, poly: u32| {
+            let (tile, poly) = self.split(poly);
+            self.touching(Place { tile, poly, at }).into_iter().filter(|poly| is_open(*poly))
+        };
+        let lasts: Vec<u32> = around(goal.at, self.number(goal.tile, goal.poly)).collect();
         SEARCH.with_borrow_mut(|search| {
             search.nodes.clear();
             search.open.clear();
@@ -150,8 +173,7 @@ impl NavMesh {
                 joint,
                 done: false,
             };
-            if is_open(first) && is_open(last) {
-                search.is_best(start.at, 0.);
+            for first in around(start.at, self.number(start.tile, start.poly)) {
                 search.push(from(start.at, first, 0., NONE, NONE), start.at.distance_to(goal.at) * least);
             }
             let most = 1000 + self.doors[self.tiles.len()] as usize * 64;
@@ -159,17 +181,18 @@ impl NavMesh {
                 let node = search.nodes[index as usize];
                 *work += 1;
                 if node.done {
-                    return Some(Ok(self.corners(&search.nodes, index, goal)));
+                    return Some(self.corners(&search.nodes, index, goal));
                 }
                 if search.nodes.len() > most {
                     return None;
                 }
-                if !search.is_best(node.corner, node.cost) {
+                if !search.is_best(node.corner, node.cost, slack) {
                     continue;
                 }
                 let bend = |search: &mut Search, end: Vec3| {
+                    let (_, end) = search.known(end);
                     let cost = node.cost + node.corner.distance_to(end) * metre;
-                    let turns = search.is_best(end, cost) && self.is_at_wall(end, node.poly, node.behind, is_open);
+                    let turns = search.is_best(end, cost, slack) && self.is_at_wall(end, node.poly, is_open);
                     turns.then_some(Node {
                         before: index,
                         corner: end,
@@ -190,7 +213,7 @@ impl NavMesh {
                     search.nodes.push(bent);
                     Some((search.nodes.len() as u32 - 1, bent.cost + bent.corner.distance_to(point) * metre))
                 };
-                if node.poly == last {
+                if lasts.contains(&node.poly) {
                     if let Some((before, cost)) = reach(search, goal.at) {
                         let Node { corner, corner_poly, cost: base, .. } = search.nodes[before as usize];
                         search.push(
@@ -209,15 +232,21 @@ impl NavMesh {
                         continue;
                     }
                     let Some((before, cost)) = reach(search, joint.start) else { continue };
-                    if search.is_best(joint.end, cost + own) {
+                    if search.is_best(joint.end, cost + own, slack) {
                         let total = cost + own + joint.end.distance_to(goal.at) * least;
-                        search.push(from(joint.end, joint.to, cost + own, before, i as u32), total);
+                        for poly in around(joint.end, joint.to) {
+                            search.push(from(joint.end, poly, cost + own, before, i as u32), total);
+                        }
                     }
                 }
                 let (tile, local) = self.split(node.poly);
                 for portal in self.tiles[tile].portals_of(local) {
                     let next = self.number(portal.tile as usize, portal.poly as usize);
                     if next == node.behind || !is_open(next) {
+                        continue;
+                    }
+                    // At a start all polygons around it are looked at already.
+                    if node.behind == NONE && is_near(portal, node.corner) {
                         continue;
                     }
                     let point = |part: f64| match part {
@@ -227,17 +256,28 @@ impl NavMesh {
                     };
                     let see = |search: &mut Search, seen: Option<Node>, from: f64, to: f64| {
                         let (Some(seen), left, right) = (seen, point(from), point(to)) else { return };
-                        // A door that is only touched leads nowhere that its neighbours do not lead to.
-                        if from >= to || same(left, right) {
+                        if from >= to {
                             return;
                         }
                         let turns = [from == 0., to == 1.];
                         let best = crossing(seen.corner, goal.at, left, right);
-                        let total = seen.cost
-                            + seen.corner.distance_to(best) * least.max(metre)
-                            + best.distance_to(goal.at) * least;
-                        search.push(Node { poly: next, behind: node.poly, left, right, turns, ..seen }, total);
+                        // Seen from above, because the ground can be lower than a straight line between two ends.
+                        let rest = flat(seen.corner, best) * least.max(metre) + flat(best, goal.at) * least;
+                        let node = Node { poly: next, behind: node.poly, left, right, turns, ..seen };
+                        search.push(node, seen.cost + rest.max(seen.corner.distance_to(goal.at) * least));
                     };
+                    // A door in line with the view, or seen from behind, is not seen through. One has to turn first, at
+                    // an end of the view or of the door. Without this the search could go back and forth forever.
+                    let front = side(portal.left, portal.right, node.corner);
+                    if !node.is_free() && front <= 1e-5 * portal.left.distance_to(portal.right) {
+                        let ends = [node.left, node.right].into_iter().zip(node.turns).filter(|(_, turns)| *turns);
+                        let own = [portal.left, portal.right].into_iter().filter(|end| node.sees(*end));
+                        for end in ends.map(|(end, _)| end).chain(own) {
+                            let bent = bend(search, end);
+                            see(search, bent, 0., 1.);
+                        }
+                        continue;
+                    }
                     let (from, to) = node.cut(portal.left, portal.right);
                     see(search, Some(Node { before: index, joint: NONE, ..node }), from, to);
                     if from > 0. && node.turns[0] {
@@ -250,27 +290,26 @@ impl NavMesh {
                     }
                 }
             }
-            // Nothing is left to look at, although the two are connected somehow.
-            let forbidden = costs.iter().chain(link_costs).any(|cost| cost.is_infinite());
-            Some(Err(if forbidden { NoPath::Forbidden } else { NoPath::Islands }))
+            None
         })
     }
 
     /// Whether a corner of a polygon is at the edge of the open ground. Only there a shortest way can turn.
-    fn is_at_wall(&self, corner: Vec3, poly: u32, behind: u32, is_open: impl Fn(u32) -> bool) -> bool {
-        // Walk around the corner. If that ends where it began, there is ground on all sides.
-        let (mut at, mut before) = (poly, behind);
+    fn is_at_wall(&self, corner: Vec3, poly: u32, is_open: impl Fn(u32) -> bool) -> bool {
+        // Walk around the corner, from door to door. If that ends where it began, there is ground on all sides.
+        let (mut at, mut came) = (poly, None::<Portal>);
         for _ in 0..64 {
             let (tile, local) = self.split(at);
-            let next = self.tiles[tile].portals_of(local).iter().find_map(|portal| {
-                let next = self.number(portal.tile as usize, portal.poly as usize);
+            let next = self.tiles[tile].portals_of(local).iter().find(|portal| {
                 let touches = same(portal.left, corner) || same(portal.right, corner);
-                (touches && next != before && is_open(next)).then_some(next)
+                // Two polygons can have two doors in a row between them, so it is the door that must be another one.
+                let is_back = came.is_some_and(|came| same(came.left, portal.right) && same(came.right, portal.left));
+                touches && !is_back && is_open(self.number(portal.tile as usize, portal.poly as usize))
             });
-            match next {
-                Some(next) if next == poly => return false,
-                Some(next) => (before, at) = (at, next),
-                None => return true,
+            let Some(next) = next else { return true };
+            (at, came) = (self.number(next.tile as usize, next.poly as usize), Some(*next));
+            if at == poly {
+                return false;
             }
         }
         true

@@ -297,6 +297,29 @@ fn paths_stay_on_the_ground_and_are_short() {
     assert!(count > 1000 && mean < 1. && ratios[count * 95 / 100] < 1.01 && worst < 1.04);
 }
 
+/// Walkers are often pushed against a corner, and there every angle is a matter of rounding.
+#[test]
+fn a_path_can_begin_and_end_beside_any_corner() {
+    let mut random = Random::new(12);
+    for round in 0..6 {
+        let mesh = NavMesh::build(NavSettings::default(), level(&mut random, 0.5)).unwrap();
+        let mut corners: Vec<Vec3> = mesh.overlay().lines.iter().map(|line| line.from - v(0., 0.05, 0.)).collect();
+        random.shuffle(&mut corners);
+        for pair in corners.chunks_exact(2).take(400) {
+            let small = [0., 0.0005, 0.004, 0.013, 0.05][random.whole(0, 4) as usize];
+            let ends = [pair[0], pair[1]].map(|corner| {
+                let to = random.direction2() * small;
+                corner + v(to.x, 0., to.y)
+            });
+            let (there, back) = (mesh.path(ends[0], ends[1]), mesh.path(ends[1], ends[0]));
+            assert_eq!(there.is_ok(), mesh.reachable(ends[0], ends[1]).is_ok(), "round {round}: {ends:?} {there:?}");
+            if let (Ok(there), Ok(back)) = (there, back) {
+                near(there.length(), back.length(), 0.1);
+            }
+        }
+    }
+}
+
 #[test]
 fn random_points_cover_what_can_be_reached() {
     let mesh = build([("a", floor(0., 0., 10., 10., 0.)), ("b", floor(15., 0., 25., 10., 0.))]);

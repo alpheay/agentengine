@@ -106,7 +106,7 @@ impl Link {
     }
 }
 
-/// One direction of a link that has ground at both ends.
+/// One direction of a link that has ground at both ends, for each polygon that touches its start.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Joint {
     /// Polygons by their number in the whole mesh.
@@ -528,16 +528,17 @@ impl NavMesh {
         self.loose.clear();
         for (number, (name, link)) in self.links.iter().enumerate() {
             let ends = [(link.from, NoPath::NoStart), (link.to, NoPath::NoGoal)].map(|(end, why)| {
-                self.locate(end, self.within()).map(|place| (self.number(place.tile, place.poly), place.at)).ok_or(why)
+                self.locate(end, self.within()).map(|place| (self.touching(place), place.at)).ok_or(why)
             });
             match ends {
                 [Ok((from, start)), Ok((to, end))] => {
                     if link.open {
                         let cost = link.cost.filter(|cost| *cost >= 0.).unwrap_or(start.distance_to(end) as f32);
-                        let joint = Joint { from, to, start, end, link: number as u32, cost };
-                        self.joints.push(joint);
+                        let joint = Joint { from: 0, to: to[0], start, end, link: number as u32, cost };
+                        self.joints.extend(from.iter().map(|poly| Joint { from: *poly, ..joint }));
                         if link.both_ways {
-                            self.joints.push(Joint { from: to, to: from, start: end, end: start, ..joint });
+                            let back = Joint { to: from[0], start: end, end: start, ..joint };
+                            self.joints.extend(to.iter().map(|poly| Joint { from: *poly, ..back }));
                         }
                     }
                 }

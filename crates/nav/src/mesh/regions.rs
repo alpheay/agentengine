@@ -80,14 +80,16 @@ impl Regions {
                 });
                 let near = near
                     .map(|other| before[other])
-                    .find(|region| places.at(x, z).all(|other| regions.near[other] != *region));
+                    .find(|region| places.at(x, z).all(|other| regions.near[other] != *region))
+                    .filter(|region| !is_ledge(places, &regions.near, place, *region));
                 regions.near[place] = near.unwrap_or(NOWHERE);
             }
         }
         regions
     }
 
-    /// Spread from a place over everything of the same area, once in each column.
+    /// Spread from a place over everything of the same area, once in each column. Ground that is beside it at another
+    /// height, such as the side of a ramp, gets a region of its own. So a region has one height at each point.
     fn fill(&mut self, places: &Places, inside: Inside, start: usize) {
         let region = self.areas.len() as u16;
         let area = places.area[start];
@@ -101,6 +103,7 @@ impl Regions {
                     && places.area[next] == area
                     && inside.has((x, z))
                     && places.at(x, z).all(|other| self.of[other] != region)
+                    && !is_ledge(places, &self.of, next, region)
                 {
                     self.of[next] = region;
                     open.push_back(next);
@@ -108,6 +111,15 @@ impl Regions {
             }
         }
     }
+}
+
+/// Whether a place is beside a much higher or lower one of a region.
+fn is_ledge(places: &Places, regions: &[u16], place: usize, region: u16) -> bool {
+    let (x, z) = places.cell(place);
+    let around = (-1..=1).flat_map(|dz| (-1..=1).map(move |dx| (x + dx, z + dz)));
+    around
+        .flat_map(|(x, z)| places.at(x, z))
+        .any(|other| regions[other] == region && (places.floor[other] - places.floor[place]).abs() >= STEP_NEAR)
 }
 
 /// How much two places beside each other may differ in height to be used for the same slope.
