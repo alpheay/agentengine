@@ -64,6 +64,10 @@ pub use walking::Navigation2;
 
 /// Figures with bones: [`Animator`](animation::Animator) on an entity shows one.
 pub use agentengine_animation as animation;
+/// What [`Frame::canvas`] draws with: shapes, text and its `Align`, images.
+pub use agentengine_canvas as canvas;
+/// Angles, interpolation and `math::real`: trigonometry with the same bits on every computer, for a step.
+pub use agentengine_core::math;
 /// Ways around walls and each other: a [`Walker`](nav::Walker) on an entity goes to its goal.
 pub use agentengine_nav as nav;
 /// Particle effects: [`Emitter`](particles::Emitter) on an entity shows one, see also [`Step::effect`].
