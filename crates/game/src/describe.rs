@@ -171,6 +171,8 @@ fn example(shape: &Shape, shapes: &Shapes, depth: usize) -> Value {
         Shape::Whole(_) => 1.into(),
         Shape::Number => 1.0.into(),
         Shape::Text => "text".into(),
+        // An entity by its name, or a file.
+        Shape::Handle(what) => (*what).into(),
         Shape::Vector("Color", _) => "#ff8800".into(),
         Shape::Vector("Quat", _) => json!([0, 90, 0]),
         Shape::Vector(_, n) => (0..*n).map(|i| Value::from(u32::from(i == 0))).collect(),

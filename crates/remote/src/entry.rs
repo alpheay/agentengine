@@ -1,4 +1,5 @@
 //! The file that says where a running game listens.
+use crate::Crash;
 use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -33,6 +34,11 @@ pub(crate) fn folder(root: &Path) -> PathBuf {
 }
 
 impl Entry {
+    /// The panic of this game, if it had one.
+    pub fn crash(&self) -> Option<Crash> {
+        Crash::read(&self.path.with_extension("crash"))
+    }
+
     pub(crate) fn read(path: PathBuf) -> Option<Self> {
         let value: Value = serde_json::from_slice(&fs::read(&path).ok()?).ok()?;
         let text = |key: &str| value[key].as_str().map(str::to_owned);

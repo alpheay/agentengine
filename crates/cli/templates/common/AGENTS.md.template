@@ -1,0 +1,9 @@
+# {{title}}
+
+A game on Agent Engine. `agentengine help` explains the program that builds, runs, inspects and tests it.
+
+- `src/state.rs`: the state, its commands and one step. Everything in it can be seen and set by path.
+- `src/main.rs`: the loop, and what agents can ask.
+- `tests/*.play`: scripts with expectations. `agentengine test` runs them with the tests of cargo.
+
+One round: edit, then `agentengine restart "step 60; state; stats"`. It keeps the present state.

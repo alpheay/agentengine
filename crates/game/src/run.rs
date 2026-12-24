@@ -188,7 +188,9 @@ mod socket {
             let build = built.map_or_else(String::new, |time| time.as_secs().to_string());
             let options = Options { root: host.session.root.clone(), build };
             let (server, mut sim, render) = Server::start(options, G::NAME)?;
-            sim.hold(hold);
+            if hold {
+                sim.hold();
+            }
             Ok(Self { sim, render, _server: server })
         }
         /// Answer everybody. `true` if the world has to stand still.
@@ -198,7 +200,7 @@ mod socket {
             flow == Flow::Hold
         }
         pub fn hold(&mut self, held: bool) {
-            self.sim.hold(held);
+            if held { self.sim.hold() } else { self.sim.release() }
         }
         pub fn is_held(&self) -> bool {
             self.sim.is_held()
