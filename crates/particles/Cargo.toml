@@ -17,6 +17,8 @@ agentengine-reflect.workspace = true
 agentengine-world.workspace = true
 agentengine-gpu.workspace = true
 agentengine-render.workspace = true
+bytemuck.workspace = true
+pollster.workspace = true
 
 [dev-dependencies]
 agentengine-testkit.workspace = true

@@ -1,9 +1,27 @@
 #![doc = include_str!("../README.md")]
 mod amount;
+mod bake;
+mod draw;
 mod effect;
 mod emitter;
 mod file;
+mod layout;
+mod library;
+mod meshes;
+mod particles;
+mod report;
+mod simulate;
+mod stage;
+mod store;
+mod textures;
+mod timing;
+mod track;
 pub use amount::{Amount, Curve, Start, Tint};
+pub use draw::FlatTarget;
 pub use effect::*;
 pub use emitter::{Emitter, Extra, play, sweep, types};
 pub use file::read;
+pub use library::source;
+pub use particles::{FlatEye, FlatItem, Particles};
+pub use report::Report;
+pub use textures::Picture;

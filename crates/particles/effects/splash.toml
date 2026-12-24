@@ -1,0 +1,74 @@
+about = "Water that something falls into: a crown of drops, foam and a ring that runs outwards."
+duration = 0.4
+loop = false
+
+[emitters.rings]
+bursts = [{ at = 0, count = 1, times = 3, every = 0.16 }]
+offset = [0, 0.015, 0]
+speed = 0
+lifetime = 0.9
+size = { value = 2.2, over_life = [[0, 0.1], [0.5, 0.7], [1, 1]] }
+color = "#dcebf5"
+alpha = { value = 0.38, over_life = [[0, 0], [0.1, 1], [1, 0]] }
+draw = "Horizontal"
+texture = "ring"
+soft = 0
+
+[emitters.crown]
+burst = 170
+shape = { disc = { radius = 0.16, hole = 0.7 } }
+direction = [0, 1, 0]
+spread = 24
+lifetime = [0.5, 0.95]
+speed = [1.4, 3.8]
+gravity = 9.8
+drag = 0.4
+size = [0.008, 0.026]
+color = ["#ffffff", "#c4dcea"]
+alpha = { value = 0.7, over_life = [[0, 1], [0.7, 1], [1, 0]] }
+draw = { stretched = { by_speed = 0.035 } }
+collide = { planes = [{}], die = true }
+texture = "disc"
+lit = true
+layer = 2
+
+[emitters.water]
+burst = 26
+shape = { disc = { radius = 0.14, hole = 0.6 } }
+spread = 20
+lifetime = [0.3, 0.6]
+speed = [1, 2.6]
+gravity = 8
+size = { value = [0.22, 0.42], over_life = [0.5, 1.2] }
+color = ["#d6e8f4", "#b5d2e4"]
+alpha = { value = 0.5, over_life = [[0, 1], [0.5, 0.8], [1, 0]] }
+angle = [0, 360]
+texture = "splash"
+lit = true
+layer = 1
+
+[emitters.mist]
+burst = 9
+shape = { disc = { radius = 0.2 } }
+spread = 40
+lifetime = [0.5, 1]
+speed = [0.4, 1.4]
+drag = 2
+size = { value = [0.3, 0.55], over_life = [0.5, 1.5] }
+color = "#e6f0f6"
+alpha = { value = 0.25, over_life = [0, 1, 0.5, 0] }
+angle = [0, 360]
+texture = "smoke"
+lit = true
+
+[emitters.dots]
+after = { emitter = "crown", on = "Hit" }
+offset = [0, 0.012, 0]
+speed = 0
+lifetime = [0.25, 0.45]
+size = { value = [0.06, 0.16], over_life = [0.2, 1] }
+color = "#dcebf5"
+alpha = { value = 0.35, over_life = [1, 0] }
+draw = "Horizontal"
+texture = "ring"
+soft = 0

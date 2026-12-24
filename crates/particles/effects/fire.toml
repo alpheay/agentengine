@@ -1,0 +1,76 @@
+about = "A camp fire about a metre high, with sparks and a little smoke."
+duration = 2
+warm_up = 2
+
+[emitters.smoke]
+rate = 7
+shape = { disc = { radius = 0.12 } }
+offset = [0, 0.75, 0]
+spread = 12
+lifetime = [1.6, 2.4]
+speed = [0.7, 1]
+drag = 0.3
+size = { value = [0.5, 0.7], over_life = [0.5, 1.8] }
+color = "#3b3633"
+alpha = { value = 0.22, over_life = [0, 1, 0.6, 0] }
+angle = [0, 360]
+spin = [-25, 25]
+texture = "smoke"
+layer = -1
+
+[emitters.glow]
+rate = 8
+offset = [0, 0.3, 0]
+lifetime = [0.3, 0.6]
+speed = 0
+size = [1.7, 2.1]
+color = "#ff6a1a"
+alpha = { value = 0.1, over_life = [0, 1, 0] }
+blend = "add"
+
+[emitters.flames]
+rate = 36
+shape = { disc = { radius = 0.21 } }
+offset = [0, 0.2, 0]
+spread = 6
+lifetime = [0.6, 1.05]
+speed = [0.65, 1.2]
+size = { value = [0.5, 0.78], over_life = [0.6, 1, 0.9, 0.5] }
+color = [[0, "#ff9430"], [0.35, "#f26310"], [0.7, "#c8330a"], [1, "#7a1404"]]
+alpha = { value = 0.42, over_life = [[0, 0], [0.15, 1], [0.5, 0.85], [1, 0]] }
+angle = [-10, 10]
+turbulence = { strength = 0.35, size = 0.5, change = 1 }
+texture = "flame"
+layer = 1
+
+[emitters.core]
+rate = 32
+shape = { disc = { radius = 0.17 } }
+offset = [0, 0.16, 0]
+spread = 5
+lifetime = [0.5, 0.9]
+speed = [0.65, 1.15]
+size = { value = [0.42, 0.66], over_life = [0.7, 1, 0.85, 0.45] }
+color = [[0, "#ffb04e"], [0.35, "#ff7d1e"], [0.75, "#d03a06"], [1, "#701000"]]
+alpha = { value = 0.5, over_life = [[0, 0], [0.15, 1], [0.55, 0.75], [1, 0]] }
+angle = [-10, 10]
+texture = "flame"
+blend = "add"
+layer = 2
+
+[emitters.sparks]
+rate = 9
+shape = { disc = { radius = 0.18 } }
+offset = [0, 0.3, 0]
+spread = 14
+lifetime = [0.7, 1.6]
+speed = [1, 2]
+drag = 0.6
+size = { value = [0.012, 0.025], over_life = [1, 1, 0.4] }
+color = [[0, "#ffd890"], [0.5, "#ff8a2a"], [1, "#ff3a08"]]
+brightness = 1.5
+turbulence = { strength = 1.1, size = 0.5, change = 0.8 }
+draw = { stretched = { by_speed = 0.025 } }
+texture = "spark"
+blend = "add"
+layer = 3
