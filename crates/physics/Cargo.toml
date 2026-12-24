@@ -11,10 +11,26 @@ description = "Rigid bodies, colliders, characters and casts in space and in the
 [lints]
 workspace = true
 
+[features]
+default = ["space", "flat"]
+# Each dimension is a library of its own. A flat game does not have to build the other.
+space = ["dep:rapier3d"]
+flat = ["dep:rapier2d"]
+# Several threads for thousands of moving bodies. The results stay the same.
+threads = ["rapier2d?/parallel", "rapier3d?/parallel"]
+
 [dependencies]
 agentengine-core.workspace = true
 agentengine-reflect.workspace = true
 agentengine-world.workspace = true
+rapier2d = { version = "=0.36.1", optional = true, default-features = false, features = ["dim2", "f32", "std", "enhanced-determinism", "serde-serialize"] }
+rapier3d = { version = "=0.36.1", optional = true, default-features = false, features = ["dim3", "f32", "std", "enhanced-determinism", "serde-serialize"] }
+serde.workspace = true
+zstd.workspace = true
 
 [dev-dependencies]
 agentengine-testkit.workspace = true
+
+[[example]]
+name = "measure"
+required-features = ["space"]
