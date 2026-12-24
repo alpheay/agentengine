@@ -135,6 +135,17 @@ impl Ui {
         self.respond(index)
     }
 
+    /// A place on the picture of the game that can be used like a button: the cell of a board, a town on a map. It
+    /// covers nothing, only the focus shows as a ring. `width`, `height`, `anchor` and `offset` say where it is, and
+    /// `label` tells agents what is there.
+    #[must_use]
+    pub fn hotspot(&mut self, label: impl AsRef<str>) -> Response {
+        let look = Look::Skin(Skin::Bare);
+        let index = self.begin(Role::Button, label.as_ref(), is::NAMED | is::ACTIVE, Layout::default(), look);
+        self.end(index);
+        self.respond(index)
+    }
+
     /// A line of a page with settings: the label on the left, room for the control on the right. The caller ends it.
     pub(crate) fn begin_setting(&mut self, next: &Next, role: Role, label: &str, flags: u32) -> usize {
         let bare = label.is_empty();

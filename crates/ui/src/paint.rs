@@ -256,16 +256,19 @@ impl Ui {
         Ok(())
     }
 
-    fn look_under_pointer(&mut self) {
+    /// `true` if the pointer is over something else than before.
+    pub(crate) fn look_under_pointer(&mut self) -> bool {
         let under = self.pointer.filter(|_| self.device == Device::Mouse).and_then(|at| self.hit(at));
         let node = under.map(|i| &self.scene.nodes[i]).filter(|node| node.is(is::ACTIVE) || !node.tip.is_empty());
         let id = node.map(|node| node.id);
         // While something is held, nothing else reacts.
         let id = id.filter(|id| self.press.is_none_or(|press| press.id == *id) || self.carry.is_some());
-        if id != self.hovered {
+        let other = id != self.hovered;
+        if other {
             self.hovered = id;
             self.hovered_since = self.now;
         }
+        other
     }
 }
 
@@ -603,6 +606,10 @@ impl Painter<'_> {
                 self.ring(rect, radius, 3., ring);
                 *ink = readable(theme, base);
                 fill
+            }
+            Skin::Bare => {
+                self.ring(rect, radius, 0., ring);
+                CLEAR
             }
             Skin::Quiet | Skin::Header => {
                 let fill = alpha(lit(c.raised), marked * 0.8);
