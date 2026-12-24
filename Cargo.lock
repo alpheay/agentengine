@@ -305,6 +305,7 @@ dependencies = [
  "agentengine-core",
  "agentengine-reflect",
  "agentengine-testkit",
+ "toml",
 ]
 
 [[package]]
