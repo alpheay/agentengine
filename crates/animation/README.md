@@ -2,7 +2,8 @@
 
 Moves the bones of models: clips, cross-fades, blend spaces, state machines, layers, events, root motion and
 hands and feet that reach for something. It is a part of the state: no clock, no graphics card, and the same
-steps give the same poses on every computer. `agentengine-render` bends the meshes, see its `skin` module.
+steps give the same poses on every computer. `agentengine-render` bends
+the meshes, see [Models and figures](../render/Figures.md).
 
 ```rust
 use agentengine_animation::{Animator, Library, Poses, animate, play};
@@ -87,3 +88,6 @@ An agent reads and writes the same by path: `player/animator/state` to `"run"`,
 - Events come from the newest state alone, each exactly once, however long a step is.
 - Order in a pose: states, layers, `[figure]`, feet, looks, long chains, then hands and feet that reach.
 - Call `animate`, then `plant_feet`, then `Poses::update`. A game adds the components with `types(&mut types)`.
+
+Apple M5 Pro, 1,000 mannequins that blend two clips: `animate` 0.13 ms, `Poses::update` 0.5 ms on all threads,
+`Poses::figures` 0.3 ms. Reading the `.glb` takes 0.8 ms. The example `figures` of `agentengine-render` measures.

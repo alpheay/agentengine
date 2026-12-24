@@ -1,8 +1,7 @@
 # agentengine-render
 
-A view on the render thread edits a CPU-only `Scene`. Keep the node handles
-between ticks. The renderer owns all device resources. See the executable
-[examples in the tests](tests/scene.rs) for the public API.
+A view on the render thread edits a CPU-only `Scene`. Keep the node handles between ticks. The renderer
+owns all device resources. See the executable [examples in the tests](tests/scene.rs) for the public API.
 
 ```rust
 use agentengine_core::{Color, Result, Vec3};
@@ -92,9 +91,9 @@ fields in the WGSL Material. Providing all named parameters selects this
 pipeline, even when performance variants are off. Omit them in ordinary
 materials. A shader can have three variant and define lines in total.
 
-Pass position, normal, UV and a flat part id between shader stages. Read
-everything else in the fragment shader. Measure again after adding interpolated
-values. See [assembly passes](Instances.md). Run `cargo test -p agentengine-render` or just
+Pass position, normal, UV and a flat part id between shader stages. Read everything else in the
+fragment shader. Measure again after adding interpolated values. See [assembly passes](Instances.md). Run `cargo test -p agentengine-render` or just
 `cargo test -p agentengine-render --test scene` without a graphics card.
 
-See [Drawing](Drawing.md) for Renderer, targets, multiple views and readback.
+See [Drawing](Drawing.md) for Renderer, targets, multiple views and readback, and
+[Models and figures](Figures.md) for glTF files, bones and morph targets.

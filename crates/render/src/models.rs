@@ -145,9 +145,10 @@ pub fn materials(model: &Model, mut images: impl FnMut(&str) -> Result<Texture>)
             emission_texture: image(finish.emission_image.as_ref())?,
             ..Look::default()
         };
-        if let Some([r, g, b]) = finish.emission {
-            look.emission = Color::new(r, g, b, 1.).linear_to_srgb();
-        }
+        let shines = material.color.srgb_to_linear();
+        let shines = [shines.r, shines.g, shines.b].map(|part| part * material.glow);
+        let [r, g, b] = finish.emission.unwrap_or(shines);
+        look.emission = Color::new(r, g, b, 1.).linear_to_srgb();
         if let Some(uv) = finish.uv {
             let (sin, cos) = agentengine_core::real::sincosf(uv.rotation);
             let [x, y] = uv.scale;
@@ -203,6 +204,7 @@ pub fn mesh(model: &Model, materials: &[Material]) -> Result<Mesh> {
 /// The model with its bones. A pose has the matrices and weights that `Rig::show` of `agentengine-animation`
 /// gives. Meshes that hang on a node without a skin move with that node.
 pub fn skin(model: &Model, materials: &[Material]) -> Result<Skin> {
+    let (places, joints) = (places(model), model.joints());
     let mut surfaces: Vec<Surface> = Vec::new();
     let mut bends: Vec<Bends> = Vec::new();
     // Small parts with one material become one surface.
@@ -212,10 +214,16 @@ pub fn skin(model: &Model, materials: &[Material]) -> Result<Skin> {
     for (i, node) in model.nodes.iter().enumerate() {
         let Some(mesh) = node.mesh else { continue };
         let (skin, whole) = model.joints_of(i as u32);
+        // A mirrored part would show its inside.
+        let first = &joints[skin.unwrap_or(whole) as usize];
+        let mirrored = (places[first.node as usize] * first.inverse_bind).basis.determinant() < 0.;
         let morph = model.morph(mesh);
         if node.visible {
             for (k, source) in model.meshes[mesh as usize].surfaces.iter().enumerate() {
-                let (surface, own) = part(model, source, materials, skin, whole)?;
+                let (mut surface, mut own) = part(model, source, materials, skin, whole)?;
+                if mirrored {
+                    mirror(&mut surface);
+                }
                 let joined = morph.is_none() && surface.lods.is_empty();
                 if let Some(known) = open.get(&source.material).filter(|_| joined) {
                     join(&mut surfaces[*known], surface);
@@ -226,7 +234,6 @@ pub fn skin(model: &Model, materials: &[Material]) -> Result<Skin> {
                 if joined {
                     open.insert(source.material, surfaces.len());
                 }
-                let mut own = own;
                 if let Some(morph) = morph {
                     own.morphs = vec![Vec::new(); targets];
                     for target in 0..morph.names.len().max(morph.weights.len()) {
@@ -242,7 +249,7 @@ pub fn skin(model: &Model, materials: &[Material]) -> Result<Skin> {
     if surfaces.is_empty() {
         return Err(Fault::new("The model shows no mesh").fix("Export at least one visible mesh with it"));
     }
-    Skin::new(Mesh::new(surfaces)?, bends, model.joints().len())
+    Skin::new(Mesh::new(surfaces)?, bends, joints.len())
 }
 
 fn part(
@@ -292,6 +299,15 @@ fn part(
     Ok((surface, bends))
 }
 
+/// Turn all triangles around.
+fn mirror(surface: &mut Surface) {
+    let lists = surface.lods.iter_mut().map(|lod| &mut lod.indices).chain([&mut surface.indices]);
+    for face in lists.flat_map(|list| list.as_chunks_mut::<3>().0) {
+        face.swap(1, 2);
+    }
+    surface.tangents.iter_mut().for_each(|tangent| tangent.w = -tangent.w);
+}
+
 fn join(into: &mut Surface, more: Surface) {
     let first = into.positions.len() as u32;
     into.positions.extend(more.positions);
@@ -333,3 +349,7 @@ pub fn lights(model: &Model) -> Vec<(usize, Transform3D, Light)> {
     };
     model.lights.iter().filter_map(lamp).collect()
 }
+
+#[cfg(doctest)]
+#[doc = include_str!("../Figures.md")]
+struct Figures;

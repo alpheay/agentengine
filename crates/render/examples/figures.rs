@@ -385,11 +385,11 @@ fn measure() -> Result<()> {
     bend(500, 10_000)
 }
 
-/// Figures of a tube with many vertices, each with its own pose in every picture.
+/// Figures of a tube with many vertices, each bent anew for every picture.
 fn bend(count: usize, vertices: usize) -> Result<()> {
     let joints = 24;
     let (around, along) = (50, vertices / 50);
-    let mut surface = Surface::default();
+    let mut surface = Surface { material: Some(Material::new(Standard::default())), ..Default::default() };
     let mut bends = Bends::default();
     for (y, x) in (0..along).flat_map(|y| (0..around).map(move |x| (y, x))) {
         let turn = Quat::from_axis_angle(Vec3::UP, std::f64::consts::TAU * x as f64 / around as f64);
@@ -440,7 +440,8 @@ fn bend(count: usize, vertices: usize) -> Result<()> {
         let frame = renderer.draw(&gpu, &mut graph, &scene, &view)?.0;
         let drawn = start.elapsed().as_secs_f64() * 1000.;
         let Some(timings) = frame.wait(&gpu)? else { return Err(Fault::new("The card has no clock")) };
-        let bend: f64 = timings.passes.iter().filter(|(name, _)| *name == "figures").map(|(_, ms)| ms).sum();
+        let own = timings.passes.iter().find(|(name, _)| *name == "figures");
+        let bend = own.ok_or_else(|| Fault::new("No figure was bent"))?.1;
         // The first pictures warm everything up.
         if picture >= 10 {
             for (list, value) in lists.iter_mut().zip([posed, drawn, bend, timings.span_ms]) {

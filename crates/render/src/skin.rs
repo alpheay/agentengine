@@ -91,15 +91,19 @@ impl Skin {
             if own.morphs.iter().any(|m| !m.is_empty() && m.len() != count) {
                 return wrong("a morph target with another number of vertices");
             }
-            for (weights, joints_of) in own.weights.iter_mut().zip(&own.joints) {
+            for (weights, joints_of) in own.weights.iter_mut().zip(&mut own.joints) {
                 let sum: f32 = weights.iter().sum();
                 let fine = weights.iter().all(|w| w.is_finite() && *w >= 0.);
-                if !fine || weights.iter().zip(joints_of).any(|(w, j)| *w > 0. && usize::from(*j) >= joints) {
+                if !fine || weights.iter().zip(&*joints_of).any(|(w, j)| *w > 0. && usize::from(*j) >= joints) {
                     return wrong(&format!(
                         "the joints {joints_of:?} with the weights {weights:?}, but {joints} joints"
                     ));
                 }
-                *weights = if sum > 0. { weights.map(|w| w / sum) } else { [1., 0., 0., 0.] };
+                if sum > 0. {
+                    *weights = weights.map(|w| w / sum);
+                } else {
+                    (*weights, *joints_of) = ([1., 0., 0., 0.], [0; 4]);
+                }
             }
             for ((point, weights), joints) in shape.positions.iter().zip(&own.weights).zip(&own.joints) {
                 for (_, joint) in weights.iter().zip(joints).filter(|(weight, _)| **weight > 0.) {

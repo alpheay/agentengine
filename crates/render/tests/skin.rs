@@ -200,6 +200,8 @@ fn a_wrong_skin_or_pose_is_a_fault() -> Result<()> {
     assert!(Skin::new(mesh.clone(), vec![], 2).is_err());
     assert!(Skin::new(mesh.clone(), vec![with(2, 0.25)], 2).is_err());
     assert!(Skin::new(mesh.clone(), vec![with(0, f32::NAN)], 2).is_err());
+    // Without weight it does not matter which joint is named.
+    assert_eq!(Skin::new(mesh.clone(), vec![with(9, 0.)], 2)?.surfaces()[0].joints[0], [0; 4]);
     let skin = Skin::new(mesh.clone(), vec![with(1, 3.)], 2)?;
     assert!(Skin::new(skin.figure().mesh(), vec![with(1, 3.)], 2).is_err());
     let figure = skin.figure();

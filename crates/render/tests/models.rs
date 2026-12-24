@@ -40,6 +40,11 @@ impl Picture {
 /// An upright square of two metres that looks to +Z, with this material. Image 0 is a red texel that is there
 /// and a green one that is a third there, image 1 is white.
 fn square(material: &str) -> Result<Gltf> {
+    square_at(material, "")
+}
+
+/// `place` is what else the node has.
+fn square_at(material: &str, place: &str) -> Result<Gltf> {
     let mut data: Vec<u8> = Vec::new();
     for point in [[-1f32, -1., 0.], [1., -1., 0.], [1., 1., 0.], [-1., 1., 0.]] {
         data.extend(point.iter().flat_map(|v| v.to_le_bytes()));
@@ -58,7 +63,7 @@ fn square(material: &str) -> Result<Gltf> {
         data.extend(file);
     }
     let text = format!(
-        r#"{{"asset":{{"version":"2.0"}},"scene":0,"scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0,"name":"square"}}],
+        r#"{{"asset":{{"version":"2.0"}},"scene":0,"scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0,"name":"square"{place}}}],
         "meshes":[{{"primitives":[{{"attributes":{{"POSITION":0,"TEXCOORD_0":1}},"indices":2,"material":0}}]}}],
         "materials":[{material}],
         "images":[{{"bufferView":3,"mimeType":"image/png"}},{{"bufferView":4,"mimeType":"image/png"}}],
@@ -127,6 +132,26 @@ fn materials_look_as_the_file_says() -> Result<()> {
     let glowing = shown(&gpu, &format!(r#"{{{glow},"emissiveTexture":{{"index":0}}}}"#), 0.)?;
     let (left, right) = (glowing.at(0.39, 0.5), glowing.at(0.61, 0.5));
     assert!(is_red(left) && is_green(right), "{left:?} {right:?}");
+    Ok(())
+}
+
+#[test]
+fn a_mirrored_part_shows_its_outside() -> Result<()> {
+    let gpu = Gpu::headless()?;
+    let plain = r#"{"extensions":{"KHR_materials_unlit":{}}}"#;
+    for (scale, seen) in [("[1,1,1]", true), ("[-1,1,1]", true), ("[1,1,-1]", false), ("[-1,1,-1]", false)] {
+        let file = square_at(plain, &format!(r#","scale":{scale}"#))?;
+        let materials = looks(&file)?;
+        let figure = models::skin(&file.model, &materials)?.figure();
+        let rig = Rig::of(&file.model);
+        figure.pose(&rig.show(&rig.skeleton.rest).matrices, &[])?;
+        for mesh in [models::mesh(&file.model, &materials)?, figure.mesh()] {
+            let mut scene = Scene::new();
+            scene.add(mesh);
+            let color = Picture::of(&gpu, &scene, &view())?.at(0.5, 0.5);
+            assert_eq!(color[0] > 200, seen, "{scale}: {color:?}");
+        }
+    }
     Ok(())
 }
 
