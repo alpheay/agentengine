@@ -105,8 +105,10 @@ pub fn one(name: &str, with_fields: bool) -> Option<String> {
             continue;
         }
         let _ = writeln!(out, "// In code: agentengine_game::{path}{name}");
-        if let Some(what) = what.filter(|_| with_fields) {
-            let _ = writeln!(out, "{}", what.replacen(inside, name, 1));
+        if let Some(what) = what {
+            let what = if with_fields { what.replacen(inside, name, 1) } else { example(&what) };
+            out.push_str(&what);
+            out.push_str(if what.is_empty() { "" } else { "\n" });
         }
         let uses = |word: &str| blocks.iter().flat_map(|(_, all)| all).any(|line| names(line, word));
         if *path == "physics::" && (uses("Point") || uses("Place")) {
@@ -120,6 +122,19 @@ pub fn one(name: &str, with_fields: bool) -> Option<String> {
     }
     let out = out.trim_end();
     (!out.is_empty()).then(|| format!("{out}\n"))
+}
+
+/// Only the examples of a comment, which the description of the data leaves out.
+fn example(what: &str) -> String {
+    let mut code = false;
+    let shown = |line: &&str| {
+        let fence = line.strip_prefix("/// ```");
+        let begins = fence.is_some_and(|kind| !code && matches!(kind, "" | "no_run"));
+        let ends = fence.is_some() && code;
+        code = begins || code && !ends;
+        code || ends
+    };
+    what.lines().filter(shown).collect::<Vec<_>>().join("\n")
 }
 
 /// Whether a line names this and not something longer.

@@ -96,6 +96,7 @@ pub fn lines(path: &str, value: &Value, out: &mut Vec<String>) {
     // Counting letters is enough to find what is far too long.
     let long = name.len() + text.len() > WIDTH;
     match value {
+        Value::Object(map) if map.len() > CROWD && map.values().all(is_count) => crowd(path, map, out),
         Value::Object(map) if (long || path.is_empty()) && !map.is_empty() => {
             map.iter().for_each(|(key, item)| lines(&join(path, key), item, out));
         }
@@ -108,6 +109,42 @@ pub fn lines(path: &str, value: &Value, out: &mut Vec<String>) {
         }
         _ => out.push(format!("{name}{text}")),
     }
+}
+
+/// So many parts of one thing are only named.
+const CROWD: usize = 20;
+
+/// `{7}` stands for something with 7 parts.
+fn is_count(value: &Value) -> bool {
+    let inner = value.as_str().and_then(|text| text.strip_prefix('{')?.strip_suffix('}'));
+    inner.is_some_and(|count| !count.is_empty() && count.bytes().all(|byte| byte.is_ascii_digit()))
+}
+
+/// Many entities in a few lines. `gate.bars-1` is told with `gate`, and `crate 1`, `crate 2` as `crate x2`.
+fn crowd(path: &str, map: &Map<String, Value>, out: &mut Vec<String>) {
+    let mut kinds: Vec<(&str, usize, usize)> = Vec::new();
+    for key in map.keys() {
+        let (whole, part) = key.split_once('.').map_or((key.as_str(), false), |(whole, _)| (whole, true));
+        let kind = whole.trim_end_matches(|c: char| c.is_ascii_digit()).trim_end_matches([' ', '-', '_']);
+        let kind = if kind.is_empty() { whole } else { kind };
+        let found = kinds.iter().position(|(other, ..)| *other == kind).unwrap_or_else(|| {
+            kinds.push((kind, 0, 0));
+            kinds.len() - 1
+        });
+        if part { kinds[found].2 += 1 } else { kinds[found].1 += 1 }
+    }
+    out.push(format!("{path} = {{{}}}, `state {path}/NAME` shows one:", map.len()));
+    let mut line = String::from(" ");
+    for (i, (kind, count, parts)) in kinds.iter().enumerate() {
+        let count = if *count > 1 { format!(" x{count}") } else { String::new() };
+        let parts = if *parts > 0 { format!(" ({parts} parts)") } else { String::new() };
+        let next = format!(" {kind}{count}{parts}{}", if i + 1 < kinds.len() { "," } else { "" });
+        if line.len() + next.len() > WIDTH {
+            out.push(std::mem::replace(&mut line, String::from(" ")));
+        }
+        line.push_str(&next);
+    }
+    out.push(line);
 }
 
 pub fn join(path: &str, key: &str) -> String {
@@ -401,6 +438,25 @@ mod tests {
     use super::*;
     use crate::words;
     use serde_json::json;
+
+    #[test]
+    fn a_crowd_is_told_by_its_kinds() {
+        let mut world = Map::new();
+        for i in 1..=30 {
+            world.insert(format!("gate.bar-{i}"), "{6}".into());
+            world.insert(format!("crate {i}"), "{7}".into());
+        }
+        world.insert("gate".into(), "{4}".into());
+        world.insert("7".into(), "{1}".into());
+        let mut out = Vec::new();
+        lines("", &json!({"score": 3, "world": world}), &mut out);
+        let told = ["score = 3", "world = {62}, `state world/NAME` shows one:", "  gate (30 parts), crate x30, 7"];
+        assert_eq!(out, told);
+        // A few are shown as they are.
+        out.clear();
+        lines("world", &json!({"a": "{2}", "b": "{3}"}), &mut out);
+        assert_eq!(out, ["world = {a: {2}, b: {3}}"]);
+    }
 
     #[test]
     fn numbers_keep_seven_digits() {

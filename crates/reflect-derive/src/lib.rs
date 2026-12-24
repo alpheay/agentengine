@@ -66,16 +66,30 @@ fn snake(name: &str) -> String {
     out
 }
 
+/// The comment without its examples in Rust, which are for code and not for data.
 fn doc(attributes: &[Attribute]) -> String {
     let mut lines = Vec::new();
+    let mut code = false;
     for attribute in attributes.iter().filter(|a| a.path().is_ident("doc")) {
         if let syn::Meta::NameValue(pair) = &attribute.meta {
             if let Expr::Lit(syn::ExprLit { lit: Lit::Str(text), .. }) = &pair.value {
-                lines.push(text.value().trim().to_owned());
+                let text = text.value();
+                let line = text.strip_prefix(' ').unwrap_or(&text).trim_end();
+                let fence = line.strip_prefix("```");
+                if fence.is_some_and(|kind| code || matches!(kind, "" | "rust" | "no_run") && !open(&lines)) {
+                    code = !code;
+                } else if !code {
+                    lines.push(line.to_owned());
+                }
             }
         }
     }
     lines.join("\n").trim().to_owned()
+}
+
+/// Whether these end within an example of another language.
+fn open(lines: &[String]) -> bool {
+    !lines.iter().filter(|line| line.starts_with("```")).count().is_multiple_of(2)
 }
 
 #[derive(Default)]

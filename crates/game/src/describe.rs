@@ -179,7 +179,8 @@ pub fn describe<G: Game>(base: &Base, about: &str) -> Result<String> {
 fn plain(text: &str) -> String {
     let mut example = false;
     let shown = |line: &&str| {
-        let comment = line.trim_start().strip_prefix("//").unwrap_or_default().trim_start();
+        let comment = line.trim_start().strip_prefix("//").unwrap_or_default();
+        let comment = comment.strip_prefix('/').unwrap_or(comment).trim_start();
         example ^= comment.starts_with("```");
         !(example && comment.starts_with("# "))
     };
