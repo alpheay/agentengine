@@ -7,6 +7,7 @@ mod args;
 mod base;
 #[cfg(any(feature = "physics", feature = "physics-flat"))]
 mod bodies;
+mod brief;
 mod controls;
 mod crash;
 mod describe;

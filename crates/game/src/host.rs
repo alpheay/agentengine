@@ -243,6 +243,7 @@ impl<G: Game> Host<G> {
             "point" => self.point(args),
             "controls" => Ok(self.session.controls.to_value()),
             "inspect" => self.look(args),
+            "marks" => Ok(crate::brief::marks(&self.session.state.game, &self.session.base().types)),
             "particles" => self.particles(args),
             "ui" => self.tree(args),
             "act" => self.act_verb(args),

@@ -7,7 +7,7 @@ use crate::view::Sight;
 use agentengine_core::{Fault, Result, Tick, Vec2};
 use agentengine_platform::Input as Event;
 use agentengine_reflect::{Reader, Reflect, Shapes, Value, find, outline, write};
-use agentengine_remote::{Input, Picture, RenderSide, SimSide};
+use agentengine_remote::{Brief, Input, Picture, RenderSide, SimSide};
 use std::fs::File;
 use std::time::{Duration, Instant};
 
@@ -33,6 +33,9 @@ impl<G: Game> SimSide for Host<G> {
     }
     fn state(&self, path: &str) -> Result<Vec<(String, Value)>> {
         find(&self.session.state.game, path)
+    }
+    fn brief(&self, path: &str) -> Result<Brief> {
+        crate::brief::brief(&self.session.state.game, path)
     }
     fn outline(&self, path: &str, depth: usize) -> Result<Vec<(String, Value)>> {
         outline(&self.session.state.game, path, depth)

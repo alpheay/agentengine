@@ -4,7 +4,7 @@ use super::port::{Inbox, Request};
 use crate::Compare;
 use agentengine_core::{Fault, Result, Tick};
 use serde_json::{Map, Value, json};
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -15,6 +15,16 @@ use std::time::{Duration, Instant};
 /// How long one call of [`SimPort::serve`] may step or wait. The loop that
 /// calls it sees its own orders, such as the end of the game, this often.
 const SLICE: Duration = Duration::from_millis(20);
+
+/// Parts of the state for somebody who reads them, without what says nothing.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Brief {
+    pub parts: Vec<(String, Value)>,
+    /// How many settings are left out because they have their default.
+    pub defaults: usize,
+    /// What is left out because only the code itself needs it.
+    pub memory: Vec<String>,
+}
 
 /// The simulation as a client sees it. The owner of the state implements it.
 /// Every call happens between two ticks.
@@ -42,6 +52,11 @@ pub trait SimSide {
     /// within one key and may match nothing; a path without it must exist. The
     /// empty path is the whole state.
     fn state(&self, path: &str) -> Result<Vec<(String, Value)>>;
+
+    /// Like [`state`](Self::state), but short. A path to a single value always has all of its answer.
+    fn brief(&self, path: &str) -> Result<Brief> {
+        Ok(Brief { parts: self.state(path)?, ..Brief::default() })
+    }
 
     /// Like [`state`](Self::state), but only down to `depth`: `{12}` stands for a part with 12 parts.
     fn outline(&self, path: &str, _depth: usize) -> Result<Vec<(String, Value)>> {
@@ -426,6 +441,16 @@ fn compare(text: &str) -> Result<Compare> {
 fn state(request: &Request, game: &impl SimSide) -> Result<Value> {
     let depth = if request.args()["depth"].is_null() { None } else { Some(request.whole("depth")?) };
     let mut found = Map::new();
+    if request.args()["brief"] == true && depth.is_none() {
+        let (mut defaults, mut memory) = (0, BTreeSet::new());
+        for path in request.paths("paths")? {
+            let brief = game.brief(&path)?;
+            found.extend(brief.parts);
+            defaults += brief.defaults;
+            memory.extend(brief.memory);
+        }
+        return Ok(json!({"values": found, "left_out": {"defaults": defaults, "memory": memory}}));
+    }
     for path in request.paths("paths")? {
         found.extend(match depth {
             Some(depth) => game.outline(&path, usize::try_from(depth).unwrap_or(usize::MAX))?,

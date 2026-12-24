@@ -6,7 +6,7 @@ mod sim;
 mod watch;
 
 pub use render::{Input, Picture, RenderPort, RenderSide};
-pub use sim::{Flow, SimPort, SimSide};
+pub use sim::{Brief, Flow, SimPort, SimSide};
 
 use crate::entry::{Entry, folder};
 use crate::lines::{Lines, Next};
