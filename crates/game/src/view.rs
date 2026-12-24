@@ -1,4 +1,5 @@
 //! From where a scene is seen: the camera of the game, a side of the scene, or any other place.
+use crate::alone::Alone;
 use crate::look::Camera;
 use agentengine_core::{Aabb, Basis, Fault, Result, Transform3D, Vec2, Vec3};
 use agentengine_reflect::{Value, closest};
@@ -109,6 +110,8 @@ pub enum Sight {
         center: Vec2,
         height: f32,
     },
+    /// An effect, a prefab or a model without the game around it.
+    Alone(Alone),
 }
 
 /// The names of the views, with the direction to the eye.
@@ -156,6 +159,9 @@ impl Sight {
                 let value = agentengine_reflect::serde_json::from_str(name)
                     .map_err(|e| Fault::new(format!("the view is not JSON: {e}")))?;
                 return Self::parse(&value, world);
+            }
+            if let Some(alone) = Alone::parse(name) {
+                return Ok(Self::Alone(alone));
             }
             return match SIDES.iter().find(|(own, _)| *own == name) {
                 _ if name.is_empty() || name == "game" => Ok(Self::Game),

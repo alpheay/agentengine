@@ -27,7 +27,7 @@ Steps, alone as commands or in a SCRIPT:
   let NAME PATH; ... $NAME           keep a value, to compare with it later
   repeat N { STEPS }
   shot [FILE] [--view NAME | --eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME,..]     prints the path
-  sheet VIEW,VIEW [FILE]             several views in one picture
+  sheet VIEW,VIEW [FILE]             several views in one picture; effect:NAME, prefab:NAME, model:NAME alone
   press KEY [--for N], hold KEY, release KEY, axis NAME VALUE, click X Y, type TEXT, input ..     as a player does
   ui, act WIDGET ACTION [VALUE]      the widgets as text; use one
   inspect                            what is visible in the picture, as data
@@ -169,7 +169,13 @@ shot [FILE] [--view V] [--eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME
   place to look from: `front`, `iso`, `top`, `all`, the name of an entity, or in a flat game a part of it,
   --view '{\"center\": [40, 8], \"height\": 20}', which shows a level well with `--size 1600x400`. An overlay
   draws on top what is else invisible, such as `physics` or `names`."),
-    ("sheet", "sheet VIEW,VIEW,.. [FILE]\n  Several views of one tick side by side in one picture, each with its name."),
+    ("sheet", "\
+sheet VIEW,VIEW,.. [FILE]
+  Several views side by side in one picture, each with its name. `game+30` is 30 ticks later. Without the
+  game around them, which stays as it is:
+    effect:NAME      an effect in 8 moments of its life; effect:NAME+30 is only the one after 30 ticks
+    prefab:NAME      a prefab, and model:NAME a model from both sides
+  Both are views of `shot` too. `describe assets` lists the names."),
     ("press", "\
 press KEY [--for N] | hold KEY | release KEY | axis NAME [VALUE] | click X Y [--button right] | type TEXT
 input key NAME down|up | input button NAME down|up | input pointer X Y | input wheel X Y | input text TEXT

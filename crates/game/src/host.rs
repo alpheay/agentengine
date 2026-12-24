@@ -1,8 +1,9 @@
 //! A session with everything around it that can show it. The window, the socket and the tests share it.
+use crate::alone::Alone;
 use crate::game::Game;
 use crate::inspect::inspect;
 use crate::menu::{Menu, act_of};
-use crate::picture::{Composed, Composer, Painter, Pixels, Shot};
+use crate::picture::{Composed, Composer, Painter, Pixels, Shot, only_drawn};
 use crate::session::Session;
 use crate::view::{Sight, moment};
 use agentengine_core::{Fault, Result, Vec2};
@@ -101,6 +102,9 @@ impl<G: Game> Host<G> {
 
     /// Everything of a picture that needs no graphics card.
     pub fn compose(&mut self, shot: &Shot) -> Result<Composed> {
+        if let Sight::Alone(what) = &shot.sight {
+            return Err(only_drawn(what));
+        }
         if !self.ahead {
             self.session.look_at_files();
         }
@@ -117,6 +121,13 @@ impl<G: Game> Host<G> {
 
     /// Take a picture and bring it into main memory.
     pub fn take(&mut self, shot: &Shot) -> Result<Pixels> {
+        if let Sight::Alone(what) = &shot.sight {
+            let count = what.count() as u32;
+            let (columns, rows) = (count.min(4), count.div_ceil(4));
+            let size = [(shot.size[0] / columns).max(1), (shot.size[1] / rows).max(1)];
+            self.session.look_at_files();
+            return Pixels::contact_sheet(&self.alone(what, size)?, columns);
+        }
         let began = Instant::now();
         let mut picture = self.compose(shot)?;
         let composed = began.elapsed();
@@ -136,6 +147,19 @@ impl<G: Game> Host<G> {
         Ok(pixels)
     }
 
+    /// Draw another world than the one of the game.
+    pub fn draw<T: Game>(&mut self, other: &Session<T>, shot: &Shot) -> Result<Pixels> {
+        let mut picture = self.composer.compose(other, shot, None)?;
+        self.tell(std::mem::take(&mut picture.faults));
+        self.painter()?;
+        let Graphics::Open(painter) = &mut self.graphics else { return Err(Fault::new("there is no graphics card")) };
+        let painted = painter.paint(picture, &mut self.composer, other.live(), false)?;
+        let pixels = painter.read(&painted, shot.size)?;
+        let faults = self.composer.library.take_faults();
+        self.tell(faults);
+        Ok(pixels)
+    }
+
     /// Draw for a window, whose size this is, and leave the picture on the graphics card.
     pub fn show(&mut self, shot: &Shot) -> Result<wgpu::TextureView> {
         let mut picture = self.compose(shot)?;
@@ -150,8 +174,11 @@ impl<G: Game> Host<G> {
 
     /// Several views or moments side by side, each with its name.
     pub fn sheet(&mut self, views: &[String]) -> Result<Pixels> {
-        let columns = match views.len() {
-            0..=3 => views.len().max(1),
+        let alone: Vec<_> = views.iter().map(|view| Alone::parse(view)).collect();
+        let count = alone.iter().map(|view| view.as_ref().map_or(1, Alone::count)).sum();
+        let columns = match count {
+            0..=3 => count.max(1),
+            _ if count > views.len() => 4,
             4 => 2,
             5..=9 => 3,
             _ => 4,
@@ -159,15 +186,23 @@ impl<G: Game> Host<G> {
         // Four large pictures side by side are as much as anybody can look at.
         let width = (1920 / columns).min(960) as u32;
         let height = (f64::from(width) * f64::from(self.size[1]) / f64::from(self.size[0].max(1))).round();
-        let size = [width, (height as u32).max(1)];
+        let mut size = [width, (height as u32).max(1)];
+        if alone.iter().all(Option::is_some) {
+            // Nothing says that these are as wide as the window.
+            size = [width.min(640); 2];
+        }
         let mut jobs = Vec::new();
         for (i, name) in views.iter().enumerate() {
+            if alone[i].is_some() {
+                continue;
+            }
             let (view, ticks) = moment(name);
             jobs.push((ticks.unwrap_or(0), i, view.to_owned()));
         }
         // From the present into the future, so that nothing is computed twice.
         jobs.sort();
-        let mut cells = vec![None; views.len()];
+        let mut cells = vec![Vec::new(); views.len()];
+        let named = |i: usize, f: Fault| Fault { cause: format!("view `{}`: {}", views[i], f.cause), ..f };
         let mut ahead: Option<Session<G>> = None;
         for (ticks, i, view) in jobs {
             if ticks > 0 {
@@ -192,7 +227,13 @@ impl<G: Game> Host<G> {
                 std::mem::swap(copy, &mut self.session);
                 self.ahead = false;
             }
-            cells[i] = Some(picture.map_err(|f| Fault { cause: format!("view `{}`: {}", views[i], f.cause), ..f })?);
+            cells[i] = vec![picture.map_err(|f| named(i, f))?];
+        }
+        self.session.look_at_files();
+        for (i, what) in alone.iter().enumerate() {
+            if let Some(what) = what {
+                cells[i] = self.alone(what, size).map_err(|f| named(i, f))?;
+            }
         }
         Pixels::contact_sheet(&cells.into_iter().flatten().collect::<Vec<_>>(), columns as u32)
     }
@@ -362,6 +403,9 @@ impl<G: Game> Host<G> {
     fn particles(&mut self, args: &Value) -> Result<Value> {
         known(args, "particles", &["view"])?;
         let sight = Sight::parse_optional(&args["view"], self.session.world())?;
+        if let Sight::Alone(what) = &sight {
+            return Err(only_drawn(what));
+        }
         self.take(&Shot { sight, ..Shot::new(self.size) })?;
         let Graphics::Open(painter) = &mut self.graphics else { return Err(Fault::new("there is no graphics card")) };
         let Some(particles) = painter.effects.particles.as_mut() else { return Ok(json!([])) };

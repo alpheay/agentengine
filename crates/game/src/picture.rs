@@ -273,6 +273,7 @@ impl Composer {
                         return Err(Fault::new("this game has no flat world")
                             .fix(r#"look from a place: {"eye": [0, 3, 8], "target": [0, 1, 0]}"#));
                     }
+                    Sight::Alone(what) => return Err(only_drawn(what)),
                     Sight::Free { eye, target, fov } => Eye::looking(*eye, *target, Camera::fov(*fov)),
                     Sight::Entity(name) => self.near(session, world, name, aspect, shot.weight)?,
                 })
@@ -317,7 +318,8 @@ impl Composer {
         }
         if !shot.caption.is_empty() {
             let at = Vec2::new(10. * unit, pixels.y - 10. * unit);
-            caption(&mut canvas, fonts, &shot.caption, at, 15. * unit, Color::WHITE, Align::Left);
+            // The cells of a sheet are small, and their names have to be read all the same.
+            caption(&mut canvas, fonts, &shot.caption, at, 15. * unit.max(1.), Color::WHITE, Align::Left);
         }
         if !shot.notice.is_empty() {
             notice(&mut canvas, &shot.notice, pixels, unit);
@@ -448,6 +450,11 @@ impl Composer {
             marks.grid(center);
         }
     }
+}
+
+/// Of a thing without the game around it there is a picture, and nothing else.
+pub fn only_drawn(what: &crate::alone::Alone) -> Fault {
+    Fault::new(format!("`{what}` can only be drawn")).fix(format!("use `shot` or `sheet`, such as `sheet {what}`"))
 }
 
 /// A text on a dark ground that can be read on everything. `at` is the lower middle or the lower left.

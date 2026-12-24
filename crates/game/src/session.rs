@@ -225,10 +225,29 @@ impl<G: Game> Session<G> {
             // It names only one of the mistakes.
             faults.iter().filter(|other| *other != fault).for_each(|other| eprintln!("{other}"));
         })?;
-        let mut session = Self {
-            state: State::new(first, base),
+        let mut session = Self::with(State::new(first, base), settings, controls, files, folder);
+        session.seed = seed;
+        session.read_bindings();
+        session.files.take_changed_bindings();
+        session.trail.begin(session.state.game.world(), session.tick);
+        faults.iter().for_each(|fault| session.fault(fault));
+        session.advise();
+        Ok(session)
+    }
+    /// A state that is only looked at. It knows the files of the game and watches none of them.
+    pub fn around(game: G, base: Base, settings: Settings) -> Result<Self> {
+        let (controls, folder) = (Controls::new(settings.bindings.clone())?, base.folder.join(".x/alone"));
+        let files = Files::new(&folder, &[]);
+        let mut session = Self::with(State::new(game, base), settings, controls, files, folder);
+        session.keeps = false;
+        session.trail.begin(session.state.game.world(), session.tick);
+        Ok(session)
+    }
+    fn with(state: State<G>, settings: Settings, controls: Controls, files: Files, folder: PathBuf) -> Self {
+        Self {
+            state,
             tick: Tick(0),
-            seed,
+            seed: 0,
             controls,
             saves: Saves::Folder(folder.join(".x/saves")),
             root: folder,
@@ -255,13 +274,7 @@ impl<G: Game> Session<G> {
             log: VecDeque::new(),
             times: VecDeque::new(),
             settings,
-        };
-        session.read_bindings();
-        session.files.take_changed_bindings();
-        session.trail.begin(session.state.game.world(), session.tick);
-        faults.iter().for_each(|fault| session.fault(fault));
-        session.advise();
-        Ok(session)
+        }
     }
     /// Tell faults on the error output from now on, and those that there were.
     pub fn talk(&mut self) {

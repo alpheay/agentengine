@@ -72,7 +72,8 @@ dimensions. `examples/marble.rs` and `examples/bricks.rs` are games in one file.
 
 All verbs of `agentengine-remote`, `ui` and `act`, and: `inspect` (what is visible, where, how much, what hides it;
 `at = [x, y]` for one point), `press`, `hold`, `release`, `axis`, `point`, `controls`, `particles`, `restart`, `marks`.
-Views of `shot` and `sheet`: `game`, `game+30` (30 ticks later), `all`, `top`, `front`, … or `eye` and `target`.
+Views of `shot` and `sheet`: `game`, `game+30` (30 ticks later), `all`, `top`, `front`, … or `eye` and `target`, and
+`effect:fire`, `prefab:coin`, `model:fox`: only that, on a plain ground, an effect in eight moments of its life.
 Overlays: `names bounds axes physics nav bones lights grid`, flat `cells collision`. In a window F3 shows them, F8 is
 slow, F9 stands still, F10 is one tick, F11 the whole screen, F12 a picture. `--help` lists the arguments.
 
@@ -86,9 +87,7 @@ slow, F9 stands still, F10 is one tick, F11 the whole screen, F12 a picture. `--
 - Limits: particles of a flat game are over all sprites, and none are over a scene in space. Figures with glass or
   cut-out materials get no sun from the `sky`. Flat walkers know tile maps, no other colliders.
 
-## Speed
-
-Apple M5 Pro, medians from outside, 1280 x 720.
+## Speed on an Apple M5 Pro, medians from outside, 1280 x 720
 
 | | |
 | --- | --- |

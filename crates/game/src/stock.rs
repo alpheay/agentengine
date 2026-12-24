@@ -39,7 +39,8 @@ pub fn all(library: &Library) -> String {
     }
     out.push_str(
         "\n`describe` with the name of a model, a graph or an effect tells what is in it.\n\
-        `describe sheets` and `describe effects` tell how these files are written.\n",
+        `describe sheets` and `describe effects` tell how these files are written. `effect:NAME`, `prefab:NAME`\n\
+        and `model:NAME` are views of `sheet` and `shot` that show it alone.\n",
     );
     out
 }

@@ -3,6 +3,7 @@
 #![cfg_attr(not(all(feature = "remote", not(feature = "packaged"))), allow(dead_code))]
 #[cfg(all(feature = "remote", not(feature = "packaged")))]
 mod agent;
+mod alone;
 mod args;
 mod base;
 #[cfg(any(feature = "physics", feature = "physics-flat"))]

@@ -18,7 +18,8 @@ After a change of the code, the same situation goes on with the new program:
     agentengine restart "step 60; state world/player; shot"
 
 `shot` prints the path of a picture. `inspect` says the same as data, `--overlay names,physics,nav` draws over it what
-cannot be seen, and `sheet game,game+30,game+60` shows several moments in one picture.
+cannot be seen, and `sheet game,game+30,game+60` shows several moments in one picture. `sheet effect:fire` shows an
+effect alone over its life, `sheet prefab:crate` a prefab.
 Try something without keeping it: `agentengine try "set world/player/player/jump 12; send jump; step 30; shot"`.
 
 For players: `cargo run -- --export dist` builds the program and one pack with all files into `dist`. It has no socket
