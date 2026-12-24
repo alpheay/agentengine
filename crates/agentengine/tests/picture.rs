@@ -290,6 +290,15 @@ fn what_is_kept_is_never_seen() -> Result<()> {
         show.scene[show.blocks[i]].transform.origin.x += 1.;
     }
     check(&mut painter, &show, "blocks-moved")?;
+    for id in show.blocks.iter().step_by(4).chain(show.figures.iter().step_by(5).map(|f| &f.1)).chain([&show.pile]) {
+        let basis = &mut show.scene[*id].transform.basis;
+        *basis = basis.scaled(Vec3::new(1.3, 1.4, 0.8));
+    }
+    check(&mut painter, &show, "stretched")?;
+    for id in show.blocks.iter().step_by(4).chain([&show.pile]) {
+        show.scene[*id].transform.origin.z += 0.5;
+    }
+    check(&mut painter, &show, "stretched-moved")?;
     for i in (0..40).step_by(4) {
         show.scene[show.blocks[i]].visible = false;
     }

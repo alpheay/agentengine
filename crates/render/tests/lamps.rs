@@ -436,7 +436,7 @@ fn shaders_of_a_game_get_the_shadows_and_cast_them() -> Result<()> {
     let common = [(fields, ""), (body, own.as_str())];
     altered(&folder, "painted", &common)?;
     let sway = "    place_vertex();\n    return shadow_position();";
-    let moved = "    place_vertex();\n    VERTEX += (frame.view * vec4f(3.0 * step(0.5, frame.time), 0.0, 0.0, 0.0)).xyz;\n    return shadow_position();";
+    let moved = "    place_vertex();\n    VERTEX += (frame.view * vec4f(3.0 * step(0.5, frame.time + INSTANCE_CUSTOM.x), 0.0, 0.0, 0.0)).xyz;\n    return shadow_position();";
     altered(&folder, "swaying", &[common[0], common[1], ("shadow=shared", "shadow=own"), (sway, moved)])?;
 
     let mut stage = Stage::with(&folder)?;
@@ -444,7 +444,7 @@ fn shaders_of_a_game_get_the_shadows_and_cast_them() -> Result<()> {
     let paint = Material::new(Painted { albedo: Color::rgb(0.5, 0.5, 0.5), ..Default::default() });
     scene.add(Node::from(plane(Vec2::new(20., 20.))?).material(paint));
     let sway = Material::new(Swaying::default());
-    scene.add(Node::from(cuboid(Vec3::ONE)?).material(sway.clone()).at(at(0., 0.5, 0.)));
+    let mut swaying = scene.add(Node::from(cuboid(Vec3::ONE)?).material(sway.clone()).at(at(0., 0.5, 0.)));
     scene.add(Node::from(omni(12.)).at(at(0., 4., -2.)).casts(LampShadow::default()));
     let mut view = view(Vec3::new(1.5, 8., 6.), Vec3::new(1.5, 0., 0.));
     let [near, aside] = [Vec3::new(0., 0., 0.65), Vec3::new(3., 0., 0.65)].map(|p| pixel(&view, p));
@@ -460,6 +460,26 @@ fn shaders_of_a_game_get_the_shadows_and_cast_them() -> Result<()> {
     sway.edit(|s: &mut Swaying| s.albedo = Color::BLACK)?;
     stage.draw(&scene, &view)?;
     assert!(stage.redrawn() > 0, "a parameter can move the vertices");
+
+    // The data of a part can move them too, also if the scene changes in the same picture.
+    for rebuilt in [false, true] {
+        scene.remove(swaying);
+        let mut part = Part { mesh: cuboid(Vec3::ONE)?, instance: Instance::default() };
+        let parts = Assembly::new(vec![part.clone()])?;
+        let node = Node { content: Content::Assembly(parts), ..Node::default().material(sway.clone()) };
+        swaying = scene.add(node.at(at(0., 0.5, 0.)));
+        view.time = 0.;
+        let still = stage.draw(&scene, &view)?;
+        assert!(still[near] < 8 && still[aside] > 60, "{} {}", still[near], still[aside]);
+        part.instance.custom[0] = 1.;
+        let Content::Assembly(parts) = &mut scene[swaying].content else { unreachable!() };
+        parts.set(0, Some(part))?;
+        if rebuilt {
+            scene.add(block(Vec3::ONE, at(-8., 0.5, -8.))?);
+        }
+        let moved = stage.draw(&scene, &view)?;
+        assert!(moved[near] > 60 && moved[aside] < 8, "{} {} {rebuilt}", moved[near], moved[aside]);
+    }
     std::fs::remove_dir_all(folder)?;
     Ok(())
 }

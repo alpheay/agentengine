@@ -26,10 +26,15 @@ pub(super) fn key(source: &Object, mesh: &crate::Mesh, scene: &Batch, materials:
         (state.pass == Pass::Transparent, state.cull as u8).hash(&mut h);
         if materials.shadow[bound.kind].is_some() {
             let own = &scene.materials[index];
-            (own.key(), own.revision(), bound.kind).hash(&mut h);
+            (own.key(), own.revision(), bound.kind, source.edited).hash(&mut h);
         }
     }
     h.finish()
+}
+
+/// Whether the shader of a material has its own shadow, which can depend on more than the mesh.
+fn own_shadow(material: usize, materials: &Materials) -> bool {
+    materials.bound[material].as_ref().is_some_and(|b| materials.shadow[b.kind].is_some())
 }
 
 impl Lamp {
@@ -129,27 +134,28 @@ impl World {
         Ok(list)
     }
 
-    /// Something that casts a shadow has changed inside this box, so draw the maps that see it
-    /// again. The renderer calls it for nodes that move, come and go. Call it for a node whose
-    /// vertices move by other means.
-    pub fn disturb(&mut self, bounds: Bounds) {
-        if self.tracks {
-            self.disturbed.push(bounds);
-        }
-    }
     /// For the maps, once per picture.
     pub fn disturbed(&mut self) -> Vec<Bounds> {
         std::mem::take(&mut self.disturbed)
     }
     /// The parameters of a material have changed, which can move the vertices in its shadow.
     pub fn edited(&mut self, material: usize, scene: &Batch, materials: &Materials) {
-        let own = |b: &super::super::materials::Bound| materials.shadow[b.kind].is_some();
-        if !self.tracks || !materials.bound[material].as_ref().is_some_and(own) {
-            return;
+        if own_shadow(material, materials) {
+            self.disturb_all(scene, |o| o.materials.contains(&Some(material)));
         }
-        let nodes = self.nodes.iter().zip(&scene.instances);
-        let hit = nodes.filter(|(_, o)| o.materials.contains(&Some(material))).map(|(n, _)| n.bounds);
-        hit.collect::<Vec<_>>().into_iter().for_each(|b| self.disturb(b));
+    }
+    /// So can the data of the parts of these assemblies.
+    pub fn patched(&mut self, assemblies: &[NodeId], scene: &Batch, materials: &Materials) {
+        if !assemblies.is_empty() {
+            let own = |o: &Object| o.materials.iter().flatten().any(|&m| own_shadow(m, materials));
+            self.disturb_all(scene, |o| assemblies.contains(&o.id) && own(o));
+        }
+    }
+    fn disturb_all(&mut self, scene: &Batch, which: impl Fn(&Object) -> bool) {
+        if self.tracks {
+            let hit = self.nodes.iter().zip(&scene.instances).filter(|(_, o)| which(o));
+            self.disturbed.extend(hit.map(|(n, _)| n.bounds));
+        }
     }
     /// Shaders that move their vertices with the time have a new shadow at any new time.
     pub fn wave(&mut self, time: f32) {
