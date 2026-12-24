@@ -62,7 +62,7 @@ impl World {
                 self.set_entity(entity, value, reader);
             }
             _ => {
-                let names = self.names.keys().map(String::as_str);
+                let names = self.names.0.keys().map(String::as_str);
                 reader.problem("there is no such entity", agentengine_reflect::closest(name, names));
             }
         }
@@ -89,7 +89,7 @@ impl World {
                     reader.problem(fault.cause, fault.fix);
                 }
             }),
-            _ => self.set_component(entity, name, path, value, reader),
+            _ => reader.giving(self.names.clone(), |reader| self.set_component(entity, name, path, value, reader)),
         }
     }
 }

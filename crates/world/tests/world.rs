@@ -196,3 +196,71 @@ fn random_numbers_never_change() {
     assert!((1..=6).all(|n| rolls.contains(&n)) && rolls.iter().all(|n| (1..=6).contains(n)));
     assert!((random.direction().length() - 1.).abs() < 1e-6);
 }
+
+#[test]
+fn an_agent_names_an_entity_in_a_component() {
+    let mut world = sample();
+    let gone = world.spawn("wolf");
+    for (path, text) in
+        [("gun/target/who", "wolf"), ("gun/target", r#"{"who": "wolf"}"#), ("gun", r#"{"target": {"who": "wolf"}}"#)]
+    {
+        world.insert(world.find("gun").unwrap(), Target { who: None });
+        write(&mut world, path, text).unwrap();
+        assert_eq!(world.get::<Target>(world.find("gun").unwrap()).unwrap().who, Some(gone), "{path}");
+    }
+    assert!(write(&mut world, "gun/target/who", "wulf").is_err());
+}
+
+/// It would hide the parent that every entity can have.
+#[test]
+#[should_panic(expected = "`parent`")]
+fn a_component_cannot_be_called_like_a_part_of_every_entity() {
+    #[derive(Clone, Reflect, Component)]
+    struct Parent(u8);
+    Types::new().add::<Parent>();
+}
+
+#[test]
+fn random_histories_go_on_the_same_after_a_load() {
+    for seed in 0..60 {
+        let mut random = Random::new(seed);
+        let (mut world, mut other) = (sample(), sample());
+        for step in 0..150 {
+            let mut same = random.clone();
+            change(&mut world, &mut random);
+            change(&mut other, &mut same);
+            if random.chance(0.1) {
+                other = reload(&other);
+            }
+            assert_eq!(state_hash(&world), state_hash(&other), "seed {seed}, step {step}");
+        }
+        assert_eq!(save(&world), save(&other), "seed {seed}");
+    }
+}
+
+fn change(world: &mut World, random: &mut Random) {
+    let all: Vec<Entity> = world.entities().collect();
+    let mut one = || random.pick(&all).copied().unwrap_or(Entity::from_bits(3));
+    let (one, two) = (one(), one());
+    let name = *random.pick(&["a", "a-2", "a-3", "a-02", "a-", "x/y", "#3", "", "a-4294967295"]).unwrap();
+    match random.whole(0, 9) {
+        0 | 1 => drop(world.spawn(name)),
+        2 => drop(world.spawn_unnamed()),
+        3 => drop(world.despawn(one)),
+        4 => drop(world.rename(one, name)),
+        5 => drop(world.attach(one, Some(two))),
+        6 => drop(world.attach(one, None)),
+        7 => drop(world.insert(one, Target { who: Some(two) })),
+        8 => drop(world.remove::<Target>(one)),
+        _ => {
+            let before = state_hash(world);
+            let path =
+                *random.pick(&["", "a", "a/target", "a/target/who", "a/parent", "a/id", "*/health", "#0"]).unwrap();
+            let text =
+                *random.pick(&["null", "3", "{}", "a", r#"{"health": 1, "helth": 2}"#, r#"{"parent": "a"}"#]).unwrap();
+            if write(world, path, text).is_err() {
+                assert_eq!(state_hash(world), before, "{path} = {text}");
+            }
+        }
+    }
+}
