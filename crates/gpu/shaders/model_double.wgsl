@@ -3,3 +3,7 @@
 #include "include/model.wgsl"
 
 const BLENDED = false;
+
+fn shine() -> vec4f {
+    return lit();
+}

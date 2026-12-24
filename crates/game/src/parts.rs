@@ -7,6 +7,7 @@ use crate::view::Sight;
 use std::path::Path;
 
 mod layers;
+mod leaves;
 mod sounds;
 mod ways;
 

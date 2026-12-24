@@ -5,3 +5,7 @@
 
 override CUT_AWAY: bool = false;
 const BLENDED = false;
+
+fn shine() -> vec4f {
+    return lit();
+}

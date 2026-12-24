@@ -66,7 +66,15 @@ looks! {
     /// With holes where the alpha is below `alpha_cut`.
     CutLook("model_cut"),
     /// Mixed with what is behind it.
-    BlendLook("model_blend")
+    BlendLook("model_blend"),
+    /// `Look` under soft light, see [`soft_material`].
+    SoftLook("soft_model"),
+    /// `DoubleLook` under soft light.
+    SoftDoubleLook("soft_model_double"),
+    /// `CutLook` under soft light.
+    SoftCutLook("soft_model_cut"),
+    /// `BlendLook` under soft light.
+    SoftBlendLook("soft_model_blend")
 }
 
 macro_rules! from_look {
@@ -86,7 +94,7 @@ macro_rules! from_look {
         }
     )+};
 }
-from_look! { DoubleLook CutLook BlendLook }
+from_look! { DoubleLook CutLook BlendLook SoftLook SoftDoubleLook SoftCutLook SoftBlendLook }
 
 /// Declare the shaders of all models, so that none has to be compiled later. Call it before
 /// [`crate::Renderer::preload`].
@@ -118,54 +126,74 @@ pub fn texture(image: &agentengine_assets::Texture) -> Result<Texture> {
 /// the result before the meshes are made.
 pub fn materials(model: &Model, mut images: impl FnMut(&str) -> Result<Texture>) -> Result<Vec<Material>> {
     let mut known: HashMap<String, Texture> = HashMap::new();
-    let mut image = |path: Option<&String>| -> Result<Texture> {
-        let Some(path) = path else { return Ok(Texture::WHITE) };
+    let mut image = |path: &str| -> Result<Texture> {
         if !known.contains_key(path) {
-            known.insert(path.clone(), images(path)?);
+            known.insert(path.to_owned(), images(path)?);
         }
         Ok(known[path].clone())
     };
-    let none = Finish::default();
-    let one = |(i, material): (usize, &agentengine_assets::Material)| {
-        let finish = model.finishes.get(i).unwrap_or(&none);
-        let mut look = Look {
-            albedo: material.color,
-            metallic: material.metallic,
-            roughness: material.roughness,
-            double_sided: finish.double_sided,
-            unlit: finish.unlit,
-            albedo_texture: image(material.image.as_ref())?,
-            normal_texture: image(material.normal_map.as_ref().map(|(path, _)| path))?,
-            normal_scale: material.normal_map.as_ref().map_or(1., |(_, scale)| *scale),
-            normal_enabled: material.normal_map.is_some(),
-            metal_texture: image(finish.metallic_roughness_image.as_ref())?,
-            occlusion_texture: image(finish.occlusion_image.as_ref().map(|(path, _)| path))?,
-            occlusion: finish.occlusion_image.as_ref().map_or(0., |(_, strength)| *strength),
-            occlusion_uv2: finish.occlusion_uv2,
-            emission_texture: image(finish.emission_image.as_ref())?,
-            ..Look::default()
-        };
-        let shines = material.color.srgb_to_linear();
-        let shines = [shines.r, shines.g, shines.b].map(|part| part * material.glow);
-        let [r, g, b] = finish.emission.unwrap_or(shines);
-        look.emission = Color::new(r, g, b, 1.).linear_to_srgb();
-        if let Some(uv) = finish.uv {
-            let (sin, cos) = agentengine_core::real::sincosf(uv.rotation);
-            let [x, y] = uv.scale;
-            look.uv_x = Vec4::new(cos * x, sin * y, uv.offset[0], 0.);
-            look.uv_y = Vec4::new(-sin * x, cos * y, uv.offset[1], 0.);
-        }
-        Ok(match finish.alpha {
-            Alpha::Mask(cut) => Material::new(CutLook::from(Look { alpha_cut: cut, ..look })),
+    let one = |i| {
+        let (look, alpha) = look(model, i, &mut image)?;
+        Ok(match alpha {
+            Alpha::Mask(_) => Material::new(CutLook::from(look)),
             Alpha::Blend => Material::new(BlendLook::from(look)),
-            Alpha::Opaque if finish.double_sided => Material::new(DoubleLook::from(look)),
+            Alpha::Opaque if look.double_sided => Material::new(DoubleLook::from(look)),
             Alpha::Opaque => Material::new(look),
         })
     };
-    model.materials.iter().enumerate().map(one).collect()
+    (0..model.materials.len()).map(one).collect()
 }
 
-/// The model as it stands at rest, in one mesh.
+/// One material of the model for the soft light of `include/soft.wgsl`, whose sun is the fill light of the view.
+pub fn soft_material(model: &Model, index: usize, mut images: impl FnMut(&str) -> Result<Texture>) -> Result<Material> {
+    let (look, alpha) = look(model, index, &mut images)?;
+    Ok(match alpha {
+        Alpha::Mask(_) => Material::new(SoftCutLook::from(look)),
+        Alpha::Blend => Material::new(SoftBlendLook::from(look)),
+        Alpha::Opaque if look.double_sided => Material::new(SoftDoubleLook::from(look)),
+        Alpha::Opaque => Material::new(SoftLook::from(look)),
+    })
+}
+
+/// Everything about a material but its shader.
+fn look(model: &Model, i: usize, images: &mut dyn FnMut(&str) -> Result<Texture>) -> Result<(Look, Alpha)> {
+    let (material, none) = (&model.materials[i], Finish::default());
+    let finish = model.finishes.get(i).unwrap_or(&none);
+    let mut image = |path: Option<&String>| path.map_or(Ok(Texture::WHITE), |path| images(path));
+    let mut look = Look {
+        albedo: material.color,
+        metallic: material.metallic,
+        roughness: material.roughness,
+        double_sided: finish.double_sided,
+        unlit: finish.unlit,
+        albedo_texture: image(material.image.as_ref())?,
+        normal_texture: image(material.normal_map.as_ref().map(|(path, _)| path))?,
+        normal_scale: material.normal_map.as_ref().map_or(1., |(_, scale)| *scale),
+        normal_enabled: material.normal_map.is_some(),
+        metal_texture: image(finish.metallic_roughness_image.as_ref())?,
+        occlusion_texture: image(finish.occlusion_image.as_ref().map(|(path, _)| path))?,
+        occlusion: finish.occlusion_image.as_ref().map_or(0., |(_, strength)| *strength),
+        occlusion_uv2: finish.occlusion_uv2,
+        emission_texture: image(finish.emission_image.as_ref())?,
+        ..Look::default()
+    };
+    let shines = material.color.srgb_to_linear();
+    let shines = [shines.r, shines.g, shines.b].map(|part| part * material.glow);
+    let [r, g, b] = finish.emission.unwrap_or(shines);
+    look.emission = Color::new(r, g, b, 1.).linear_to_srgb();
+    if let Some(uv) = finish.uv {
+        let (sin, cos) = agentengine_core::real::sincosf(uv.rotation);
+        let [x, y] = uv.scale;
+        look.uv_x = Vec4::new(cos * x, sin * y, uv.offset[0], 0.);
+        look.uv_y = Vec4::new(-sin * x, cos * y, uv.offset[1], 0.);
+    }
+    if let Alpha::Mask(cut) = finish.alpha {
+        look.alpha_cut = cut;
+    }
+    Ok((look, finish.alpha))
+}
+
+/// The model as it stands at rest, in one mesh. One material more than the model has is for surfaces without any.
 pub fn mesh(model: &Model, materials: &[Material]) -> Result<Mesh> {
     let places = places(model);
     let joints = model.joints();
@@ -202,7 +230,7 @@ pub fn mesh(model: &Model, materials: &[Material]) -> Result<Mesh> {
 }
 
 /// The model with its bones. A pose has the matrices and weights that `Rig::show` of `agentengine-animation`
-/// gives. Meshes that hang on a node without a skin move with that node.
+/// gives. Meshes that hang on a node without a skin move with that node. The materials are as for [`mesh`].
 pub fn skin(model: &Model, materials: &[Material]) -> Result<Skin> {
     let (places, joints) = (places(model), model.joints());
     let mut surfaces: Vec<Surface> = Vec::new();
@@ -292,7 +320,7 @@ fn part(
                 Fault::new(format!("{} materials for a model with {}", materials.len(), model.materials.len()))
                     .fix("Pass what `models::materials` gave")
             })?,
-            None => Material::new(Look::default()),
+            None => materials.get(model.materials.len()).cloned().unwrap_or_else(|| Material::new(Look::default())),
         }),
         ..Surface::default()
     };

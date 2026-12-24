@@ -59,7 +59,7 @@ dimensions. `examples/marble.rs` and `examples/bricks.rs` are games in one file.
 
 `describe` has every component, `describe assets` every built-in texture, tile, model, sound and effect.
 
-- `mesh`, `material`, `light`, `sky`, `camera`; flat `shape2`, `sprite`, `text2`, `tilemap`, `light2`, `camera2`.
+- `mesh`, `material`, `light`, `sky`, `camera`; a model keeps the materials of its file, with holes and glass; flat `shape2`, `sprite`, `text2`, `tilemap`, `light2`, `camera2`.
 - `solid = {}` gives a collider in the form of what is drawn. `body`, `character`, `joint` need `step.physics`, flat ones
   `step.physics2`. The log names a line that is missing.
 - A `walker` with a goal needs `step.navigate` before that, or `step.navigate2` in a flat world seen from above. It goes
@@ -88,7 +88,7 @@ slow, F9 stands still, F10 is one tick, F11 the whole screen, F12 a picture. `--
 - A picture depends on the state alone: with and without a window it is the same, and equal ticks give equal pixels.
   Particles also need the way of their emitters, of which the last 600 ticks are kept. Sounds, the log and marks are
   told by a step and are not in the state.
-- Limits: figures with glass or cut-out materials get no sun from the `sky`. Walkers in a flat world take no `link`.
+- Limits: walkers in a flat world take no `link`.
 
 ## Speed
 
