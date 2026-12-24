@@ -1,0 +1,433 @@
+//! The camera of a flat world, how it follows, and the way from the world to the picture and back.
+use crate::sprite::{global_from, global2};
+use agentengine_core::math::real;
+use agentengine_core::{Color, Rect2, Transform2D, Vec2};
+use agentengine_reflect::{Component, Reflect};
+use agentengine_world::{Entity, Transform2, World};
+
+/// Shows the world around its entity. The first visible one in the world is used.
+///
+/// ```
+/// # use agentengine_sprite::*; use agentengine_world::*; use agentengine_core::rect2;
+/// # let mut world = World::new(); let hero = world.spawn("hero");
+/// let camera = world.spawn("camera");
+/// let look = Camera2 { height: 12., follow: Some(hero), limits: Some(rect2(0., 0., 200., 30.)), ..Camera2::default() };
+/// world.with(camera, Transform2::default()).with(camera, look);
+/// ```
+#[derive(Clone, Debug, PartialEq, Reflect, Component)]
+#[reflect(default)]
+#[component(name = "camera2")]
+pub struct Camera2 {
+    /// How many units of the world can be seen from top to bottom. The width follows from the window.
+    #[reflect(min = 0.001)]
+    pub height: f32,
+    /// 2 shows everything twice as large.
+    #[reflect(min = 0.001)]
+    pub zoom: f32,
+    pub pixel_perfect: PixelPerfect,
+    /// For `pixel_perfect`: how many pixels of the art are one unit of the world.
+    #[reflect(min = 0.01)]
+    pub pixels_per_unit: f32,
+    /// Nothing outside can be seen, as long as it is larger than the picture.
+    pub limits: Option<Rect2>,
+    /// What lies behind everything.
+    pub background: Color,
+    pub active: bool,
+
+    /// [`follow`] moves the camera after this entity.
+    pub follow: Option<Entity>,
+    /// Added to the place of what it follows.
+    pub offset: Vec2,
+    /// Width and height of a field in the middle, in which the entity moves without the camera.
+    #[reflect(min = 0)]
+    pub dead_zone: Vec2,
+    /// Seconds until half of the way is done. 0 follows at once.
+    #[reflect(min = 0)]
+    pub smoothing: f32,
+    /// Whether it has reached what it follows for the first time. The first step jumps there.
+    pub arrived: bool,
+
+    /// How hard the camera shakes now, from 0 to 1. It fades by itself. See [`shake`](Self::shake).
+    #[reflect(min = 0, max = 1)]
+    pub trauma: f32,
+    /// The largest way to the side at a trauma of 1, in units.
+    #[reflect(min = 0)]
+    pub shake_size: f32,
+    /// The largest turn at a trauma of 1.
+    pub shake_degrees: f32,
+    /// How long it takes from 1 to 0.
+    #[reflect(min = 0.01)]
+    pub shake_seconds: f32,
+    /// How long it has been shaking altogether.
+    pub shaken: f64,
+}
+
+/// How exactly the pixels of the art and those of the picture fit.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Reflect)]
+pub enum PixelPerfect {
+    /// Any size. Pixels of the art are sharp, but not all equally large.
+    #[default]
+    Off,
+    /// A pixel of the art is a whole number of pixels, and everything lies on their grid. The height
+    /// that can be seen is only about `height`. What is turned, shapes, text and light stay fine.
+    Snap,
+    /// Like `snap`, but everything is drawn small and then enlarged. So also what is turned and all
+    /// light has large pixels, as on an old console.
+    Retro,
+}
+
+impl Default for Camera2 {
+    fn default() -> Self {
+        Self {
+            height: 10.,
+            zoom: 1.,
+            pixel_perfect: PixelPerfect::Off,
+            pixels_per_unit: 16.,
+            limits: None,
+            background: Color::new(0.11, 0.12, 0.16, 1.),
+            active: true,
+            follow: None,
+            offset: Vec2::ZERO,
+            dead_zone: Vec2::ZERO,
+            smoothing: 0.1,
+            arrived: false,
+            trauma: 0.,
+            shake_size: 0.5,
+            shake_degrees: 0.,
+            shake_seconds: 0.6,
+            shaken: 0.,
+        }
+    }
+}
+
+impl Camera2 {
+    /// Shows this many units from top to bottom.
+    pub fn new(height: f32) -> Self {
+        Self { height, ..Self::default() }
+    }
+    pub fn follow(mut self, entity: Entity) -> Self {
+        self.follow = Some(entity);
+        self
+    }
+    /// Shake more: 0.2 for a step of a giant, 1 for an explosion.
+    pub fn shake(&mut self, trauma: f32) {
+        self.trauma = (self.trauma + trauma).clamp(0., 1.);
+    }
+    /// How far it is moved and turned by the shaking.
+    fn shaking(&self) -> (Vec2, f32) {
+        if self.trauma <= 0. {
+            return (Vec2::ZERO, 0.);
+        }
+        let hard = self.trauma * self.trauma;
+        // Two waves whose lengths do not fit together look random and yet are smooth.
+        let wave = |a: f64, b: f64, start: f64| {
+            (0.6 * real::sin(self.shaken * a + start) + 0.4 * real::sin(self.shaken * b + start * 2.)) as f32
+        };
+        let way = Vec2::new(wave(71., 113., 0.3), wave(83., 127., 1.7));
+        (way * f64::from(hard * self.shake_size), wave(67., 101., 2.9) * hard * self.shake_degrees)
+    }
+}
+
+/// Moves all cameras after what they follow, and lets their shaking fade. Call it in the step, after
+/// everything has moved.
+pub fn follow(world: &mut World, seconds: f64) {
+    for entity in world.having::<&Camera2>() {
+        let Some(camera) = world.get::<Camera2>(entity) else { continue };
+        let goal = camera.follow.filter(|goal| world.contains(*goal)).map(|goal| global2(world, goal).origin);
+        let place = global2(world, entity).origin;
+        let mut way = Vec2::ZERO;
+        if let Some(goal) = goal {
+            let goal = goal + camera.offset;
+            way = goal - place;
+            if camera.arrived {
+                let free = camera.dead_zone * 0.5;
+                way -= way.clamp(-free, free);
+                if camera.smoothing > 0. {
+                    way = way * (1. - real::pow(0.5, seconds / f64::from(camera.smoothing)));
+                }
+            }
+        }
+        // Do not touch what stays as it is, so that a copy of the world stays cheap.
+        if goal.is_some() && !camera.arrived || camera.trauma > 0. {
+            let camera = world.get_mut::<Camera2>(entity).expect("it was just there");
+            camera.arrived |= goal.is_some();
+            if camera.trauma > 0. {
+                camera.shaken += seconds;
+                camera.trauma = (camera.trauma - seconds as f32 / camera.shake_seconds.max(0.01)).max(0.);
+            }
+        }
+        if way != Vec2::ZERO {
+            // The way is in the world, and the transform counts from the parent.
+            let parent = world.parent(entity).map_or(Transform2D::IDENTITY, |parent| global2(world, parent));
+            let way = parent.affine_inverse().basis_xform(way);
+            match world.get_mut::<Transform2>(entity) {
+                Some(transform) => transform.position += way,
+                None => drop(world.insert(entity, Transform2::at(way))),
+            }
+        }
+    }
+}
+
+/// Where things were before the last step, so that a picture can show them between two steps.
+///
+/// Call [`remember`](Self::remember) before each step and give it to [`Shot::between`](crate::Shot::between).
+#[derive(Clone, Debug, Default)]
+pub struct Past(Vec<Option<(Entity, Transform2)>>);
+
+impl Past {
+    pub fn remember(&mut self, world: &World) {
+        self.0.iter_mut().for_each(|place| *place = None);
+        for (entity, transform) in world.all::<Transform2>() {
+            if entity.index() >= self.0.len() {
+                self.0.resize(entity.index() + 1, None);
+            }
+            self.0[entity.index()] = Some((entity, *transform));
+        }
+    }
+    /// For what jumps to another place: it shall not be seen on the way.
+    pub fn forget(&mut self, entity: Entity) {
+        if let Some(place) = self.0.get_mut(entity.index()) {
+            *place = None;
+        }
+    }
+    fn get(&self, entity: Entity) -> Option<&Transform2> {
+        self.0.get(entity.index())?.as_ref().filter(|(of, _)| *of == entity).map(|(_, transform)| transform)
+    }
+}
+
+/// A moment between two steps.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Moment<'a>(pub Option<(&'a Past, f64)>);
+
+impl Moment<'_> {
+    pub fn global(&self, world: &World, entity: Entity) -> Transform2D {
+        let Some((past, weight)) = self.0 else { return global2(world, entity) };
+        global_from(world, entity, |entity| {
+            let now = world.get::<Transform2>(entity)?;
+            Some(past.get(entity).map_or(*now, |before| before.between(now, weight)))
+        })
+    }
+}
+
+/// A camera together with the size of a picture: where everything is in it.
+///
+/// A place in the picture is in pixels from the upper left. In the world Y is up.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct View2 {
+    pub size: [u32; 2],
+    /// The place in the world in the middle of the picture.
+    pub center: Vec2,
+    pub degrees: f32,
+    /// Pixels for one unit of the world.
+    pub scale: f32,
+    pub background: Color,
+    pub pixel_perfect: PixelPerfect,
+    /// Pixels of the art in one unit.
+    pub(crate) grid: f32,
+}
+
+impl View2 {
+    /// Without a camera in the world.
+    pub fn new(center: Vec2, height: f32, size: [u32; 2]) -> Self {
+        let camera = Camera2 { height, ..Camera2::default() };
+        Self::through(&camera, center, 0., size)
+    }
+
+    /// The view of a camera, or without one the view of the first active camera. A world without a
+    /// camera is seen from its middle.
+    pub fn of(world: &World, camera: Option<Entity>, size: [u32; 2]) -> Self {
+        Self::at(world, camera, size, Moment::default())
+    }
+
+    pub(crate) fn at(world: &World, camera: Option<Entity>, size: [u32; 2], moment: Moment<'_>) -> Self {
+        let entity = camera.or_else(|| world.all::<Camera2>().find(|(_, camera)| camera.active).map(|(e, _)| e));
+        let Some((entity, camera)) = entity.and_then(|e| Some((e, world.get::<Camera2>(e)?))) else {
+            return Self::new(Vec2::ZERO, Camera2::default().height, size);
+        };
+        let place = moment.global(world, entity);
+        Self::through(camera, place.origin, place.get_rotation().to_degrees() as f32, size)
+    }
+
+    fn through(camera: &Camera2, center: Vec2, degrees: f32, size: [u32; 2]) -> Self {
+        let size = size.map(|n| n.max(1));
+        let height = f64::from(camera.height / camera.zoom.max(0.001)).max(0.001);
+        let mut scale = f64::from(size[1]) / height;
+        let grid = camera.pixels_per_unit.max(0.01);
+        if camera.pixel_perfect != PixelPerfect::Off {
+            scale = (scale / f64::from(grid)).round().max(1.) * f64::from(grid);
+        }
+        let mut center = center;
+        if let Some(limits) = camera.limits {
+            let limits = limits.abs();
+            for axis in 0..2 {
+                let half = (f64::from(size[axis]) / scale * 0.5) as f32;
+                let (low, high) = (limits.position[axis] + half, limits.position[axis] + limits.size[axis] - half);
+                center[axis] = if low <= high { center[axis].clamp(low, high) } else { (low + high) * 0.5 };
+            }
+        }
+        // Also at a limit, which a small stage always is.
+        let (way, turn) = camera.shaking();
+        Self {
+            size,
+            center: center + way,
+            degrees: degrees + turn,
+            scale: scale as f32,
+            background: camera.background,
+            pixel_perfect: camera.pixel_perfect,
+            grid,
+        }
+    }
+
+    /// The place in the picture that everything counts from. On whole pixels, if the art shall be.
+    fn middle(&self) -> Vec2 {
+        let half = Vec2::new(self.size[0] as f32 * 0.5, self.size[1] as f32 * 0.5);
+        if self.pixel_perfect == PixelPerfect::Off { half } else { half.floor() }
+    }
+    /// How many pixels of the picture are one of the art.
+    pub(crate) fn enlarged(&self) -> f32 {
+        (self.scale / self.grid).round().max(1.)
+    }
+    /// The nearest place on the grid of the art.
+    pub(crate) fn on_grid(&self, place: Vec2) -> Vec2 {
+        let grid = f64::from(self.grid);
+        Vec2::new(((place.x() * grid).round() / grid) as f32, ((place.y() * grid).round() / grid) as f32)
+    }
+
+    /// From a place in the world to one in the picture.
+    pub fn matrix(&self) -> Transform2D {
+        let center = if self.pixel_perfect == PixelPerfect::Snap { self.on_grid(self.center) } else { self.center };
+        let turned = if self.degrees == 0. {
+            Transform2D::IDENTITY
+        } else {
+            Transform2D::from_rotation(-f64::from(self.degrees).to_radians(), Vec2::ZERO)
+        };
+        let scale = self.scale;
+        let look = |v: Vec2| Vec2::new(v.x * scale, -v.y * scale);
+        let (x, y) = (look(turned.x), look(turned.y));
+        let flat = Transform2D::new(x, y, Vec2::ZERO);
+        Transform2D { origin: self.middle() - flat.basis_xform(center), ..flat }
+    }
+    pub fn to_screen(&self, place: Vec2) -> Vec2 {
+        // Subtract first, so that a place far from the middle of the world keeps its digits.
+        let matrix = self.matrix();
+        let zero = matrix.affine_inverse() * Vec2::ZERO;
+        matrix.basis_xform(place - zero)
+    }
+    pub fn to_world(&self, pixel: Vec2) -> Vec2 {
+        self.matrix().affine_inverse() * pixel
+    }
+    /// The smallest upright rectangle of the world around everything that can be seen.
+    pub fn visible(&self) -> Rect2 {
+        let picture = Rect2::new(Vec2::ZERO, Vec2::new(self.size[0] as f32, self.size[1] as f32));
+        self.matrix().affine_inverse() * picture
+    }
+
+    /// For `Retro`: the small picture, and where the first pixel of the large one lies in it, in pixels
+    /// of the large one.
+    pub(crate) fn small(&self) -> (Self, [i32; 2]) {
+        let times = self.enlarged();
+        // One more at every side, because the large picture can begin within a pixel of the art.
+        let size = self.size.map(|n| ((n as f32 / times).ceil() as u32 + 3).next_multiple_of(2));
+        let center = self.on_grid(self.center);
+        let small = Self { size, center, scale: self.grid, pixel_perfect: PixelPerfect::Snap, ..*self };
+        let turned = Transform2D::from_rotation(-f64::from(self.degrees).to_radians(), Vec2::ZERO);
+        let rest = turned.basis_xform(self.center - center) * f64::from(self.scale);
+        let start = |axis: usize, rest: f32| {
+            let middle = (self.size[axis] / 2) as f32;
+            (size[axis] / 2) as i32 * times as i32 - middle as i32 + rest.round() as i32
+        };
+        (small, [start(0, rest.x), start(1, -rest.y)])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agentengine_core::rect2;
+
+    fn close(a: Vec2, b: Vec2) {
+        assert!((a - b).length() < 1e-3, "{a:?} is not {b:?}");
+    }
+
+    #[test]
+    fn from_the_world_to_the_picture_and_back() {
+        let view = View2::new(Vec2::new(5., 2.), 10., [200, 100]);
+        close(view.to_screen(Vec2::new(5., 2.)), Vec2::new(100., 50.));
+        close(view.to_screen(Vec2::new(6., 3.)), Vec2::new(110., 40.));
+        assert!(view.visible().is_equal_approx(rect2(-5., -3., 20., 10.)));
+        let turned = View2 { degrees: 90., ..view };
+        // A camera that is turned to the left sees what is above it at its right.
+        close(turned.to_screen(Vec2::new(5., 3.)), Vec2::new(110., 50.));
+        for pixel in [Vec2::ZERO, Vec2::new(33., 71.)] {
+            close(turned.to_screen(turned.to_world(pixel)), pixel);
+        }
+    }
+
+    #[test]
+    fn a_camera_follows_within_its_limits() {
+        let mut world = World::new();
+        let hero = world.spawn("hero");
+        let eye = world.spawn("eye");
+        world.with(hero, Transform2::at(Vec2::new(50., 0.)));
+        let limits = Some(rect2(0., 0., 60., 40.));
+        let camera = Camera2 { dead_zone: Vec2::new(4., 4.), smoothing: 0.5, limits, ..Camera2::new(10.) };
+        world.with(eye, camera.follow(hero));
+        let place = |world: &World| world.get::<Transform2>(eye).unwrap().position;
+        follow(&mut world, 1. / 60.);
+        assert_eq!(place(&world), Vec2::new(50., 0.), "the first step jumps");
+        assert_eq!(View2::of(&world, None, [200, 100]).center, Vec2::new(50., 5.));
+
+        world.get_mut::<Transform2>(hero).unwrap().position.x = 52.;
+        follow(&mut world, 1. / 60.);
+        assert_eq!(place(&world).x, 50., "inside of the dead zone");
+        world.get_mut::<Transform2>(hero).unwrap().position.x = 62.;
+        follow(&mut world, 0.5);
+        assert!((place(&world).x - 55.).abs() < 1e-3, "half of the way to the edge of the zone");
+        // The state goes on, and only the picture stops.
+        assert_eq!(View2::of(&world, None, [200, 100]).center.x, 50.);
+    }
+
+    #[test]
+    fn a_shake_fades_and_repeats_exactly() {
+        let run = || {
+            let mut world = World::new();
+            let eye = world.spawn("eye");
+            world.insert(eye, Camera2::default());
+            world.get_mut::<Camera2>(eye).unwrap().shake(1.);
+            let mut centers = Vec::new();
+            for _ in 0..60 {
+                follow(&mut world, 1. / 60.);
+                centers.push(View2::of(&world, None, [160, 90]).center);
+            }
+            centers
+        };
+        let centers = run();
+        assert_eq!(centers, run());
+        assert!(centers[0] != Vec2::ZERO && centers[59] == Vec2::ZERO);
+    }
+
+    #[test]
+    fn perfect_pixels_are_whole() {
+        let camera = Camera2 { pixel_perfect: PixelPerfect::Snap, ..Camera2::new(11.) };
+        let view = View2::through(&camera, Vec2::new(0.333, 0.1), 0., [1281, 721]);
+        assert_eq!(view.scale, 64., "721 / 11 / 16 is about 4");
+        let place = view.to_screen(Vec2::new(1.0 / 16., 3.));
+        close(place, place.round());
+    }
+
+    #[test]
+    fn a_picture_between_two_steps() {
+        let mut world = World::new();
+        let ship = world.spawn("ship");
+        let flag = world.spawn("flag");
+        world.with(ship, Transform2::at(Vec2::ZERO)).with(flag, Transform2::at(Vec2::new(0., 2.)));
+        world.attach(flag, Some(ship)).unwrap();
+        let mut past = Past::default();
+        past.remember(&world);
+        world.get_mut::<Transform2>(ship).unwrap().position.x = 4.;
+        let half = Moment(Some((&past, 0.5)));
+        assert_eq!(half.global(&world, flag).origin, Vec2::new(2., 2.));
+        past.forget(ship);
+        assert_eq!(Moment(Some((&past, 0.5))).global(&world, flag).origin, Vec2::new(4., 2.));
+    }
+}

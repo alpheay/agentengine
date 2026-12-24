@@ -280,12 +280,15 @@ dependencies = [
 name = "agentengine-sprite"
 version = "0.1.0"
 dependencies = [
+ "agentengine-canvas",
  "agentengine-core",
  "agentengine-gpu",
  "agentengine-reflect",
- "agentengine-render",
  "agentengine-testkit",
  "agentengine-world",
+ "bytemuck",
+ "toml",
+ "wgpu",
 ]
 
 [[package]]
