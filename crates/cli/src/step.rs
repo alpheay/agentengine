@@ -304,9 +304,11 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
             let value = joined(args)?.map(|word| words::json(&word)).transpose()?;
             plain("act", json!({"path": path, "act": act, "value": value}))
         }
-        "ui" | "inspect" | "controls" | "scenes" | "scenarios" | "hash" | "pause" | "resume" => {
-            plain(name, Value::Null)
+        "inspect" => {
+            let at = args.text("--at")?.map(|text| side(&text)).transpose()?;
+            plain(name, json!({"view": args.text("--view")?, "at": at}))
         }
+        "ui" | "controls" | "scenes" | "scenarios" | "hash" | "pause" | "resume" => plain(name, Value::Null),
         "describe" => plain(name, json!({"about": args.maybe()?.map(|word| word.text).unwrap_or_default()})),
         "scene" | "scenario" => plain(name, json!({"name": args.need("a name")?.text})),
         "reload" => Action::Reload,
@@ -452,7 +454,9 @@ fn point(text: &str) -> Result<Value> {
 /// `1280x720`.
 fn side(text: &str) -> Result<Value> {
     let sides = text.split_once(['x', ',']).and_then(|(w, h)| Some([w.parse::<u32>().ok()?, h.parse::<u32>().ok()?]));
-    sides.map(|sides| json!(sides)).ok_or_else(|| Problem::usage(format!("`{text}` is no size")).fix("write 1280x720"))
+    sides
+        .map(|sides| json!(sides))
+        .ok_or_else(|| Problem::usage(format!("`{text}` is not two whole numbers")).fix("write 1280x720"))
 }
 
 /// `key NAME down`, `button NAME up`, `pointer X Y`, `wheel X Y` or `text TEXT`.

@@ -27,10 +27,14 @@ fn write(value: &Value, digits: i32, inside: bool, out: &mut String) {
         ),
         Value::String(text) if is_plain(text, inside) => out.push_str(text),
         Value::Array(list) => {
+            // What is nothing beside the others is zero, as in a position or a rotation.
+            let size = |item: &Value| item.as_f64().map_or(0., f64::abs);
+            let largest = if is_vector(list) { list.iter().map(size).fold(0., f64::max) } else { 0. };
             out.push('[');
             for (i, item) in list.iter().enumerate() {
                 out.push_str(if i > 0 { ", " } else { "" });
-                write(item, digits, true, out);
+                let is_nothing = item.is_f64() && size(item) < largest * 1e-5;
+                if is_nothing { out.push('0') } else { write(item, digits, true, out) }
             }
             out.push(']');
         }
@@ -115,15 +119,54 @@ pub fn anything(value: &Value) -> Vec<String> {
     let mut out = Vec::new();
     match value {
         Value::Null => {}
+        Value::Array(list) if list.is_empty() => {}
         Value::String(text) => out.extend(text.trim_end().lines().map(str::to_owned)),
-        Value::Array(list) if !list.is_empty() && list.iter().all(is_flat) => return objects(list),
+        Value::Array(list) if list.iter().all(is_flat) => return objects(list, DIGITS),
         Value::Array(list) if list.iter().all(|item| !item.is_object() && !item.is_array()) => {
             out.push(list.iter().map(brief).collect::<Vec<_>>().join(", "));
         }
         Value::Array(list) => list.iter().enumerate().for_each(|(i, item)| lines(&i.to_string(), item, &mut out)),
+        Value::Object(parts) if !parts.is_empty() => {
+            for (key, part) in parts {
+                match part.as_array().filter(|list| list.len() > 1 && list.iter().all(is_flat)) {
+                    Some(list) => {
+                        out.push(format!("{key}:"));
+                        out.extend(objects(list, DIGITS).iter().map(|line| format!("  {line}")));
+                    }
+                    None => lines(key, part, &mut out),
+                }
+            }
+        }
         other => lines("", other, &mut out),
     }
     out
+}
+
+/// What `inspect` answers. Of what cannot be seen only the names matter.
+pub fn seen(value: &Value) -> Vec<String> {
+    let mut value = value.clone();
+    let mut away = Vec::new();
+    for (list, why, before) in [("hidden", "hidden_by", "hidden by "), ("outside", "where", "outside, ")] {
+        let Some(things) = value.as_object_mut().and_then(|parts| parts.remove(list)) else { continue };
+        let mut groups: Vec<(&str, Vec<&str>)> = Vec::new();
+        for thing in things.as_array().into_iter().flatten() {
+            let [name, why] = ["entity", why].map(|key| thing[key].as_str().unwrap_or_default());
+            match groups.iter_mut().find(|(known, _)| *known == why) {
+                Some((_, names)) => names.push(name),
+                None => groups.push((why, vec![name])),
+            }
+        }
+        away.extend(groups.iter().map(|(why, names)| format!("{before}{why}: {}", names.join(", "))));
+    }
+    let mut out = anything(&value);
+    out.extend(away);
+    out
+}
+
+/// A list of things as a table, with fewer digits.
+pub fn table_of(list: &Value, digits: i32) -> Vec<String> {
+    let list = list.as_array().map(Vec::as_slice).unwrap_or_default();
+    if list.is_empty() || !list.iter().all(is_flat) { Vec::new() } else { objects(list, digits) }
 }
 
 fn is_flat(value: &Value) -> bool {
@@ -131,14 +174,16 @@ fn is_flat(value: &Value) -> bool {
 }
 
 /// Things of one kind as a table with a column for each key.
-fn objects(list: &[Value]) -> Vec<String> {
+fn objects(list: &[Value], digits: i32) -> Vec<String> {
     let mut keys: Vec<&str> = Vec::new();
     for key in list.iter().filter_map(Value::as_object).flat_map(Map::keys) {
         if !keys.contains(&key.as_str()) {
             keys.push(key);
         }
     }
-    let row = |item: &Value| keys.iter().map(|key| item.get(*key).map_or_else(String::new, brief)).collect();
+    let row = |item: &Value| {
+        keys.iter().map(|key| item.get(*key).map_or_else(String::new, |cell| brief_with(cell, digits))).collect()
+    };
     let rows: Vec<Vec<String>> = list.iter().map(row).collect();
     table(&keys, &rows)
 }
@@ -256,8 +301,12 @@ pub fn held(controls: &Value) -> Option<String> {
     (!all.is_empty()).then(|| format!("still held, because a save does not have the controls: {}", all.join(", ")))
 }
 
-/// Values over time: one row for each look, one column for each part that changes.
-pub fn history(rows: &[(u64, Vec<(String, Value)>)]) -> Vec<String> {
+/// So many values that do not change are told.
+const STILL: usize = 6;
+
+/// Values over time: one row for each look, one column for each part that changes. Rows that say the same are one, unless
+/// `all` is wanted. A part that is `hidden` is only named.
+pub fn history(rows: &[(u64, Vec<(String, Value)>)], hidden: impl Fn(&str) -> bool, all: bool) -> Vec<String> {
     let mut paths: Vec<&str> = Vec::new();
     for (path, _) in rows.iter().flat_map(|(_, parts)| parts) {
         if !paths.contains(&path.as_str()) {
@@ -267,8 +316,12 @@ pub fn history(rows: &[(u64, Vec<(String, Value)>)]) -> Vec<String> {
     let at = |parts: &[(String, Value)], path: &str| {
         parts.iter().find(|(p, _)| p == path).map_or_else(|| "-".into(), |(_, value)| brief_with(value, 5))
     };
-    let (mut moving, mut still) = (Vec::new(), Vec::new());
+    let (mut moving, mut still, mut left) = (Vec::new(), Vec::new(), 0);
     for path in paths {
+        if !all && hidden(path) {
+            left += 1;
+            continue;
+        }
         let column: Vec<String> = rows.iter().map(|(_, parts)| at(parts, path)).collect();
         if column.len() > 1 && column.iter().all(|cell| *cell == column[0]) {
             still.push(format!("{path} = {}", column[0]));
@@ -285,14 +338,38 @@ pub fn history(rows: &[(u64, Vec<(String, Value)>)]) -> Vec<String> {
             out.push(format!("in {}", &moving[0].0[..shared]));
         }
         let head: Vec<&str> = ["tick"].into_iter().chain(moving.iter().map(|(path, _)| &path[shared..])).collect();
-        let row = |(i, (tick, _)): (usize, &(u64, _))| {
-            [tick.to_string()].into_iter().chain(moving.iter().map(|(_, column)| column[i].clone())).collect()
-        };
-        let cells: Vec<Vec<String>> = rows.iter().enumerate().map(row).collect();
+        let mut cells: Vec<Vec<String>> = Vec::new();
+        // The tick at which the last row begins.
+        let mut first = 0;
+        for (i, (tick, _)) in rows.iter().enumerate() {
+            let own = moving.iter().map(|(_, column)| column[i].clone());
+            match cells.last_mut() {
+                Some(last) if !all && last.iter().skip(1).cloned().eq(own.clone()) => {
+                    last[0] = format!("{first}-{tick}")
+                }
+                _ => {
+                    first = *tick;
+                    cells.push([tick.to_string()].into_iter().chain(own).collect());
+                }
+            }
+        }
         out.extend(table(&head, &cells));
     }
+    let more = if all { 0 } else { still.len().saturating_sub(STILL) };
     if !still.is_empty() {
-        out.push(format!("unchanged: {}", still.join(", ")));
+        let more = if more > 0 { format!(", and {more} more") } else { String::new() };
+        out.push(format!(
+            "unchanged: {}{more}",
+            still[..still.len().min(if all { usize::MAX } else { STILL })].join(", ")
+        ));
+    }
+    if left + more > 0 {
+        let notes = if left > 0 {
+            format!("left out: {} that the engine notes for itself. ", crate::compile::many(left, "value"))
+        } else {
+            String::new()
+        };
+        out.push(format!("{notes}`--all` shows all values and rows"));
     }
     out
 }
@@ -327,6 +404,8 @@ mod tests {
 
     #[test]
     fn numbers_keep_seven_digits() {
+        assert_eq!(brief(&json!([1.2e-9, 0.01, 3.9])), "[0, 0.01, 3.9]");
+        assert_eq!(brief(&json!([1.2e-9, 0.0])), "[1.2e-9, 0]");
         for (number, text) in [
             (0.30000000000000004, "0.3"),
             (-1.23456789, "-1.234568"),
@@ -395,18 +474,18 @@ mod tests {
         };
         let rows = [row(8, 1.0), row(10, 0.123456)];
         assert_eq!(
-            history(&rows),
+            history(&rows, |_| false, false),
             ["in w/", "tick  p/y      q", "8     1        8", "10    0.12346  10", "unchanged: w/p/hp = 3"]
         );
         // Something that is gone after a while leaves a gap.
         let rows =
             [(1, vec![("a".to_owned(), json!(1)), ("b".to_owned(), json!(5))]), (2, vec![("a".to_owned(), json!(2))])];
-        assert_eq!(history(&rows), ["tick  a  b", "1     1  5", "2     2  -"]);
+        assert_eq!(history(&rows, |_| false, false), ["tick  a  b", "1     1  5", "2     2  -"]);
         let controls =
             json!({"actions": {"jump": {"held": true}, "dash": {"held": false}}, "axes": {"right": {"value": 1.0}}});
         assert!(held(&controls).unwrap().ends_with(": jump, axis right = 1"), "{:?}", held(&controls));
         assert_eq!(held(&json!({"actions": {}, "axes": {"right": {"value": 0}}})), None);
-        assert_eq!(history(&[(1, vec![("w/p/y".to_owned(), json!(1))])]), ["tick  w/p/y", "1     1"]);
+        assert_eq!(history(&[(1, vec![("w/p/y".to_owned(), json!(1))])], |_| false, false), ["tick  w/p/y", "1     1"]);
     }
 
     #[test]
@@ -416,5 +495,54 @@ mod tests {
         assert_eq!(anything(&json!("two\nlines\n")), ["two", "lines"]);
         assert_eq!(anything(&Value::Null), Vec::<String>::new());
         assert_eq!(cut(vec!["a".into(), "b".into(), "c".into()], 1, "use --all"), ["a", "... 2 more lines: use --all"]);
+    }
+
+    #[test]
+    fn rows_that_say_the_same_are_one() {
+        let row = |tick, y: f64| {
+            let still = (0..9).map(|i| (format!("w/p/s{i}"), json!(0)));
+            (
+                tick,
+                [("w/p/y".to_owned(), json!(y)), ("w/p/note".to_owned(), json!(tick))]
+                    .into_iter()
+                    .chain(still)
+                    .collect(),
+            )
+        };
+        let rows = [row(0, 1.), row(2, 1.), row(4, 1.), row(6, 3.)];
+        let note = |path: &str| path.ends_with("note");
+        let short = [
+            "tick  w/p/y",
+            "0-4   1",
+            "6     3",
+            "unchanged: w/p/s0 = 0, w/p/s1 = 0, w/p/s2 = 0, w/p/s3 = 0, w/p/s4 = 0, w/p/s5 = 0, and 3 more",
+            "left out: 1 value that the engine notes for itself. `--all` shows all values and rows",
+        ];
+        assert_eq!(history(&rows, note, false), short);
+        let all = history(&rows, note, true);
+        assert!(all.len() == 7 && all[1] == "tick  y  note" && all[6].ends_with("w/p/s8 = 0"), "{all:?}");
+    }
+
+    #[test]
+    fn what_a_picture_shows_is_a_table() {
+        let value = json!({
+            "size": [64, 36],
+            "entities": [{"entity": "wall", "share": 0.5}, {"entity": "ball", "share": 0.1, "hidden_by": "wall"}],
+            "hidden": [{"entity": "coin", "rect": [1, 2, 3, 4], "hidden_by": "wall"}],
+            "outside": [{"entity": "a", "where": "left"}, {"entity": "b", "where": "right"}, {"entity": "c", "where": "left"}],
+            "texts": [{"text": "won"}],
+        });
+        let expected = [
+            "size = [64, 36]",
+            "entities:",
+            "  entity  share  hidden_by",
+            "  wall    0.5",
+            "  ball    0.1    wall",
+            "texts = [{text: won}]",
+            "hidden by wall: coin",
+            "outside, left: a, c",
+            "outside, right: b",
+        ];
+        assert_eq!(seen(&value), expected);
     }
 }

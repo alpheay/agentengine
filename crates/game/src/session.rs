@@ -209,9 +209,13 @@ impl<G: Game> Session<G> {
         let mut faults = files.read(true);
         let base = Base::open::<G>(&folder)?;
         faults.extend(base.check());
-        let first = first::<G>(seed, scene, &base).inspect_err(|fault| {
-            // It names only one of the mistakes.
-            faults.iter().filter(|other| *other != fault).for_each(|other| eprintln!("{other}"));
+        let first = first::<G>(seed, scene, &base).map_err(|fault| {
+            // It names only one of the mistakes, or several in one text. Here is each by itself.
+            let known = |line: &str| faults.iter().any(|other| line.contains(&other.cause));
+            let at = faults.iter().rposition(|other| fault.cause.contains(&other.cause));
+            let last = at.filter(|_| fault.cause.lines().all(known)).map(|at| faults.remove(at));
+            faults.iter().filter(|other| **other != fault).for_each(|other| eprintln!("{other}"));
+            last.unwrap_or(fault)
         })?;
         let mut session = Self::with(State::new(first, base), settings, controls, files, folder);
         session.seed = seed;
@@ -633,7 +637,8 @@ impl<G: Game> Session<G> {
 
     /// The state with its tick. [`load`](Self::load) and `--state` take it.
     pub fn save(&self) -> Vec<u8> {
-        let mut text = json!({"game": G::NAME, "tick": self.tick.0, "seed": self.seed}).to_string();
+        let scenes = format!("{:016x}", self.base().scenes.hash());
+        let mut text = json!({"game": G::NAME, "tick": self.tick.0, "seed": self.seed, "scenes": scenes}).to_string();
         // Not through a value: a world can be large.
         text.pop();
         text.push_str(",\"state\":");
@@ -665,6 +670,11 @@ impl<G: Game> Session<G> {
         self.edited();
         self.trail.begin(self.state.game.world(), self.tick);
         notes.iter().for_each(|note| self.note(note));
+        let scenes = saved["scenes"].as_str().and_then(|hash| u64::from_str_radix(hash, 16).ok());
+        if scenes.is_some_and(|hash| hash != self.base().scenes.hash()) {
+            let cause = "warning: the scene files have changed since this state was saved, and it goes on without that";
+            self.fault(&Fault::new(cause).fix("`scene NAME` or `run` begins anew with them"));
+        }
         Ok(())
     }
 

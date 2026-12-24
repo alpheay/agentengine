@@ -20,6 +20,12 @@ pub struct Marks {
 }
 
 impl Marks {
+    /// Whether a path is a note of the code.
+    pub fn is_memory(&self, path: &str) -> bool {
+        let path = keys(path);
+        self.memory.iter().any(|above| within(&path, above))
+    }
+
     pub fn read(value: &Value) -> Self {
         let paths = |key: &str| {
             let paths = value[key].as_array().into_iter().flatten();
@@ -61,15 +67,6 @@ fn near(old: &Value, new: &Value, fits: &dyn Fn(f64, f64) -> bool) -> bool {
     }
 }
 
-/// A vector in which what is nothing beside the largest number is zero.
-fn calm(value: &Value) -> Value {
-    let Some(list) = value.as_array() else { return value.clone() };
-    let size = |value: &Value| value.as_f64().map_or(0., f64::abs);
-    let largest = list.iter().map(size).fold(0., f64::max);
-    let calm = |item: &Value| if item.is_f64() && size(item) < largest * 1e-5 { 0.into() } else { item.clone() };
-    list.iter().map(calm).collect()
-}
-
 /// What has changed, a line for each part, and in the last line what is left out.
 pub fn digest(before: &Value, after: &Value, marks: &Marks) -> Vec<String> {
     let mut changes = Vec::new();
@@ -78,6 +75,8 @@ pub fn digest(before: &Value, after: &Value, marks: &Marks) -> Vec<String> {
     let (mut still, mut memory): (Vec<String>, Vec<String>) = Default::default();
     // The same change of several entities is one line, at the place of the first.
     let mut same: Vec<(Vec<String>, String, String)> = Vec::new();
+    // So is a part that several got or lost.
+    let mut parts: Vec<Parts> = Vec::new();
     for Change { path, old, new } in changes {
         let keys = keys(&path);
         let entity = marks.entity(&keys);
@@ -93,7 +92,17 @@ pub fn digest(before: &Value, after: &Value, marks: &Marks) -> Vec<String> {
             let value = old.or(new).unwrap_or(&Value::Null);
             match entity {
                 Some((name, [])) => came.push((sign, name.to_owned(), looks(value), place(value))),
-                _ => out.push((None, format!("{sign} {}", show::clip(&path, value)))),
+                Some((name, rest)) => {
+                    let (rest, one) = (rest.join("/"), (name.to_owned(), value));
+                    match parts.iter_mut().find(|known| known.sign == sign && known.rest == rest) {
+                        Some(known) => known.of.push(one),
+                        None => {
+                            out.push((Some(Line::Parts(parts.len())), String::new()));
+                            parts.push(Parts { sign, rest, of: vec![one] });
+                        }
+                    }
+                }
+                None => out.push((None, format!("{sign} {}", show::clip(&path, value)))),
             }
             continue;
         };
@@ -109,7 +118,7 @@ pub fn digest(before: &Value, after: &Value, marks: &Marks) -> Vec<String> {
             add(&mut still, entity.map_or(path, |(name, _)| name.to_owned()));
             continue;
         }
-        let change = show::arrow(&calm(old), &calm(new), DIGITS);
+        let change = show::arrow(old, new, DIGITS);
         let Some((name, rest)) = entity else {
             out.push((None, format!("{path}: {change}")));
             continue;
@@ -118,20 +127,23 @@ pub fn digest(before: &Value, after: &Value, marks: &Marks) -> Vec<String> {
         match same.iter_mut().find(|(_, own, known)| *own == rest && *known == change) {
             Some((names, ..)) => names.push(name.to_owned()),
             None => {
-                out.push((Some(same.len()), String::new()));
+                out.push((Some(Line::Same(same.len())), String::new()));
                 same.push((vec![name.to_owned()], rest, change));
             }
         }
     }
     let world = marks.world.as_ref().map(|keys| keys.join("/")).unwrap_or_default();
     let mut lines = grouped(&world, came);
-    lines.extend(out.into_iter().map(|(at, line)| match at.map(|at| &same[at]) {
-        Some((names, rest, change)) => {
-            let names = if names.len() == 1 { names[0].clone() } else { format!("{{{}}}", list(names)) };
-            format!("{}/{rest}: {change}", show::join(&world, &names))
+    for (at, line) in out {
+        match at {
+            Some(Line::Same(at)) => {
+                let (names, rest, change) = &same[at];
+                lines.push(format!("{}/{rest}: {change}", show::join(&world, &together(names))));
+            }
+            Some(Line::Parts(at)) => parts[at].tell(&world, &mut lines),
+            None => lines.push(line),
         }
-        None => line,
-    }));
+    }
     let nothing = lines.is_empty();
     let mut left = Vec::new();
     if !still.is_empty() {
@@ -147,6 +159,39 @@ pub fn digest(before: &Value, after: &Value, marks: &Marks) -> Vec<String> {
         lines.push(format!("{first}left out: {}. `--all` shows them", left.join(", and ")));
     }
     lines
+}
+
+/// Where a line comes from that several changes share.
+enum Line {
+    Same(usize),
+    Parts(usize),
+}
+
+/// A part, such as a component, that entities got or lost.
+struct Parts<'a> {
+    sign: char,
+    rest: String,
+    of: Vec<(String, &'a Value)>,
+}
+
+impl Parts<'_> {
+    fn tell(&self, world: &str, lines: &mut Vec<String>) {
+        let Self { sign, rest, of } = self;
+        let path = |names: &str| format!("{sign} {}/{rest}", show::join(world, names));
+        let names: Vec<String> = of.iter().map(|(name, _)| name.clone()).collect();
+        if of.iter().all(|(_, value)| *value == of[0].1) {
+            lines.push(show::clip(&path(&together(&names)), of[0].1));
+        } else if of.len() <= 2 {
+            lines.extend(of.iter().map(|(name, value)| show::clip(&path(name), value)));
+        } else {
+            lines.push(path(&together(&names)));
+        }
+    }
+}
+
+/// `{a, b}` in place of a name in a path.
+fn together(names: &[String]) -> String {
+    if names.len() == 1 { names[0].clone() } else { format!("{{{}}}", list(names)) }
 }
 
 fn add(list: &mut Vec<String>, name: String) {
@@ -249,6 +294,13 @@ mod tests {
                 "world/{coin-1, coin-2, coin-3, coin-4, coin-5, coin-6 and 3 more}/turn: 1 -> 2"
             ]
         );
+        // What the engine gives to everybody in the first tick.
+        let bodies = |has: bool| {
+            let body = |i: i32| if has { json!({"size": i, "sleeps": false}) } else { json!({}) };
+            json!({"world": {"a": body(1), "b": body(2), "c": body(3)}})
+        };
+        let (none, all) = (bodies(false), bodies(true));
+        assert_eq!(digest(&none, &all, &marks()), ["+ world/{a, b, c}/size", "+ world/{a, b, c}/sleeps = false"]);
         let again = digest(&json!({"world": {"a": {"id": "1v0"}}}), &json!({"world": {"a": {"id": "1v1"}}}), &marks());
         assert_eq!(again, ["world/a is another entity now: 1v0 -> 1v1"]);
     }

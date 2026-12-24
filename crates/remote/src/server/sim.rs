@@ -53,9 +53,11 @@ pub trait SimSide {
     /// empty path is the whole state.
     fn state(&self, path: &str) -> Result<Vec<(String, Value)>>;
 
-    /// Like [`state`](Self::state), but short. A path to a single value always has all of its answer.
-    fn brief(&self, path: &str) -> Result<Brief> {
-        Ok(Brief { parts: self.state(path)?, ..Brief::default() })
+    /// Like [`state`](Self::state), or [`outline`](Self::outline) with a depth, but short. A path to a single value
+    /// always has all of its answer.
+    fn brief(&self, path: &str, depth: Option<usize>) -> Result<Brief> {
+        let parts = depth.map_or_else(|| self.state(path), |depth| self.outline(path, depth))?;
+        Ok(Brief { parts, ..Brief::default() })
     }
 
     /// Like [`state`](Self::state), but only down to `depth`: `{12}` stands for a part with 12 parts.
@@ -445,11 +447,12 @@ fn compare(text: &str) -> Result<Compare> {
 
 fn state(request: &Request, game: &impl SimSide) -> Result<Value> {
     let depth = if request.args()["depth"].is_null() { None } else { Some(request.whole("depth")?) };
+    let depth = depth.map(|depth| usize::try_from(depth).unwrap_or(usize::MAX));
     let mut found = Map::new();
-    if request.args()["brief"] == true && depth.is_none() {
+    if request.args()["brief"] == true {
         let (mut defaults, mut memory) = (0, BTreeSet::new());
         for path in request.paths("paths")? {
-            let brief = game.brief(&path)?;
+            let brief = game.brief(&path, depth)?;
             found.extend(brief.parts);
             defaults += brief.defaults;
             memory.extend(brief.memory);
@@ -458,7 +461,7 @@ fn state(request: &Request, game: &impl SimSide) -> Result<Value> {
     }
     for path in request.paths("paths")? {
         found.extend(match depth {
-            Some(depth) => game.outline(&path, usize::try_from(depth).unwrap_or(usize::MAX))?,
+            Some(depth) => game.outline(&path, depth)?,
             None => game.state(&path)?,
         });
     }

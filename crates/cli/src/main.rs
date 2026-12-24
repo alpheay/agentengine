@@ -73,9 +73,18 @@ fn settings(words: Vec<Word>) -> Result<(Context, String, Vec<Word>)> {
     context.most = if args.flag("--all") { usize::MAX } else { lines.unwrap_or(context.most) };
     context.game =
         args.text("--game")?.or_else(|| std::env::var("AGENTENGINE_GAME").ok().filter(|name| !name.is_empty()));
-    let command = args.next().map_or_else(|| "help".to_owned(), |word| names::meant(&word.text).to_owned());
-    // `quit --all` means the games, and not the lines.
+    let first = args.next();
     let mut rest = args.left();
+    let command = match first {
+        None => "help".to_owned(),
+        // `agentengine "step 5; state"` can only be a script.
+        Some(word) if word.text.contains([' ', ';', '\n']) => {
+            rest.insert(0, word);
+            "do".to_owned()
+        }
+        Some(word) => names::meant(&word.text).to_owned(),
+    };
+    // `quit --all` means the games, and not the lines.
     if command == "quit" && context.most == usize::MAX {
         rest.push("--all".into());
     }

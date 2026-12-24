@@ -199,7 +199,8 @@ impl<'a> Player<'a> {
             Action::Save { name } => {
                 let file = self.saved(name)?;
                 let answer = self.call("save", json!({"file": file}))?;
-                let text = vec![format!("saved {} ({} bytes)", file.display(), show::brief(&answer.value["bytes"]))];
+                let shown = file.strip_prefix(&self.context.folder).unwrap_or(&file).display();
+                let text = vec![format!("saved {shown} ({} bytes)", show::brief(&answer.value["bytes"]))];
                 Ok(Done { tick: answer.tick, value: answer.value, text, quiet: true, ..Done::default() })
             }
             Action::Load { name } => {
@@ -233,7 +234,7 @@ impl<'a> Player<'a> {
             Action::Stats => {
                 let answer = self.call("stats", Value::Null)?;
                 let mut value = json!({"ticks": answer.value});
-                let ms = |key: &str| show::brief(&value["ticks"][key]);
+                let ms = |key: &str| show::brief_with(&value["ticks"][key], 3);
                 let line = format!(
                     "last {} ticks: median {} ms, p99 {} ms, worst {} ms",
                     ms("ticks"),
@@ -244,17 +245,18 @@ impl<'a> Player<'a> {
                 let mut text = vec![line];
                 // A game without a renderer has no frames.
                 if let Ok(frame) = self.optional("frame")? {
-                    text.extend(show::anything(&frame));
+                    text.extend(show::table_of(&frame, 3));
                     value["frame"] = frame;
                 }
                 Ok(Done { tick: answer.tick, value, text, ..Done::default() })
             }
             Action::Call { verb, args } => {
                 let answer = self.call(verb, args.clone())?;
-                let mut text = show::anything(&answer.value);
+                let show = if verb == "inspect" { show::seen } else { show::anything };
+                let mut text = show(&answer.value);
                 let empty = text.is_empty();
                 if empty {
-                    text.push(format!("{verb}: done"));
+                    text.push(if verb == "inspect" { "nothing is there".into() } else { format!("{verb}: done") });
                 } else if verb == "hash" {
                     text = vec![format!("hash {}", text.join(""))];
                 } else if ["pause", "resume"].contains(&verb.as_str()) {
@@ -364,7 +366,7 @@ impl<'a> Player<'a> {
                 tick = rows[rows.len() - 1].0;
             }
         }
-        let mut text = if rows.is_empty() { vec![format!("tick {tick}")] } else { show::history(&rows) };
+        let mut text = if rows.is_empty() { vec![format!("tick {tick}")] } else { self.history(&rows, watch)? };
         let mut value = json!({"steps": count});
         if !rows.is_empty() {
             let row = |(tick, parts): &(u64, Vec<(String, Value)>)| json!({"tick": tick, "values": parts.iter().cloned().collect::<Map<_, _>>()});
@@ -376,6 +378,16 @@ impl<'a> Player<'a> {
             text.extend(changes);
         }
         Ok(Done { tick, value, text, advice: PART, ..Done::default() })
+    }
+
+    /// What the watched values did.
+    fn history(&mut self, rows: &[(u64, Vec<(String, Value)>)], watch: &Watch) -> Result<Vec<String>> {
+        let all = self.context.most == usize::MAX;
+        let marks = if all { None } else { self.optional("marks")?.ok() };
+        let marks = marks.map(|marks| Marks::read(&marks)).unwrap_or_default();
+        // Somebody who names a note wants to see it.
+        let named = watch.paths.iter().any(|path| marks.is_memory(path));
+        Ok(show::history(rows, |path| !named && marks.is_memory(path), all))
     }
 
     /// The state at a path, to ask for the [`changes`](Self::changes) since then.
@@ -434,10 +446,16 @@ impl<'a> Player<'a> {
         };
         let wanted = format!("{path} {word} {value}").trim_end().to_owned();
         let Some(answer) = met else {
-            let table =
-                if rows.is_empty() { String::new() } else { format!("\n  {}", show::history(&rows).join("\n  ")) };
+            let table = if rows.is_empty() {
+                String::new()
+            } else {
+                format!("\n  {}", self.history(&rows, watch)?.join("\n  "))
+            };
             let (_, parts) = self.look(&[path.to_owned()]).unwrap_or_default();
-            return Err(Problem::no(format!("`{wanted}` did not come true in {done} ticks: {}{table}", found(&parts))));
+            return Err(Problem::no(format!(
+                "`{wanted}` did not come true in {done} ticks: {}{table}",
+                found(path, &parts)
+            )));
         };
         let mut text = Vec::new();
         if !watch.paths.is_empty() {
@@ -445,12 +463,16 @@ impl<'a> Player<'a> {
             if rows.last().is_none_or(|(tick, _)| *tick != last.0) {
                 rows.push(last);
             }
-            text = show::history(&rows);
+            text = self.history(&rows, watch)?;
         }
         let part = answer.value["path"].as_str().unwrap_or(path);
         let state =
             if compare == Compare::Gone { "gone".into() } else { format!("= {}", show::brief(&answer.value["value"])) };
-        text.push(format!("tick {} after {done} steps: {part} {state}", answer.tick));
+        text.push(format!(
+            "tick {} after {}: {part} {state}",
+            answer.tick,
+            crate::compile::many(done as usize, "step")
+        ));
         let value = json!({"steps": done, "path": part, "value": answer.value["value"]});
         Ok(Done { tick: answer.tick, value, text, ..Done::default() })
     }
@@ -502,10 +524,13 @@ impl<'a> Player<'a> {
         }
         if !wrong.is_empty() || (parts.is_empty() && compare != Compare::Gone) {
             let within = within.map_or_else(String::new, |within| format!(" within {within}"));
-            return Err(Problem::no(format!("expected `{wanted}`{within}, but at tick {tick} {}", found(&wrong))));
+            return Err(Problem::no(format!(
+                "expected `{wanted}`{within}, but at tick {tick} {}",
+                found(path, &wrong)
+            )));
         }
         self.held += 1;
-        let text = vec![format!("tick {tick}: {}, as expected", found(&parts))];
+        let text = vec![format!("tick {tick}: {}, as expected", found("", &parts))];
         Ok(Done { tick, value: Value::Object(parts.into_iter().collect()), text, quiet: true, ..Done::default() })
     }
 
@@ -617,6 +642,7 @@ impl<'a> Player<'a> {
             let rest = if parts.is_empty() { String::new() } else { show::brief(&Value::Object(parts)) };
             let text =
                 text.map_or_else(String::new, |text| text.as_str().map_or_else(|| text.to_string(), str::to_owned));
+            let text = text.strip_prefix("warning: ").unwrap_or(&text);
             let whole = if event.is_object() { format!("{text} {rest}").trim().to_owned() } else { show::brief(event) };
             format!("{} {}{whole}", entry["tick"], level.unwrap_or_default())
         };
@@ -631,9 +657,15 @@ impl<'a> Player<'a> {
         let mut value = json!({"events": events});
         if let Some(record) = self.game.record.as_ref().filter(|_| since.is_none()) {
             let output = record.output(if level.is_some() { 0 } else { self.context.most.min(2000) / 4 });
+            // A game writes its faults there too.
+            let known = |line: &String| events.iter().any(|entry| entry["event"]["text"] == line.as_str());
+            let new: Vec<&String> = output.iter().filter(|line| !known(line)).collect();
+            if !new.is_empty() {
+                let log = record.log.strip_prefix(&self.context.folder).unwrap_or(&record.log);
+                text.push(format!("output, from {}:", log.display()));
+                text.extend(new.iter().map(|line| format!("  {line}")));
+            }
             if !output.is_empty() {
-                text.push(format!("output, from {}:", record.log.display()));
-                text.extend(output.iter().map(|line| format!("  {line}")));
                 value["output"] = output.into();
             }
         }
@@ -788,7 +820,10 @@ fn place(problem: Problem, steps: &[Step], i: usize, alone: bool) -> Problem {
             if rest > 3 { format!("; {} more", rest - 3) } else { String::new() }
         )
     };
-    let text: String = step.text.lines().next().unwrap_or_default().chars().take(100).collect();
+    // What failed in a block names its own step.
+    let line = step.text.lines().next().unwrap_or_default();
+    let line = if let Action::Repeat { .. } = step.action { line.split('{').next().unwrap_or(line) } else { line };
+    let text: String = line.trim_end().chars().take(100).collect();
     Problem {
         place: format!("step {} of {} (line {}) `{text}`{place}", i + 1, steps.len(), step.line),
         cause: problem.cause + &after,
@@ -796,10 +831,12 @@ fn place(problem: Problem, steps: &[Step], i: usize, alone: bool) -> Problem {
     }
 }
 
-fn found(parts: &[(String, Value)]) -> String {
+/// What is at the path that somebody has asked for.
+fn found(asked: &str, parts: &[(String, Value)]) -> String {
     let one = |(path, value): &(String, Value)| format!("{path} is {}", show::brief(value));
     match parts {
         [] => "nothing is there".into(),
+        [(path, value)] if path == asked => format!("it is {}", show::brief(value)),
         parts if parts.len() > 3 => {
             format!("{} and {} others", parts[..3].iter().map(one).collect::<Vec<_>>().join(", "), parts.len() - 3)
         }

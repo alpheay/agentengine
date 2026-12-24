@@ -31,7 +31,7 @@ Steps, alone as commands or in a SCRIPT:
   sheet VIEW,VIEW [FILE]             several views in one picture; effect:NAME, prefab:NAME, model:NAME alone
   press KEY [--for N], hold KEY, release KEY, axis NAME VALUE, click X Y, type TEXT, input ..     as a player does
   ui, act WIDGET ACTION [VALUE]      the widgets as text; use one
-  inspect                            what is visible in the picture, as data
+  inspect [--view NAME] [--at X,Y]   what is visible in the picture, as data; what is at one of its pixels
   describe [NAME]                    commands and state with their comments and limits
   scenes, scene NAME, scenarios, scenario NAME, controls, reload
   save [NAME], load [NAME]           keep the whole state, go back to it
@@ -109,6 +109,12 @@ record start [FILE] | record stop [FILE]     the same as steps
   in tests/ or for those that are named. It tells what each has at its end that it had not before, so read
   that before you keep it. The old files go to .x/recordings. A recording that began in a new game begins
   again from the scene files of now, any other from the state that it holds."),
+    ("inspect", "\
+inspect [--view NAME] [--at X,Y]
+  What a picture of `shot` would show, without looking at it. `rect` is x, y, width and height in pixels from the
+  upper left corner, `share` the part of the picture that is this, `seen` the part of the thing that nothing
+  covers (all of it if there is no number), and `distance` is from the camera. Then the texts, and the names of
+  what is behind something or outside. --at tells only what is at this pixel, the nearest first."),
     ("replay", "\
 replay FILE
   Builds the game, plays the recording in it and compares the hashes: exit code 0 when all agree, or 1 and
@@ -133,8 +139,8 @@ mcp
     ("step", "\
 step [N] [--watch PATH,..] [--every K] [--diff [PATH]]
   Computes N ticks (one without a number) as fast as it can and holds the world after them.
-  --watch PATH   a table of the values over time, about 20 rows or one every K ticks. Values that never
-                 change stand below it in one line.
+  --watch PATH   a table of the values over time, about 20 looks or one every K ticks. Looks that find the
+                 same are one row, `3-60`, and values that never change stand below in one line.
   --diff [PATH]  what has changed: `path: old -> new`, + for a new part and - for one that is gone. What is
                  too small to matter, and the notes of the engine, are named in the last line. --all or a
                  PATH to one value shows them"),

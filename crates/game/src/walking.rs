@@ -17,6 +17,7 @@ const OFTEN: u64 = 15;
 pub struct Navigation2 {
     pub grid: Grid,
     /// The hash of the tiles that it was made of. 0 is none.
+    #[reflect(memory)]
     made: u64,
 }
 

@@ -70,7 +70,7 @@ fn a_mistake_says_where_it_is() {
         &said,
         &[
             "error: step 2 of 7 (line 1) `expect ball/height > 100`: expected",
-            "at tick 5 ball/height is 0.959125\n",
+            "at tick 5 it is 0.959125\n",
             "not run: shot; state; step; 2 more",
         ],
     );
@@ -80,10 +80,7 @@ fn a_mistake_says_where_it_is() {
     says(&game.good(&["hash"]), &["tick 5\n"]);
     let said = game.bad(1, &["do", "repeat 9 { step 2; expect ball/height > 0.9 }"]);
     says(&said, &["`repeat 9", "round 2 of 9, step 2 of 2 (line 1) `expect ball/height > 0.9`"]);
-    says(
-        &game.bad(1, &["until", "ball/at", ">", "5", "--max", "100"]),
-        &["did not come true in 100 ticks: ball/at is 0"],
-    );
+    says(&game.bad(1, &["until", "ball/at", ">", "5", "--max", "100"]), &["did not come true in 100 ticks: it is 0"]);
     says(&game.bad(1, &["state", "bal"]), &["did you mean `ball`?"]);
     says(&game.bad(1, &["set", "ball/height", "-3"]), &["ball/height", "at least 0"]);
     says(&game.bad(1, &["send", "jmp"]), &["did you mean `jump`?"]);

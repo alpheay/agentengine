@@ -285,7 +285,9 @@ fn field(out: &mut String, indent: &str, field: &FieldShape) {
         }
         (None, None) => {}
     }
-    if let Some(default) = field.default.as_ref().filter(|v| !v.is_null()) {
+    // A default with parts of its own is told where its type is.
+    let is_whole = |value: &&Value| value.as_object().is_some_and(|parts| !parts.is_empty());
+    if let Some(default) = field.default.as_ref().filter(|v| !v.is_null() && !is_whole(v)) {
         let _ = write!(out, " = {default}");
     }
     out.push_str(if field.transient { ", not saved\n" } else { "\n" });

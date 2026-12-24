@@ -93,15 +93,14 @@ pub fn describe<G: Game>(base: &Base, about: &str) -> Result<String> {
             let _ = writeln!(out, "Of the game: {}", names(false));
         }
         let _ = writeln!(out, "Of the engine: {}", names(true));
-        out.push_str("Ask for one with `about`, such as {\"about\": \"material\"}.\n");
+        out.push_str("`describe material` tells of one.\n");
         let scenes = base.names::<G>();
         if !scenes.is_empty() {
             let _ = writeln!(out, "\n# Scenes\n\n{}", scenes.join(", "));
         }
         out.push_str(
-            "\nHow scene files are written: {\"about\": \"scenes\"}. The names of sounds, effects, models, tiles and\n\
-             textures: {\"about\": \"assets\"}. The files of images with frames and tiles: {\"about\": \"sheets\"}, and of\n\
-             particles: {\"about\": \"effects\"}.\n",
+            "\n`describe scenes`: how scene files are written. `describe assets`: the names of sounds, effects, models,\n\
+             tiles and textures. `describe sheets`: files of images with frames and tiles. `describe effects`: of particles.\n",
         );
         return Ok(out);
     }
@@ -178,9 +177,15 @@ fn plain(text: &str) -> String {
         };
         out.push_str(&link[..=end]);
         rest = &link[end + 2..];
-        if rest.starts_with('(')
-            && let Some(end) = rest.find(')')
-        {
+        // The address of a function has parentheses itself.
+        let mut open = 0_usize;
+        let end = rest.starts_with('(').then(|| {
+            rest.find(|c| {
+                open = (open + usize::from(c == '(')).saturating_sub(usize::from(c == ')'));
+                open == 0
+            })
+        });
+        if let Some(end) = end.flatten() {
             rest = &rest[end + 1..];
         }
     }

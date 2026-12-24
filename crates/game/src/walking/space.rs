@@ -16,6 +16,7 @@ use std::collections::BTreeMap;
 pub struct Navigation {
     pub mesh: NavMesh,
     /// Which scenery it was made of, by name, and the hash of each.
+    #[reflect(memory)]
     made: BTreeMap<String, u64>,
 }
 

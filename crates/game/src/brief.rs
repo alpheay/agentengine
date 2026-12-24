@@ -3,7 +3,7 @@
 //! game knows what a zero in them means.
 use crate::game::Game;
 use agentengine_core::Result;
-use agentengine_reflect::{LeftOut, Reflect, Shape, Shapes, Value, find, json};
+use agentengine_reflect::{Kind, LeftOut, Reflect, Shape, Shapes, Value, find, json, outline};
 use agentengine_remote::Brief;
 use agentengine_world::{Types, World};
 use std::collections::BTreeMap;
@@ -50,9 +50,10 @@ fn keys(path: &str) -> Vec<&str> {
     path.split('/').filter(|key| !key.is_empty()).collect()
 }
 
-/// Like `find`. A path to a single field has all of its answer.
-pub fn brief<G: Game>(game: &G, path: &str) -> Result<Brief> {
-    let mut brief = Brief { parts: find(game, path)?, ..Brief::default() };
+/// Like `find`, or like `outline` with a depth. A path to a single field has all of its answer.
+pub fn brief<G: Game>(game: &G, path: &str, depth: Option<usize>) -> Result<Brief> {
+    let parts = depth.map_or_else(|| find(game, path), |depth| outline(game, path, depth))?;
+    let mut brief = Brief { parts, ..Brief::default() };
     let Some(world) = game.world().and_then(|world| place(game, world)) else { return Ok(brief) };
     let world = keys(&world);
     let mut left = LeftOut::default();
@@ -108,17 +109,30 @@ pub fn marks<G: Game>(game: &G, types: &Types) -> Value {
             all.memory.extend(own.memory.iter().map(below));
         }
     }
-    // The parts of the state, and theirs. What is not saved cannot lead to anything.
-    game.each_part(&mut |part| {
+    unsaved(game, "", world.as_deref(), &mut all.memory);
+    json!({"world": world, "live": all.live, "memory": all.memory})
+}
+
+/// So deep in the state something can say that it is not saved.
+const DEEP: usize = 3;
+/// More parts than this are things of one kind, and not the fields of a type.
+const FIELDS: usize = 40;
+
+/// What is not saved cannot lead to anything.
+fn unsaved(item: &dyn Reflect, at: &str, world: Option<&str>, out: &mut Vec<String>) {
+    let mut count = 0;
+    item.each_part(&mut |_| count += 1);
+    if item.part_kind() != Kind::Object || count > FIELDS || world == Some(at) {
+        return;
+    }
+    item.each_part(&mut |part| {
+        let path = join(at, part.key);
         if !part.saved {
-            return all.memory.push(part.key.into());
-        }
-        if world.as_deref() != Some(part.key) {
-            let above = part.key;
-            part.item.each_part(&mut |part| all.memory.extend((!part.saved).then(|| join(above, part.key))));
+            out.push(path);
+        } else if keys(&path).len() < DEEP {
+            unsaved(part.item, &path, world, out);
         }
     });
-    json!({"world": world, "live": all.live, "memory": all.memory})
 }
 
 #[cfg(test)]
@@ -178,11 +192,13 @@ mod tests {
             ("level/world/on*", &one),
             ("level/world/one/transform", &one["transform"]),
         ] {
-            let brief = brief(game, path).unwrap();
+            let brief = brief(game, path, None).unwrap();
             assert_eq!(&brief.parts[0].1, value, "{path}");
             assert_eq!(brief.defaults, if path.ends_with("transform") { 1 } else { 2 }, "{path}");
         }
-        let field = brief(game, "level/world/one/transform/scale").unwrap();
+        let short = brief(game, "level/world/one", Some(3)).unwrap();
+        assert_eq!((&short.parts[0].1["transform"], short.defaults), (&one["transform"], 2));
+        let field = brief(game, "level/world/one/transform/scale", None).unwrap();
         assert_eq!((&field.parts[0].1, field.defaults), (&json!([1.0, 1.0, 1.0]), 0));
         let marks = marks(game, &session.base().types);
         assert_eq!(marks["world"], "level/world");
