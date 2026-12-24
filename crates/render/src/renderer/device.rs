@@ -269,7 +269,7 @@ impl Renderer {
         }
         let mut ready = true;
         scene.standby_meshes(|_, m| {
-            ready &= (0..m.surfaces().len()).all(|i| self.resources.pages.ready(m, i).is_some());
+            ready &= m.bent().is_some() || (0..m.surfaces().len()).all(|i| self.resources.pages.ready(m, i).is_some());
         });
         ready
     }
@@ -459,9 +459,10 @@ impl Renderer {
         // Warm common compute pipelines even if the registry has no nodes yet.
         self.load(gpu, &Scene::new(), &View::default())
     }
-    /// Material and shared render pipelines plus the four assembly and motion stages.
+    /// Material and shared render pipelines plus the four assembly and motion stages and the one for figures.
     pub fn pipeline_count(&self) -> usize {
-        self.resources.programs.count() + 4 * usize::from(self.resources.pages.compute.is_some())
+        let pages = &self.resources.pages;
+        self.resources.programs.count() + 4 * usize::from(pages.compute.is_some()) + pages.skins.pipelines()
     }
     pub fn finish_loading(&mut self) {
         self.resources.programs.sealed = true;

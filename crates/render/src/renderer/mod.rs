@@ -6,6 +6,7 @@ pub use device::{Preload, Renderer};
 pub use world::Warmup;
 mod materials;
 mod packing;
+mod skin;
 #[doc(hidden)]
 pub mod reference {
     pub use super::packing::{color, half, normal, tangent};
@@ -746,6 +747,7 @@ impl ScenePass {
         self.world.directional(gpu, &camera.environment);
         self.batch.environment = camera.environment.clone();
         let view = &View::new(camera, self.quality.size);
+        self.world.follow(gpu, &self.batch);
         self.world.choose(gpu, view);
         let ([main, near, far], [a, b]) = self.uniforms(view, time);
         let mut frames = [main, near, far, main];
@@ -814,6 +816,7 @@ impl ScenePass {
             }
         }
         self.world.motion(graph);
+        self.world.bend(gpu, graph, &plan)?;
         if !self.world.compact.is_empty() {
             let lines = self.shadow_lines();
             let mut pass = graph.compute("assembly visibility");

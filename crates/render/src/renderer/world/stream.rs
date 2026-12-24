@@ -75,6 +75,10 @@ impl Pages {
         let mut seen = std::collections::HashSet::new();
         let mut cold = Vec::new();
         let mut consider = |mesh: &Mesh| {
+            // A figure only needs a place next to the others.
+            if mesh.bent().is_some() {
+                return;
+            }
             if seen.insert(mesh.key()) && (0..mesh.surfaces().len()).any(|i| self.ready(mesh, i).is_none()) {
                 cold.push(mesh.clone());
             }
@@ -121,6 +125,9 @@ impl Pages {
         self.lists += 1;
         let (mut fresh, mut sleeping) = (Vec::new(), Vec::new());
         let mut consider = |id, m: &Mesh, sleeps| {
+            if m.bent().is_some() {
+                return;
+            }
             let ready = self.ready(m, 0).is_some();
             if ready && sleeps {
                 out.kept.extend((0..m.surfaces().len()).filter_map(|i| self.ready(m, i).map(|part| (m.clone(), part))));

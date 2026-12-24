@@ -7,12 +7,14 @@ mod pose;
 mod resources;
 mod scene;
 mod shaders;
+pub mod skin;
 mod view;
 pub use material::*;
 pub use pose::Pose;
 pub use resources::*;
 pub use scene::*;
 pub use shaders::*;
+pub use skin::{Bends, Figure, Skin};
 pub use view::*;
 mod renderer;
 /// How vertices are stored, for tests against other engines.

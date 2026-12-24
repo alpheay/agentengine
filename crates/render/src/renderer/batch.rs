@@ -206,6 +206,13 @@ impl Batch {
     }
 }
 
+impl Object {
+    /// Around a mesh that has changed since the list was made, or around all its copies.
+    pub fn bounds_of(&self, mesh: &Mesh) -> [f64; 6] {
+        multimesh_bounds(mesh, self.multimesh.as_ref().map_or(&[], |items| items))
+    }
+}
+
 impl Batch {
     pub fn spot(&self) -> Option<(Pose, crate::Light)> {
         self.lamps.iter().find(|(_, _, l)| l.spot.is_some_and(|s| s.shadow)).map(|(pose, _, l)| (*pose, *l))

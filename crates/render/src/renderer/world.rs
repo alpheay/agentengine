@@ -118,6 +118,7 @@ struct Triangles {
     /// that differ in nothing else count as one.
     shape: Range<u32>,
 }
+#[derive(Clone)]
 struct Lod {
     edge_length: f64,
     triangles: Triangles,
@@ -129,6 +130,7 @@ pub(super) struct Pages {
     /// How many draw lists have asked for meshes.
     lists: u64,
     pub compute: Option<agentengine_gpu::Pipelines>,
+    pub skins: super::skin::Skins,
 }
 impl Pages {
     /// Let go of the meshes that workers still prepare. Whoever needs one asks for it again.
@@ -140,16 +142,27 @@ impl Pages {
         self.pending.len()
     }
     pub fn bytes(&self) -> u64 {
-        self.surfaces.values().filter_map(Weak::upgrade).map(|p| p.geometry.size()).sum()
+        let parts = self.surfaces.values().filter_map(Weak::upgrade).filter(|p| p.figure.is_none());
+        parts.map(|p| p.geometry.size()).sum::<u64>() + self.skins.bytes()
     }
 }
 pub(super) struct Part {
-    geometry: Buffer,
-    attributes: u64,
-    indices: u64,
-    base_vertex: i32,
+    pub geometry: Buffer,
+    pub attributes: u64,
+    pub indices: u64,
+    pub base_vertex: i32,
     triangles: Triangles,
     lods: Vec<Lod>,
+    /// Its place among the figures that share the buffer.
+    pub figure: Option<super::skin::Place>,
+}
+impl Part {
+    /// The same triangles for vertices in another buffer.
+    pub fn at(&self, geometry: Buffer, [attributes, indices]: [u64; 2], figure: super::skin::Place) -> Self {
+        let (triangles, lods) = (self.triangles.clone(), self.lods.clone());
+        let base_vertex = figure.first_vertex() as i32;
+        Self { geometry, attributes, indices, base_vertex, triangles, lods, figure: Some(figure) }
+    }
 }
 
 /// One surface of one object.
@@ -242,6 +255,8 @@ pub struct World {
     lit: Vec<usize>,
     draws: Vec<Draw>,
     masks: [u32; 2],
+    /// Nodes whose bounds follow the pose of a figure.
+    figures: Vec<usize>,
 }
 
 /// As many lamps as one picture can have.
@@ -284,9 +299,11 @@ impl View {
     }
 }
 
-struct Loaded {
-    positions: Vec<[f32; 3]>,
-    rest: Vec<Attributes>,
+pub(super) struct Loaded {
+    pub positions: Vec<[f32; 3]>,
+    pub rest: Vec<Attributes>,
+    /// Which vertices of the surface these are.
+    pub kept: Vec<u32>,
     /// The full surface, then its simpler versions.
     indices: Vec<(f64, Vec<u32>)>,
     /// The same with one vertex per position.
@@ -294,6 +311,10 @@ struct Loaded {
 }
 /// `sorted` surfaces blend, so their triangles stay in order.
 fn load(surface: &crate::Surface, sorted: bool) -> Result<Loaded> {
+    load_apart(surface, sorted, &[])
+}
+/// Vertices with different numbers in `apart` are never taken as one.
+pub(super) fn load_apart(surface: &crate::Surface, sorted: bool, apart: &[u32]) -> Result<Loaded> {
     if surface.primitive != crate::Primitive::Triangles {
         return Err(Fault::new("Expected triangles"));
     }
@@ -324,7 +345,7 @@ fn load(surface: &crate::Surface, sorted: bool) -> Result<Loaded> {
         list.as_chunks_mut::<3>().0.iter_mut().for_each(|t| t.rotate_right(1));
     }
     let place = |i: usize| positions[i].map(f32::to_bits);
-    let same = weld::same(n, |i| (place(i), bytemuck::cast::<_, [u32; 7]>(rest[i])));
+    let same = weld::same(n, |i| (place(i), bytemuck::cast::<_, [u32; 7]>(rest[i]), apart.get(i)));
     for (_, list) in &mut indices {
         list.iter_mut().for_each(|i| *i = same[*i as usize]);
         if !sorted {
@@ -334,13 +355,13 @@ fn load(surface: &crate::Surface, sorted: bool) -> Result<Loaded> {
     let kept = weld::renumber(n, indices.iter_mut().map(|(_, list)| list));
     positions = kept.iter().map(|i| positions[*i as usize]).collect();
     rest = kept.iter().map(|i| rest[*i as usize]).collect();
-    let same = weld::same(kept.len(), |i| positions[i].map(f32::to_bits));
+    let same = weld::same(kept.len(), |i| (positions[i].map(f32::to_bits), apart.get(kept[i] as usize)));
     let shape = |list: &Vec<u32>| {
         let list: Vec<_> = list.iter().map(|i| same[*i as usize]).collect();
         weld::order(&list, kept.len())
     };
     let shapes = indices.iter().map(|(_, list)| shape(list)).collect();
-    Ok(Loaded { positions, rest, indices, shapes })
+    Ok(Loaded { positions, rest, kept, indices, shapes })
 }
 
 pub fn linear(c: [f32; 4], energy: f32) -> [f32; 3] {
@@ -381,6 +402,9 @@ fn lamp(&(pose, mask, l): &(Pose, u32, crate::Light)) -> Lamp {
 }
 
 fn upload_part(device: &Device, part: Loaded) -> Result<Arc<Part>> {
+    upload_for(device, part, BufferUsages::VERTEX | BufferUsages::INDEX).map(Arc::new)
+}
+pub(super) fn upload_for(device: &Device, part: Loaded, usage: BufferUsages) -> Result<Part> {
     let count: usize = part.indices.iter().map(|(_, list)| list.len()).sum();
     let mut indices = Vec::<u32>::with_capacity(count * 2);
     let mut add = |list: Vec<u32>| {
@@ -406,12 +430,8 @@ fn upload_part(device: &Device, part: Loaded) -> Result<Arc<Part>> {
     if size > device.limits().max_buffer_size {
         return Err(Fault::new("Mesh exceeds device buffer limit"));
     }
-    let geometry = device.create_buffer(&BufferDescriptor {
-        label: Some("mesh"),
-        size,
-        usage: BufferUsages::VERTEX | BufferUsages::INDEX,
-        mapped_at_creation: true,
-    });
+    let geometry =
+        device.create_buffer(&BufferDescriptor { label: Some("mesh"), size, usage, mapped_at_creation: true });
     {
         let mut data = geometry.get_mapped_range_mut(..).map_err(|e| Fault::new(e.to_string()))?;
         data.slice(..a).copy_from_slice(positions);
@@ -419,7 +439,8 @@ fn upload_part(device: &Device, part: Loaded) -> Result<Arc<Part>> {
         data.slice(b..).copy_from_slice(indices);
     }
     geometry.unmap();
-    Ok(Arc::new(Part { base_vertex: 0, triangles: full, lods, geometry, attributes: a as u64, indices: b as u64 }))
+    let (attributes, indices) = (a as u64, b as u64);
+    Ok(Part { base_vertex: 0, triangles: full, lods, geometry, attributes, indices, figure: None })
 }
 
 fn masks(e: &crate::Environment) -> [u32; 2] {
@@ -438,7 +459,7 @@ impl World {
         let mut jobs = Vec::new();
         for mesh in &scene.meshes {
             first_part.push(jobs.len());
-            jobs.extend(mesh.surfaces().iter().enumerate().map(|(i, s)| (s, (mesh.key(), i, false))));
+            jobs.extend(mesh.surfaces().iter().enumerate().map(|(i, s)| (s, (mesh.key(), i, false), mesh)));
         }
         let surface = |source: &super::batch::Object, s: usize| {
             let last = scene.meshes[source.mesh].surfaces().len().saturating_sub(1);
@@ -459,11 +480,15 @@ impl World {
             let find = |key| pages.surfaces.get(&key).and_then(Weak::upgrade);
             find(*key).or_else(|| find((key.0, key.1, true)))
         };
-        let mut parts: Vec<Option<Arc<Part>>> = jobs.iter().map(|(_, key)| resident(key)).collect();
+        let mut parts: Vec<Option<Arc<Part>>> = jobs.iter().map(|(_, key, _)| resident(key)).collect();
         // Only new surfaces are worth the way to the workers and back.
         let fresh: Vec<_> = (0..jobs.len()).filter(|&i| parts[i].is_none()).collect();
+        pages.skins.prepare(gpu)?;
         let made = jobs::map(&fresh, |&i| {
-            let (surface, key) = &jobs[i];
+            let (surface, key, mesh) = &jobs[i];
+            if mesh.bent().is_some() {
+                return pages.skins.add(gpu, mesh, key.1, key.2).map(Arc::new);
+            }
             upload_part(&gpu.device, load(surface, key.2)?)
         });
         for (i, part) in fresh.into_iter().zip(made) {
@@ -596,6 +621,10 @@ impl World {
         }
 
         let buffer = |label, contents: &[u8], usage| agentengine_gpu::initialized(gpu, label, contents, usage);
+        let bends = |o: &super::batch::Object| {
+            !o.assembly && o.bounds_override.is_none() && scene.meshes[o.mesh].bent().is_some()
+        };
+        let figures = scene.instances.iter().enumerate().filter(|(_, o)| bends(o)).map(|(i, _)| i).collect();
         let bytes = output.max(1) as u64 * size_of::<Instance>() as u64;
         let max = gpu.device.limits().max_storage_buffer_binding_size;
         if bytes > max {
@@ -641,7 +670,30 @@ impl World {
             lamps: scene.lamps.iter().map(lamp).collect(),
             lit: (0..scene.lamps.len().min(LAMPS)).collect(),
             draws,
+            figures,
         })
+    }
+
+    /// Figures move within their node, so their bounds are new in each picture.
+    pub fn follow(&mut self, gpu: &Gpu, batch: &Batch) {
+        let mut moved = false;
+        for &i in &self.figures {
+            let (n, src) = (&mut self.nodes[i], &batch.instances[i]);
+            let bounds = Bounds::new(&n.pose, &src.bounds_of(&batch.meshes[src.mesh]), src.extra_cull_margin);
+            moved |= (bounds.min, bounds.max) != (n.bounds.min, n.bounds.max);
+            n.bounds = bounds;
+        }
+        if moved && !self.lamps.is_empty() {
+            self.draws();
+            gpu.queue.write_buffer(&self.table, 0, bytemuck::cast_slice(&self.draws));
+        }
+    }
+
+    /// Bend the figures that one of the passes shows.
+    pub fn bend(&self, gpu: &Gpu, graph: &mut agentengine_gpu::Graph, plan: &Plan) -> Result<()> {
+        let calls = plan.opaque.iter().chain(&plan.transparent).chain(plan.shadow.iter().flatten());
+        let places = calls.filter_map(|call| self.parts[call.page].figure.as_ref());
+        super::skin::bend(gpu, graph, places.collect())
     }
 
     pub fn bind(&self, pass: &mut RenderPass, page: usize) {
