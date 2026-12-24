@@ -14,7 +14,13 @@ workspace = true
 [dependencies]
 agentengine-core.workspace = true
 agentengine-reflect.workspace = true
+agentengine-sim.workspace = true
 agentengine-world.workspace = true
+indexmap.workspace = true
+# Reads files: it goes on after a mistake, so all of them can be told at once.
+toml.workspace = true
+# Changes files: it keeps comments, order and spacing. The parser below is the one of `toml`.
+toml_edit = "0.25"
 
 [dev-dependencies]
-agentengine-testkit.workspace = true
+tempfile.workspace = true

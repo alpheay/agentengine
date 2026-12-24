@@ -263,8 +263,12 @@ version = "0.1.0"
 dependencies = [
  "agentengine-core",
  "agentengine-reflect",
- "agentengine-testkit",
+ "agentengine-sim",
  "agentengine-world",
+ "indexmap",
+ "tempfile",
+ "toml",
+ "toml_edit",
 ]
 
 [[package]]
@@ -2870,6 +2874,7 @@ dependencies = [
  "indexmap",
  "toml_datetime",
  "toml_parser",
+ "toml_writer",
  "winnow",
 ]
 
