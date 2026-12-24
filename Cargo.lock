@@ -113,8 +113,13 @@ dependencies = [
 name = "agentengine-cli"
 version = "0.1.0"
 dependencies = [
+ "agentengine-core",
  "agentengine-remote",
+ "agentengine-sim",
+ "png",
  "serde_json",
+ "tempfile",
+ "toml",
 ]
 
 [[package]]

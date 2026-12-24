@@ -1,0 +1,444 @@
+//! `mcp`: the commands of this program as tools of the Model Context Protocol, over stdin and stdout.
+//!
+//! One thread reads, so that a question about the server is answered and a call can be cancelled while
+//! another thread does the work, one call after the other. A line is one JSON-RPC message.
+use crate::games::{self, Record};
+use crate::out::Context;
+use crate::problem::{Problem, Result};
+use crate::words::Word;
+use crate::{help, launch, show};
+use agentengine_remote::entries;
+use serde_json::{Value, json};
+use std::collections::VecDeque;
+use std::io::{BufRead, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, channel};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Duration;
+
+/// The versions of the protocol whose messages used here are the same. The first is the newest.
+const VERSIONS: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+/// Some clients give up after a minute. It is better to say before that how far it is.
+const PATIENCE: Duration = Duration::from_secs(50);
+/// How many pictures one answer holds, and how large one of them can be.
+const PICTURES: usize = 4;
+const PICTURE: u64 = 3_700_000;
+/// A picture of this size shows enough and costs little to look at.
+const SIZE: &str = "1024x576";
+/// How many lines of the commands of the game an answer or a description holds.
+const COMMANDS: usize = 60;
+
+const INSTRUCTIONS: &str = "\
+Builds, runs, inspects and tests a game made with Agent Engine. One round is one call: change the code, then \
+`game` with action `restart` and a script such as `until player/on_floor; send jump; step 20; state player; shot`. \
+Pictures of a script come back with its answer. The game stands still between calls.";
+
+/// A call on its way, by the number that the client gave it.
+struct Call {
+    id: Value,
+    name: String,
+    args: Value,
+    cancelled: Arc<AtomicBool>,
+}
+
+/// What both threads know.
+#[derive(Default)]
+struct Shared {
+    folder: Mutex<PathBuf>,
+    /// The calls that are not answered yet.
+    open: Mutex<VecDeque<(Value, Arc<AtomicBool>)>>,
+}
+
+pub fn serve(context: Context) -> Result<()> {
+    let shared = Arc::new(Shared { folder: Mutex::new(context.folder), ..Shared::default() });
+    let (calls, waiting) = channel::<Call>();
+    let own = shared.clone();
+    let worker = std::thread::spawn(move || {
+        Session { shared: own, game: context.game, started: Vec::new(), told: String::new() }.work(&waiting)
+    });
+    for line in std::io::stdin().lock().lines() {
+        let Ok(line) = line else { break };
+        if line.trim().is_empty() {
+            continue;
+        }
+        let Ok(message) = serde_json::from_str::<Value>(&line) else {
+            send(&json!({"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": "this line is not JSON"}}));
+            continue;
+        };
+        let (id, params) = (message["id"].clone(), &message["params"]);
+        let method = message["method"].as_str().unwrap_or_default();
+        if id.is_null() {
+            if method == "notifications/cancelled" {
+                let open = lock(&shared.open);
+                open.iter()
+                    .filter(|(id, _)| *id == params["requestId"])
+                    .for_each(|(_, flag)| flag.store(true, Ordering::Release));
+            }
+            continue;
+        }
+        let result = match method {
+            "initialize" => {
+                let asked = params["protocolVersion"].as_str().unwrap_or_default();
+                let version = VERSIONS.iter().find(|version| **version == asked).unwrap_or(&VERSIONS[0]);
+                json!({"protocolVersion": version, "capabilities": {"tools": {}}, "instructions": INSTRUCTIONS,
+                    "serverInfo": {"name": "agentengine", "version": env!("CARGO_PKG_VERSION")}})
+            }
+            "ping" => json!({}),
+            "tools/list" => json!({"tools": tools(&commands(&lock(&shared.folder).clone()))}),
+            "tools/call" => {
+                let cancelled = Arc::<AtomicBool>::default();
+                lock(&shared.open).push_back((id.clone(), cancelled.clone()));
+                let name = params["name"].as_str().unwrap_or_default().to_owned();
+                // The other thread ends only after this one.
+                let _ = calls.send(Call { id, name, args: params["arguments"].clone(), cancelled });
+                continue;
+            }
+            // An answer to something that was never asked.
+            "" => continue,
+            _ => {
+                let error = json!({"code": -32601, "message": format!("there is no method `{method}`")});
+                send(&json!({"jsonrpc": "2.0", "id": id, "error": error}));
+                continue;
+            }
+        };
+        send(&json!({"jsonrpc": "2.0", "id": id, "result": result}));
+    }
+    // The client is gone, and with it whoever needs an answer.
+    lock(&shared.open).iter().for_each(|(_, flag)| flag.store(true, Ordering::Release));
+    drop(calls);
+    drop(worker.join());
+    Ok(())
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn send(message: &Value) {
+    let mut out = std::io::stdout().lock();
+    // Without a reader the input ends too, and that ends the server.
+    let _ = writeln!(out, "{message}").and_then(|()| out.flush());
+}
+
+struct Session {
+    shared: Arc<Shared>,
+    game: Option<String>,
+    /// The games without a window that this server has started.
+    started: Vec<(PathBuf, u32)>,
+    /// The commands of the game that the client has seen.
+    told: String,
+}
+
+impl Session {
+    fn work(mut self, calls: &Receiver<Call>) {
+        for call in calls {
+            let mut context = Context::new(lock(&self.shared.folder).clone(), None, PATIENCE);
+            context.cancelled = call.cancelled.clone();
+            context.game = self.game.clone();
+            context.collect();
+            let result = self.answer(&mut context, &call.name, &call.args);
+            lock(&self.shared.open).retain(|(id, _)| *id != call.id);
+            if call.cancelled.load(Ordering::Acquire) {
+                // The protocol wants no answer then.
+                continue;
+            }
+            send(&json!({"jsonrpc": "2.0", "id": call.id, "result": content(&mut context, result.err())}));
+        }
+        // A window can still be in use by a person.
+        for (root, pid) in self.started {
+            for entry in entries(&root).into_iter().filter(|entry| entry.pid == pid) {
+                let record = Record::read(&root, pid);
+                if let Ok(Some(client)) = entry.connect() {
+                    // The game ends by itself later if it does not work now.
+                    let _ = launch::end(games::Game { entry, client, root: root.clone(), record });
+                }
+            }
+        }
+    }
+
+    fn answer(&mut self, context: &mut Context, name: &str, args: &Value) -> Result<()> {
+        if let Some(folder) = args["folder"].as_str() {
+            let folder = context.folder.join(folder);
+            if !folder.is_dir() {
+                return Err(Problem::usage(format!("there is no folder {}", folder.display())));
+            }
+            // It stays for the calls after this one.
+            context.folder.clone_from(&folder);
+            *lock(&self.shared.folder) = folder;
+        }
+        if let Some(seconds) = args["timeout"].as_f64().and_then(|s| Duration::try_from_secs_f64(s).ok()) {
+            context.until = std::time::Instant::now();
+            *context = context.part(context.folder.clone(), Some(seconds));
+            context.collect();
+        }
+        if args["all"] == true {
+            context.most = usize::MAX;
+        }
+        let (command, words) = command(name, args)?;
+        let before = context.folder.clone();
+        let result = crate::execute(context, &command, words);
+        if ["run", "restart"].contains(&command.as_str()) && result.is_ok() {
+            self.started(context, &before);
+        }
+        result
+    }
+
+    /// Remember the game, and tell what it can be told to do, unless the client knows it.
+    fn started(&mut self, context: &mut Context, folder: &Path) {
+        let Ok(mut game) = games::find(context) else { return };
+        if game.record.as_ref().is_some_and(|record| !record.window) {
+            self.started.push((game.root.clone(), game.entry.pid));
+        }
+        let commands = described(&mut game, context);
+        if commands != self.told && !commands.is_empty() {
+            let title = if self.told.is_empty() { "commands for `send`" } else { "the commands have changed" };
+            context.say(&format!("{title}:\n{commands}"));
+            self.told = commands;
+        }
+        *lock(&self.shared.folder) = folder.to_owned();
+    }
+}
+
+/// The commands of a running game, or nothing.
+fn commands(folder: &Path) -> String {
+    let context = Context::new(folder.to_owned(), None, Duration::from_secs(2));
+    games::find(&context).map(|mut game| described(&mut game, &context)).unwrap_or_default()
+}
+
+fn described(game: &mut games::Game, context: &Context) -> String {
+    let answer = game.call(context, "describe", json!({"about": "commands"}));
+    let text = answer.ok().and_then(|answer| answer.value.as_str().map(str::to_owned)).unwrap_or_default();
+    let lines = text.trim_end().lines().map(str::to_owned).collect();
+    show::cut(lines, COMMANDS, "`look` with `what: describe`").join("\n")
+}
+
+/// The words of the command line that a call stands for.
+fn command(name: &str, args: &Value) -> Result<(String, Vec<Word>)> {
+    let mut words: Vec<Word> = Vec::new();
+    let text = |key: &str| match &args[key] {
+        Value::Null => None,
+        Value::String(text) => (!text.is_empty()).then(|| text.clone()),
+        other => Some(other.to_string()),
+    };
+    let list = |key: &str| {
+        let items = args[key].as_array().into_iter().flatten();
+        items.map(|item| item.as_str().map_or_else(|| item.to_string(), str::to_owned)).collect::<Vec<_>>()
+    };
+    let numbers = |key: &str| (!args[key].is_null()).then(|| list(key).join(","));
+    let option = |words: &mut Vec<Word>, name: &str, value: Option<String>| {
+        words.extend(value.into_iter().flat_map(|value| [name.into(), Word { text: value, quoted: true }]));
+    };
+    let command = match name {
+        "game" => {
+            let action = text("action").unwrap_or_else(|| "run".into());
+            if !["run", "restart", "quit", "list", "doctor", "new"].contains(&action.as_str()) {
+                return Err(Problem::usage(format!("`game` has no action `{action}`"))
+                    .fix("use run, restart, quit, list, doctor or new"));
+            }
+            if action == "run" {
+                for key in ["scene", "seed", "state", "keep"] {
+                    option(&mut words, &format!("--{key}"), text(key));
+                }
+                words.extend((args["window"] == true).then(|| "--window".into()));
+            }
+            if action == "new" {
+                words.extend(text("name").map(|name| name.as_str().into()));
+                words.extend((args["flat"] == true).then(|| "--flat".into()));
+            }
+            words.extend(text("options").iter().flat_map(|options| options.split_whitespace()).map(Word::from));
+            if action == "run" || action == "restart" {
+                words.extend(text("script").map(|script| script.as_str().into()));
+            }
+            action
+        }
+        "play" => {
+            let script = text("script").ok_or_else(|| Problem::usage("`play` needs a `script`"))?;
+            let command = if args["try"] == true {
+                "try"
+            } else if let Some(file) = text("record") {
+                words.push(file.as_str().into());
+                "record"
+            } else {
+                "do"
+            };
+            // A single word would be taken for a file.
+            words.push((script + "\n").as_str().into());
+            command.into()
+        }
+        "look" => {
+            let what = text("what").unwrap_or_else(|| "state".into());
+            if !LOOKS.contains(&what.as_str()) {
+                return Err(Problem::usage(format!("`look` does not know `{what}`"))
+                    .fix(format!("use one of: {}", LOOKS.join(", "))));
+            }
+            if what == "state" {
+                option(&mut words, "--depth", text("depth"));
+                words.extend(list("paths").into_iter().map(|path| Word { text: path, quoted: true }));
+            }
+            if what == "log" {
+                option(&mut words, "--since", text("since"));
+                option(&mut words, "--level", text("level"));
+            }
+            words.extend(text("name").filter(|_| what == "describe").map(|name| name.as_str().into()));
+            what
+        }
+        "picture" => {
+            let views = list("views");
+            if views.len() > 1 {
+                words.push(views.join(",").as_str().into());
+                "sheet".into()
+            } else {
+                option(&mut words, "--view", views.first().cloned().or_else(|| text("view")));
+                option(&mut words, "--eye", numbers("eye"));
+                option(&mut words, "--target", numbers("target"));
+                option(&mut words, "--size", text("size").or_else(|| Some(SIZE.into())));
+                option(&mut words, "--overlay", numbers("overlays").filter(|names| !names.is_empty()));
+                "shot".into()
+            }
+        }
+        "check" => {
+            words.extend((args["types"] == true).then(|| "--types".into()));
+            "check".into()
+        }
+        "test" => {
+            words.extend(text("name").map(|name| name.as_str().into()));
+            "test".into()
+        }
+        _ => return Err(Problem::usage(format!("there is no tool `{name}`"))),
+    };
+    Ok((command, words))
+}
+
+const LOOKS: [&str; 11] =
+    ["state", "describe", "ui", "inspect", "log", "stats", "scenes", "scenarios", "controls", "hash", "list"];
+
+/// The answer to a call: text, then the pictures themselves.
+fn content(context: &mut Context, problem: Option<Problem>) -> Value {
+    let mut text = context.take();
+    if let Some(problem) = &problem {
+        text.push_str(&problem.to_string());
+    }
+    let mut parts = vec![json!({"type": "text", "text": text.trim_end()})];
+    for file in context.pictures.iter().rev().take(PICTURES).rev() {
+        let small = file.metadata().is_ok_and(|data| data.len() <= PICTURE);
+        if let Some(bytes) = small.then(|| std::fs::read(file).ok()).flatten() {
+            parts.push(json!({"type": "image", "data": base64(&bytes), "mimeType": "image/png"}));
+        }
+    }
+    json!({"content": parts, "isError": problem.is_some()})
+}
+
+fn base64(bytes: &[u8]) -> String {
+    const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let byte = |i: usize| u32::from(chunk.get(i).copied().unwrap_or(0));
+        let bits = byte(0) << 16 | byte(1) << 8 | byte(2);
+        for i in 0..4 {
+            let letter = LETTERS[(bits >> (18 - 6 * i)) as usize & 63];
+            out.push(if i <= chunk.len() { letter as char } else { '=' });
+        }
+    }
+    out
+}
+
+/// Few tools, because a client reads all of them at the start of every conversation.
+fn tools(commands: &str) -> Value {
+    let steps = help::ALL.split("\nSteps, ").nth(1).and_then(|rest| rest.split("\n\n").next()).unwrap_or_default();
+    let steps = steps.split_once('\n').map_or(steps, |(_, steps)| steps);
+    let known = if commands.is_empty() {
+        String::new()
+    } else {
+        format!("\nCommands of the running game for `send`:\n{commands}")
+    };
+    let text = |about: &str| json!({"type": "string", "description": about});
+    let flag = |about: &str| json!({"type": "boolean", "description": about});
+    let number = |about: &str| json!({"type": "number", "description": about});
+    let list = |kind: &str, about: &str| json!({"type": "array", "items": {"type": kind}, "description": about});
+    let tool = |name: &str, about: String, only_looks: bool, required: &[&str], properties: Value| {
+        let mut properties = properties;
+        properties["timeout"] = number("Seconds until the call says how far it is instead of going on. 50 without it");
+        properties["all"] = flag("Do not cut a long answer");
+        json!({"name": name, "description": about, "annotations": {"readOnlyHint": only_looks, "openWorldHint": false},
+            "inputSchema": {"type": "object", "properties": properties, "required": required, "additionalProperties": false}})
+    };
+    let folder = text("Folder of the game, when it is not the one of the server. It stays for later calls");
+    json!([
+        tool("game", "Build and start the game, held at its first tick, and play a script in it. `restart` after a change of the code: it goes on from the present state, and when the build fails the errors come back and the old game stays.".into(), false, &["action"], json!({
+            "action": {"type": "string", "enum": ["run", "restart", "quit", "list", "doctor", "new"]},
+            "script": text("Steps to play when the game answers, as in `play`"),
+            "scene": text("run: the scene to start with"),
+            "seed": number("run: the seed of its random numbers"),
+            "state": text("run: a file of `save` to go on from"),
+            "window": flag("run: show a window, for a person"),
+            "keep": text("run: when a forgotten game ends, such as 2h. 15m without it"),
+            "name": text("new: the name of the game, which is also its folder"),
+            "flat": flag("new: a game in two dimensions"),
+            "options": text("More options as on the command line, such as `--release --bin NAME`"),
+            "folder": folder,
+        })),
+        tool("play", format!("Run steps in the game, separated by ; or lines, up to the first that fails. Pictures of `shot` come back too.\n{steps}{known}"), false, &["script"], json!({
+            "script": text("Such as: send jump; step 20; expect player/on_floor == false; state player; shot"),
+            "try": flag("Put everything back afterwards, and tell what the script has changed"),
+            "record": text("Keep it as a recording in this file, such as tests/jump.replay"),
+        })),
+        tool("look", "Read the game without changing it: values of the state by path, its types and commands (`describe`), widgets, what is visible, events and output (`log`), times of ticks (`stats`).".into(), true, &[], json!({
+            "what": {"type": "string", "enum": LOOKS, "description": "`state` without it"},
+            "paths": list("string", "state: such as `player/health`. * matches within one key. Without paths an outline of all"),
+            "depth": number("state: how many levels to show"),
+            "name": text("describe: one type or part"),
+            "since": number("log: only what happened after this tick"),
+            "level": text("log: debug, info, warn or error"),
+        })),
+        tool("picture", "Look at the game: returns the picture itself, and its path.".into(), true, &[], json!({
+            "view": text("A view of the game by its name"),
+            "eye": list("number", "Instead: the place to look from, x y z"),
+            "target": list("number", "and the place to look at"),
+            "views": list("string", "Several views side by side in one picture"),
+            "overlays": list("string", "What to draw on top, such as `physics` or `names`"),
+            "size": text("1024x576 without it"),
+        })),
+        tool("check", "Find all mistakes at once: compiler errors and warnings, and scene and data files. The running game is not touched.".into(), true, &[], json!({
+            "types": flag("Only compile and parse, without starting the game"),
+            "folder": folder,
+        })),
+        tool("test", "Run the tests of cargo, the scripts tests/*.play and the recordings tests/*.replay.".into(), false, &[], json!({
+            "name": text("Only what contains this"),
+            "folder": folder,
+        })),
+    ])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn base64_of_every_length() {
+        for (text, expected) in [("", ""), ("f", "Zg=="), ("fo", "Zm8="), ("foo", "Zm9v"), ("foob", "Zm9vYg==")] {
+            assert_eq!(base64(text.as_bytes()), expected);
+        }
+        assert_eq!(base64(&[0xff, 0xfe, 0xfd]), "//79");
+    }
+
+    #[test]
+    fn calls_become_commands() {
+        let line = |name: &str, args: Value| {
+            let (command, words) = command(name, &args).unwrap();
+            [command].into_iter().chain(words.into_iter().map(|word| word.text)).collect::<Vec<_>>().join("|")
+        };
+        assert_eq!(
+            line("game", json!({"action": "run", "seed": 5, "window": true, "script": "step 5; shot"})),
+            "run|--seed|5|--window|step 5; shot"
+        );
+        assert_eq!(line("play", json!({"script": "step", "try": true})), "try|step\n");
+        assert_eq!(line("look", json!({"paths": ["a", "b"], "depth": 2})), "state|--depth|2|a|b");
+        assert_eq!(
+            line("picture", json!({"eye": [0, 2, 5.5], "overlays": ["physics"]})),
+            "shot|--eye|0,2,5.5|--size|1024x576|--overlay|physics"
+        );
+        assert_eq!(line("picture", json!({"views": ["a", "b"]})), "sheet|a,b");
+        assert!(command("game", &json!({"action": "fly"})).is_err() && command("fly", &json!({})).is_err());
+    }
+}
