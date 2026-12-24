@@ -453,7 +453,7 @@ impl<K: Key, T: Reflect> Reflect for BTreeMap<K, T> {
             }
             return;
         };
-        let Some(parsed) = K::parse(key) else {
+        let Some(parsed) = K::read(key, reader) else {
             return reader.problem(format!("`{key}` cannot be a key here"), "");
         };
         if rest.is_empty() && value.is_null() {
@@ -478,7 +478,7 @@ impl<K: Key, T: Reflect> Reflect for BTreeMap<K, T> {
         let mut read = Some(Self::new());
         for (key, item) in items {
             let pair = reader.within(key, |reader| {
-                let parsed = K::parse(key);
+                let parsed = K::read(key, reader);
                 if parsed.is_none() {
                     reader.problem(format!("`{key}` cannot be a key here"), "");
                 }
@@ -519,7 +519,7 @@ impl<K: Key> Reflect for BTreeSet<K> {
         };
         let key = |item: &Value| {
             let read = item.as_str().map(str::to_owned).or_else(|| item.is_number().then(|| item.to_string()));
-            let read = read.and_then(|text| K::parse(&text));
+            let read = read.and_then(|text| K::read(&text, reader));
             if read.is_none() {
                 reader.expected("a key", item);
             }
