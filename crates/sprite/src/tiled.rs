@@ -134,8 +134,8 @@ fn tile_set(at: &At<'_>, path: &str, notes: &mut Vec<String>) -> Result<(String,
     let image = beside(path, image.text()?);
     let whole = |key: &str| at.get(key).map_or(Ok(0), |v| v.whole());
     let (margin, gap) = (whole("margin")?, whole("spacing")?);
-    let mut sheet = Sheet::default();
-    sheet.grid = Some(Grid { size: [whole("tilewidth")?, whole("tileheight")?], margin: [margin; 2], gap: [gap; 2] });
+    let grid = Some(Grid { size: [whole("tilewidth")?, whole("tileheight")?], margin: [margin; 2], gap: [gap; 2] });
+    let mut sheet = Sheet { grid, ..Sheet::default() };
     if at.get("wangsets").is_some_and(|sets| sets.value.as_array().is_some_and(|sets| !sets.is_empty())) {
         notes.push(format!("{path}: terrains stay as they were drawn; for new ones add them to the sheet of {image}"));
     }

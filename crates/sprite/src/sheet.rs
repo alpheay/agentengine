@@ -293,6 +293,11 @@ impl<T: Into<Frame>> FromIterator<T> for Frames {
         Self(items.into_iter().map(Into::into).collect())
     }
 }
+impl From<u32> for Frames {
+    fn from(number: u32) -> Self {
+        Self(vec![Frame::Number(number)])
+    }
+}
 impl From<std::ops::Range<u32>> for Frames {
     fn from(range: std::ops::Range<u32>) -> Self {
         range.collect()
@@ -411,7 +416,9 @@ impl Sheet {
     /// With everything of another sheet that this one does not say itself.
     pub(crate) fn on(mut self, base: Self) -> Self {
         fn add<K: Ord, V>(to: &mut BTreeMap<K, V>, from: BTreeMap<K, V>) {
-            from.into_iter().for_each(|(key, value)| drop(to.entry(key).or_insert(value)));
+            for (key, value) in from {
+                to.entry(key).or_insert(value);
+            }
         }
         if self.pixels_per_unit == 0. {
             self.pixels_per_unit = base.pixels_per_unit;

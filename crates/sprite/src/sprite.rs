@@ -35,8 +35,8 @@ pub struct Sprite {
     pub layer: i32,
     /// Within the layer, higher is in front.
     pub order: f32,
-    /// What is lower in the picture is in front, for a view from above. `order` is added to the height,
-    /// in units.
+    /// What is lower in the picture is in front, for a view from above. The place of the entity counts, so
+    /// set the pivot to the feet. An `order` of 1 is like standing one unit lower.
     pub by_y: bool,
     pub blend: Blend,
     pub lighting: Lighting,

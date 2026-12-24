@@ -143,7 +143,7 @@ pub fn follow(world: &mut World, seconds: f64) {
                 let free = camera.dead_zone * 0.5;
                 way -= way.clamp(-free, free);
                 if camera.smoothing > 0. {
-                    way = way * (1. - real::pow(0.5, seconds / f64::from(camera.smoothing)));
+                    way *= 1. - real::pow(0.5, seconds / f64::from(camera.smoothing));
                 }
             }
         }
@@ -279,9 +279,13 @@ impl View2 {
     }
 
     /// The place in the picture that everything counts from. On whole pixels, if the art shall be.
-    fn middle(&self) -> Vec2 {
+    pub(crate) fn middle(&self) -> Vec2 {
         let half = Vec2::new(self.size[0] as f32 * 0.5, self.size[1] as f32 * 0.5);
         if self.pixel_perfect == PixelPerfect::Off { half } else { half.floor() }
+    }
+    /// The place in the world that lies there.
+    pub(crate) fn middle_of_world(&self) -> Vec2 {
+        if self.pixel_perfect == PixelPerfect::Snap { self.on_grid(self.center) } else { self.center }
     }
     /// How many pixels of the picture are one of the art.
     pub(crate) fn enlarged(&self) -> f32 {
@@ -295,7 +299,7 @@ impl View2 {
 
     /// From a place in the world to one in the picture.
     pub fn matrix(&self) -> Transform2D {
-        let center = if self.pixel_perfect == PixelPerfect::Snap { self.on_grid(self.center) } else { self.center };
+        let center = self.middle_of_world();
         let turned = if self.degrees == 0. {
             Transform2D::IDENTITY
         } else {

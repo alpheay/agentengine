@@ -69,10 +69,18 @@ impl Picture {
     pub fn is_tagged(&self, tile: u32, tag: &str) -> bool {
         self.contents.is_tagged(tile, tag)
     }
-    /// Whether nothing behind this pixel of the image can be seen.
-    pub(crate) fn is_solid(&self, x: i32, y: i32) -> bool {
-        self.image.pixel(x, y)[3] >= 128
-    }
+}
+
+/// What is shown in place of a picture that is missing.
+pub(crate) fn board() -> Arc<Picture> {
+    static BOARD: std::sync::OnceLock<Arc<Picture>> = std::sync::OnceLock::new();
+    let board = || {
+        let image =
+            Image::from_fn(16, 16, |x, y| if (x / 4 + y / 4) % 2 == 0 { Color::rgb(1., 0., 1.) } else { Color::BLACK });
+        let made = Picture::new("missing picture", image, Sheet::default(), Vec::new(), 16.);
+        Arc::new(made.expect("a sheet without entries fits every image"))
+    };
+    BOARD.get_or_init(board).clone()
 }
 
 /// All pictures of a game, and its fonts. Share it: every method takes `&self`.
@@ -254,17 +262,14 @@ impl Art {
     /// Like [`load`](Self::load), but a picture that cannot be loaded is a pink and black board that
     /// nobody overlooks. [`problems`](Self::problems) tells why.
     pub fn get(&self, path: &str) -> Arc<Picture> {
-        self.load(path).unwrap_or_else(|_| {
-            static BOARD: std::sync::OnceLock<Arc<Picture>> = std::sync::OnceLock::new();
-            let board = || {
-                let image = Image::from_fn(16, 16, |x, y| {
-                    if (x / 4 + y / 4) % 2 == 0 { Color::rgb(1., 0., 1.) } else { Color::BLACK }
-                });
-                let made = Picture::new("missing picture", image, Sheet::default(), Vec::new(), 16.);
-                Arc::new(made.expect("a sheet without entries fits every image"))
-            };
-            BOARD.get_or_init(board).clone()
-        })
+        self.load(path).unwrap_or_else(|_| board())
+    }
+    /// Whether this is what the art has for its path now.
+    pub(crate) fn has(&self, picture: &Picture) -> bool {
+        self.held().pictures.get(&picture.path).is_some_and(|now| now.id == picture.id)
+    }
+    pub(crate) fn all(&self) -> Vec<Arc<Picture>> {
+        self.held().pictures.values().cloned().collect()
     }
 
     /// Load everything that a world shows. One fault tells all that is missing.

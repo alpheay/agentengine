@@ -1,0 +1,368 @@
+//! Draws small worlds without a window and looks at their pixels.
+use agentengine_core::{Color, Vec2};
+use agentengine_gpu::{Gpu, Graph};
+use agentengine_sprite::*;
+use agentengine_world::{Entity, Transform2, World};
+use std::sync::{Mutex, MutexGuard, OnceLock};
+use wgpu::TextureFormat;
+
+const RED: [u8; 4] = [255, 0, 0, 255];
+const GREEN: [u8; 4] = [0, 255, 0, 255];
+const BLUE: [u8; 4] = [0, 0, 255, 255];
+const WHITE: [u8; 4] = [255; 4];
+const BLACK: [u8; 4] = [0, 0, 0, 255];
+
+type Check<T = ()> = Result<T, Box<dyn std::error::Error>>;
+
+/// One graphics card and one renderer for all tests, as a game has them.
+fn painter() -> MutexGuard<'static, (Gpu, SpriteRenderer)> {
+    static PAINTER: OnceLock<Mutex<(Gpu, SpriteRenderer)>> = OnceLock::new();
+    let made = PAINTER.get_or_init(|| {
+        let gpu = Gpu::headless().expect("a graphics card");
+        let renderer = SpriteRenderer::new(&gpu, TextureFormat::Rgba8Unorm).expect("all shaders are right");
+        Mutex::new((gpu, renderer))
+    });
+    made.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+fn draw(shot: &Shot<'_>) -> Check<Image> {
+    let (gpu, renderer) = &mut *painter();
+    let image = renderer.picture(gpu, shot)?;
+    // To look at them: `AGENTENGINE_PICTURES=folder cargo test`.
+    if let Ok(folder) = std::env::var("AGENTENGINE_PICTURES") {
+        let name = std::thread::current().name().unwrap_or("picture").replace("::", "_");
+        let picture = agentengine_testkit::Image { width: image.width, height: image.height, rgba: image.rgba.clone() };
+        let number = std::fs::read_dir(&folder)?.count();
+        picture.write_png(format!("{folder}/{name}-{number}.png"))?;
+    }
+    Ok(image)
+}
+
+fn color(c: [u8; 4]) -> Color {
+    let [r, g, b, a] = c.map(|n| f32::from(n) / 255.);
+    Color::new(r, g, b, a)
+}
+/// A picture of 2 x 2 pixels: red and green above blue and white.
+fn four() -> Image {
+    Image::from_text("RG\nBW", &[('R', color(RED)), ('G', color(GREEN)), ('B', color(BLUE)), ('W', color(WHITE))])
+}
+fn art() -> Check<Art> {
+    let art = Art::default().pixels_per_unit(1.);
+    art.insert("four", four(), Sheet::default())?;
+    Ok(art)
+}
+fn black(world: &mut World, height: f32) -> Entity {
+    let camera = world.spawn("camera");
+    world.with(camera, Transform2::default());
+    world.with(camera, Camera2 { background: Color::BLACK, ..Camera2::new(height) });
+    camera
+}
+fn near(a: [u8; 4], b: [u8; 4], by: u8) -> bool {
+    a.iter().zip(b).all(|(a, b)| a.abs_diff(b) <= by)
+}
+/// The middle of each of the four pixels of the sprite in a picture of 8 x 8.
+fn corners(image: &Image) -> [[u8; 4]; 4] {
+    [image.pixel(2, 2), image.pixel(5, 2), image.pixel(2, 5), image.pixel(5, 5)]
+}
+
+#[test]
+fn an_image_keeps_its_colours_and_its_even_squares() -> Check {
+    let (mut world, art) = (World::new(), art()?);
+    black(&mut world, 4.);
+    let hero = world.spawn("hero");
+    world.with(hero, Transform2::default()).with(hero, Sprite::new("four"));
+    let image = draw(&Shot::new(&world, &art, [8, 8]))?;
+    // Two pixels for each of the art, exactly, with nothing in between.
+    for y in 0..8 {
+        for x in 0..8 {
+            let wanted = match (x, y) {
+                (2..4, 2..4) => RED,
+                (4..6, 2..4) => GREEN,
+                (2..4, 4..6) => BLUE,
+                (4..6, 4..6) => WHITE,
+                _ => BLACK,
+            };
+            assert_eq!(image.pixel(x, y), wanted, "{x} {y}");
+        }
+    }
+    let mut look = |sprite: Sprite, degrees: f32| -> Check<_> {
+        world.with(hero, sprite).with(hero, Transform2 { degrees, ..Transform2::default() });
+        Ok(corners(&draw(&Shot::new(&world, &art, [8, 8]))?))
+    };
+    let four = || Sprite::new("four");
+    assert_eq!(look(Sprite { flip_x: true, ..four() }, 0.)?, [GREEN, RED, WHITE, BLUE]);
+    assert_eq!(look(Sprite { flip_y: true, ..four() }, 0.)?, [BLUE, WHITE, RED, GREEN]);
+    // Counterclockwise, as everything that turns.
+    assert_eq!(look(four(), 90.)?, [GREEN, WHITE, RED, BLUE]);
+    // A part of the image as large as the whole one.
+    assert_eq!(look(Sprite { region: Some([1, 0, 1, 1]), ..four().size(2., 2.) }, 0.)?, [GREEN; 4]);
+    assert_eq!(look(Sprite { region: Some([0, 1, 2, 1]), ..four().size(2., 2.) }, 0.)?, [BLUE, WHITE, BLUE, WHITE]);
+    assert_eq!(look(four().tint(Color::new(1., 0.5, 1., 0.5)), 0.)?[3], [128, 64, 128, 255]);
+    assert_eq!(look(Sprite { flash: Color::WHITE, ..four() }, 0.)?, [WHITE; 4]);
+    assert_eq!(look(Sprite { dissolve: 1., ..four() }, 0.)?, [BLACK; 4]);
+    Ok(())
+}
+
+#[test]
+fn pictures_blend_as_they_say() -> Check {
+    let art = art()?;
+    let look = |blend| -> Check<_> {
+        let mut world = World::new();
+        black(&mut world, 4.);
+        let gray = |v: f32, a: f32| Color::new(v, v, v, a);
+        let back = world.spawn("back");
+        world.with(back, Transform2::default()).with(back, Shape2::rect(9., 9.).fill(gray(0.5, 1.)));
+        let front = world.spawn("front");
+        world.with(front, Transform2::default());
+        world.with(front, Shape2 { blend, ..Shape2::rect(2., 2.).fill(gray(0.8, 0.5)).layer(1) });
+        Ok(draw(&Shot::new(&world, &art, [8, 8]))?.pixel(4, 4)[0])
+    };
+    let near = |a: u8, b: f32| (f32::from(a) - b * 255.).abs() < 1.6;
+    assert!(near(look(Blend::Normal)?, 0.65));
+    assert!(near(look(Blend::Add)?, 0.9));
+    assert!(near(look(Blend::Multiply)?, 0.45));
+    assert!(near(look(Blend::Screen)?, 0.5 + 0.4 * 0.5));
+    Ok(())
+}
+
+/// A set with an even colour for each tile, and between them pixels that must never be seen.
+fn tiles() -> Check<Art> {
+    let art = Art::default();
+    let image = Image::from_fn(35, 16, |x, _| match x {
+        0..16 => color([200, 100, 50, 255]),
+        19..35 => color([50, 100, 200, 255]),
+        _ => Color::MAGENTA,
+    });
+    let grid = Grid { size: [16, 16], margin: [0, 0], gap: [3, 0] };
+    art.insert("tiles", image, Sheet { grid: Some(grid), ..Sheet::default() })?;
+    Ok(art)
+}
+
+#[test]
+fn no_line_is_between_tiles_at_any_zoom() -> Check {
+    let art = tiles()?;
+    for (height, x, smooth) in [(7.3, 0.013, false), (31.7, 0.37, false), (3.1, 0.2, false), (7.3, 0.013, true)] {
+        if smooth {
+            let picture = art.get("tiles");
+            art.insert("tiles", picture.image.clone(), picture.sheet.clone().smooth())?;
+        }
+        let mut world = World::new();
+        let camera = black(&mut world, height);
+        world.with(camera, Transform2 { position: Vec2::new(x, 0.21), degrees: 7. * x, ..Transform2::default() });
+        let mut map = Tilemap::new("tiles");
+        map.fill(0, [-40, -40, 80, 80], 0);
+        let ground = world.spawn("ground");
+        world.with(ground, Transform2::default()).with(ground, map);
+        let image = draw(&Shot::new(&world, &art, [97, 61]))?;
+        for pixel in image.rgba.as_chunks::<4>().0 {
+            assert!(near(*pixel, [200, 100, 50, 255], 1), "{pixel:?} at {height}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_tile_turns_and_flips() -> Check {
+    let art = Art::default().pixels_per_unit(2.);
+    art.insert("four", four(), Sheet::grid(2, 2))?;
+    let look = |tile: &str| -> Check<_> {
+        let mut world = World::new();
+        black(&mut world, 2.);
+        let mut map = Tilemap::new("four");
+        map.set(0, [0, 0], tile);
+        let ground = world.spawn("ground");
+        world.with(ground, Transform2::at(Vec2::new(-0.5, -0.5))).with(ground, map);
+        Ok(corners(&draw(&Shot::new(&world, &art, [8, 8]))?))
+    };
+    assert_eq!(look("0")?, [RED, GREEN, BLUE, WHITE]);
+    assert_eq!(look("0x")?, [GREEN, RED, WHITE, BLUE]);
+    assert_eq!(look("0y")?, [BLUE, WHITE, RED, GREEN]);
+    // `t` mirrors at the line from the upper left, and with `x` it is a quarter turn to the right.
+    assert_eq!(look("0t")?, [RED, BLUE, GREEN, WHITE]);
+    assert_eq!(look("0tx")?, [BLUE, RED, WHITE, GREEN]);
+    Ok(())
+}
+
+#[test]
+fn what_is_in_front_is_drawn_last() -> Check {
+    let art = art()?;
+    let mut world = World::new();
+    black(&mut world, 4.);
+    let mut add = |c, y: f32, shape: Shape2| {
+        let entity = world.spawn("card");
+        world.with(entity, Transform2::at(Vec2::new(0., y))).with(entity, shape.fill(color(c)));
+    };
+    let card = || Shape2::rect(3., 3.);
+    add(RED, -0.1, card().by_y());
+    add(GREEN, 0.1, card().by_y());
+    add(WHITE, 0., card().layer(-1));
+    assert_eq!(draw(&Shot::new(&world, &art, [8, 8]))?.pixel(4, 4), RED);
+    let mut add = |c, y: f32, shape: Shape2| {
+        let entity = world.spawn("card");
+        world.with(entity, Transform2::at(Vec2::new(0., y))).with(entity, shape.fill(color(c)));
+    };
+    add(BLUE, 0., card().layer(1));
+    let shot = Shot::new(&world, &art, [8, 8]);
+    assert_eq!(draw(&shot)?.pixel(4, 4), BLUE);
+    assert_eq!(pick(&shot, Vec2::new(4., 4.)).len(), 4);
+    Ok(())
+}
+
+#[test]
+fn shapes_have_smooth_borders_and_the_right_size() -> Check {
+    let art = art()?;
+    let mut world = World::new();
+    black(&mut world, 10.);
+    let ball = world.spawn("ball");
+    let mut check = |shape: Shape2, wanted: f32| -> Check {
+        for degrees in [0., 33.] {
+            world.with(ball, shape.clone().fill(Color::WHITE));
+            world.with(ball, Transform2 { degrees, ..Transform2::default() });
+            let image = draw(&Shot::new(&world, &art, [100, 100]))?;
+            let found = image.rgba.as_chunks::<4>().0.iter().map(|p| f32::from(p[0]) / 255.).sum::<f32>() / 100.;
+            assert!((found - wanted).abs() < wanted * 0.012 + 0.01, "{found} for {wanted}: {:?}", shape.form);
+        }
+        Ok(())
+    };
+    let pi = std::f32::consts::PI;
+    check(Shape2::circle(3.), 9. * pi)?;
+    check(Shape2::rect(4., 2.), 8.)?;
+    check(Shape2::rect(4., 2.).corner(1.), 4. + pi)?;
+    check(Shape2::capsule(5., 1.), 6. + pi)?;
+    let star = [[-2., -2.], [2., -2.], [0., 0.], [2., 2.], [-2., 2.]].map(|[x, y]| Vec2::new(x, y));
+    check(Shape2::polygon(star), 12.)?;
+    check(Shape2::line([Vec2::new(-2., 0.), Vec2::new(2., 0.)], 1.), 4. + pi * 0.25)?;
+    Ok(())
+}
+
+#[test]
+fn a_lamp_lights_and_a_wall_stops_it() -> Check {
+    let art = art()?;
+    let mut world = World::new();
+    black(&mut world, 10.);
+    let floor = world.spawn("floor");
+    world.with(floor, Transform2::default());
+    world.with(floor, Shape2::rect(20., 20.).fill(Color::new(0.8, 0.6, 0.4, 1.)));
+    let plain = draw(&Shot::new(&world, &art, [100, 100]))?;
+    // Light of 1 changes no colour.
+    let ambient = world.spawn("ambient");
+    world.with(ambient, Ambient2 { color: Color::WHITE, energy: 1. });
+    assert_eq!(draw(&Shot::new(&world, &art, [100, 100]))?, plain);
+
+    world.with(ambient, Ambient2 { color: Color::WHITE, energy: 0. });
+    let lamp = world.spawn("lamp");
+    world.with(lamp, Transform2::default()).with(lamp, Light2::point(6., Color::WHITE));
+    let wall = world.spawn("wall");
+    world.with(wall, Transform2::at(Vec2::new(2., 0.)));
+    world.with(wall, Occluder2::new(Shape2::rect(0.5, 2.).form));
+    let image = draw(&Shot::new(&world, &art, [100, 100]))?;
+    assert!(near(image.pixel(50, 50), plain.pixel(50, 50), 2), "{:?}", image.pixel(50, 50));
+    let (left, right) = (image.pixel(10, 50), image.pixel(90, 50));
+    assert!(left[0] > 40 && right[0] == 0, "{left:?} {right:?}");
+    // The wall itself can be seen from the side of the lamp.
+    assert!(image.pixel(69, 50)[0] > 60, "{:?}", image.pixel(69, 50));
+    // It is dark beyond the reach.
+    assert_eq!(image.pixel(1, 1), BLACK);
+
+    // Tiles stop it too, and what is unlit does not care.
+    art.insert("wall", Image::from_fn(1, 1, |_, _| Color::WHITE), Sheet::default().tag("solid", 0))?;
+    world.despawn(wall);
+    let mut map = Tilemap::new("wall");
+    map.fill(0, [-3, -1, 1, 2], 0);
+    let wall = world.spawn("tiles");
+    world.with(wall, Transform2::default()).with(wall, map);
+    let sign = world.spawn("sign");
+    world.with(sign, Transform2::at(Vec2::new(-4.5, 4.5)));
+    world.with(sign, Shape2 { lighting: Lighting::Unlit, ..Shape2::rect(1., 1.).fill(color(GREEN)).layer(1) });
+    let image = draw(&Shot::new(&world, &art, [100, 100]))?;
+    let (left, right) = (image.pixel(10, 50), image.pixel(90, 50));
+    assert!(right[0] > 40 && left[0] == 0, "{left:?} {right:?}");
+    assert_eq!(image.pixel(5, 5), GREEN);
+    Ok(())
+}
+
+#[test]
+fn a_retro_picture_has_only_whole_pixels_of_the_art() -> Check {
+    let art = art()?;
+    let mut world = World::new();
+    let camera = black(&mut world, 16.);
+    let retro = Camera2 { pixel_perfect: PixelPerfect::Retro, pixels_per_unit: 1., ..Camera2::new(16.) };
+    world.with(camera, Camera2 { background: Color::BLACK, ..retro });
+    world.with(camera, Transform2::at(Vec2::new(0.25, 0.)));
+    let hero = world.spawn("hero");
+    world.with(hero, Transform2 { degrees: 30., ..Transform2::default() });
+    world.with(hero, Sprite::new("four").size(6., 6.));
+    let image = draw(&Shot::new(&world, &art, [64, 64]))?;
+    // A pixel of the art is 4 x 4. The camera stands a quarter of one to the right, so the first is cut.
+    let colors = [RED, GREEN, BLUE, WHITE, BLACK];
+    for y in 0..64 {
+        for x in 0..64 {
+            let pixel = image.pixel(x, y);
+            assert!(colors.contains(&pixel), "{pixel:?}");
+            let first = image.pixel((x + 1) / 4 * 4 - 1, y / 4 * 4);
+            assert!(x < 3 || pixel == first, "{x} {y}");
+        }
+    }
+    assert!([RED, GREEN, BLUE, WHITE].iter().all(|c| image.rgba.as_chunks::<4>().0.contains(c)));
+    Ok(())
+}
+
+#[test]
+fn text_and_the_overlay_are_drawn() -> Check {
+    let art = art()?;
+    let mut world = World::new();
+    black(&mut world, 10.);
+    let sign = world.spawn("sign");
+    world.with(sign, Transform2::default()).with(sign, Text2::new("HI", 4.));
+    let shot = Shot::new(&world, &art, [100, 100]);
+    let plain = draw(&shot)?;
+    let bright = plain.rgba.as_chunks::<4>().0.iter().filter(|p| p[0] > 200).count();
+    assert!((200..2000).contains(&bright), "{bright}");
+    assert_ne!(draw(&shot.overlay(Overlay::ALL))?, plain);
+    Ok(())
+}
+
+#[test]
+fn many_pictures_in_one_submission_and_no_new_pipelines() -> Check {
+    let art = art()?;
+    let mut world = World::new();
+    black(&mut world, 4.);
+    let hero = world.spawn("hero");
+    world.with(hero, Transform2::default()).with(hero, Sprite::new("four"));
+    let (gpu, renderer) = &mut *painter();
+    let made = gpu.pipelines_made();
+    let mut graph = Graph::new(gpu, 0)?;
+    let size = wgpu::Extent3d { width: 8, height: 8, depth_or_array_layers: 1 };
+    let usage =
+        wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_SRC;
+    let mut targets = Vec::new();
+    for i in 0..3 {
+        world.with(hero, Transform2::at(Vec2::new(i as f32 - 1., 0.)));
+        let target = agentengine_gpu::texture(&gpu.device, "view", size, TextureFormat::Rgba8Unorm, 1, usage);
+        let view = target.create_view(&Default::default());
+        let drawn = renderer.draw(gpu, &mut graph, &Shot::new(&world, &art, [8, 8]), &view)?;
+        assert_eq!((drawn.quads, drawn.batches, drawn.lamps), (1, 1, 0));
+        targets.push((target, view));
+    }
+    // Another picture before the last one, and then the world again without its background.
+    renderer.paste(gpu, &mut graph, &targets[0].1, [8, 8], &targets[2].1);
+    renderer.draw(gpu, &mut graph, &Shot::new(&world, &art, [8, 8]).over(), &targets[2].1)?;
+    let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+        label: None,
+        size: 256 * 8 * 2,
+        usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    for (i, target) in [&targets[1].0, &targets[2].0].into_iter().enumerate() {
+        let layout =
+            wgpu::TexelCopyBufferLayout { offset: i as u64 * 2048, bytes_per_row: Some(256), rows_per_image: None };
+        let to = wgpu::TexelCopyBufferInfo { buffer: &buffer, layout };
+        graph.encoder.copy_texture_to_buffer(target.as_image_copy(), to, size);
+    }
+    let frame = graph.submit(gpu)?;
+    let bytes = gpu.map_read(&buffer, frame.index)?;
+    let row = |picture: usize| -> Vec<[u8; 4]> { bytes[picture * 2048 + 3 * 256..][..32].as_chunks::<4>().0.to_vec() };
+    assert_eq!(row(0), [BLACK, BLACK, RED, RED, GREEN, GREEN, BLACK, BLACK]);
+    assert_eq!(row(1), [RED, RED, GREEN, GREEN, RED, RED, GREEN, GREEN]);
+    assert_eq!(gpu.pipelines_made(), made);
+    Ok(())
+}
