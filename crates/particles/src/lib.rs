@@ -21,7 +21,7 @@ pub use amount::{Amount, Curve, Start, Tint};
 pub use draw::FlatTarget;
 pub use effect::*;
 pub use emitter::{Emitter, Extra, play, sweep, types};
-pub use emitters::Emitters;
+pub use emitters::{Emitters, is_flat};
 pub use file::read;
 pub use library::{names, source};
 pub use particles::{FlatEye, FlatItem, Particles};

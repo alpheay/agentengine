@@ -767,7 +767,7 @@ fn position_value(position: [f64; 3], flat: bool) -> Value {
 fn place_in(layer: &Layer<'_>, component: &str) -> Option<Place> {
     let flat = component == Transform2::NAME;
     let at = layer.node.get("at").filter(|_| crate::look::PLACES.contains(&component))?;
-    match (place::read(at, Some(flat)).ok()?.places, layer.copy) {
+    match (place::read(at, Some(flat), flat).ok()?.places, layer.copy) {
         (Places::One(place), None) => Some(place),
         (Places::Many(places), Some(index)) => places.get(index).copied(),
         _ => None,

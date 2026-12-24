@@ -34,9 +34,28 @@ of them, `describe scenes` how scene files are written. These work from a scene 
 Sounds, effects, tiles and textures have built-in names, so a game can begin without files. A file of the same name in
 `assets` takes the place of the built-in one.
 
+## The code
+
+`src/state.rs` uses most of this. `cargo doc -p agentengine-game --open`, or its README, has the rest.
+
+- `Step`: `commands`, `tick`, `time` and `seconds` (of one tick); `sound("coin", ()).volume = 0.5`,
+  `effect(&mut world, "sparks", at)`, `spawn(&mut world, "crate", "name", at)`, `load_scene(&mut world, "two")`,
+  `physics` or `physics2`, `sprite_events`, `cut(entity)` after a jump to another place, `log(json!({"won": 3}))`,
+  `save`, `load`, `quit`.
+- `World`: `find("door")`, `first::<Door>()`, `all::<Coin>()`, `get`, `get_mut`, `insert`, `remove`, `despawn`,
+  and `each::<(&mut Transform2, &Coin)>(|entity, (place, coin)| ..)`.
+- `Controls`: `pressed`, `held`, `released`, `axis`, `vector`. Names come from `settings.bindings`, with the gamepad.
+- `Ui`: containers `panel`, `column`, `row`, `hud`, `modal`; `title`, `label`, `button("Play").clicked()`, `back()`.
+  What is said before a widget is for that one: `ui.anchor(Anchor::Top).id("menu").width(300).panel(|ui| ..)`.
+- `Tuning<T>`: numbers in a file of their own, which the running game reads again.
+- Tests: `Play::<State>::new(1)?`, then `press`, `hold`, `axis`, `send`, `step`, `until`, `click`, `shows`, `shot`.
+- Fields are often `f32`, lengths and angles come out as `f64`: `length() as f32`.
+
 ## Rules that keep it easy to test
 
 - `step` depends on the state and the commands alone: no clock, no chance but a `Random` that is part of
   the state, nothing kept outside of it. Then a recording gives the same game again, and `restart` can go on.
+- `f32::sin` and its like differ between computers. `agentengine_game::math::real::sin` does not, nor does
+  `Vec2::from_angle`.
 - What a player does becomes a `Command` in `controls` or `ui`. Agents send the same with `send`.
 - Pictures come from the state alone. `draw` can add to them, and changes nothing.

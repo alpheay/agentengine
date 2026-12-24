@@ -87,6 +87,18 @@ impl Trail {
     }
 }
 
+/// What is wrong in the files, also of those that nothing shows yet.
+pub fn mistakes(library: &Library) -> Vec<Fault> {
+    match library.texts(FOLDER) {
+        Ok(files) => files
+            .into_iter()
+            .filter_map(|(_, path, text)| particles::read(&format!("assets/{path}"), &text).err())
+            .flatten()
+            .collect(),
+        Err(fault) => vec![fault],
+    }
+}
+
 /// Emitters whose effect does not exist, for somebody who takes no picture.
 pub fn problems(world: &World, library: &Library) -> Vec<Fault> {
     let mut names: Option<Vec<String>> = None;

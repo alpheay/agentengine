@@ -217,6 +217,7 @@ impl<G: Game> Host<G> {
             self.composer.library.prepare(world);
         }
         faults.extend(self.session.problems(true));
+        faults.extend(crate::effects::mistakes(&self.composer.library));
         faults.extend(self.composer.library.take_faults());
         faults
     }

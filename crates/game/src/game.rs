@@ -306,6 +306,22 @@ pub(crate) struct Ran {
     pub navigate2: bool,
 }
 
+impl Ran {
+    /// And what another tick has called.
+    pub fn add(&mut self, other: Self) {
+        #[cfg(feature = "physics")]
+        {
+            self.physics |= other.physics;
+            self.navigate |= other.navigate;
+        }
+        #[cfg(feature = "physics-flat")]
+        {
+            self.physics2 |= other.physics2;
+        }
+        self.navigate2 |= other.navigate2;
+    }
+}
+
 /// What a tick tells the outside. It is not part of the state, so a recording does not repeat it.
 #[derive(Clone, Default)]
 pub(crate) struct Told {

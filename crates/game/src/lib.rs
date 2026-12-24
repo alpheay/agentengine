@@ -64,6 +64,8 @@ pub use walking::Navigation2;
 
 /// Figures with bones: [`Animator`](animation::Animator) on an entity shows one.
 pub use agentengine_animation as animation;
+/// Vectors, colours and [`real`](math::real): the sine and its like that are the same on every computer.
+pub use agentengine_core::math;
 /// Ways around walls and each other: a [`Walker`](nav::Walker) on an entity goes to its goal.
 pub use agentengine_nav as nav;
 /// Particle effects: [`Emitter`](particles::Emitter) on an entity shows one, see also [`Step::effect`].

@@ -1,6 +1,6 @@
 //! Calls cargo, and makes its errors short enough to read.
 use crate::args::Args;
-use crate::games::prune;
+use crate::games::prune_older;
 use crate::out::Context;
 use crate::problem::{Kind, Problem, Result};
 use serde_json::Value;
@@ -124,7 +124,8 @@ pub fn cargo(context: &Context, args: &[&str]) -> Result<Output> {
     static COUNT: AtomicU32 = AtomicU32::new(0);
     let folder = std::env::temp_dir().join("agentengine");
     fs::create_dir_all(&folder).map_err(|e| Problem::file(&folder, &e))?;
-    prune(&folder, "cargo", 40);
+    // Every agent on this computer builds through this folder, and a build can wait long for another one.
+    prune_older(&folder, "cargo", Duration::from_hours(24));
     let base = format!("{}-{}", std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed));
     let files = ["out", "err"].map(|end| folder.join(format!("{base}-{end}.cargo")));
     let open = |path: &PathBuf| File::create(path).map_err(|e| Problem::file(path, &e));
@@ -164,6 +165,11 @@ pub fn cargo(context: &Context, args: &[&str]) -> Result<Output> {
         std::thread::sleep(pause);
         pause = (pause * 2).min(Duration::from_millis(25));
     };
+    // Without them a good build would look like one without a program.
+    if let Some(gone) = files.iter().find(|file| !file.exists()) {
+        return Err(Problem::new(Kind::Build, format!("somebody has deleted {}, what cargo said", gone.display()))
+            .fix("call the same again"));
+    }
     let (out, errors) = (read(&files[0]), read(&files[1]));
     files.iter().for_each(|file| drop(fs::remove_file(file)));
     let (mut messages, mut text) = (Vec::new(), String::new());

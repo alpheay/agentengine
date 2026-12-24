@@ -282,6 +282,58 @@ fn files_of_sprites_effects_and_graphs_are_found_and_read_again() {
         step(&mut host, 1);
     }
     assert!(!host.reload().iter().any(|fault| fault.cause.contains("mits")));
+    // A mistake in a file that nothing shows yet is told too.
+    write(root, "effects/later.toml", "[emitters.a]\nrate = 60\nlifetime = 1\nsize = 0.5\ncolr = \"red\"");
+    let told = host.reload();
+    let wrong: Vec<_> = told.iter().filter(|fault| fault.file == "assets/effects/later.toml").collect();
+    assert!(wrong.len() == 1 && wrong[0].line == 5 && wrong[0].fix.contains("color"), "{told:?}");
+}
+
+#[test]
+fn describe_tells_how_files_are_written_and_the_component_first() {
+    let (_folder, host) = game(&FLAT.replace("[entities.ground]", "[entities.ground2]"));
+    let about = |about: &str| crate::describe::describe::<Parts>(&host.session.state.base, about).unwrap();
+    // The lines of the examples, which have to be right.
+    let example = |text: &str| -> String {
+        text.lines()
+            .filter_map(|line| line.strip_prefix("    "))
+            .filter(|line| line.contains(" = ") || line.starts_with('['))
+            .take_while(|line| !line.starts_with("//"))
+            .map(|line| format!("{line}\n"))
+            .collect()
+    };
+    let (sheets, effects) = (about("sheets"), about("effects"));
+    let sheet = &sheets[..sheets.find("Sheet {").unwrap()];
+    let value: Value = agentengine_core::table::parse("hero.toml", &example(sheet)).unwrap();
+    let mut reader = agentengine_reflect::Reader::strict();
+    let read = agentengine_sprite::Sheet::from_value(&value, &mut reader).unwrap();
+    assert!(read.clips.contains_key("run") && reader.take_problems().is_empty(), "{sheets}");
+    let effect = &effects[..effects.find("Effect {").unwrap()];
+    agentengine_particles::read("effects/dust.toml", &example(effect)).unwrap();
+    assert!(effects.contains("lifetime"), "{effects}");
+    // Both the physics and the pictures have a `Shape2`. Who asks for a component wants that one first.
+    let shape = about("shape2");
+    assert!(shape.find("by_y").unwrap() < shape.find("hull").unwrap(), "{shape}");
+}
+
+#[test]
+fn a_part_that_glows_leaves_a_flat_game_flat() {
+    let (_folder, mut host) = game(
+        r#"
+        [entities.camera]
+        at = [0, 0]
+        camera2 = { height = 4, background = "blue" }
+        [entities.hero]
+        at = [0, 0]
+        shape2 = { form.rect.size = [2, 2], fill = "red" }
+        parts.trail.emitter.effect = "dust"
+        "#,
+    );
+    step(&mut host, 2);
+    let sight = Sight::parse(&"all".into(), host.session.world()).unwrap();
+    let picture = host.take(&Shot { sight, ..Shot::new([64, 64]) }).unwrap();
+    let red = picture.rgba.chunks(4).filter(|pixel| pixel[0] > 200 && pixel[2] < 100).count();
+    assert!(red > 200, "{red} pixels of the hero");
 }
 
 #[test]
@@ -513,6 +565,35 @@ impl<const SHOWS: bool> Game for Forgetful<SHOWS> {
     }
 }
 
+/// Moves its body until a menu opens.
+#[derive(Clone, Reflect)]
+struct Waits {
+    world: World,
+    physics: Physics2,
+}
+impl Game for Waits {
+    const NAME: &str = "waits";
+    type Command = ();
+    fn new(start: &mut Start) -> Result<Self> {
+        let mut world = start.world();
+        let ball = world.spawn("ball");
+        world.insert(ball, Transform2::default());
+        world.insert(ball, Body2::default());
+        Ok(Self { world, physics: Physics2::new() })
+    }
+    fn step(&mut self, step: &mut Step<()>) {
+        if step.tick.0 < 100 {
+            step.physics2(&mut self.world, &mut self.physics);
+        }
+    }
+    fn world(&self) -> Option<&World> {
+        Some(&self.world)
+    }
+    fn world_mut(&mut self) -> Option<&mut World> {
+        Some(&mut self.world)
+    }
+}
+
 #[test]
 fn a_forgotten_line_is_told() {
     fn hints<G: Game>() -> Vec<String> {
@@ -526,8 +607,18 @@ fn a_forgotten_line_is_told() {
         assert!(line.contains(part), "{line}");
     }
     assert_eq!(told.len(), 4, "each only once: {told:?}");
+    let told = hints::<Waits>();
+    assert!(told.is_empty(), "a game behind a menu: {told:?}");
     let told = hints::<Forgetful<false>>();
     assert!(told.len() == 1 && told[0].contains("fn world("), "{told:?}");
+}
+
+#[test]
+fn a_test_names_the_line_that_waited() {
+    let mut play = Play::<Waits>::new(1).unwrap();
+    let (line, fault) = (line!(), play.until(5, |_| false).unwrap_err());
+    assert!(fault.file.ends_with("parts.rs") && fault.line == line, "{fault}");
+    assert!(fault.cause.contains("5 ticks") && fault.cause.contains("at tick 5"), "{fault}");
 }
 
 #[test]

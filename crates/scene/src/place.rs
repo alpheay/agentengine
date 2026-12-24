@@ -102,9 +102,10 @@ pub(crate) fn describe(shapes: &mut Shapes) {
     Scatter::describe(shapes);
 }
 
-/// `flat` is known when the entity has a transform already.
-pub(crate) fn read(node: &Node, flat: Option<bool>) -> Result<At, Vec<Wrong>> {
-    let read = read_any(node, flat)?;
+/// `flat` is known when the entity has a transform already. If not, the count of numbers tells, or for a pattern what is
+/// `likely`.
+pub(crate) fn read(node: &Node, flat: Option<bool>, likely: bool) -> Result<At, Vec<Wrong>> {
+    let read = read_any(node, flat, likely)?;
     let places = match &read.places {
         Places::One(place) => std::slice::from_ref(place),
         Places::Many(places) => places,
@@ -117,7 +118,7 @@ pub(crate) fn read(node: &Node, flat: Option<bool>) -> Result<At, Vec<Wrong>> {
     Err(vec![(node.at, "a place is infinitely far away".into(), "use smaller numbers".into())])
 }
 
-fn read_any(node: &Node, flat: Option<bool>) -> Result<At, Vec<Wrong>> {
+fn read_any(node: &Node, flat: Option<bool>, likely: bool) -> Result<At, Vec<Wrong>> {
     let numbers = |node: &Node| {
         let list = node.list()?.iter().map(|item| item.value().as_f64());
         list.collect::<Option<Vec<f64>>>().filter(|list| !list.is_empty())
@@ -161,7 +162,7 @@ fn read_any(node: &Node, flat: Option<bool>) -> Result<At, Vec<Wrong>> {
     let Some(kind) = PATTERNS.iter().find(|kind| table.contains_key(**kind)) else {
         return wrong(node, format!("expected places, found {}", node.shown()), FORMS);
     };
-    let flat = flat.unwrap_or(false);
+    let flat = flat.unwrap_or(likely);
     let value = node.value();
     let mut reader = Reader::strict();
     let places = match *kind {
@@ -356,7 +357,7 @@ mod tests {
     use agentengine_reflect::json;
 
     fn many(value: Value, flat: bool) -> Vec<Place> {
-        let Ok(At { places: Places::Many(places), .. }) = read(&Node::from_value(&value), Some(flat)) else {
+        let Ok(At { places: Places::Many(places), .. }) = read(&Node::from_value(&value), Some(flat), false) else {
             panic!("{value}")
         };
         places
@@ -394,7 +395,7 @@ mod tests {
 
     #[test]
     fn a_wrong_pattern_says_what_is_right() {
-        let say = |value: Value| read(&Node::from_value(&value), Some(false)).err().unwrap().remove(0);
+        let say = |value: Value| read(&Node::from_value(&value), Some(false), false).err().unwrap().remove(0);
         assert_eq!(say(json!({"ring": 4, "radus": 2})).2, "did you mean `radius`?");
         assert_eq!(say(json!([1, 2])).1, "expected 3 numbers for a place, found [1,2]");
         assert!(say(json!({"circle": 4})).2.contains("ring = 8"));

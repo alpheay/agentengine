@@ -30,7 +30,9 @@ fn a_round_is_one_call() {
     ];
     assert_eq!(game.good(&["step", "15", "--watch", "ball/at,ball/rise", "--every", "7"]), table.join("\n"));
     says(&game.good(&["state"]), &["coins = {far: {1}}\n"]);
-    says(&game.good(&["until", "coins/far", "gone"]), &["coins/far gone"]);
+    // What goes away during the steps does not take the table with it.
+    let said = game.good(&["until", "coins/far", "gone", "--watch", "ball/at,coins/far/at", "--every", "60"]);
+    says(&said, &["1.5      3\n", "3.0333   -\n", "coins/far gone"]);
     // A command that was just sent counts before `until` looks.
     says(&game.good(&["do", "send jump; until ball/on_floor"]), &["after 36 steps"]);
     says(

@@ -279,10 +279,13 @@ impl Ui {
         self.contain(Role::Panel, 0, layout, look, add)
     }
     /// The size of the window, for what is shown while the game runs. Its widgets work with the pointer, but never
-    /// take a key or the gamepad from the game. Text gets a dark edge. Use [`anchor`](Self::anchor) for each part.
+    /// take a key or the gamepad from the game. Text gets a dark edge. Use [`anchor`](Self::anchor) for each part in
+    /// it. With an anchor of its own it is only as large as what is in it.
     pub fn hud<R>(&mut self, add: impl FnOnce(&mut Ui) -> R) -> R {
-        self.next.anchor = Some(Anchor::TopLeft);
-        self.fill();
+        if self.next.anchor.is_none() {
+            self.next.anchor = Some(Anchor::TopLeft);
+            self.fill();
+        }
         self.contain(Role::Group, is::PASSIVE | is::HUD, Layout::default(), Look::None, add)
     }
     /// A column that scrolls when there is not enough height. It gives way, so the rest of the page stays.
