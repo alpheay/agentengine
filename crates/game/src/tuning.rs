@@ -3,6 +3,8 @@ use agentengine_core::{Fault, Reload};
 use agentengine_reflect::{Reader, Reflect, Value};
 use std::ops::Deref;
 use std::sync::{OnceLock, RwLock};
+use toml::Spanned;
+use toml::de::{DeArray, DeTable, DeValue};
 
 /// Values from a TOML file that can change while the game runs, without a new build.
 ///
@@ -49,17 +51,33 @@ fn read<T: Reflect>(path: &str, text: &str) -> Result<T, Vec<Fault>> {
             .into_iter()
             .map(|p| {
                 let cause = if p.path.is_empty() { p.cause } else { format!("{}: {}", p.path, p.cause) };
-                Fault::new(cause).fix(p.fix).at(path, line(text, &p.path))
+                Fault::new(cause).fix(p.fix).at(path, line(text, &p.path, p.key.as_deref()))
             })
             .collect()),
     }
 }
 
-/// Where the last name of a path is written, or 0.
-fn line(text: &str, path: &str) -> u32 {
-    let Some(name) = path.rsplit('/').find(|key| key.parse::<usize>().is_err()) else { return 0 };
-    let is = |line: &str| line.trim_start().strip_prefix(name).is_some_and(|rest| rest.trim_start().starts_with('='));
-    text.lines().position(is).map_or(0, |i| i as u32 + 1)
+/// Where the last part of a path that the file has is written, with a key below it. 0 if it has none of them.
+fn line(text: &str, path: &str, key: Option<&str>) -> u32 {
+    let Ok(file) = DeTable::parse(text) else { return 0 };
+    let (mut table, mut list) = (Some(file.get_ref()), None);
+    let mut found = None;
+    for step in path.split('/').chain(key).filter(|step| !step.is_empty()) {
+        let next: Option<(usize, &Spanned<DeValue<'_>>)> = match (table, list) {
+            (Some(table), _) => {
+                table.iter().find(|(key, _)| key.get_ref() == step).map(|(key, value)| (key.span().start, value))
+            }
+            (_, Some(list)) => {
+                let list: &DeArray<'_> = list;
+                step.parse().ok().and_then(|i: usize| list.get(i)).map(|value| (value.span().start, value))
+            }
+            _ => None,
+        };
+        let Some((at, value)) = next else { break };
+        found = Some(at);
+        (table, list) = (value.get_ref().as_table(), value.get_ref().as_array());
+    }
+    found.map_or(0, |at| text[..at].matches('\n').count() as u32 + 1)
 }
 
 impl<T: Reflect> Tuning<T> {
@@ -142,5 +160,26 @@ mod tests {
         assert!(TUNE.replace("sped = 1\nlives = []").unwrap_err()[0].fix.contains("`speed`"));
         assert_eq!(TUNE.replace("speed = 1\nlives = [").unwrap_err()[0].line, 2);
         assert_eq!(TUNE.speed, 3.);
+    }
+
+    /// Tables have the same names in them again and again.
+    #[test]
+    fn a_mistake_is_found_in_the_right_table() {
+        #[derive(Reflect)]
+        struct Card {
+            cost: u32,
+        }
+        #[derive(Reflect)]
+        struct Cards {
+            cards: std::collections::BTreeMap<String, Card>,
+            boards: Vec<Card>,
+        }
+        static CARDS: Tuning<Cards> = Tuning::new("cards.toml", "cards = {}\nboards = []");
+        let text = "[cards.strike]\ncost = 1\n[cards.guard]\ncost = \"one\"\n\
+                    [[boards]]\ncost = 1\n[[boards]]\ncost = 2\ncosts = 3\n[[boards]]\n";
+        let faults = CARDS.replace(text).unwrap_err();
+        let lines: Vec<u32> = faults.iter().map(|fault| fault.line).collect();
+        assert_eq!(lines, [4, 9, 10], "{faults:?}");
+        assert!(faults[0].cause.contains("cards/guard/cost: expected a whole number, found"), "{faults:?}");
     }
 }

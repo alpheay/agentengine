@@ -52,8 +52,11 @@ macro_rules! integers {
             fn hash_state(&self, hash: &mut StateHash) { hash.word(*self as u64) }
             leaf!();
             fn from_value(value: &Value, reader: &mut Reader) -> Option<Self> {
-                let read = whole_number(value).and_then(|n| $kind::try_from(n).ok());
-                if read.is_none() {
+                let whole = whole_number(value);
+                let read = whole.and_then(|n| $kind::try_from(n).ok());
+                if whole.is_none() {
+                    reader.expected("a whole number", value);
+                } else if read.is_none() {
                     reader.expected(&format!("a whole number from {} to {}", $kind::MIN, $kind::MAX), value);
                 }
                 read
