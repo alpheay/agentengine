@@ -502,7 +502,8 @@ impl Contents {
     /// `frames` are those of an exporter. Without any, the sheet tells them.
     pub fn new(sheet: &Sheet, size: [u32; 2], frames: Vec<FrameInfo>) -> Result<Self, Vec<Problem>> {
         let mut problems = Vec::new();
-        let mut problem = |path: String, cause: String, fix: String| problems.push(Problem { path, cause, fix });
+        let mut problem =
+            |path: String, cause: String, fix: String| problems.push(Problem { path, key: None, cause, fix });
         let [width, height] = size.map(|n| n as i32);
         let centre = sheet.pivot.unwrap_or(Vec2::new(0.5, 0.5));
         let mut found = Self { frames, ..Self::default() };
