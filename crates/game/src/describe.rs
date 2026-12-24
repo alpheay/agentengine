@@ -6,12 +6,47 @@ use agentengine_reflect::{Reflect, Shape, Shapes, TypeKind, TypeShape, Value, cl
 use agentengine_world::Types;
 use std::fmt::Write;
 
+const SHEETS: &str = "\
+What is in an image: `assets/hero.toml` beside `assets/hero.png`. Without this file the whole image is frame 0.
+
+    grid = { size = [16, 16] }                              # Frames are numbered row by row from the upper left.
+    clips.run = { frames = \"0-5\", fps = 12, events = { 2 = \"step\" } }
+    tags.solid = \"8-15\"                                     # Tiles that stop a body.
+    terrains.grass = { kind = \"nine\", tiles = \"16-24\" }     # A tilemap says \"grass\", its neighbours choose the tile.
+
+An entity shows it with `sprite = { image = \"hero.png\" }` and `sprite_animation = { clip = \"run\" }`.
+";
+const EFFECTS: &str = "\
+Particles: `assets/effects/dust.toml` is the effect `dust` of an `emitter` and of `step.effect`.
+
+    duration = 0.2
+    [emitters.puff]
+    burst = 12
+    lifetime = [0.3, 0.6]                                 # A range: each particle has its own.
+    speed = [1, 3]
+    size = [[0, 0.2], [1, 0]]                             # A curve: from birth (0) to death (1).
+    color = { any = [\"#ffd080\", \"#ff9040\"] }
+
+`describe assets` lists those of the engine, and `describe fire` shows the file of one, to copy and change.
+";
+
+/// How a file is written: an example, and every key.
+fn file<T: Reflect>(example: &str) -> String {
+    let mut shapes = Shapes::default();
+    T::describe(&mut shapes);
+    format!("{example}\n{}", plain(&shapes.text()))
+}
+
 /// Everything, or what has to do with `about`: a type, a component, a command or a field.
 pub fn describe<G: Game>(base: &Base, about: &str) -> Result<String> {
     let types = &*base.types;
     match about {
         "scenes" => return Ok(agentengine_scene::describe(types)),
         "assets" => return Ok(crate::stock::all(&base.library)),
+        "sheets" => return Ok(file::<agentengine_sprite::Sheet>(SHEETS)),
+        "effects" => return Ok(file::<agentengine_particles::Effect>(EFFECTS)),
+        "keys" => return Ok(crate::controls::describe()),
+        "code" => return Ok(include_str!("../../../docs/Interface.md").to_owned()),
         _ => {}
     }
     let mut shapes = Shapes::default();
@@ -67,7 +102,14 @@ pub fn describe<G: Game>(base: &Base, about: &str) -> Result<String> {
         }
         out.push_str(
             "\nHow scene files are written: {\"about\": \"scenes\"}. The names of sounds, effects, models, tiles and\n\
-             textures: {\"about\": \"assets\"}.\n",
+             textures: {\"about\": \"assets\"}. The files of images with frames and tiles: {\"about\": \"sheets\"}, and of\n\
+             particles: {\"about\": \"effects\"}. The names of keys: {\"about\": \"keys\"}.\n",
+        );
+        let _ = writeln!(
+            out,
+            "\n# What the code can call\n\n{}\n`describe Step` lists the fields and functions of one, in this case. `describe code` shows the calls that most games\n\
+             need, in one program.",
+            crate::api::NAMES
         );
         return Ok(out);
     }
@@ -76,23 +118,31 @@ pub fn describe<G: Game>(base: &Base, about: &str) -> Result<String> {
     let named = |shape: &Shape| if let Shape::Named(name) = shape { Some(name.clone()) } else { None };
     let of_part = parts.iter().find(|(name, _)| same(name)).and_then(|(_, shape)| named(shape));
     let root = if same("state") { named(&state) } else { None };
+    // `Step` is a type of the code, and `step` can be a field of something.
+    let in_code = crate::api::one(about, true).is_some();
     for (shape, _) in &blocks {
         let fields: Vec<&str> = match &shape.kind {
             TypeKind::Struct { fields, .. } => fields.iter().map(|f| f.name).collect(),
             TypeKind::Enum { variants } => variants.iter().map(|v| v.name).collect(),
         };
         let own = same(&shape.name) || [&of_part, &root].into_iter().flatten().any(|name| *name == shape.name);
-        if own || fields.iter().any(|name| same(name)) {
+        if own || !in_code && fields.iter().any(|name| same(name)) {
             wanted.push(&shape.name);
         }
     }
+    let mut code = crate::api::one(about, wanted.is_empty()).map(|text| plain(&text));
+    // An effect can have the name of a command.
+    let asset = crate::stock::one(&base.library, about);
     if wanted.is_empty() {
-        if let Some(found) = crate::stock::one(&base.library, about) {
+        if let Some(found) = asset.or(code.map(Ok)) {
             return found;
         }
         let names = blocks.iter().map(|(shape, _)| shape.name.as_str()).chain(parts.keys().copied());
+        let names = names.chain(crate::api::NAMES.split(", "));
         return Err(Fault::new(format!("there is no type, component or field `{about}`")).fix(closest(about, names)));
     }
+    // The component before other types of this name.
+    wanted.sort_by_key(|name| of_part.as_deref() != Some(*name));
     // And what these refer to.
     let mut next = 0;
     while let Some(name) = wanted.get(next) {
@@ -113,6 +163,13 @@ pub fn describe<G: Game>(base: &Base, about: &str) -> Result<String> {
         if let Some((_, block)) = blocks.iter().find(|(shape, _)| shape.name == name) {
             let _ = writeln!(out, "{}{block}", if out.is_empty() { "" } else { "\n" });
         }
+        // Before the types that it refers to, which can be many.
+        if let Some(code) = code.take() {
+            let _ = write!(out, "\n{code}");
+        }
+    }
+    if let Some(Ok(asset)) = asset {
+        let _ = write!(out, "\n{asset}");
     }
     Ok(out)
 }

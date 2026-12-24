@@ -194,7 +194,7 @@ impl Ui {
 pub(crate) fn covers(look: &Look) -> bool {
     match look {
         Look::Surface(surface) => surface.fill.a > 0.5,
-        Look::Skin(skin) => !matches!(skin, Skin::Quiet | Skin::Entry | Skin::Setting),
+        Look::Skin(skin) => !matches!(skin, Skin::Quiet | Skin::Bare | Skin::Entry | Skin::Setting),
         _ => false,
     }
 }

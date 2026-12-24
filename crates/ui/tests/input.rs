@@ -28,6 +28,31 @@ fn a_click_is_told_once_and_shows_in_the_same_frame() {
 }
 
 #[test]
+fn the_pointer_is_over_a_widget_in_the_same_frame() {
+    let mut stage = stage();
+    let mut over = Vec::new();
+    let mut page = |ui: &mut Ui| {
+        over.clear();
+        for name in ["a1", "b1"] {
+            if ui.width(80).height(80).hotspot(name).hovered() {
+                over.push(name);
+            }
+        }
+        ui.id("over").label(format!("over {over:?}"));
+    };
+    stage.frame(&mut page);
+    for (path, text) in [("a1", "over [\"a1\"]"), ("b1", "over [\"b1\"]"), ("over", "over []")] {
+        stage.point(path);
+        stage.frame(&mut page);
+        assert_eq!(stage.text("over"), text);
+    }
+    // It is used like a button, and draws nothing over the picture of the game but the focus.
+    stage.key(Key::Tab);
+    stage.frame(&mut page);
+    assert_eq!(stage.focus(), "a1");
+}
+
+#[test]
 fn only_what_the_interface_uses_is_kept_from_the_game() {
     let mut stage = stage();
     let mut hud = |ui: &mut Ui| {

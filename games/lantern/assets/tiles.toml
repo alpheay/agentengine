@@ -1,0 +1,9 @@
+pixels_per_unit = 16
+grid = { size = [16, 16] }
+[terrains.stone]
+kind = "sides"
+tiles = "0-15"
+tags = ["solid"]
+[terrains.wall]
+kind = "sides"
+tiles = "16-31"

@@ -8,6 +8,7 @@ use crate::view::Sight;
 use agentengine_core::{Fault, Result, Tick, Vec2};
 use agentengine_reflect::{Value, find, write};
 use agentengine_sim::check;
+use agentengine_ui::{Role, State as Seen, Widget};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -130,7 +131,8 @@ impl<G: Game> Play<G> {
         }
         self
     }
-    /// Step until it is so. Returns after how many ticks, or a fault after `most`.
+    /// Step until it is so. Returns after how many ticks, or a fault after `most` that names the line of the test.
+    #[track_caller]
     pub fn until(&mut self, most: u64, is_so: impl Fn(&G) -> bool) -> Result<u64> {
         for tick in 0..=most {
             if is_so(self.game()) {
@@ -140,7 +142,10 @@ impl<G: Game> Play<G> {
                 self.step(1);
             }
         }
-        Err(Fault::new(format!("it did not happen within {most} ticks")))
+        let place = std::panic::Location::caller();
+        Err(Fault::new(format!("it did not happen within {most} ticks, now at tick {}", self.tick().0))
+            .at(place.file(), place.line())
+            .fix("look at the game there: `value` of a path, `ui` or `shot`"))
     }
 
     pub fn game(&self) -> &G {
@@ -206,11 +211,17 @@ impl<G: Game> Play<G> {
         let size = self.host.size;
         self.host.inspect(&Shot::new(size), usize::MAX)
     }
-    /// Whether this text can be read in the picture.
+    /// Whether this text can be read in the picture. A paragraph can break into lines anywhere.
     pub fn shows(&mut self, text: &str) -> Result<bool> {
         let seen = self.inspect()?;
         let texts = seen["texts"].as_array().cloned().unwrap_or_default();
-        Ok(texts.iter().any(|one| one["text"].as_str().is_some_and(|one| one.contains(text))))
+        if texts.iter().any(|one| one["text"].as_str().is_some_and(|one| one.contains(text))) {
+            return Ok(true);
+        }
+        self.host.describe_ui(self.host.size, true)?;
+        let tree = self.host.menu.ui()?.tree();
+        let read = |one: &Widget| one.role == Role::Label && !one.state.contains(&Seen::Hidden);
+        Ok(tree.0.iter().any(|one| read(one) && one.text.contains(text)))
     }
     /// Write what the player sees as a PNG, to look at.
     pub fn shot(&mut self, file: impl AsRef<Path>) -> Result<()> {

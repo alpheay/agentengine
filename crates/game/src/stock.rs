@@ -38,7 +38,10 @@ pub fn all(library: &Library) -> String {
     if out.len() == before {
         out.push_str("none yet\n");
     }
-    out.push_str("\n`describe` with the name of a model, a graph or an effect tells what is in it.\n");
+    out.push_str(
+        "\n`describe` with the name of a model, a graph or an effect tells what is in it.\n\
+        `describe sheets` and `describe effects` tell how these files are written.\n",
+    );
     out
 }
 

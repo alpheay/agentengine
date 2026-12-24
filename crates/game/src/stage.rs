@@ -11,7 +11,7 @@ use agentengine_render::{
     self as render, Content, Figure, Instance, LampShadow, MultiMesh, Node, NodeId, Scene, Shadow, Skin as Suit, Spot,
     Surface, Texture, models, params,
 };
-use agentengine_world::{Entity, Transform2, World};
+use agentengine_world::{Entity, World};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -230,7 +230,7 @@ pub fn has_scene(world: &World) -> bool {
         || world.first::<Light>().is_some()
         || world.first::<crate::Sky>().is_some()
         || world.first::<Animator>().is_some()
-        || world.all::<Emitter>().any(|(entity, _)| !world.has::<Transform2>(entity))
+        || world.all::<Emitter>().any(|(entity, _)| !agentengine_particles::is_flat(world, entity))
 }
 
 impl Stage {
@@ -695,17 +695,7 @@ impl Stage {
                     {
                         self.meshes.insert(own.form.clone(), made);
                     }
-                    let look = surface.material.and_then(|m| model.materials.get(m as usize)).map(|m| Material {
-                        color: m.color,
-                        metallic: m.metallic,
-                        roughness: m.roughness,
-                        emission: m.color,
-                        energy: m.glow,
-                        texture: m.image.clone(),
-                        normal: m.normal_map.as_ref().map(|(file, _)| file.clone()),
-                        ..Material::default()
-                    });
-                    let look = look.unwrap_or_default();
+                    let look = surface.material.map(|m| still(model, m as usize)).unwrap_or_default();
                     pieces.push(Piece { form, place, bounds: surface.bounds, look, own });
                 }
             }
@@ -767,6 +757,34 @@ impl Group {
     }
 }
 
+/// The look of a surface in a file, for a model that stands still, as far as an entity can say the same.
+fn still(file: &agentengine_assets::Model, i: usize) -> Material {
+    let Some(m) = file.materials.get(i) else { return Material::default() };
+    let none = agentengine_assets::Finish::default();
+    let finish = file.finishes.get(i).unwrap_or(&none);
+    // Light in a file is linear and can be stronger than a color.
+    let (emission, energy) = finish.emission.map_or((m.color, m.glow), |light| {
+        let strength = light.into_iter().fold(1., f32::max);
+        let [r, g, b] = light.map(|part| part / strength);
+        (Color::new(r, g, b, 1.).linear_to_srgb(), strength)
+    });
+    Material {
+        color: m.color,
+        metallic: m.metallic,
+        roughness: m.roughness,
+        emission,
+        energy,
+        finish: match finish.alpha {
+            agentengine_assets::Alpha::Blend => Finish::Glass,
+            _ if finish.unlit => Finish::Unshaded,
+            _ => Finish::Lit,
+        },
+        texture: m.image.clone(),
+        normal: m.normal_map.as_ref().map(|(file, _)| file.clone()),
+        ..Material::default()
+    }
+}
+
 /// A material of an entity in place of those of its model with bones.
 /// The material that somebody has given to a figure, for all of its parts.
 fn whole(own: &Material, library: &Library) -> render::Material {
@@ -791,11 +809,11 @@ fn colors(color: Color, [metallic, roughness]: [f32; 2], light: [f32; 3]) -> Sof
     Soft { tint, surface: Vec4::new(metallic, roughness, light[0], light[1]), ..Soft::default() }
 }
 
-/// Whether a material of a file is one that a [`Material`] can tell all about.
+/// Whether a material of a file is one that a [`Material`] can tell all about, see [`still`].
 fn is_plain(file: &agentengine_assets::Model, i: usize) -> bool {
     file.finishes.get(i).is_none_or(|finish| {
-        let emission = finish.emission.filter(|light| *light == [0.; 3]);
-        *finish == agentengine_assets::Finish { emission, ..agentengine_assets::Finish::default() }
+        let (emission, unlit) = (finish.emission, finish.unlit);
+        *finish == agentengine_assets::Finish { emission, unlit, ..agentengine_assets::Finish::default() }
     })
 }
 
@@ -944,4 +962,24 @@ fn tangents(points: &[Vec3], normals: &[Vec3], uv: &[Vec2], indices: &[u32]) -> 
         Vec4::new(flat.x, flat.y, flat.z, side)
     };
     normals.iter().zip(&sums).map(make).collect()
+}
+
+#[test]
+fn a_model_that_stands_still_shines_as_its_file_says() {
+    let plain: agentengine_assets::Material = serde_json::from_value(
+        serde_json::json!({"name": "", "color": [1., 1., 1., 1.], "metallic": 0., "roughness": 1., "glow": 0.}),
+    )
+    .unwrap();
+    let finish = |emission, unlit| agentengine_assets::Finish { emission, unlit, ..Default::default() };
+    let mut file = agentengine_assets::Model::default();
+    file.materials = vec![plain; 3];
+    file.finishes = vec![finish(Some([4., 1., 0.]), false), finish(Some([0., 0.5, 0.]), true), finish(None, false)];
+    let light = |i| {
+        let look = still(&file, i);
+        let color = look.emission.srgb_to_linear();
+        ([color.r, color.g, color.b].map(|part| (part * look.energy * 100.).round() / 100.), look.finish)
+    };
+    assert_eq!(light(0), ([4., 1., 0.], Finish::Lit));
+    assert_eq!(light(1), ([0., 0.5, 0.], Finish::Unshaded));
+    assert_eq!(light(2).0, [0.; 3]);
 }

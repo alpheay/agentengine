@@ -88,6 +88,18 @@ impl Trail {
     }
 }
 
+/// What is wrong in the files, also of those that nothing shows yet.
+pub fn mistakes(library: &Library) -> Vec<Fault> {
+    match library.texts(FOLDER) {
+        Ok(files) => files
+            .into_iter()
+            .filter_map(|(_, path, text)| particles::read(&format!("assets/{path}"), &text).err())
+            .flatten()
+            .collect(),
+        Err(fault) => vec![fault],
+    }
+}
+
 /// Emitters whose effect does not exist, for somebody who takes no picture.
 pub fn problems(world: &World, library: &Library) -> Vec<Fault> {
     let mut names: Option<Vec<String>> = None;
@@ -95,7 +107,7 @@ pub fn problems(world: &World, library: &Library) -> Vec<Fault> {
     // A flat game without sprites draws its world by itself, and that is where they are.
     let unseen = crate::stage::has_scene(world) && !crate::plane::has_plane(world);
     for (entity, emitter) in world.all::<Emitter>() {
-        if unseen && crate::plane::is_flat(world, entity) {
+        if unseen && particles::is_flat(world, entity) {
             let cause = format!("`{}` is in the flat world, and no camera shows that", world.label(entity));
             faults.push(Fault::new(cause).fix("add an entity with a `camera2`, or give it a `transform`"));
         }

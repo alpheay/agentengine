@@ -3,6 +3,7 @@
 #![cfg_attr(not(all(feature = "remote", not(feature = "packaged"))), allow(dead_code))]
 #[cfg(all(feature = "remote", not(feature = "packaged")))]
 mod agent;
+mod api;
 mod args;
 mod base;
 #[cfg(any(feature = "physics", feature = "physics-flat"))]
@@ -51,7 +52,7 @@ pub use bodies::Turns;
 pub use controls::{Bindings, Controls, Device};
 pub use crash::UNFINISHED;
 pub use frame::{Flat, Frame, Marks, Painter2, fonts};
-pub use game::{Game, Mouse, Place, Settings, Sound, Spot, Start, Step};
+pub use game::{Game, Mouse, Place, Preferences, Settings, Sound, Spot, Start, Step};
 pub use look::{Camera, Finish, Hidden, Light, Material, Mesh, Mood, Sky, types};
 pub use play::Play;
 pub use run::run;
@@ -65,6 +66,10 @@ pub use walking::{Navigation2, WalkArea, WalkLink};
 
 /// Figures with bones: [`Animator`](animation::Animator) on an entity shows one.
 pub use agentengine_animation as animation;
+/// What [`Frame::canvas`] draws with: shapes, text and its `Align`, images.
+pub use agentengine_canvas as canvas;
+/// Vectors, colours and [`real`](math::real): the sine and its like that are the same on every computer.
+pub use agentengine_core::math;
 /// Ways around walls and each other: a [`Walker`](nav::Walker) on an entity goes to its goal.
 pub use agentengine_nav as nav;
 /// Particle effects: [`Emitter`](particles::Emitter) on an entity shows one, see also [`Step::effect`].
@@ -87,7 +92,7 @@ pub mod prelude {
     pub use crate::physics::{Body2, Character2, Collider2, Physics2};
     pub use crate::{
         Bindings, Camera, Controls, Finish, Frame, Game, Hidden, Light, Material, Mesh, Mood, Mouse, Navigation2, Play,
-        Settings, Sky, SoundSource, Sounds, Start, Step, Tuning, WalkArea, WalkLink,
+        Preferences, Settings, Sky, SoundSource, Sounds, Start, Step, Tuning, WalkArea, WalkLink,
     };
     #[cfg(feature = "physics")]
     pub use crate::{
@@ -103,3 +108,8 @@ pub mod prelude {
     pub use agentengine_ui::{Anchor, Theme, Ui};
     pub use agentengine_world::{Entity, Random, Transform, Transform2, Types, World};
 }
+
+/// The page with the calls of a game has to compile.
+#[cfg(doctest)]
+#[doc = include_str!("../../../docs/Interface.md")]
+mod interface {}

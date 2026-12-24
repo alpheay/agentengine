@@ -69,7 +69,9 @@ pub(crate) fn is_copy_of(name: &str, base: &str) -> bool {
 /// Whether the table of an entity makes several of it.
 pub(crate) fn makes_copies(node: &Node) -> bool {
     let several = |at: &Node| {
-        at.table().is_some() || at.list().is_some_and(|l| l.is_empty() || l.iter().any(|item| item.list().is_some()))
+        // A letter that is drawn once is one entity with its plain name.
+        at.table().is_some() && (at.get("letter").is_none() || copies(at) != 1)
+            || at.list().is_some_and(|l| l.is_empty() || l.iter().any(|item| item.list().is_some()))
     };
     node.get("at").is_some_and(several)
 }

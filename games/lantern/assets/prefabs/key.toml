@@ -1,0 +1,4 @@
+sprite = { image = "key.png", layer = 5 }
+sprite_animation = { clip = "shine" }
+key = {}
+light2 = { color = "#ffcf5a", radius = 3, energy = 0.9, shadows = false }

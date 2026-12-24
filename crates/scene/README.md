@@ -35,7 +35,7 @@ let mut scenes = Scenes::from_texts([
         health.most = "$strong"        # One field. The rest is as in the prefab.
         parts.gun.gun = { damage = 9, aims_at = "wolf-2" }
         [entities.wolf]
-        at = { ring = 5, radius = 8 }  # wolf-1 to wolf-5. Also a list of places, grid, line, scatter.
+        at = { ring = 5, radius = 8 }  # wolf-1 to wolf-5. Also a list, grid, line, scatter, letter.
         health.now = 20
     "#),
 ]);

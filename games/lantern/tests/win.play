@@ -1,0 +1,142 @@
+# The first level from its start to the beacon.
+send play
+step 1
+axis right 1
+until world/player/transform2/position/x > 8.6 --max 200
+send jump
+until world/player/transform2/position/x > 15.9 --max 200
+send jump
+until world/player/transform2/position/x > 20.3 --max 200
+send jump
+step 30
+until world/player/character2/on_ground --max 100
+until world/player/transform2/position/x > 34.4 --max 200
+axis right 0
+until world/lift/transform2/position/x < 36.75 --max 400
+axis right 1
+step 3
+send jump
+step 14
+axis right 0
+until world/player/character2/on_ground --max 60
+until world/lift/transform2/position/x > 41.1 --max 300
+axis right 1
+step 2
+send jump
+until world/player/transform2/position/x > 44 --max 100
+axis right 0
+step 20
+axis right 1
+until world/player/transform2/position/x > 45.6
+send jump
+until world/player/transform2/position/x > 48.6
+send jump
+until world/player/transform2/position/x > 51.6
+axis right 0
+until world/player/character2/on_ground
+axis right -1
+step 1
+send jump
+until world/player/hero/has_key --max 200
+axis right 1
+until world/player/transform2/position/x > 48.4 --max 200
+send jump
+until world/player/transform2/position/x > 58.6 --max 300
+send jump
+step 20
+send dash
+step 6
+until world/door/door/open --max 300
+until leaving > 0 --max 300
+expect embers > 5
+expect deaths == 0
+axis right 0
+until level == 1 --max 200
+step 5
+axis right 1
+until world/player/transform2/position/x > 7.4
+send jump
+until world/player/transform2/position/x > 10.2
+send jump
+until world/player/transform2/position/x > 17.9
+axis right 0
+until world/crossing/transform2/position/x < 20.9 --max 500
+axis right 1
+send jump
+step 18
+axis right 0
+until world/player/character2/on_ground --max 60
+until world/crossing/transform2/position/x > 27.6 --max 300
+axis right 1
+step 2
+send jump
+until world/player/transform2/position/x > 30.4 --max 100
+until world/player/character2/on_ground --max 60
+send dash
+step 9
+until world/player/transform2/position/x > 36.2 --max 60
+send jump
+until world/player/transform2/position/x > 49.8 --max 160
+axis right 0
+until world/lift/transform2/position/y < 3.15 --max 500
+axis right 1
+send jump
+until world/player/transform2/position/x > 52 --max 100
+axis right 0
+until world/lift/transform2/position/y > 11.7 --max 400
+axis right -1
+step 4
+send jump
+until world/player/transform2/position/x < 43 --max 160
+send jump
+step 40
+until world/player/character2/on_ground --max 60
+step 17
+send dash
+step 9
+until world/player/transform2/position/x < 33.2 --max 90
+send jump
+step 18
+send dash
+step 12
+until world/player/character2/on_ground --max 60
+until world/player/hero/has_key --max 200
+until world/player/transform2/position/x < 14.9 --max 60
+send jump
+until world/player/transform2/position/x < 10.8 --max 80
+send jump
+until world/player/transform2/position/x < 7 --max 80
+axis right 1
+step 8
+send jump
+until world/player/transform2/position/x > 11 --max 80
+send jump
+step 10
+axis right 0.4
+until world/player/character2/on_ground --max 80
+axis right 1
+send jump
+until world/player/transform2/position/x > 17 --max 80
+until world/player/transform2/position/x > 20.2 --max 80
+send jump
+until world/player/transform2/position/x > 25 --max 80
+axis right 0
+until world/bridge/transform2/position/x < 28.3 --max 400
+axis right 1
+send jump
+until world/player/transform2/position/x > 27.4 --max 80
+axis right 0
+until world/player/character2/on_ground --max 60
+until world/bridge/transform2/position/x > 31 --max 400
+axis right 1
+send jump
+until world/player/transform2/position/x > 34.5 --max 80
+until world/player/character2/on_ground --max 60
+step 11
+send dash
+until world/door/door/open --max 200
+until leaving > 0 --max 200
+axis right 0
+until page == won --max 300
+expect deaths == 0
+step 30

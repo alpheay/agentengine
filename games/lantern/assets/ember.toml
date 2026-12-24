@@ -1,0 +1,3 @@
+pixels_per_unit = 16
+grid = { size = [8, 8] }
+clips.glow = { frames = "0-1", fps = 3 }

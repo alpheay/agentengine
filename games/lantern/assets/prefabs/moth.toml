@@ -1,0 +1,5 @@
+# Sleeps until a light comes near, and then flies to it.
+sprite = { image = "moth.png", layer = 6 }
+sprite_animation = { clip = "sleep" }
+moth = {}
+light2 = { color = "#b58cff", radius = 2.2, energy = 0.6, shadows = false }

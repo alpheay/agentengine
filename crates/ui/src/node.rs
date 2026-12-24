@@ -247,6 +247,8 @@ pub(crate) enum Skin {
     Danger,
     /// Only a surface under the pointer.
     Quiet,
+    /// Nothing but the ring of the focus.
+    Bare,
     /// An entry of a large menu.
     Entry,
     /// An entry of a small menu or list.

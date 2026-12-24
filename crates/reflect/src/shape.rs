@@ -92,7 +92,9 @@ impl Shapes {
             if self.get(&unique).is_none() {
                 break;
             }
-            unique = format!("{name}{n}");
+            // `Shape2` and `Shape22` would look like a series.
+            let between = if name.ends_with(|c: char| c.is_ascii_digit()) { "_" } else { "" };
+            unique = format!("{name}{between}{n}");
         }
         let at = self.types.len();
         let empty = TypeKind::Enum { variants: Vec::new() };

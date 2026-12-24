@@ -3,9 +3,9 @@ use super::SoundSource;
 use super::ear::Ear;
 use super::made::{LOOPS, RATE, SOUNDS, make};
 use super::now::source;
-use crate::game::Sound;
+use crate::game::{Preferences, Sound};
 use crate::library::Library;
-use agentengine_audio::{Clip, Controller, Cpal, LoopMode, Mixer, Output, Player, Source, linear_to_db};
+use agentengine_audio::{Bus, Clip, Controller, Cpal, LoopMode, Mixer, Output, Player, Source, linear_to_db};
 use agentengine_core::{Fault, Result};
 use agentengine_world::{Entity, World};
 use std::collections::{BTreeMap, HashMap};
@@ -49,6 +49,8 @@ const AT_ONCE: usize = 24;
 /// As many sounds go on at the same time. The mixer has 256 voices for everything.
 const GOING: usize = 96;
 const MUSIC: [u32; 2] = [1, 2];
+/// The bus of the music. It goes to bus 0, which is everything.
+const MUSIC_BUS: usize = 1;
 /// Quieter than what happens.
 pub const MUSIC_VOLUME: f32 = 0.4;
 /// The first number of a sound that goes on. Below are the short ones, each with its own by its name.
@@ -70,7 +72,8 @@ pub struct Speaker {
     going: Vec<Going>,
     next: u32,
     last: Instant,
-    volume: f32,
+    /// What the buses were set to.
+    loudness: [f32; 2],
 }
 
 /// A sound that goes on.
@@ -109,12 +112,12 @@ impl Speaker {
             going: Vec::new(),
             next: FIRST,
             last: Instant::now(),
-            volume: 1.,
+            loudness: [1.; 2],
         }
     }
 
-    /// Once per picture, from where that was seen. `volume` is that of everything.
-    pub fn update(&mut self, world: Option<&World>, ear: Ear, volume: f32, library: &Library) {
+    /// Once per picture, from where that was seen, and as loud as the player wants it.
+    pub fn update(&mut self, world: Option<&World>, ear: Ear, wanted: &Preferences, library: &Library) {
         if let Device::Opening(thread) = &mut self.output
             && thread.as_ref().is_some_and(JoinHandle::is_finished)
             && let Some(Ok(device)) = thread.take().map(JoinHandle::join)
@@ -125,11 +128,11 @@ impl Speaker {
             self.ear = ear;
             let _ = self.controller.listener(ear.listener());
         }
-        let volume = if volume.is_finite() { volume.clamp(0., 4.) } else { 1. };
-        if self.volume != volume {
-            let bus = agentengine_audio::Bus { volume_db: linear_to_db(volume), ..Default::default() };
-            if self.controller.bus(0, bus).is_ok() {
-                self.volume = volume;
+        for (bus, volume) in wanted.loudness().into_iter().enumerate() {
+            let own = Bus { volume_db: linear_to_db(volume), mute: volume == 0., ..Bus::default() };
+            // A full queue takes it with the next picture.
+            if self.loudness[bus] != volume && self.controller.bus(bus, own).is_ok() {
+                self.loudness[bus] = volume;
             }
         }
         let now = Instant::now();
@@ -223,7 +226,8 @@ impl Speaker {
         let Some(file) = wanted else { return };
         self.refresh(library);
         self.side = 1 - self.side;
-        let player = Player { id: MUSIC[self.side], volume_db: linear_to_db(MUSIC_VOLUME), ..Player::default() };
+        let player =
+            Player { id: MUSIC[self.side], volume_db: linear_to_db(MUSIC_VOLUME), bus: MUSIC_BUS, ..Player::default() };
         if let Some(source) = going(&file, library, &mut self.clips) {
             let _ = self.controller.play(player, source);
         }

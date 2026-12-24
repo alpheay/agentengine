@@ -208,7 +208,8 @@ impl<G: Game> Host<G> {
         let session = &self.session;
         let mut seen = inspect(&mut self.composer, &picture, session.live(), &session.places, most);
         if shot.sight == Sight::Game {
-            let heard = session.now.list(session.world(), session.tick, &picture.ear(), most);
+            let loudness = session.state.game.preferences().loudness();
+            let heard = session.now.list(session.world(), session.tick, &picture.ear(), loudness, most);
             if !heard.is_empty() {
                 seen["sounds"] = heard.into();
             }
@@ -230,6 +231,7 @@ impl<G: Game> Host<G> {
             self.composer.library.prepare(world);
         }
         faults.extend(self.session.problems(true));
+        faults.extend(crate::effects::mistakes(&self.composer.library));
         faults.extend(self.composer.library.take_faults());
         faults
     }

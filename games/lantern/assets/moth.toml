@@ -1,0 +1,4 @@
+pixels_per_unit = 16
+grid = { size = [16, 16] }
+clips.sleep = { frames = [1, 3], fps = 1.5 }
+clips.fly = { frames = "0-3", fps = 14 }

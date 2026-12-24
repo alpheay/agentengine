@@ -208,6 +208,21 @@ impl Scenes {
         builder.out.faults
     }
 
+    /// Whether a prefab, or one that it extends, says that the program uses it.
+    fn is_spawned(&self, file: &File) -> bool {
+        let mut file = Some(file);
+        // As many as there are, because they can extend each other by mistake.
+        for _ in 0..self.files.len() {
+            let Some(own) = file else { return false };
+            if let Some(spawned) = own.root.get("spawned") {
+                return spawned.value() == true;
+            }
+            let base = own.root.get("extends").and_then(|node| node.text());
+            file = base.and_then(|name| self.files.get(&format!("prefabs/{name}.toml"))).map(Arc::as_ref);
+        }
+        false
+    }
+
     /// Prefabs and shared values that nothing uses.
     fn unused(&self) -> Vec<Fault> {
         let mut faults = Vec::new();
@@ -217,8 +232,7 @@ impl Scenes {
         }
         let used: BTreeSet<&str> = self.files.values().flat_map(|file| file.prefabs()).collect();
         for file in self.files.values().filter(|file| file.kind == Kind::Prefab) {
-            let spawned = file.root.get("spawned").is_some_and(|node| node.value() == true);
-            if !spawned && !used.contains(short(&file.path)) {
+            if !self.is_spawned(file) && !used.contains(short(&file.path)) {
                 let cause = format!("{WARNING}no scene or prefab uses this one");
                 faults.push(file.fault(0, cause, "delete it, or write `spawned = true` if the program spawns it"));
             }

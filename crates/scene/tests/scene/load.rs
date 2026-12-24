@@ -152,6 +152,64 @@ fn remove_and_values_and_flat_places() {
 }
 
 #[test]
+fn a_pattern_of_flat_things_is_flat() {
+    /// Only for a flat world, as its name says.
+    #[derive(Clone, Debug, PartialEq, Reflect, Component)]
+    struct Lamp2 {
+        #[reflect(default = 1.0)]
+        energy: f32,
+    }
+    let scenes = more(&[
+        ("prefabs/spike.toml", "[lamp2]\nenergy = 2"),
+        (
+            "scenes/level.toml",
+            r#"
+            [entities]
+            spike = { prefab = "spike", at = { line = 3, from = [1, 2], step = [1, 0] } }
+            row.at = { grid = [2, 2], step = 3 }
+            row.parts.light.lamp2 = {}
+            box = { prefab = "box", at = { line = 2, from = [1, 2], step = [1, 0] } }
+            "#,
+        ),
+    ]);
+    let mut types = types();
+    types.add::<Lamp2>();
+    let mut world = World::with_types(types);
+    scenes.load(&mut world, "level").unwrap();
+    let flat = |name: &str| get::<Transform2>(&world, name).position;
+    assert_eq!((flat("spike-3").x, flat("spike-3").y), (3., 2.));
+    assert_eq!((flat("row-4").x, flat("row-4").y), (3., 3.));
+    assert!(!world.has::<Transform>(world.find("spike-1").unwrap()));
+    // On the ground of a world with three dimensions, as ever.
+    assert_eq!(place(&world, "box-2"), [2., 0., 2.]);
+}
+
+#[test]
+fn a_drawn_plan_says_where_things_are() {
+    const LEVEL: &str = r##"
+        [values]
+        plan = ["#...o#",
+                "#P.o.#"]
+        [entities]
+        coin = { prefab = "box", at = { letter = "o", rows = "$plan", center = [0, 0] } }
+        me = { at = { letter = "P", rows = "$plan", center = [0, 0] } }
+        eye = { parent = "me" }
+    "##;
+    let mut scenes = more(&[("scenes/level.toml", LEVEL)]);
+    let mut world = loads(&scenes);
+    // What is drawn once has its plain name, so that others can speak of it.
+    assert_eq!(names(&world), "coin-1 coin-2 me eye");
+    assert_eq!((place(&world, "coin-1"), place(&world, "coin-2")), ([1.5, 0., -0.5], [0.5, 0., 0.5]));
+    assert_eq!(place(&world, "me"), [-1.5, 0., 0.5]);
+    assert_eq!(scenes.to_text(&world, "level").unwrap().text, LEVEL);
+    // Drawn elsewhere it moves, and one more is one more.
+    let text = LEVEL.replace("#P.o.#", "#.Po.o");
+    let changes = scenes.reload(&mut world, &Edits::new().write("scenes/level.toml", text)).unwrap();
+    assert!(!changes.is_empty());
+    assert_eq!((place(&world, "me"), place(&world, "coin-3")), ([-0.5, 0., 0.5], [2.5, 0., 0.5]));
+}
+
+#[test]
 fn a_scene_includes_others_and_changes_them() {
     let scenes = more(&[
         ("scenes/lights.toml", "[entities.sun]\nhealth.now = 1\n[entities.lamp]\nat = [[0, 0, 0], [1, 0, 0]]"),

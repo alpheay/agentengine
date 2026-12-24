@@ -143,6 +143,9 @@ pub(crate) fn place_of(x: i32, y: i32) -> (ChunkPlace, usize) {
 /// legend = { "#" = "grass", "o" = 12 }      # A dot and a space are empty.
 /// ```
 ///
+/// A letter can stand for an entity instead: write `o = "."` here and `at = { letter = "o", rows = "$plan" }` there,
+/// with the rows as one of the `values` of the scene.
+///
 /// Without one, tiles have spaces between them, and `5*3` is five times tile 3:
 ///
 /// ```toml
@@ -323,7 +326,7 @@ impl Cells {
                             problem(
                                 i,
                                 format!("the legend has no `{letter}`"),
-                                "add it, or use a dot for nothing".into(),
+                                "add it, with \".\" as its tile if it only marks a place".into(),
                             );
                         }
                         _ => {}
@@ -484,7 +487,11 @@ impl Reflect for Cells {
                 fields: vec![
                     field("at", "The cell at the lower left.", Shape::Array(Box::new(Shape::Whole("i32")), 2)),
                     field("rows", rows, Shape::List(text())),
-                    field("legend", "The tile that a letter stands for.", Shape::Map(text())),
+                    field(
+                        "legend",
+                        "The tile that a letter stands for. `\".\"` is none: the letter marks a place for an entity.",
+                        Shape::Map(text()),
+                    ),
                 ],
             }
         })

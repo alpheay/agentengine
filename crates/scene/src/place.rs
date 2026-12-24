@@ -92,7 +92,24 @@ struct Scatter {
     scale: Option<(f32, f32)>,
 }
 
-pub(crate) const PATTERNS: [&str; 4] = ["grid", "ring", "line", "scatter"];
+/// A copy wherever a letter stands in drawn rows, counted like text from the upper left. If it stands there only once,
+/// the entity has its plain name, without a number. A tile map can use the same rows: `cells.rows = "$plan"`.
+#[derive(Reflect)]
+struct Letter {
+    /// Such as `"o"`.
+    letter: String,
+    /// As in a tile map: the highest one first, or in space the one that is furthest away. Mostly one of the `values`.
+    rows: Value,
+    /// The size of a cell: a number, or one for each direction. A copy is in the middle of its cell.
+    #[reflect(default = Value::from(1))]
+    step: Value,
+    /// Where the lower left corner of the rows is, `[0, 0]` if it is not given. Shift it a little to shift all copies.
+    corner: Option<Vec<f32>>,
+    /// Where the middle of the rows is, instead of `corner`.
+    center: Option<Vec<f32>>,
+}
+
+pub(crate) const PATTERNS: [&str; 5] = ["grid", "ring", "line", "scatter", "letter"];
 
 /// The patterns, for documentation.
 pub(crate) fn describe(shapes: &mut Shapes) {
@@ -100,11 +117,13 @@ pub(crate) fn describe(shapes: &mut Shapes) {
     Ring::describe(shapes);
     Line::describe(shapes);
     Scatter::describe(shapes);
+    Letter::describe(shapes);
 }
 
-/// `flat` is known when the entity has a transform already.
-pub(crate) fn read(node: &Node, flat: Option<bool>) -> Result<At, Vec<Wrong>> {
-    let read = read_any(node, flat)?;
+/// `flat` is known when the entity has a transform already. If not, the count of numbers tells, or for a pattern what is
+/// `likely`.
+pub(crate) fn read(node: &Node, flat: Option<bool>, likely: bool) -> Result<At, Vec<Wrong>> {
+    let read = read_any(node, flat, likely)?;
     let places = match &read.places {
         Places::One(place) => std::slice::from_ref(place),
         Places::Many(places) => places,
@@ -117,7 +136,7 @@ pub(crate) fn read(node: &Node, flat: Option<bool>) -> Result<At, Vec<Wrong>> {
     Err(vec![(node.at, "a place is infinitely far away".into(), "use smaller numbers".into())])
 }
 
-fn read_any(node: &Node, flat: Option<bool>) -> Result<At, Vec<Wrong>> {
+fn read_any(node: &Node, flat: Option<bool>, likely: bool) -> Result<At, Vec<Wrong>> {
     let numbers = |node: &Node| {
         let list = node.list()?.iter().map(|item| item.value().as_f64());
         list.collect::<Option<Vec<f64>>>().filter(|list| !list.is_empty())
@@ -154,20 +173,22 @@ fn read_any(node: &Node, flat: Option<bool>) -> Result<At, Vec<Wrong>> {
         return if problems.is_empty() { Ok(places) } else { Err(problems) };
     }
     const FORMS: &str = "use [x, y, z], a list of such places, or one of { grid = [3, 2], step = 2 }, \
-        { ring = 8, radius = 5 }, { line = 5, from = [0, 0, 0], to = [9, 0, 0] } and { scatter = 20, size = [10, 10] }";
+        { ring = 8, radius = 5 }, { line = 5, from = [0, 0, 0], to = [9, 0, 0] }, { scatter = 20, size = [10, 10] } and \
+        { letter = \"o\", rows = [\"..o\", \"o..\"] }";
     let Some(table) = node.table() else {
         return wrong(node, format!("expected a place, found {}", node.shown()), FORMS);
     };
     let Some(kind) = PATTERNS.iter().find(|kind| table.contains_key(**kind)) else {
         return wrong(node, format!("expected places, found {}", node.shown()), FORMS);
     };
-    let flat = flat.unwrap_or(false);
+    let flat = flat.unwrap_or(likely);
     let value = node.value();
     let mut reader = Reader::strict();
     let places = match *kind {
         "grid" => Grid::from_value(&value, &mut reader).map(|grid| grid.places(flat)),
         "ring" => Ring::from_value(&value, &mut reader).map(|ring| ring.places(flat)),
         "line" => Line::from_value(&value, &mut reader).map(|line| line.places(flat)),
+        "letter" => Letter::from_value(&value, &mut reader).map(|letter| letter.places(flat)),
         _ => Scatter::from_value(&value, &mut reader).map(|scatter| scatter.places(flat)),
     };
     let mut problems: Vec<Wrong> = Vec::new();
@@ -177,7 +198,13 @@ fn read_any(node: &Node, flat: Option<bool>) -> Result<At, Vec<Wrong>> {
         problems.push((at, format!("{name}{}", problem.cause), problem.fix));
     }
     match places {
-        Some(Ok(places)) if problems.is_empty() => Ok(At { places: Places::Many(places), flat }),
+        Some(Ok(places)) if problems.is_empty() => {
+            let places = match places[..] {
+                [place] if *kind == "letter" => Places::One(place),
+                _ => Places::Many(places),
+            };
+            Ok(At { places, flat })
+        }
         Some(Err((path, cause, fix))) => {
             problems.push((node.locate(path, None), cause, fix));
             Err(problems)
@@ -191,6 +218,14 @@ pub(crate) fn copies(at: &Node) -> usize {
     let whole = |node: &Node| node.value().as_f64().map_or(0, |n| n as usize);
     if let Some(list) = at.list() {
         return list.len();
+    }
+    if let Some(letter) = at.get("letter") {
+        let rows = at.get("rows").map(|rows| lines(&rows.value())).unwrap_or_default();
+        return rows
+            .iter()
+            .flat_map(|row| row.chars())
+            .filter(|c| letter.text().is_some_and(|l| l.chars().eq([*c])))
+            .count();
     }
     let count = PATTERNS.iter().find_map(|kind| at.get(kind));
     count.map_or(0, |count| match count.list() {
@@ -215,6 +250,28 @@ fn spread(field: &'static str, list: &[f32], flat: bool, missing: f64) -> Result
     }
 }
 
+/// One number for all directions, or one for each.
+fn steps(step: &Value, flat: bool) -> Result<[f64; 3], Bad> {
+    match step {
+        Value::Array(list) if list.iter().all(Value::is_number) => {
+            let list: Vec<f32> = list.iter().filter_map(Value::as_f64).map(|n| n as f32).collect();
+            spread("step", &list, flat, 0.)
+        }
+        other => match other.as_f64() {
+            Some(step) => Ok([step; 3]),
+            None => Err(("step", format!("expected a number or a list, found {other}"), String::new())),
+        },
+    }
+}
+
+/// Drawn rows: a list of them, or text with several lines.
+fn lines(rows: &Value) -> Vec<String> {
+    match rows {
+        Value::String(text) => text.trim_matches('\n').trim_end().lines().map(str::to_owned).collect(),
+        other => other.as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect(),
+    }
+}
+
 fn center(list: Option<&Vec<f32>>, flat: bool) -> Result<[f64; 3], Bad> {
     list.map_or(Ok([0.; 3]), |list| spread("center", list, flat, 0.))
 }
@@ -236,16 +293,7 @@ impl Grid {
         let counts = self.grid.iter().map(|n| *n as f32).collect::<Vec<_>>();
         let counts = spread("grid", &counts, flat, 1.)?;
         count("grid", counts.iter().map(|n| *n as u64).fold(1, u64::saturating_mul))?;
-        let step = match &self.step {
-            Value::Array(list) if list.iter().all(Value::is_number) => {
-                let list: Vec<f32> = list.iter().filter_map(Value::as_f64).map(|n| n as f32).collect();
-                spread("step", &list, flat, 0.)?
-            }
-            other => match other.as_f64() {
-                Some(step) => [step; 3],
-                None => return Err(("step", format!("expected a number or a list, found {other}"), String::new())),
-            },
-        };
+        let step = steps(&self.step, flat)?;
         let from = match (&self.from, &self.center) {
             (Some(_), Some(_)) => {
                 return Err(("center", "`from` and `center` exclude each other".into(), String::new()));
@@ -350,13 +398,68 @@ impl Scatter {
     }
 }
 
+impl Letter {
+    fn places(&self, flat: bool) -> Result<Vec<Place>, Bad> {
+        let mut letters = self.letter.chars();
+        let (Some(letter), None) = (letters.next(), letters.next()) else {
+            let cause = format!("expected one letter, found \"{}\"", self.letter);
+            return Err(("letter", cause, "name each kind of thing with one letter".into()));
+        };
+        let is_text = |rows: &Value| rows.as_array().is_some_and(|list| list.iter().all(Value::is_string));
+        if !self.rows.is_string() && !is_text(&self.rows) {
+            return Err((
+                "rows",
+                format!("expected rows of letters, found {}", self.rows),
+                "use [\"..o\", \"o..\"]".into(),
+            ));
+        }
+        let rows = lines(&self.rows);
+        let step = steps(&self.step, flat)?;
+        // Up in the picture, or away from the one who looks at the ground.
+        let (axis, away) = if flat { (1, 1.) } else { (2, -1.) };
+        let corner = match (&self.corner, &self.center) {
+            (Some(_), Some(_)) => {
+                return Err(("center", "`corner` and `center` exclude each other".into(), String::new()));
+            }
+            (Some(corner), None) => spread("corner", corner, flat, 0.)?,
+            (None, None) => [0.; 3],
+            (None, middle) => {
+                let mut corner = center(middle.as_ref(), flat)?;
+                let wide = rows.iter().map(|row| row.chars().count()).max().unwrap_or(0);
+                corner[0] -= wide as f64 * step[0] / 2.;
+                corner[axis] -= away * rows.len() as f64 * step[axis] / 2.;
+                corner
+            }
+        };
+        let mut places = Vec::new();
+        for (i, row) in rows.iter().enumerate() {
+            for column in row.chars().enumerate().filter(|(_, c)| *c == letter).map(|(column, _)| column) {
+                let mut position = corner;
+                position[0] += (column as f64 + 0.5) * step[0];
+                position[axis] += away * ((rows.len() - 1 - i) as f64 + 0.5) * step[axis];
+                places.push(Place { position: tidy(position), ..Place::default() });
+            }
+        }
+        count("letter", places.len() as u64)?;
+        if places.is_empty() {
+            let mut known: Vec<char> = rows.iter().flat_map(|row| row.chars()).filter(|c| !". ".contains(*c)).collect();
+            known.sort_unstable();
+            known.dedup();
+            let known = known.iter().take(40).map(|c| format!("`{c}`")).collect::<Vec<_>>().join(", ");
+            let fix = format!("draw it where the entity belongs, or remove the entity; the rows have {known}");
+            return Err(("letter", format!("there is no `{letter}` in the rows"), fix));
+        }
+        Ok(places)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use agentengine_reflect::json;
 
     fn many(value: Value, flat: bool) -> Vec<Place> {
-        let Ok(At { places: Places::Many(places), .. }) = read(&Node::from_value(&value), Some(flat)) else {
+        let Ok(At { places: Places::Many(places), .. }) = read(&Node::from_value(&value), Some(flat), false) else {
             panic!("{value}")
         };
         places
@@ -380,6 +483,25 @@ mod tests {
     }
 
     #[test]
+    fn letters_stand_where_a_tile_map_has_their_cells() {
+        let rows = json!([".o.", "...", "o.x"]);
+        assert_eq!(positions(json!({"letter": "o", "rows": rows}), true), [[1.5, 2.5, 0.], [0.5, 0.5, 0.]]);
+        let text = json!({"letter": "o", "rows": "\n.o.\n...\no.x\n", "step": 2, "corner": [10, 0.5]});
+        assert_eq!(positions(text, true), [[13., 5.5, 0.], [11., 1.5, 0.]]);
+        // On the ground the first row is the one furthest away.
+        let ground = json!({"letter": "o", "rows": rows, "step": [2, 1], "center": [0, 3, 0]});
+        assert_eq!(positions(ground, false), [[0., 3., -1.], [-2., 3., 1.]]);
+        let one = Node::from_value(&json!({"letter": "x", "rows": rows}));
+        let Ok(At { places: Places::One(place), .. }) = read(&one, Some(true), false) else { panic!() };
+        assert_eq!((place.position, copies(&one)), ([2.5, 0.5, 0.], 1));
+        let wrong = |value: Value| read(&Node::from_value(&value), Some(true), false).err().unwrap().remove(0);
+        let gone = wrong(json!({"letter": "q", "rows": rows}));
+        assert!(gone.1.contains("no `q`") && gone.2.ends_with("the rows have `o`, `x`"), "{gone:?}");
+        assert!(wrong(json!({"letter": "ox", "rows": rows})).1.contains("one letter"));
+        assert!(wrong(json!({"letter": "o", "rows": 3})).1.contains("rows of letters"));
+    }
+
+    #[test]
     fn scattered_places_stay_when_more_come() {
         let forest = |n: u32| json!({"scatter": n, "size": [20, 20], "seed": 3, "apart": 1, "scale": [0.5, 2]});
         let (few, more) = (many(forest(20), false), many(forest(60), false));
@@ -394,7 +516,7 @@ mod tests {
 
     #[test]
     fn a_wrong_pattern_says_what_is_right() {
-        let say = |value: Value| read(&Node::from_value(&value), Some(false)).err().unwrap().remove(0);
+        let say = |value: Value| read(&Node::from_value(&value), Some(false), false).err().unwrap().remove(0);
         assert_eq!(say(json!({"ring": 4, "radus": 2})).2, "did you mean `radius`?");
         assert_eq!(say(json!([1, 2])).1, "expected 3 numbers for a place, found [1,2]");
         assert!(say(json!({"circle": 4})).2.contains("ring = 8"));

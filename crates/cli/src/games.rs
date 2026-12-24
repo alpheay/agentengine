@@ -338,16 +338,52 @@ pub fn folder(root: &Path, name: &str) -> Result<PathBuf> {
     Ok(folder)
 }
 
-/// Keep only the newest files with this ending in a folder that this program fills.
-pub fn prune(folder: &Path, ending: &str, most: usize) {
+/// The files with this ending, and when they were written.
+fn written(folder: &Path, ending: &str) -> Vec<(SystemTime, PathBuf)> {
     let files = fs::read_dir(folder).into_iter().flatten().flatten();
-    let mut files: Vec<_> = files
+    files
         .filter(|file| file.path().extension().is_some_and(|e| e == ending))
         .filter_map(|file| Some((file.metadata().ok()?.modified().ok()?, file.path())))
-        .collect();
+        .collect()
+}
+
+/// Take away what nobody has written to for a while. For a folder in which others still work: how many files they have
+/// says nothing about who is done.
+pub fn prune_older(folder: &Path, ending: &str, age: Duration) {
+    for (time, path) in written(folder, ending) {
+        if time.elapsed().is_ok_and(|elapsed| elapsed > age) {
+            let _ = fs::remove_file(path);
+        }
+    }
+}
+
+/// Keep only the newest files with this ending in a folder that this program fills.
+pub fn prune(folder: &Path, ending: &str, most: usize) {
+    let mut files = written(folder, ending);
     files.sort_by(|a, b| b.cmp(a));
     for (_, path) in files.iter().skip(most) {
         // It is only about space.
         let _ = fs::remove_file(path);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_others_still_write_to_stays_however_much_there_is() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = |name: String, hours: u64| {
+            let file = fs::File::create(folder.path().join(name)).unwrap();
+            file.set_modified(SystemTime::now() - Duration::from_secs(hours * 3600)).unwrap();
+        };
+        (0..60).for_each(|i| file(format!("{i}.cargo"), 2));
+        (60..70).for_each(|i| file(format!("{i}.cargo"), 30));
+        file("other.txt".into(), 30);
+        prune_older(folder.path(), "cargo", Duration::from_secs(24 * 3600));
+        assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 61);
+        prune(folder.path(), "cargo", 40);
+        assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 41);
     }
 }

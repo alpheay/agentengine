@@ -24,6 +24,9 @@ pub const NAMES: &[&str] = &[
     "shot",
     "sheet",
     "press",
+    "hold",
+    "release",
+    "axis",
     "click",
     "type",
     "input",
@@ -135,7 +138,10 @@ pub enum Action {
     },
     Wait(Duration),
     Reload,
-    Stats,
+    Stats {
+        pictures: u64,
+        size: Value,
+    },
     /// The game or the engine answers, and nothing here has to know more.
     Call {
         verb: String,
@@ -267,7 +273,15 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
         }
         "press" => {
             let count = args.number("--for")?.unwrap_or(1);
-            Action::Press { name: args.need("the name of a key")?.text, count }
+            Action::Press { name: key(args)?, count }
+        }
+        "hold" | "release" => plain(name, json!({"name": key(args)?})),
+        "axis" => {
+            let axis = args.need("the name of an axis and a number from -1 to 1")?.text;
+            let value = args.maybe()?.map(|word| {
+                word.text.parse::<f64>().map_err(|_| args.wrong(format!("`{}` is no number from -1 to 1", word.text)))
+            });
+            plain(name, json!({"name": axis, "value": value.transpose()?}))
         }
         "click" => {
             let button = args.text("--button")?.unwrap_or_else(|| "left".into());
@@ -287,13 +301,15 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
             let value = joined(args)?.map(|word| words::json(&word)).transpose()?;
             plain("act", json!({"path": path, "act": act, "value": value}))
         }
-        "ui" | "inspect" | "controls" | "scenes" | "scenarios" | "hash" | "pause" | "resume" => {
-            plain(name, Value::Null)
-        }
+        "ui" => plain(name, args.maybe()?.map_or(Value::Null, |word| json!({"path": word.text}))),
+        "inspect" | "controls" | "scenes" | "scenarios" | "hash" | "pause" | "resume" => plain(name, Value::Null),
         "describe" => plain(name, json!({"about": args.maybe()?.map(|word| word.text).unwrap_or_default()})),
         "scene" | "scenario" => plain(name, json!({"name": args.need("a name")?.text})),
         "reload" => Action::Reload,
-        "stats" => Action::Stats,
+        "stats" => {
+            let size = args.text("--size")?.map_or(Ok(Value::Null), |size| side(&size))?;
+            Action::Stats { pictures: args.count("a number of pictures")?.unwrap_or(0).min(1000), size }
+        }
         "save" | "load" => {
             let file = args.maybe()?.map_or_else(|| "quick".into(), |word| word.text);
             if name == "save" { Action::Save { name: file } } else { Action::Load { name: file } }
@@ -343,6 +359,11 @@ fn optional_path(args: &mut Args, name: &'static str) -> Result<Option<String>> 
         }
         found => found,
     }
+}
+
+/// The name of an action, a key or a button. `pad south` needs no quotes.
+fn key(args: &mut Args) -> Result<String> {
+    Ok(joined(args)?.ok_or_else(|| args.wrong("the name of a key is missing".into()))?.text)
 }
 
 /// `PATH`, `PATH gone`, or `PATH OP VALUE`. A path alone means that it is true.
@@ -431,13 +452,19 @@ fn input(args: &mut Args) -> Result<Value> {
     };
     Ok(match kind.as_str() {
         "key" | "button" => {
-            let name = args.need("a name")?.text;
-            let down = match args.need("down or up")?.text.as_str() {
-                "down" | "true" => true,
-                "up" | "false" => false,
-                other => return Err(args.wrong(format!("`input {kind}` needs down or up, not `{other}`"))),
+            let mut words = args.rest()?;
+            let down = match words.pop().map(|word| word.text).as_deref() {
+                Some("down" | "true") => true,
+                Some("up" | "false") => false,
+                other => {
+                    let other = other.unwrap_or("nothing");
+                    return Err(args.wrong(format!("`input {kind}` needs down or up, not `{other}`")));
+                }
             };
-            json!({"kind": kind, "name": name, "down": down})
+            if words.is_empty() {
+                return Err(args.wrong(format!("`input {kind}` needs a name")));
+            }
+            json!({"kind": kind, "name": together(&words).text, "down": down})
         }
         "pointer" | "wheel" => json!({"kind": kind, "x": number(args)?, "y": number(args)?}),
         "text" => json!({"kind": kind, "text": args.need("a text")?.text}),
@@ -485,6 +512,28 @@ mod tests {
     }
 
     #[test]
+    fn keys_and_buttons_need_no_quotes() {
+        let call = |verb: &str, args| Ok(Action::Call { verb: verb.into(), args });
+        let press = |name: &str, count| Ok(Action::Press { name: name.into(), count });
+        assert_eq!((one("press pad south --for 3"), one("press space")), (press("pad south", 3), press("space", 1)));
+        assert_eq!(one("press \"pad south\""), press("pad south", 1));
+        assert_eq!(one("hold pad left shoulder"), call("hold", json!({"name": "pad left shoulder"})));
+        assert_eq!(one("release jump"), call("release", json!({"name": "jump"})));
+        assert_eq!(one("axis right -0.5"), call("axis", json!({"name": "right", "value": -0.5})));
+        assert_eq!(one("axis right"), call("axis", json!({"name": "right", "value": null})));
+        let input = json!({"kind": "key", "name": "pad right", "down": true});
+        assert_eq!(one("input key pad right down"), call("input", input));
+        assert!(one("press").is_err() && one("axis right much").is_err() && one("input key down").is_err());
+    }
+
+    #[test]
+    fn widgets_are_shown_all_or_below_a_path() {
+        let call = |args| Ok(Action::Call { verb: "ui".into(), args });
+        assert_eq!((one("ui"), one("ui menu/sound")), (call(Value::Null), call(json!({"path": "menu/sound"}))));
+        assert!(one("ui menu sound").is_err());
+    }
+
+    #[test]
     fn conditions() {
         let until = |text: &str| match one(text) {
             Ok(Action::Until { path, compare, value, max, .. }) => Ok((path, compare, value, max)),
@@ -496,6 +545,7 @@ mod tests {
         assert_eq!(until("until a/b gone --max 5"), expected(Compare::Gone, "", 5));
         assert_eq!(until("until a/b < 3 max 9"), expected(Compare::Less, "3", 9));
         assert_eq!(until("until a/b == [1, two]"), expected(Compare::Equal, "[1,\"two\"]", 3600));
+        assert_eq!(until("until a/b in [1, two]"), expected(Compare::In, "[1,\"two\"]", 3600));
         assert_eq!(until("until a/b == \"two words\""), expected(Compare::Equal, "two words", 3600));
         assert!(until("until a/b => 3").unwrap_err().contains("no comparison"));
         assert!(until("until a/b < 3 4").unwrap_err().contains("does not know `4`"));

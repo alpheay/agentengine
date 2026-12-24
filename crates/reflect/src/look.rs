@@ -79,7 +79,7 @@ fn descend(
     } else {
         format!("there is no `{key}`{place}")
     };
-    Err(Fault::new(cause).fix(closest(key, keys.iter().map(String::as_str))))
+    Err(Fault::new(cause).fix(advice(key, keys.iter().map(String::as_str))))
 }
 
 /// Whether `text` fits a pattern in which `*` stands for any characters.
@@ -97,6 +97,16 @@ fn fits(pattern: &str, text: &str) -> bool {
         }
     }
     rest.is_empty()
+}
+
+/// Like [`closest`], for a part of a path. `player.health` is how the code of a program writes it.
+pub(crate) fn advice<'a>(key: &str, known: impl Iterator<Item = &'a str> + Clone) -> String {
+    match key.split_once('.') {
+        Some((first, _)) if known.clone().any(|name| name == first) => {
+            format!("a path is written with `/`: `{}`", key.replace('.', "/"))
+        }
+        _ => closest(key, known),
+    }
 }
 
 /// Advice for a name that does not exist: the one that was probably meant, or all.

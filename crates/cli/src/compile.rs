@@ -1,6 +1,6 @@
 //! Calls cargo, and makes its errors short enough to read.
 use crate::args::Args;
-use crate::games::prune;
+use crate::games::prune_older;
 use crate::out::Context;
 use crate::problem::{Kind, Problem, Result};
 use serde_json::Value;
@@ -122,11 +122,14 @@ pub fn program_of(name: &str) -> PathBuf {
 /// finds what it has built by then.
 pub fn cargo(context: &Context, args: &[&str]) -> Result<Output> {
     static COUNT: AtomicU32 = AtomicU32::new(0);
+    // Not `cargo`: the first versions of this program delete such files while others still need them.
+    const SAID: &str = "cargo-said";
     let folder = std::env::temp_dir().join("agentengine");
     fs::create_dir_all(&folder).map_err(|e| Problem::file(&folder, &e))?;
-    prune(&folder, "cargo", 40);
+    // Every agent on this computer builds through this folder, and a build can wait long for another one.
+    prune_older(&folder, SAID, Duration::from_hours(24));
     let base = format!("{}-{}", std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed));
-    let files = ["out", "err"].map(|end| folder.join(format!("{base}-{end}.cargo")));
+    let files = ["out", "err"].map(|end| folder.join(format!("{base}-{end}.{SAID}")));
     let open = |path: &PathBuf| File::create(path).map_err(|e| Problem::file(path, &e));
     let mut command = Command::new(program_of("cargo"));
     let at = args.iter().position(|arg| *arg == "--").unwrap_or(args.len());
@@ -164,6 +167,11 @@ pub fn cargo(context: &Context, args: &[&str]) -> Result<Output> {
         std::thread::sleep(pause);
         pause = (pause * 2).min(Duration::from_millis(25));
     };
+    // Without them a good build would look like one without a program.
+    if let Some(gone) = files.iter().find(|file| !file.exists()) {
+        return Err(Problem::new(Kind::Build, format!("somebody has deleted {}, what cargo said", gone.display()))
+            .fix("call the same again"));
+    }
     let (out, errors) = (read(&files[0]), read(&files[1]));
     files.iter().for_each(|file| drop(fs::remove_file(file)));
     let (mut messages, mut text) = (Vec::new(), String::new());
@@ -316,6 +324,21 @@ pub fn took(since: Instant) -> String {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// Many agents build at once on one computer, and all of them write into one folder.
+    #[test]
+    fn the_output_of_a_running_build_stays() {
+        let folder = tempfile::tempdir().unwrap();
+        let day = Duration::from_secs(24 * 3600);
+        for i in 0..100 {
+            let file = File::create(folder.path().join(format!("{i}-out.cargo"))).unwrap();
+            if i < 10 {
+                file.set_modified(std::time::SystemTime::now() - 2 * day).unwrap();
+            }
+        }
+        prune_older(folder.path(), "cargo", day);
+        assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 90);
+    }
 
     #[test]
     fn an_error_keeps_what_helps() {

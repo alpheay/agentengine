@@ -510,7 +510,12 @@ impl<G: Game> Screen<G> {
         self.present(held, &desktop.window)?;
         if let Some(speaker) = &mut self.speaker {
             let session = &self.host.session;
-            speaker.update(session.world(), self.host.ear, session.state.game.volume(), &self.host.composer.library);
+            speaker.update(
+                session.world(),
+                self.host.ear,
+                &session.state.game.preferences(),
+                &self.host.composer.library,
+            );
         }
         Ok(true)
     }

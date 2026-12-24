@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/*", "games/*"]
 # An application that holds this repository in a folder of its own must list it under `exclude`.
 
 [workspace.package]
@@ -51,7 +51,7 @@ agentengine-sprite = { path = "crates/sprite" }
 agentengine-particles = { path = "crates/particles" }
 agentengine-animation = { path = "crates/animation" }
 agentengine-scene = { path = "crates/scene" }
-agentengine-game = { path = "crates/game" }
+agentengine-game = { path = "crates/game", default-features = false }
 agentengine-testkit = { path = "crates/testkit" }
 
 arboard = { version = "=3.7.0", default-features = false }

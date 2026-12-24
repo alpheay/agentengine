@@ -45,8 +45,8 @@ fn main() { agentengine_game::run::<Hop>() }
 ```
 
 `agentengine new NAME` writes such a game with a level, tests and instructions for agents, `--flat` one in two
-dimensions. `examples/marble.rs` and `examples/bricks.rs` are games in one file. `ui` describes panels and buttons,
-`draw` adds to a picture. A test plays as a player does: `Play::<Hop>::new(1)?.axis("ahead", 1.).step(20)`.
+dimensions. `examples/marble.rs` and `examples/bricks.rs` are games in one file, and
+[docs/Interface.md](../../docs/Interface.md) shows the calls that most games need, from settings to tests.
 
 `cargo run -- --export dist` builds a game for players, without the socket and with all files in one pack: on a Mac an
 application, on Windows a program without a console. `icon.png` beside Cargo.toml is its icon, else one is made up.
@@ -54,7 +54,7 @@ You sign it: `codesign --options runtime`, `notarytool` and `stapler` with a Dev
 
 ## What a scene file does alone
 
-`describe` has every component, `describe assets` every built-in texture, tile, model, sound and effect.
+`describe` has all components, `describe assets` all built-in files, `describe Step` what code calls, `describe keys`.
 
 - `mesh`, `material`, `light`, `sky`, `camera`, flat `shape2`, `sprite`, `text2`, `tilemap`, `light2`, `camera2`. A
   model keeps the materials of its file, with holes and glass.

@@ -19,7 +19,7 @@ A round is one call: agentengine restart \"until player/on_floor; send jump; ste
 
 Steps, alone as commands or in a SCRIPT:
   step [N] [--watch PATH,..] [--every K] [--diff [PATH]]     let ticks pass (60 a second); table or changes
-  until PATH [OP VALUE] [--max N] [--watch PATH,..]          step until it is so. OP: == != < <= > >= gone there
+  until PATH [OP VALUE] [--max N] [--watch PATH,..]          step until it is so. OP: == != < <= > >= in gone there
   state [PATH ..] [--depth N]        values; * matches within one key; without a path an outline of all
   set PATH VALUE                     change the state itself (a recording is then no proof any more)
   send jump | send move x=1 y=0 | send {move: {x: 1}} [--for N]     give a command; it counts in the next step
@@ -28,8 +28,8 @@ Steps, alone as commands or in a SCRIPT:
   repeat N { STEPS }
   shot [FILE] [--view NAME | --eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME,..]     prints the path
   sheet VIEW,VIEW [FILE]             several views in one picture
-  press KEY [--for N], click X Y, type TEXT, input ..     as a player does
-  ui, act WIDGET ACTION [VALUE]      the widgets as text; use one
+  press KEY [--for N], hold KEY, release KEY, axis NAME VALUE, click X Y, type TEXT, input ..     as a player does
+  ui [WIDGET], act WIDGET ACTION [VALUE]     the widgets as text; use one
   inspect                            what is visible in the picture, as data
   describe [NAME]                    commands and state with their comments and limits
   scenes, scene NAME, scenarios, scenario NAME, controls, reload
@@ -112,6 +112,7 @@ compare A B [--out FILE.png]
   and where; --out writes a picture with them in red. Two saves: every value that differs."),
     ("log", "\
 log [--since TICK] [--level debug|info|warn|error]
+  Sounds are events of the level debug, and only shown with it.
   The events of the game and the last lines that it printed, or without a running game why the last one
   ended. --since leaves out what is older, and the output."),
     ("quit", "\
@@ -161,23 +162,35 @@ let NAME PATH
     ("shot", "\
 shot [FILE] [--view V] [--eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME,..]
   Draws the present state and prints the path of the PNG, .x/shots/t<TICK>.png without a FILE. A view is a
-  name of the game or a place to look from. An overlay draws on top what is else invisible, such as
-  `physics` or `names`."),
+  place to look from: `front`, `iso`, `top`, `all`, the name of an entity, or in a flat game a part of it,
+  --view '{\"center\": [40, 8], \"height\": 20}', which shows a level well with `--size 1600x400`. An overlay
+  draws on top what is else invisible, such as `physics` or `names`."),
     ("sheet", "sheet VIEW,VIEW,.. [FILE]\n  Several views of one tick side by side in one picture, each with its name."),
     ("press", "\
-press KEY [--for N] | click X Y [--button right] | type TEXT
+press KEY [--for N] | hold KEY | release KEY | axis NAME [VALUE] | click X Y [--button right] | type TEXT
 input key NAME down|up | input button NAME down|up | input pointer X Y | input wheel X Y | input text TEXT
-  What a player does. `press` holds the key for N ticks (1), `click` for one. `controls` lists the names.
+  What a player does. `press` holds the key for N ticks (1), `click` for one. KEY is an action of the game or
+  a key or button: `press jump`, `hold shift`, `press pad south`. `axis right 1` moves an axis until another
+  VALUE from -1 to 1, or none, comes. What is held stays so in `until` and after `load`. `controls`
+  lists what this game uses, `describe keys` all names.
   Commands (`send`) are more exact; use these to test the input itself."),
     ("act", "\
-ui | act WIDGET ACTION [VALUE]
-  `ui` shows the widgets as text with their paths. `act menu/start click`, `act settings/volume set 0.5`."),
-    ("describe", "describe [NAME]\n  The commands and the state as types with their comments, limits and defaults. NAME asks for one of them."),
+ui [WIDGET] | act WIDGET ACTION [VALUE]
+  `ui` shows the widgets as text with their paths, `ui menu` only those in `menu`.
+  `act menu/start click`, `act settings/volume set 0.5`."),
+    ("describe", "describe [NAME]\n  The commands and the state as types with their comments, limits and defaults. NAME asks for one of them,
+  or for a type of the code, such as Step, Frame, World or Physics: its functions with their comments. Also
+  `describe code` (the calls that most games need, as a program), `describe scenes`, `assets`, `sheets`,
+  `effects` and `keys`."),
     ("save", "\
 save [NAME] | load [NAME]
   The whole state in .x/saves/NAME.state (`quick` without a name), or in a file when NAME is a path."),
     ("reload", "reload\n  Reads shaders, tables and scenes again. What has a mistake keeps its old contents, and the mistake is told."),
-    ("stats", "stats\n  How long the last ticks took, and each pass of the last frame, in ms."),
+    ("stats", "\
+stats [PICTURES] [--size WxH]
+  How long the last ticks took, and each pass of the last picture, in ms. With a number it first draws so many
+  pictures of this moment, and tells the median and the worst: one alone is slower, as the card has rested.
+  `whole` is the time on the graphics card. Measure a build with `run --release`."),
     ("wait", "wait 0.5s\n  Lets real time pass, for a game that runs in a window."),
     ("call", "call VERB [name=value ..] | call VERB {name: value}\n  Any verb of the socket or of the game itself, with its arguments."),
 ];
@@ -188,6 +201,9 @@ const ALIASES: &[(&str, &str)] = &[
     ("type", "press"),
     ("input", "press"),
     ("ui", "act"),
+    ("hold", "press"),
+    ("release", "press"),
+    ("axis", "press"),
     ("load", "save"),
     ("logs", "log"),
     ("controls", "press"),

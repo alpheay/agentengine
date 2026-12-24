@@ -1,0 +1,6 @@
+# Moves from where it stands to `by` and back.
+sprite = { image = "lift.png", layer = 3 }
+collider2 = { shape.box = { size = [3, 0.3] }, offset = [0, 0.09], one_way = true }
+body2 = { kind = "kinematic" }
+occluder2 = { form.rect = { size = [2.9, 0.25] } }
+lift = { by = [0, 0], seconds = 3 }

@@ -96,7 +96,7 @@ impl Game for State {
     fn ui(&self, ui: &mut Ui, send: &mut Vec<Command>) {
         let coins = self.world.all::<Coin>().count();
         ui.anchor(Anchor::TopLeft).id("coins").panel(|ui| {
-            ui.heading(&format!("{} of {} coins", self.taken, self.taken as usize + coins));
+            ui.heading(format!("{} of {} coins", self.taken, self.taken as usize + coins));
         });
         if coins == 0 {
             ui.anchor(Anchor::Center).width(360).id("won").panel(|ui| {

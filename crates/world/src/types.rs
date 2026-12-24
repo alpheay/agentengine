@@ -42,7 +42,7 @@ impl Types {
     pub(crate) fn advice(&self, name: &str) -> String {
         match closest(name, self.names()) {
             advice if advice.starts_with("did") => advice,
-            advice => format!("{advice}; a new one has to be added to the `Types` of the game"),
+            advice => format!("{advice}; a new one is added in `fn types` of the game"),
         }
     }
     pub fn names(&self) -> impl Iterator<Item = &'static str> + '_ {

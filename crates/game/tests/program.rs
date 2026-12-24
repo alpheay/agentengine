@@ -101,7 +101,13 @@ fn agents_steer_a_game_without_a_window(root: &Path) {
     ask("send", json!({"command": {"add": 5}}));
     ask("step", json!({"count": 3}));
     assert_eq!(ask("state", json!({"paths": ["count"]}))["count"], 18);
-    for (about, part) in [("assets", "sparks"), ("mannequin", "clips"), ("person", "[states")] {
+    for (about, part) in [
+        ("assets", "sparks"),
+        ("mannequin", "clips"),
+        ("person", "[states"),
+        ("Step", "pub fn spawn("),
+        ("keys", "mouse left"),
+    ] {
         let text = ask("describe", json!({"about": about})).to_string();
         assert!(text.contains(part), "{about}: {text}");
     }

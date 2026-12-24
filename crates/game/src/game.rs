@@ -77,8 +77,8 @@ pub trait Game: Reflect + Sized + 'static {
     /// #     type Command = Command;
     /// #     fn new(_: &mut Start) -> Result<Self> { Ok(Self { paused: true, volume: 1. }) }
     /// #     fn step(&mut self, _: &mut Step<Command>) {}
-    /// fn volume(&self) -> f32 {
-    ///     self.volume
+    /// fn preferences(&self) -> Preferences {
+    ///     Preferences { volume: self.volume, ..Preferences::default() }
     /// }
     /// fn ui(&self, ui: &mut Ui, send: &mut Vec<Command>) {
     ///     if self.paused {
@@ -104,14 +104,14 @@ pub trait Game: Reflect + Sized + 'static {
     /// The game does not get the keys and clicks that a widget has used.
     fn ui(&self, _ui: &mut Ui, _send: &mut Vec<Self::Command>) {}
 
-    /// How loud everything is, for a slider in the settings. 1 is as it was recorded.
-    fn volume(&self) -> f32 {
-        1.
-    }
-
     /// What the pointer does in the window.
     fn mouse(&self) -> Mouse {
         Mouse::Visible
+    }
+
+    /// How loud and how large the player wants it, from the page with the settings. Keep the numbers in the state.
+    fn preferences(&self) -> Preferences {
+        Preferences::default()
     }
 
     /// `Some(self.clone())` lets `draw` see the state of the tick before with
@@ -128,6 +128,28 @@ pub enum Mouse {
     Hidden,
     /// Hidden and kept in place, for looking around with [`Controls::motion`].
     Captured,
+}
+
+/// What a page with settings offers. See [`Game::preferences`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Preferences {
+    /// Of everything, with the clicks of the interface. 0 is silent, 1 as it was made.
+    pub volume: f32,
+    /// Of the music alone, on top of `volume`.
+    pub music: f32,
+    /// The size of all widgets, from 0.5 to 3: 1.25 is a quarter larger than usual. `Ui::size` then tells less room.
+    pub interface: f32,
+}
+impl Preferences {
+    /// Of everything and of the music, as the loudspeaker takes them.
+    pub(crate) fn loudness(&self) -> [f32; 2] {
+        [self.volume, self.music].map(|volume| if volume.is_finite() { volume.clamp(0., 8.) } else { 1. })
+    }
+}
+impl Default for Preferences {
+    fn default() -> Self {
+        Self { volume: 1., music: 1., interface: 1. }
+    }
 }
 
 /// How a game presents itself. The defaults are usable.
@@ -329,6 +351,21 @@ pub(crate) struct Ran {
     #[cfg(feature = "physics")]
     pub navigate: bool,
     pub navigate2: bool,
+}
+impl Ran {
+    /// And what another tick has called.
+    pub fn add(&mut self, other: Self) {
+        #[cfg(feature = "physics")]
+        {
+            self.physics |= other.physics;
+            self.navigate |= other.navigate;
+        }
+        #[cfg(feature = "physics-flat")]
+        {
+            self.physics2 |= other.physics2;
+        }
+        self.navigate2 |= other.navigate2;
+    }
 }
 
 /// What a tick tells the outside. It is not part of the state, so a recording does not repeat it.

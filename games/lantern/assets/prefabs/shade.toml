@@ -1,0 +1,6 @@
+# Walks to and fro, and runs at a hero in front of it.
+character2 = { acceleration = 30 }
+collider2 = { shape.capsule = { radius = 0.3, height = 0.62 }, friction = 0, layers = "enemy", hits = ["default"] }
+sprite = { image = "shade.png", pivot = [0.5, 0.31], layer = 4 }
+sprite_animation = { clip = "walk" }
+shade = {}

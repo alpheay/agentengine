@@ -1,0 +1,12 @@
+# Its origin is the middle of its collider.
+character2 = { acceleration = 90, air_acceleration = 55, step_height = 0.1, snap = 0.1 }
+collider2 = { shape.capsule = { radius = 0.27, height = 0.86 }, friction = 0, layers = "hero", hits = ["default"] }
+sprite = { image = "hero.png", pivot = [0.5, 0.43], layer = 5 }
+sprite_animation = { clip = "idle" }
+hero = {}
+[parts.lantern]
+at = [0.2, -0.02]
+light2 = { color = "#ffc98a", radius = 7, energy = 1.5, falloff = 1.8, size = 0.12 }
+glow = { energy = 1.5 }
+[parts.trail]
+emitter = { effect = "dash", on = false }

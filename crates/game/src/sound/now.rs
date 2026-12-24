@@ -150,16 +150,25 @@ impl Now {
         faults
     }
 
-    /// What somebody at this place hears, the loudest first.
-    pub fn list(&self, world: Option<&World>, tick: Tick, ear: &Ear, most: usize) -> Vec<Value> {
+    /// What somebody at this place hears, the loudest first. The player has chosen how loud everything and the music is.
+    pub fn list(
+        &self,
+        world: Option<&World>,
+        tick: Tick,
+        ear: &Ear,
+        [all_of_it, music]: [f32; 2],
+        most: usize,
+    ) -> Vec<Value> {
+        let all_of_it = f64::from(all_of_it);
         let mut all: Vec<(f64, Value)> = Vec::new();
         if let Some(file) = &self.music {
-            let loud = f64::from(super::speaker::MUSIC_VOLUME);
+            let loud = f64::from(super::speaker::MUSIC_VOLUME * music) * all_of_it;
             all.push((loud, json!({"music": file, "loud": round(loud, 2)})));
         }
         let mut add = |sound: &Sound, by: &str, when: (&str, Value)| {
             let heard = ear.hears(sound);
-            let mut entry = json!({"sound": sound.name, "loud": round(heard.loud, 3)});
+            let loud = heard.loud * all_of_it;
+            let mut entry = json!({"sound": sound.name, "loud": round(loud, 3)});
             if !by.is_empty() {
                 entry["by"] = by.into();
             }
@@ -172,7 +181,7 @@ impl Now {
                 };
             }
             entry[when.0] = when.1;
-            all.push((heard.loud, entry));
+            all.push((loud, entry));
         };
         for (entity, own) in world.into_iter().flat_map(World::all::<SoundSource>) {
             if let Some(world) = world.filter(|_| own.repeat && own.plays()) {
