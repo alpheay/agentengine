@@ -32,6 +32,9 @@ impl Plan {
                 .try_fold(package?, |table, name| table.get(name))
                 .and_then(|text| Some(text.as_str()?.to_owned()))
         };
+        // A package can take its version from its workspace, and only cargo knows that. It has started this program.
+        let here = std::env::var_os("CARGO_MANIFEST_DIR").is_some_and(|own| Path::new(&own) == folder);
+        let version = std::env::var("CARGO_PKG_VERSION").ok().filter(|_| here).or_else(|| find(&["version"]));
         let title = Settings::of::<G>().title;
         // Letters, digits, dots and lines are all that such a name may have.
         let plain = |c: char| if c.is_ascii_alphanumeric() { c } else { '-' };
@@ -39,7 +42,7 @@ impl Plan {
             title: if title.trim().is_empty() { G::NAME.to_owned() } else { title },
             id: find(&["metadata", "bundle", "identifier"])
                 .unwrap_or_else(|| format!("local.{}", G::NAME.chars().map(plain).collect::<String>())),
-            version: find(&["version"]).unwrap_or_else(|| "1.0.0".into()),
+            version: version.unwrap_or_else(|| "1.0.0".into()),
             icon: icon::of(folder, G::NAME)?,
         })
     }
