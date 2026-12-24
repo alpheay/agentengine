@@ -2,7 +2,7 @@
 //! seen. Nothing here may depend on more than the two, so that a loaded save goes on in the same way.
 use super::dim::*;
 use super::physics::{Link, Outfit, Physics, State};
-use super::shape::{build, scaled};
+use super::shape::{build, is_near, scaled};
 use super::{Body, Character, Collider, Joint, Shape};
 use crate::common::BodyKind;
 use agentengine_reflect::{Reflect, StateHash};
@@ -268,9 +268,10 @@ impl Physics {
         link.parent = parent;
         link.place = place;
         let (mut pose, scale) = global(world, entity);
-        if !(place_is_finite(&place) && pose.is_finite() && scale.is_finite()) {
+        if !(place_is_finite(&place) && pose.is_finite() && is_near(pose.translation) && scale.is_finite()) {
             let fix = "check how the transform is calculated; until then the physics keeps the old place";
-            link.problems.push(link.problem("its transform has a value that is not a number", fix));
+            let cause = "its transform is too far away or has a value that is not a number";
+            link.problems.push(link.problem(cause, fix));
             pose = link.pose;
         } else {
             link.scale = scale;
@@ -452,9 +453,9 @@ impl Physics {
             link.problems.push(link.problem(cause, fix));
             this.undress(&Outfit { handle, ..outfit.clone() }, later);
         };
-        if !pose.is_finite() || !scale.is_finite() {
+        if !(pose.is_finite() && is_near(pose.translation) && scale.is_finite()) {
             let fix = "check how its offset and transform are calculated".to_owned();
-            refuse(self, link, "the place of its collider is not a number".into(), fix, later);
+            refuse(self, link, "the place of its collider is too far away or not a number".into(), fix, later);
             return outfit;
         }
 

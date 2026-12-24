@@ -107,7 +107,11 @@ impl Reflect for Layers {
             Self::All => hash.word(1),
             Self::None => hash.word(2),
             Self::Bits(bits) => hash.word(3 | u64::from(*bits) << 8),
-            Self::Names(names) => names.hash_state(hash),
+            // As they come back from a save.
+            Self::Names(names) => match Self::of(names.clone()) {
+                Self::Names(names) => names.hash_state(hash),
+                other => other.hash_state(hash),
+            },
         }
     }
     fn set_at(&mut self, path: &[&str], value: &Value, reader: &mut Reader) {
@@ -154,6 +158,7 @@ impl LayerTable {
             Layers::All => return u32::MAX,
             Layers::None => return 0,
             Layers::Bits(bits) => return *bits,
+            Layers::Names(names) if names.is_empty() => return 0,
             Layers::Names(names) => names,
         };
         let some = |name: &str| if name == "all" { u32::MAX } else { self.bit(name).unwrap_or(0) };
@@ -218,18 +223,22 @@ pub(crate) fn refuse<T>(cause: impl Into<String>, fix: impl Into<String>) -> Res
     Err((cause.into(), fix.into()))
 }
 
+/// No size and no place is meant to be larger. An inertia multiplies five lengths, and beyond this it would be
+/// no number any more, on which Rapier can panic.
+pub(crate) const LARGEST: f32 = 1e7;
+
 /// A length that must be more than nothing.
 pub(crate) fn positive(what: &str, value: f32) -> Result<f32, Refusal> {
-    if value.is_finite() && value > 0. {
+    if value > 0. && value <= LARGEST {
         return Ok(value);
     }
-    refuse(format!("the {what} of the shape is {value}"), format!("give it a {what} above 0"))
+    refuse(format!("the {what} of the shape is {value}"), format!("give it a {what} above 0 and up to {LARGEST}"))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use agentengine_reflect::{json, parse};
+    use agentengine_reflect::{json, parse, state_hash as hash};
 
     #[test]
     fn layers_by_name_and_by_bits() {
@@ -242,6 +251,12 @@ mod tests {
         assert_eq!((table.bits(&Layers::from("nobody")), table.bits(&read(json!(6)))), (0, 6));
         for text in [json!("all"), json!("none"), json!("a"), json!(["a", "!b"]), json!(7)] {
             assert_eq!(read(text.clone()).to_save(), text);
+        }
+        // However it is written in Rust, it means and hashes the same after a save.
+        for names in [vec![], vec!["all"], vec!["none"], vec!["b", "a", "b"]] {
+            let layers = Layers::Names(names.into_iter().map(String::from).collect());
+            let saved = parse::<Layers>(&layers.to_save()).unwrap();
+            assert_eq!((table.bits(&layers), hash(&layers)), (table.bits(&saved), hash(&saved)), "{layers:?}");
         }
         assert!(parse::<Layers>(&json!({"a": 1})).is_err());
         for name in 3..32 {

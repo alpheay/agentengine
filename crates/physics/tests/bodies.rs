@@ -452,6 +452,9 @@ fn bad_input_is_told_and_does_no_harm() {
     };
     bad(|world, e| world.get_mut::<Transform>(e).unwrap().position.x = f32::NAN, "not a number");
     bad(|world, e| world.get_mut::<Transform>(e).unwrap().scale.x = f32::INFINITY, "not a number");
+    bad(|world, e| world.get_mut::<Transform>(e).unwrap().position.x = 1e30, "too far away");
+    // Rapier would panic on it.
+    bad(|world, e| world.get_mut::<Transform>(e).unwrap().scale = Vec3::splat(1e30), "size");
     bad(|world, e| world.get_mut::<Body>(e).unwrap().velocity.x = f32::NAN, "velocity");
     bad(|world, e| world.get_mut::<Body>(e).unwrap().mass = 0., "mass");
     bad(|world, e| world.get_mut::<Body>(e).unwrap().mass = f32::NAN, "mass");
@@ -509,4 +512,18 @@ fn there_is_a_highest_speed() {
     scene.body(shot).velocity = Vec3::new(1000., 0., 0.);
     scene.run(60);
     near(scene.place(shot).x, 400., 1.);
+}
+
+#[test]
+fn a_platform_with_a_wrong_velocity_stays_where_it_is() {
+    for wrong in [f32::NAN, f32::INFINITY, 1e30] {
+        let mut scene = Scene::with_floor();
+        let lift = scene.add("lift", at(0., 2., 0.), Some(Body::kinematic()), Collider::cuboid(Vec3::ONE));
+        scene.body(lift).velocity.x = wrong;
+        (0..3).for_each(|_| scene.physics.step(&mut scene.world));
+        assert_eq!(scene.place(lift), Vec3::new(0., 2., 0.), "{wrong}");
+        scene.body(lift).velocity.x = 1.;
+        scene.run(60);
+        near(scene.place(lift).x, 1., 0.01);
+    }
 }

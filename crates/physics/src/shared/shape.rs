@@ -1,7 +1,7 @@
 //! Shapes of Rapier from those of the components, with the scale of the entity.
 use super::dim::*;
 use super::{Piece, Shape};
-use crate::common::{Models, Refusal, positive, refuse};
+use crate::common::{LARGEST, Models, Refusal, positive, refuse};
 use rapier::parry::shape::TriMeshFlags;
 
 /// A pose under a scale, and the scale that is left for what is there.
@@ -90,8 +90,15 @@ fn mesh(points: &[Point], triangles: &[[u32; 3]], scale: Vector) -> Result<Share
 }
 
 fn finite(points: &[Point], scale: Vector) -> Result<Vec<Vector>, Refusal> {
-    if let Some(place) = points.iter().position(|point| !point.is_finite()) {
-        return refuse(format!("point {place} of the shape is not a number"), "check how the points are made");
+    let points: Vec<Vector> = points.iter().map(|point| inward(*point) * scale).collect();
+    if let Some(place) = points.iter().position(|point| !is_near(*point)) {
+        let cause = format!("point {place} of the shape is too far away or not a number");
+        return refuse(cause, "check how the points are made");
     }
-    Ok(points.iter().map(|point| inward(*point) * scale).collect())
+    Ok(points)
+}
+
+/// Whether it can be a place, see [`LARGEST`].
+pub fn is_near(place: Vector) -> bool {
+    place.is_finite() && place.abs().max_element() <= LARGEST
 }
