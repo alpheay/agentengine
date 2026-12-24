@@ -1,0 +1,7 @@
+# Swings below its place, and the shadows with it.
+sway = { degrees = 9, seconds = 3.4 }
+sprite = { image = "hanging.png", pivot = [0.5, 1], layer = 2, lighting = "unlit" }
+[parts.light]
+at = [0, -0.65]
+light2 = { color = "#ffb566", radius = 7, energy = 1.1, size = 0.15 }
+glow = { energy = 1.1 }

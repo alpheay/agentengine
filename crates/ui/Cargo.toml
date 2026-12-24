@@ -1,0 +1,21 @@
+[package]
+name = "agentengine-ui"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Interface widgets with layout, focus and themes, for mouse, keys and gamepad"
+
+[lints]
+workspace = true
+
+[dependencies]
+agentengine-core.workspace = true
+agentengine-canvas.workspace = true
+agentengine-reflect.workspace = true
+
+[dev-dependencies]
+agentengine-testkit.workspace = true
+toml.workspace = true

@@ -1,4 +1,5 @@
 //! The file that says where a running game listens.
+use crate::Crash;
 use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -33,9 +34,19 @@ pub(crate) fn folder(root: &Path) -> PathBuf {
 }
 
 impl Entry {
+    /// The panic of this game, if it had one.
+    pub fn crash(&self) -> Option<Crash> {
+        Crash::read(&self.path.with_extension("crash"))
+    }
+
     pub(crate) fn read(path: PathBuf) -> Option<Self> {
         let value: Value = serde_json::from_slice(&fs::read(&path).ok()?).ok()?;
         let text = |key: &str| value[key].as_str().map(str::to_owned);
+        // Somebody has copied the folder. The game belongs to the one where the first file is.
+        let first = text("file").and_then(|first| fs::canonicalize(first).ok());
+        if first.is_some_and(|first| fs::canonicalize(&path).is_ok_and(|path| path != first)) {
+            return None;
+        }
         Some(Self {
             name: text("name")?,
             pid: value["pid"].as_u64()?.try_into().ok()?,
@@ -66,7 +77,7 @@ impl Entry {
         let mut file = private(&unfinished)?;
         let text = serde_json::json!({
             "name": self.name, "pid": self.pid, "port": self.port, "token": self.token,
-            "started": self.started, "build": self.build,
+            "started": self.started, "build": self.build, "file": std::path::absolute(&self.path)?.to_string_lossy(),
         });
         writeln!(file, "{text:#}")?;
         drop(file);

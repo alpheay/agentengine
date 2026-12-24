@@ -12,8 +12,18 @@ description = "A game engine that coding agents can run, inspect and test"
 workspace = true
 
 [features]
-default = ["sim", "gpu", "render", "canvas", "audio", "platform", "assets"]
+default = ["sim", "reflect", "world", "gpu", "render", "canvas", "audio", "platform", "assets"]
 sim = ["dep:agentengine-sim"]
+reflect = ["dep:agentengine-reflect"]
+world = ["reflect", "dep:agentengine-world"]
+physics = ["world", "dep:agentengine-physics", "agentengine-game?/physics", "agentengine-game?/physics-flat"]
+nav = ["world", "dep:agentengine-nav"]
+animation = ["world", "dep:agentengine-animation"]
+scene = ["world", "dep:agentengine-scene"]
+ui = ["canvas", "dep:agentengine-ui"]
+sprite = ["world", "render", "dep:agentengine-sprite"]
+particles = ["world", "render", "dep:agentengine-particles"]
+game = ["scene", "render", "platform", "assets", "dep:agentengine-game"]
 gpu = ["dep:agentengine-gpu"]
 render = ["gpu", "canvas", "dep:agentengine-render"]
 canvas = ["dep:agentengine-canvas"]
@@ -21,14 +31,24 @@ audio = ["dep:agentengine-audio"]
 platform = ["dep:agentengine-platform"]
 assets = ["dep:agentengine-assets"]
 # The socket for agents. Leave it out of a build for players, so that it has no code that could listen.
-remote = ["dep:agentengine-remote", "agentengine-remote/server"]
+remote = ["dep:agentengine-remote", "agentengine-remote/server", "agentengine-game?/remote"]
 testkit = ["dep:agentengine-testkit"]
 # Shaders are only what was compiled in, never the files next to the sources.
-packaged = ["agentengine-gpu?/packaged"]
+packaged = ["agentengine-gpu?/packaged", "agentengine-game?/packaged"]
 
 [dependencies]
 agentengine-core.workspace = true
 agentengine-sim = { workspace = true, optional = true }
+agentengine-reflect = { workspace = true, optional = true }
+agentengine-world = { workspace = true, optional = true }
+agentengine-physics = { workspace = true, optional = true }
+agentengine-nav = { workspace = true, optional = true }
+agentengine-animation = { workspace = true, optional = true }
+agentengine-scene = { workspace = true, optional = true }
+agentengine-ui = { workspace = true, optional = true }
+agentengine-sprite = { workspace = true, optional = true }
+agentengine-particles = { workspace = true, optional = true }
+agentengine-game = { path = "../game", optional = true, default-features = false }
 agentengine-gpu = { workspace = true, optional = true }
 agentengine-render = { workspace = true, optional = true }
 agentengine-canvas = { workspace = true, optional = true }
@@ -39,6 +59,6 @@ agentengine-remote = { workspace = true, optional = true }
 agentengine-testkit = { workspace = true, optional = true }
 
 [dev-dependencies]
-agentengine = { path = ".", features = ["remote", "testkit"] }
+agentengine = { path = ".", features = ["remote", "testkit", "scene", "physics", "nav", "animation", "particles", "sprite", "ui"] }
 serde_json.workspace = true
 tempfile.workspace = true

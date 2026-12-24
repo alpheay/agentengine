@@ -1,0 +1,226 @@
+//! The pipelines that draw particles, inside a scene and in a flat game.
+use crate::meshes::Corner;
+use crate::simulate::module;
+use crate::stage::Shape;
+use agentengine_core::{Fault, Result, jobs};
+use agentengine_gpu::{Gpu, wgpu::*};
+use agentengine_render::{GuestLayouts, Renderer};
+use std::collections::BTreeMap;
+
+/// What a pipeline is made for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Look {
+    pub shape: Shape,
+    pub soft: bool,
+    pub solid: bool,
+}
+/// Where particles of a flat game are drawn into.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct FlatTarget {
+    pub format: TextureFormat,
+    pub samples: u32,
+    /// The format of the depth buffer of the pass, if it has one. Particles neither read nor write it.
+    pub depth: Option<TextureFormat>,
+}
+type Key = (Look, String, u32);
+
+pub(crate) struct Pipelines {
+    scene: Option<(GuestLayouts, ShaderModule, ShaderModule)>,
+    flat: Option<ShaderModule>,
+    layout: BindGroupLayout,
+    made: BTreeMap<Key, RenderPipeline>,
+    pub sealed: bool,
+}
+
+const LOOKS: [Look; 8] = {
+    const fn look(shape: Shape, soft: bool, solid: bool) -> Look {
+        Look { shape, soft, solid }
+    }
+    [
+        look(Shape::Quad, false, false),
+        look(Shape::Quad, true, false),
+        look(Shape::Quad, false, true),
+        look(Shape::Trail, false, false),
+        look(Shape::Trail, true, false),
+        look(Shape::Mesh, false, false),
+        look(Shape::Mesh, true, false),
+        look(Shape::Mesh, false, true),
+    ]
+};
+
+impl Pipelines {
+    pub fn new(layout: &BindGroupLayout) -> Self {
+        Self { scene: None, flat: None, layout: layout.clone(), made: BTreeMap::new(), sealed: false }
+    }
+    /// Everything that a scene can need with this number of samples.
+    pub fn for_scene(&mut self, gpu: &Gpu, layouts: GuestLayouts, samples: u32) -> Result<()> {
+        if self.scene.as_ref().is_none_or(|(old, ..)| old.frame != layouts.frame) {
+            let hard = module(gpu, "particles in a scene", &["draw.wgsl", "scene.wgsl", "hard.wgsl"])?;
+            let soft = module(gpu, "soft particles in a scene", &["draw.wgsl", "scene.wgsl", "soft.wgsl"])?;
+            self.scene = Some((layouts, hard, soft));
+            self.made.retain(|key, _| key.1.starts_with("flat"));
+        }
+        let Some((layouts, hard, soft)) = &self.scene else { return Ok(()) };
+        let depth = |solid: bool| DepthStencilState {
+            format: Renderer::GUEST_DEPTH,
+            depth_write_enabled: Some(solid),
+            depth_compare: Some(CompareFunction::GreaterEqual),
+            stencil: Default::default(),
+            bias: Default::default(),
+        };
+        let mut wanted = Vec::new();
+        for format in Renderer::GUEST_FORMATS {
+            for look in LOOKS {
+                let key = (look, format!("{format:?}"), samples);
+                if !self.made.contains_key(&key) {
+                    wanted.push((key, format));
+                }
+            }
+        }
+        let made = jobs::map(&wanted, |((look, _, samples), format)| {
+            let mut groups = vec![Some(&layouts.frame), Some(&self.layout), Some(&layouts.light)];
+            if look.soft {
+                groups.push(Some(&layouts.scene));
+            }
+            let module = if look.soft { soft } else { hard };
+            pipeline(gpu, module, &groups, *look, *format, *samples, Some(depth(look.solid)))
+        });
+        for ((key, _), pipeline) in wanted.into_iter().zip(made) {
+            self.made.insert(key, pipeline?);
+        }
+        Ok(())
+    }
+    fn flat_module(&mut self, gpu: &Gpu) -> Result<ShaderModule> {
+        if let Some(module) = &self.flat {
+            return Ok(module.clone());
+        }
+        let made = module(gpu, "flat particles", &["draw.wgsl", "flat.wgsl", "hard.wgsl"])?;
+        Ok(self.flat.insert(made).clone())
+    }
+    pub fn for_flat(&mut self, gpu: &Gpu, target: FlatTarget) -> Result<()> {
+        let module = &self.flat_module(gpu)?;
+        let depth = target.depth.map(|format| DepthStencilState {
+            format,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(CompareFunction::Always),
+            stencil: Default::default(),
+            bias: Default::default(),
+        });
+        for look in LOOKS.into_iter().filter(|look| !look.soft) {
+            let key = (look, flat_name(&target), target.samples);
+            if !self.made.contains_key(&key) {
+                let groups = [None, Some(&self.layout)];
+                let made = pipeline(gpu, module, &groups, look, target.format, target.samples, depth.clone())?;
+                self.made.insert(key, made);
+            }
+        }
+        Ok(())
+    }
+    pub fn for_flat_lit(&mut self, gpu: &Gpu) -> Result<()> {
+        let module = &self.flat_module(gpu)?;
+        for look in LOOKS.into_iter().filter(|look| !look.soft) {
+            let key = (look, FLAT_LIT.to_owned(), 1);
+            if !self.made.contains_key(&key) {
+                // They leave the surfaces under them as they are.
+                let targets = [ColorWrites::ALL, ColorWrites::empty(), ColorWrites::ALL].map(|write_mask| {
+                    Some(ColorTargetState { format: TextureFormat::Rgba8Unorm, blend: Some(OVER), write_mask })
+                });
+                let groups = [None, Some(&self.layout)];
+                let made = pipeline_into(gpu, module, &groups, look, ("fs_lit", &targets), 1, None)?;
+                self.made.insert(key, made);
+            }
+        }
+        Ok(())
+    }
+    /// The layouts that the pipelines for scenes were made with.
+    pub fn layouts(&self) -> Option<GuestLayouts> {
+        self.scene.as_ref().map(|(layouts, ..)| layouts.clone())
+    }
+    pub fn has(&self, name: &str, samples: u32) -> bool {
+        self.made.contains_key(&(LOOKS[0], name.to_owned(), samples))
+    }
+    pub fn get(&self, look: Look, name: &str, samples: u32) -> Option<&RenderPipeline> {
+        self.made.get(&(look, name.to_owned(), samples))
+    }
+    pub fn missing(what: &str) -> Fault {
+        Fault::new(format!("The pipelines of the particles for {what} are not ready"))
+            .fix("Call `Particles::for_scene` or `for_flat` with this number of samples while loading")
+    }
+}
+/// The name of the target of [`Pipelines::for_flat_lit`].
+pub(crate) const FLAT_LIT: &str = "flat with lamps";
+pub(crate) fn flat_name(target: &FlatTarget) -> String {
+    format!("flat {:?} {:?}", target.format, target.depth)
+}
+
+/// One blend for all: a colour that is multiplied already, and how much it covers.
+const OVER: BlendState = BlendState::PREMULTIPLIED_ALPHA_BLENDING;
+
+fn pipeline(
+    gpu: &Gpu,
+    module: &ShaderModule,
+    groups: &[Option<&BindGroupLayout>],
+    look: Look,
+    format: TextureFormat,
+    samples: u32,
+    depth: Option<DepthStencilState>,
+) -> Result<RenderPipeline> {
+    let target = ColorTargetState { format, blend: (!look.solid).then_some(OVER), write_mask: ColorWrites::ALL };
+    pipeline_into(gpu, module, groups, look, ("fs", &[Some(target)]), samples, depth)
+}
+
+fn pipeline_into(
+    gpu: &Gpu,
+    module: &ShaderModule,
+    groups: &[Option<&BindGroupLayout>],
+    look: Look,
+    (pixel, targets): (&str, &[Option<ColorTargetState>]),
+    samples: u32,
+    depth: Option<DepthStencilState>,
+) -> Result<RenderPipeline> {
+    let scope = gpu.device.push_error_scope(ErrorFilter::Validation);
+    let layout = gpu.device.create_pipeline_layout(&PipelineLayoutDescriptor {
+        label: Some("particles"),
+        bind_group_layouts: groups,
+        immediate_size: 0,
+    });
+    let (entry, topology) = match look.shape {
+        Shape::Quad => ("vs_quad", PrimitiveTopology::TriangleStrip),
+        Shape::Trail => ("vs_trail", PrimitiveTopology::TriangleStrip),
+        Shape::Mesh => ("vs_mesh", PrimitiveTopology::TriangleList),
+    };
+    let corner = VertexBufferLayout {
+        array_stride: size_of::<Corner>() as u64,
+        step_mode: VertexStepMode::Vertex,
+        attributes: &vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2],
+    };
+    let buffers = if look.shape == Shape::Mesh { vec![Some(corner)] } else { vec![] };
+    gpu.count_pipeline();
+    let made = gpu.device.create_render_pipeline(&RenderPipelineDescriptor {
+        label: Some(&format!("particles {look:?}")),
+        layout: Some(&layout),
+        vertex: VertexState {
+            module,
+            entry_point: Some(entry),
+            compilation_options: Default::default(),
+            buffers: &buffers,
+        },
+        primitive: PrimitiveState { topology, ..Default::default() },
+        depth_stencil: depth,
+        multisample: MultisampleState { count: samples, ..Default::default() },
+        fragment: Some(FragmentState {
+            module,
+            entry_point: Some(pixel),
+            compilation_options: Default::default(),
+            targets,
+        }),
+        multiview_mask: None,
+        cache: None,
+    });
+    match pollster::block_on(scope.pop()) {
+        Some(e) => {
+            Err(Fault::new(e.to_string()).at("draw.wgsl", 0).fix("Correct the shader in crates/particles/shaders"))
+        }
+        None => Ok(made),
+    }
+}

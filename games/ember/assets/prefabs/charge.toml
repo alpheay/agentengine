@@ -1,0 +1,6 @@
+spawned = true
+mesh.box.size = [0.2, 0.2, 0.2]
+material = { color = "#3a2a00", emission = "#ffd23c", energy = 4 }
+light = { color = "#ffd23c", energy = 2, range = 4.5 }
+pickup.kind = "charge"
+parts.ring = { mesh.torus = { radius = 0.28, thickness = 0.03 }, transform.rotation = [90, 0, 0], material = { color = "#d59a4a", metallic = 1, roughness = 0.3 } }

@@ -1,0 +1,14 @@
+about = "The light goes out."
+duration = 0.1
+loop = false
+[emitters.shards]
+burst = 46
+speed = [2, 7]
+spread = 180
+lifetime = [0.35, 0.9]
+gravity = 9
+drag = 1.5
+size = { value = [0.07, 0.2], over_life = [1, 0.3] }
+color = [[0, "#fff6d8"], [0.2, "#ffb93b"], [0.6, "#d8493f"], [1, "#3d2a68"]]
+brightness = 1.4
+alpha = [[0, 1], [0.7, 0.9], [1, 0]]

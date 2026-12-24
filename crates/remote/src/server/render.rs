@@ -20,6 +20,14 @@ pub trait RenderSide {
     /// returns. It gets the name that the client chose afterwards.
     fn shot(&mut self, file: &mut File, size: Option<[u32; 2]>) -> Result<()>;
 
+    /// Like [`shot`](Self::shot), from another place or with more to see.
+    fn picture(&mut self, file: &mut File, picture: &Picture) -> Result<()> {
+        if picture.view.is_some() || !picture.overlays.is_empty() {
+            return Err(Fault::new("this game only takes pictures as the player sees it"));
+        }
+        self.shot(file, picture.size)
+    }
+
     /// One PNG with several views side by side, each with its name.
     fn sheet(&mut self, file: &mut File, views: &[String]) -> Result<()>;
 
@@ -37,6 +45,18 @@ pub trait RenderSide {
     fn other(&mut self, _verb: &str, _args: &Value) -> Option<Result<Value>> {
         None
     }
+}
+
+/// What a client wants to see.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Picture {
+    /// Without one it is that of the window.
+    pub size: Option<[u32; 2]>,
+    /// The name of a view of the game, or a place to look from as JSON:
+    /// `{"eye": [x, y, z], "target": [x, y, z]}`.
+    pub view: Option<Value>,
+    /// What is drawn on top, such as `physics` or `names`. The game knows which there are.
+    pub overlays: Vec<String>,
 }
 
 /// Something a player does with a keyboard or a pointer.
@@ -113,7 +133,9 @@ fn shot(request: &Request, game: &mut impl RenderSide) -> Result<Value> {
         Some([width, height]) => Some([side(width)?, side(height)?]),
         _ => return Err(Fault::new(format!("a size is a list of width and height, not {size}"))),
     };
-    draw(&file, |new| game.shot(new, size))
+    let view = Some(&request.args()["view"]).filter(|view| !view.is_null()).cloned();
+    let overlays = if request.args()["overlays"].is_null() { Vec::new() } else { request.texts("overlays")? };
+    draw(&file, |new| game.picture(new, &Picture { size, view, overlays }))
 }
 
 /// Let the game write a new file and then give it the name of the old one. A

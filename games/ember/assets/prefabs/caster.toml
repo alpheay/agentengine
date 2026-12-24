@@ -1,0 +1,4 @@
+spawned = true
+mesh.model.file = "models/caster.glb"
+weapon = {}
+parts.glow = { at = [0, 0.2, -0.02], light = { color = "$warm", energy = 0.8, range = 2.5 } }

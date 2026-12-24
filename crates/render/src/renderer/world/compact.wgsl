@@ -51,13 +51,25 @@ fn classify(@builtin(workgroup_id) group:vec3u, @builtin(local_invocation_index)
         let scale=max(length(m[0]),max(length(m[1]),length(m[2])));
         let radius=(b.radius+mesh.margin)*b.scale;
         var inside=true;
-        for(var i=0u;i<views[group.y].count;i++){
-            let plane=views[group.y].planes[i];
-            if dot(center,plane.xyz)>plane.w+radius*scale {inside=false; break;}
+        var near=1e9;
+        if views[group.y].parallel==2u {
+            // Lamps: the planes are balls, and one of them has to reach the part.
+            for(var i=0u;i<views[group.y].count;i++){
+                let ball=views[group.y].planes[i];
+                near=min(near,select(1e9,length(ball.xyz-center)-radius*scale,length(ball.xyz-center)<ball.w+radius*scale));
+            }
+            inside=near<1e9 || views[group.y].count==0u;
+            near=select(near,0.,views[group.y].count==0u);
+        } else {
+            for(var i=0u;i<views[group.y].count;i++){
+                let plane=views[group.y].planes[i];
+                if dot(center,plane.xyz)>plane.w+radius*scale {inside=false; break;}
+            }
         }
         if inside {
             let v=views[group.y];
-            let distance=select(max(0.001,length(v.eye-center)-radius*scale),1.,v.parallel!=0u);
+            let away=select(length(v.eye-center)-radius*scale,near,v.parallel==2u);
+            let distance=select(max(0.001,away),1.,v.parallel==1u);
             let px=b.scale*mesh.bias*scale*v.focal/distance;
             let lod=dot(vec3u(vec3f(px)<mesh.limit),vec3u(1u));
             atomicOr(&bits[lod],1u<<lane);

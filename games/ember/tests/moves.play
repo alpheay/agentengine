@@ -1,0 +1,23 @@
+# Each script runs in a game of its own.
+act title/begin click
+step 30
+expect phase == lull
+expect world/player/character/on_ground
+send walk x=0 y=1 --for 40
+expect world/player/transform/position/z < 5
+send jump
+step 10
+expect world/player/transform/position/y > 0.5
+until world/player/character/on_ground --max 90
+send dash
+step 1
+expect world/player/player/dash > 0
+# Hold the trigger too long, and the caster jams.
+send fire --for 270
+expect world/player/player/jammed > 0
+# The first wave comes by itself.
+until phase == fight --max 400
+expect wave == 1
+press escape
+step 2
+expect paused

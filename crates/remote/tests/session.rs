@@ -2,7 +2,7 @@
 mod game;
 
 use agentengine_core::{Fault, Tick};
-use agentengine_remote::{Client, Failure, Flow, Options, Server, SimSide, entries};
+use agentengine_remote::{Client, Failure, Flow, Lost, Options, Server, SimSide, crashes, entries};
 use agentengine_sim::{Replay, check};
 use game::{BURST, Game, Running, World, wait_until};
 use serde_json::{Value, json};
@@ -50,6 +50,9 @@ fn looks_into_the_state() {
     let failure = refused(&mut client, "state", json!({"paths": ["nmae"]}));
     assert!(failure.cause.contains("no `nmae`") && failure.fix.contains("name, at, speed"), "{failure:?}");
     assert!(refused(&mut client, "state", json!({"paths": "name"})).cause.contains("a list of texts"));
+    // A game that knows nothing to leave out says so.
+    let brief = ask(&mut client, "state", json!({"paths": ["name"], "brief": true}));
+    assert_eq!(brief, json!({"values": {"name": "red"}, "left_out": {"defaults": 0, "memory": []}}));
 }
 
 #[test]
@@ -62,6 +65,8 @@ fn changes_the_state() {
     assert_eq!(ask(&mut client, "set", json!({"path": "at", "text": "2.5"})), json!(2.5));
     assert_eq!(at(&mut client), 2.5);
     assert_ne!(ask(&mut client, "hash", Value::Null), before);
+    ask(&mut client, "set", json!({"path": "pushes/wind", "text": "3"}));
+    assert_eq!(ask(&mut client, "set", json!({"path": "pushes/wind", "text": "null"})), Value::Null);
     let failure = refused(&mut client, "set", json!({"path": "name", "text": "much too long a name"}));
     assert!(failure.cause.starts_with("name"), "{failure:?}");
     assert_eq!(ask(&mut client, "state", json!({"paths": ["name"]})), json!({"name": "red"}));
@@ -128,6 +133,53 @@ fn steps_until_a_value_fits() {
     assert_eq!(client.call("hash", Value::Null).unwrap().tick, tick);
 }
 
+#[test]
+fn waits_for_a_part_to_come_and_to_go() {
+    let (_folder, running) = start();
+    let mut client = running.client();
+    ask(&mut client, "pause", Value::Null);
+    let there = json!({"path": "pushes/wind", "compare": "there", "max": 5});
+    assert!(refused(&mut client, "until", there.clone()).cause.ends_with("nothing is there"));
+    ask(&mut client, "send", json!({"command": {"push": 1.0, "by": "wind"}}));
+    assert_eq!(ask(&mut client, "until", there), json!({"steps": 1, "path": "pushes/wind", "value": 1}));
+    let gone = |path: &str| json!({"path": path, "compare": "gone", "max": 5});
+    assert!(refused(&mut client, "until", gone("pushes/wind")).cause.ends_with("it is 1"));
+    assert_eq!(ask(&mut client, "until", gone("pushes/r*"))["steps"], 0);
+    // A mistake in a name is not an end.
+    assert!(refused(&mut client, "until", gone("pushes/wnd")).cause.contains("no `wnd`"));
+}
+
+#[test]
+fn long_work_reports_how_far_it_is() {
+    let (_folder, running) = start();
+    let mut client = running.client();
+    let began = std::time::Instant::now();
+    let answer = client.call("step", json!({"count": 4_000_000_000_u64, "ms": 60})).unwrap();
+    assert!(answer.value["unfinished"] == true && answer.value["steps"].as_u64().unwrap() > 0, "{answer:?}");
+    assert!(began.elapsed() < Duration::from_secs(10));
+    let until = json!({"path": "name", "compare": "eq", "value": "blue", "max": 4_000_000_000_u64, "ms": 60});
+    assert_eq!(ask(&mut client, "until", until)["unfinished"], true);
+    let until = json!({"path": "name", "compare": "eq", "value": "blue", "max": 7, "soft": true});
+    assert_eq!(ask(&mut client, "until", until), json!({"steps": 7, "unfinished": true}));
+    assert_eq!(ask(&mut client, "step", json!({"count": 1, "ms": 60_000})), json!({"steps": 1}));
+}
+
+/// The server knows the difference between a game that waits and one that is stuck.
+#[test]
+fn a_stuck_simulation_is_told_from_an_idle_one() {
+    let (_folder, running) = start();
+    let mut client = running.client();
+    let tick = client.call("pause", Value::Null).unwrap().tick;
+    assert_eq!(ask(&mut client, "alive", Value::Null), json!({"tick": tick, "moves": true, "requests": []}));
+    client.timeout = Duration::from_millis(50);
+    refused(&mut client, "nap", json!({"ms": 1500}));
+    assert_eq!((client.lost, client.crash.clone()), (Some(Lost::Silent), None));
+    assert_eq!(
+        ask(&mut running.client(), "alive", Value::Null),
+        json!({"tick": tick, "moves": false, "requests": ["nap {\"ms\":1500}"]})
+    );
+}
+
 /// One look at the state takes longer than a call of `serve` should.
 #[test]
 fn a_slow_look_does_not_stop_the_steps() {
@@ -160,6 +212,18 @@ fn a_step_is_looked_at_before_the_state_can_change() {
     wait_until("the client has its answer", || port.serve(&mut game) == Flow::Hold && asked.is_finished());
     let answer = asked.join().unwrap().unwrap();
     assert_eq!((answer.tick, &answer.value["steps"], &answer.value["value"]), (1, &json!(1), &json!(8)));
+}
+
+#[test]
+fn a_game_can_begin_held() {
+    let folder = tempdir().unwrap();
+    let options = Options { root: folder.path().to_owned(), build: String::new() };
+    let (_server, mut port, _) = Server::start(options, "ball").unwrap();
+    let mut game = Game::new(RATE);
+    assert_eq!(port.serve(&mut game), Flow::Run);
+    port.hold();
+    assert_eq!(port.serve(&mut game), Flow::Hold);
+    assert!(entries(folder.path())[0].connect().unwrap().unwrap().held);
 }
 
 #[test]
@@ -366,7 +430,21 @@ fn a_simulation_that_breaks_answers() {
     ask(&mut client, "set", json!({"path": "name", "text": BURST}));
     let failure = refused(&mut client, "step", json!({"count": 3}));
     assert_eq!(failure.cause, "the simulation ended before it answered `step`");
+    let crash = client.crash.clone().expect("the reason");
+    assert_eq!(
+        (&*crash.message, crash.tick, &*crash.name),
+        ("the ball burst", client.call("frame", Value::Null).unwrap().tick, "ball")
+    );
+    assert!(crash.place.contains("tests/game/mod.rs:"), "{crash:?}");
+    let told = crash.to_string();
+    let last = format!("last requests: set {{\"path\":\"name\",\"text\":\"{BURST}\"}}; step {{\"count\":3}}");
+    assert!(told.starts_with("ball panicked after tick ") && told.ends_with(&last), "{told}");
+    assert!(crash.frames[0].starts_with("tests/game/mod.rs:") && crash.frames[0].ends_with(" in step"), "{told}");
+    // It is also in a file, for whoever comes after the end of the process.
+    assert_eq!(crashes(&running.root), std::slice::from_ref(&crash));
+    assert_eq!(running.entry().crash(), Some(crash));
     assert_eq!(refused(&mut client, "hash", Value::Null).cause, "this game runs without a simulation");
+    assert!(client.crash.is_some());
     // The renderer is still there.
     ask(&mut client, "frame", Value::Null);
     assert!(running.wait().is_err());

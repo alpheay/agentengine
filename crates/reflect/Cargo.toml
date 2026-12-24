@@ -1,0 +1,18 @@
+[package]
+name = "agentengine-reflect"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "State that agents can query, change, hash, save and describe by name"
+
+[lints]
+workspace = true
+
+[dependencies]
+agentengine-core.workspace = true
+agentengine-reflect-derive.workspace = true
+agentengine-sim.workspace = true
+serde_json.workspace = true

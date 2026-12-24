@@ -1,0 +1,641 @@
+//! What the steps of a script mean. The same words are commands of the program.
+use crate::args::{Args, duration};
+use crate::names;
+use crate::problem::{Problem, Result, closest};
+use crate::words::{self, Line, Word};
+use agentengine_remote::Compare;
+use serde_json::{Map, Value, json};
+use std::time::Duration;
+
+/// How many ticks `until` waits when nobody says it: a minute of the game.
+const PATIENCE: u64 = 3600;
+/// So many rows a table over time has when nobody says how often to look.
+const ROWS: u64 = 20;
+
+/// Every step, for the advice after a typing mistake.
+pub const NAMES: &[&str] = &[
+    "step",
+    "until",
+    "state",
+    "set",
+    "send",
+    "expect",
+    "let",
+    "repeat",
+    "shot",
+    "sheet",
+    "press",
+    "hold",
+    "release",
+    "axis",
+    "click",
+    "type",
+    "input",
+    "act",
+    "ui",
+    "inspect",
+    "controls",
+    "scene",
+    "scenes",
+    "scenario",
+    "scenarios",
+    "reload",
+    "save",
+    "load",
+    "record",
+    "log",
+    "describe",
+    "hash",
+    "stats",
+    "pause",
+    "resume",
+    "wait",
+    "call",
+];
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Step {
+    /// The line in the script.
+    pub line: usize,
+    pub text: String,
+    pub action: Action,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Action {
+    /// End the game after the script.
+    Quit,
+    Step {
+        count: u64,
+        watch: Watch,
+        diff: Option<String>,
+    },
+    Until {
+        path: String,
+        compare: Compare,
+        value: String,
+        max: u64,
+        watch: Watch,
+    },
+    State {
+        paths: Vec<String>,
+        depth: Option<u64>,
+        /// Also what has its default.
+        full: bool,
+    },
+    Set {
+        path: String,
+        text: Word,
+    },
+    /// `count` is for how many ticks it is sent again before each.
+    Send {
+        command: Value,
+        count: Option<u64>,
+    },
+    Expect {
+        path: String,
+        compare: Compare,
+        value: String,
+        within: Option<f64>,
+    },
+    Let {
+        name: String,
+        path: String,
+    },
+    Repeat {
+        count: u64,
+        steps: Vec<Step>,
+    },
+    Shot {
+        file: Option<String>,
+        size: Value,
+        view: Value,
+        overlays: Vec<String>,
+    },
+    Sheet {
+        file: Option<String>,
+        views: Vec<String>,
+    },
+    /// Hold a key for some ticks.
+    Press {
+        name: String,
+        count: u64,
+    },
+    Click {
+        x: f64,
+        y: f64,
+        button: String,
+    },
+    Save {
+        name: String,
+    },
+    Load {
+        name: String,
+    },
+    Record {
+        start: bool,
+        file: Option<String>,
+        replace: bool,
+    },
+    Log {
+        since: Option<u64>,
+        level: Option<String>,
+    },
+    Wait(Duration),
+    Reload,
+    Stats {
+        pictures: u64,
+        size: Value,
+    },
+    /// The game or the engine answers, and nothing here has to know more.
+    Call {
+        verb: String,
+        args: Value,
+    },
+}
+
+/// What to look at while time passes.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Watch {
+    pub paths: Vec<String>,
+    pub every: Option<u64>,
+}
+
+impl Watch {
+    fn read(args: &mut Args) -> Result<Self> {
+        let watch = Self { paths: args.list("--watch")?, every: args.number("--every")? };
+        if watch.every.is_some() && watch.paths.is_empty() {
+            return Err(Problem::usage("`--every` needs a `--watch PATH`"));
+        }
+        Ok(watch)
+    }
+    /// How many ticks lie between two looks.
+    pub fn stride(&self, count: u64) -> u64 {
+        self.every.unwrap_or(count.div_ceil(ROWS)).max(1)
+    }
+}
+
+pub fn script(text: &str, first: usize) -> Result<Vec<Step>> {
+    all(words::split(text, first)?)
+}
+
+pub fn all(lines: Vec<Line>) -> Result<Vec<Step>> {
+    let steps: Vec<Step> = lines.into_iter().map(read).collect::<Result<_>>()?;
+    match steps.iter().rev().skip(1).find(|step| step.quits()) {
+        Some(step) => Err(Problem {
+            place: format!("line {}, `{}`", step.line, step.text),
+            ..Problem::usage("the game has ended, and steps follow").fix("put `quit` last")
+        }),
+        None => Ok(steps),
+    }
+}
+
+impl Step {
+    pub fn quits(&self) -> bool {
+        matches!(self.action, Action::Quit)
+    }
+}
+
+/// The meaning of one line. All of a script is read before the first step runs.
+pub fn read(line: Line) -> Result<Step> {
+    let mut words = line.words.into_iter();
+    let name = words.next().map(|word| word.text).unwrap_or_default();
+    let action = action(&name, words.collect(), line.number);
+    let action = action.map_err(|problem| Problem {
+        place: if problem.place.is_empty() { format!("line {}, `{}`", line.number, line.text) } else { problem.place },
+        ..problem
+    })?;
+    Ok(Step { line: line.number, text: line.text, action })
+}
+
+pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
+    let (typed, name) = (name, names::meant(name));
+    let mut args = Args::new(name, words);
+    let args = &mut args;
+    let plain = |verb: &str, args: Value| Action::Call { verb: verb.to_owned(), args };
+    let action = match name {
+        "step" => {
+            let (watch, diff) = (Watch::read(args)?, optional_path(args, "--diff")?);
+            Action::Step { count: args.count("a number of ticks")?.unwrap_or(1), watch, diff }
+        }
+        "until" => {
+            let (max, watch) = (args.number("--max")?, Watch::read(args)?);
+            let (path, compare, value) = condition(args)?;
+            // `max 60` without the dashes is what many would write.
+            let max = match (max, args.maybe()?) {
+                (None, Some(word)) if word.text == "max" => args.count("max")?,
+                (max, None) => max,
+                (_, Some(word)) => return Err(args.wrong(format!("`until` does not know `{}`", word.text))),
+            };
+            Action::Until { path, compare, value, max: max.unwrap_or(PATIENCE), watch }
+        }
+        "state" => {
+            let depth = args.number("--depth")?;
+            // Whoever wants to see the defaults guesses one of them.
+            let full = args.flag("--full") | args.flag("--defaults");
+            let paths: Vec<String> = args.rest()?.into_iter().map(|word| word.text).collect();
+            // All of a state is long, so without a path only its outline is shown.
+            let depth = if paths.is_empty() { depth.or(Some(2)) } else { depth };
+            Action::State { paths: if paths.is_empty() { vec![String::new()] } else { paths }, depth, full }
+        }
+        "set" => {
+            let path = args.need("a path and a value")?.text;
+            Action::Set { path, text: joined(args)?.ok_or_else(|| args.wrong("`set` needs a value".into()))? }
+        }
+        "send" => {
+            let count = args.number("--for")?;
+            Action::Send { command: command(args.rest()?)?, count }
+        }
+        "expect" => {
+            let within = args.number("--within")?;
+            let (path, compare, value) = condition(args)?;
+            if within.is_some() && compare != Compare::Equal {
+                return Err(args.wrong("`--within` needs `==`".into()));
+            }
+            Action::Expect { path, compare, value, within }
+        }
+        "let" => {
+            let name = args.need("a name and a path")?.text;
+            let name = name.trim_start_matches('$').to_owned();
+            if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+                return Err(args.wrong(format!("`{name}` cannot be a name")).fix("use letters, digits and _"));
+            }
+            let path = args.need("a path after the name")?.text;
+            // `let x = path` is what many would write.
+            let path = if path == "=" { args.need("a path after the name")?.text } else { path };
+            Action::Let { name, path }
+        }
+        "repeat" => {
+            let count = args.count("how often")?.ok_or_else(|| args.wrong("`repeat` needs a number".into()))?;
+            let block = args.need("steps in { }")?.text;
+            let inner = block.strip_prefix('{').and_then(|block| block.strip_suffix('}'));
+            let inner = inner.ok_or_else(|| args.wrong(format!("`repeat` needs steps in {{ }}, not `{block}`")))?;
+            let steps = script(inner, line)?;
+            if steps.last().is_some_and(Step::quits) {
+                return Err(args.wrong("a game ends only once".into()).fix("put `quit` last, after the `}`"));
+            }
+            Action::Repeat { count, steps }
+        }
+        "shot" => {
+            let (overlays, size) = (args.list("--overlay")?, args.text("--size")?);
+            let overlays = [overlays, args.list("--overlays")?].concat();
+            let (view, eye, target) = (args.word("--view")?, args.text("--eye")?, args.text("--target")?);
+            let view = match (view, eye) {
+                (Some(view), None) => words::json(&view)?,
+                (None, Some(eye)) => {
+                    json!({"eye": point(&eye)?, "target": point(target.as_deref().unwrap_or("0,0,0"))?})
+                }
+                (None, None) => Value::Null,
+                (Some(_), Some(_)) => return Err(args.wrong("`--view` and `--eye` exclude each other".into())),
+            };
+            Action::Shot {
+                file: args.maybe()?.map(|word| word.text),
+                size: size.map_or(Ok(Value::Null), |s| side(&s))?,
+                view,
+                overlays,
+            }
+        }
+        "sheet" => {
+            let views = args.need("names of views, such as `front,top`")?.text;
+            let views = views.split(',').map(|view| view.trim().to_owned()).collect();
+            Action::Sheet { views, file: args.maybe()?.map(|word| word.text) }
+        }
+        "press" => {
+            let count = args.number("--for")?.unwrap_or(1);
+            Action::Press { name: key(args)?, count }
+        }
+        "hold" | "release" => plain(name, json!({"name": key(args)?})),
+        "axis" => {
+            let axis = args.need("the name of an axis and a number from -1 to 1")?.text;
+            let value = args.maybe()?.map(|word| {
+                word.text.parse::<f64>().map_err(|_| args.wrong(format!("`{}` is no number from -1 to 1", word.text)))
+            });
+            plain(name, json!({"name": axis, "value": value.transpose()?}))
+        }
+        "click" => {
+            let button = args.text("--button")?.unwrap_or_else(|| "left".into());
+            let mut side = || {
+                args.need("two numbers, the pixels from the left and the top")?
+                    .text
+                    .parse::<f64>()
+                    .map_err(|_| Problem::usage("`click` needs two numbers"))
+            };
+            Action::Click { x: side()?, y: side()?, button }
+        }
+        "type" => plain("input", json!({"kind": "text", "text": args.need("a text")?.text})),
+        "input" => plain("input", input(args)?),
+        "act" => {
+            let (path, act) =
+                (args.need("a widget and an action")?.text, args.need("an action, such as `click`")?.text);
+            let value = joined(args)?.map(|word| words::json(&word)).transpose()?;
+            plain("act", json!({"path": path, "act": act, "value": value}))
+        }
+        "ui" => plain(name, args.maybe()?.map_or(Value::Null, |word| json!({"path": word.text}))),
+        "inspect" => {
+            let at = args.text("--at")?.map(|text| side(&text)).transpose()?;
+            plain(name, json!({"view": args.text("--view")?, "at": at}))
+        }
+        "controls" | "scenes" | "scenarios" | "hash" | "pause" | "resume" => plain(name, Value::Null),
+        "describe" => plain(name, json!({"about": args.maybe()?.map(|word| word.text).unwrap_or_default()})),
+        "scene" | "scenario" => plain(name, json!({"name": args.need("a name")?.text})),
+        "reload" => Action::Reload,
+        "quit" => Action::Quit,
+        "stats" => {
+            let size = args.text("--size")?.map_or(Ok(Value::Null), |size| side(&size))?;
+            Action::Stats { pictures: args.count("a number of pictures")?.unwrap_or(0).min(1000), size }
+        }
+        "save" | "load" => {
+            let file = args.maybe()?.map_or_else(|| "quick".into(), |word| word.text);
+            if name == "save" { Action::Save { name: file } } else { Action::Load { name: file } }
+        }
+        "record" => {
+            let replace = args.flag("--replace");
+            let start = match args.need("start or stop")?.text.as_str() {
+                "start" => true,
+                "stop" => false,
+                other => return Err(args.wrong(format!("`record` needs start or stop, not `{other}`"))),
+            };
+            Action::Record { start, file: args.maybe()?.map(|word| word.text), replace }
+        }
+        "log" => Action::Log { since: args.number("--since")?, level: args.text("--level")? },
+        "wait" => Action::Wait(duration(&args.need("a time, such as 0.5s")?.text)?),
+        "call" => {
+            let verb = args.need("a verb of the game")?.text;
+            let words = args.rest()?;
+            let given = match pairs(&words)? {
+                Some(given) => given,
+                None => words::json(&together(&words))?,
+            };
+            if !given.is_object() {
+                let cause =
+                    format!("the arguments of `call` are `name=x` or an object such as {{name: x}}, not {given}");
+                return Err(args.wrong(cause));
+            }
+            Action::Call { verb, args: given }
+        }
+        _ => {
+            let near = closest(name, NAMES);
+            let fix = match names::otherwise(name) {
+                _ if crate::COMMANDS.contains(&name) => {
+                    format!("`agentengine {name}` is a command of its own and does not go into a script")
+                }
+                Some(advice) => advice.to_owned(),
+                None if near.starts_with("use one of") => format!(
+                    "`agentengine help` has all. For a command of the game it is `send {name}`, for a verb of its own \
+                     `call {name} {{...}}`"
+                ),
+                None => near,
+            };
+            return Err(Problem::usage(format!("there is no step `{typed}`")).fix(fix));
+        }
+    };
+    args.end()?;
+    Ok(action)
+}
+
+/// `--diff` may stand alone or have a path.
+pub fn optional_path(args: &mut Args, name: &'static str) -> Result<Option<String>> {
+    match args.text(name) {
+        Err(_) => Ok(Some(String::new())),
+        // `step --diff 5` means five steps, and `try --diff "send jump; step"` has a script behind it.
+        Ok(Some(other)) if other.parse::<u64>().is_ok() || other.contains([' ', ';', '\n']) => {
+            args.put(other);
+            Ok(Some(String::new()))
+        }
+        found => found,
+    }
+}
+
+/// The name of an action, a key or a button. `pad south` needs no quotes.
+fn key(args: &mut Args) -> Result<String> {
+    Ok(joined(args)?.ok_or_else(|| args.wrong("the name of a key is missing".into()))?.text)
+}
+
+/// `PATH`, `PATH gone`, or `PATH OP VALUE`. A path alone means that it is true.
+fn condition(args: &mut Args) -> Result<(String, Compare, String)> {
+    let path = args.need("a path")?.text;
+    let Some(word) = args.maybe()? else { return Ok((path, Compare::Equal, "true".into())) };
+    let compare = Compare::read(&word.text).ok_or_else(|| {
+        args.wrong(format!("`{}` is no comparison", word.text))
+            .fix(format!("use == != < <= > >= or {}", Compare::WORDS))
+    })?;
+    let value = if compare.is_alone() { String::new() } else { args.need("a value to compare with")?.text };
+    // The game compares with strict JSON.
+    let strict = if value.starts_with(['{', '[']) { words::json(&value.as_str().into())?.to_string() } else { value };
+    Ok((path, compare, strict))
+}
+
+/// All words that are left as one, because a text needs no quotes at the end of a step.
+fn joined(args: &mut Args) -> Result<Option<Word>> {
+    let words = args.rest()?;
+    Ok((!words.is_empty()).then(|| together(&words)))
+}
+
+/// A shell can have split a text or JSON at its spaces.
+fn together(words: &[Word]) -> Word {
+    match words {
+        [one] => one.clone(),
+        _ => words.iter().map(|word| word.text.as_str()).collect::<Vec<_>>().join(" ").as_str().into(),
+    }
+}
+
+/// `x=1 name="a b"` as an object, or nothing if one of the words has another form.
+fn pairs(words: &[Word]) -> Result<Option<Value>> {
+    let mut map = Map::new();
+    for word in words {
+        let pair = word.text.split_once('=').filter(|_| !word.quoted);
+        let plain = |key: &&str| !key.is_empty() && key.chars().all(|c| c.is_alphanumeric() || c == '_');
+        let Some((key, text)) = pair.filter(|(key, _)| plain(key)) else { return Ok(None) };
+        let quoted = text.strip_prefix('"').and_then(|text| text.strip_suffix('"'));
+        let value = quoted.map_or_else(|| words::json(&text.into()), |text| Ok(text.into()))?;
+        map.insert(key.to_owned(), value);
+    }
+    Ok(Some(map.into()))
+}
+
+/// `{jump: 1}`, or shorter: `jump`, `jump 1`, `move x=1 y=0`.
+fn command(words: Vec<Word>) -> Result<Value> {
+    let usage = || {
+        Problem::usage("`send` needs a command")
+            .fix("such as `send jump`, `send move x=1 y=0` or `send {move: {x: 1}}`")
+    };
+    let (first, rest) = words.split_first().ok_or_else(usage)?;
+    if first.quoted || first.text.starts_with(['{', '[']) {
+        return words::json(&Word { quoted: false, ..together(&words) });
+    }
+    let name = first.text.clone();
+    if rest.is_empty() {
+        return Ok(name.into());
+    }
+    let value = match pairs(rest)? {
+        Some(value) => value,
+        None => words::json(&together(rest))?,
+    };
+    Ok(json!({name: value}))
+}
+
+fn point(text: &str) -> Result<Value> {
+    let numbers: Option<Vec<f64>> =
+        text.trim_matches(['[', ']']).split(',').map(|part| part.trim().parse().ok()).collect();
+    numbers.filter(|n| n.len() == 3).map(Value::from).ok_or_else(|| {
+        Problem::usage(format!("`{text}` is no place")).fix("write three numbers with commas, such as 0,2,5")
+    })
+}
+
+/// `1280x720`.
+fn side(text: &str) -> Result<Value> {
+    let sides = text.split_once(['x', ',']).and_then(|(w, h)| Some([w.parse::<u32>().ok()?, h.parse::<u32>().ok()?]));
+    sides
+        .map(|sides| json!(sides))
+        .ok_or_else(|| Problem::usage(format!("`{text}` is not two whole numbers")).fix("write 1280x720"))
+}
+
+/// `key NAME down`, `button NAME up`, `pointer X Y`, `wheel X Y` or `text TEXT`.
+fn input(args: &mut Args) -> Result<Value> {
+    let kind = args.need("key, button, pointer, wheel or text")?.text;
+    let number = |args: &mut Args| {
+        let word = args.need("two numbers")?.text;
+        word.parse::<f64>().map_err(|_| args.wrong(format!("`{word}` is no number")))
+    };
+    Ok(match kind.as_str() {
+        "key" | "button" => {
+            let mut words = args.rest()?;
+            let down = match words.pop().map(|word| word.text).as_deref() {
+                Some("down" | "true") => true,
+                Some("up" | "false") => false,
+                other => {
+                    let other = other.unwrap_or("nothing");
+                    return Err(args.wrong(format!("`input {kind}` needs down or up, not `{other}`")));
+                }
+            };
+            if words.is_empty() {
+                return Err(args.wrong(format!("`input {kind}` needs a name")));
+            }
+            json!({"kind": kind, "name": together(&words).text, "down": down})
+        }
+        "pointer" | "wheel" => json!({"kind": kind, "x": number(args)?, "y": number(args)?}),
+        "text" => json!({"kind": kind, "text": args.need("a text")?.text}),
+        other => {
+            let problem = args.wrong(format!("there is no input `{other}`"));
+            return Err(problem.fix("use key, button, pointer, wheel or text"));
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn one(text: &str) -> Result<Action> {
+        let mut steps = script(text, 1)?;
+        assert_eq!(steps.len(), 1);
+        Ok(steps.remove(0).action)
+    }
+
+    #[test]
+    fn commands_of_the_game() {
+        for (text, command) in [
+            ("send jump", json!("jump")),
+            ("send jump 1.5", json!({"jump": 1.5})),
+            (
+                "send move x=1 y=-0.5 name=\"a b\" id=\"5\"",
+                json!({"move": {"x": 1, "y": -0.5, "name": "a b", "id": "5"}}),
+            ),
+            ("send move {x: 1}", json!({"move": {"x": 1}})),
+            ("send {\"move\": {\"x\": 1}}", json!({"move": {"x": 1}})),
+            ("send {move: {x: 1}}", json!({"move": {"x": 1}})),
+            ("send say \"hello world\"", json!({"say": "hello world"})),
+            ("send say hello world", json!({"say": "hello world"})),
+            ("send place [1, 2]", json!({"place": [1, 2]})),
+        ] {
+            assert_eq!(one(text), Ok(Action::Send { command, count: None }), "{text}");
+        }
+        assert!(matches!(one("send walk x=1 --for 60"), Ok(Action::Send { count: Some(60), .. })));
+        assert!(one("send").is_err() && one("send {a: }").is_err());
+        let call = |args| Ok(Action::Call { verb: "find".into(), args });
+        assert_eq!(one("call find name=x n=2"), call(json!({"name": "x", "n": 2})));
+        assert_eq!((one("call find {n: 2}"), one("call find")), (call(json!({"n": 2})), call(json!({}))));
+        assert!(one("call find x").is_err());
+    }
+
+    #[test]
+    fn keys_and_buttons_need_no_quotes() {
+        let call = |verb: &str, args| Ok(Action::Call { verb: verb.into(), args });
+        let press = |name: &str, count| Ok(Action::Press { name: name.into(), count });
+        assert_eq!((one("press pad south --for 3"), one("press space")), (press("pad south", 3), press("space", 1)));
+        assert_eq!(one("press \"pad south\""), press("pad south", 1));
+        assert_eq!(one("hold pad left shoulder"), call("hold", json!({"name": "pad left shoulder"})));
+        assert_eq!(one("release jump"), call("release", json!({"name": "jump"})));
+        assert_eq!(one("axis right -0.5"), call("axis", json!({"name": "right", "value": -0.5})));
+        assert_eq!(one("axis right"), call("axis", json!({"name": "right", "value": null})));
+        let input = json!({"kind": "key", "name": "pad right", "down": true});
+        assert_eq!(one("input key pad right down"), call("input", input));
+        assert!(one("press").is_err() && one("axis right much").is_err() && one("input key down").is_err());
+    }
+
+    #[test]
+    fn widgets_are_shown_all_or_below_a_path() {
+        let call = |args| Ok(Action::Call { verb: "ui".into(), args });
+        assert_eq!((one("ui"), one("ui menu/sound")), (call(Value::Null), call(json!({"path": "menu/sound"}))));
+        assert!(one("ui menu sound").is_err());
+    }
+
+    #[test]
+    fn conditions() {
+        let until = |text: &str| match one(text) {
+            Ok(Action::Until { path, compare, value, max, .. }) => Ok((path, compare, value, max)),
+            Ok(other) => panic!("{other:?}"),
+            Err(problem) => Err(problem.cause),
+        };
+        let expected = |compare, value: &str, max| Ok(("a/b".to_owned(), compare, value.to_owned(), max));
+        assert_eq!(until("until a/b"), expected(Compare::Equal, "true", 3600));
+        assert_eq!(until("until a/b gone --max 5"), expected(Compare::Gone, "", 5));
+        assert_eq!(until("until a/b < 3 max 9"), expected(Compare::Less, "3", 9));
+        assert_eq!(until("until a/b == [1, two]"), expected(Compare::Equal, "[1,\"two\"]", 3600));
+        assert_eq!(until("until a/b in [1, two]"), expected(Compare::In, "[1,\"two\"]", 3600));
+        assert_eq!(until("until a/b == \"two words\""), expected(Compare::Equal, "two words", 3600));
+        assert!(until("until a/b => 3").unwrap_err().contains("no comparison"));
+        assert!(until("until a/b < 3 4").unwrap_err().contains("does not know `4`"));
+        assert!(until("until").unwrap_err().contains("needs a path"));
+    }
+
+    #[test]
+    fn steps_with_options() {
+        let step = |text: &str| match one(text) {
+            Ok(Action::Step { count, watch, diff }) => (count, watch.paths.join("+"), watch.stride(count), diff),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(step("step"), (1, String::new(), 1, None));
+        assert_eq!(step("step 100 --watch a,b"), (100, "a+b".into(), 5, None));
+        assert_eq!(step("step --watch a --every 7 30"), (30, "a".into(), 7, None));
+        assert_eq!(step("step --diff 5"), (5, String::new(), 1, Some(String::new())));
+        assert_eq!(step("step 5 --diff a/b"), (5, String::new(), 1, Some("a/b".into())));
+        assert_eq!(step("step 5 --diff"), (5, String::new(), 1, Some(String::new())));
+        assert!(one("step 5 --every 3").is_err());
+        let full = |text: &str| matches!(one(text), Ok(Action::State { full: true, .. }));
+        assert!(full("state a --full") && full("state --defaults a") && !full("state a"));
+    }
+
+    #[test]
+    fn pictures() {
+        let shot = one("shot a.png --size 640x360 --eye 0,2,5 --overlay physics,names").unwrap();
+        let view = json!({"eye": [0.0, 2.0, 5.0], "target": [0.0, 0.0, 0.0]});
+        let overlays = vec!["physics".to_owned(), "names".to_owned()];
+        assert_eq!(shot, Action::Shot { file: Some("a.png".into()), size: json!([640, 360]), view, overlays });
+        assert!(one("shot --size big").is_err() && one("shot --eye 1,2").is_err());
+    }
+
+    #[test]
+    fn the_whole_script_is_read_before_it_runs() {
+        let steps = script("repeat 2 { send jump; step 5 }\nset name big red ball", 1).unwrap();
+        assert!(matches!(&steps[0].action, Action::Repeat { count: 2, steps } if steps.len() == 2));
+        assert_eq!(steps[1].action, Action::Set { path: "name".into(), text: "big red ball".into() });
+        let problem = script("step 5\nrepeat 2 {\n  step\n  stpe 3 }", 1).unwrap_err();
+        assert_eq!(problem.place, "line 4, `stpe 3`");
+        assert!(problem.fix.contains("did you mean `step`?"), "{problem}");
+        for name in NAMES {
+            let read = one(name);
+            assert!(!read.is_err_and(|p| p.cause.contains("there is no step")), "{name}");
+        }
+    }
+}

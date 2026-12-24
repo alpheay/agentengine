@@ -149,6 +149,8 @@ pub struct CanvasPass {
     instances: Stream,
     params: Vec<Params>,
     draws: Vec<Draw>,
+    /// Where the draws of each layer end.
+    ends: Vec<usize>,
     target: [u32; 2],
 }
 impl CanvasPass {
@@ -211,6 +213,7 @@ impl CanvasPass {
             instances: Stream::new(gpu, BufferUsages::VERTEX, 4),
             params: Vec::new(),
             draws: Vec::new(),
+            ends: Vec::new(),
             target: [0; 2],
         })
     }
@@ -242,6 +245,7 @@ impl CanvasPass {
         mut project: impl FnMut([f64; 3]) -> Option<Vec2>,
     ) -> Result<()> {
         self.draws.clear();
+        self.ends.clear();
         self.params.clear();
         self.target = target;
         if target.contains(&0) {
@@ -257,6 +261,7 @@ impl CanvasPass {
         for layer in layers {
             let g = layer.geometry;
             if g.indices.is_empty() || layer.opacity <= 0. {
+                self.ends.push(self.draws.len());
                 continue;
             }
             if g.atlas_generation.is_some() && g.atlas_generation != generation {
@@ -306,6 +311,7 @@ impl CanvasPass {
             }
             base += g.vertices.len() as i32;
             start += g.indices.len() as u32;
+            self.ends.push(self.draws.len());
         }
         if !self.params.is_empty() {
             let data = cast_slice(&self.params);
@@ -315,14 +321,23 @@ impl CanvasPass {
         Ok(())
     }
     pub fn draw(&self, pass: &mut RenderPass<'_>) {
-        if self.draws.is_empty() {
+        self.draw_range(pass, 0..self.draws.len());
+    }
+    /// Only one layer of [`prepare`](Self::prepare), to draw something else between two of them.
+    pub fn draw_layer(&self, pass: &mut RenderPass<'_>, layer: usize) {
+        let Some(end) = self.ends.get(layer) else { return };
+        let start = layer.checked_sub(1).map_or(0, |before| self.ends[before]);
+        self.draw_range(pass, start..*end);
+    }
+    fn draw_range(&self, pass: &mut RenderPass<'_>, range: Range<usize>) {
+        if range.is_empty() {
             return;
         }
         pass.set_pipeline(&self.pipeline);
         pass.set_vertex_buffer(0, self.vertices.0.slice(..));
         pass.set_vertex_buffer(1, self.instances.0.slice(..));
         pass.set_index_buffer(self.indices.0.slice(..), IndexFormat::Uint32);
-        for (i, draw) in self.draws.iter().enumerate() {
+        for (i, draw) in self.draws.iter().enumerate().take(range.end).skip(range.start) {
             let [x, y, w, h] = draw.scissor;
             pass.set_scissor_rect(x, y, w, h);
             pass.set_bind_group(0, &draw.binding, &[]);

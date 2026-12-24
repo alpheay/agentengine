@@ -1,0 +1,65 @@
+# The first scene. Change it while the game runs: `agentengine reload` or the next step takes it over.
+# `agentengine describe scenes` tells how such a file is written, and `describe NAME` what a component can do.
+
+[entities.sky]
+sky.mood = "day"
+sound = { file = "wind", volume = 0.15 }    # Without a place it is as loud everywhere. Music is written the same way.
+
+[entities.ground]
+at = [0, -0.5, 0]
+mesh.box.size = [32, 1, 32]
+material = { color = "#8fae7c", texture = "grid", tile = 4 }
+solid = {}                                  # Its collider is what is drawn. Walkers go around by themselves.
+
+# With a `character` it walks and falls, `animator` shows it, `turns` lets it look where it goes, and `sounds` are
+# those of its steps, jumps and landings.
+[entities.player]
+at = [0, 0, 6]
+character = {}
+animator = { model = "mannequin", graph = "person" }
+turns = {}
+sounds = {}
+player = { speed = 4.5, jump = 5.5 }
+
+# It goes to its goal around everything that is solid. Nobody has to tell it the way.
+[entities.friend]
+at = [-7, 0, -4]
+character = {}
+animator = { model = "mannequin", graph = "person" }
+material.color = "#e08a4f"
+turns = {}
+sounds = {}
+walker = { goal.entity = "player", speed = 3, reach = 1.6 }
+
+[entities.wall]
+at = [-3.5, 1, -1]
+mesh.box.size = [6, 2, 0.5]
+material.color = "#d8c3a5"
+solid = {}
+
+[entities.step]
+at = [[4, 0.15, -2], [4, 0.45, -3], [4, 0.75, -4], [4, 1.05, -5]]
+mesh.box.size = [3, 0.3, 1]
+material.color = "#c9a27e"
+solid = {}
+
+[entities.stage]
+at = [4, 0.6, -8]
+mesh.box.size = [5, 1.2, 5]
+material.color = "#b98d6b"
+solid = {}
+
+[entities.ramp]
+at = [8, 0.6, -8]
+transform.rotation = [0, 90, 0]
+mesh.wedge.size = [5, 1.2, 3]
+material.color = "#c9a27e"
+solid = {}
+
+[entities.crate]                            # crate-1 to crate-3
+prefab = "crate"
+at = [[-1.5, 0.5, -7], [-0.4, 0.5, -7], [-0.95, 1.5, -7]]
+
+[entities.coin]
+prefab = "coin"
+at = [[0, 0.9, 2], [4, 2.1, -8], [-7, 0.9, -7], [10, 0.9, 5]]

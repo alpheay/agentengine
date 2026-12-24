@@ -1,0 +1,35 @@
+about = "A cloud of dust that a step, a landing or a wheel throws up along the ground."
+duration = 0.3
+loop = false
+
+[emitters.cloud]
+burst = 26
+shape = { disc = { radius = 0.25, outwards = true } }
+offset = [0, 0.12, 0]
+velocity = [0, 0.35, 0]
+lifetime = [1, 2.1]
+speed = [0.8, 2.6]
+drag = 2.8
+gravity = -0.05
+size = { value = [0.55, 0.95], over_life = [[0, 0.3], [0.3, 0.9], [1, 1.5]] }
+color = ["#b8a78c", "#94836b"]
+alpha = { value = 0.45, over_life = [[0, 0], [0.08, 1], [0.35, 0.7], [1, 0]] }
+angle = [0, 360]
+spin = [-30, 30]
+texture = "smoke"
+lit = true
+
+[emitters.grains]
+burst = 40
+shape = { disc = { radius = 0.3 } }
+spread = 60
+lifetime = [0.35, 0.8]
+speed = [0.8, 2.6]
+gravity = 9.8
+drag = 0.5
+size = [0.012, 0.035]
+color = ["#8d7d66", "#5f5342"]
+alpha = [[0, 1], [0.8, 1], [1, 0]]
+collide = { planes = [{}], bounce = 0.2, friction = 0.5 }
+texture = "disc"
+lit = true

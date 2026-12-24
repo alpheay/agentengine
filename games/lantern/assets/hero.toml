@@ -1,0 +1,8 @@
+# 16 pixels are one tile. The hero looks to the right.
+pixels_per_unit = 16
+grid = { size = [16, 16] }
+clips.idle = { frames = "0-1", fps = 2.5 }
+clips.run = { frames = "2-5", fps = 12, events = { 0 = "step", 2 = "step" } }
+clips.jump = { frames = [6] }
+clips.fall = { frames = [7] }
+clips.dash = { frames = [8] }

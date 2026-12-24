@@ -62,6 +62,8 @@ pub struct Kind {
     /// From a registry of the program at its start. Only such a shader may be part of a bundle,
     /// which trusts its rows. One that was read from a file later is checked by wgpu.
     declared: bool,
+    /// Its shadow changes with `frame.time`.
+    pub waves: bool,
 }
 
 impl Kind {
@@ -149,6 +151,7 @@ impl Kind {
         let layout =
             gpu.device.create_bind_group_layout(&BindGroupLayoutDescriptor { label: Some(name), entries: &entries });
         Ok(Self {
+            waves: state.own_shadow && super::lamps::reads_time(&module),
             name: name.into(),
             label: name.into(),
             constants: Vec::new(),
@@ -314,6 +317,8 @@ pub struct Materials {
     pub shadow: Vec<Option<RenderPipeline>>,
     pub two_sided: Vec<Option<RenderPipeline>>,
     pub half: Vec<Option<RenderPipeline>>,
+    /// For a shader at half size that has its own way back to the full one, `fs_over`.
+    pub over: Vec<Option<RenderPipeline>>,
     /// For shaders with early parts: their smaller pass and the surface that uses it.
     pub early: Vec<Option<[RenderPipeline; 2]>>,
     pub plain_shadow: [RenderPipeline; 3],
@@ -399,6 +404,10 @@ impl Layouts {
             }),
             count: None,
         }));
+        // Which lamps reach a pixel, and where their shadows are.
+        frame.extend(
+            [14, 15].map(|b| BindGroupLayoutEntry { visibility: ShaderStages::FRAGMENT, ..buffer_entry(b, storage) }),
+        );
         let smooth = TextureSampleType::Float { filterable: true };
         let sampler = |binding| BindGroupLayoutEntry {
             binding,
@@ -599,7 +608,7 @@ impl Recipe {
     }
 }
 
-fn depth_state(format: TextureFormat, write: bool, test: bool) -> DepthStencilState {
+pub fn depth_state(format: TextureFormat, write: bool, test: bool) -> DepthStencilState {
     DepthStencilState {
         format,
         depth_write_enabled: Some(write),
@@ -771,7 +780,7 @@ impl Materials {
         let find = |values: &[(String, f64)]| {
             self.kinds.iter().position(|k| k.base && k.name == name && k.constants == values)
         };
-        find(constants).or_else(|| find(&[])).ok_or_else(|| Fault::new(format!("Unloaded shader {name} in play")))
+        find(constants).or_else(|| find(&[])).ok_or_else(|| unloaded(name))
     }
     /// Declare the pipelines for `kinds`. Those that all targets have in common are in `shared`.
     fn draft(
@@ -895,8 +904,15 @@ impl Materials {
                         add(format!("{} shadow", kind.label), name, shadow)?;
                     }
                     if s.half {
-                        let half = Recipe { fragment: &[HALF], blend: None, depth: None, samples: 1, ..color.clone() };
+                        let has = |entry: &str| kind.module.entry_points.iter().any(|e| e.name == entry);
+                        let pixel = if has("fs_half") { "fs_half" } else { "fs" };
+                        let half =
+                            Recipe { pixel, fragment: &[HALF], blend: None, depth: None, samples: 1, ..color.clone() };
                         add(format!("{} half", kind.label), name, half)?;
+                        if has("fs_over") {
+                            let over = Recipe { pixel: "fs_over", ..color.clone() };
+                            add(format!("{} over", kind.label), name, over)?;
+                        }
                     }
                     if s.early {
                         let half = Recipe {
@@ -1042,6 +1058,7 @@ impl Draft {
             two_sided: kinds.iter().map(|k| render(&format!("{} two-sided", k.label)).ok()).collect(),
             shadow: kinds.iter().map(|k| render(&format!("{} shadow", k.label)).ok()).collect(),
             half: kinds.iter().map(|k| render(&format!("{} half", k.label)).ok()).collect(),
+            over: kinds.iter().map(|k| render(&format!("{} over", k.label)).ok()).collect(),
             early: kinds
                 .iter()
                 .map(|k| {
@@ -1276,6 +1293,11 @@ type ShaderRecipe = (String, Constants);
 #[derive(Clone, Default)]
 pub(super) struct Recipes(Vec<(TextureFormat, Vec<ShaderRecipe>)>);
 
+fn unloaded(shader: &str) -> Fault {
+    Fault::new(format!("Unloaded shader {shader} in play"))
+        .fix("Give the registry that holds it to Renderer::preload before finish_loading.")
+}
+
 impl Programs {
     pub fn recipes(&self, samples: u32) -> Recipes {
         Recipes(
@@ -1335,7 +1357,7 @@ impl Programs {
                     + m.plain.iter().flatten().count()
                     + m.shadow.iter().flatten().count()
                     + m.cube.iter().flatten().count()
-                    + m.half.iter().flatten().count()
+                    + m.half.iter().chain(&m.over).flatten().count()
                     + 2 * m.early.iter().flatten().count()
             })
             .sum()
@@ -1343,7 +1365,7 @@ impl Programs {
     fn sources(&mut self, gpu: &Gpu, shaders: &Path, names: &[&str], registry: Option<&crate::Shaders>) -> Result<()> {
         let missing: Vec<_> = names.iter().copied().filter(|name| !self.sources.contains_key(*name)).collect();
         if self.sealed && !missing.is_empty() {
-            return Err(Fault::new(format!("Unloaded shader {} in play", missing[0])));
+            return Err(unloaded(missing[0]));
         }
         let missing: std::collections::BTreeSet<_> = missing.into_iter().collect();
         for k in jobs::map(&Vec::from_iter(missing), |name| {
@@ -1369,7 +1391,9 @@ impl Programs {
             let mut own: Vec<(TextureFormat, Vec<ShaderRecipe>)> =
                 vec![(SCREEN, registry.iter().map(|name| (name.to_string(), vec![])).collect())];
             for (scene, view) in &set.scenes {
-                let scene = Batch::new(scene, view, &Default::default(), Default::default(), None);
+                let mut assemblies = super::world::assembly::Assemblies::default();
+                assemblies.sync(gpu, scene, view.layers, &mut 0)?;
+                let scene = Batch::new(scene, view, &Default::default(), assemblies, None);
                 let names: Vec<_> = scene.materials.iter().map(|m| m.shader()).collect();
                 self.sources(gpu, shaders, &names, Some(set.shaders))?;
                 let constants =
@@ -1432,7 +1456,10 @@ impl Programs {
     /// Whether pipelines can still be made. In play a target must be there already.
     fn open(&self, key: TargetKey) -> Result<bool> {
         if self.sealed && !self.loaded.contains_key(&key) {
-            return Err(Fault::new("Unloaded sample count or background alpha mode in play"));
+            return Err(Fault::new("Unloaded sample count or background alpha mode in play").fix(
+                "Give each Quality and each View with a see-through background that the game shows to \
+                 Renderer::preload_with, together with a scene that has their materials, before finish_loading.",
+            ));
         }
         Ok(!self.sealed)
     }
@@ -1503,6 +1530,7 @@ impl Programs {
             old.two_sided.extend(next.two_sided);
             old.cube.extend(next.cube);
             old.half.extend(next.half);
+            old.over.extend(next.over);
             old.early.extend(next.early);
         } else {
             self.loaded.insert(key, next);

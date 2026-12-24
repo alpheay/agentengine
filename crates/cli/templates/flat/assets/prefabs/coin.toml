@@ -1,0 +1,2 @@
+coin = {}
+shape2 = { form.circle = { radius = 0.28 }, fill = "#ffd257", edge = "#d99a1f", edge_width = 0.07, layer = 1 }

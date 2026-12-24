@@ -1,0 +1,8 @@
+# Change a number while the game runs, and it plays on with it.
+
+# In units each second. The field is 16 wide and 9 high.
+paddle_speed = 13.0
+paddle_width = 2.2
+ball_speed = 6.5
+# What the ball gains with every brick.
+faster = 0.08

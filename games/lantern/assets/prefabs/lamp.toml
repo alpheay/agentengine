@@ -1,0 +1,8 @@
+# A place to come back to. It stands with its foot at its place.
+sprite = { image = "lamp.png", layer = 2, lighting = "unlit", tint = "#8088a8" }
+sprite_animation = { clip = "dark" }
+lamp = {}
+[parts.light]
+at = [0, 1.45]
+light2 = { color = "#ffbe6b", radius = 8, energy = 0, size = 0.25 }
+glow = { energy = 0 }

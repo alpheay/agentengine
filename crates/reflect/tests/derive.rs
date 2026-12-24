@@ -1,0 +1,329 @@
+//! What the derives make, as a game uses them.
+use agentengine_core::{Color, Quat, Vec3};
+use agentengine_reflect::*;
+use std::collections::BTreeMap;
+
+/// A living thing.
+#[derive(Clone, Debug, PartialEq, Reflect, Component)]
+struct HealthPoints {
+    /// Zero is dead.
+    #[reflect(min = 0, max = 100, was = "hp")]
+    now: i32,
+    #[reflect(default = 100)]
+    most: i32,
+    #[reflect(transient, default)]
+    flash: f32,
+    #[reflect(skip)]
+    cache: Option<std::time::Instant>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Reflect)]
+enum Mood {
+    #[default]
+    Calm,
+    Angry {
+        at: String,
+        #[reflect(default = 1.0, min = 0)]
+        level: f32,
+    },
+    Hunts(u32),
+    Moves(f32, f32),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Reflect, Key)]
+enum Metal {
+    Iron,
+    RedGold,
+}
+
+#[derive(Clone, Debug, PartialEq, Reflect)]
+struct Meters(f32);
+
+#[derive(Clone, Debug, Default, PartialEq, Reflect)]
+#[reflect(default)]
+struct Creature {
+    name: String,
+    place: Vec3,
+    turn: Quat,
+    paint: Color,
+    reach: Option<Meters>,
+    mood: Mood,
+    #[reflect(min = -1, max = 1)]
+    aim: Vec3,
+    purse: BTreeMap<Metal, u32>,
+    friends: Vec<Creature>,
+    pair: (u8, bool),
+}
+
+fn wolf() -> Creature {
+    Creature {
+        name: "wolf".into(),
+        place: Vec3::new(0.1, -0., 2e10),
+        turn: Quat::new(0.1, 0.2, 0.3, 0.9),
+        reach: Some(Meters(f32::INFINITY)),
+        mood: Mood::Angry { at: "you".into(), level: 0.3 },
+        purse: [(Metal::RedGold, 3)].into(),
+        friends: vec![Creature { name: "cub".into(), mood: Mood::Moves(1., 2.), ..Default::default() }],
+        pair: (7, true),
+        ..Default::default()
+    }
+}
+
+fn text(state: &dyn Reflect, path: &str) -> String {
+    find(state, path).unwrap().into_iter().map(|(p, v)| format!("{p}={v}")).collect::<Vec<_>>().join(" ")
+}
+
+#[test]
+fn a_save_gives_the_same_state() {
+    let before = wolf();
+    let (after, notes) = load::<Creature>(&save(&before)).unwrap();
+    assert_eq!((&after, state_hash(&after)), (&before, state_hash(&before)));
+    assert!(notes.is_empty());
+    assert_eq!(after.place.y.to_bits(), (-0f32).to_bits());
+}
+
+#[test]
+fn every_part_has_a_path() {
+    let wolf = wolf();
+    assert_eq!(text(&wolf, "place"), "place=[0.1,-0.0,20000000000.0]");
+    assert_eq!(text(&wolf, "place/x"), "place/x=0.1");
+    assert_eq!(text(&wolf, "mood"), r#"mood={"angry":{"at":"you","level":0.3}}"#);
+    assert_eq!(text(&wolf, "mood/angry/level"), "mood/angry/level=0.3");
+    assert_eq!(text(&wolf, "friends/*/mood/moves/1"), "friends/0/mood/moves/1=2.0");
+    assert_eq!(text(&wolf, "purse/red_gold"), "purse/red_gold=3");
+    assert_eq!(text(&wolf, "p*r"), r#"pair=[7,true]"#);
+    assert_eq!(text(&wolf, "reach"), r#"reach="inf""#);
+    assert_eq!(outline(&wolf, "", 1).unwrap()[0].1["friends"], "[1]");
+    let fault = find(&wolf, "friends/0/nam").unwrap_err();
+    assert_eq!(fault.to_string(), "there is no `nam` in `friends/0` (fix: did you mean `name`?)");
+    let fault = find(&wolf, "friends.0.name").unwrap_err();
+    assert!(fault.to_string().contains("written with `/`: `friends/0/name`"), "{fault}");
+    let fault = write(&mut wolf.clone(), "purse.red_gold", "4").unwrap_err();
+    assert!(fault.to_string().contains("written with `/`: `purse/red_gold`"), "{fault}");
+}
+
+#[test]
+fn set_changes_only_what_it_names() {
+    let mut wolf = wolf();
+    write(&mut wolf, "mood", r#"{"angry": {"level": 2}}"#).unwrap();
+    assert_eq!(wolf.mood, Mood::Angry { at: "you".into(), level: 2. });
+    write(&mut wolf, "mood/angry/at", "7").unwrap();
+    assert_eq!(wolf.mood, Mood::Angry { at: "7".into(), level: 2. });
+    write(&mut wolf, "mood", "calm").unwrap();
+    write(&mut wolf, "mood", r#"{"Hunts": 4}"#).unwrap();
+    assert_eq!(wolf.mood, Mood::Hunts(4));
+    write(&mut wolf, "purse/iron", "9").unwrap();
+    write(&mut wolf, "purse/red_gold", "null").unwrap();
+    assert_eq!(wolf.purse, [(Metal::Iron, 9)].into());
+    write(&mut wolf, "friends/1", r#"{"name": "crow"}"#).unwrap();
+    assert_eq!(wolf.friends[1].name, "crow");
+    write(&mut wolf, "turn", "[0, 90, 0]").unwrap();
+    assert!((wolf.turn.y - 0.5f32.sqrt()).abs() < 1e-6);
+    write(&mut wolf, "paint", "#ff0000").unwrap();
+    assert_eq!(wolf.paint, Color::rgb(1., 0., 0.));
+    write(&mut wolf, "reach", "null").unwrap();
+    assert_eq!(wolf.reach, None);
+}
+
+#[test]
+fn a_problem_changes_nothing_and_says_what_to_do() {
+    let mut wolf = wolf();
+    let fix = |wolf: &mut Creature, path: &str, text: &str| write(wolf, path, text).unwrap_err().to_string();
+    assert_eq!(fix(&mut wolf, "aim/x", "3"), "aim: [3.0,0.0,0.0] is out of range (fix: use -1 to 1)");
+    assert_eq!(
+        fix(&mut wolf, "", r#"{"name": "x", "plce": 1}"#),
+        "`Creature` has no `plce` (fix: did you mean `place`?)"
+    );
+    assert_eq!(fix(&mut wolf, "mood", "angri"), "mood: `Mood` has no `angri` (fix: did you mean `angry`?)");
+}
+
+#[test]
+fn a_problem_in_the_middle_is_undone() {
+    let mut wolf = wolf();
+    let before = wolf.clone();
+    assert!(write(&mut wolf, "", r#"{"name": "x", "pair": [1, 2]}"#).is_err());
+    assert_eq!(wolf, before);
+    let fault = write(&mut wolf, "mood/hunts/0", "1").unwrap_err();
+    assert_eq!(fault.to_string(), "mood: it is `angry` now, not `hunts` (fix: set the whole `hunts` first)");
+}
+
+#[test]
+fn an_older_save_is_read() {
+    let old = br#"{"hp": 7, "shield": 3}"#;
+    let (health, notes) = load::<HealthPoints>(old).unwrap();
+    assert_eq!((health.now, health.most), (7, 100));
+    assert_eq!(notes, [": `HealthPoints` has no `shield`"]);
+}
+
+#[test]
+fn what_people_write_is_checked_as_a_whole() {
+    let fault = parse::<HealthPoints>(&json!({"now": 300, "mst": 3})).unwrap_err().to_string();
+    assert!(fault.contains("`HealthPoints` has no `mst`") && fault.contains("300 is out of range"), "{fault}");
+    let fault = parse::<HealthPoints>(&json!({})).unwrap_err();
+    assert_eq!(fault.cause, "now: is missing");
+}
+
+#[test]
+fn only_saved_fields_count() {
+    let mut health = HealthPoints { now: 1, most: 2, flash: 0., cache: None };
+    let before = state_hash(&health);
+    health.flash = 1.;
+    health.cache = Some(std::time::Instant::now());
+    assert_eq!(state_hash(&health), before);
+    assert_eq!(health.to_save(), json!({"now": 1, "most": 2}));
+    assert_eq!(health.to_value(), json!({"now": 1, "most": 2, "flash": 1.0}));
+    assert_eq!(HealthPoints::NAME, "health_points");
+}
+
+#[test]
+fn changes_are_listed() {
+    let (before, mut after) = (wolf(), wolf());
+    after.place.x = 3.;
+    after.friends[0].name = "fox".into();
+    let changes: Vec<_> = diff(&before.to_value(), &after.to_value()).into_iter().map(|c| c.path).collect();
+    assert_eq!(changes, ["place", "friends/0/name"]);
+}
+
+#[test]
+fn types_describe_themselves() {
+    let mut shapes = Shapes::default();
+    let root = Creature::describe(&mut shapes);
+    HealthPoints::describe(&mut shapes);
+    let text = shapes.text();
+    for line in [
+        "// A living thing.",
+        "    now: i32 (0 to 100)",
+        "    most: i32 = 100",
+        "    flash: number = 0.0, not saved",
+        "    { moves: [number, number] }",
+        "    friends: [Creature, ...] = []",
+    ] {
+        assert!(text.contains(line), "{line}\n{text}");
+    }
+    let schema = shapes.json_schema(&root);
+    assert_eq!(schema["$ref"], "#/$defs/Creature");
+    assert_eq!(schema["$defs"]["HealthPoints"]["required"], json!(["now"]));
+    assert_eq!(schema["$defs"]["HealthPoints"]["properties"]["now"]["maximum"], 100.0);
+}
+
+#[derive(Reflect)]
+struct Pack<T> {
+    items: Vec<T>,
+}
+
+#[test]
+fn a_type_can_be_generic() {
+    let mut pack = Pack { items: vec![1u8] };
+    write(&mut pack, "items/1", "2").unwrap();
+    assert_eq!(pack.items, [1, 2]);
+}
+
+/// Rust does not look at `min` when the game takes more health than there was.
+#[test]
+fn a_save_can_be_loaded_whatever_the_game_did() {
+    let dead = HealthPoints { now: -5, most: 200, flash: 0., cache: None };
+    assert_eq!(load::<HealthPoints>(&save(&dead)).unwrap(), (dead, vec![]));
+    let far = Creature { aim: Vec3::new(f32::NAN, 1e30, 0.), ..wolf() };
+    assert_eq!(state_hash(&load::<Creature>(&save(&far)).unwrap().0), state_hash(&far));
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Reflect)]
+#[reflect(default)]
+struct Crew {
+    list: Vec<Creature>,
+    by_name: BTreeMap<String, Creature>,
+    captain: Option<Creature>,
+    pet: Creature,
+    #[reflect(min = 0, max = 9)]
+    rank: f32,
+    #[reflect(transient)]
+    shout: f32,
+    size: u8,
+}
+
+#[test]
+fn a_refused_value_changes_nothing() {
+    let before = Crew { list: vec![wolf()], shout: 7., size: 1, ..Default::default() };
+    for (path, text) in [
+        ("list/1", r#"{"aim": [3, 0, 0]}"#),
+        ("by_name/a", r#"{"aim": [3, 0, 0]}"#),
+        ("captain", r#"{"aim": [3, 0, 0]}"#),
+        ("list", r#"[{"name": "x"}, {"aim": [3, 0, 0]}]"#),
+        ("pet", "null"),
+        ("pet/aim/x", "nan"),
+        ("rank", "inf"),
+        ("rank", "nan"),
+        ("shout", "1e300"),
+        ("", r#"{"shout": 1, "list": [], "size": 300}"#),
+    ] {
+        let mut crew = before.clone();
+        assert!(write(&mut crew, path, text).is_err(), "{path} = {text}");
+        assert_eq!(crew, before, "{path} = {text}");
+    }
+}
+
+#[allow(non_camel_case_types)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Reflect, Key)]
+enum Version {
+    V1_10,
+    V11_0,
+}
+#[derive(Clone, Debug, PartialEq, Reflect)]
+enum Arm {
+    #[reflect(was = "gun")]
+    Rifle(u8),
+    Gun(u8),
+}
+
+#[test]
+fn names_that_look_alike_stay_apart() {
+    let versions: BTreeMap<_, _> = [(Version::V1_10, Version::V11_0), (Version::V11_0, Version::V1_10)].into();
+    assert_eq!(load::<BTreeMap<Version, Version>>(&save(&versions)).unwrap().0, versions);
+    // One has the name that another one had before.
+    let arms = vec![Arm::Rifle(1), Arm::Gun(2)];
+    assert_eq!(load::<Vec<Arm>>(&save(&arms)).unwrap().0, arms);
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Reflect)]
+#[reflect(default)]
+struct Runner {
+    speed: f32,
+    kind: Mood,
+    #[reflect(live)]
+    velocity: Vec3,
+    legs: Vec<Leg>,
+    #[reflect(memory)]
+    way: Vec<u32>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Reflect)]
+#[reflect(default)]
+struct Leg {
+    length: f32,
+    #[reflect(memory)]
+    since: u32,
+}
+
+#[test]
+fn what_says_nothing_can_be_left_out() {
+    let mut shapes = Shapes::default();
+    let shape = Runner::describe(&mut shapes);
+    let short = |runner: &Runner| {
+        let mut value = runner.to_value();
+        let left = shapes.shorten(&shape, &mut value);
+        (value, left.defaults, left.memory)
+    };
+    // What changes by itself is there although it is zero.
+    let still = short(&Runner::default());
+    assert_eq!(still, (json!({"velocity": [0.0, 0.0, 0.0]}), 4, vec![]));
+    let kind = Mood::Angry { at: "fox".into(), level: 1. };
+    let legs = vec![Leg::default(), Leg { length: 2., since: 7 }];
+    let (value, defaults, memory) = short(&Runner { kind, legs, way: vec![1], ..Runner::default() });
+    let expected =
+        json!({"kind": {"angry": {"at": "fox"}}, "velocity": [0.0, 0.0, 0.0], "legs": [{}, {"length": 2.0}]});
+    // To the letter: the fields that are left keep their order.
+    assert_eq!((value.to_string(), defaults), (expected.to_string(), 4));
+    assert_eq!(memory, ["legs/1/since", "way"]);
+    let marked = shapes.marked(&shape);
+    assert_eq!((marked.live, marked.memory), (vec!["velocity".into()], vec!["legs/*/since".into(), "way".into()]));
+}

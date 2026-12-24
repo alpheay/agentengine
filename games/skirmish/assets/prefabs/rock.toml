@@ -1,0 +1,8 @@
+spawned = true
+prop = {}
+shape2 = { form.polygon = [[-0.4, -0.34], [0.4, -0.34], [0.42, 0.02], [0.24, 0.34], [-0.1, 0.42], [-0.38, 0.16]], fill = "#77838c", edge = "#4a545c", edge_width = 0.04, layer = 6 }
+[parts.light]
+shape2 = { form.polygon = [[-0.3, 0.12], [-0.08, 0.34], [0.2, 0.27], [0.02, 0.08]], fill = "#9aa6ae", layer = 7 }
+[parts.small]
+at = [0.26, -0.28]
+shape2 = { form.polygon = [[-0.16, -0.12], [0.16, -0.12], [0.1, 0.1], [-0.08, 0.12]], fill = "#8a969e", edge = "#4a545c", edge_width = 0.03, layer = 8 }

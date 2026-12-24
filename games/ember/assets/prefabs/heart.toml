@@ -1,0 +1,6 @@
+spawned = true
+mesh.ball.radius = 0.16
+material = { color = "#300800", emission = "#ff4a20", energy = 3.4 }
+light = { color = "#ff6a30", energy = 1.6, range = 4 }
+pickup.kind = "heart"
+parts.ring = { mesh.torus = { radius = 0.28, thickness = 0.03 }, material = { color = "#d59a4a", metallic = 1, roughness = 0.3 } }

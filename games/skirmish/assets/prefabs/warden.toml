@@ -1,0 +1,25 @@
+# Broad, with a shield and a sword. `body` and `hat` get the colour of the side.
+spawned = true
+[parts.shadow]
+transform2 = { position = [0, -0.32], scale = [1, 0.38] }
+shape2 = { form.circle = { radius = 0.32 }, fill = "#0b14183c", layer = 10 }
+[parts.sword]
+at = [-0.27, 0.02]
+shape2 = { form.polygon = [[-0.03, -0.16], [0.03, -0.16], [0.03, 0.22], [0, 0.29], [-0.03, 0.22]], fill = "#dfe7ec", edge = "#5a6670", edge_width = 0.018, layer = 11 }
+[parts.hilt]
+at = [-0.27, -0.13]
+shape2 = { form.rect = { size = [0.17, 0.045], corner = 0.02 }, fill = "#7a5a34", layer = 12 }
+[parts.body]
+shape2 = { form.polygon = [[-0.25, -0.34], [0.25, -0.34], [0.2, 0.06], [-0.2, 0.06]], fill = "#3f9be6", edge = "#1c4f80", edge_width = 0.035, layer = 13 }
+[parts.head]
+at = [0, 0.13]
+shape2 = { form.circle = { radius = 0.15 }, fill = "#f1c9a0", edge = "#8a5a3a", edge_width = 0.025, layer = 14 }
+[parts.hat]
+at = [0, 0.13]
+shape2 = { form.polygon = [[-0.17, 0], [0.17, 0], [0.15, 0.13], [0, 0.2], [-0.15, 0.13]], fill = "#3f9be6", edge = "#1c4f80", edge_width = 0.03, layer = 15 }
+[parts.eye]
+at = [[-0.03, 0.09], [0.08, 0.09]]
+shape2 = { form.circle = { radius = 0.022 }, fill = "#2b1d1d", layer = 16 }
+[parts.shield]
+at = [0.2, -0.13]
+shape2 = { form.polygon = [[-0.13, 0.13], [0.13, 0.13], [0.12, -0.06], [0, -0.18], [-0.12, -0.06]], fill = "#d9c08a", edge = "#6d5527", edge_width = 0.03, layer = 17 }

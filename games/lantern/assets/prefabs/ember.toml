@@ -1,0 +1,4 @@
+sprite = { image = "ember.png", layer = 4, lighting = "unlit" }
+sprite_animation = { clip = "glow" }
+ember = {}
+light2 = { color = "#ffb04a", radius = 1.8, energy = 0.7, shadows = false }

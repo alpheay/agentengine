@@ -1,0 +1,33 @@
+[package]
+name = "{{name}}"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Who the game is for a Mac. A name of your own, before the first player gets it.
+[package.metadata.bundle]
+identifier = "local.{{name}}"
+
+[features]
+default = ["agent"]
+# The socket through which `agentengine` sees and steers the game. The build for players does not have it.
+agent = ["agentengine-game/remote"]
+# For players, by `cargo run -- --export dist`: files from one pack, and saves in the folder of the player.
+packaged = ["agentengine-game/packaged"]
+
+[dependencies]
+agentengine-game = { {{engine}}, default-features = false, features = ["{{physics}}"] }
+
+# A workspace of its own, because profiles and patches count only at its top.
+[workspace]
+{{exclude}}
+# Level 1 costs little per edit and runs numbers five times faster.
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package."*"]
+debug = false
+
+# The engine draws text with its own build of FreeType. Cargo takes patches only from this file.
+[patch.crates-io]
+freetype-sys = { {{freetype}} }

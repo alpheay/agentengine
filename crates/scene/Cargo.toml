@@ -1,0 +1,26 @@
+[package]
+name = "agentengine-scene"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Scenes and prefabs as text files that agents can write, compare and reload"
+
+[lints]
+workspace = true
+
+[dependencies]
+agentengine-core.workspace = true
+agentengine-reflect.workspace = true
+agentengine-sim.workspace = true
+agentengine-world.workspace = true
+indexmap.workspace = true
+# Reads files: it goes on after a mistake, so all of them can be told at once.
+toml.workspace = true
+# Changes files: it keeps comments, order and spacing. The parser below is the one of `toml`.
+toml_edit = "0.25"
+
+[dev-dependencies]
+tempfile.workspace = true

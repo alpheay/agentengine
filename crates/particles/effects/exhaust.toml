@@ -1,0 +1,53 @@
+about = "The jet of an engine that burns backwards (+Z), with hot air and a trace of smoke behind it."
+duration = 1
+warm_up = 1
+
+[emitters.core]
+rate = 90
+direction = [0, 0, 1]
+spread = 1.5
+lifetime = [0.1, 0.17]
+speed = [7, 9]
+size = { value = [0.13, 0.17], over_life = [1, 0.8, 0.35] }
+color = [[0, "#f2f8ff"], [0.4, "#8fc4ff"], [1, "#3a6cff"]]
+alpha = { value = 0.4, over_life = [[0, 0.7], [0.3, 1], [1, 0]] }
+draw = { stretched = { by_speed = 0.07 } }
+texture = "soft"
+blend = "add"
+local = true
+layer = 2
+
+[emitters.flame]
+rate = 110
+direction = [0, 0, 1]
+shape = { disc = { radius = 0.07 } }
+spread = 3
+lifetime = [0.22, 0.42]
+speed = [5.5, 7.5]
+drag = 1.5
+size = { value = [0.2, 0.3], over_life = [0.8, 1, 1.4] }
+color = [[0, "#5f9bff"], [0.35, "#3f62e8"], [0.7, "#5b3a9a"], [1, "#8a3a1a"]]
+alpha = { value = 0.24, over_life = [[0, 0.6], [0.15, 1], [1, 0]] }
+angle = [0, 360]
+spin = [-200, 200]
+texture = "smoke"
+blend = "add"
+local = true
+layer = 1
+
+[emitters.smoke]
+rate = 40
+direction = [0, 0, 1]
+offset = [0, 0, 1.6]
+spread = 6
+lifetime = [0.7, 1.5]
+speed = [2.5, 4]
+drag = 1.6
+gravity = -0.25
+size = { value = [0.4, 0.6], over_life = [0.6, 2.2] }
+color = "#8d8f96"
+alpha = { value = 0.06, over_life = [0, 1, 0.5, 0] }
+angle = [0, 360]
+spin = [-50, 50]
+texture = "smoke"
+lit = true

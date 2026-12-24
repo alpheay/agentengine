@@ -263,7 +263,8 @@ fn a_panic_is_a_fault_with_its_tick() {
 /// 15.6 ms apart on Windows, leaves out one picture in about fifteen.
 #[test]
 fn ticks_come_evenly() {
-    const WIDE: Duration = Duration::from_millis(24);
+    // With the clock of Windows a wide gap has 31 ms. macOS may wake a busy program 8.3 ms late, which makes 25.
+    const WIDE: Duration = Duration::from_millis(26);
     let gaps = || {
         let ball = Good { seed: 1, at: 0.0, speed: 0.0, drift: 0.0 };
         let (sender, times) = std::sync::mpsc::channel();
@@ -300,7 +301,8 @@ fn ticks_come_evenly() {
             return;
         }
     }
-    panic!("{} gaps between ticks: {all:?}", all.len());
+    let wide = all.iter().filter(|gap| **gap > WIDE).count();
+    panic!("{wide} of {} gaps between ticks are wider than {WIDE:?}, up to {:?}", all.len(), all.iter().max());
 }
 
 /// Commands that came too late for a tick wait in the driver.
@@ -361,7 +363,30 @@ impl<S: Simulation, F: FnMut(HostDriver<'_, S>) -> bool + Send + 'static> Host<S
     fn before(&mut self, driver: HostDriver<'_, S>) -> bool {
         self.0(driver)
     }
-    fn publish(&mut self, _: &S, _: Tick) {}
+    fn publish(&mut self, _: &S, _: Tick, _: Instant) {}
+}
+
+/// However late the thread is, a tick stands for the moment that the clock wanted it at.
+#[test]
+fn ticks_are_due_one_step_apart() {
+    struct Slow(std::sync::mpsc::Sender<(Instant, Instant)>);
+    impl Host<Good> for Slow {
+        fn publish(&mut self, _: &Good, tick: Tick, due: Instant) {
+            // Some take longer than a step.
+            std::thread::sleep(Duration::from_micros(tick.0 * 977 % 6000));
+            let _ = self.0.send((due, Instant::now()));
+        }
+    }
+    let ball = Good { seed: 1, at: 0.0, speed: 0.0, drift: 0.0 };
+    let (sender, told) = std::sync::mpsc::channel();
+    let worker = Worker::start_with(Driver::new(ball, Tick(0), Clock::new(200, 50)), Slow(sender)).unwrap();
+    let ticks: Vec<_> = told.iter().take(60).collect();
+    worker.stop().unwrap();
+    for pair in ticks.windows(2) {
+        let step = pair[1].0 - pair[0].0;
+        assert!(step.abs_diff(Duration::from_millis(5)) < Duration::from_micros(1), "{step:?}");
+    }
+    assert!(ticks.iter().all(|(due, done)| due < done));
 }
 
 /// The player acts at moments when the host is at work, four times.
@@ -490,7 +515,7 @@ fn nothing_happens_after_a_fault() {
             }
             self.run
         }
-        fn publish(&mut self, _: &Ball<PANIC>, tick: Tick) {
+        fn publish(&mut self, _: &Ball<PANIC>, tick: Tick, _: Instant) {
             panic!("published tick {}", tick.0);
         }
     }
@@ -551,7 +576,7 @@ fn a_tick_has_the_stack_of_every_thread_of_the_game() {
     }
     struct Once(std::sync::mpsc::Sender<u64>);
     impl Host<Deep> for Once {
-        fn publish(&mut self, world: &Deep, _: Tick) {
+        fn publish(&mut self, world: &Deep, _: Tick, _: Instant) {
             let _ = self.0.send(world.0);
         }
     }

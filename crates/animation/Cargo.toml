@@ -1,0 +1,22 @@
+[package]
+name = "agentengine-animation"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Skeletons, clips, blending and animation graphs"
+
+[lints]
+workspace = true
+
+[dependencies]
+agentengine-core.workspace = true
+agentengine-reflect.workspace = true
+agentengine-world.workspace = true
+agentengine-assets.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+agentengine-testkit.workspace = true

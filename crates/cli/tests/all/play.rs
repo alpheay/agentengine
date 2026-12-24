@@ -1,0 +1,245 @@
+//! Scripts, pictures, recordings and tests.
+use crate::helper::{Project, says};
+use std::process::Stdio;
+
+#[test]
+fn a_round_is_one_call() {
+    let game = Project::new();
+    let said = game.good(&["run", "until ball/on_floor; send jump; step 20; state ball/height ball/rise; shot"]);
+    says(
+        &said,
+        &[
+            "ball runs without a window, held at tick 0 (built in ",
+            "tick 27 after 27 steps: ball/on_floor = true\ntick 47\nball/height = 0.42775\nball/rise = -0.27\n",
+            ".x/shots/t47.png",
+        ],
+    );
+    // What a later call says stands for itself, and nothing is said twice.
+    assert_eq!(game.good(&["step"]), "tick 48\n");
+    assert_eq!(game.good(&["send", "push", "2"]), "tick 48: the next tick takes it\n");
+    assert_eq!(game.good(&["step", "30", "--diff", "ball/at"]), "tick 78\nball/at: 0 -> 1\n");
+    let table = [
+        "tick 93",
+        "tick  ball/at",
+        "78    1",
+        "85    1.2333",
+        "92    1.4667",
+        "93    1.5",
+        "unchanged: ball/rise = 0",
+        "",
+    ];
+    assert_eq!(game.good(&["step", "15", "--watch", "ball/at,ball/rise", "--every", "7"]), table.join("\n"));
+    says(&game.good(&["state"]), &["coins = {far: {1}}\n"]);
+    // What goes away during the steps does not take the table with it.
+    let said = game.good(&["until", "coins/far", "gone", "--watch", "ball/at,coins/far/at", "--every", "60"]);
+    says(&said, &["1.5      3\n", "3.0333   -\n", "coins/far gone"]);
+    // A command that was just sent counts before `until` looks.
+    says(&game.good(&["do", "send jump; until ball/on_floor"]), &["after 36 steps"]);
+    says(
+        &game.good(&["do", "repeat 3 {\n send jump # up\n until ball/on_floor }\nexpect ball/height == 0"]),
+        &["1 expectation holds"],
+    );
+    says(
+        &game.good(&["do", "let x = ball/at; step; expect ball/at > $x; set ball {name: big ball}; state ball/name"]),
+        &["ball/name = big ball"],
+    );
+    says(&game.good(&["log", "--level", "warn"]), &["warn: a coin is gone"]);
+    let log = game.good(&["log"]);
+    says(&log, &["info: the ball lands", "other details: `--level debug`", "output, from ", "ball starts with seed 0"]);
+    assert!(!log.contains("a thud"), "{log}");
+    says(&game.good(&["log", "--level", "debug"]), &["debug: a thud"]);
+    says(&game.good(&["press", "space", "--for", "3"]), &["tick "]);
+    says(&game.good(&["call", "keys"]), &["space", "down: true", "down: false"]);
+    says(&game.good(&["act", "menu/start", "click"]), &["done"]);
+    says(&game.good(&["ui"]), &["  start  button \"1 clicks\""]);
+    says(&game.good(&["call", "where", "a=1"]), &["given = {a: 1}"]);
+    says(&game.good(&["scene", "arena"]), &["done"]);
+    assert!(game.good(&["state", "ball/height"]).ends_with("ball/height = 4\n"));
+    says(&game.good(&["reload"]), &["reloaded"]);
+    says(&game.good(&["stats"]), &["median", "squares  0.25"]);
+    says(&game.good(&["stats", "3"]), &["3 pictures", "pass     median  worst", "squares  0.25"]);
+    says(&game.bad(1, &["state", "ball/heigt", "ball/on_floor"]), &["the others:", "on_floor = ", "did you mean"]);
+    says(&game.good(&["until", "ball/on_floor", "in", "[true, 3]"]), &["on_floor = true"]);
+    let (code, said) = game.call(&["do", "-"], "step 5\nhash\n");
+    assert!(code == 0 && said.contains("\nhash "), "{said}");
+    // The quotes can be forgotten.
+    says(&game.good(&["do", "until", "ball/on_floor", "--max", "600"]), &["on_floor = true"]);
+}
+
+#[test]
+fn a_mistake_says_where_it_is() {
+    let game = Project::new();
+    says(&game.bad(3, &["state"]), &["no game runs in", "fix: `agentengine run`"]);
+    game.good(&["run"]);
+    let said = game.bad(1, &["do", "step 5; expect ball/height > 100; shot; state; step; step; step"]);
+    says(
+        &said,
+        &[
+            "error: step 2 of 7 (line 1) `expect ball/height > 100`: expected",
+            "at tick 5 it is 0.959125\n",
+            "not run: shot; state; step; 2 more",
+        ],
+    );
+    // Nothing runs when a later line cannot be read.
+    game.write("script.play", "step 5\n\nstpe 3\n");
+    says(&game.bad(2, &["do", "script.play"]), &["line 3, `stpe 3`: there is no step", "did you mean `step`?"]);
+    says(&game.good(&["hash"]), &["tick 5\n"]);
+    let said = game.bad(1, &["do", "repeat 9 { step 2; expect ball/height > 0.9 }"]);
+    says(&said, &["`repeat 9", "round 2 of 9, step 2 of 2 (line 1) `expect ball/height > 0.9`"]);
+    says(&game.bad(1, &["until", "ball/at", ">", "5", "--max", "100"]), &["did not come true in 100 ticks: it is 0"]);
+    says(&game.bad(1, &["state", "bal"]), &["did you mean `ball`?"]);
+    says(&game.bad(1, &["set", "ball/height", "-3"]), &["ball/height", "at least 0"]);
+    says(&game.bad(1, &["send", "jmp"]), &["did you mean `jump`?"]);
+    says(&game.bad(1, &["shot", "--view", "nope"]), &["there is no view `nope`", "ball, far"]);
+    says(&game.bad(1, &["call", "dance"]), &["unknown verb `dance`"]);
+    says(&game.bad(2, &["satte"]), &["did you mean `state`?"]);
+    says(&game.bad(2, &["step", "--wath", "ball"]), &["no option `--wath`", "did you mean `--watch`?"]);
+    says(&game.bad(1, &["load", "nothing"]), &["there is no save", "`save nothing`"]);
+    let said = game.bad(1, &["--json", "expect", "ball/at", "==", "3"]);
+    let error: serde_json::Value = serde_json::from_str(&said).unwrap();
+    assert_eq!((&error["error"]["code"], error["error"]["cause"].is_string()), (&1.into(), true));
+}
+
+/// As in `agentengine do SCRIPT | head -1`.
+#[test]
+fn a_script_goes_on_when_nobody_reads_it() {
+    let game = Project::new();
+    game.good(&["run"]);
+    let unread = |script: &str| {
+        let mut command = game.command(&["do", script]);
+        let mut child = command.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        drop((child.stdout.take(), child.stderr.take()));
+        child.wait().unwrap().code()
+    };
+    assert_eq!(unread("state; state; step 40"), Some(0));
+    assert_eq!(unread("state; step 2; expect ball/at == 9; step 100"), Some(1));
+    says(&game.good(&["hash"]), &["tick 42\n"]);
+}
+
+#[test]
+fn a_block_without_steps_ends_too() {
+    let game = Project::new();
+    game.good(&["run"]);
+    let said = game.bad(6, &["--timeout", "1", "do", "repeat 100000000 { let x = ball/at }; step"]);
+    says(&said, &["the time is over: ", " of 100000000 rounds are done", "not run: step", "`--timeout 600`"]);
+}
+
+#[test]
+fn a_try_that_cannot_be_leaves_the_game_alone() {
+    let game = Project::new();
+    game.good(&["run", "step 30; resume"]);
+    let runs = || {
+        says(&game.good(&["list"]), &["runs"]);
+        assert!(!game.good(&["hash"]).contains("interrupted"));
+    };
+    says(&game.bad(1, &["try", "step", "--diff", "bal"]), &["did you mean `ball`?"]);
+    runs();
+    // The folder for the state is none.
+    std::fs::remove_dir_all(game.root.join(".x/saves")).unwrap();
+    game.write(".x/saves", "");
+    game.bad(1, &["try", "step"]);
+    runs();
+    std::fs::remove_file(game.root.join(".x/saves")).unwrap();
+    // Going back is no command, so the recording would prove nothing.
+    game.good(&["do", "pause; record start tests/a.replay; step 5"]);
+    says(&game.bad(1, &["try", "step 5"]), &["a recording is running", "`record stop` first"]);
+    game.good(&["do", "step 5; record stop"]);
+    says(&game.good(&["replay", "tests/a.replay"]), &["the recording agrees"]);
+}
+
+#[test]
+fn a_try_changes_nothing() {
+    let game = Project::new();
+    game.good(&["run", "step 30"]);
+    let hash = game.good(&["hash"]);
+    let said = game.good(&["try", "send jump; step 10"]);
+    assert_eq!(
+        said,
+        "tick 40\nball/height: 0 -> 0.350125\nball/rise: 0 -> 1.365\nball/on_floor: true -> false\nback at tick 30\n"
+    );
+    let said = game.bad(1, &["try", "step 5; expect ball/height > 9"]);
+    says(&said, &["back at tick 30", "error: step 2 of 2"]);
+    assert_eq!(game.good(&["hash"]), hash);
+    assert!(!game.root.join(".x/saves").read_dir().unwrap().any(|_| true));
+}
+
+#[test]
+fn pictures_can_be_compared() {
+    let game = Project::new();
+    let said = game.good(&[
+        "run",
+        "shot a --size 640x360; shot b.png --size 640x360 --overlay physics; shot c --eye 3,0,0; sheet ball,far",
+    ]);
+    says(&said, &["/a.png\n", "/b.png\n", "/c.png\n", "/t0-sheet.png\n"]);
+    says(&game.good(&["compare", "a.png", "a.png"]), &["equal"]);
+    says(&game.bad(1, &["compare", "a.png", "b.png", "--out", "d.png"]), &["pixels differ", "/d.png"]);
+    says(&game.bad(1, &["compare", "a.png", "c.png"]), &["640", "320"]);
+    let size = |name: &str| {
+        png::Decoder::new(std::io::BufReader::new(std::fs::File::open(game.root.join(name)).unwrap()))
+            .read_info()
+            .unwrap()
+            .info()
+            .size()
+    };
+    assert_eq!((size("a.png"), size("d.png"), size(".x/shots/t0-sheet.png")), ((640, 360), (640, 360), (320, 360)));
+}
+
+#[test]
+fn recordings_and_scripts_are_tests() {
+    let game = Project::new();
+    let said = game.good(&["run", "until ball/on_floor"]);
+    says(&said, &["tick 27"]);
+    let said = game.good(&["record", "tests/jump.replay", "send jump; step 60"]);
+    says(&said, &["tick 87\n", "tests/jump.replay\n"]);
+    says(&game.bad(1, &["record", "tests/jump.replay", "step"]), &["already exists", "`--replace`"]);
+    says(&game.good(&["replay", "tests/jump.replay"]), &["the recording agrees", "61"]);
+    game.good(&["step"]);
+    game.good(&["record", "other.replay", "send push 1; step 5"]);
+    says(&game.bad(1, &["compare", "tests/jump.replay", "other.replay"]), &["no tick has a hash in both"]);
+    game.good(&["do", "save once; step 5; record start x.replay; step 5; record stop; load once; step 5; send push 1; record start y.replay; step 5; record stop"]);
+    says(&game.bad(1, &["compare", "x.replay", "y.replay"]), &["differ from tick 99 on; tick 98 still agrees"]);
+    says(&game.good(&["test"]), &["ok: 1 test of cargo, 1 script, 1 recording passed in"]);
+    says(&game.good(&["test", "falls"]), &["1 script passed"]);
+
+    says(&game.bad(1, &["test", "flies"]), &["no test, script or recording has `flies` in its name"]);
+
+    // A change of the behaviour makes all three fail, and each says how.
+    game.edit("src/main.rs", "9.81", "0.81");
+    game.edit("tests/falls.play", "until ball/on_floor", "until ball/on_floor --max 60");
+    let said = game.bad(1, &["test"]);
+    says(
+        &said,
+        &[
+            "FAILED tests::it_falls\n  src/main.rs:",
+            "FAILED tests/falls.play: step 2 of ",
+            "`until ball/on_floor --max 60`",
+            "FAILED tests/jump.replay: ",
+            "differs = 28",
+            "error: 3 failed",
+            "`agentengine record --again tests/jump.replay`",
+        ],
+    );
+    // Then that is what it does. Nothing proves a recording that something else than a command has changed.
+    std::fs::copy(game.root.join("x.replay"), game.root.join("tests/x.replay")).unwrap();
+    std::fs::write(game.root.join("tests/x.replay.edited"), "set ball/at 2").unwrap();
+    let old = std::fs::read(game.root.join("tests/jump.replay")).unwrap();
+    let said = game.bad(1, &["record", "--again"]);
+    says(
+        &said,
+        &[
+            "tests/jump.replay: another way, first seen at tick 28",
+            "The recording expects this from now on. If it is wrong, put .x/recordings/",
+            "-jump.replay back",
+            "error: tests/x.replay: `set ball/at 2` has changed the state",
+        ],
+    );
+    assert_ne!(std::fs::read(game.root.join("tests/jump.replay")).unwrap(), old);
+    assert!(!game.root.join("tests/jump.replay.new").exists());
+    says(&game.good(&["record", "--again", "tests/jump.replay"]), &["tests/jump.replay: the same as before\n"]);
+    says(&game.good(&["replay", "tests/jump.replay"]), &["agrees"]);
+    says(&game.bad(1, &["record", "--again", "tests/jmp.replay"]), &["there is no recording"]);
+    // The game that is played had no part in it.
+    says(&game.good(&["list"]), &["held"]);
+    assert_eq!(game.games().len(), 1);
+    assert!(!game.root.join(".x/aside").read_dir().unwrap().any(|_| true));
+}

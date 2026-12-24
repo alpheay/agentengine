@@ -1,0 +1,8 @@
+# Keeps its distance and throws cold fire.
+extends = "foe"
+spawned = true
+walker.speed = 3.6
+material = { color = "#3a4a58" }
+foe = { kind = "spitter", health = 20, damage = 13, reach = 19, wind = 30, score = 150 }
+parts.hood = { attached = { bone = "head", position = [0, 0.13, 0.02] }, mesh.cone = { radius = 0.17, height = 0.42 }, material = { color = "#22303c", roughness = 0.9 } }
+parts.core = { attached = { bone = "chest", position = [0, 0.1, -0.13] }, mesh.ball.radius = 0.055, material = { color = "#000000", emission = "$cold", energy = 5 }, light = { color = "$cold", energy = 1.6, range = 4 } }

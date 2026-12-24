@@ -1,0 +1,9 @@
+# Each script runs in a game of its own.
+until world/player/character2/on_ground
+let before = world/player/transform2/position/x
+send walk 1 --for 20
+expect world/player/transform2/position/x > $before
+send jump
+step 10
+expect world/player/transform2/position/y > 3
+until world/player/character2/on_ground

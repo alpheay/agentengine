@@ -1,0 +1,15 @@
+about = "A lamp begins to burn."
+duration = 0.2
+loop = false
+[emitters.motes]
+burst = 30
+speed = [0.8, 3]
+spread = 60
+lifetime = [0.5, 1.2]
+gravity = -1
+drag = 1.6
+size = { value = [0.05, 0.13], over_life = [1, 0.2] }
+color = [[0, "#fff6d8"], [1, "#ffb93b"]]
+brightness = 1.5
+alpha = [[0, 1], [1, 0]]
+blend = "add"

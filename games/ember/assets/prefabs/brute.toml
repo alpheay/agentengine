@@ -1,0 +1,10 @@
+# Slow and heavy. Its blow shakes the ground: jump.
+extends = "foe"
+spawned = true
+transform.scale = [1.45, 1.45, 1.45]
+walker.speed = 2.9
+character.mass = 240
+material = { color = "#3b332f" }
+foe = { kind = "brute", health = 150, damage = 28, reach = 2.7, wind = 46, score = 400 }
+parts.club = { attached = { bone = "hand.r", position = [0, -0.08, -0.4] }, mesh.cylinder = { radius = 0.11, height = 1 }, transform.scale = [1, 1, 1], material = { color = "#57504a", roughness = 0.9 } }
+parts.shoulders = { attached = { bone = "chest", position = [0, 0.16, 0.02] }, mesh.rounded_box = { size = [0.62, 0.17, 0.34], radius = 0.06 }, material = { color = "#4b4f58", metallic = 0.8, roughness = 0.4 } }

@@ -1,0 +1,24 @@
+[package]
+name = "agentengine-particles"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Particle effects as data, simulated on the graphics card"
+
+[lints]
+workspace = true
+
+[dependencies]
+agentengine-core.workspace = true
+agentengine-reflect.workspace = true
+agentengine-world.workspace = true
+agentengine-gpu.workspace = true
+agentengine-render.workspace = true
+bytemuck.workspace = true
+pollster.workspace = true
+
+[dev-dependencies]
+agentengine-testkit.workspace = true

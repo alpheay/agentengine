@@ -1,0 +1,4 @@
+# Used as "$name" in every scene and prefab.
+stone = "#8b8f9c"
+warm = "#ff9a3c"
+cold = "#58ffd6"

@@ -1,5 +1,5 @@
 //! Cooking, loading and reloading with a few small sources.
-use agentengine_assets::{Assets, Change, Kind, Model, Report, Root, Sound, Texture, Watcher, cook, write_pack};
+use agentengine_assets::{Assets, Change, Kind, Model, Report, Root, Sound, Text, Texture, Watcher, cook, write_pack};
 use agentengine_core::{Reload, Table};
 use serde::Deserialize;
 use std::fs::File;
@@ -275,6 +275,62 @@ fn a_model_waits_for_its_images() {
     assert_eq!(studio.cook().removed, ["gone.png", "ship.gltf"]);
 }
 
+/// A `.glb` file with nothing but a material and the image it uses.
+fn robot(colour: [u8; 4]) -> Vec<u8> {
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::RgbaImage::from_pixel(1, 1, image::Rgba(colour)).write_to(&mut png, image::ImageFormat::Png).unwrap();
+    let mut data = png.into_inner();
+    let mut text = format!(
+        r#"{{"nodes": [{{"name": "robot"}}], "materials": [{{"pbrMetallicRoughness": {{"baseColorTexture": {{"index": 0}}}}}}],
+"textures": [{{"source": 0}}], "images": [{{"name": "skin", "bufferView": 0}}],
+"bufferViews": [{{"buffer": 0, "byteLength": {0}}}], "buffers": [{{"byteLength": {0}}}]}}"#,
+        data.len()
+    );
+    text.push_str(&" ".repeat(text.len().next_multiple_of(4) - text.len()));
+    data.resize(data.len().next_multiple_of(4), 0);
+    let number = |n: usize| (n as u32).to_le_bytes();
+    let head = [number(2), number(28 + text.len() + data.len()), number(text.len())];
+    [b"glTF", head.as_flattened(), b"JSON", text.as_bytes(), &number(data.len()), b"BIN\0", &data].concat()
+}
+
+#[test]
+fn images_inside_a_model_live_with_it() {
+    let studio = Studio::new();
+    let skin = || {
+        let assets = Assets::open(studio.out()).unwrap();
+        colour(&assets.get::<Texture>("robot.glb#skin").unwrap())
+    };
+    studio.write("robot.glb", robot([1, 2, 3, 255]));
+    assert_eq!(texts(&studio.cook()), Vec::<String>::new());
+    assert_eq!(skin(), [1, 2, 3, 255]);
+    let again = studio.cook();
+    assert_eq!((again.unchanged, again.removed.len(), skin()), (4, 0, [1, 2, 3, 255]));
+    // A lost image is made again although the model is still there.
+    let manifest = std::fs::read_to_string(studio.out().join("manifest.json")).unwrap();
+    let blob = manifest.split("robot.glb#skin").last().unwrap().split("\"blob\": \"").nth(1).unwrap();
+    std::fs::remove_file(studio.out().join("blobs").join(blob.split('"').next().unwrap())).unwrap();
+    assert_eq!((studio.cook().cooked.len(), skin()), (1, [1, 2, 3, 255]));
+    // A damaged file leaves the last good one, image included.
+    studio.write("robot.glb", &robot([9, 9, 9, 255])[..200]);
+    assert_eq!((studio.cook().faults.len(), skin()), (1, [1, 2, 3, 255]));
+    studio.write("robot.glb", robot([9, 9, 9, 255]));
+    assert_eq!((studio.cook().faults.len(), skin()), (0, [9, 9, 9, 255]));
+    std::fs::remove_file(studio.sources().join("robot.glb")).unwrap();
+    assert_eq!(studio.cook().removed, ["robot.glb", "robot.glb#skin"]);
+}
+
+#[test]
+fn a_model_finds_data_with_another_name() {
+    let studio = Studio::new();
+    studio
+        .write("a/box.gltf", r#"{"nodes": [{"name": "box"}], "buffers": [{"uri": "data%200.bin", "byteLength": 2}]}"#);
+    assert!(texts(&studio.cook())[0].contains("its data a/data 0.bin is not there"));
+    studio.write("a/data 0.bin", "ab");
+    assert_eq!(texts(&studio.cook()), Vec::<String>::new());
+    studio.write("a/data 0.bin", "a");
+    assert!(texts(&studio.cook())[0].contains("data 0.bin has 1 bytes instead of 2"));
+}
+
 #[test]
 fn layers_never_move_up() {
     let studio = Studio::new();
@@ -492,4 +548,16 @@ fn tables_change_while_the_game_runs() {
     // The text that is in use comes back.
     std::fs::write(file, "# More\ncount = 5\nmass = 1.5\n").unwrap();
     assert_eq!(next(&watcher), [good("data/parts.toml")]);
+}
+
+#[test]
+fn texts_are_in_the_pack() {
+    let studio = Studio::new();
+    studio.write("scenes/level.toml", "[entities.one]\n");
+    let assets = studio.assets();
+    assert_eq!(assets.list(Kind::Text, ""), ["scenes/level.toml"]);
+    let pack = studio.out().join("game.pack");
+    agentengine_assets::write_pack(&studio.out(), &pack).unwrap();
+    let text = Assets::open(&pack).unwrap().get::<Text>("scenes/level.toml").unwrap();
+    assert_eq!(text.0, "[entities.one]\n");
 }

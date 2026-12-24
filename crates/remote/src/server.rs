@@ -3,20 +3,22 @@
 mod port;
 mod render;
 mod sim;
+mod watch;
 
-pub use render::{Input, RenderPort, RenderSide};
-pub use sim::{Flow, SimPort, SimSide};
+pub use render::{Input, Picture, RenderPort, RenderSide};
+pub use sim::{Brief, Flow, SimPort, SimSide};
 
 use crate::entry::{Entry, folder};
 use crate::lines::{Lines, Next};
-use crate::{ANSWER_LIMIT, PROTOCOL, REQUEST_LIMIT};
+use crate::{ANSWER_LIMIT, Crash, PROTOCOL, REQUEST_LIMIT};
 use agentengine_core::{Fault, Result, Tick};
 use port::{Inbox, Outbox, Reply};
 use serde_json::{Value, json};
+use std::collections::VecDeque;
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -28,6 +30,11 @@ const PULSE: Duration = Duration::from_millis(100);
 /// How long a client may leave an answer unread.
 const PATIENCE: Duration = Duration::from_secs(10);
 const CONNECTIONS: usize = 32;
+/// How long `alive` watches whether the simulation gets on.
+const GLANCE: Duration = Duration::from_millis(150);
+/// Whoever starts a game for a while sets this variable to a number of seconds. When nobody has asked
+/// for anything for so long, the game ends. It is no field of `Options`, since the tool decides it.
+pub const KEEP: &str = "AGENTENGINE_KEEP";
 
 pub struct Options {
     /// The worktree. The file with the port and the token goes to its `.x/run`.
@@ -44,11 +51,16 @@ pub struct Server {
 }
 
 struct Shared {
+    root: PathBuf,
     entry: Entry,
     sim: Outbox,
     render: Outbox,
     status: Arc<Status>,
     connections: AtomicUsize,
+    /// When a client last wanted something.
+    heard: Mutex<Instant>,
+    /// The last requests that changed something, for a crash.
+    requests: Mutex<VecDeque<String>>,
 }
 
 /// What the ports and the connections know of each other.
@@ -56,6 +68,20 @@ struct Shared {
 struct Status {
     closing: AtomicBool,
     held: AtomicBool,
+    /// The last tick that the simulation has shown.
+    tick: AtomicU64,
+    /// Rises whenever the simulation gets on.
+    beat: AtomicU64,
+    panic: Mutex<Option<Crash>>,
+}
+
+impl Status {
+    /// Only the thread of the simulation calls this, so nothing is lost between the two halves.
+    #[inline]
+    fn note(&self, tick: Tick) {
+        self.tick.store(tick.0, Ordering::Release);
+        self.beat.store(self.beat.load(Ordering::Relaxed).wrapping_add(1), Ordering::Release);
+    }
 }
 
 impl Server {
@@ -77,12 +103,28 @@ impl Server {
         let status = Arc::new(Status::default());
         let (sim, sim_inbox) = Inbox::new();
         let (render, render_inbox) = Inbox::new();
-        let shared = Arc::new(Shared { entry, sim, render, status: status.clone(), connections: AtomicUsize::new(0) });
+        let shared = Arc::new(Shared {
+            root: options.root,
+            entry,
+            sim,
+            render,
+            status: status.clone(),
+            connections: AtomicUsize::new(0),
+            heard: Mutex::new(Instant::now()),
+            requests: Mutex::default(),
+        });
         let own = shared.clone();
         thread::Builder::new().name("remote".into()).spawn(move || accept(&listener, &own))?;
         let server = Self { shared, address };
         let written = server.shared.entry.write();
         written.map_err(|e| Fault::new(e.to_string()).at(server.shared.entry.path.to_string_lossy(), 0))?;
+        watch::panics(&server.shared);
+        let keep = std::env::var(KEEP).ok().and_then(|text| text.parse().ok()).filter(|seconds| *seconds > 0);
+        if let Some(seconds) = keep {
+            let own = server.shared.clone();
+            let end = move || watch::end_when_forgotten(own, Duration::from_secs(seconds));
+            thread::Builder::new().name("remote keep".into()).spawn(end)?;
+        }
         Ok((server, SimPort::new(sim_inbox, status), RenderPort::new(render_inbox)))
     }
 }
@@ -129,6 +171,12 @@ fn accept(listener: &TcpListener, shared: &Arc<Shared>) {
     }
 }
 
+/// Who says no: a side of the game, or the server because there is no such side.
+enum Refusal {
+    Side(Fault),
+    Nobody(Fault),
+}
+
 /// Counted while it exists.
 struct Connection(Arc<Shared>);
 
@@ -160,9 +208,16 @@ impl Connection {
                 Err(fault) => json!({"id": id, "error": fault}),
                 Ok((verb, args)) => match self.answer(&verb, args, &mut lines)? {
                     (tick, Ok(value)) => json!({"id": id, "tick": tick.0, "ok": value}),
-                    (tick, Err(fault)) => json!({"id": id, "tick": tick.0, "error": fault}),
+                    (tick, Err(Refusal::Side(fault))) => json!({"id": id, "tick": tick.0, "error": fault}),
+                    // Nobody is there to answer. A panic is the likely reason.
+                    (tick, Err(Refusal::Nobody(fault))) => {
+                        let panic = self.0.status.panic.lock().unwrap_or_else(|e| e.into_inner());
+                        let crash = panic.as_ref().map_or(Value::Null, Crash::to_value);
+                        json!({"id": id, "tick": tick.0, "error": fault, "crash": crash})
+                    }
                 },
             };
+            self.heard();
             let size = lines.send(&answer, ANSWER_LIMIT).ok()?;
             if size > ANSWER_LIMIT {
                 let cause = format!("the answer has {size} bytes, at most {ANSWER_LIMIT} can be sent");
@@ -175,6 +230,25 @@ impl Connection {
 
     fn closing(&self) -> bool {
         self.0.status.closing.load(Ordering::Acquire)
+    }
+
+    fn heard(&self) {
+        *self.0.heard.lock().unwrap_or_else(|e| e.into_inner()) = Instant::now();
+    }
+
+    /// Whether the simulation gets on. It is answered here, so also when the simulation is stuck.
+    fn alive(&self) -> Value {
+        let status = &self.0.status;
+        let before = status.beat.load(Ordering::Acquire);
+        let until = Instant::now() + GLANCE;
+        while status.beat.load(Ordering::Acquire) == before && Instant::now() < until {
+            thread::sleep(Duration::from_millis(1));
+        }
+        let moves = status.beat.load(Ordering::Acquire) != before;
+        // What it does since then is the reason if it does not move.
+        let requests: Vec<String> =
+            self.0.requests.lock().map(|list| list.iter().cloned().collect()).unwrap_or_default();
+        json!({"tick": status.tick.load(Ordering::Acquire), "moves": moves, "requests": requests})
     }
 
     /// The answer to a first line with the right token.
@@ -191,8 +265,19 @@ impl Connection {
     }
 
     /// Ask the side of the game that knows the verb. `None` when the client is gone.
-    fn answer(&self, verb: &str, args: Value, lines: &mut Lines) -> Option<(Tick, Result<Value>)> {
+    fn answer(&self, verb: &str, args: Value, lines: &mut Lines) -> Option<(Tick, Result<Value, Refusal>)> {
         let Shared { sim, render, .. } = &*self.0;
+        self.heard();
+        watch::remember(&self.0, verb, &args);
+        match verb {
+            "alive" => return Some((Tick(self.0.status.tick.load(Ordering::Acquire)), Ok(self.alive()))),
+            // For a game that is stuck and cannot take `quit`. The end of the connection is the answer.
+            "kill" => {
+                self.0.entry.remove();
+                std::process::exit(1);
+            }
+            _ => {}
+        }
         // A verb that is not listed belongs to the game, and either side may know it.
         let sides: &[_] = if RenderPort::VERBS.contains(&verb) {
             &[(render, "renderer")]
@@ -201,24 +286,25 @@ impl Connection {
         } else {
             &[(sim, "simulation"), (render, "renderer")]
         };
-        let mut fault = Fault::new(format!("unknown verb `{verb}`"));
+        let fault = Fault::new(format!("unknown verb `{verb}`"));
+        let mut refusal = Refusal::Side(fault.fix(format!("those of every game are {}", SimPort::VERBS.join(", "))));
         for (side, name) in sides {
             match self.ask(side, verb, args.clone(), lines)? {
-                Reply::Here(tick, result) => return Some((tick, result)),
+                Reply::Here(tick, result) => return Some((tick, result.map_err(Refusal::Side))),
                 Reply::Unknown => {}
                 Reply::Absent if sides.len() > 1 => {}
-                Reply::Absent => fault = Fault::new(format!("this game runs without a {name}")),
+                Reply::Absent => refusal = Refusal::Nobody(Fault::new(format!("this game runs without a {name}"))),
                 Reply::Never => {
-                    fault = Fault::new(format!("the {name} ended before it answered `{verb}`"));
+                    refusal = Refusal::Nobody(Fault::new(format!("the {name} ended before it answered `{verb}`")));
                     break;
                 }
                 Reply::Later => {
-                    fault = Fault::new("the game is ending");
+                    refusal = Refusal::Nobody(Fault::new("the game is ending"));
                     break;
                 }
             }
         }
-        Some((Tick::default(), Err(fault)))
+        Some((Tick::default(), Err(refusal)))
     }
 
     /// Wait for one side. `Later` means that the game ends before that.
@@ -226,11 +312,14 @@ impl Connection {
         let Some(waiting) = side.send(verb, args) else {
             return Some(Reply::Absent);
         };
+        if std::ptr::eq(side, &self.0.render) {
+            self.0.sim.nudge();
+        }
         loop {
             match waiting.reply(PULSE) {
                 Reply::Later if self.closing() => return Some(Reply::Later),
                 Reply::Later if lines.ended() => return None,
-                Reply::Later => {}
+                Reply::Later => self.heard(),
                 reply => return Some(reply),
             }
         }

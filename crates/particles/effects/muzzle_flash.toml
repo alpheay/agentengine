@@ -1,0 +1,64 @@
+about = "One shot from a gun: a flash forward (-Z), a few sparks and a wisp of smoke."
+duration = 0.1
+loop = false
+
+[emitters.core]
+burst = 2
+speed = 0
+offset = [0, 0, -0.06]
+lifetime = 0.06
+size = { value = [0.3, 0.42], over_life = [1, 0.5] }
+color = "#ffd28a"
+alpha = [[0, 1], [0.6, 0.6], [1, 0]]
+angle = [0, 360]
+texture = "flare"
+blend = "add"
+local = true
+layer = 2
+
+[emitters.tongue]
+burst = 14
+shape = { cone = { angle = 6, length = 0.34 } }
+direction = [0, 0, -1]
+lifetime = [0.04, 0.075]
+speed = [2, 6]
+size = { value = [0.07, 0.15], over_life = [0.7, 1, 0.5] }
+color = [[0, "#fff2c8"], [0.4, "#ffb850"], [1, "#ff5a10"]]
+alpha = { value = 0.8, over_life = [1, 0.8, 0] }
+angle = [0, 360]
+texture = "smoke"
+blend = "add"
+local = true
+layer = 1
+
+[emitters.sparks]
+burst = 16
+shape = { cone = { angle = 20 } }
+direction = [0, 0, -1]
+lifetime = [0.06, 0.2]
+speed = [3, 9]
+drag = 4
+gravity = 9.8
+size = [0.008, 0.014]
+color = [[0, "#fff0c0"], [1, "#ff7a1a"]]
+brightness = 1.5
+draw = { stretched = { by_speed = 0.03 } }
+texture = "spark"
+blend = "add"
+layer = 3
+
+[emitters.smoke]
+burst = 7
+shape = { cone = { angle = 12, length = 0.12 } }
+direction = [0, 0, -1]
+lifetime = [0.35, 0.8]
+speed = [0.3, 1.6]
+drag = 5
+gravity = -0.4
+size = { value = [0.12, 0.2], over_life = [0.4, 1.8] }
+color = "#a8a5a0"
+alpha = { value = 0.22, over_life = [0, 1, 0.5, 0] }
+angle = [0, 360]
+spin = [-60, 60]
+texture = "smoke"
+lit = true

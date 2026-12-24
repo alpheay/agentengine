@@ -1,0 +1,64 @@
+about = "Glittering motes that circle around a glowing core, for a spell, an item or a portal."
+duration = 2
+warm_up = 2
+
+[emitters.core]
+rate = 6
+speed = 0
+lifetime = [0.6, 1]
+size = { value = [0.9, 1.3], over_life = [0.7, 1, 0.8] }
+color = ["#6a3cff", "#2f7bff"]
+alpha = { value = 0.12, over_life = [0, 1, 0] }
+angle = [0, 360]
+spin = [-40, 40]
+texture = "soft"
+blend = "add"
+local = true
+offset = [0, 0.3, 0]
+
+[emitters.motes]
+rate = 55
+shape = { disc = { radius = 0.55, hole = 0.55 } }
+speed = [0.15, 0.6]
+spread = 30
+lifetime = [0.9, 1.7]
+size = { value = [0.06, 0.15], over_life = [0.2, 1, 0.7, 0] }
+color = { any = ["#8a5cff", "#4fa3ff", "#e06bff", "#9ff0ff"] }
+brightness = 1.4
+orbit = { turn = 210 }
+turbulence = { strength = 0.3, size = 0.6, change = 0.6 }
+texture = "flare"
+blend = "add"
+local = true
+layer = 1
+
+[emitters.wisps]
+rate = 5
+shape = { disc = { radius = 0.6, hole = 0.85 } }
+speed = [0.15, 0.4]
+lifetime = [1.1, 1.6]
+size = { value = 0.05, over_life = [0.3, 1, 0.2] }
+color = ["#b18cff", "#66d0ff"]
+brightness = 1.3
+orbit = { turn = 260 }
+draw = "Billboard"
+trail = { seconds = 0.45, points = 20, width = 0.9 }
+texture = "soft"
+blend = "add"
+local = true
+layer = 2
+
+[emitters.heart]
+rate = 5
+offset = [0, 0.3, 0]
+speed = 0
+lifetime = [0.5, 0.9]
+size = { value = [0.35, 0.6], over_life = [0.6, 1, 0.6] }
+color = ["#c8b0ff", "#9fd4ff"]
+alpha = { value = 0.45, over_life = [0, 1, 0] }
+angle = [0, 360]
+spin = [-50, 50]
+texture = "flare"
+blend = "add"
+local = true
+layer = 1

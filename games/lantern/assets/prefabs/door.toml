@@ -1,0 +1,5 @@
+sprite = { image = "door.png", layer = 3 }
+sprite_animation = { clip = "shut" }
+collider2 = { shape.box = { size = [0.8, 2] } }
+occluder2 = { form.rect = { size = [0.5, 2] } }
+door = {}

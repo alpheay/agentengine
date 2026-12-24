@@ -82,6 +82,129 @@ fn sun_shadow(normal: vec3f) -> f32 {
     return mix(1.0, shadow, frame.shadow_opacity);
 }
 
+// What the filter of a shadow needs for each of its texels.
+struct LampFilter {
+    // The corner between the four texels around the pixel, in the atlas.
+    corner: vec2f,
+    // From there to the pixel.
+    part: vec2f,
+    // Depth of the surface at the pixel, and how it changes from texel to texel.
+    depth: f32,
+    slope: vec2f,
+}
+// The light through four texels. The surface goes on as a plane, so each texel is compared with
+// the depth that the surface has there. Nothing behind the pixel itself hides it.
+fn lamp_texels(f: LampFilter, step: vec2f, across: vec2f, down: vec2f) -> f32 {
+    let found = textureGather(spot_depth, nearest_clamp, (f.corner + step) * frame.lamp_depth.w);
+    let x = vec4f(-0.5, 0.5, 0.5, -0.5) + step.x - f.part.x;
+    let y = vec4f(0.5, 0.5, -0.5, -0.5) + step.y - f.part.y;
+    let own = f.depth + max(f.slope.x * x + f.slope.y * y, vec4f(0.0));
+    // The light goes out over one step of the 16 bits. With a `select` in this place Metal rounds
+    // the loop over the lamps of an object differently, and old pictures change by a bit.
+    return dot(saturate((own - found) * 65535.0 + 1.0), across.xyyx * down.yyxx);
+}
+fn lamp_weights(distance: vec2f, radius: f32) -> vec2f {
+    let near = max(1.0 - distance * distance / (radius * radius), vec2f(0.0));
+    return near * near;
+}
+
+// How much of the light of a lamp arrives here, from its map in the atlas. `flat_normal` is that
+// of the triangle, pointing to either side.
+fn lamp_shadow(index: u32, flat_normal: vec3f) -> f32 {
+    let map = lamp_maps[index];
+    if map.faces == 0u {
+        return 1.0;
+    }
+    let point = vec4f(VERTEX, 1.0);
+    var at = vec3f(dot(map.to_lamp[0], point), dot(map.to_lamp[1], point), dot(map.to_lamp[2], point));
+    var normal = vec3f(
+        dot(map.to_lamp[0].xyz, flat_normal), dot(map.to_lamp[1].xyz, flat_normal), dot(map.to_lamp[2].xyz, flat_normal));
+    let face = select(0u, lamp_side(at), map.faces == 6u);
+    at = lamp_face(face, at);
+    normal = lamp_face(face, normal);
+    let picture = at.xy / at.z * map.spread * vec2f(0.5, -0.5) + 0.5;
+    if at.z <= 0.0 || any(picture != saturate(picture)) {
+        return 1.0;
+    }
+    // Lift the surface towards the lamp by a part of a texel and of a pixel. The two pictures may
+    // show versions of a mesh that differ by as much.
+    let texel = 2.0 / (map.size * map.spread);
+    let pixel = 2.0 * frame.pixel.y * abs((frame.clip[2].w * VERTEX.z + frame.clip[3].w) / frame.clip[1].y);
+    let height = dot(normal, at);
+    let lifted = max(abs(height) - map.bias * (0.5 * texel * at.z + pixel), 1e-4 * at.z);
+    // On a plane one over the distance along the axis changes evenly over the map.
+    let plane = normal * (sign(height) * map.depth.y / lifted);
+
+    let place = clamp(picture * map.size, vec2f(map.radius + 0.5), vec2f(map.size - map.radius - 0.5));
+    let corner = round(place);
+    let tiles = map.tiles[face >> 1u] >> (16u * (face & 1u));
+    var f: LampFilter;
+    f.corner = corner + 64.0 * vec2f(vec2u(tiles, tiles >> 8u) & vec2u(255u));
+    f.part = place - corner;
+    // The depth has 16 bits.
+    f.depth = map.depth.x + abs(height) * map.depth.y / (lifted * at.z) + map.bias * 2.0 / 65535.0;
+    f.slope = plane.xy * vec2f(texel, -texel);
+
+    let x0 = lamp_weights(vec2f(-2.5, -1.5) - f.part.x, map.radius);
+    let x1 = lamp_weights(vec2f(-0.5, 0.5) - f.part.x, map.radius);
+    let x2 = lamp_weights(vec2f(1.5, 2.5) - f.part.x, map.radius);
+    let y0 = lamp_weights(vec2f(-2.5, -1.5) - f.part.y, map.radius);
+    let y1 = lamp_weights(vec2f(-0.5, 0.5) - f.part.y, map.radius);
+    let y2 = lamp_weights(vec2f(1.5, 2.5) - f.part.y, map.radius);
+    var light = lamp_texels(f, vec2f(-2.0, -2.0), x0, y0);
+    light += lamp_texels(f, vec2f(0.0, -2.0), x1, y0);
+    light += lamp_texels(f, vec2f(2.0, -2.0), x2, y0);
+    light += lamp_texels(f, vec2f(-2.0, 0.0), x0, y1);
+    light += lamp_texels(f, vec2f(0.0, 0.0), x1, y1);
+    light += lamp_texels(f, vec2f(2.0, 0.0), x2, y1);
+    light += lamp_texels(f, vec2f(-2.0, 2.0), x0, y2);
+    light += lamp_texels(f, vec2f(0.0, 2.0), x1, y2);
+    light += lamp_texels(f, vec2f(2.0, 2.0), x2, y2);
+    let all = dot(x0 + x1 + x2, vec2f(1.0)) * dot(y0 + y1 + y2, vec2f(1.0));
+    return mix(1.0, light / all, map.opacity);
+}
+
+// The lamps in the cell of this pixel. `lit` has a loop like this for the few lamps of an object.
+// That one stays as it is, so that a picture without the grid keeps every bit.
+fn add_lamps(lit: ptr<function, Lit>, s: Surface, front_normal: vec3f) {
+    let layers = draws[DRAW].layers;
+    let sides = cross(dpdx(VERTEX), dpdy(VERTEX));
+    let size = length(sides);
+    let flat_normal = select(front_normal, sides / size, size > 0.0);
+    // A side that gets no light needs no shadow.
+    let see_through = DIFFUSE == DIFFUSE_WRAP || any(BACKLIGHT != vec3f(0.0));
+    let cell = lamp_cell(VERTEX);
+    for (var i = cell.x; i < cell.y; i++) {
+        let index = (lamp_cells[i >> 1u] >> (16u * (i & 1u))) & 0xffffu;
+        let light = lights[index];
+        let ray = light.position - VERTEX;
+        let distance = length(ray);
+        var near = distance * light.inv_radius;
+        near *= near;
+        near = max(1.0 - near * near, 0.0);
+        if near <= 0.0 || (light.layers & layers) == 0u {
+            continue;
+        }
+        let to_light = ray / distance;
+        var strength = near * near * pow(max(distance, 0.0001), -light.attenuation);
+        if light.cone > -1.5 {
+            let inside = max(dot(-to_light, light.direction), light.cone);
+            let rim = max(0.0001, (1.0 - inside) / (1.0 - light.cone));
+            strength *= 1.0 - pow(rim, light.cone_attenuation);
+        }
+        if SHADOWS && strength > 0.0 && (see_through || dot(s.normal, to_light) > 0.0) {
+            if light.casts_shadow > 0.0 {
+                let at = frame.spot_clip * vec4f(VERTEX + front_normal * (0.001 * distance), 1.0);
+                let uv = at.xy / at.w * vec2f(0.5, -0.5) + 0.5;
+                strength *= textureSampleCompareLevel(spot_depth, shadow_compare, uv, at.z / at.w + 0.00005);
+            } else {
+                strength *= lamp_shadow(index, flat_normal);
+            }
+        }
+        add_light(lit, s, to_light, light.color * strength, light.specular);
+    }
+}
+
 fn lit() -> vec4f {
     let geometry_normal = normalize(NORMAL);
     // A shadow is looked up away from the front, also where the back is seen and lit.
@@ -128,6 +251,10 @@ fn lit() -> vec4f {
     }
     let fill = select(frame.fill_color, vec3f(0.0), (mode & 4u) != 0u);
     add_light(&base, s, frame.fill, fill, frame.fill_specular);
+    if EVERY_LIGHT && frame.lamp_grid.w != 0u {
+        add_lamps(&base, s, front_normal);
+        left = 0u;
+    }
     while EVERY_LIGHT && left != 0u {
         let light = lights[firstTrailingBit(left)];
         left &= left - 1u;

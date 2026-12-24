@@ -1,0 +1,7 @@
+# On a wall behind it: it faces -Z.
+mesh.box.size = [0.1, 0.3, 0.1]
+material = { color = "#2b2522", metallic = 0.7, roughness = 0.5 }
+light = { color = "$warm", energy = 3.4, range = 9 }
+flicker = { energy = 3.4 }
+parts.cup = { at = [0, 0.14, -0.14], mesh.cylinder = { radius = 0.1, height = 0.16 }, material = { color = "#2b2522", metallic = 0.7, roughness = 0.5 } }
+parts.fire = { at = [0, 0.2, -0.14], emitter = { effect = "fire", scale = 0.5 } }

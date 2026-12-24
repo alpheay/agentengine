@@ -17,6 +17,7 @@ let worker = Worker::start(driver, publish)?;  // the same on a thread of its ow
 worker.send(command)?;                         // also pause, resume, tick
 let mut driver = worker.stop()?;               // waits for the thread
 // `Worker::start_with(driver, host)` lets a `Host` work before every tick, hold the world and step it.
+// `Host::publish` also gets the moment at which the tick was due, to place pictures between ticks.
 
 let replay = driver.finish();                  // Replay::to_bytes, Replay::from_bytes
 let result = check::<World>(&replay)?;         // Check { compared, difference }
@@ -38,6 +39,8 @@ let (writer, reader) = triple(Snapshot::new);  // the newest snapshot for anothe
   `stop` then return the fault, which names the tick. If only `publish` has
   failed, `Stopped::driver` still has the whole state of that tick. So does the end of the
   numbers after tick `u64::MAX`.
+- The moments in `Host::publish` are exactly one step apart. The calls are not: a tick is ready a little later each
+  time, and a picture that goes by the calls shows uneven motion.
 - On Windows the thread sleeps in short pieces, because only `thread::sleep` has a fine
   timer there. An order waits up to 5 ms.
 - Every `pause` gets an answer, also when another thread resumes at once.

@@ -1,0 +1,231 @@
+# All numbers of the game. Save the file while the game runs, and the next move counts with the new ones.
+
+[rules]
+hand = 5            # Cards in the hand at the start of a turn.
+move_cost = 1       # Energy for a walk. Each piece walks once per turn.
+burn = 2            # Fire, at the end of every turn, to whoever stands in it.
+crash = 2           # Pushed against a wall, the edge or somebody else.
+cover = 1           # A thicket takes this much from every hit.
+night = 9           # From this round on the cold costs everybody 1 health per turn, so no battle lasts for ever.
+
+# A capital letter on a board is yours, a small one is theirs.
+[pieces.warden]
+name = "Warden"
+letter = "w"
+art = "warden"
+health = 9
+speed = 2
+strength = 3
+reach = 1
+about = "Slow and strong. Hits what stands beside it."
+
+[pieces.archer]
+name = "Archer"
+letter = "a"
+art = "archer"
+health = 6
+speed = 3
+strength = 2
+reach = 3
+about = "Hits from three cells away."
+
+[pieces.sage]
+name = "Sage"
+letter = "s"
+art = "sage"
+health = 6
+speed = 3
+strength = 2
+reach = 2
+about = "Quick, and works from the second row."
+
+[pieces.raider]
+name = "Raider"
+letter = "r"
+art = "warden"
+health = 6
+speed = 2
+strength = 2
+reach = 1
+about = "Walks up to you and hits."
+
+[pieces.slinger]
+name = "Slinger"
+letter = "l"
+art = "archer"
+health = 4
+speed = 2
+strength = 2
+reach = 3
+about = "Weak, but far away."
+
+[pieces.witch]
+name = "Witch"
+letter = "h"
+art = "sage"
+health = 8
+speed = 3
+strength = 2
+reach = 2
+about = "Plays with fire."
+
+[pieces.brute]
+name = "Brute"
+letter = "b"
+art = "warden"
+size = 1.18
+health = 12
+speed = 2
+strength = 4
+reach = 1
+about = "Do not stand beside it."
+
+# What a card does is the sum of its numbers, and so is the text on it.
+#   target    enemy, friend, cell (free or not), free (nobody there), walk, none
+#   strength  adds the strength of the piece that plays it
+#   reach     instead of the reach of the piece
+[cards.strike]
+name = "Strike"
+icon = "sword"
+cost = 1
+target = "enemy"
+strength = true
+
+[cards.smash]
+name = "Smash"
+icon = "bolt"
+cost = 2
+target = "enemy"
+strength = true
+damage = 2
+splash = 1
+
+[cards.shot]
+name = "Long shot"
+icon = "target"
+cost = 1
+target = "enemy"
+damage = 2
+reach = 5
+
+[cards.shove]
+name = "Shove"
+icon = "right"
+cost = 1
+target = "enemy"
+damage = 1
+push = 2
+reach = 2
+
+[cards.guard]
+name = "Guard"
+icon = "shield"
+cost = 1
+target = "friend"
+shield = 4
+
+[cards.mend]
+name = "Mend"
+icon = "heart"
+cost = 1
+target = "friend"
+heal = 3
+
+[cards.dash]
+name = "Dash"
+icon = "up"
+cost = 0
+target = "walk"
+walk = 2
+
+[cards.wall]
+name = "Wall"
+icon = "lock"
+cost = 1
+target = "free"
+ground = "wall"
+lasts = 2
+reach = 3
+
+[cards.ember]
+name = "Ember"
+icon = "star"
+cost = 1
+target = "cell"
+ground = "fire"
+lasts = 2
+reach = 3
+
+[cards.grove]
+name = "Grove"
+icon = "plus"
+cost = 0
+target = "cell"
+ground = "thicket"
+reach = 2
+
+[cards.focus]
+name = "Focus"
+icon = "search"
+cost = 0
+target = "none"
+draw = 2
+
+[[boards]]
+name = "The meadow"
+about = "Three raiders who have not met anybody yet."
+colors = ["#5d8f6b", "#548462", "#2f4f42"]
+rows = [
+    "...\"....",
+    ".A....l.",
+    "W...\".r.",
+    ".S....r.",
+    "...\"....",
+]
+# The first cards of the first turn, so that the lesson can count on them.
+first = ["strike", "guard", "dash", "strike", "shove"]
+[boards.you]
+energy = 4
+deck = { strike = 4, shove = 2, guard = 3, dash = 2, smash = 1, shot = 1, mend = 1, focus = 1 }
+[boards.they]
+energy = 3
+wits = 1
+deck = { strike = 5, guard = 2, dash = 1, shove = 1 }
+
+[[boards]]
+name = "The ford"
+about = "Water is slow to cross. The witch likes it when you stand still."
+colors = ["#6f9264", "#66875c", "#3b5238"]
+rows = [
+    "...~~...",
+    ".A..~.l.",
+    "W..\".\"r.",
+    ".S.~..h.",
+    "..~~....",
+]
+[boards.you]
+energy = 4
+deck = { strike = 4, shove = 2, guard = 2, dash = 2, smash = 1, shot = 1, mend = 1, focus = 1, ember = 1, wall = 1 }
+[boards.they]
+energy = 4
+wits = 3
+deck = { strike = 5, guard = 2, dash = 2, shove = 1, ember = 2, mend = 1 }
+
+[[boards]]
+name = "The forge"
+about = "Do not stand beside the brute."
+colors = ["#7a6a62", "#6f6059", "#3d322e"]
+rows = [
+    "..#..f..",
+    ".A....l.",
+    "W..#f.b.",
+    ".S....h.",
+    "..#..f..",
+]
+[boards.you]
+energy = 4
+deck = { strike = 4, shove = 2, guard = 2, dash = 2, smash = 2, shot = 1, mend = 1, focus = 1, ember = 1, wall = 1, grove = 1 }
+[boards.they]
+energy = 3
+wits = 6
+deck = { strike = 5, guard = 2, dash = 2, smash = 1, shove = 2, ember = 1, shot = 1, mend = 1 }

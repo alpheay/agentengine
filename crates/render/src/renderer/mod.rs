@@ -3,9 +3,13 @@
 mod batch;
 mod device;
 pub use device::{Preload, Renderer};
+mod guest;
+pub use guest::{Guest, GuestLayouts, Offer, Offers, Sight};
 pub use world::Warmup;
+mod lamps;
 mod materials;
 mod packing;
+mod skin;
 #[doc(hidden)]
 pub mod reference {
     pub use super::packing::{color, half, normal, tangent};
@@ -14,6 +18,7 @@ mod weld;
 mod world;
 use self::{
     batch::Batch,
+    lamps::{Drawn, Lamps},
     materials::{DEPTH, HALF, Layouts, Materials, OUTPUT, SHADOW},
     world::{Call, Frame, Plan, View, World, linear, triangles},
 };
@@ -161,7 +166,9 @@ struct ScenePass {
     samplers: [Sampler; 10],
     /// For the camera, the shadow maps and the camera at half size.
     frames: Buffer,
-    lights: Buffer,
+    lamps: Lamps,
+    /// For the groups 0 and 2.
+    layouts: [BindGroupLayout; 2],
     frame_groups: [BindGroup; CAMERAS],
     light_group: BindGroup,
     cube: TextureView,
@@ -197,40 +204,48 @@ struct Cascade {
 }
 
 impl ScenePass {
+    /// Group 0 with the uniforms that start at `offset`.
+    fn group(
+        device: &Device,
+        layout: &BindGroupLayout,
+        uniforms: &Buffer,
+        offset: usize,
+        lamps: &Lamps,
+        samplers: &[Sampler; 10],
+        world: &World,
+    ) -> BindGroup {
+        let mut entries: Vec<_> = [uniforms, &lamps.lights, &world.table, &world.instances]
+            .iter()
+            .enumerate()
+            .map(|(b, buffer)| BindGroupEntry { binding: b as u32, resource: buffer.as_entire_binding() })
+            .collect();
+        entries[0].resource = BindingResource::Buffer(BufferBinding {
+            buffer: uniforms,
+            offset: offset as u64,
+            size: BufferSize::new(size_of::<Frame>() as u64),
+        });
+        entries.extend(
+            samplers
+                .iter()
+                .enumerate()
+                .map(|(b, s)| BindGroupEntry { binding: b as u32 + 4, resource: BindingResource::Sampler(s) }),
+        );
+        for (binding, buffer) in [(14, &lamps.maps_table), (15, &lamps.cells)] {
+            entries.push(BindGroupEntry { binding, resource: buffer.as_entire_binding() });
+        }
+        device.create_bind_group(&BindGroupDescriptor { label: Some("frame"), layout, entries: &entries })
+    }
     fn groups(
         gpu: &Gpu,
-        layouts: &Layouts,
+        layout: &BindGroupLayout,
         frames: &Buffer,
-        lights: &Buffer,
+        lamps: &Lamps,
         samplers: &[Sampler; 10],
         world: &mut World,
     ) -> [BindGroup; CAMERAS] {
-        let device = &gpu.device;
-        let draws = world.table.clone();
-        gpu.queue.write_buffer(&draws, 0, bytemuck::cast_slice(world.draws()));
-        std::array::from_fn(|i| {
-            let mut entries: Vec<_> = [frames, lights, &draws, &world.instances]
-                .iter()
-                .enumerate()
-                .map(|(b, buffer)| BindGroupEntry { binding: b as u32, resource: buffer.as_entire_binding() })
-                .collect();
-            entries[0].resource = BindingResource::Buffer(BufferBinding {
-                buffer: frames,
-                offset: i as u64 * (frames.size() / CAMERAS as u64),
-                size: BufferSize::new(size_of::<Frame>() as u64),
-            });
-            entries.extend(
-                samplers
-                    .iter()
-                    .enumerate()
-                    .map(|(b, s)| BindGroupEntry { binding: b as u32 + 4, resource: BindingResource::Sampler(s) }),
-            );
-            device.create_bind_group(&BindGroupDescriptor {
-                label: Some("frame"),
-                layout: &layouts.frame,
-                entries: &entries,
-            })
-        })
+        gpu.queue.write_buffer(&world.table.clone(), 0, bytemuck::cast_slice(world.draws()));
+        let stride = lamps::stride(&gpu.device);
+        std::array::from_fn(|i| Self::group(&gpu.device, layout, frames, i * stride, lamps, samplers, world))
     }
     fn lamp_map(
         device: &Device,
@@ -239,6 +254,7 @@ impl ScenePass {
         shadow: &TextureView,
         compare: &Sampler,
         cube: &TextureView,
+        atlas: Option<&TextureView>,
     ) -> (Option<TextureView>, BindGroup) {
         let spot = enabled.then(|| {
             device
@@ -262,7 +278,7 @@ impl ScenePass {
                 at(0, shadow),
                 BindGroupEntry { binding: 1, resource: BindingResource::Sampler(compare) },
                 at(2, cube),
-                at(3, spot.as_ref().unwrap_or(shadow)),
+                at(3, spot.as_ref().or(atlas).unwrap_or(shadow)),
             ],
         });
         (spot, light)
@@ -292,8 +308,14 @@ impl ScenePass {
         }
         let previous = Some(&self.world);
         let mut world = World::new(gpu, &batch, &self.materials, &mut cache.pages, previous, &cache.layouts)?;
-        let groups = Self::groups(gpu, &cache.layouts, &self.frames, &self.lights, &self.samplers, &mut world);
+        let groups = Self::groups(gpu, &cache.layouts.frame, &self.frames, &self.lamps, &self.samplers, &mut world);
         gpu.check()?;
+        if batch.origin == self.batch.origin {
+            world.inherit(&mut self.world, &self.batch);
+        } else {
+            self.lamps.shift(sub(batch.origin, self.batch.origin));
+        }
+        self.lamps.groups.clear();
         if self.spot.is_some() != batch.spot().is_some() {
             (self.spot, self.light_group) = Self::lamp_map(
                 &gpu.device,
@@ -302,6 +324,7 @@ impl ScenePass {
                 &self.shadow,
                 &self.compare,
                 &self.cube,
+                self.lamps.atlas.as_ref(),
             );
         }
         self.frame_groups = groups;
@@ -421,11 +444,9 @@ impl ScenePass {
             })
         };
         // One upload, with a fixed binding for each camera. No dynamic offset in the draw loop.
-        let alignment = device.limits().min_uniform_buffer_offset_alignment as usize;
-        let stride = size_of::<Frame>().next_multiple_of(alignment);
-        let frames = buffer("frames", stride * CAMERAS, BufferUsages::UNIFORM);
-        let lights = buffer("lights", world::LAMPS * size_of::<world::Light>(), BufferUsages::STORAGE);
-        let frame_groups = Self::groups(gpu, layouts, &frames, &lights, &samplers, &mut world);
+        let frames = buffer("frames", lamps::stride(device) * CAMERAS, BufferUsages::UNIFORM);
+        let lamps = Lamps::new(device);
+        let frame_groups = Self::groups(gpu, &layouts.frame, &frames, &lamps, &samplers, &mut world);
 
         let bind = |label, layout: &BindGroupLayout, resources: &[BindingResource]| {
             let entries: Vec<_> = resources
@@ -449,7 +470,7 @@ impl ScenePass {
         });
         let reflection_cube = as_cube(&cube);
         let (spot, light_group) =
-            Self::lamp_map(device, batch.spot().is_some(), &layouts.light, &shadow, &compare, &reflection_cube);
+            Self::lamp_map(device, batch.spot().is_some(), &layouts.light, &shadow, &compare, &reflection_cube, None);
         let behind_group = bind("behind", &layouts.scene, &[View(&behind), View(&behind_depth)]);
         // The first lens pass needs only the pyramid. Bind its base level
         // again in the unused color slot so it does not depend on scene depth.
@@ -539,7 +560,8 @@ impl ScenePass {
             device: gpu.device.clone(),
             samplers,
             frames,
-            lights,
+            lamps,
+            layouts: [layouts.frame.clone(), layouts.light.clone()],
             frame_groups,
             light_group,
             compare,
@@ -741,12 +763,25 @@ impl ScenePass {
     }
 
     /// Record and submit one frame into the output texture.
-    fn encode(&mut self, gpu: &Gpu, graph: &mut Graph, camera: &crate::View, time: f32) -> Result<Stats> {
+    fn encode(
+        &mut self,
+        gpu: &Gpu,
+        graph: &mut Graph,
+        camera: &crate::View,
+        time: f32,
+        guest: Option<&mut dyn Guest>,
+    ) -> Result<Stats> {
         camera.check()?;
         self.world.directional(gpu, &camera.environment);
         self.batch.environment = camera.environment.clone();
         let view = &View::new(camera, self.quality.size);
-        self.world.choose(gpu, view);
+        self.world.follow(gpu, &self.batch);
+        let limit = self.lamps.limit(&self.batch);
+        match limit {
+            Some(limit) => self.world.choose_many(gpu, view, self.height, &self.batch, limit),
+            None => self.world.choose(gpu, view),
+        }
+        self.world.range(view.pose.origin);
         let ([main, near, far], [a, b]) = self.uniforms(view, time);
         let mut frames = [main, near, far, main];
         let mut casters = [a, b, vec![]];
@@ -771,6 +806,7 @@ impl ScenePass {
             };
             casters[2] = Frustum::new(&pose, half, half, near, far, false).planes.to_vec();
         }
+        let mut lamps = self.light(gpu, view, &mut frames[0])?;
         {
             let half = Frame { pixel: frames[0].pixel.map(|p| p * 2.0), ..frames[0] };
             let size = BufferSize::new(self.frames.size()).expect("five frames");
@@ -784,16 +820,17 @@ impl ScenePass {
                 upload.slice(start..start + size_of::<Frame>()).copy_from_slice(bytemuck::bytes_of(frame));
             }
         }
-        let lights = self.world.lights(&view.pose.inverse());
-        if !lights.is_empty() {
-            gpu.queue.write_buffer(&self.lights, 0, bytemuck::cast_slice(&lights));
-        }
         let mut plan = self.world.plan(&self.materials, view, &casters, self.width);
         if let Some(name) = &self.general
             && let Some(base) = self.materials.kinds.iter().position(|k| k.name == *name)
         {
             let variants = self.materials.kinds[base].state.variants.len();
-            for call in plan.opaque.iter_mut().chain(&mut plan.transparent).chain(plan.shadow.iter_mut().flatten()) {
+            for call in plan
+                .opaque
+                .iter_mut()
+                .chain(&mut plan.transparent)
+                .chain(plan.shadow.iter_mut().chain(&mut lamps.calls).flatten())
+            {
                 if (base..=base + variants).contains(&call.kind) {
                     call.kind = base;
                 }
@@ -811,15 +848,17 @@ impl ScenePass {
             }
             if skip == "shadow" || skip == "all" {
                 plan.shadow = Default::default();
+                self.lamps.forget(&mut lamps);
             }
         }
         self.world.motion(graph);
+        self.world.bend(gpu, graph, &plan, &lamps.calls)?;
         if !self.world.compact.is_empty() {
             let lines = self.shadow_lines();
             let mut pass = graph.compute("assembly visibility");
             for c in &mut self.world.compact {
                 c.issued.clear();
-                c.prepare(gpu, &mut pass, view, &casters, self.width, &frames, lines);
+                c.prepare(gpu, &mut pass, view, &casters, self.width, &frames, lines, &lamps.reach);
             }
             for cmd in plan.opaque.iter().chain(&plan.transparent).chain(plan.shadow[..2].iter().flatten()) {
                 if !cmd.commands.is_empty() {
@@ -827,14 +866,42 @@ impl ScenePass {
                 }
             }
         }
-        self.record(graph, &plan);
+        if let Some(sent) = lamps.sent.take() {
+            graph.encoder.on_submitted_work_done(sent);
+        }
+        let visit = guest::Visit::new(self, guest, gpu, graph, view, frames[0].clip)?;
+        self.record(graph, &plan, &lamps, &visit);
+        let shadows = || plan.shadow.iter().chain(&lamps.calls);
         let stats = Stats {
-            draws: plan.opaque.len() + plan.transparent.len() + plan.shadow.iter().map(Vec::len).sum::<usize>(),
+            draws: plan.opaque.len() + plan.transparent.len() + shadows().map(Vec::len).sum::<usize>(),
             visible: triangles(&plan.opaque) + triangles(&plan.transparent),
-            shadow: plan.shadow.iter().map(|s| triangles(s)).sum(),
+            shadow: shadows().map(|s| triangles(s)).sum(),
             clear: plan.clear,
         };
         Ok(stats)
+    }
+
+    /// The lamps of this picture, and the shadow maps that it has to draw for them.
+    fn light(&mut self, gpu: &Gpu, view: &View, frame: &mut Frame) -> Result<Drawn> {
+        let size = [self.width, self.height];
+        let (world, batch) = (&mut self.world, &self.batch);
+        let (drawn, rebind) = self.lamps.prepare(gpu, view, size, self.exact, world, batch, &self.materials, frame)?;
+        let device = &gpu.device;
+        let [layout, light] = &self.layouts;
+        if rebind.atlas {
+            let (shadow, compare, cube) = (&self.shadow, &self.compare, &self.cube);
+            self.light_group = Self::lamp_map(device, false, light, shadow, compare, cube, self.lamps.atlas.as_ref()).1;
+        }
+        if rebind.buffers {
+            self.frame_groups = Self::groups(gpu, layout, &self.frames, &self.lamps, &self.samplers, &mut self.world);
+            self.lamps.groups.clear();
+        }
+        for i in self.lamps.groups.len()..drawn.jobs.len() {
+            let (lamps, offset) = (&self.lamps, i * lamps::stride(device));
+            let group = Self::group(device, layout, &lamps.faces, offset, lamps, &self.samplers, &self.world);
+            self.lamps.groups.push(group);
+        }
+        Ok(drawn)
     }
 
     /// The height of one shadow map of the sun.
@@ -843,7 +910,33 @@ impl ScenePass {
         if whole { self.quality.shadow_size } else { self.quality.shadow_size / 2 }
     }
 
-    fn record(&self, graph: &mut Graph, plan: &Plan) {
+    /// All maps of the lamps in one pass, each in its place of the atlas.
+    fn lamp_shadows(&self, graph: &mut Graph, drawn: &Drawn) {
+        let Some(atlas) = self.lamps.atlas.as_ref().filter(|_| !drawn.jobs.is_empty()) else { return };
+        let load = if drawn.all { LoadOp::Clear(0.) } else { LoadOp::Load };
+        let mut pass = graph.render("lamp shadows", &[], Some(depth(atlas, load, StoreOp::Store)));
+        let place = |pass: &mut RenderPass, job| {
+            let ([x, y], size) = self.lamps.place(job);
+            pass.set_viewport(x as f32, y as f32, size as f32, size as f32, 0., 1.);
+            pass.set_scissor_rect(x, y, size, size);
+        };
+        if !drawn.all {
+            pass.set_pipeline(&self.world.clear);
+            for job in &drawn.jobs {
+                place(&mut pass, *job);
+                pass.draw(0..3, 0..1);
+            }
+        }
+        for ((job, calls), group) in drawn.jobs.iter().zip(&drawn.calls).zip(&self.lamps.groups) {
+            if !calls.is_empty() {
+                place(&mut pass, *job);
+                pass.set_bind_group(0, group, &[]);
+                self.calls(&mut pass, calls, true);
+            }
+        }
+    }
+
+    fn record(&self, graph: &mut Graph, plan: &Plan, lamps: &Drawn, visit: &guest::Visit) {
         let (width, lines) = (self.quality.shadow_size, self.shadow_lines());
         {
             let mut pass = graph.render("shadow", &[], Some(depth(&self.shadow, LoadOp::Clear(0.0), StoreOp::Store)));
@@ -861,6 +954,7 @@ impl ScenePass {
             pass.set_bind_group(0, &self.frame_groups[3], &[]);
             self.calls(&mut pass, &plan.shadow[2], true);
         }
+        self.lamp_shadows(graph, lamps);
         let cube = self.sky_kind().and_then(|k| self.materials.cube[k].as_ref());
         if let (Some(r), Some(pipeline)) = (&self.reflection, cube)
             && !self.skips("reflection")
@@ -905,7 +999,7 @@ impl ScenePass {
         let apart = plan.transparent.iter().any(|c| {
             let kind = self.materials.kinds.get(c.kind);
             kind.is_some_and(|k| k.state.reads_scene || k.state.half)
-        });
+        }) || visit.apart();
         {
             let background = self.batch.environment.background.to_array().map(f64::from);
             let clear = Color { r: background[0], g: background[1], b: background[2], a: background[3] };
@@ -925,14 +1019,15 @@ impl ScenePass {
             self.shared(&mut pass);
             pass.set_bind_group(3, &self.early_group, &[]);
             self.calls(&mut pass, &plan.opaque, false);
+            visit.solid(self, &mut pass);
             self.sky_pass(&mut pass);
             if !apart {
                 self.shared(&mut pass);
-                self.calls(&mut pass, &plan.transparent, false);
+                visit.blend(self, &mut pass, plan);
             }
         }
         if apart {
-            self.over(graph, plan);
+            self.over(graph, plan, visit);
         }
         for (view, group) in self.screen[1..].iter().zip(&self.blur_groups) {
             if self.skips("blur") {
@@ -975,7 +1070,7 @@ impl ScenePass {
     }
 
     /// Copy the solid scene, then draw what reads that copy and the rest that blends.
-    fn over(&self, graph: &mut Graph, plan: &Plan) {
+    fn over(&self, graph: &mut Graph, plan: &Plan, visit: &guest::Visit) {
         {
             let mut pass =
                 graph.render("copy depth", &[Some(target(&self.behind_depth, LoadOp::Clear(Color::BLACK)))], None);
@@ -1014,7 +1109,7 @@ impl ScenePass {
             let mut pass = graph.render("transparent", &[Some(attachment)], Some(depth));
             self.shared(&mut pass);
             pass.set_bind_group(3, &self.behind_group, &[]);
-            self.calls(&mut pass, &plan.transparent, false);
+            visit.blend(self, &mut pass, plan);
         }
     }
 
@@ -1092,15 +1187,27 @@ impl ScenePass {
         })
     }
     fn calls(&self, pass: &mut RenderPass, calls: &[Call], shadow: bool) {
+        self.calls_with(pass, calls, shadow, (!shadow).then(|| self.single_half(calls)).flatten());
+    }
+    fn calls_with(&self, pass: &mut RenderPass, calls: &[Call], shadow: bool, half: Option<&Call>) {
         let (mut kind, mut group, mut page) = (None, None, None);
-        let half = (!shadow).then(|| self.single_half(calls)).flatten();
         for call in calls {
             if half.is_some_and(|c| std::ptr::eq(c, call)) {
                 // Its picture is ready. Blend it in where it belongs in the order.
-                pass.set_pipeline(&self.materials.upsample);
-                pass.set_bind_group(0, &self.half_group, &[]);
-                pass.draw(0..3, 0..1);
-                pass.set_bind_group(0, &self.frame_groups[0], &[]);
+                if let Some(over) = &self.materials.over[call.kind] {
+                    pass.set_pipeline(over);
+                    self.material(pass, call);
+                    pass.set_bind_group(3, &self.half_group, &[]);
+                    self.world.bind(pass, call.page);
+                    self.issue(pass, call);
+                    pass.set_bind_group(3, &self.behind_group, &[]);
+                    page = Some(call.page);
+                } else {
+                    pass.set_pipeline(&self.materials.upsample);
+                    pass.set_bind_group(0, &self.half_group, &[]);
+                    pass.draw(0..3, 0..1);
+                    pass.set_bind_group(0, &self.frame_groups[0], &[]);
+                }
                 (kind, group) = (None, None);
                 continue;
             }

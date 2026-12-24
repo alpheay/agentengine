@@ -51,18 +51,33 @@ library![
     "include/floating_origin.wgsl",
     "include/frame.wgsl",
     "include/lighting.wgsl",
+    "include/model.wgsl",
     "include/sky.wgsl",
+    "include/soft.wgsl",
     "include/spatial.wgsl",
     "include/std.wgsl",
     "blur.wgsl",
+    "contact.wgsl",
     "copy_depth.wgsl",
     "grade.wgsl",
     "gradient_sky.wgsl",
+    "model.wgsl",
+    "model_blend.wgsl",
+    "model_cut.wgsl",
+    "model_double.wgsl",
     "reflection.wgsl",
     "shadow.wgsl",
+    "soft.wgsl",
+    "soft_glass.wgsl",
+    "soft_model.wgsl",
+    "soft_model_blend.wgsl",
+    "soft_model_cut.wgsl",
+    "soft_model_double.wgsl",
     "standard.wgsl",
     "standard_glass.wgsl",
     "standard_unshaded.wgsl",
+    "stars.wgsl",
+    "studio.wgsl",
     "upsample.wgsl",
 ];
 /// A shader of the engine such as `include/frame.wgsl`. Every shader folder has them all, without a copy.
@@ -289,10 +304,9 @@ impl Pipelines {
         Ok(())
     }
     pub fn get(&self, name: &str) -> Result<&Pipeline> {
-        self.recipes
-            .iter()
-            .position(|r| r.name == name)
-            .and_then(|i| self.loaded.as_ref()?.get(i))
-            .ok_or_else(|| Fault::new(format!("Unloaded pipeline: {name}")))
+        self.recipes.iter().position(|r| r.name == name).and_then(|i| self.loaded.as_ref()?.get(i)).ok_or_else(|| {
+            Fault::new(format!("Unloaded pipeline: {name}"))
+                .fix("Declare it under this name, then load all pipelines before the first picture.")
+        })
     }
 }

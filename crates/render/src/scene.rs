@@ -1,4 +1,4 @@
-use crate::{Light, Material, Mesh, Pose};
+use crate::{LampShadow, Light, Material, Mesh, Pose};
 use agentengine_core::{Aabb, Color, Fault, Result, Transform3D};
 use std::{
     ops::{Index, IndexMut},
@@ -148,6 +148,8 @@ pub struct Node {
     pub visible: bool,
     pub layers: u32,
     pub shadow: Shadow,
+    /// Of a `Light`: whether it casts shadows, and how they look. Any number of lamps can.
+    pub casts: Option<LampShadow>,
     /// Godot turns the normals of copies by their plain matrix, and those of a node by the
     /// inverse transpose. Set this where the copies stand for nodes of Godot.
     pub upright_normals: bool,
@@ -168,6 +170,7 @@ impl Default for Node {
             visible: true,
             layers: 1,
             shadow: Shadow::On,
+            casts: None,
             upright_normals: false,
             priority: 0,
             range: None,
@@ -184,6 +187,11 @@ impl Default for Node {
 impl Node {
     pub fn at(mut self, transform: Transform3D) -> Self {
         self.transform = transform;
+        self
+    }
+    /// Give a lamp shadows: `Node::from(Light { range: 8., ..Default::default() }).casts(LampShadow::default())`.
+    pub fn casts(mut self, shadow: LampShadow) -> Self {
+        self.casts = Some(shadow);
         self
     }
     pub(crate) fn plain_normals(&self) -> bool {

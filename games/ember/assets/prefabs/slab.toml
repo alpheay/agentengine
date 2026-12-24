@@ -1,0 +1,8 @@
+# Sinks into the ground when somebody comes near.
+mesh.box.size = [2.4, 2.7, 0.24]
+material = { color = "#6b4a2e", texture = "textures/bricks.png", normal = "textures/bricks_bumps.png", tile = 5, roughness = 0.7 }
+solid = {}
+body.kind = "kinematic"
+door = { travel = [0, -2.72, 0] }
+parts.ring = { at = [0, 0, 0.13], transform.rotation = [90, 0, 0], mesh.torus = { radius = 0.3, thickness = 0.04 }, material = { color = "#c08a40", metallic = 1, roughness = 0.35 } }
+parts.ring_behind = { at = [0, 0, -0.13], transform.rotation = [90, 0, 0], mesh.torus = { radius = 0.3, thickness = 0.04 }, material = { color = "#c08a40", metallic = 1, roughness = 0.35 } }

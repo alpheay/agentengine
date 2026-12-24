@@ -1,0 +1,11 @@
+# The end of a level.
+sprite = { image = "beacon.png", layer = 2, lighting = "unlit", tint = "#8088a8" }
+sprite_animation = { clip = "dark" }
+beacon = {}
+[parts.light]
+at = [0, 2.1]
+light2 = { color = "#ffb765", radius = 18, energy = 0, size = 0.4, falloff = 1.5 }
+glow = { energy = 0 }
+[parts.fire]
+at = [0, 2]
+emitter = { effect = "beacon", on = false }

@@ -1,7 +1,9 @@
 # Instructions for coding agents
 
-Agent Engine is a library in Rust for desktop games. Read the README of a crate before you change it:
-it holds the interface, the invariants and how to test.
+Agent Engine is a game engine in Rust for desktop games. Its users are coding agents like you.
+[docs/Design.md](docs/Design.md) has the principles and the layers. Read the README of a crate before you change
+it: it holds the interface, the invariants and how to test. To make a game with the engine, do not work here:
+use `agentengine new` and follow the AGENTS.md of that game.
 
 ## This repository is public
 
@@ -14,10 +16,11 @@ make a small one in the test.
 1. Keep the engine general. A rule that only one game has belongs in that game. Give the engine the
    hook, and let the game pass a value, a shader or a closure.
 2. No crate here may depend on a crate outside this repository, other than those on crates.io.
-3. `agentengine-core` and `agentengine-sim` never reach the GPU, the window or a clock. The same
-   commands give the same state on every computer. Use `math::real`, never `f64::sin`.
-4. Report a problem as a `Fault` with a cause and a fix that the reader can act on. Do not panic on
-   the content of a file.
+3. The state layer (`core`, `sim`, `reflect`, `world`, `scene`, `physics`, `nav`, `animation`) never reaches
+   the GPU, the window or a clock. The same commands give the same state on every computer. Use
+   `math::real`, never `f64::sin`.
+4. Report a problem as a `Fault` with a cause and a fix that the reader can act on, and with the closest
+   name that exists. Do not panic on the content of a file.
 5. After `finish_loading` nothing compiles a shader. Prepare a new pipeline while loading.
 6. Test behaviour with small tests, next to those that exist. A test that draws must also work
    without a window.

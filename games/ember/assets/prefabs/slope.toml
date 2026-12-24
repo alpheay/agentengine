@@ -1,0 +1,3 @@
+mesh.wedge = {}
+material = { color = "#a3a6b0", texture = "textures/bricks.png", normal = "textures/bricks_bumps.png", tile = 3, roughness = 0.88 }
+solid = {}

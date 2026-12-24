@@ -43,6 +43,12 @@ struct Frame {
     spot_clip: mat4x4f,
     // Where the zero of all positions is in the world, on whole multiples of 1024 m.
     origin: vec3f,
+    // Columns, rows and slices of the grid of lamps, all 0 without one. `lamp_cell`
+    // reads this and the next.
+    lamp_grid: vec4u,
+    // Scale and shift of the slices, the depth behind which there are no lamps, and one over
+    // the width of the atlas in `spot_depth`.
+    lamp_depth: vec4f,
 }
 
 struct Light {
@@ -55,8 +61,29 @@ struct Light {
     // Below -1 for a light that shines everywhere.
     cone: f32,
     cone_attenuation: f32,
+    // Of the one spotlight whose map `frame.spot_clip` belongs to.
     casts_shadow: f32,
-    pad: f32,
+    layers: u32,
+}
+
+// The shadow of one lamp in the atlas.
+struct LampMap {
+    // Rows of the transform from the space of the camera to that of the lamp.
+    to_lamp: array<vec4f, 3>,
+    // The corners of the six faces in steps of 64 texels, 8 bits per number.
+    tiles: vec3u,
+    // 0 without a shadow, 1 for a cone and 6 for a lamp that shines everywhere.
+    faces: u32,
+    // Texels of one face, and one over half its width at distance 1.
+    size: f32,
+    spread: f32,
+    // depth = x + y / distance
+    depth: vec2f,
+    // Of the filter, in texels.
+    radius: f32,
+    bias: f32,
+    opacity: f32,
+    pad: u32,
 }
 
 struct Draw {
@@ -68,7 +95,7 @@ struct Draw {
     // Bit 0 requests motion. Bits 1 and 2 exclude the sun and fill light. Bit 3 marks
     // copies with plain normals.
     mode: u32,
-    pad: u32,
+    layers: u32,
 }
 
 struct Instance {
@@ -95,11 +122,16 @@ struct Instance {
 @group(0) @binding(11) var linear_mipmap_repeat: sampler;
 @group(0) @binding(12) var linear_mipmap_anisotropic_clamp: sampler;
 @group(0) @binding(13) var linear_mipmap_anisotropic_repeat: sampler;
+// One for each of `lights`. Only read with a grid.
+@group(0) @binding(14) var<storage, read> lamp_maps: array<LampMap>;
+// Where the list of each cell starts, and then the lists.
+@group(0) @binding(15) var<storage, read> lamp_cells: array<u32>;
 
 // Only the color passes bind these.
 @group(2) @binding(0) var shadow_atlas: texture_depth_2d;
 @group(2) @binding(1) var shadow_compare: sampler_comparison;
 @group(2) @binding(2) var radiance: texture_cube<f32>;
+// The map of the one spotlight that has its own, or else the atlas of all lamps.
 @group(2) @binding(3) var spot_depth: texture_depth_2d;
 @group(3) @binding(0) var scene_color_texture: texture_2d<f32>;
 @group(3) @binding(1) var scene_depth_texture: texture_2d<f32>;
@@ -113,4 +145,43 @@ fn scene_color(uv: vec2f) -> vec4f {
 fn scene_depth(uv: vec2f) -> vec4f {
     let at = clamp(vec2i(floor(uv * frame.viewport)), vec2i(0), vec2i(frame.viewport) - 1);
     return vec4f(textureLoad(scene_depth_texture, at, 0).r, 0.0, 0.0, 1.0);
+}
+
+// The cell of the grid of lamps that a point in view space lies in: where its lamps start and end in
+// `lamp_cells`, counted in half words. A fragment shader can read it, a vertex shader cannot.
+fn lamp_cell(point: vec3f) -> vec2u {
+    let depth = -point.z;
+    if depth > frame.lamp_depth.z {
+        return vec2u(0u);
+    }
+    let grid = frame.lamp_grid.xyz;
+    let w = frame.clip[2].w * point.z + frame.clip[3].w;
+    let picture = vec2f(frame.clip[0].x * point.x, -frame.clip[1].y * point.y) / w * 0.5 + 0.5;
+    let slice = log2(max(depth, 1e-6)) * frame.lamp_depth.x + frame.lamp_depth.y;
+    let cell = vec3u(clamp(vec3f(picture * vec2f(grid.xy), slice), vec3f(0.0), vec3f(grid) - 1.0));
+    let index = (cell.z * grid.y + cell.y) * grid.x + cell.x;
+    return vec2u(lamp_cells[index], lamp_cells[index + 1u]);
+}
+
+// Which face of a cube a direction points to, and the direction as this face sees it: right, up
+// and the distance along its axis. `turn` in maps.rs of the renderer does the same.
+fn lamp_side(v: vec3f) -> u32 {
+    let size = abs(v);
+    if size.z >= size.x && size.z >= size.y {
+        return select(1u, 0u, v.z < 0.0);
+    }
+    if size.x >= size.y {
+        return select(3u, 2u, v.x < 0.0);
+    }
+    return select(5u, 4u, v.y < 0.0);
+}
+fn lamp_face(face: u32, v: vec3f) -> vec3f {
+    switch face {
+        case 0u: { return vec3f(v.x, v.y, -v.z); }
+        case 1u: { return vec3f(-v.x, v.y, v.z); }
+        case 2u: { return vec3f(-v.z, v.y, -v.x); }
+        case 3u: { return vec3f(v.z, v.y, v.x); }
+        case 4u: { return vec3f(v.x, -v.z, -v.y); }
+        default: { return vec3f(v.x, v.z, v.y); }
+    }
 }

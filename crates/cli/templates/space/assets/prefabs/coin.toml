@@ -1,0 +1,5 @@
+coin = {}
+mesh.cylinder = { radius = 0.32, height = 0.08 }
+transform.rotation = [90, 0, 0]
+material = { color = "#ffc94d", emission = "#ffb020", energy = 0.35, roughness = 0.3 }
+light = { color = "#ffc94d", energy = 0.6, range = 3 }

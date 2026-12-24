@@ -1,9 +1,9 @@
 //! Errors as data: where, what went wrong and what to do about it.
 use std::fmt;
 
-pub type Result<T, E = Fault> = std::result::Result<T, E>;
+pub type Result<T = (), E = Fault> = std::result::Result<T, E>;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Fault {
     /// Path of the file at fault, or empty when no file is involved.
     pub file: String,
@@ -46,6 +46,13 @@ impl fmt::Display for Fault {
     }
 }
 
+/// The same text as `Display`: a test that ends with a fault, and `unwrap`, print this one.
+impl fmt::Debug for Fault {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
+    }
+}
+
 impl std::error::Error for Fault {}
 
 impl From<std::io::Error> for Fault {
@@ -81,4 +88,16 @@ pub fn retry_owned<T, U>(
         }
     }
     op(item).map_err(|(_, e)| e)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_test_that_ends_with_a_fault_prints_what_a_person_can_read() {
+        let test = || -> Result { Err(Fault::new("there is no `hreo`").at("scenes/a.toml", 3).fix("write `hero`")) };
+        let shown = "scenes/a.toml:3: there is no `hreo` (fix: write `hero`)";
+        assert_eq!(format!("{:?}", test().unwrap_err()), shown);
+    }
 }

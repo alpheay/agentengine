@@ -1,6 +1,6 @@
 //! Snapshot of the visible resources and their slots for a draw list.
 use super::world::Stream;
-use crate::{Content, Environment, Instance, Light, Material, Mesh, NodeId, Pose, Scene, Shadow, View};
+use crate::{Content, Environment, Instance, LampShadow, Light, Material, Mesh, NodeId, Pose, Scene, Shadow, View};
 use std::{
     collections::HashMap,
     sync::{Arc, OnceLock},
@@ -66,6 +66,25 @@ pub struct Object {
     pub range: [f64; 2],
     pub margins: [f64; 2],
 }
+/// A visible lamp.
+#[derive(Clone, Copy)]
+pub struct Lamp {
+    pub id: NodeId,
+    pub pose: Pose,
+    pub layers: u32,
+    pub light: Light,
+    /// What `Node::casts` says.
+    pub casts: Option<LampShadow>,
+}
+impl Lamp {
+    fn new(id: NodeId, node: &crate::Node, pose: Pose, light: &Light) -> Self {
+        Self { id, pose, layers: node.layers, light: *light, casts: node.casts }
+    }
+    /// The shadow it asks for in either way.
+    pub fn shadow(&self) -> Option<LampShadow> {
+        self.casts.or_else(|| self.light.spot.is_some_and(|s| s.shadow).then(LampShadow::default))
+    }
+}
 #[derive(Default)]
 pub struct Batch {
     pub assemblies: super::world::assembly::Assemblies,
@@ -73,7 +92,7 @@ pub struct Batch {
     pub meshes: Vec<Mesh>,
     pub instances: Vec<Object>,
     pub materials: Vec<Material>,
-    pub lamps: Vec<(Pose, u32, Light)>,
+    pub lamps: Vec<Lamp>,
     pub sky: Option<usize>,
     pub post: Option<usize>,
     pub environment: Environment,
@@ -130,7 +149,7 @@ impl Batch {
                     }
                 }
                 Content::Light(l) => {
-                    result.lamps.push((pose, node.layers, *l));
+                    result.lamps.push(Lamp::new(id, node, pose, l));
                     return;
                 }
                 _ => return,
@@ -206,9 +225,24 @@ impl Batch {
     }
 }
 
+impl Object {
+    /// Around a mesh that has changed since the list was made, or around all its copies.
+    pub fn bounds_of(&self, mesh: &Mesh) -> [f64; 6] {
+        multimesh_bounds(mesh, self.multimesh.as_ref().map_or(&[], |items| items))
+    }
+}
+
 impl Batch {
+    /// The spotlight with a map of its own: the only lamp with a shadow, which asks for it with
+    /// `Spot::shadow` alone.
     pub fn spot(&self) -> Option<(Pose, crate::Light)> {
-        self.lamps.iter().find(|(_, _, l)| l.spot.is_some_and(|s| s.shadow)).map(|(pose, _, l)| (*pose, *l))
+        let mut all = self.lamps.iter().filter(|l| l.shadow().is_some());
+        let first = all.next().filter(|l| l.casts.is_none())?;
+        all.next().is_none().then_some((first.pose, first.light))
+    }
+    /// Whether lamps have their shadows in the atlas.
+    pub fn atlas(&self) -> bool {
+        self.lamps.iter().any(|l| l.shadow().is_some()) && self.spot().is_none()
     }
     /// Check edits through IndexMut/get_mut before accepting the fast path.
     /// The node transform can change independently of the instance array.
@@ -230,11 +264,15 @@ impl Batch {
                 Content::Group => return,
                 Content::Light(l) => {
                     if let Some(entry) = self.lamps.get_mut(lamps) {
-                        if entry.2.spot.is_some_and(|s| s.shadow) != l.spot.is_some_and(|s| s.shadow) {
+                        let next = Lamp::new(id, node, pose, l);
+                        // One more or one less can move all shadows to the atlas or back.
+                        if entry.shadow().is_some() != next.shadow().is_some()
+                            || entry.casts.is_some() != next.casts.is_some()
+                        {
                             valid = false;
                             return;
                         }
-                        *entry = (pose, node.layers, *l)
+                        *entry = next
                     } else {
                         valid = false
                     }

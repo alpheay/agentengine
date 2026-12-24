@@ -573,6 +573,34 @@ fn a_preload_in_play_compiles_nothing() -> Result<()> {
 }
 
 #[test]
+fn a_scene_with_an_assembly_is_preloaded_for_a_clear_background() -> Result<()> {
+    let gpu = Gpu::headless()?;
+    let mut graph = Graph::new(&gpu, 0)?;
+    let mut registry = Shaders::default();
+    registry.load::<Standard>("")?;
+    let mut scene = Scene::new();
+    let part = Part { mesh: triangle(&Material::new(Standard::default()))?, instance: Instance::default() };
+    scene.add(Assembly::new(vec![part])?);
+    let mut view = View::default();
+    view.environment.background = Color::new(0., 0., 0., 0.);
+    let quality = Quality { size: [64, 64], shadow_size: 64, ..Default::default() };
+    let mut r = renderer(&gpu)?;
+    r.set_quality(quality);
+    r.preload(&gpu, &registry)?;
+    r.preload_with(&gpu, &[Preload { shaders: &registry, quality, scenes: vec![(&scene, &view)] }])?;
+    r.finish_loading();
+    let made = gpu.pipelines_made();
+    r.draw(&gpu, &mut graph, &scene, &view)?.0.wait(&gpu)?;
+    assert_eq!(gpu.pipelines_made(), made);
+    let mut r = renderer(&gpu)?;
+    r.preload(&gpu, &registry)?;
+    r.finish_loading();
+    let fault = r.draw(&gpu, &mut graph, &scene, &view).map(|_| ()).unwrap_err();
+    assert!(fault.fix.contains("preload_with"), "{fault}");
+    Ok(())
+}
+
+#[test]
 fn a_hidden_engine_is_ready_before_boarding() -> Result<()> {
     let gpu = Gpu::headless()?;
     let mut r = renderer(&gpu)?;

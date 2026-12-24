@@ -8,6 +8,7 @@ mod assets;
 mod blob;
 mod cook;
 mod dds;
+mod figure;
 mod font;
 mod gltf;
 mod manifest;
@@ -21,16 +22,22 @@ mod sound;
 mod sources;
 mod store;
 mod svg;
+mod text;
 mod texture;
 mod watch;
 
 pub use assets::{Asset, Assets, Handle};
 pub use cook::{Report, Root, cook};
+pub use figure::{
+    Alpha, Animation, Channel, Event, Finish, Interpolation, Joint, Light, LightKind, Morph, Path, Skin, UvTransform,
+};
 pub use font::Font;
+pub use gltf::{Gltf, read_gltf};
 pub use manifest::{Entry, Kind, Manifest};
 pub use model::{Lod, Material, Mesh, Model, Node, Surface, octahedral_decode, octahedral_encode};
 pub use numbers::{NumberType, Numbers};
 pub use sound::{Codec, Sound, Stream};
 pub use store::write_pack;
+pub use text::Text;
 pub use texture::{Format, Region, Texture, add_levels};
 pub use watch::{Change, Watcher};
