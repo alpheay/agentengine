@@ -2,7 +2,7 @@
 use crate::{
     input::{Device, Dir},
     node::{Node, Role, is},
-    ui::{Came, Cue, Seek, Told, Ui},
+    ui::{Came, Cue, Press, Seek, Source, Told, Ui},
 };
 use agentengine_core::{Rect2, Vec2};
 
@@ -41,6 +41,8 @@ impl Ui {
             }
             // Only one at a time listens for a key.
             self.listens = None;
+            // Nobody holds a button any more that they have left with the keys.
+            self.press = self.press.filter(|press| press.id == id || matches!(press.source, Source::Button(_)));
         }
         self.focus = Some(id);
         self.reveal = visible;
@@ -74,8 +76,10 @@ impl Ui {
                 self.focus = None;
                 fresh = true;
             }
-            // What was near belongs to the other one.
+            // What was near belongs to the other one, and what was held lies below it.
             self.focus_parent = 0;
+            let inside = |press: &Press| self.scene.find(press.id).is_some_and(|i| self.scope_nodes().contains(&i));
+            self.press = self.press.filter(inside);
             self.scope = id;
             self.reveal = true;
             self.focus_visible = self.device != Device::Mouse;
@@ -330,9 +334,9 @@ impl Ui {
         self.scroll_to(row, true);
         if let Some((path, act)) = seek.act {
             self.rearrange();
-            if let Err(fault) = self.act(&path, act) {
-                self.refused.push(fault);
-            }
+            // The program sees it in its next pass.
+            self.again = true;
+            self.act_in_turn(&path, act);
             return true;
         }
         if let Some(i) = self.scene.below(row).find(|i| self.scene.nodes[*i].takes_focus()) {

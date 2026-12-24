@@ -72,7 +72,8 @@ assert!(ui.problems().is_empty());
 - The picture of a frame shows what the input before it caused: `frame` runs the description again when something was
   used. So describe from state, and change state only when a response says so.
 - A widget is known by the names around it and its label. Give `id` to one whose label changes.
-- A page or dialog with something to use always has a focus. A dialog gives it back. A `hud` never takes keys.
+- A page or dialog with something to use always has a focus. A dialog gives it back. What opened last lies on top.
+  A `hud` never takes keys.
 - A release goes to whoever got the press, the interface or the game.
 - Lengths are logical pixels of a window of 1280x720 and grow with it. Events and `caret` are pixels of the window.
 - Time comes from `Screen::time` only. The same events at the same times give the same pictures.

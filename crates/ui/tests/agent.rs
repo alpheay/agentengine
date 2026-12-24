@@ -294,3 +294,29 @@ fn events_and_acts_can_come_from_a_file() {
         assert_eq!(parse::<Act>(&act.to_value()).unwrap(), act);
     }
 }
+
+#[test]
+fn acts_on_rows_far_away_come_one_after_the_other() {
+    let mut stage = stage();
+    let (mut bought, mut weapon, mut taken) = (Vec::new(), 0, 0);
+    let mut page = |ui: &mut Ui| {
+        ui.height(200).list("items", 10_000, |ui, row| {
+            if ui.button("Buy").clicked() {
+                bought.push(row);
+            }
+        });
+        // Its middle is not a choice, so a click takes what is chosen.
+        taken += u32::from(ui.radial("wheel", &mut weapon, &["Bow", "Axe", "Rope"]).clicked());
+    };
+    stage.frame(&mut page);
+    for row in [500, 9000, 3] {
+        stage.ui.act(&format!("items/{row}/buy"), Act::Click).unwrap();
+    }
+    stage.ui.act("items/7/sell", Act::Click).unwrap();
+    stage.ui.act("wheel", Act::Set(json!("Rope"))).unwrap();
+    stage.ui.act("wheel", Act::Click).unwrap();
+    stage.wait(0.1, &mut page);
+    let refused: Vec<String> = stage.ui.take_refused().iter().map(|fault| fault.cause.clone()).collect();
+    assert_eq!((bought, weapon, taken), (vec![500, 9000, 3], 2, 1));
+    assert!(refused.len() == 1 && refused[0].contains("items/7/sell"), "{refused:?}");
+}

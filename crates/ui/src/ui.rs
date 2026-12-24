@@ -95,6 +95,8 @@ pub(crate) enum Queued {
     Repeat(Dir),
     /// From an agent, for this widget.
     Told(u64, Told),
+    /// The same, if it has to look where the widget is by then.
+    Act(String, crate::Act),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -245,8 +247,9 @@ impl Scene {
         }
     }
 
-    /// The order in which the nodes are painted: the page, then every layer.
-    fn arrange(&mut self) {
+    /// The order in which the nodes are painted: the page, then every layer. `opened` are the layers of the last
+    /// picture: what is new lies above them, wherever the program describes it.
+    fn arrange(&mut self, opened: &mut Vec<u64>) {
         for (i, node) in self.nodes.iter().enumerate() {
             self.index.insert(node.id, i as u32);
             if node.is(is::LAYER) {
@@ -254,13 +257,19 @@ impl Scene {
             }
         }
         // Messages stay above dialogs, and a tooltip above everything.
-        let rank = |i: &u32| match self.nodes[*i as usize].role {
-            Role::Tooltip => 2,
-            Role::Toast => 1,
-            _ => 0,
+        let rank = |i: &u32| {
+            let node = &self.nodes[*i as usize];
+            let kind = match node.role {
+                Role::Tooltip => 2,
+                Role::Toast => 1,
+                _ => 0,
+            };
+            (kind, opened.iter().position(|id| *id == node.id).unwrap_or(usize::MAX))
         };
         let mut layers = std::mem::take(&mut self.layers);
         layers.sort_by_key(rank);
+        opened.clear();
+        opened.extend(layers.iter().map(|i| self.nodes[*i as usize].id));
         self.layers = layers;
         for k in 0..=self.layers.len() {
             let start = if k == 0 { 0 } else { self.layers[k - 1] as usize };
@@ -352,6 +361,8 @@ pub struct Ui {
     pub(crate) focus_parent: u64,
     pub(crate) history: Vec<u64>,
     pub(crate) scope: u64,
+    /// Layers from the bottom to the top.
+    opened: Vec<u64>,
     /// Dialogs and menus that are open, with the focus below each.
     pub(crate) returns: Vec<(u64, Option<u64>)>,
     pub(crate) press: Option<Press>,
@@ -429,6 +440,7 @@ impl Ui {
             focus_parent: 0,
             history: Vec::new(),
             scope: 1,
+            opened: Vec::new(),
             returns: Vec::new(),
             press: None,
             carry: None,
@@ -516,6 +528,8 @@ impl Ui {
         self.frame += 1;
         self.screen = screen.clone();
         let scale = screen.scale();
+        // It stays at its pixel of the window when that gets another size.
+        self.pointer = self.pointer.map(|at| at * f64::from(self.area.scale / scale));
         let margin = self.theme.space.margin;
         self.area = Area {
             size: [screen.size.x / scale, screen.size.y / scale],
@@ -552,7 +566,7 @@ impl Ui {
             self.scene.nodes[open.node as usize].end = self.scene.nodes.len() as u32;
         }
         self.lay_out(fonts)?;
-        self.scene.arrange();
+        self.scene.arrange(&mut self.opened);
         let more = self.lists_need_more() | self.bars_change();
         self.settle_focus();
         if std::mem::take(&mut self.reveal) {
@@ -673,13 +687,14 @@ impl Ui {
                 Some(Queued::Event(event)) => self.route(&event),
                 Some(Queued::Repeat(dir)) => self.steer(dir, true),
                 Some(Queued::Told(id, told)) => self.tell(id, told),
+                Some(Queued::Act(path, act)) => self.act_in_turn(&path, act),
                 None => break,
             }
         }
     }
     /// Whether something happened that the program has to see first.
     pub(crate) fn turning(&self) -> bool {
-        self.again || self.told.iter().any(|(_, told)| told.turns())
+        self.again || self.seek.is_some() || self.told.iter().any(|(_, told)| told.turns())
     }
     pub(crate) fn tell(&mut self, id: u64, told: Told) {
         match told {
@@ -715,6 +730,14 @@ impl Ui {
         }
         if self.popup.is_some_and(|popup| self.scene.find(popup.owner).is_none()) {
             self.popup = None;
+        }
+        // A row that is scrolled away can still be carried, but not on a page where it can go nowhere.
+        let nowhere = |id| self.scene.find(id).is_none() && !self.scene.nodes.iter().any(|node| node.is(is::DROP));
+        if self.carry.is_some_and(|carry| nowhere(carry.id)) {
+            self.carry = None;
+        }
+        if self.listens.is_some_and(|id| self.scene.find(id).is_none()) {
+            self.listens = None;
         }
     }
 

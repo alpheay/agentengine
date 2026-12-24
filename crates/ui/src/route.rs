@@ -35,13 +35,18 @@ impl Ui {
             Event::Pad { button, down } => Some((Source::Pad(*button), *down)),
             _ => None,
         };
+        // A key that was down before a menu opened repeats for the game, or that would miss its release.
+        let repeats = matches!(event, Event::Key { repeat: true, down: true, .. });
+        if repeats && !source.is_some_and(|(source, _)| self.owned.contains(&source)) {
+            return false;
+        }
         let used = match source {
             Some((source, false)) => {
                 let owned = self.owned.contains(&source);
                 self.owned.retain(|other| *other != source);
                 owned
             }
-            _ => self.takes(&event),
+            _ => repeats || self.takes(&event),
         };
         if let (true, Some((source, true))) = (used, source)
             && !self.owned.contains(&source)
@@ -107,7 +112,8 @@ impl Ui {
                 Pad::LeftShoulder | Pad::RightShoulder => self.tabs_around().is_some(),
                 _ => false,
             },
-            Event::Stick(stick) => (modal || menu()) && (stick.length() > 0.3 || self.stick.is_some()),
+            // The game hears that it is at rest, since it may have been moved before a menu opened.
+            Event::Stick(stick) => (modal || menu()) && stick.length() > 0.3,
             Event::RightStick(stick) => stick.length() > 0.2 && self.focused_scroll().is_some(),
             _ => false,
         }
