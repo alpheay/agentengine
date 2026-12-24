@@ -139,6 +139,13 @@ impl Bounds {
     pub fn distance(&self, p: V3) -> f64 {
         length(std::array::from_fn(|i| (self.min[i] - p[i]).max(p[i] - self.max[i]).max(0.0)))
     }
+    /// Around both.
+    pub fn with(&self, o: &Self) -> Self {
+        Self {
+            min: std::array::from_fn(|i| self.min[i].min(o.min[i])),
+            max: std::array::from_fn(|i| self.max[i].max(o.max[i])),
+        }
+    }
     pub fn touches(&self, o: &Self) -> bool {
         (0..3).all(|i| self.min[i] <= o.max[i] && self.max[i] >= o.min[i])
     }

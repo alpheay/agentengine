@@ -40,7 +40,8 @@ impl Default for Directional {
 }
 #[derive(Clone, Copy, Debug)]
 pub struct Spot {
-    /// Casts a shadow. At most one spotlight per view can.
+    /// Casts a shadow. If this is the only lamp of the view that does, it has a map of its own.
+    /// [`Node::casts`](crate::Node::casts) says how the shadow looks, also for a lamp without a cone.
     pub shadow: bool,
     pub angle: f32,
     pub attenuation: f32,

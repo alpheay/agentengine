@@ -11,6 +11,8 @@ pub enum Shape {
     Whole(&'static str),
     Number,
     Text,
+    /// Text that names something of this type, such as an entity.
+    Handle(&'static str),
     /// A vector, colour or rotation: this many numbers.
     Vector(&'static str, usize),
     Record(&'static str, Vec<(&'static str, Shape)>),
@@ -208,6 +210,7 @@ impl Shapes {
             Shape::Whole(_) => json!({"type": "integer"}),
             Shape::Number => json!({"type": "number"}),
             Shape::Text => json!({"type": "string"}),
+            Shape::Handle(kind) => json!({"type": "string", "description": format!("the name of an {kind}")}),
             Shape::Vector("Color", _) => json!({"description": "\"#rrggbb\", a name, [r, g, b] or [r, g, b, a]"}),
             Shape::Vector("Quat", _) => {
                 json!({"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 4,
@@ -279,6 +282,7 @@ fn name(shape: &Shape) -> String {
         Shape::Whole(kind) => (*kind).into(),
         Shape::Number => "number".into(),
         Shape::Text => "text".into(),
+        Shape::Handle(kind) => (*kind).into(),
         Shape::Vector(kind, _) => (*kind).into(),
         Shape::Record(_, fields) => {
             let fields: Vec<String> = fields.iter().map(|(key, shape)| format!("{key}: {}", name(shape))).collect();

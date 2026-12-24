@@ -100,6 +100,48 @@ fn names_are_unique() {
 }
 
 #[test]
+fn a_new_name_takes_the_lowest_free_number() {
+    let mut world = World::new();
+    let boxes: Vec<_> = (0..5).map(|_| world.spawn("box")).collect();
+    world.despawn(boxes[2]);
+    world.despawn(boxes[1]);
+    // The same after a load, which has to search again.
+    let mut again: World = load(&save(&world)).unwrap().0;
+    for world in [&mut world, &mut again] {
+        let new = [(); 3].map(|()| world.spawn("box"));
+        assert_eq!(new.map(|e| world.label(e)), ["box-2", "box-3", "box-6"]);
+    }
+}
+
+#[test]
+fn a_component_can_be_known_by_name_alone() {
+    let mut world = sample();
+    let (ship, gun) = (world.find("ship").unwrap(), world.find("gun").unwrap());
+    let mut reader = Reader::strict();
+    let mut health = types().read("health", &json!(4), &mut reader).unwrap();
+    health.item_mut().set_at(&[], &json!(6), &mut reader);
+    world.put(gun, &health);
+    assert_eq!(world.get::<Health>(gun), Some(&Health(6)));
+    assert_eq!(world.component(ship, "health").unwrap().to_value(), 9);
+    assert_eq!(world.copy_component(ship, "health").unwrap().get(), Some(&Health(9)));
+    assert_eq!(world.component_names(gun), ["health", "target", "transform"]);
+    assert!(types().read("helth", &json!(4), &mut reader).is_none());
+    assert_eq!(reader.problems()[0].fix, "did you mean `health`?");
+}
+
+#[test]
+fn a_file_can_name_entities_before_they_exist() {
+    let later = Arc::new(Later::default());
+    let mut reader = Reader::strict().give(later.clone());
+    let target = types().read("target", &json!({"who": "ship"}), &mut reader).unwrap();
+    let who = target.get::<Target>().unwrap().who.unwrap();
+    assert_eq!((later.name(who).as_deref(), later.handle("ship")), (Some("ship"), who));
+    assert_eq!(later.name(sample().find("ship").unwrap()), None);
+    let friends: std::collections::BTreeSet<Entity> = Reflect::from_value(&json!(["ship"]), &mut reader).unwrap();
+    assert!(friends.contains(&who) && reader.problems().is_empty());
+}
+
+#[test]
 fn agents_can_change_everything() {
     let mut world = sample();
     write(&mut world, "ship/health", "5").unwrap();

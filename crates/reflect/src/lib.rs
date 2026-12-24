@@ -10,7 +10,7 @@ mod shape;
 
 pub use agentengine_reflect_derive::{Component, Key, Reflect};
 pub use agentengine_sim::StateHash;
-pub use diff::{Change, diff};
+pub use diff::{Change, brief, diff};
 pub use fields::{Group, same_name, whole};
 pub use look::{closest, find, outline, state_hash, write, write_value};
 pub use reader::{Problem, Reader};
@@ -130,6 +130,11 @@ pub trait Component: Reflect + Clone + 'static {
 pub trait Key: Ord + Clone + Send + Sync {
     fn text(&self) -> String;
     fn parse(text: &str) -> Option<Self>;
+    /// Like [`parse`](Self::parse), for a key that means something else in a file, such as the
+    /// name of an entity. The reader knows it from its context.
+    fn read(text: &str, _reader: &Reader) -> Option<Self> {
+        Self::parse(text)
+    }
 }
 
 /// For the `default` of a field: `"a"` becomes a `String`.

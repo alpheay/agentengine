@@ -51,10 +51,11 @@ size with both index lists. At most 16 meshes wait on workers. Use
 uploads are synchronous. `mesh_bytes()` counts allocated geometry buffers,
 excluding driver overhead and resources held only by in-flight commands.
 
-A visible `Spot { shadow: true, .. }` uses a dedicated 1024² depth map.
-Only one spot per view can cast shadows. Hide or remove the light to release
-its map. The directional light uses a separate two-split atlas. Up to eight
-omni and eight spot lights per object are selected from 32 visible lamps.
+The only lamp with a shadow, if it is a `Spot { shadow: true, .. }` without
+`Node::casts`, uses a dedicated 1024² depth map. All others share an atlas, see
+[Lamps](Lamps.md). The directional light uses a separate two-split atlas. Without
+an atlas and with room for up to 32 lamps, an object has the first eight omni and
+the first eight spot lights that reach it.
 
 Assemblies need `INDIRECT_FIRST_INSTANCE`. The compute passes test bounds,
 select up to four levels of detail and compact in stable slot order for

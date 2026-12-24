@@ -1,4 +1,5 @@
 use crate::Value;
+use std::fmt;
 
 /// A part that differs between two states. `null` where it does not exist.
 #[derive(Clone, Debug, PartialEq)]
@@ -6,6 +7,27 @@ pub struct Change {
     pub path: String,
     pub before: Value,
     pub after: Value,
+}
+
+/// One line: `+ path = value` for what is new, `- path` for what is gone, `~ path: 1 -> 2`.
+impl fmt::Display for Change {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match (&self.before, &self.after) {
+            (Value::Null, after) => write!(f, "+ {} = {}", self.path, brief(after)),
+            (_, Value::Null) => write!(f, "- {}", self.path),
+            (before, after) => write!(f, "~ {}: {} -> {}", self.path, brief(before), brief(after)),
+        }
+    }
+}
+
+/// A value as text that fits into a line.
+pub fn brief(value: &Value) -> String {
+    let mut text = value.to_string();
+    if text.len() > 100 {
+        text.truncate(text.floor_char_boundary(97));
+        text += "...";
+    }
+    text
 }
 
 /// What differs between two values of [`find`](crate::find) or [`Reflect::value`](crate::Reflect::to_value):
