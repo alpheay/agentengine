@@ -1,11 +1,52 @@
-//! A folder for players: the program without anything for agents, and all files of the game in one pack.
+//! A folder for players: the program without anything for agents, and all files of the game in one pack. On a Mac it is an
+//! application, on Windows a program with an icon and without a console.
 use crate::base::Base;
-use crate::game::Game;
+use crate::game::{Game, Settings};
+use crate::picture::Pixels;
 use agentengine_assets::{Root, cook, write_pack};
 use agentengine_core::{Fault, Result};
 use agentengine_reflect::{Value, serde_json};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+
+mod icon;
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+mod mac;
+
+/// What a game is called and looks like outside of itself.
+struct Plan {
+    title: String,
+    /// Tells the system which program this is, for example for its permissions. It never changes.
+    id: String,
+    version: String,
+    icon: Pixels,
+}
+
+impl Plan {
+    fn of<G: Game>(folder: &Path) -> Result<Self> {
+        let text = std::fs::read_to_string(folder.join("Cargo.toml"))?;
+        let cargo: toml::Table = text.parse().unwrap_or_default();
+        let package = cargo.get("package");
+        let find = |path: &[&str]| {
+            path.iter()
+                .try_fold(package?, |table, name| table.get(name))
+                .and_then(|text| Some(text.as_str()?.to_owned()))
+        };
+        // A package can take its version from its workspace, and only cargo knows that. It has started this program.
+        let here = std::env::var_os("CARGO_MANIFEST_DIR").is_some_and(|own| Path::new(&own) == folder);
+        let version = std::env::var("CARGO_PKG_VERSION").ok().filter(|_| here).or_else(|| find(&["version"]));
+        let title = Settings::of::<G>().title;
+        // Letters, digits, dots and lines are all that such a name may have.
+        let plain = |c: char| if c.is_ascii_alphanumeric() { c } else { '-' };
+        Ok(Self {
+            title: if title.trim().is_empty() { G::NAME.to_owned() } else { title },
+            id: find(&["metadata", "bundle", "identifier"])
+                .unwrap_or_else(|| format!("local.{}", G::NAME.chars().map(plain).collect::<String>())),
+            version: version.unwrap_or_else(|| "1.0.0".into()),
+            icon: icon::of(folder, G::NAME)?,
+        })
+    }
+}
 
 const FEATURES: &str = "write into Cargo.toml, under [features], `packaged = [\"agentengine-game/packaged\"]`, and let \
                         only a feature of `default` bring `agentengine-game/remote`";
@@ -18,22 +59,51 @@ pub fn export<G: Game>(folder: &Path, out: &Path) -> Result<String> {
     }
     // Mistakes in the files first: the build takes long.
     Base::open::<G>(folder)?;
+    let plan = Plan::of::<G>(folder)?;
     std::fs::create_dir_all(out)?;
-    let pack = pack(folder, out)?;
-    let program = build(folder)?;
-    let name = program.file_name().unwrap_or_default();
-    std::fs::copy(&program, out.join(name))
-        .map_err(|e| Fault::from(e).at(out.join(name).display().to_string(), 0).fix("end the game that runs there"))?;
-    let keys = folder.join("input.toml");
-    if keys.is_file() {
-        std::fs::copy(&keys, out.join("input.toml"))?;
+    #[cfg(target_os = "macos")]
+    let bundle = mac::Bundle::new(out, &plan.title)?;
+    #[cfg(target_os = "macos")]
+    let files = bundle.files();
+    #[cfg(not(target_os = "macos"))]
+    let files = out.to_owned();
+
+    let pack = pack(folder, &files)?;
+    let (own, keys) = (folder.join("input.toml"), files.join("input.toml"));
+    if own.is_file() {
+        std::fs::copy(&own, &keys)?;
+    } else {
+        // One of an earlier export would still be read.
+        let _ = std::fs::remove_file(&keys);
     }
+    let program = build(folder, &plan)?;
     let size = |file: &Path| std::fs::metadata(file).map_or(0., |data| data.len() as f64 / 1e6);
-    let mut line = format!("{}: {} ({:.1} MB)", out.display(), name.to_string_lossy(), size(&out.join(name)));
+    #[cfg(target_os = "macos")]
+    let place = {
+        bundle.finish(&plan, &program)?;
+        bundle.folder.clone()
+    };
+    #[cfg(not(target_os = "macos"))]
+    let place = {
+        let place = out.join(program.file_name().unwrap_or_default());
+        fresh(&program, &place)?;
+        place
+    };
+    let mut line = format!("{}: the program has {:.1} MB", place.display(), size(&program));
     if let Some(pack) = pack {
-        line += &format!(" and assets.pack ({:.1} MB)", size(&pack));
+        line += &format!(", its files {:.1} MB", size(&pack));
     }
     Ok(line)
+}
+
+/// Copy a program to a new file. A Mac remembers the signature of an old one and ends what does not fit to it.
+fn fresh(from: &Path, to: &Path) -> Result<()> {
+    let named = |e: std::io::Error| Fault::from(e).at(to.display().to_string(), 0).fix("end the game that runs there");
+    if to.exists() {
+        std::fs::remove_file(to).map_err(named)?;
+    }
+    std::fs::copy(from, to).map_err(named)?;
+    Ok(())
 }
 
 /// Everything below `assets`, as the program for players reads it.
@@ -55,11 +125,21 @@ fn pack(folder: &Path, out: &Path) -> Result<Option<PathBuf>> {
     Ok(Some(file))
 }
 
-fn build(folder: &Path) -> Result<PathBuf> {
+fn build(folder: &Path, plan: &Plan) -> Result<PathBuf> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    let exe = std::env::current_exe()?;
     let mut command = Command::new(cargo);
-    command.args(["build", "--release", "--no-default-features", "--features", "packaged"]);
+    let how = ["--release", "--no-default-features", "--features", "packaged"];
+    let linked = link(folder, plan)?;
+    if linked.is_empty() {
+        command.arg("build").args(how);
+    } else {
+        command.arg("rustc").args(how).arg("--bin").arg(exe.file_stem().unwrap_or_default());
+    }
     command.arg("--message-format=json-render-diagnostics").current_dir(folder);
+    if !linked.is_empty() {
+        command.arg("--").args(linked.iter().flat_map(|argument| ["-C".into(), format!("link-arg={argument}")]));
+    }
     let done = command
         .stdin(Stdio::null())
         .stderr(Stdio::inherit())
@@ -69,12 +149,23 @@ fn build(folder: &Path) -> Result<PathBuf> {
         return Err(Fault::new("cargo cannot build the program for players, see above")
             .fix(format!("if it does not know the feature: {FEATURES}")));
     }
-    let own = std::env::current_exe().ok().and_then(|exe| exe.file_name().map(ToOwned::to_owned));
     let programs = programs(&String::from_utf8_lossy(&done.stdout));
-    let alike = programs.iter().find(|program| program.file_name() == own.as_deref());
+    let alike = programs.iter().find(|program| program.file_name() == exe.file_name());
     alike.or(programs.first()).cloned().ok_or_else(|| {
         Fault::new("this package has no program").fix("start this in the folder of a game, with a `src/main.rs`")
     })
+}
+
+/// What the linker has to know. On Windows the icon is a part of the program, and it says itself that it needs no console.
+fn link(folder: &Path, plan: &Plan) -> Result<Vec<String>> {
+    if !cfg!(all(windows, target_env = "msvc")) {
+        // Other linkers for Windows take an icon only from the tool `windres`, which may not be there.
+        return Ok(if cfg!(windows) { vec!["-mwindows".into()] } else { Vec::new() });
+    }
+    let file = folder.join(".x/icon.res");
+    std::fs::create_dir_all(folder.join(".x"))?;
+    std::fs::write(&file, icon::res(&plan.icon)?)?;
+    Ok(vec![file.display().to_string(), "/SUBSYSTEM:WINDOWS".into(), "/ENTRY:mainCRTStartup".into()])
 }
 
 /// What cargo says it has built.

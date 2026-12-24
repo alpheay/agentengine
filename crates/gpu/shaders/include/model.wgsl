@@ -1,5 +1,6 @@
 // The material of glTF: metal and roughness, with every image that a file can have.
-// The four shaders `model*.wgsl` differ in what is behind them and in their back sides.
+// The shaders `model*.wgsl` differ in what is behind them and in their back sides, and each has a twin
+// `soft_model*.wgsl` for the light of `soft.wgsl`. They bring `BLENDED` and `shine()`, the light on the surface.
 #include "spatial.wgsl"
 #include "lighting.wgsl"
 
@@ -116,5 +117,5 @@ fn fs(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     ROUGHNESS = clamp(materials[MATERIAL].roughness * metal.g, 0.045, 1.0);
     AO = 1.0 + materials[MATERIAL].occlusion * (shade - 1.0);
     EMISSION = materials[MATERIAL].emission.rgb * glow;
-    return lit();
+    return shine();
 }

@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+# Who the game is for a Mac. A name of your own, before the first player gets it.
+[package.metadata.bundle]
+identifier = "local.{{name}}"
+
 [features]
 default = ["agent"]
 # The socket through which `agentengine` sees and steers the game. The build for players does not have it.

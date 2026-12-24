@@ -175,6 +175,30 @@ fn a_test_sees_a_panic_of_the_game(_: &Path) {
     assert!(play.is_err());
 }
 
+/// It opens a window for some seconds, so it runs only when it is asked for by its whole name:
+/// `cargo test -p agentengine-game --test program -- a_window_shows_what_a_shot_says`.
+fn a_window_shows_what_a_shot_says(root: &Path) {
+    let looks = root.join("looks");
+    let output = game(root, &["--mute", "--ticks", "9", "--proof", looks.to_str().unwrap()]).output().unwrap();
+    let told = result(&output);
+    assert_eq!((output.status.code(), &told["ok"]), (Some(0), &json!(true)), "{told}");
+    // The same again in a program without a window.
+    let mut child = Running(game(root, &["--headless"]).spawn().unwrap());
+    let mut client = connect(root);
+    client.call("step", json!({"count": 9})).unwrap();
+    let all = told["looks"].as_array().unwrap();
+    assert_eq!(all.len(), 7, "{told}");
+    for look in all {
+        let file = root.join("alone.png");
+        client.call("shot", json!({"file": file, "size": look["shot"]})).unwrap();
+        let read = |file: &Path| agentengine_testkit::Image::read_png(file).unwrap().rgba;
+        let shown = looks.join(format!("{}-window.png", look["at"].as_str().unwrap()));
+        assert!(read(&file) == read(&shown), "{look}");
+    }
+    client.call("quit", json!({})).unwrap();
+    child.0.wait().unwrap();
+}
+
 fn main() {
     if std::env::args().any(|arg| arg == "--root") {
         return agentengine_game::run::<Trap>();
@@ -186,7 +210,9 @@ fn main() {
         ("a_test_sees_a_panic_of_the_game", a_test_sees_a_panic_of_the_game),
     ];
     let wanted = std::env::args().skip(1).find(|arg| !arg.starts_with('-')).unwrap_or_default();
-    for (name, test) in tests.into_iter().filter(|(name, _)| name.contains(&wanted)) {
+    let window: (&str, fn(&Path)) = ("a_window_shows_what_a_shot_says", a_window_shows_what_a_shot_says);
+    let tests = tests.into_iter().chain((wanted == window.0).then_some(window));
+    for (name, test) in tests.filter(|(name, _)| name.contains(&wanted)) {
         let root = tempfile::tempdir().unwrap();
         test(root.path());
         println!("test {name} ... ok");

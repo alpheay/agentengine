@@ -323,8 +323,7 @@ fn texel(in: Seen) -> vec4f {
     let next = textureSample(picture, smooth_edge, in.uv.zw);
     return mix(color, next, in.corner.z);
 }
-@fragment
-fn fs(in: Seen) -> @location(0) vec4f {
+fn shade(in: Seen) -> vec4f {
     let t = texel(in);
     var color = in.color * t;
     var rgb = color.rgb;
@@ -356,4 +355,18 @@ fn fs(in: Seen) -> @location(0) vec4f {
     if has(ADD) { return vec4f(rgb * a, 0.0); }
     if has(PREMULTIPLIED) { return vec4f(rgb * saturate(in.color.a) * soft, a); }
     return vec4f(rgb * a, a);
+}
+@fragment
+fn fs(in: Seen) -> @location(0) vec4f {
+    return shade(in);
+}
+// Between the layers of a flat world with lamps: they cover what gets light, and glow by themselves.
+struct Glowing {
+    @location(0) color: vec4f,
+    @location(2) glow: vec4f,
+}
+@fragment
+fn fs_lit(in: Seen) -> Glowing {
+    let color = shade(in);
+    return Glowing(vec4f(0.0, 0.0, 0.0, color.a), color);
 }

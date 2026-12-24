@@ -1194,10 +1194,20 @@ impl ScenePass {
         for call in calls {
             if half.is_some_and(|c| std::ptr::eq(c, call)) {
                 // Its picture is ready. Blend it in where it belongs in the order.
-                pass.set_pipeline(&self.materials.upsample);
-                pass.set_bind_group(0, &self.half_group, &[]);
-                pass.draw(0..3, 0..1);
-                pass.set_bind_group(0, &self.frame_groups[0], &[]);
+                if let Some(over) = &self.materials.over[call.kind] {
+                    pass.set_pipeline(over);
+                    self.material(pass, call);
+                    pass.set_bind_group(3, &self.half_group, &[]);
+                    self.world.bind(pass, call.page);
+                    self.issue(pass, call);
+                    pass.set_bind_group(3, &self.behind_group, &[]);
+                    page = Some(call.page);
+                } else {
+                    pass.set_pipeline(&self.materials.upsample);
+                    pass.set_bind_group(0, &self.half_group, &[]);
+                    pass.draw(0..3, 0..1);
+                    pass.set_bind_group(0, &self.frame_groups[0], &[]);
+                }
                 (kind, group) = (None, None);
                 continue;
             }

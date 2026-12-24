@@ -30,8 +30,10 @@ const FLAT: &str = "\
 | `shape2`, `sprite`, `sprite_animation`, `text2`, `tilemap` | what can be seen |
 | `solid = {}` | a collider in the form of the shape, or of all tiles with the tag `solid` |
 | `body2`, `character2`, `joint2` | what falls and rolls, what walks and jumps, what holds them together |
-| `walker` with a goal | finds its way over the free tiles, with `step.navigate2` in the code |
+| `walker` with a goal | seen from above, finds its way around all that is solid, with `step.navigate2` in the code |
+| `area` | ground that costs walkers more or less, or is closed to them |
 | `camera2`, `light2`, `ambient2`, `parallax`, `emitter` | the view, light, the distance, effects |
+| `sound`, `sounds` | a sound or music that goes on; those of jumps, landings, hits and events of a sprite sheet |
 ";
 const SPACE: &str = "\
 | | |
@@ -39,9 +41,11 @@ const SPACE: &str = "\
 | `mesh`, `material`, `light`, `sky`, `camera` | what can be seen |
 | `solid = {}` | a collider in the form of the mesh or model |
 | `body`, `character`, `joint` | what falls and rolls, what walks and jumps, what holds them together |
-| `walker` with a goal | finds its way around everything solid |
+| `walker` with a goal | finds its way around everything solid and whatever moves |
+| `link`, `area` | a ladder, jump or door for walkers; mud, a road or a closed place |
 | `animator` with a model and `graph = \"person\"` | stands, walks, runs and jumps as its `character` does |
 | `emitter`, `attached`, `turns` | effects, what is held in a hand, looking where one goes |
+| `sound`, `sounds` | a sound or music that goes on; those of steps, jumps, landings and hits |
 ";
 
 /// Where the engine of the new game comes from.

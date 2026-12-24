@@ -1,5 +1,5 @@
 //! From a session to a picture. The first half needs no graphics card, the second is all of it.
-use crate::effects::Effects;
+use crate::effects::{Effects, Spray};
 use crate::figures;
 use crate::frame::{self, Frame, Marks, fonts};
 use crate::game::Game;
@@ -9,12 +9,13 @@ use crate::menu::{Menu, append};
 use crate::plane;
 use crate::session::{Live, Session};
 use crate::sky::{Lit, Weather};
+use crate::sound::Ear;
 use crate::stage::{Stage, around, has_scene};
 use crate::view::{self, Eye, Sight};
 use agentengine_canvas::{Align, Canvas, Draw, Fonts, Image, StyleBox, Tessellator};
 use agentengine_core::{Aabb, Color, Fault, Rect2, Result, Transform2D, Vec2, Vec3};
 use agentengine_gpu::{Gpu, Graph};
-use agentengine_particles::{FlatEye, FlatTarget};
+use agentengine_particles::FlatEye;
 use agentengine_render::canvas::{CanvasPass, Layer};
 use agentengine_render::{Quality, Renderer, Scene, Target, Texture, View};
 use agentengine_sprite::{self as sprite, SpriteRenderer, View2};
@@ -95,15 +96,23 @@ impl Composed {
         let shot = shot.time(self.time).overlay(self.overlay);
         Some(if self.eye.is_some() { shot.over() } else { shot })
     }
+    /// From where it is heard.
+    pub fn ear(&self) -> Ear {
+        match (&self.eye, self.flat_eye()) {
+            (Some(eye), _) => Ear::Space(eye.place),
+            (None, Some(eye)) => Ear::Flat { center: eye.center, height: eye.height },
+            (None, None) => Ear::Nowhere,
+        }
+    }
     fn flat_eye(&self) -> Option<FlatEye> {
-        match self.look {
-            _ if self.eye.is_some() => None,
+        match self.look.map(|look| look.drawn()) {
             Some(look) => Some(FlatEye {
                 center: look.center,
                 height: look.size[1] as f32 / look.scale,
                 degrees: look.degrees,
-                size: self.size,
+                size: look.size,
             }),
+            None if self.eye.is_some() => None,
             None => self.flat.map(|flat| plane::flat_eye(&flat, self.place, self.size)),
         }
     }
@@ -608,33 +617,38 @@ impl Painter {
             }
         };
         let art = composer.library.art();
-        if let Some(shot) = picture.plane(live, &art) {
+        let shot = picture.plane(live, &art);
+        let mut spray = match picture.flat_eye() {
+            Some(eye) => self.effects.flat(&self.gpu, &mut self.graph, &eye, live.world, picture.look, OUTPUT)?,
+            None => Spray::default(),
+        };
+        if let Some(shot) = shot {
             let sprites = match &mut self.sprites {
                 Some(sprites) => sprites,
                 None => self.sprites.insert(SpriteRenderer::new(&self.gpu, OUTPUT)?),
             };
-            sprites.draw(&self.gpu, &mut self.graph, &shot, &view)?;
+            let particles = self.effects.particles.as_ref();
+            let draw = |pass: &mut wgpu::RenderPass<'_>, index: usize, lit: bool| {
+                let Some((particles, item)) = particles.zip(spray.items.get(index)) else { return };
+                if lit { particles.draw_flat_lit(pass, *item) } else { particles.draw_flat(pass, *item) }
+            };
+            let between = sprite::Between { layers: &spray.layers, draw: &draw };
+            sprites.draw_with(&self.gpu, &mut self.graph, &shot, &view, between)?;
             load = wgpu::LoadOp::Load;
+        } else {
+            spray.layers.clear();
         }
-        // Particles of a flat world lie between it and the score.
-        let eye = picture.flat_eye().filter(|_| self.effects.flat);
-        let particles = eye.zip(self.effects.particles.as_mut());
-        let above = particles.is_some().then(|| cut(&mut picture.canvas, picture.split));
-        let count = match particles {
-            Some((eye, particles)) => {
-                let target = FlatTarget { format: OUTPUT, samples: 1, depth: None };
-                particles.prepare_flat(&self.gpu, &mut self.graph, &eye, target)?.len()
-            }
-            None => 0,
-        };
+        // The others lie between a flat world and the score.
+        let front = &spray.items[spray.layers.len()..];
+        let above = (!front.is_empty()).then(|| cut(&mut picture.canvas, picture.split));
         let fonts = composer.fonts()?;
         let mut shown = self.tessellator.tessellate(&picture.canvas, picture.place, Some(fonts))?;
         let empty = Canvas::default();
-        let front = self.above.tessellate(above.as_ref().unwrap_or(&empty), picture.place, Some(fonts))?;
-        if shown.atlas_generation != front.atlas_generation {
+        let over = self.above.tessellate(above.as_ref().unwrap_or(&empty), picture.place, Some(fonts))?;
+        if shown.atlas_generation != over.atlas_generation {
             shown = self.tessellator.tessellate(&picture.canvas, picture.place, Some(fonts))?;
         }
-        self.pass.prepare(&self.gpu, size, &[Layer::new(shown), Layer::new(front)], Some(fonts), |_| None)?;
+        self.pass.prepare(&self.gpu, size, &[Layer::new(shown), Layer::new(over)], Some(fonts), |_| None)?;
         {
             let attachment = wgpu::RenderPassColorAttachment {
                 view: &view,
@@ -644,8 +658,8 @@ impl Painter {
             };
             let mut pass = self.graph.render("canvas", &[Some(attachment)], None);
             self.pass.draw_layer(&mut pass, 0);
-            if let Some(particles) = self.effects.particles.as_ref().filter(|_| count > 0) {
-                (0..count).for_each(|item| particles.draw_flat(&mut pass, item));
+            if let Some(particles) = &self.effects.particles {
+                front.iter().for_each(|item| particles.draw_flat(&mut pass, *item));
             }
             self.pass.draw_layer(&mut pass, 1);
         }
@@ -841,7 +855,7 @@ fn upload(gpu: &Gpu, texture: &Texture) -> Result<wgpu::Texture> {
     Ok(made)
 }
 
-fn read_back(gpu: &Gpu, texture: &wgpu::Texture) -> Result<Vec<u8>> {
+pub fn read_back(gpu: &Gpu, texture: &wgpu::Texture) -> Result<Vec<u8>> {
     let (width, height) = (texture.width(), texture.height());
     let pitch = (4 * width).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
     let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
@@ -893,28 +907,32 @@ mod tests {
         const NAME: &str = "boxes";
         type Command = ();
         fn scenes() -> Vec<String> {
-            ["boxes", "shapes"].map(String::from).into()
+            ["boxes", "shapes", "post"].map(String::from).into()
         }
         fn new(start: &mut Start) -> Result<Self> {
             let mut world = start.world();
             let ground = world.spawn("ground");
             world.with(ground, Mesh::plane(20., 20.));
-            if start.scene.as_deref() == Some("shapes") {
-                shapes(&mut world);
-                return Ok(Self { world });
-            }
-            for i in 0..5 {
-                let one = world.spawn(format!("box {i}").as_str());
-                let side = 0.7 + 0.15 * i as f32;
-                world.with(one, Mesh::cube(side));
-                let at = Vec3::new(i as f32 * 1.6 - 3.2, side * 0.5, (i % 2) as f32 * -1.2);
-                world.with(one, Transform::at(at).turned(Vec3::UP, 20. * i as f32));
+            match start.scene.as_deref() {
+                Some("shapes") => shapes(&mut world),
+                Some("boxes") => boxes(&mut world),
+                _ => {}
             }
             Ok(Self { world })
         }
         fn step(&mut self, _: &mut Step<()>) {}
         fn world(&self) -> Option<&World> {
             Some(&self.world)
+        }
+    }
+
+    fn boxes(world: &mut World) {
+        for i in 0..5 {
+            let one = world.spawn(format!("box {i}").as_str());
+            let side = 0.7 + 0.15 * i as f32;
+            world.with(one, Mesh::cube(side));
+            let at = Vec3::new(i as f32 * 1.6 - 3.2, side * 0.5, (i % 2) as f32 * -1.2);
+            world.with(one, Transform::at(at).turned(Vec3::UP, 20. * i as f32));
         }
     }
 
@@ -1032,6 +1050,66 @@ mod tests {
                 eprintln!("{scene} {mood:?} {:?} {:?}", began.elapsed(), painter.times());
             }
             Pixels::contact_sheet(&cells, 2).unwrap().write_png(folder.join(format!("{scene}.png"))).unwrap();
+        }
+    }
+
+    /// The ground beside a post gets darker towards it, evenly and without grain.
+    #[test]
+    fn contact_shading_is_smooth() {
+        let mut host = host("post");
+        let world = &mut host.session.state.game.world;
+        let (post, eye) = (world.spawn("post"), world.spawn("eye"));
+        world.with(post, Mesh::cuboid(0.2, 1.6, 0.2)).with(post, Transform::at(Vec3::new(0., 0.8, 0.)));
+        world.with(eye, crate::Camera::default()).with(eye, Transform::at(Vec3::new(0., 2.5, 5.)).look_at(Vec3::ZERO));
+        let shot = Shot::new([1280, 720]);
+        let gpu = Arc::new(Gpu::headless().unwrap());
+        let mut painter = Painter::new(gpu, std::path::Path::new(""), true).unwrap();
+        let mut take = |skip: Option<&str>| {
+            if let Some(renderer) = &mut painter.renderer {
+                renderer.skip = skip.map(str::to_owned);
+            }
+            let picture = host.composer.compose(&host.session, &shot, None).unwrap();
+            let painted = painter.paint(picture, &mut host.composer, host.session.live(), false).unwrap();
+            painter.read(&painted, shot.size).unwrap().rgba
+        };
+        let (with, without) = (take(None), take(Some("contact")));
+        // Just below the foot of the post, from its middle to the side.
+        let row = |y: usize| -> Vec<i32> {
+            let green = |x: usize| (y * 1280 + x) * 4 + 1;
+            (660..700).map(|x| i32::from(without[green(x)]) - i32::from(with[green(x)])).collect()
+        };
+        let rows: Vec<_> = (372..380).map(row).collect();
+        assert!(rows.iter().all(|r| r[0] >= 3 && r[39] <= 1), "{rows:?}");
+        let rises = rows.iter().flat_map(|r| r.windows(2)).map(|w| (w[1] - w[0]).max(0)).sum::<i32>();
+        assert!(rises <= 4, "{rises} steps up on the way to the light: {rows:?}");
+    }
+
+    /// What the contact shading costs: the mean time of a picture with it and without.
+    #[test]
+    #[ignore = "for people"]
+    fn contact_time() {
+        let gpu = Arc::new(Gpu::headless().unwrap());
+        let mut painter = Painter::new(gpu.clone(), std::path::Path::new(""), true).unwrap();
+        let session = host("shapes").session;
+        let mut composer = Composer::new(session.base().library.clone());
+        for size in [[1280, 720], [1920, 1080], [3840, 2160]] {
+            let shot = Shot::new(size);
+            let mut run = |skip: Option<&str>, count: u32| {
+                if let Some(renderer) = &mut painter.renderer {
+                    renderer.skip = skip.map(str::to_owned);
+                }
+                let began = std::time::Instant::now();
+                for _ in 0..count {
+                    let picture = composer.compose(&session, &shot, None).unwrap();
+                    painter.paint(picture, &mut composer, session.live(), false).unwrap();
+                    gpu.device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+                }
+                began.elapsed().as_secs_f64() * 1000. / f64::from(count)
+            };
+            // The first ones wake the graphics card.
+            run(None, 60);
+            let times: Vec<_> = (0..3).map(|_| [run(None, 60), run(Some("contact"), 60)]).collect();
+            eprintln!("{size:?} with and without: {times:.2?} ms");
         }
     }
 }

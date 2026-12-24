@@ -57,7 +57,8 @@ physics.step(&mut world);
 | `Character` | Walks and jumps, slopes, steps, platforms that move; pushes bodies |
 
 - Questions: `ray`, `ray_all`, `cast`, `overlap`, `closest`. Contacts: `events`, `entered`, `left`, `contacts`,
-  `touching`. Also `is_asleep`, `mass`, `joint_position`, `joint_force`.
+  `touching`. Also `is_asleep`, `mass`, `joint_position`, `joint_force`. For ways around things: `scenery` with `surface`
+  is what stands still, `moving` what does not. In the plane: `scenery2`, `block2`, `moving2`.
 - `types(&mut types)` registers the components. Agents read `physics/counts`, `physics/contacts`,
   `physics/problems` and `physics/bodies/<name>`, and write `physics/gravity`.
 
@@ -87,7 +88,6 @@ physics.step(&mut world);
 ## How fast
 
 Milliseconds on an Apple M5 Pro with one thread, from `cargo run --release -p agentengine-physics --example measure`:
-
 | | |
 |---|---|
 | 1,000 / 5,000 active boxes in a heap | 1.0 / 6.9 (3.0 with the feature `threads`) |

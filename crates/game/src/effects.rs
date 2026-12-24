@@ -2,10 +2,11 @@
 use crate::game::Spot;
 use crate::library::Library;
 use agentengine_core::{Fault, Result, Tick, Vec3};
-use agentengine_gpu::Gpu;
-use agentengine_particles::{self as particles, Emitter, Emitters, Particles};
+use agentengine_gpu::{Gpu, Graph, wgpu};
+use agentengine_particles::{self as particles, Emitter, Emitters, FlatEye, FlatTarget, Particles};
 use agentengine_reflect::closest;
 use agentengine_render::Renderer;
+use agentengine_sprite::{PixelPerfect, View2, is_lit};
 use agentengine_world::{Entity, Transform, Transform2, World};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -103,7 +104,13 @@ pub fn mistakes(library: &Library) -> Vec<Fault> {
 pub fn problems(world: &World, library: &Library) -> Vec<Fault> {
     let mut names: Option<Vec<String>> = None;
     let mut faults = Vec::new();
+    // A flat game without sprites draws its world by itself, and that is where they are.
+    let unseen = crate::stage::has_scene(world) && !crate::plane::has_plane(world);
     for (entity, emitter) in world.all::<Emitter>() {
+        if unseen && particles::is_flat(world, entity) {
+            let cause = format!("`{}` is in the flat world, and no camera shows that", world.label(entity));
+            faults.push(Fault::new(cause).fix("add an entity with a `camera2`, or give it a `transform`"));
+        }
         if particles::source(&emitter.effect).is_some() {
             continue;
         }
@@ -123,6 +130,15 @@ pub fn problems(world: &World, library: &Library) -> Vec<Fault> {
         }
     }
     faults
+}
+
+/// What there is to draw of the particles in a flat world.
+#[derive(Default)]
+pub struct Spray {
+    /// Numbers for [`Particles::draw_flat`], from back to front.
+    pub items: Vec<usize>,
+    /// The first of them lie over these layers of the world, the others over all of it.
+    pub layers: Vec<i32>,
 }
 
 /// The particles on the graphics card. Nothing is made before the first emitter.
@@ -183,6 +199,31 @@ impl Effects {
         particles.set_weight(weight as f32);
         particles.problems().into_iter().for_each(|fault| library.fault(fault));
         Ok(())
+    }
+
+    /// Those of a flat world that are in a picture.
+    pub fn flat(
+        &mut self,
+        gpu: &Gpu,
+        graph: &mut Graph,
+        eye: &FlatEye,
+        world: Option<&World>,
+        look: Option<View2>,
+        format: wgpu::TextureFormat,
+    ) -> Result<Spray> {
+        let Some(particles) = self.particles.as_mut().filter(|_| self.flat) else { return Ok(Spray::default()) };
+        let target = FlatTarget { format, samples: 1, depth: None };
+        let found = particles.prepare_flat(gpu, graph, eye, target)?;
+        // Of pixel art they are pixels too, wherever they are.
+        let retro = look.is_some_and(|look| look.pixel_perfect == PixelPerfect::Retro);
+        let layer = |item: &usize| found[*item].over.or(retro.then_some(i32::MAX));
+        let mut items: Vec<usize> = (0..found.len()).collect();
+        items.sort_by_key(|item| layer(item).map_or((1, 0), |layer| (0, layer)));
+        let layers: Vec<i32> = items.iter().map_while(layer).collect();
+        if !layers.is_empty() && world.is_some_and(is_lit) {
+            particles.for_flat_lit(gpu)?;
+        }
+        Ok(Spray { items, layers })
     }
 
     /// For a scene. `None` if there are no particles.

@@ -6,7 +6,7 @@ mod pipes;
 mod slot;
 
 use crate::camera::View2;
-use crate::gather::{Gathered, Item, Pool, WHITE, WHOLE, flag, gather};
+use crate::gather::{Gathered, Item, Pool, WHITE, WHOLE, above, flag, gather};
 use crate::overlay::overlay;
 use crate::text::Lettering;
 use crate::{Art, Image, Picture, PixelPerfect, Shot, Tilemap};
@@ -43,6 +43,18 @@ pub struct Drawn {
     pub batches: usize,
     pub lamps: usize,
 }
+
+/// Somebody else who draws between the layers of a world, such as particles.
+#[derive(Clone, Copy)]
+pub struct Between<'a> {
+    /// For each thing to draw the layer that it lies over, from back to front.
+    pub layers: &'a [i32],
+    /// Draw one of them. It may change the pipeline, all bind groups and the vertex buffers of the pass. With `true` the
+    /// world has lamps, and the pass three targets of `Rgba8Unorm`: colours that get light, surfaces with their
+    /// normals, and what glows by itself. Else it is the target of the renderer.
+    pub draw: &'a dyn Fn(&mut RenderPass<'_>, usize, bool),
+}
+const NOBODY: Between<'static> = Between { layers: &[], draw: &|_, _, _| {} };
 
 /// Quads that one pipeline draws in a row.
 #[derive(Clone, Copy, PartialEq)]
@@ -156,23 +168,36 @@ impl SpriteRenderer {
     /// Draw a world to a target of the renderer's format, which has the size of the shot. The work is
     /// recorded in the graph, and `graph.submit` starts it.
     pub fn draw(&mut self, gpu: &Gpu, graph: &mut Graph, shot: &Shot<'_>, target: &TextureView) -> Result<Drawn> {
+        self.draw_with(gpu, graph, shot, target, NOBODY)
+    }
+
+    /// The same with somebody who draws between the layers. In a picture that is `Retro` they are pixels of the art
+    /// too: [`View2::drawn`] is what they have to be drawn for.
+    pub fn draw_with(
+        &mut self,
+        gpu: &Gpu,
+        graph: &mut Graph,
+        shot: &Shot<'_>,
+        target: &TextureView,
+        between: Between<'_>,
+    ) -> Result<Drawn> {
         gpu.check()?;
         let view = shot.look();
         let empty = LoadOp::Clear(wgpu::Color::TRANSPARENT);
         let mut drawn = if view.pixel_perfect == PixelPerfect::Retro {
             let (small, start) = view.small();
             let picture = graph.transient(gpu, extent(small.size), self.format, 1, TARGET)?;
-            let drawn = self.scene(gpu, graph, shot, small, &picture, false)?;
+            let drawn = self.scene(gpu, graph, shot, small, &picture, false, between)?;
             let load = if shot.over { LoadOp::Load } else { empty };
             let start = start.map(|n| n as f32);
             self.copy(gpu, graph, &picture, [start[0], start[1], view.enlarged(), 0.], view.size, target, load);
             drawn
         } else {
-            self.scene(gpu, graph, shot, view, target, shot.over)?
+            self.scene(gpu, graph, shot, view, target, shot.over, between)?
         };
         if !shot.overlay.is_empty() {
             let lines = overlay(shot, view);
-            let more = self.quads(gpu, graph, shot, view, lines, None, target, LoadOp::Load)?;
+            let more = self.quads(gpu, graph, shot, view, lines, None, target, LoadOp::Load, NOBODY)?;
             drawn.quads += more.quads;
             drawn.batches += more.batches;
         }
@@ -257,6 +282,7 @@ impl SpriteRenderer {
         pass.draw(0..3, 0..1);
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn scene(
         &mut self,
         gpu: &Gpu,
@@ -265,11 +291,12 @@ impl SpriteRenderer {
         view: View2,
         target: &TextureView,
         over: bool,
+        between: Between<'_>,
     ) -> Result<Drawn> {
         let found = gather(shot, view, false, &self.pool);
         let lit = lamps::lamps(shot, view, &mut self.borders);
         let load = if over { LoadOp::Load } else { LoadOp::Clear(self.clear(view.background, lit.is_some())) };
-        self.quads(gpu, graph, shot, view, found, lit, target, load)
+        self.quads(gpu, graph, shot, view, found, lit, target, load, between)
     }
 
     /// A background as the target stores it.
@@ -294,6 +321,7 @@ impl SpriteRenderer {
         lit: Option<Lit>,
         target: &TextureView,
         load: LoadOp<wgpu::Color>,
+        between: Between<'_>,
     ) -> Result<Drawn> {
         // Which images are needed, also by tiles.
         let mut tiles: BTreeMap<u32, Arc<Picture>> = BTreeMap::new();
@@ -377,21 +405,36 @@ impl SpriteRenderer {
             entries.push((3, BindingResource::Sampler(&self.sampler)));
             self.art = Some((group(gpu, &self.pipes.layouts.art, &entries), art_key.0, art_key.1));
         }
+        // Before which quad the others come.
+        let cuts = between.layers.iter().map(|layer| found.order.partition_point(|(key, _)| *key < above(*layer)));
+        let cuts: Vec<u32> = cuts.map(|cut| cut as u32).collect();
         self.pool.give_back(found);
 
         let scene = &slot.group.as_ref().expect("it was just made").0;
         let art = &self.art.as_ref().expect("it was just made").0;
         let pipes = &self.pipes;
         let paint = |pass: &mut RenderPass<'_>, lit: bool| {
-            pass.set_bind_group(0, scene, &[]);
-            pass.set_bind_group(1, art, &[]);
-            pass.set_vertex_buffer(0, slot.quads.0.slice(..));
-            let mut first = 0;
+            let (mut first, mut other, mut bound) = (0, 0, false);
             for batch in &batches {
-                pass.set_pipeline(pipes.quads(lit, batch.plain, batch.blend));
-                pass.draw(0..4, first..first + batch.count);
-                first += batch.count;
+                let end = first + batch.count;
+                while first < end {
+                    while cuts.get(other).is_some_and(|cut| *cut <= first) {
+                        (between.draw)(pass, other, lit);
+                        (other, bound) = (other + 1, false);
+                    }
+                    if !bound {
+                        pass.set_bind_group(0, scene, &[]);
+                        pass.set_bind_group(1, art, &[]);
+                        pass.set_vertex_buffer(0, slot.quads.0.slice(..));
+                        bound = true;
+                    }
+                    let until = cuts.get(other).map_or(end, |cut| end.min(*cut));
+                    pass.set_pipeline(pipes.quads(lit, batch.plain, batch.blend));
+                    pass.draw(0..4, first..until);
+                    first = until;
+                }
             }
+            (other..cuts.len()).for_each(|other| (between.draw)(pass, other, lit));
         };
         let Some(lit) = lit else {
             paint(&mut graph.render("sprites", &[onto(target, load)], None), false);

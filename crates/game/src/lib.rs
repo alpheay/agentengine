@@ -30,6 +30,7 @@ mod picture;
 mod places;
 mod plane;
 mod play;
+mod proof;
 mod run;
 mod scenes;
 mod session;
@@ -56,12 +57,12 @@ pub use look::{Camera, Finish, Hidden, Light, Material, Mesh, Mood, Sky, types};
 pub use play::Play;
 pub use run::run;
 pub use session::State;
-pub use sound::SOUNDS;
+pub use sound::{LOOPS, SOUNDS, SoundSource, Sounds};
 pub use tuning::Tuning;
 pub use view::{Eye, SIDES, Sight};
 #[cfg(feature = "physics")]
 pub use walking::Navigation;
-pub use walking::Navigation2;
+pub use walking::{Navigation2, WalkArea, WalkLink};
 
 /// Figures with bones: [`Animator`](animation::Animator) on an entity shows one.
 pub use agentengine_animation as animation;
@@ -91,7 +92,7 @@ pub mod prelude {
     pub use crate::physics::{Body2, Character2, Collider2, Physics2};
     pub use crate::{
         Bindings, Camera, Controls, Finish, Frame, Game, Hidden, Light, Material, Mesh, Mood, Mouse, Navigation2, Play,
-        Preferences, Settings, Sky, Start, Step, Tuning,
+        Preferences, Settings, Sky, SoundSource, Sounds, Start, Step, Tuning, WalkArea, WalkLink,
     };
     #[cfg(feature = "physics")]
     pub use crate::{

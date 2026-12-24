@@ -1,7 +1,7 @@
 //! Everybody goes where they want to, as far as the others let them.
 use super::follow::Member;
 use crate::avoid::{Line, Other, choose};
-use crate::{Ground, Stuck, WalkerState, flat, ground};
+use crate::{Goal, Ground, Stuck, WalkerState, flat, ground};
 use agentengine_core::{Vec2, Vec3, jobs};
 use agentengine_world::Entity;
 
@@ -11,6 +11,8 @@ pub(super) struct Body {
     pub entity: Entity,
     pub at: Vec3,
     pub radius: f32,
+    /// It is no obstacle for those who want to get to it.
+    pub passing: bool,
     height: f32,
     velocity: Vec2,
     /// Where it wants to go, with length 1, or zero if it stands.
@@ -56,6 +58,7 @@ impl Body {
             entity,
             at,
             radius,
+            passing: false,
             height,
             velocity,
             way: Vec2::ZERO,
@@ -70,6 +73,9 @@ impl Body {
             firm: true,
             fixed: true,
         }
+    }
+    pub fn passing(self) -> Self {
+        Self { passing: true, ..self }
     }
     /// Take over what is known about a walker.
     pub fn join(&mut self, member: &Member) {
@@ -131,12 +137,13 @@ impl Squares {
 }
 
 /// The nearest ones, in order.
-fn neighbours(bodies: &[Body], squares: &Squares, i: usize) -> Vec<u32> {
-    let body = &bodies[i];
+fn neighbours(bodies: &[Body], squares: &Squares, member: &Member) -> Vec<u32> {
+    let (i, body) = (member.body, &bodies[member.body]);
+    let sought = |other: &Body| other.passing && member.walker.goal == Some(Goal::Entity(other.entity));
     let mut near: Vec<(f64, u32)> = Vec::with_capacity(MOST + 1);
     squares.around(flat(body.at), |j| {
         let other = &bodies[j];
-        if i == j || !body.is_beside(other) {
+        if i == j || !body.is_beside(other) || sought(other) {
             return;
         }
         let gap = flat(body.at).distance_to(flat(other.at)) - f64::from(body.radius + other.radius);
@@ -218,7 +225,7 @@ pub(super) fn walk(members: &mut [Member], bodies: &mut [Body], ground: &dyn Gro
     let (radius, speed) = (fold(|body| body.radius), fold(|body| body.speed).max(1.));
     let squares = Squares::new(bodies, (radius * 2. + speed * 2. * HORIZON).max(0.01));
     let around = each(members, |member| {
-        let near = if member.crossing { Vec::new() } else { neighbours(bodies, &squares, member.body) };
+        let near = if member.crossing { Vec::new() } else { neighbours(bodies, &squares, member) };
         let walls = if near.is_empty() { Vec::new() } else { walls(member, ground) };
         (near, walls)
     });
@@ -338,15 +345,17 @@ fn is_cramped(member: &Member, ground: &dyn Ground) -> bool {
 }
 
 /// Two who meet face to face would both stop, because neither knows on which side to pass. So each keeps to the side
-/// where it is, and to the right if it is on none. Positive is right.
+/// where it is, and to the right if it is on none. Positive is right. The same for one that does not give way, such as an
+/// obstacle, but only straight ahead: anywhere else one side is shorter anyway.
 fn beside(body: &Body, other: &Body, already: f64) -> f64 {
     let way = flat(other.at - body.at);
     let far = way.length();
-    if already != 0. || far < 1e-4 || way.dot(body.way) < far * 0.7 || way.dot(other.way) > far * -0.7 {
+    let (left, room) = (body.way.x() * way.y() - body.way.y() * way.x(), f64::from(body.radius + other.radius));
+    let meets = way.dot(other.way) <= far * -0.7 || (other.firm && left.abs() < room * 0.3);
+    if already != 0. || far < 1e-4 || way.dot(body.way) < far * 0.7 || !meets {
         return already;
     }
-    let left = body.way.x() * way.y() - body.way.y() * way.x();
-    if left > f64::from(body.radius + other.radius) * -0.25 { 0.35 } else { -0.35 }
+    if left > room * -0.25 { 0.35 } else { -0.35 }
 }
 
 /// The velocity that a member takes in this tick.

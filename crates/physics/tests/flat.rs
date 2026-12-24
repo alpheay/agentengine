@@ -320,3 +320,35 @@ fn wrong_numbers_are_told_of() {
     game.run(60);
     near(game.place(ball).y, 0.5, 0.02);
 }
+
+#[test]
+fn what_stands_still_and_what_moves_is_known_without_a_step() {
+    use agentengine_core::Rect2;
+    use agentengine_physics::{block2, moving2, scenery2};
+    let mut game = Game::new(1.);
+    let crate_ = game.add("crate", at(3., 4.), Some(Body2::dynamic()), Collider2::rect(Vec2::new(4., 1.)));
+    game.world.get_mut::<Transform2>(crate_).unwrap().degrees = 90.;
+    game.add("coin", at(0., 4.), None, Collider2::ball(1.).sensor());
+    let hero = game.hero(-5., 0.9);
+    let still = |world: &World| -> Vec<Entity> { scenery2(world, &|_| true).iter().map(|one| one.entity).collect() };
+    let floor = game.world.find("floor").unwrap();
+    assert_eq!(still(&game.world), [floor, crate_]);
+    let block = block2(&game.world, crate_).unwrap();
+    let square = |x: f32, y: f32| Rect2::new(Vec2::new(x - 0.1, y - 0.1), Vec2::splat(0.2));
+    assert!(block.covers(square(3., 5.8)) && block.covers(square(3., 4.)) && !block.covers(square(4., 4.)));
+    near(block.bounds().size.y, 4., 1e-3);
+    let before = scenery2(&game.world, &|entity| entity == crate_);
+    // It falls: a row of posts along its longer side.
+    game.run(5);
+    assert_eq!(still(&game.world), [floor]);
+    let posts = moving2(&game.world, 100.);
+    let own: Vec<_> = posts.iter().filter(|post| post.entity == crate_).collect();
+    assert!(own.len() > 3 && own.iter().all(|post| (post.radius - 0.5).abs() < 1e-3 && post.velocity.y < 0.));
+    let ends = own.iter().map(|post| post.at.y).fold((9f32, 0f32), |(low, high), y| (low.min(y), high.max(y)));
+    near(ends.1 - ends.0, 3., 1e-3);
+    assert!(posts.iter().any(|post| post.entity == hero), "characters count even if they stand");
+    assert!(moving2(&game.world, 0.1).iter().all(|post| post.entity == hero), "nobody can step aside for a bullet");
+    game.run(600);
+    assert_eq!(still(&game.world), [floor, crate_]);
+    assert_ne!(scenery2(&game.world, &|entity| entity == crate_), before);
+}

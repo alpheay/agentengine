@@ -241,3 +241,25 @@ fn a_grid_is_text_for_agents_and_exact_in_a_save() {
     assert!(write(&mut grid, "cell_size", "0").is_err());
     assert!(Grid::parse("").is_err());
 }
+
+#[test]
+fn all_costs_at_once_are_the_same_as_one_after_the_other() {
+    let mut costs = vec![1; 40 * 30];
+    let mut grid = Grid::new(40, 30).with_radius(1.2);
+    let empty = grid.version();
+    assert!(!grid.set_costs(&costs) && grid.version() == empty);
+    // Few and many, which go two ways.
+    for wall in [vec![45, 46], (400..700).collect::<Vec<usize>>()] {
+        let mut slow = grid.clone();
+        for index in wall {
+            costs[index] = 0;
+            slow.block(Vec2i::new(index as i32 % 40, index as i32 / 40));
+        }
+        let before = grid.version();
+        assert!(grid.set_costs(&costs) && grid.version() > before);
+        assert_eq!(grid.rows(), slow.rows());
+        assert!(grid.cells().all(|cell| grid.is_free(cell) == slow.is_free(cell)));
+    }
+    let next = Grid::new(40, 30).after(&grid);
+    assert!(next.version() > grid.version());
+}

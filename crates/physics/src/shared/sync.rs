@@ -75,7 +75,7 @@ fn look(collider: &Collider) -> u64 {
 }
 
 /// The shape. With `glance` only a few of many points, to notice another level at once.
-fn figure(shape: &Shape, glance: bool) -> u64 {
+pub(super) fn figure(shape: &Shape, glance: bool) -> u64 {
     let mut hash = StateHash::new();
     let mut points = |points: &[Point]| {
         hash.word(points.len() as u64);

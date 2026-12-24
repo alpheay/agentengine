@@ -11,7 +11,13 @@ macro_rules! sources {
 }
 
 const PARTS: &[Part] = &[
-    ("", sources!["game.rs" "frame.rs" "controls.rs" "play.rs" "walking.rs" "walking/space.rs" "tuning.rs" "view.rs"]),
+    (
+        "",
+        sources![
+            "game.rs" "frame.rs" "controls.rs" "play.rs" "walking.rs" "walking/space.rs" "tuning.rs" "view.rs"
+            "sound/parts.rs"
+        ],
+    ),
     (
         "",
         sources![
@@ -43,7 +49,8 @@ const PARTS: &[Part] = &[
             "../../physics/src/shared/events.rs" "../../physics/src/shared/physics.rs"
             "../../physics/src/shared/joints.rs" "../../physics/src/shared/sync.rs"
             "../../physics/src/shared/walk.rs" "../../physics/src/shared/look.rs"
-            "../../physics/src/space/scenery.rs" "../../physics/src/space/parts.rs" "../../physics/src/common.rs"
+            "../../physics/src/shared/posts.rs" "../../physics/src/space/scenery.rs"
+            "../../physics/src/space/parts.rs" "../../physics/src/common.rs"
         ],
     ),
     #[cfg(feature = "physics-flat")]
@@ -54,6 +61,7 @@ const PARTS: &[Part] = &[
             "../../physics/src/shared/events.rs" "../../physics/src/shared/physics.rs"
             "../../physics/src/shared/joints.rs" "../../physics/src/shared/sync.rs"
             "../../physics/src/shared/walk.rs" "../../physics/src/shared/look.rs"
+            "../../physics/src/shared/posts.rs" "../../physics/src/flat/scenery.rs"
             "../../physics/src/flat/parts.rs" "../../physics/src/common.rs"
         ],
     ),

@@ -90,6 +90,13 @@ fn shoulder(color: vec3f) -> vec3f {
     return min(color, vec3f(0.7)) + over / (1.0 + over / 0.3);
 }
 
+// What a material shines by itself, for `soft_lit`. Without this `lit` would add it too.
+fn own_light() -> vec3f {
+    let light = srgb_to_linear(EMISSION);
+    EMISSION = vec3f(0.0);
+    return light;
+}
+
 // `glow` is light of its own, which may be brighter than 1.
 fn soft_lit(glow: vec3f) -> vec4f {
     // Light from the sky above, and less from the ground.

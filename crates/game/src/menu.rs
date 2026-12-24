@@ -209,7 +209,7 @@ fn heard(cue: Cue) -> Sound {
         Cue::Close => ("click", 0.35, 0.8),
         Cue::Refuse => ("blip", 0.35, 0.5),
     };
-    Sound { name: name.into(), place: Place::Everywhere, volume, pitch }
+    Sound { volume, pitch, ..Sound::new(name, Place::Everywhere) }
 }
 
 fn button_of(button: u8) -> Button {

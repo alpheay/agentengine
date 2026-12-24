@@ -90,11 +90,15 @@ impl Pipelines {
         }
         Ok(())
     }
-    pub fn for_flat(&mut self, gpu: &Gpu, target: FlatTarget) -> Result<()> {
-        if self.flat.is_none() {
-            self.flat = Some(module(gpu, "flat particles", &["draw.wgsl", "flat.wgsl", "hard.wgsl"])?);
+    fn flat_module(&mut self, gpu: &Gpu) -> Result<ShaderModule> {
+        if let Some(module) = &self.flat {
+            return Ok(module.clone());
         }
-        let Some(module) = &self.flat else { return Ok(()) };
+        let made = module(gpu, "flat particles", &["draw.wgsl", "flat.wgsl", "hard.wgsl"])?;
+        Ok(self.flat.insert(made).clone())
+    }
+    pub fn for_flat(&mut self, gpu: &Gpu, target: FlatTarget) -> Result<()> {
+        let module = &self.flat_module(gpu)?;
         let depth = target.depth.map(|format| DepthStencilState {
             format,
             depth_write_enabled: Some(false),
@@ -107,6 +111,22 @@ impl Pipelines {
             if !self.made.contains_key(&key) {
                 let groups = [None, Some(&self.layout)];
                 let made = pipeline(gpu, module, &groups, look, target.format, target.samples, depth.clone())?;
+                self.made.insert(key, made);
+            }
+        }
+        Ok(())
+    }
+    pub fn for_flat_lit(&mut self, gpu: &Gpu) -> Result<()> {
+        let module = &self.flat_module(gpu)?;
+        for look in LOOKS.into_iter().filter(|look| !look.soft) {
+            let key = (look, FLAT_LIT.to_owned(), 1);
+            if !self.made.contains_key(&key) {
+                // They leave the surfaces under them as they are.
+                let targets = [ColorWrites::ALL, ColorWrites::empty(), ColorWrites::ALL].map(|write_mask| {
+                    Some(ColorTargetState { format: TextureFormat::Rgba8Unorm, blend: Some(OVER), write_mask })
+                });
+                let groups = [None, Some(&self.layout)];
+                let made = pipeline_into(gpu, module, &groups, look, ("fs_lit", &targets), 1, None)?;
                 self.made.insert(key, made);
             }
         }
@@ -127,9 +147,14 @@ impl Pipelines {
             .fix("Call `Particles::for_scene` or `for_flat` with this number of samples while loading")
     }
 }
+/// The name of the target of [`Pipelines::for_flat_lit`].
+pub(crate) const FLAT_LIT: &str = "flat with lamps";
 pub(crate) fn flat_name(target: &FlatTarget) -> String {
     format!("flat {:?} {:?}", target.format, target.depth)
 }
+
+/// One blend for all: a colour that is multiplied already, and how much it covers.
+const OVER: BlendState = BlendState::PREMULTIPLIED_ALPHA_BLENDING;
 
 fn pipeline(
     gpu: &Gpu,
@@ -140,18 +165,25 @@ fn pipeline(
     samples: u32,
     depth: Option<DepthStencilState>,
 ) -> Result<RenderPipeline> {
+    let target = ColorTargetState { format, blend: (!look.solid).then_some(OVER), write_mask: ColorWrites::ALL };
+    pipeline_into(gpu, module, groups, look, ("fs", &[Some(target)]), samples, depth)
+}
+
+fn pipeline_into(
+    gpu: &Gpu,
+    module: &ShaderModule,
+    groups: &[Option<&BindGroupLayout>],
+    look: Look,
+    (pixel, targets): (&str, &[Option<ColorTargetState>]),
+    samples: u32,
+    depth: Option<DepthStencilState>,
+) -> Result<RenderPipeline> {
     let scope = gpu.device.push_error_scope(ErrorFilter::Validation);
     let layout = gpu.device.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some("particles"),
         bind_group_layouts: groups,
         immediate_size: 0,
     });
-    // One blend for all: a colour that is multiplied already, and how much it covers.
-    let over = BlendComponent {
-        src_factor: BlendFactor::One,
-        dst_factor: BlendFactor::OneMinusSrcAlpha,
-        operation: BlendOperation::Add,
-    };
     let (entry, topology) = match look.shape {
         Shape::Quad => ("vs_quad", PrimitiveTopology::TriangleStrip),
         Shape::Trail => ("vs_trail", PrimitiveTopology::TriangleStrip),
@@ -178,13 +210,9 @@ fn pipeline(
         multisample: MultisampleState { count: samples, ..Default::default() },
         fragment: Some(FragmentState {
             module,
-            entry_point: Some("fs"),
+            entry_point: Some(pixel),
             compilation_options: Default::default(),
-            targets: &[Some(ColorTargetState {
-                format,
-                blend: (!look.solid).then_some(BlendState { color: over, alpha: over }),
-                write_mask: ColorWrites::ALL,
-            })],
+            targets,
         }),
         multiview_mask: None,
         cache: None,

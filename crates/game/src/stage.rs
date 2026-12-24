@@ -57,6 +57,8 @@ enum Form {
     Exact(Kind, [u32; 5]),
     /// A surface of a model.
     Piece(String, u32, u32),
+    /// The same with all that its own material can ask for.
+    Whole(String, u32, u32),
     /// In place of a missing model.
     Missing,
 }
@@ -87,6 +89,8 @@ struct Skin {
     finish: Finish,
     texture: Option<String>,
     normal: Option<(String, u32)>,
+    /// A material of a model, by its number, in place of all others.
+    file: Option<(String, u32)>,
 }
 
 struct Group {
@@ -168,6 +172,14 @@ struct Piece {
     place: Transform3D,
     bounds: Aabb,
     look: Material,
+    /// The surface with its own material, if `look` cannot tell all about that.
+    own: Option<Own>,
+}
+struct Own {
+    form: Form,
+    file: (String, u32),
+    /// It is mixed with what is behind it.
+    glass: bool,
 }
 
 pub struct Stage {
@@ -325,12 +337,11 @@ impl Stage {
     fn tailor(&mut self, model: &str, material: Option<&Material>, library: &Library) -> Option<Dressed> {
         if !self.suits.contains_key(model) {
             let made = figures::with_model(model, library, |file| {
-                let mut materials = models::materials(file, |path| Ok(library.texture(path)))?;
-                for (i, material) in materials.iter_mut().enumerate() {
-                    if let Some(soft) = soft_part(file, i, library) {
-                        *material = soft;
-                    }
-                }
+                let count = file.materials.len();
+                let mut materials: Vec<_> =
+                    (0..count).map(|i| soft_part(file, i, library)).collect::<Result<_, _>>()?;
+                // For what has none.
+                materials.push(render::Material::new(Soft { alone: true, ..Soft::default() }));
                 models::skin(file, &materials)
             });
             let made = made.and_then(|made| made.map_err(|fault| self.faults.push(fault)).ok());
@@ -482,12 +493,14 @@ impl Stage {
             }
         }
         for one in self.figures.values() {
+            let own = one.material.as_ref().map(|own| own.finish == Finish::Glass);
+            let glass = |surface: &Surface| surface.material.as_ref().is_some_and(|m| m.shader() == "soft_model_blend");
             all.extend(one.mesh.surfaces().iter().enumerate().map(|(i, surface)| Shell {
                 owner: one.owner,
                 place: one.place,
                 points: one.mesh.points(i),
                 surface,
-                glass: false,
+                glass: own.unwrap_or_else(|| glass(surface)),
             }));
         }
         all
@@ -515,8 +528,20 @@ impl Stage {
                 let one = around(piece.place, piece.bounds);
                 all = Some(all.map_or(one, |all| all.merge(one)));
                 // The material of the entity takes the place of all that the file has.
-                let look = material.unwrap_or(&piece.look);
-                parts.push(self.part(entity, piece.form.clone(), piece.place, look, place, library));
+                let own = piece.own.as_ref().filter(|_| material.is_none());
+                parts.push(match own {
+                    Some(own) => {
+                        let skin =
+                            Skin { finish: Finish::Lit, texture: None, normal: None, file: Some(own.file.clone()) };
+                        let group =
+                            self.group(entity, own.form.clone(), piece.place, skin, (own.glass, true), place, library);
+                        Part { group, place: piece.place, color: Color::WHITE, custom: [0.; 4] }
+                    }
+                    None => {
+                        let look = material.unwrap_or(&piece.look);
+                        self.part(entity, piece.form.clone(), piece.place, look, place, library)
+                    }
+                });
             }
             return (parts.into(), all.unwrap_or_default());
         }
@@ -559,53 +584,64 @@ impl Stage {
         place: Transform3D,
         library: &Library,
     ) -> Part {
-        let mirrored = (place * offset).basis.determinant() < 0.;
         let glass = look.finish == Finish::Glass;
         let skin = Skin {
             finish: look.finish,
             texture: look.texture.clone().filter(|_| !glass),
             normal: look.normal.clone().filter(|_| look.finish == Finish::Lit).map(|file| (file, 1f32.to_bits())),
+            file: None,
         };
-        let shadow = look.shadow && !glass;
-        let alone = (glass || mirrored).then_some(entity.index());
-        let key = Key { form, skin, shadow, alone };
-        let group = match self.keys.get(&key) {
-            Some(group) => *group,
-            None => {
-                let mesh = self.meshes.get(&key.form).or_else(|| self.meshes.get(&Form::Missing)).cloned();
-                let mesh = mesh.unwrap_or_else(|| {
-                    let made = shapes::cuboid(Vec3::ONE, 1.).expect("a box is a mesh");
-                    self.meshes.insert(Form::Missing, made.clone());
-                    made
-                });
-                let material = self.skin(&key.skin, library);
-                self.groups.push(Group {
-                    glass: key.skin.finish == Finish::Glass,
-                    mesh,
-                    material,
-                    shadow,
-                    node: None,
-                    owners: Vec::new(),
-                    next: Vec::new(),
-                    first: (0, 0),
-                });
-                self.keys.insert(key, self.groups.len() - 1);
-                self.groups.len() - 1
-            }
-        };
+        let group = self.group(entity, form, offset, skin, (glass, look.shadow), place, library);
         let light = look.emission.srgb_to_linear();
         let light = [light.r, light.g, light.b].map(|v| v * look.energy);
         let color = if glass { look.color } else { Color { a: light[2], ..look.color } };
         Part { group, place: offset, color, custom: [look.metallic, look.roughness, light[0], light[1]] }
     }
 
+    /// The group of all copies that are drawn at once.
+    #[allow(clippy::too_many_arguments)]
+    fn group(
+        &mut self,
+        entity: Entity,
+        form: Form,
+        offset: Transform3D,
+        skin: Skin,
+        (glass, shadow): (bool, bool),
+        place: Transform3D,
+        library: &Library,
+    ) -> usize {
+        let mirrored = (place * offset).basis.determinant() < 0.;
+        let shadow = shadow && !glass;
+        let alone = (glass || mirrored).then_some(entity.index());
+        let key = Key { form, skin, shadow, alone };
+        if let Some(group) = self.keys.get(&key) {
+            return *group;
+        }
+        let mesh = self.meshes.get(&key.form).or_else(|| self.meshes.get(&Form::Missing)).cloned();
+        let mesh = mesh.unwrap_or_else(|| {
+            let made = shapes::cuboid(Vec3::ONE, 1.).expect("a box is a mesh");
+            self.meshes.insert(Form::Missing, made.clone());
+            made
+        });
+        let material = self.skin(&key.skin, library);
+        let (owners, next) = (Vec::new(), Vec::new());
+        self.groups.push(Group { glass, mesh, material, shadow, node: None, owners, next, first: (0, 0) });
+        self.keys.insert(key, self.groups.len() - 1);
+        self.groups.len() - 1
+    }
+
     fn skin(&mut self, skin: &Skin, library: &Library) -> render::Material {
         if let Some(known) = self.skins.get(skin) {
             return known.clone();
         }
-        let made = match skin.finish {
-            Finish::Glass => render::Material::new(SoftGlass::default()),
-            finish => render::Material::new(Soft {
+        let from_file = skin.file.as_ref().and_then(|(file, i)| {
+            let made = models::soft_material(&*library.model(file)?, *i as usize, |path| Ok(library.texture(path)));
+            made.map_err(|fault| self.faults.push(fault)).ok()
+        });
+        let made = match (from_file, skin.finish) {
+            (Some(material), _) => material,
+            (None, Finish::Glass) => render::Material::new(SoftGlass::default()),
+            (None, finish) => render::Material::new(Soft {
                 unshaded: finish == Finish::Unshaded,
                 normal_scale: skin.normal.as_ref().map_or(0., |(_, strength)| f32::from_bits(*strength)),
                 albedo_texture: skin.texture.as_ref().map_or(Texture::White, |file| library.texture(file)),
@@ -643,13 +679,24 @@ impl Stage {
                 for (nth, surface) in mesh.surfaces.iter().enumerate() {
                     let form = Form::Piece(file.to_owned(), index, nth as u32);
                     if !self.meshes.contains_key(&form) {
-                        match surface_mesh(model, surface) {
+                        match surface_mesh(model, surface, false) {
                             Ok(made) => drop(self.meshes.insert(form.clone(), made)),
                             Err(fault) => self.faults.push(fault.at(format!("assets/{file}"), 0)),
                         }
                     }
+                    let own = surface.material.filter(|m| !is_plain(model, *m as usize)).map(|m| Own {
+                        form: Form::Whole(file.to_owned(), index, nth as u32),
+                        file: (file.to_owned(), m),
+                        glass: model.finishes[m as usize].alpha == agentengine_assets::Alpha::Blend,
+                    });
+                    if let Some(own) = &own
+                        && !self.meshes.contains_key(&own.form)
+                        && let Ok(made) = surface_mesh(model, surface, true)
+                    {
+                        self.meshes.insert(own.form.clone(), made);
+                    }
                     let look = surface.material.map(|m| still(model, m as usize)).unwrap_or_default();
-                    pieces.push(Piece { form, place, bounds: surface.bounds, look });
+                    pieces.push(Piece { form, place, bounds: surface.bounds, look, own });
                 }
             }
             if pieces.is_empty() {
@@ -667,6 +714,7 @@ impl Stage {
                 place: Transform3D::IDENTITY,
                 bounds: Aabb::new(Vec3::splat(-0.5), Vec3::ONE),
                 look: Material::unshaded(Color::rgb(1., 0., 0.8)),
+                own: None,
             });
         }
         let pieces = Arc::new(pieces);
@@ -709,7 +757,7 @@ impl Group {
     }
 }
 
-/// The look of a surface in a file, for a model that stands still. An entity can only say the same.
+/// The look of a surface in a file, for a model that stands still, as far as an entity can say the same.
 fn still(file: &agentengine_assets::Model, i: usize) -> Material {
     let Some(m) = file.materials.get(i) else { return Material::default() };
     let none = agentengine_assets::Finish::default();
@@ -761,22 +809,32 @@ fn colors(color: Color, [metallic, roughness]: [f32; 2], light: [f32; 3]) -> Sof
     Soft { tint, surface: Vec4::new(metallic, roughness, light[0], light[1]), ..Soft::default() }
 }
 
-/// A material of a file under the same light as everything else. `None` for what only the renderer's own can do:
-/// holes, glass, and a second set of texture coordinates.
-fn soft_part(file: &agentengine_assets::Model, i: usize, library: &Library) -> Option<render::Material> {
-    let (material, none) = (file.materials.get(i)?, agentengine_assets::Finish::default());
+/// Whether a material of a file is one that a [`Material`] can tell all about, see [`still`].
+fn is_plain(file: &agentengine_assets::Model, i: usize) -> bool {
+    file.finishes.get(i).is_none_or(|finish| {
+        let (emission, unlit) = (finish.emission, finish.unlit);
+        *finish == agentengine_assets::Finish { emission, unlit, ..agentengine_assets::Finish::default() }
+    })
+}
+
+/// A material of a figure under the same light as everything else.
+fn soft_part(file: &agentengine_assets::Model, i: usize, library: &Library) -> Result<render::Material, Fault> {
+    let (material, none) = (&file.materials[i], agentengine_assets::Finish::default());
     let finish = file.finishes.get(i).unwrap_or(&none);
-    if finish.alpha != agentengine_assets::Alpha::Opaque
-        || finish.double_sided
-        || finish.uv.is_some()
-        || finish.emission_image.is_some()
-    {
-        return None;
-    }
     let texture = |file: Option<&String>| file.map_or(Texture::White, |file| library.texture(file));
+    let simple = agentengine_assets::Finish {
+        emission: finish.emission,
+        metallic_roughness_image: finish.metallic_roughness_image.clone(),
+        unlit: finish.unlit,
+        ..agentengine_assets::Finish::default()
+    };
+    // Holes, glass and most images need more than the shader of all others.
+    if *finish != simple {
+        return models::soft_material(file, i, |path| Ok(library.texture(path)));
+    }
     let shines = material.color.srgb_to_linear();
     let shines = finish.emission.unwrap_or([shines.r, shines.g, shines.b].map(|part| part * material.glow));
-    Some(render::Material::new(Soft {
+    Ok(render::Material::new(Soft {
         unshaded: finish.unlit,
         normal_scale: material.normal_map.as_ref().map_or(0., |(_, scale)| *scale),
         alone: true,
@@ -842,9 +900,12 @@ fn make(kind: Kind, size: Vec3, [a, b]: [f32; 2], repeat: f64) -> agentengine_co
 fn surface_mesh(
     model: &agentengine_assets::Model,
     surface: &agentengine_assets::Surface,
+    whole: bool,
 ) -> agentengine_core::Result<render::Mesh> {
-    let colors =
-        model.colors(surface).into_iter().map(|c| Color::from_rgba8(c[0].into(), c[1].into(), c[2].into(), 255));
+    // The shader `soft` has another use for the alpha.
+    let color =
+        |c: [u8; 4]| Color::from_rgba8(c[0].into(), c[1].into(), c[2].into(), if whole { c[3].into() } else { 255 });
+    let colors = model.colors(surface).into_iter().map(color);
     let positions = model.points(surface);
     let normals = model.directions(surface);
     let uv = model.uvs(surface);
@@ -865,6 +926,7 @@ fn surface_mesh(
         tangents,
         colors: colors.collect(),
         uv,
+        uv2: if whole { model.uvs2(surface) } else { Vec::new() },
         indices,
         lods,
         positions,

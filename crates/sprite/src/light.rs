@@ -1,6 +1,7 @@
 use crate::Form;
 use agentengine_core::Color;
 use agentengine_reflect::{Component, Reflect};
+use agentengine_world::World;
 
 /// A lamp. As soon as a world has one, everything that is `lit` is only as bright as its light.
 ///
@@ -96,4 +97,9 @@ impl Occluder2 {
     pub fn new(form: Form) -> Self {
         Self { form }
     }
+}
+
+/// Whether lamps decide how bright this world is. Without any everything has its own colours.
+pub fn is_lit(world: &World) -> bool {
+    world.first::<Ambient2>().is_some() || world.first::<Light2>().is_some()
 }

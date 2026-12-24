@@ -1,6 +1,6 @@
 //! The particles of a world: they follow its emitters, and draw themselves inside a scene or a flat game.
 use crate::bake::{Baked, BakedSource, Reach, Surroundings};
-use crate::draw::{FlatTarget, Look, Pipelines, flat_name};
+use crate::draw::{FLAT_LIT, FlatTarget, Look, Pipelines, flat_name};
 use crate::emitters::{Emitters, Emitting};
 use crate::layout::{BLOCK, Eye, RIBBON, Seen, Show, Step, TRAIL};
 use crate::meshes::Models;
@@ -80,6 +80,9 @@ pub struct FlatItem {
     pub entity: Entity,
     /// `layer` of the emitter within its effect. The items of an entity are sorted by it already.
     pub layer: i32,
+    /// `layer` of the [`Emitter`](crate::Emitter): draw it after what is on this layer of the flat world, and before the
+    /// next one. `None` comes after everything.
+    pub over: Option<i32>,
     pub min: Vec2,
     pub max: Vec2,
 }
@@ -152,6 +155,10 @@ impl Particles {
     /// Prepare the pipelines for a flat game.
     pub fn for_flat(&mut self, gpu: &Gpu, target: FlatTarget) -> Result<()> {
         self.pipelines.for_flat(gpu, target)
+    }
+    /// The same for [`draw_flat_lit`](Self::draw_flat_lit).
+    pub fn for_flat_lit(&mut self, gpu: &Gpu) -> Result<()> {
+        self.pipelines.for_flat_lit(gpu)
     }
     /// From now on a picture that needs another pipeline is a fault.
     pub fn finish_loading(&mut self) {
@@ -424,7 +431,8 @@ impl Particles {
                     let depth = source.source.collide.as_ref().is_some_and(|c| c.depth);
                     let lit = source.source.lit;
                     let layer = source.source.layer;
-                    items.push((item, Source { entity: run.track.entity, min, max, depth, lit, layer, index: s }));
+                    let (entity, over) = (run.track.entity, run.track.emitter.layer);
+                    items.push((item, Source { entity, over, min, max, depth, lit, layer, index: s }));
                 };
                 let kind = &self.store.list[stream.kind as usize];
                 // For a report one item for each emitter is enough, whatever it draws.
@@ -443,11 +451,12 @@ impl Particles {
         items
     }
 
-    fn draw_item(&self, drawn: &Option<Drawn>, pass: &mut RenderPass<'_>, index: usize) {
-        let Some(Drawn { stage, target }) = drawn else { return };
+    fn draw_item(&self, drawn: &Option<Drawn>, target: Option<&str>, pass: &mut RenderPass<'_>, index: usize) {
+        let Some(Drawn { stage, target: usual }) = drawn else { return };
         let Some(item) = stage.items.get(index) else { return };
         let look = Look { shape: item.shape, soft: item.soft, solid: item.solid };
-        let Some(pipeline) = self.pipelines.get(look, &target.0, target.1) else { return };
+        let (name, samples) = target.map_or((usual.0.as_str(), usual.1), |name| (name, 1));
+        let Some(pipeline) = self.pipelines.get(look, name, samples) else { return };
         pass.set_pipeline(pipeline);
         if item.shape == Shape::Mesh {
             pass.set_vertex_buffer(0, self.corners.slice(..));
@@ -500,6 +509,7 @@ impl Particles {
         let list = items.iter().map(|(_, s)| FlatItem {
             entity: s.entity,
             layer: s.layer,
+            over: s.over,
             min: Vec2::new(s.min[0] as f32, s.min[1] as f32),
             max: Vec2::new(s.max[0] as f32, s.max[1] as f32),
         });
@@ -513,7 +523,13 @@ impl Particles {
     }
     /// Draw one item of [`prepare_flat`](Self::prepare_flat). It uses bind group 1 and vertex buffer 0.
     pub fn draw_flat(&self, pass: &mut RenderPass<'_>, item: usize) {
-        self.draw_item(&self.flat, pass, item);
+        self.draw_item(&self.flat, None, pass, item);
+    }
+    /// The same between the layers of a flat world with lamps, where a pass has three targets: colours that get light,
+    /// surfaces, and what glows by itself, all of `Rgba8Unorm`. Particles glow. Call
+    /// [`for_flat_lit`](Self::for_flat_lit) before.
+    pub fn draw_flat_lit(&self, pass: &mut RenderPass<'_>, item: usize) {
+        self.draw_item(&self.flat, Some(FLAT_LIT), pass, item);
     }
 
     /// What is wrong with the effects in use, for a log: names that do not exist, with the closest one that does.
@@ -543,6 +559,7 @@ pub(crate) struct Source {
     pub depth: bool,
     pub lit: bool,
     pub layer: i32,
+    pub over: Option<i32>,
     pub index: usize,
 }
 fn matrix(pose: &Pose) -> [[f32; 4]; 4] {
@@ -835,13 +852,13 @@ impl Guest for Particles {
     fn solid(&self, pass: &mut RenderPass<'_>) {
         let items = self.scene.iter().flat_map(|drawn| &drawn.stage.items);
         for (i, _) in items.enumerate().filter(|(_, item)| item.solid) {
-            self.draw_item(&self.scene, pass, i);
+            self.draw_item(&self.scene, None, pass, i);
         }
     }
     fn draw(&self, pass: &mut RenderPass<'_>, offer: usize) {
         // Solid ones are there already.
         if self.scene.as_ref().is_some_and(|d| d.stage.items.get(offer).is_some_and(|item| !item.solid)) {
-            self.draw_item(&self.scene, pass, offer);
+            self.draw_item(&self.scene, None, pass, offer);
         }
     }
 }

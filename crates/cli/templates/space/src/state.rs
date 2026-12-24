@@ -70,7 +70,6 @@ impl Game for State {
             character.walk = Vec3::new(walk.x, 0., -walk.y) * f64::from(player.speed);
             if jump && character.on_ground {
                 character.jump = player.jump;
-                step.sound("jump", ());
             }
         });
         step.navigate(&mut self.world, &mut self.navigation, &mut self.physics);

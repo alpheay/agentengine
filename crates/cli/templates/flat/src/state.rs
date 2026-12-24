@@ -68,7 +68,6 @@ impl Game for State {
             character.walk = Vec2::new(walk * player.speed, 0.);
             if jump && character.on_ground {
                 character.jump = player.jump;
-                step.sound("jump", ());
             }
         });
         step.physics2(&mut self.world, &mut self.physics);
@@ -135,7 +134,7 @@ impl State {
         for (coin, at) in near {
             self.world.despawn(coin);
             self.taken += 1;
-            step.sound("coin", ());
+            step.sound("coin", at);
             step.effect(&mut self.world, "sparks", at);
             step.log(json!({"coins": self.taken}));
         }

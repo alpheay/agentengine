@@ -24,6 +24,11 @@ the last submitted picture and returns tightly packed RGBA8 bytes.
 `record_with(.., &mut guest)` lets something else, such as particles, draw inside the scene: a `Guest` is sorted
 with the transparent objects and sees their light, fog and depth. `Renderer::guest_layouts` has the bind groups.
 
+A shader with `size=half` is drawn into a picture of half the size, which is then enlarged along the edges of the
+scene. It can bring entry points of its own for the two steps: `fs_half` draws the small picture, and `fs_over`
+finds it as `scene_color_texture`. `fs` stays the one that works in place, for `Quality::exact` and for scenes with
+two such materials. `contact.wgsl` is an example.
+
 ## Changing a live view
 
 Use `scene[id]` or `get_mut` to change a node. Motion uploads the draw

@@ -45,13 +45,15 @@ assert_eq!(grid.path(cell(0, 0), cell(4, 2)), Err(NoPath::Islands));
 # }
 ```
 
-- `Grid`: `block`, `open`, `set_cost`, `path`, `distances`, `flow` for many with one goal, `line_of_sight`, `smooth`.
+- `Grid`: `block`, `open`, `set_cost`, `set_costs`, `path`, `distances`, `flow` for many with one goal,
+  `line_of_sight`, `smooth`.
 - `NavMesh`: `put` and `remove` pieces while the game runs, `Piece::zone` for areas such as mud, `put_link` for
   doors, ladders and jumps. `path`, `path_for`, `reachable`, `nearest`, `ray`, `random_point`, `explain`, `problems`.
 - `Walker` is somebody who walks to a point or an entity, `Obstacle` something else to go around. With
   `moves: false` the game moves the walker with the velocity `wanted`, for example with a physics engine.
-- `navigate` works with a `&NavMesh` or a `&Grid`. `navigate_with` takes the `work` for each tick, and `only`
-  for games with several meshes: people on one and giants on another. `explain` tells about all who are stuck.
+- `navigate` works with a `&NavMesh` or a `&Grid`. `navigate_with` takes the `work` for each tick, what is `passing` by,
+  such as the bodies of a physics engine, and `only` for games with several meshes: people on one and giants on another.
+  `explain` tells about all who are stuck.
 - `overlay()` of a mesh or a grid and `Overlay::walkers(&world)` give lines and labels to draw.
 - Call `types` at the start, so that scenes and saves know the components.
 

@@ -13,6 +13,8 @@ mod overlay;
 mod parts;
 #[path = "../shared/physics.rs"]
 mod physics;
+#[path = "../shared/posts.rs"]
+mod posts;
 #[path = "../shared/push.rs"]
 mod push;
 mod scenery;
@@ -29,4 +31,5 @@ pub use events::{Event, Touch};
 pub use overlay::{Line, Show};
 pub use parts::{Axis, Body, Character, Collider, Joint, JointKind, Piece, Shape};
 pub use physics::Physics;
+pub use posts::Post;
 pub use scenery::{Scenery, Surface};

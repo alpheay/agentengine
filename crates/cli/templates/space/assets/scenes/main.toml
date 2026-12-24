@@ -3,6 +3,7 @@
 
 [entities.sky]
 sky.mood = "day"
+sound = { file = "wind", volume = 0.15 }    # Without a place it is as loud everywhere. Music is written the same way.
 
 [entities.ground]
 at = [0, -0.5, 0]
@@ -10,12 +11,14 @@ mesh.box.size = [32, 1, 32]
 material = { color = "#8fae7c", texture = "grid", tile = 4 }
 solid = {}                                  # Its collider is what is drawn. Walkers go around by themselves.
 
-# With a `character` it walks and falls, `animator` shows it, and `turns` lets it look where it goes.
+# With a `character` it walks and falls, `animator` shows it, `turns` lets it look where it goes, and `sounds` are
+# those of its steps, jumps and landings.
 [entities.player]
 at = [0, 0, 6]
 character = {}
 animator = { model = "mannequin", graph = "person" }
 turns = {}
+sounds = {}
 player = { speed = 4.5, jump = 5.5 }
 
 # It goes to its goal around everything that is solid. Nobody has to tell it the way.
@@ -25,6 +28,7 @@ character = {}
 animator = { model = "mannequin", graph = "person" }
 material.color = "#e08a4f"
 turns = {}
+sounds = {}
 walker = { goal.entity = "player", speed = 3, reach = 1.6 }
 
 [entities.wall]

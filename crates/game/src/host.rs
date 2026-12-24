@@ -4,6 +4,7 @@ use crate::inspect::inspect;
 use crate::menu::{Menu, act_of};
 use crate::picture::{Composed, Composer, Painter, Pixels, Shot};
 use crate::session::Session;
+use crate::sound::Ear;
 use crate::view::{Sight, moment};
 use agentengine_core::{Fault, Result, Vec2};
 use agentengine_gpu::Gpu;
@@ -29,6 +30,8 @@ pub struct Host<G: Game> {
     graphics: Graphics,
     /// Of the window, or of a picture that names no size.
     pub size: [u32; 2],
+    /// From where the last picture for the player is heard.
+    pub ear: Ear,
     /// How long the last picture took, on the processor and on the graphics card.
     pub spent: Vec<(String, Duration)>,
     /// When somebody last got an answer.
@@ -46,6 +49,7 @@ impl<G: Game> Host<G> {
             ahead: false,
             graphics: Graphics::Closed,
             size,
+            ear: Ear::Nowhere,
             spent: Vec::new(),
             asked: Cell::new(Instant::now()),
         }
@@ -141,6 +145,7 @@ impl<G: Game> Host<G> {
         let mut picture = self.compose(shot)?;
         self.tell(std::mem::take(&mut picture.faults));
         (self.session.controls.eye, self.session.controls.flat) = (picture.eye, picture.flat);
+        self.ear = picture.ear();
         self.painter()?;
         let Graphics::Open(painter) = &mut self.graphics else { return Err(Fault::new("there is no graphics card")) };
         let painted = painter.paint(picture, &mut self.composer, self.session.live(), true)?;
@@ -197,10 +202,19 @@ impl<G: Game> Host<G> {
         Pixels::contact_sheet(&cells.into_iter().flatten().collect::<Vec<_>>(), columns as u32)
     }
 
-    /// What is in a picture, without drawing it.
+    /// What is in a picture, without drawing it. In that of the player also what is heard there.
     pub fn inspect(&mut self, shot: &Shot, most: usize) -> Result<Value> {
         let picture = self.compose(shot)?;
-        Ok(inspect(&mut self.composer, &picture, self.session.live(), &self.session.places, most))
+        let session = &self.session;
+        let mut seen = inspect(&mut self.composer, &picture, session.live(), &session.places, most);
+        if shot.sight == Sight::Game {
+            let loudness = session.state.game.preferences().loudness();
+            let heard = session.now.list(session.world(), session.tick, &picture.ear(), loudness, most);
+            if !heard.is_empty() {
+                seen["sounds"] = heard.into();
+            }
+        }
+        Ok(seen)
     }
 
     /// Read tables, shaders, models and pictures again.

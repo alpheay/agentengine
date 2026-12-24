@@ -30,6 +30,14 @@ pub fn spin_inward(degrees: Spin) -> AngVector {
 pub fn spin_outward(radians: AngVector) -> Spin {
     outward(radians * (180. / std::f32::consts::PI))
 }
+/// The part of a vector that is not up or down.
+pub fn level(v: Vector) -> Vector {
+    Vector::new(v.x, 0., v.z)
+}
+/// Half of the box around a shape, by its sides.
+pub fn sides(half: Vector) -> [Vector; 3] {
+    [Vector::X * half.x, Vector::Y * half.y, Vector::Z * half.z]
+}
 /// Newton metres have no degrees.
 pub fn torque_inward(torque: Spin) -> AngVector {
     inward(torque)
