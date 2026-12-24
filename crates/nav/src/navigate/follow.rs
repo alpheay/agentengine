@@ -396,7 +396,8 @@ fn settle(members: &mut [Member], goals: &[Option<(Vec3, f32)>], events: &mut Ve
     for (i, member) in members.iter().enumerate() {
         if let (WalkerState::Arrived, Some((goal, room))) = (&member.walker.state, goals[i]) {
             there.push((i, goal));
-            *areas.entry(key(goal)).or_insert(f64::from(room * room)) += f64::from(member.walker.radius.powi(2));
+            *areas.entry(key(goal)).or_insert(f64::from(room * room)) +=
+                f64::from(member.walker.radius * member.walker.radius);
         }
     }
     if there.is_empty() {

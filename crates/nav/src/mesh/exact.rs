@@ -73,7 +73,7 @@ impl Node {
     }
     /// How far a point is on the inner side of the view past the left and the right end, in metres.
     fn inside(&self, point: Vec3) -> [f64; 2] {
-        let far = |end: Vec3| f64::from((end.x - self.corner.x).hypot(end.z - self.corner.z)).max(1e-9);
+        let far = |end: Vec3| flat(self.corner, end).max(1e-9);
         [side(self.corner, self.left, point) / far(self.left), -side(self.corner, self.right, point) / far(self.right)]
     }
     fn sight(&self, point: Vec3) -> Sight {
