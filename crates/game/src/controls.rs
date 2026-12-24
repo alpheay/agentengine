@@ -642,7 +642,15 @@ impl Controls {
             let fix = format!("move it with `axis`: {{\"name\": \"{name}\", \"value\": 1}}");
             return Err(Fault::new(format!("`{name}` is an axis, not an action")).fix(fix));
         }
-        Err(self.missing("action or key", name, self.parsed.actions.keys()))
+        let mut fault = self.missing("action or key", name, self.parsed.actions.keys());
+        if !self.parsed.actions.is_empty() && !fault.fix.starts_with("did you mean") {
+            let key = closest(&name.replace(['-', ':', '_'], " "), sources().keys().map(String::as_str));
+            fault.fix = match key.starts_with("did you mean") {
+                true => key,
+                false => format!("{}, or a key such as `space`, `mouse left` or `pad south`", fault.fix),
+            };
+        }
+        Err(fault)
     }
     pub(crate) fn missing<'a>(&self, what: &str, name: &str, known: impl Iterator<Item = &'a String>) -> Fault {
         let fix = closest(name, known.map(String::as_str));
@@ -741,6 +749,14 @@ mod tests {
         assert!(c.hold("jmup", None).unwrap_err().fix.contains("`jump`"));
         c.pressed("jmup");
         assert!(c.asks.borrow().unknown.contains("jmup"));
+    }
+
+    #[test]
+    fn a_wrong_name_leads_to_the_action_or_the_key() {
+        let mut c = controls();
+        let mut fix = |name: &str| c.hold(name, None).unwrap_err().fix;
+        assert_eq!((fix("jmp"), fix("pad-south")), ("did you mean `jump`?".into(), "did you mean `pad south`?".into()));
+        assert_eq!(fix("something"), "use one of: jump, or a key such as `space`, `mouse left` or `pad south`");
     }
 
     #[test]

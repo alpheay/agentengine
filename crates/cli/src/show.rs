@@ -224,6 +224,18 @@ fn clip(path: &str, value: &Value) -> String {
     }
 }
 
+/// What `controls` says is still down after another state came. Nothing if the hands are empty.
+pub fn held(controls: &Value) -> Option<String> {
+    let parts = |of: &str| controls[of].as_object().cloned().unwrap_or_default();
+    let actions = parts("actions").into_iter().filter(|(_, one)| one["held"] == true).map(|(name, _)| name);
+    let axes = parts("axes").into_iter().filter_map(|(name, one)| {
+        let value = one["value"].as_f64().filter(|value| *value != 0.)?;
+        Some(format!("axis {name} = {value}"))
+    });
+    let all: Vec<String> = actions.chain(axes).collect();
+    (!all.is_empty()).then(|| format!("still held, because a save does not have the controls: {}", all.join(", ")))
+}
+
 /// Values over time: one row for each look, one column for each part that changes.
 pub fn history(rows: &[(u64, Vec<(String, Value)>)]) -> Vec<String> {
     let mut paths: Vec<&str> = Vec::new();
@@ -365,6 +377,14 @@ mod tests {
             history(&rows),
             ["in w/", "tick  p/y      q", "8     1        8", "10    0.12346  10", "unchanged: w/p/hp = 3"]
         );
+        // Something that is gone after a while leaves a gap.
+        let rows =
+            [(1, vec![("a".to_owned(), json!(1)), ("b".to_owned(), json!(5))]), (2, vec![("a".to_owned(), json!(2))])];
+        assert_eq!(history(&rows), ["tick  a  b", "1     1  5", "2     2  -"]);
+        let controls =
+            json!({"actions": {"jump": {"held": true}, "dash": {"held": false}}, "axes": {"right": {"value": 1.0}}});
+        assert!(held(&controls).unwrap().ends_with(": jump, axis right = 1"), "{:?}", held(&controls));
+        assert_eq!(held(&json!({"actions": {}, "axes": {"right": {"value": 0}}})), None);
         assert_eq!(history(&[(1, vec![("w/p/y".to_owned(), json!(1))])]), ["tick  w/p/y", "1     1"]);
     }
 

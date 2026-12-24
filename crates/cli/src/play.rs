@@ -187,8 +187,12 @@ impl<'a> Player<'a> {
                     return Err(problem.fix(format!("`save {name}` makes one")));
                 }
                 let answer = self.call("load", json!({"file": file}))?;
-                let text = vec![format!("tick {}, loaded {name}", answer.tick)];
-                Ok(Done { tick: answer.tick, value: answer.value, text, quiet: true, ..Done::default() })
+                let mut text = vec![format!("tick {}, loaded {name}", answer.tick)];
+                // The hands of the player are not a part of the state, which is easily forgotten.
+                let controls = self.call("controls", Value::Null).map_or(Value::Null, |answer| answer.value);
+                text.extend(show::held(&controls));
+                let quiet = text.len() == 1;
+                Ok(Done { tick: answer.tick, value: answer.value, text, quiet, ..Done::default() })
             }
             Action::Record { start, file, replace } => self.record(*start, file.as_deref(), *replace),
             Action::Log { since, level } => self.log(*since, level.as_deref()),
@@ -268,6 +272,26 @@ impl<'a> Player<'a> {
         Ok((tick, all))
     }
 
+    /// The same later in a table: what is gone by then has no value, and the others still have theirs.
+    fn leaves_that_are_left(&mut self, paths: &[String]) -> Result<(u64, Vec<(String, Value)>)> {
+        match self.leaves(paths) {
+            Err(problem) if problem.kind == Kind::No => {}
+            found => return found,
+        }
+        let (mut tick, mut all) = (self.call("hash", Value::Null)?.tick, Vec::new());
+        for path in paths {
+            match self.leaves(std::slice::from_ref(path)) {
+                Ok((now, parts)) => {
+                    tick = now;
+                    all.extend(parts);
+                }
+                Err(problem) if problem.kind == Kind::No => {}
+                Err(problem) => return Err(problem),
+            }
+        }
+        Ok((tick, all))
+    }
+
     /// Let ticks pass, and return at which one the world then is.
     fn advance(&mut self, count: u64) -> Result<u64> {
         let mut done = 0;
@@ -313,7 +337,7 @@ impl<'a> Player<'a> {
                 let part = watch.stride(count).min(left);
                 self.advance(part)?;
                 left -= part;
-                rows.push(self.leaves(&watch.paths)?);
+                rows.push(self.leaves_that_are_left(&watch.paths)?);
                 tick = rows[rows.len() - 1].0;
             }
         }
@@ -361,7 +385,9 @@ impl<'a> Player<'a> {
         let met = loop {
             self.context.go_on()?;
             if !watch.paths.is_empty() {
-                rows.push(self.leaves(&watch.paths)?);
+                let row =
+                    if rows.is_empty() { self.leaves(&watch.paths) } else { self.leaves_that_are_left(&watch.paths) };
+                rows.push(row?);
             }
             args["max"] = stride.min(max - done).into();
             args["ms"] = self.slice().into();
@@ -384,7 +410,7 @@ impl<'a> Player<'a> {
         };
         let mut text = Vec::new();
         if !watch.paths.is_empty() {
-            let last = self.leaves(&watch.paths)?;
+            let last = self.leaves_that_are_left(&watch.paths)?;
             if rows.last().is_none_or(|(tick, _)| *tick != last.0) {
                 rows.push(last);
             }
@@ -551,7 +577,10 @@ impl<'a> Player<'a> {
         let line = |entry: &Value| {
             let event = &entry["event"];
             let mut parts = event.as_object().cloned().unwrap_or_default();
-            let level = parts.shift_remove("level").and_then(|level| level.as_str().map(|level| format!("{level}: ")));
+            // A game can have a `level` of its own.
+            let is_ours = parts.get("level").and_then(Value::as_str).and_then(rank).is_some();
+            let level = if is_ours { parts.shift_remove("level") } else { None };
+            let level = level.and_then(|level| level.as_str().map(|level| format!("{level}: ")));
             let text = ["text", "message"].iter().find_map(|key| parts.shift_remove(*key));
             let rest = if parts.is_empty() { String::new() } else { show::brief(&Value::Object(parts)) };
             let text =

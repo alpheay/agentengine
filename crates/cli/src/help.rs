@@ -28,7 +28,7 @@ Steps, alone as commands or in a SCRIPT:
   repeat N { STEPS }
   shot [FILE] [--view NAME | --eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME,..]     prints the path
   sheet VIEW,VIEW [FILE]             several views in one picture
-  press KEY [--for N], click X Y, type TEXT, input ..     as a player does
+  press KEY [--for N], hold KEY, release KEY, axis NAME VALUE, click X Y, type TEXT, input ..     as a player does
   ui, act WIDGET ACTION [VALUE]      the widgets as text; use one
   inspect                            what is visible in the picture, as data
   describe [NAME]                    commands and state with their comments and limits
@@ -161,13 +161,16 @@ let NAME PATH
     ("shot", "\
 shot [FILE] [--view V] [--eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME,..]
   Draws the present state and prints the path of the PNG, .x/shots/t<TICK>.png without a FILE. A view is a
-  name of the game or a place to look from. An overlay draws on top what is else invisible, such as
-  `physics` or `names`."),
+  place to look from: `front`, `iso`, `top`, `all`, the name of an entity, or in a flat game a part of it,
+  --view '{\"center\": [40, 8], \"height\": 20}', which shows a level well with `--size 1600x400`. An overlay
+  draws on top what is else invisible, such as `physics` or `names`."),
     ("sheet", "sheet VIEW,VIEW,.. [FILE]\n  Several views of one tick side by side in one picture, each with its name."),
     ("press", "\
-press KEY [--for N] | click X Y [--button right] | type TEXT
+press KEY [--for N] | hold KEY | release KEY | axis NAME [VALUE] | click X Y [--button right] | type TEXT
 input key NAME down|up | input button NAME down|up | input pointer X Y | input wheel X Y | input text TEXT
-  What a player does. `press` holds the key for N ticks (1), `click` for one. `controls` lists the names.
+  What a player does. `press` holds the key for N ticks (1), `click` for one. KEY is an action of the game or
+  a key or button: `press jump`, `hold shift`, `press pad south`. `axis right 1` moves an axis until another
+  VALUE from -1 to 1, or none, comes. What is held stays so in `until` and after `load`. `controls` lists all.
   Commands (`send`) are more exact; use these to test the input itself."),
     ("act", "\
 ui | act WIDGET ACTION [VALUE]
@@ -188,6 +191,9 @@ const ALIASES: &[(&str, &str)] = &[
     ("type", "press"),
     ("input", "press"),
     ("ui", "act"),
+    ("hold", "press"),
+    ("release", "press"),
+    ("axis", "press"),
     ("load", "save"),
     ("logs", "log"),
     ("controls", "press"),
