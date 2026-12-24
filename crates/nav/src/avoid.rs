@@ -92,7 +92,7 @@ fn on_line(lines: &[Line], i: usize, most: f64, aim: Aim) -> Option<Vec2> {
     let Line { point, along } = lines[i];
     let middle = point.dot(along);
     let room = middle * middle + most * most - point.length_squared();
-    if room < 0. {
+    if room.is_nan() || room < 0. {
         return None;
     }
     let room = room.sqrt();

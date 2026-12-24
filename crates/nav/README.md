@@ -62,7 +62,8 @@ assert_eq!(grid.path(cell(0, 0), cell(4, 2)), Err(NoPath::Islands));
 - A position is at the feet. Set `lift` if the transform is somewhere else. A walker has no parent.
 - The mesh is made for one radius and height. A walker may be slimmer, not wider.
 - A mesh follows only from its settings, pieces and links, not from the order of changes. That is also what is
-  saved: loading builds it again. `problems()` names links without ground.
+  saved: loading builds it again. Only `version`, which the hash counts too, is the number of changes.
+  `problems()` names links without ground.
 - What walkers remember is in their component, so a save in the middle of a crowd goes on the same.
 - Searches are limited by `work`, never by time. Who gets no path in this tick has the state `Planning`, or goes
   on along the old path.

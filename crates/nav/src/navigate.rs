@@ -184,7 +184,7 @@ fn give_back(world: &mut World, members: Vec<Member>, flat: bool, seconds: f64) 
 
 /// Turn around the upright axis to where it goes, by not more than `most` degrees.
 fn turn(transform: &mut Transform, heading: Vec3, most: f64) {
-    if heading == Vec3::ZERO || most <= 0. {
+    if heading == Vec3::ZERO || most.is_nan() || most <= 0. {
         return;
     }
     let forward = transform.forward();
