@@ -400,29 +400,32 @@ fn a_chain_of_many_bones_reaches_too() {
 
 #[test]
 fn feet_stand_on_a_slope() {
-    let (mut world, library, hero) = stage(Animator::playing("mannequin", "idle"));
-    world.insert(hero, Feet::default());
-    // Up to the right, 20 degrees.
-    let slope = 0.364f32;
-    let normal = Vec3::new(-slope, 1.0, 0.0).normalized();
-    for _ in 0..90 {
-        animate(&mut world, &library, STEP);
-        plant_feet(&mut world, &library, STEP, |_, from, _| Some((Vec3::new(from.x, from.x * slope, from.z), normal)));
+    // 20 degrees up to the right, down ahead and up ahead.
+    for (x, z) in [(0.364f32, 0.0f32), (0.0, 0.364), (0.0, -0.364)] {
+        let (mut world, library, hero) = stage(Animator::playing("mannequin", "idle"));
+        world.insert(hero, Feet::default());
+        let normal = Vec3::new(-x, 1.0, -z).normalized();
+        for _ in 0..90 {
+            animate(&mut world, &library, STEP);
+            plant_feet(&mut world, &library, STEP, |_, from, _| {
+                Some((Vec3::new(from.x, from.x * x + from.z * z, from.z), normal))
+            });
+        }
+        let skeleton = &library.rig("mannequin").unwrap().skeleton;
+        let rest = |bone: &str| skeleton.rest.place(skeleton, skeleton.find(bone).unwrap()).origin.y;
+        for bone in ["toe.l", "toe.r", "foot.l", "foot.r"] {
+            let place = library.bone(&world, hero, bone).unwrap();
+            let above = place.origin.dot(normal) - f64::from(rest(bone));
+            assert!(above.abs() < 0.015, "{bone} is {above} m too high on the slope {x} {z}");
+            let up = (place.basis * Vec3::UP).normalized();
+            assert!(up.dot(normal) > 0.98, "the sole of {bone} lies on the slope: {up:?}");
+        }
+        // Nobody stretches the legs in the air.
+        for _ in 0..90 {
+            plant_feet(&mut world, &library, STEP, |_, _, _| None);
+        }
+        assert!(world.get::<Feet>(hero).unwrap().hips.abs() < 1e-3);
     }
-    let skeleton = &library.rig("mannequin").unwrap().skeleton;
-    let rest = |bone: &str| skeleton.rest.place(skeleton, skeleton.find(bone).unwrap()).origin.y;
-    for bone in ["toe.l", "toe.r"] {
-        let toe = library.bone(&world, hero, bone).unwrap();
-        let ground = toe.origin.x * slope;
-        assert!((toe.origin.y - ground - rest(bone)).abs() < 0.02, "{bone} is {} above", toe.origin.y - ground);
-        let up = (toe.basis * Vec3::UP).normalized();
-        assert!(up.dot(normal) > 0.98, "the sole of {bone} lies on the slope: {up:?}");
-    }
-    // Nobody stretches the legs in the air.
-    for _ in 0..90 {
-        plant_feet(&mut world, &library, STEP, |_, _, _| None);
-    }
-    assert!(world.get::<Feet>(hero).unwrap().hips.abs() < 1e-3);
 }
 
 #[test]

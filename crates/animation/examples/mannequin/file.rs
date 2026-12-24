@@ -67,8 +67,8 @@ pub fn write(parts: &[Part], movements: &[Movement]) -> Vec<u8> {
     nodes.push(json!({"name": "mannequin", "mesh": 0, "skin": 0}));
     let materials: Vec<Value> = MATERIALS
         .iter()
-        .map(|(name, [r, g, b], roughness)| {
-            json!({"name": name, "pbrMetallicRoughness":
+        .map(|(name, [r, g, b], roughness, glow)| {
+            json!({"name": name, "emissiveFactor": glow, "pbrMetallicRoughness":
                 {"baseColorFactor": [r, g, b, 1.0], "metallicFactor": 0.0, "roughnessFactor": roughness}})
         })
         .collect();

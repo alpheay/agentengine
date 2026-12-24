@@ -8,18 +8,18 @@ pub const BONES: [(&str, Option<usize>, [f32; 3]); 23] = [
     ("root", None, [0.0, 0.0, 0.0]),
     ("hips", Some(0), [0.0, 0.96, 0.0]),
     ("spine", Some(1), [0.0, 1.07, 0.005]),
-    ("chest", Some(2), [0.0, 1.21, 0.01]),
-    ("neck", Some(3), [0.0, 1.475, 0.02]),
-    ("head", Some(4), [0.0, 1.565, 0.005]),
+    ("chest", Some(2), [0.0, 1.225, 0.01]),
+    ("neck", Some(3), [0.0, 1.5, 0.02]),
+    ("head", Some(4), [0.0, 1.578, 0.005]),
     ("head_top", Some(5), [0.0, 1.8, 0.005]),
-    ("shoulder.l", Some(3), [-0.035, 1.42, 0.01]),
-    ("upper_arm.l", Some(7), [-0.178, 1.405, 0.012]),
-    ("forearm.l", Some(8), [-0.368, 1.205, 0.017]),
-    ("hand.l", Some(9), [-0.545, 1.03, -0.003]),
-    ("shoulder.r", Some(3), [0.035, 1.42, 0.01]),
-    ("upper_arm.r", Some(11), [0.178, 1.405, 0.012]),
-    ("forearm.r", Some(12), [0.368, 1.205, 0.017]),
-    ("hand.r", Some(13), [0.545, 1.03, -0.003]),
+    ("shoulder.l", Some(3), [-0.035, 1.445, 0.01]),
+    ("upper_arm.l", Some(7), [-0.178, 1.43, 0.012]),
+    ("forearm.l", Some(8), [-0.368, 1.23, 0.017]),
+    ("hand.l", Some(9), [-0.545, 1.055, -0.003]),
+    ("shoulder.r", Some(3), [0.035, 1.445, 0.01]),
+    ("upper_arm.r", Some(11), [0.178, 1.43, 0.012]),
+    ("forearm.r", Some(12), [0.368, 1.23, 0.017]),
+    ("hand.r", Some(13), [0.545, 1.055, -0.003]),
     ("thigh.l", Some(1), [-0.092, 0.915, 0.0]),
     ("shin.l", Some(15), [-0.098, 0.5, -0.012]),
     ("foot.l", Some(16), [-0.102, 0.088, 0.018]),
@@ -38,8 +38,12 @@ fn at(name: &str) -> Vec3 {
     BONES[bone(name)].2.into()
 }
 
-pub const MATERIALS: [(&str, [f32; 3], f32); 3] =
-    [("shell", [0.70, 0.73, 0.77], 0.42), ("body", [0.028, 0.032, 0.042], 0.62), ("visor", [1.0, 0.24, 0.02], 0.25)];
+/// Name, colour, roughness and glow. Colours are linear.
+pub const MATERIALS: [(&str, [f32; 3], f32, [f32; 3]); 3] = [
+    ("shell", [0.56, 0.59, 0.63], 0.42, [0.0; 3]),
+    ("body", [0.03, 0.034, 0.045], 0.62, [0.0; 3]),
+    ("visor", [0.25, 0.06, 0.01], 0.2, [0.75, 0.17, 0.012]),
+];
 
 pub struct Part {
     pub material: usize,
@@ -49,6 +53,9 @@ pub struct Part {
     pub corners: Vec<u32>,
     pub weights: Vec<[(usize, f32); 4]>,
 }
+
+/// Between a shell and what is next to it.
+const GAP: f32 = 0.0015;
 
 type Shape = Box<dyn Fn(Vec3) -> f32>;
 
@@ -108,15 +115,15 @@ fn body(p: Vec3) -> f32 {
     // Both sides are alike.
     let q = Vec3::new(-p.x.abs(), p.y, p.z);
     let trunk = join(
-        egg(q, Vec3::new(0.0, 1.1, 0.008), [0.112, 0.17, 0.082]),
+        egg(q, Vec3::new(0.0, 1.11, 0.008), [0.112, 0.18, 0.082]),
         join(
             egg(q, Vec3::new(0.0, 0.965, 0.006), [0.135, 0.095, 0.098]),
-            egg(q, Vec3::new(0.0, 1.31, 0.012), [0.15, 0.15, 0.1]),
+            egg(q, Vec3::new(0.0, 1.335, 0.012), [0.15, 0.15, 0.1]),
             0.06,
         ),
         0.05,
     );
-    let neck = bar(q, at("neck") - Vec3::new(0.0, 0.05, 0.0), at("head") + Vec3::new(0.0, 0.02, 0.0), 0.052, 0.045);
+    let neck = bar(q, at("neck") - Vec3::new(0.0, 0.05, 0.0), at("head") + Vec3::new(0.0, 0.02, 0.0), 0.056, 0.048);
     let arm = [
         bar(q, along(at("shoulder.l"), at("upper_arm.l"), 0.5), at("upper_arm.l"), 0.05, 0.052),
         bar(q, at("upper_arm.l"), at("forearm.l"), 0.05, 0.039),
@@ -124,8 +131,8 @@ fn body(p: Vec3) -> f32 {
     ];
     let leg = [
         bar(q, at("thigh.l"), at("shin.l"), 0.078, 0.054),
-        bar(q, at("shin.l"), at("foot.l"), 0.054, 0.034),
-        bar(q, at("foot.l"), at("toe.l") + Vec3::new(0.0, 0.012, 0.0), 0.036, 0.026),
+        bar(q, at("shin.l"), at("foot.l"), 0.052, 0.033),
+        bar(q, at("foot.l"), at("toe.l") + Vec3::new(0.0, 0.012, 0.0), 0.031, 0.02),
     ];
     let arm = arm.into_iter().reduce(|a, b| join(a, b, 0.015)).unwrap_or(1.0);
     let leg = leg.into_iter().reduce(|a, b| join(a, b, 0.015)).unwrap_or(1.0);
@@ -136,17 +143,17 @@ fn body(p: Vec3) -> f32 {
 fn shells() -> Vec<(&'static str, usize, f32, Shape)> {
     let y = |y: f32| Vec3::new(0.0, y, 0.0);
     let chest: Shape = Box::new(move |p| {
-        let ribs = egg(p, Vec3::new(0.0, 1.315, 0.008), [0.168, 0.158, 0.118]);
+        let ribs = egg(p, Vec3::new(0.0, 1.338, 0.008), [0.168, 0.16, 0.118]);
         let yoke = {
             let q = Vec3::new(p.x.abs(), p.y, p.z);
-            bar(q, Vec3::new(0.0, 1.41, 0.018), Vec3::new(0.125, 1.408, 0.014), 0.062, 0.05)
+            bar(q, Vec3::new(0.0, 1.442, 0.018), Vec3::new(0.125, 1.433, 0.014), 0.066, 0.05)
         };
         let whole = join(ribs, yoke, 0.05);
         // Room for the neck, the arms and the waist.
-        let neck = bar(p, y(1.44), y(1.6), 0.064, 0.07);
+        let neck = bar(p, y(1.475), y(1.62), 0.066, 0.072);
         let q = Vec3::new(-p.x.abs(), p.y, p.z);
         let arm = length(q - at("upper_arm.l") - Vec3::new(-0.012, -0.004, 0.0)) - 0.066;
-        meet(meet(whole, -neck, 0.02), meet(-arm, 1.19 - p.y, 0.02), 0.02)
+        meet(meet(whole, -neck, 0.02), meet(-arm, 1.205 - p.y, 0.02), 0.02)
     });
     let hips: Shape = Box::new(move |p| {
         let q = Vec3::new(-p.x.abs(), p.y, p.z);
@@ -158,15 +165,16 @@ fn shells() -> Vec<(&'static str, usize, f32, Shape)> {
         let leg = bar(q, at("thigh.l") + Vec3::new(-0.02, -0.01, 0.0), at("shin.l"), 0.094, 0.08);
         meet(meet(whole, -leg, 0.02), p.y - 1.035, 0.02)
     });
-    let head: Shape = Box::new(|p| {
-        let skull = egg(p, Vec3::new(0.0, 1.705, 0.008), [0.077, 0.098, 0.096]);
-        let jaw = egg(p, Vec3::new(0.0, 1.632, -0.022), [0.054, 0.066, 0.062]);
-        let face = egg(p, Vec3::new(0.0, 1.692, -0.112), [0.062, 0.034, 0.05]);
-        meet(join(skull, jaw, 0.045), -face, 0.012)
-    });
-    let visor: Shape = Box::new(|p| {
-        let skull = egg(p, Vec3::new(0.0, 1.705, 0.008), [0.0745, 0.0955, 0.0935]);
-        meet(skull, egg(p, Vec3::new(0.0, 1.692, -0.105), [0.07, 0.042, 0.06]), 0.006)
+    let skull = |p: Vec3| {
+        let skull = egg(p, Vec3::new(0.0, 1.705, 0.008), [0.08, 0.098, 0.097]);
+        let jaw = egg(p, Vec3::new(0.0, 1.638, -0.022), [0.058, 0.064, 0.064]);
+        join(skull, jaw, 0.045)
+    };
+    let head: Shape = Box::new(skull);
+    // Lies on the face, a little higher than it.
+    let visor: Shape = Box::new(move |p| {
+        let lens = egg(p, Vec3::new(0.0, 1.694, -0.1), [0.068, 0.031, 0.07]);
+        meet(skull(p) - 0.003, lens, 0.005)
     });
     let shoulder: Shape = Box::new(|p| {
         let ball = length(p - at("upper_arm.l")) - 0.064;
@@ -175,7 +183,7 @@ fn shells() -> Vec<(&'static str, usize, f32, Shape)> {
         let down = dot(p - at("upper_arm.l"), way) / length(way);
         meet(meet(ball, 0.004 - dot(p - at("upper_arm.l"), out), 0.014), down - 0.045, 0.014)
     });
-    let upper_arm: Shape = Box::new(|p| sleeve(p, at("upper_arm.l"), at("forearm.l"), 0.24, 0.84, 0.053, 0.047));
+    let upper_arm: Shape = Box::new(|p| sleeve(p, at("upper_arm.l"), at("forearm.l"), 0.24, 0.84, 0.057, 0.048));
     let forearm: Shape = Box::new(|p| sleeve(p, at("forearm.l"), at("hand.l"), 0.17, 0.95, 0.05, 0.034));
     let hand: Shape = Box::new(|p| {
         // Along the hand, across it, and through its flat side.
@@ -202,10 +210,13 @@ fn shells() -> Vec<(&'static str, usize, f32, Shape)> {
         meet(tube, p.x + 0.012, 0.02)
     });
     let shin: Shape = Box::new(|p| {
-        let tube = sleeve(p, at("shin.l"), at("foot.l"), 0.15, 0.93, 0.057, 0.041);
+        let tube = sleeve(p, at("shin.l"), at("foot.l"), -0.1, 0.93, 0.06, 0.043);
         let calf = egg(p, Vec3::new(-0.099, 0.375, 0.022), [0.05, 0.115, 0.052]);
-        let knee = egg(p, at("shin.l") + Vec3::new(0.0, -0.035, -0.03), [0.044, 0.055, 0.036]);
-        join(join(tube, calf, 0.03), knee, 0.025)
+        let knee = egg(p, at("shin.l") + Vec3::new(0.0, -0.03, -0.03), [0.046, 0.07, 0.042]);
+        // Higher at the knee than behind it, where the leg folds.
+        let q = p - at("shin.l");
+        let top = (q.y + 0.6 * q.z + 0.018) / 1.166;
+        meet(join(join(tube, calf, 0.03), knee, 0.025), top, 0.016)
     });
     let foot: Shape = Box::new(|p| {
         let heel = egg(p, Vec3::new(-0.102, 0.038, 0.042), [0.038, 0.044, 0.046]);
@@ -222,8 +233,8 @@ fn shells() -> Vec<(&'static str, usize, f32, Shape)> {
     vec![
         ("chest", 0, 0.021, chest),
         ("hips", 0, 0.02, hips),
-        ("head", 0, 0.016, head),
-        ("head", 2, 0.012, visor),
+        ("head", 0, 0.01, head),
+        ("head", 2, 0.007, visor),
         ("upper_arm.l", 0, 0.015, shoulder),
         ("upper_arm.l", 0, 0.017, upper_arm),
         ("forearm.l", 0, 0.016, forearm),
@@ -254,9 +265,14 @@ pub fn parts() -> Vec<Part> {
         let (points, normals, corners) = surface(shape, *cell);
         parts[*material].add(points, normals, corners, |_| [(*bone, 1.0), (0, 0.0), (0, 0.0), (0, 0.0)]);
     }
-    let (points, normals, corners) = surface(&body, 0.019);
-    // Nobody sees what is well below a shell.
-    let hidden: Vec<bool> = points.iter().map(|p| all.iter().any(|(.., shape)| shape(*p) < -0.007)).collect();
+    // The soft body ends where a shell begins. Two surfaces that cut each other at a flat angle look torn.
+    let bare = |p: Vec3| {
+        let own = body(p);
+        if own > 0.03 { own } else { all.iter().fold(own, |own, (.., shape)| meet(own, GAP - shape(p), 0.012)) }
+    };
+    let (points, normals, corners) = surface(&bare, 0.0145);
+    // Nobody sees what is deep below the skin.
+    let hidden: Vec<bool> = points.iter().map(|p| body(*p) < -0.018).collect();
     let corners: Vec<u32> = corners
         .as_chunks::<3>()
         .0
@@ -265,7 +281,8 @@ pub fn parts() -> Vec<Part> {
         .flatten()
         .copied()
         .collect();
-    parts[1].add(points, normals, corners, weights);
+    let near: Vec<(usize, &Shape)> = all.iter().map(|(bone, .., shape)| (*bone, shape)).collect();
+    parts[1].add(points, normals, corners, |p| weights(p, &near));
     parts
 }
 
@@ -296,8 +313,36 @@ impl Part {
     }
 }
 
-/// Which bones bend a point of the soft body: the nearest and its neighbours, by how much farther they are.
-fn weights(p: Vec3) -> [(usize, f32); 4] {
+/// Which bones bend a point of the soft body. Next to a shell it goes with the shell, so that no gap opens.
+fn weights(p: Vec3, shells: &[(usize, &Shape)]) -> [(usize, f32); 4] {
+    let mut list = soft_weights(p);
+    let near = |shape: &Shape| {
+        let far = (shape(p) / 0.024).clamp(0.0, 1.0);
+        1.0 - far * far * (3.0 - 2.0 * far)
+    };
+    let held: Vec<(usize, f32)> =
+        shells.iter().map(|(bone, shape)| (*bone, near(shape))).filter(|s| s.1 > 0.0).collect();
+    let most = held.iter().map(|(_, near)| *near).fold(0.0, f32::max);
+    let sum: f32 = held.iter().map(|(_, near)| near).sum();
+    for (_, weight) in &mut list {
+        *weight *= 1.0 - most;
+    }
+    for (bone, near) in held {
+        let weight = near * most / sum;
+        match list.iter_mut().find(|(known, _)| *known == bone) {
+            Some((_, known)) => *known += weight,
+            None => list.push((bone, weight)),
+        }
+    }
+    list.retain(|(_, weight)| *weight > 0.004);
+    list.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    list.truncate(4);
+    let sum: f32 = list.iter().map(|(_, weight)| weight).sum();
+    std::array::from_fn(|i| list.get(i).map_or((0, 0.0), |(bone, weight)| (*bone, weight / sum)))
+}
+
+/// The nearest bone and its neighbours, by how much farther they are.
+fn soft_weights(p: Vec3) -> Vec<(usize, f32)> {
     const SOFT: f32 = 0.022;
     let children = |bone: usize| BONES.iter().enumerate().filter(move |(_, b)| b.1 == Some(bone)).map(|(i, _)| i);
     let away = |bone: usize| {
@@ -336,9 +381,9 @@ fn weights(p: Vec3) -> [(usize, f32); 4] {
         .collect();
     list.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     list.dedup_by_key(|(bone, _)| *bone);
-    list.truncate(4);
     let sum: f32 = list.iter().map(|(_, weight)| weight).sum();
-    std::array::from_fn(|i| list.get(i).map_or((0, 0.0), |(bone, weight)| (*bone, weight / sum)))
+    list.iter_mut().for_each(|(_, weight)| *weight /= sum);
+    list
 }
 
 /// Where a shape begins, as triangles: one point in each cell of a grid through which the surface goes.

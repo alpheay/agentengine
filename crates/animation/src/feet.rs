@@ -99,6 +99,7 @@ pub(crate) fn stand(rig: &Rig, feet: &Feet, place: &Transform3D, pose: &mut Pose
     let whole = space::unit(place.basis.get_rotation_quaternion());
     let size = space::length(place.basis.column(1)).max(1e-6);
     let before = soles.map(|foot| pose.position(skeleton, foot.ankle));
+    let arms = soles.map(|foot| pose.position(skeleton, foot.toe) - pose.position(skeleton, foot.ankle));
     let headings = soles.map(|foot| pose.heading(skeleton, Some(foot.ankle)));
     let heights = soles.map(|Foot { ankle, .. }| pose.position(skeleton, ankle).y - rest_height(rig, ankle, pose));
 
@@ -113,12 +114,14 @@ pub(crate) fn stand(rig: &Rig, feet: &Feet, place: &Transform3D, pose: &mut Pose
         pose.bones[hips].position = parent.affine_inverse() * at;
     }
     for (i, sole) in [feet.left, feet.right].into_iter().enumerate() {
-        let target = before[i] + Vec3::new(0.0, sole.lift as f32 / size, 0.0);
-        limb(skeleton, soles[i].ankle, target, None, 1.0, pose);
         // A foot in the air is not laid onto the slope.
         let down = 1.0 - (heights[i] * size / 0.15).clamp(0.0, 1.0);
         let normal = turn(space::conjugate(whole), sole.normal);
         let tilt = between(Quat::IDENTITY, turn_to(Vec3::UP, normal), down);
+        // The ground was found below the toes, so the foot turns about them. About the ankle it would sink in.
+        let turned = arms[i] - turn(tilt, arms[i]);
+        let target = before[i] + turned + Vec3::new(0.0, sole.lift as f32 / size, 0.0);
+        limb(skeleton, soles[i].ankle, target, None, 1.0, pose);
         let now = pose.heading(skeleton, Some(soles[i].ankle));
         pose.turn_bone(skeleton, soles[i].ankle, tilt * headings[i] * space::conjugate(now));
     }
