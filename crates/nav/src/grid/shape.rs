@@ -1,7 +1,6 @@
 //! Points between the cells: lines of sight, smooth paths and walkers that have a width.
 //!
 //! All points here are counted in cells from the lower left corner of the grid.
-use super::search::STRAIGHT;
 use super::{Grid, middle};
 use agentengine_core::{Vec2, Vec2i};
 
@@ -71,8 +70,13 @@ impl Grid {
         })
     }
 
-    /// What it costs to walk along a line, in the unit of the search. A blocked cell costs nothing here.
-    fn line_cost(&self, from: Vec2, to: Vec2) -> f64 {
+    /// Whether all free cells cost the same.
+    pub(crate) fn is_plain(&self) -> bool {
+        self.rough == 0
+    }
+
+    /// What it costs to walk along a line, in cells that cost 1. A blocked cell costs nothing here.
+    pub(crate) fn line_cost(&self, from: Vec2, to: Vec2) -> f64 {
         let way = to - from;
         // Every place where the line enters another cell.
         let mut cuts = vec![0f32, 1.];
@@ -90,14 +94,7 @@ impl Grid {
             let cost = self.cost(Vec2i::new(at.x.floor() as i32, at.y.floor() as i32));
             f64::from(pair[1] - pair[0]) * f64::from(cost)
         };
-        cuts.windows(2).map(piece).sum::<f64>() * way.length() * f64::from(STRAIGHT)
-    }
-
-    /// Whether a line leads through nothing more expensive than the cell where it starts.
-    pub(crate) fn is_cheap(&self, from: Vec2, to: Vec2) -> bool {
-        let cost = |at: Vec2| self.cost(Vec2i::new(at.x.floor() as i32, at.y.floor() as i32)).max(1);
-        self.rough == 0
-            || self.line_cost(from, to) <= from.distance_to(to) * f64::from(STRAIGHT) * f64::from(cost(from)) * 1.0001
+        cuts.windows(2).map(piece).sum::<f64>() * way.length()
     }
 
     /// The corners that are left of a path when everything between them is walked in a straight line. It
@@ -122,7 +119,7 @@ impl Grid {
             b <= a + 1
                 || self.clear(points[a], points[b], radius)
                     && (self.rough == 0
-                        || self.line_cost(points[a], points[b]) <= (costs[b] - costs[a]) * 1.0001 + 0.01)
+                        || self.line_cost(points[a], points[b]) <= (costs[b] - costs[a]) * 1.0001 + 0.0001)
         };
         // Between two turns the path is straight, so look at the turns first.
         let turns = |i: &usize| {

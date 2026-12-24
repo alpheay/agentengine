@@ -1,11 +1,13 @@
 //! Questions about places on a mesh.
 use super::{NavMesh, text};
-use crate::{Costs, Ground, NoPath, Path};
+use crate::{Costs, Ground, Link, NoPath, Path};
 use agentengine_core::{Fault, Vec2, Vec3};
 use agentengine_world::Random;
 
 /// Rounding must not make a gap between two polygons, in metres.
 const TOUCH: f64 = 0.002;
+/// How far a point may be beside a polygon and still be on it.
+pub(super) const NEAR: f64 = 0.001;
 
 /// A point on a polygon of a tile.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -71,11 +73,11 @@ impl NavMesh {
         self.plan.body.radius * 4. + self.plan.body.height * 0.5
     }
 
-    fn is_inside(&self, tile: usize, poly: usize, point: Vec3) -> bool {
+    fn is_inside(&self, tile: usize, poly: usize, point: Vec3, slack: f64) -> bool {
         let shape = self.tiles[tile].shape(poly);
         (0..shape.len()).all(|i| {
             let (a, b) = (shape[i], shape[(i + 1) % shape.len()]);
-            side(a, b, point) >= -TOUCH * level(b - a).length()
+            side(a, b, point) >= -slack * level(b - a).length()
         })
     }
     /// A point of a polygon with the height of the ground.
@@ -104,7 +106,8 @@ impl NavMesh {
                         continue;
                     }
                     let mut at = point;
-                    if !self.is_inside(tile, poly, point) {
+                    // Without any slack. At a corner a point can be just outside of several polygons, and one is right.
+                    if !self.is_inside(tile, poly, point, 0.) {
                         let corners = self.tiles[tile].shape(poly);
                         let edges = (0..corners.len()).map(|i| [corners[i], corners[(i + 1) % corners.len()]]);
                         let near = edges.map(|edge| nearest_on(edge, point));
@@ -244,6 +247,12 @@ impl NavMesh {
         cast
     }
 
+    fn straight_for(&self, from: Vec3, to: Vec3, costs: &[f32]) -> Option<f64> {
+        let cast = self.cast(self.locate(from, self.within())?, to, costs);
+        // Above or below it may be the wrong floor.
+        (cast.clear && (cast.last.at.y - to.y).abs() <= self.plan.body.height * 0.5).then_some(cast.cost)
+    }
+
     /// Walk in a straight line along the ground until something is in the way. `None` if nothing is, or if there is
     /// no ground at the start.
     pub fn ray(&self, from: Vec3, to: Vec3) -> Option<RayHit> {
@@ -275,12 +284,22 @@ impl NavMesh {
         }
     }
 
+    /// Every polygon that a place belongs to. On an edge or a corner a way may lead through any of them.
+    pub(super) fn touching(&self, place: Place) -> Vec<u32> {
+        let mut polys = Vec::new();
+        self.spread(place, place.at, NEAR, &mut |tile, poly| {
+            polys.push(self.number(tile, poly));
+            false
+        });
+        polys
+    }
+
     /// Go from one place towards a point, along walls where they are in the way.
     pub(super) fn slide_from(&self, from: Place, to: Vec3) -> Place {
         let center = (from.at + to) * 0.5;
         let mut best = (f64::INFINITY, from);
         self.spread(from, center, level(from.at).distance_to(level(to)) * 0.5 + 0.01, &mut |tile, poly| {
-            if self.is_inside(tile, poly, to) {
+            if self.is_inside(tile, poly, to, TOUCH) {
                 best = (0., Place { tile, poly, at: to });
                 return true;
             }
@@ -359,15 +378,14 @@ impl Ground for NavMesh {
     fn find_path(&self, from: Vec3, to: Vec3, _: f32, costs: &Costs, work: &mut u32) -> Result<Path, NoPath> {
         self.search(from, to, costs, work)
     }
-    fn is_clear(&self, from: Vec3, to: Vec3, _: f32, costs: &Costs) -> bool {
-        let Some(start) = self.locate(from, self.within()) else { return false };
-        let costs = self.costs(costs);
-        let cast = self.cast(start, to, &costs);
-        let own = f64::from(costs[self.tiles[start.tile].polys[start.poly].area as usize]);
-        // Above or below it may be the wrong floor.
-        cast.clear
-            && (cast.last.at.y - to.y).abs() <= self.plan.body.height * 0.5
-            && cast.cost <= level(start.at).distance_to(level(to)) * own.max(1.) * 1.001 + 0.01
+    fn is_clear(&self, from: Vec3, to: Vec3, _: f32) -> bool {
+        self.straight_for(from, to, &vec![1.; self.areas.len()]).is_some()
+    }
+    fn straight(&self, from: Vec3, to: Vec3, _: f32, costs: &Costs) -> Option<f64> {
+        self.straight_for(from, to, &self.costs(costs))
+    }
+    fn link(&self, name: &str) -> Option<&Link> {
+        self.links.get(name)
     }
     fn slide(&self, from: Vec3, to: Vec3, _: f32) -> Vec3 {
         self.locate(from, self.within()).map_or(from, |start| self.slide_from(start, to).at)
@@ -376,13 +394,18 @@ impl Ground for NavMesh {
         let Some(start) = self.locate(point, self.within()) else { return };
         self.spread(start, point, f64::from(within), &mut |tile, poly| {
             for wall in self.tiles[tile].walls_of(poly) {
-                let near = level(point - nearest_on(*wall, point));
-                let far = near.length() as f32;
-                if far <= within {
-                    // On the wall itself, its direction tells which side is free.
-                    let along = level(wall[1] - wall[0]);
-                    let away = if far > 1e-3 { near } else { Vec2::new(-along.y, along.x) }.normalized();
-                    visit(Vec2::new(away.x, -away.y), far);
+                let (along, from) = (level(wall[1] - wall[0]), level(point - wall[0]));
+                let long = along.length();
+                let part = from.dot(along) / long.max(1e-9);
+                // Beside its ends one can go around it. A little before them counts too, because nobody stands
+                // exactly in a corner.
+                if part < 0.03 || part > long - 0.03 {
+                    continue;
+                }
+                let away = Vec2::new(-along.y, along.x).normalized();
+                let far = from.dot(away) as f32;
+                if (-0.01..=within).contains(&far) {
+                    visit(Vec2::new(away.x, -away.y), far.max(0.));
                 }
             }
             false

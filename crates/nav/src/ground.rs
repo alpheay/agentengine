@@ -1,5 +1,5 @@
 //! What grids and meshes have in common for walkers.
-use crate::Grid;
+use crate::{Grid, Link};
 use agentengine_core::{Fault, Vec2, Vec3};
 use agentengine_reflect::Reflect;
 use std::collections::BTreeMap;
@@ -99,19 +99,46 @@ pub trait Ground: Sync {
     fn version(&self) -> u64;
     /// The radius of the walkers that it is made for.
     fn radius(&self) -> f32;
+    /// Whether it knows no heights, so that the height of a walker is left to the game.
+    fn is_flat(&self) -> bool {
+        false
+    }
     /// The nearest place where one can walk. `None` if it is farther than a step or two away.
     fn nearest(&self, point: Vec3) -> Option<Vec3>;
     /// The way between two points. Adds the number of places that the search looked at to `work`.
     fn find_path(&self, from: Vec3, to: Vec3, radius: f32, costs: &Costs, work: &mut u32) -> Result<Path, NoPath>;
-    /// Ways to one goal from many places. The same as many calls of [`find_path`](Self::find_path), or faster.
-    fn find_paths(&self, from: &[(Vec3, f32)], to: Vec3, costs: &Costs, work: &mut u32) -> Vec<Result<Path, NoPath>> {
-        from.iter().map(|(from, radius)| self.find_path(*from, to, *radius, costs, work)).collect()
+    /// Ways to one goal from many places, each with the radius of a walker. The same as many calls of
+    /// [`find_path`](Self::find_path), or faster. Stops when `work` gets to `most`, so there can be fewer ways than
+    /// places, but at least one.
+    fn find_paths(
+        &self,
+        from: &[(Vec3, f32)],
+        to: Vec3,
+        costs: &Costs,
+        work: &mut u32,
+        most: u32,
+    ) -> Vec<Result<Path, NoPath>> {
+        let mut paths = Vec::with_capacity(from.len());
+        for (from, radius) in from {
+            paths.push(self.find_path(*from, to, *radius, costs, work));
+            if *work >= most {
+                break;
+            }
+        }
+        paths
     }
-    /// Whether one can walk between two points in a straight line, through nothing more expensive than the start.
-    fn is_clear(&self, from: Vec3, to: Vec3, radius: f32, costs: &Costs) -> bool;
+    /// Whether one can walk between two points in a straight line.
+    fn is_clear(&self, from: Vec3, to: Vec3, radius: f32) -> bool;
+    /// What it costs to walk in a straight line, in metres of ordinary ground. `None` if something is in the way.
+    fn straight(&self, from: Vec3, to: Vec3, radius: f32, costs: &Costs) -> Option<f64>;
+    /// What there is to know about a link on a path.
+    fn link(&self, _name: &str) -> Option<&Link> {
+        None
+    }
     /// Go from a point on the ground towards another, along walls where they are in the way.
     fn slide(&self, from: Vec3, to: Vec3, radius: f32) -> Vec3;
-    /// Walls near a point: the direction away from each, of length 1 and flat, and how much room is left.
+    /// Walls beside a point: the direction away from each, of length 1 and flat, and how much room is left. Corners
+    /// that one can go around do not count.
     fn walls(&self, point: Vec3, radius: f32, within: f32, visit: &mut dyn FnMut(Vec2, f32));
 }
 
@@ -125,6 +152,11 @@ impl Grid {
     }
     fn in_cells(&self, point: Vec3) -> Vec2 {
         (flat(point) - self.origin()) / f64::from(self.cell_size())
+    }
+    /// What a line between two points in cells costs, in the unit of the map.
+    fn price(&self, from: Vec2, to: Vec2) -> f64 {
+        let length = if self.is_plain() { from.distance_to(to) } else { self.line_cost(from, to) };
+        length * f64::from(self.cell_size())
     }
     fn in_space(&self, point: Vec2, height: f32) -> Vec3 {
         ground(self.origin() + point * f64::from(self.cell_size()), height)
@@ -166,6 +198,9 @@ impl Ground for Grid {
     fn radius(&self) -> f32 {
         self.radius()
     }
+    fn is_flat(&self) -> bool {
+        true
+    }
     fn nearest(&self, point: Vec3) -> Option<Vec3> {
         let at = self.in_cells(point);
         let cell = self.nearest_free(at, SEARCH)?;
@@ -178,10 +213,24 @@ impl Ground for Grid {
         let goal = self.nearest_free(self.in_cells(to), SEARCH).ok_or(NoPath::NoGoal)?;
         Ok(self.stops(&self.counted_path(start, goal, work)?, from, to, radius))
     }
-    fn find_paths(&self, from: &[(Vec3, f32)], to: Vec3, costs: &Costs, work: &mut u32) -> Vec<Result<Path, NoPath>> {
+    fn find_paths(
+        &self,
+        from: &[(Vec3, f32)],
+        to: Vec3,
+        costs: &Costs,
+        work: &mut u32,
+        most: u32,
+    ) -> Vec<Result<Path, NoPath>> {
         let goal = self.nearest_free(self.in_cells(to), SEARCH);
         let (Some(goal), true) = (goal, from.len() >= 8) else {
-            return from.iter().map(|(from, radius)| self.find_path(*from, to, *radius, costs, work)).collect();
+            let mut paths = Vec::with_capacity(from.len());
+            for (from, radius) in from {
+                paths.push(self.find_path(*from, to, *radius, costs, work));
+                if *work >= most {
+                    break;
+                }
+            }
+            return paths;
         };
         // One search from the goal finds all of them.
         let starts: Vec<_> = from
@@ -198,9 +247,11 @@ impl Ground for Grid {
         };
         starts.into_iter().zip(from).map(path).collect()
     }
-    fn is_clear(&self, from: Vec3, to: Vec3, radius: f32, _: &Costs) -> bool {
-        let (from, to) = (self.in_cells(from), self.in_cells(to));
-        self.clear(from, to, self.width(radius)) && self.is_cheap(from, to)
+    fn is_clear(&self, from: Vec3, to: Vec3, radius: f32) -> bool {
+        self.clear(self.in_cells(from), self.in_cells(to), self.width(radius))
+    }
+    fn straight(&self, from: Vec3, to: Vec3, radius: f32, _: &Costs) -> Option<f64> {
+        self.is_clear(from, to, radius).then(|| self.price(self.in_cells(from), self.in_cells(to)))
     }
     fn slide(&self, from: Vec3, to: Vec3, radius: f32) -> Vec3 {
         let at = Grid::slide(self, self.in_cells(from), self.in_cells(to), self.width(radius));
@@ -209,7 +260,7 @@ impl Ground for Grid {
     fn walls(&self, point: Vec3, radius: f32, within: f32, visit: &mut dyn FnMut(Vec2, f32)) {
         let (at, width) = (self.in_cells(point), self.width(radius));
         Grid::walls(self, at, width + within / self.cell_size(), &mut |nearest, far| {
-            if far > 0. {
+            if far > 0. && (nearest.x == at.x || nearest.y == at.y) {
                 visit((at - nearest).normalized(), (far - width) * self.cell_size());
             }
         });

@@ -1,7 +1,9 @@
 //! What cannot be seen in a game, as lines and labels for a picture.
 use crate::mesh::NavMesh;
-use crate::{Grid, ground};
+use crate::walker::from_map;
+use crate::{Grid, Walker, WalkerState, ground};
 use agentengine_core::{Color, Vec2, Vec3};
+use agentengine_world::{Transform, Transform2, World};
 
 /// A line in space.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -66,6 +68,54 @@ impl Overlay {
         let side = Vec3::new(-back.z, 0., back.x) * 0.6;
         self.line(to, to + back + side, color);
         self.line(to, to + back - side, color);
+    }
+
+    /// All walkers of a world: a circle in the colour of the state, the rest of the path, and an arrow for the wanted
+    /// velocity, as far as the walker gets in half a second. Whoever is stuck or on a link has a label.
+    ///
+    /// White is idle, blue has no path yet, green moves, yellow is on a link, teal has arrived, and red is stuck.
+    pub fn walkers(world: &World) -> Self {
+        let mut overlay = Self::default();
+        let up = Vec3::new(0., ABOVE, 0.);
+        for (entity, walker) in world.all::<Walker>() {
+            let on_map = world.get::<Transform2>(entity).filter(|_| !world.has::<Transform>(entity));
+            let at = if let Some(Transform2 { position, .. }) = on_map {
+                ground(*position, 0.)
+            } else if world.has::<Transform>(entity) {
+                world.global(entity).origin - Vec3::new(0., walker.lift, 0.)
+            } else {
+                continue;
+            };
+            let mut text = None;
+            let color = match &walker.state {
+                WalkerState::Idle => Color::new(0.9, 0.9, 0.9, 1.),
+                WalkerState::Planning => Color::new(0.4, 0.5, 1., 1.),
+                WalkerState::Moving => Color::new(0.35, 0.95, 0.45, 1.),
+                WalkerState::Arrived => Color::new(0.2, 0.75, 0.75, 1.),
+                WalkerState::Link { name, waiting } => {
+                    text = Some(if *waiting { format!("waits: {name}") } else { name.clone() });
+                    LINK
+                }
+                WalkerState::Stuck(why) => {
+                    text = Some(why.to_string());
+                    WALL
+                }
+            };
+            overlay.circle(at + up, walker.radius, color);
+            let turns = walker.ahead().iter().map(|stop| stop.at + up);
+            turns.fold(at + up, |from, to| {
+                overlay.line(from, to, color * 0.6);
+                to
+            });
+            let wanted = if on_map.is_some() { from_map(walker.wanted) } else { walker.wanted };
+            if wanted.length() > 0.05 {
+                overlay.arrow(at + up, at + up + wanted * 0.5, color);
+            }
+            if let Some(text) = text {
+                overlay.label(at + Vec3::new(0., walker.height, 0.), text, color);
+            }
+        }
+        overlay
     }
 
     /// The same overlay for a flat game: X and Y in place of the ground.

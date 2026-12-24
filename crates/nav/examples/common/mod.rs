@@ -2,7 +2,7 @@
 #![allow(dead_code)]
 use agentengine_core::math::real;
 use agentengine_core::{Aabb, Color, Result, Vec2, Vec3};
-use agentengine_nav::{Overlay, Piece};
+use agentengine_nav::{Grid, Overlay, Piece};
 use agentengine_testkit::Image;
 use agentengine_world::Random;
 
@@ -44,6 +44,27 @@ pub fn draw(overlay: &Overlay, view: View, width: u32) -> Image {
                     *value = (f32::from(*value) + (new * 255. - f32::from(*value)) * cover) as u8;
                 }
             }
+        }
+    }
+    Image { width, height, rgba }
+}
+
+/// Several pictures of the same width on one, in columns.
+pub fn sheet(images: &[Image], columns: usize) -> Image {
+    let wide = images[0].width;
+    let mut heights = vec![0; columns];
+    let mut places = Vec::new();
+    for image in images {
+        let column = (0..columns).min_by_key(|column| heights[*column]).unwrap_or(0);
+        places.push((column as u32 * wide, heights[column]));
+        heights[column] += image.height;
+    }
+    let (width, height) = (wide * columns as u32, heights.into_iter().max().unwrap_or(0));
+    let mut rgba = [40, 42, 50, 255].repeat((width * height) as usize);
+    for (image, (left, top)) in images.iter().zip(places) {
+        for (y, row) in image.rgba.chunks((image.width * 4) as usize).enumerate() {
+            let first = (((top + y as u32) * width + left) * 4) as usize;
+            rgba[first..first + row.len()].copy_from_slice(row);
         }
     }
     Image { width, height, rgba }
@@ -145,4 +166,30 @@ pub fn village() -> Vec<(String, Piece)> {
 pub fn path(overlay: &mut Overlay, points: impl Iterator<Item = Vec3>, color: Color) {
     let points: Vec<Vec3> = points.map(|p| p + v(0., 0.1, 0.)).collect();
     points.windows(2).for_each(|leg| overlay.line(leg[0], leg[1], color));
+}
+
+/// Houses with alleys between them that are one cell wide, and gardens with high grass.
+pub fn town() -> Result<Grid> {
+    let rows = [
+        "................................",
+        ".######.######..................",
+        ".#....#.#....#...55555555.......",
+        ".#...........#...55555555.......",
+        ".#....#.#....#...55555555..####.",
+        ".######.###.##.............#..#.",
+        "...........................#....",
+        "..##..##..##..##..##..##...#..#.",
+        "..##..##..##..##..##..##...####.",
+        "................................",
+        ".#.#.#.#.#.#.#.#.#.#.#.#.#.#.#..",
+        "................................",
+        ".###############.##############.",
+        ".#.............#.#............#.",
+        ".#...555555......#............#.",
+        ".#...555555....#.#............#.",
+        ".#.............#.....55555....#.",
+        ".###.###########.#######.######.",
+        "................................",
+    ];
+    Grid::from_rows(&rows)
 }
