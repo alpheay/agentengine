@@ -6,17 +6,20 @@ publish.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Sprites, sprite animation and tile maps for flat games"
+description = "Sprites, sprite animation, tile maps, shapes, text and lights for flat games"
 
 [lints]
 workspace = true
 
 [dependencies]
+agentengine-canvas.workspace = true
 agentengine-core.workspace = true
 agentengine-reflect.workspace = true
 agentengine-world.workspace = true
 agentengine-gpu.workspace = true
-agentengine-render.workspace = true
+bytemuck.workspace = true
+toml.workspace = true
+wgpu.workspace = true
 
 [dev-dependencies]
 agentengine-testkit.workspace = true
