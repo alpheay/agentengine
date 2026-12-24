@@ -192,9 +192,13 @@ impl<G: Game> Play<G> {
         };
         events.filter(|event| event["level"] != "debug").map(text).collect()
     }
-    /// The names of all sounds so far.
+    /// The names of all sounds so far. Those that go on are in `inspect`.
     pub fn sounds(&self) -> Vec<&str> {
         self.sounds.iter().map(|(_, sound)| sound.name.as_str()).collect()
+    }
+    /// The same with their moments, places and volumes.
+    pub fn heard(&self) -> &[(Tick, Sound)] {
+        &self.sounds
     }
 
     /// The picture of the player as data: which entity is where, what hides it, and all texts. See the README.

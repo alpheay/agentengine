@@ -16,8 +16,9 @@ pub fn all(library: &Library) -> String {
     line("Models of an `animator`, a `mesh.model`, a `collider`", "mannequin");
     line("Graphs of an `animator`", "person (stand, walk, run, jump and fall, as its `character` moves)");
     line("Effects of an `emitter` or `step.effect`", &agentengine_particles::names().collect::<Vec<_>>().join(", "));
-    let sounds: Vec<String> = sound::SOUNDS.iter().map(|(name, what)| format!("{name} ({what})")).collect();
-    line("Sounds of `step.sound`", &sounds.join(", "));
+    let named = |all: &[(&str, &str)]| all.iter().map(|(name, what)| format!("{name} ({what})")).collect::<Vec<_>>();
+    line("Sounds of `step.sound` and `sounds`", &named(&sound::SOUNDS).join(", "));
+    line("Sounds that go on, for `sound`", &named(&sound::LOOPS).join(", "));
     out.push_str("\nThe files of the game, below `assets`:\n");
     let before = out.len();
     let mut list = |what: &str, names: &[String]| {

@@ -3,3 +3,4 @@ mesh.rounded_box = { size = [1, 1, 1], radius = 0.06 }
 material = { color = "#d9a05b", roughness = 0.8 }
 solid = {}
 body = {}
+sounds = {}                                 # The harder it hits something, the louder.

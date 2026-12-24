@@ -65,13 +65,15 @@ dimensions. `examples/marble.rs` and `examples/bricks.rs` are games in one file.
   or for `step.navigate2` of the tiles without the tag `solid`. The log names a line that is missing.
 - `animator = { model = "mannequin", graph = "person" }` moves as the `character` of its entity does. A part with
   `attached.bone = "hand.r"` is held. `emitter.effect = "fire"` burns.
+- `sound = { file = "fire", volume = 0.5 }` goes on at its entity, or everywhere if that has no place, as music does.
+  `sounds = {}` makes steps, jumps, landings and hits heard, each as loud as it is hard.
 - Files are `assets/{scenes,prefabs,effects,animations}/*.toml`, `assets/values.toml`, art anywhere below `assets`,
   `input.toml` for keys, and those of `Tuning` values. The running game takes a change of any of them over.
 
 ## What agents ask
 
-All verbs of `agentengine-remote`, `ui` and `act`, and: `inspect` (what is visible, where, how much, what hides it;
-`at = [x, y]` for one point), `press`, `hold`, `release`, `axis`, `point`, `controls`, `particles`, `restart`.
+All verbs of `agentengine-remote`, `ui` and `act`, and: `inspect` (what is visible, where, how much, what hides it,
+and what is heard; `at = [x, y]` for one point), `press`, `hold`, `release`, `axis`, `point`, `controls`, `particles`, `restart`.
 Views of `shot` and `sheet`: `game`, `game+30` (30 ticks later), `all`, `top`, `front`, … or `eye` and `target`.
 Overlays: `names bounds axes physics nav bones lights grid`, flat `cells collision`. In a window F3 shows them, F8 is
 slow, F9 stands still, F10 is one tick, F11 the whole screen, F12 a picture. `--help` lists the arguments.

@@ -77,6 +77,9 @@ pub trait Game: Reflect + Sized + 'static {
     /// #     type Command = Command;
     /// #     fn new(_: &mut Start) -> Result<Self> { Ok(Self { paused: true, volume: 1. }) }
     /// #     fn step(&mut self, _: &mut Step<Command>) {}
+    /// fn volume(&self) -> f32 {
+    ///     self.volume
+    /// }
     /// fn ui(&self, ui: &mut Ui, send: &mut Vec<Command>) {
     ///     if self.paused {
     ///         ui.anchor(Anchor::Center).width(320).id("menu").panel(|ui| {
@@ -100,6 +103,11 @@ pub trait Game: Reflect + Sized + 'static {
     ///
     /// The game does not get the keys and clicks that a widget has used.
     fn ui(&self, _ui: &mut Ui, _send: &mut Vec<Self::Command>) {}
+
+    /// How loud everything is, for a slider in the settings. 1 is as it was recorded.
+    fn volume(&self) -> f32 {
+        1.
+    }
 
     /// What the pointer does in the window.
     fn mouse(&self) -> Mouse {
@@ -241,10 +249,12 @@ impl Start {
 /// Where a sound comes from.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Place {
-    /// As loud everywhere, for menus and flat games.
+    /// As loud everywhere, for menus and music.
     #[default]
     Everywhere,
     At(Vec3),
+    /// In a flat world. What is far from the middle of the picture is quieter.
+    Flat(Vec2),
 }
 impl From<()> for Place {
     fn from((): ()) -> Self {
@@ -254,6 +264,11 @@ impl From<()> for Place {
 impl From<Vec3> for Place {
     fn from(at: Vec3) -> Self {
         Self::At(at)
+    }
+}
+impl From<Vec2> for Place {
+    fn from(at: Vec2) -> Self {
+        Self::Flat(at)
     }
 }
 
@@ -284,6 +299,16 @@ pub struct Sound {
     pub volume: f32,
     /// 2 is an octave higher.
     pub pitch: f32,
+    /// Farther away than this it is not heard. Without it 40 metres, or one and a half times the height of a flat
+    /// picture.
+    pub range: Option<f32>,
+    /// Whose sound it is. Only the log and `inspect` tell it.
+    pub by: Option<Entity>,
+}
+impl Sound {
+    pub fn new(name: impl Into<String>, place: impl Into<Place>) -> Self {
+        Self { name: name.into(), place: place.into(), volume: 1., pitch: 1., range: None, by: None }
+    }
 }
 
 /// What the program around the state is asked to do after a tick.
@@ -370,15 +395,20 @@ impl<C> Step<'_, C> {
     }
 
     /// Play a sound: a file below `assets` such as `hit.wav`, or without an ending one that the engine makes,
-    /// such as `hit`, `jump` or `coin`. The place is a point, or `()` for everywhere.
+    /// such as `hit`, `jump` or `coin`. The place is a `Vec3`, a `Vec2` in a flat world, or `()` for everywhere.
     ///
     /// Change the sound that comes back to vary it: `step.sound("hit", at).pitch = 1.2;`
+    ///
+    /// Steps, jumps, landings and hits need no code: give the entity [`Sounds`](crate::Sounds). A sound that goes on
+    /// is a [`SoundSource`](crate::SoundSource).
     pub fn sound(&mut self, name: &str, place: impl Into<Place>) -> &mut Sound {
         let at = self.told.sounds.len();
-        self.told.sounds.push(Sound { name: name.into(), place: place.into(), volume: 1., pitch: 1. });
+        self.told.sounds.push(Sound::new(name, place));
         &mut self.told.sounds[at]
     }
     /// Loop this file until other music or [`silence`](Self::silence). Naming the one that plays changes nothing.
+    ///
+    /// Music of a scene needs no code: `[entities.music]` with `sound = { file = "theme.ogg", range = 0 }`.
     pub fn music(&mut self, file: &str) {
         self.told.music = Some(Some(file.into()));
     }
@@ -412,7 +442,9 @@ impl<C> Step<'_, C> {
         self.told.ran.physics = true;
         crate::bodies::fit(world);
         crate::bodies::give_models(world, physics, &self.base.library);
+        let before = crate::sound::standing(world);
         physics.step(world);
+        crate::sound::heard(world, physics, &before, self.tick.0, &mut self.told.sounds);
         crate::bodies::turn(world);
         crate::bodies::hold(world);
         if world.first::<agentengine_animation::Feet>().is_some() {
@@ -424,7 +456,9 @@ impl<C> Step<'_, C> {
     pub fn physics2(&mut self, world: &mut World, physics: &mut crate::physics::Physics2) {
         self.told.ran.physics2 = true;
         crate::bodies::fit2(world, &self.base.library);
+        let before = crate::sound::standing2(world);
         physics.step(world);
+        crate::sound::heard2(world, physics, &before, self.tick.0, &mut self.told.sounds);
     }
 
     /// Let everybody with a [`Walker`](crate::nav::Walker) go towards its goal, around walls and each other. Call it

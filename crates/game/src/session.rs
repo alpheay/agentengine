@@ -9,6 +9,7 @@ use crate::frame::Marks;
 use crate::game::{Ask, Game, Settings, Sound, Start, Step, Told};
 use crate::hints;
 use crate::places::Places;
+use crate::sound::{self, Now};
 use agentengine_animation::{Animator, Poses};
 use agentengine_core::{Fault, Result, Tick};
 use agentengine_reflect::{Reader, Reflect, Shape, Shapes, TypeKind, Value, closest, json, state_hash};
@@ -95,6 +96,7 @@ impl<G: Game> Simulation for State<G> {
         if world.first::<Camera2>().is_some() {
             sprite::follow(world, Tick::DT);
         }
+        sound::figures(world, &sprite_events, tick.0, &mut self.told.sounds);
         agentengine_particles::sweep(world, tick.0);
     }
     fn state_hash(&self) -> u64 {
@@ -185,6 +187,8 @@ pub(crate) struct Session<G: Game> {
     pub previous: Option<G>,
     pub sounds: Vec<Sound>,
     pub music: Option<Option<String>>,
+    /// What can be heard at the moment.
+    pub now: Now,
     pub marks: Marks,
     pub quit: bool,
     /// Why the game cannot go on.
@@ -238,6 +242,7 @@ impl<G: Game> Session<G> {
             previous: None,
             sounds: Vec::new(),
             music: None,
+            now: Now::default(),
             marks: Marks::default(),
             quit: false,
             broken: None,
@@ -521,10 +526,12 @@ impl<G: Game> Session<G> {
 
     /// Take what the tick has told.
     fn listen(&mut self) {
-        let told = std::mem::take(&mut self.state.told);
-        for sound in &told.sounds {
-            self.remember(json!({"level": "debug", "sound": sound.name}));
-        }
+        let mut told = std::mem::take(&mut self.state.told);
+        let world = self.state.game.world();
+        let heard = self.now.hear(world, self.tick, &mut told.sounds, told.music.as_ref());
+        let missing = self.now.problems(world, &told.sounds, &self.state.base.library);
+        heard.into_iter().for_each(|event| self.remember(event));
+        missing.iter().for_each(|fault| self.once(fault));
         for event in told.log {
             self.remember(event);
         }
@@ -656,6 +663,7 @@ impl<G: Game> Session<G> {
         self.seed = saved["seed"].as_u64().unwrap_or(self.seed);
         self.edited();
         self.trail.begin(self.state.game.world(), self.tick);
+        self.now.jump(self.state.game.world());
         notes.iter().for_each(|note| self.note(note));
         Ok(())
     }
@@ -678,6 +686,9 @@ impl<G: Game> Session<G> {
         self.tick = Tick(0);
         self.edited();
         self.trail.begin(self.state.game.world(), self.tick);
+        // Everything begins anew, the music too.
+        self.now = Now::default();
+        self.music = Some(None);
         Ok(())
     }
 
@@ -828,6 +839,7 @@ impl<G: Game> Session<G> {
             previous: None,
             sounds: Vec::new(),
             music: None,
+            now: Now::default(),
             marks: other.marks.clone(),
             quit: false,
             broken: other.broken.clone(),

@@ -486,7 +486,8 @@ impl<G: Game> Screen<G> {
         }
         self.present(held)?;
         if let Some(speaker) = &mut self.speaker {
-            speaker.update(self.host.session.controls.eye.as_ref());
+            let session = &self.host.session;
+            speaker.update(session.world(), self.host.ear, session.state.game.volume(), &self.host.composer.library);
         }
         Ok(true)
     }

@@ -32,6 +32,7 @@ const FLAT: &str = "\
 | `body2`, `character2`, `joint2` | what falls and rolls, what walks and jumps, what holds them together |
 | `walker` with a goal | finds its way over the free tiles, with `step.navigate2` in the code |
 | `camera2`, `light2`, `ambient2`, `parallax`, `emitter` | the view, light, the distance, effects |
+| `sound`, `sounds` | a sound or music that goes on; those of jumps, landings, hits and events of a sprite sheet |
 ";
 const SPACE: &str = "\
 | | |
@@ -42,6 +43,7 @@ const SPACE: &str = "\
 | `walker` with a goal | finds its way around everything solid |
 | `animator` with a model and `graph = \"person\"` | stands, walks, runs and jumps as its `character` does |
 | `emitter`, `attached`, `turns` | effects, what is held in a hand, looking where one goes |
+| `sound`, `sounds` | a sound or music that goes on; those of steps, jumps, landings and hits |
 ";
 
 /// Where the engine of the new game comes from.

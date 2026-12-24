@@ -6,6 +6,8 @@ use crate::session::{Session, State};
 use crate::view::Sight;
 use std::path::Path;
 
+mod sounds;
+
 /// What a template does: a world, both physics, both grounds, and nothing of its own.
 #[derive(Clone, Reflect)]
 struct Parts {

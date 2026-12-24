@@ -55,7 +55,7 @@ pub use look::{Camera, Finish, Hidden, Light, Material, Mesh, Mood, Sky, types};
 pub use play::Play;
 pub use run::run;
 pub use session::State;
-pub use sound::SOUNDS;
+pub use sound::{LOOPS, SOUNDS, SoundSource, Sounds};
 pub use tuning::Tuning;
 pub use view::{Eye, SIDES, Sight};
 #[cfg(feature = "physics")]
@@ -86,7 +86,7 @@ pub mod prelude {
     pub use crate::physics::{Body2, Character2, Collider2, Physics2};
     pub use crate::{
         Bindings, Camera, Controls, Finish, Frame, Game, Hidden, Light, Material, Mesh, Mood, Mouse, Navigation2, Play,
-        Settings, Sky, Start, Step, Tuning,
+        Settings, Sky, SoundSource, Sounds, Start, Step, Tuning,
     };
     #[cfg(feature = "physics")]
     pub use crate::{

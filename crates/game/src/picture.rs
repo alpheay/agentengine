@@ -9,6 +9,7 @@ use crate::menu::{Menu, append};
 use crate::plane;
 use crate::session::{Live, Session};
 use crate::sky::{Lit, Weather};
+use crate::sound::Ear;
 use crate::stage::{Stage, around, has_scene};
 use crate::view::{self, Eye, Sight};
 use agentengine_canvas::{Align, Canvas, Draw, Fonts, Image, StyleBox, Tessellator};
@@ -94,6 +95,14 @@ impl Composed {
         let shot = sprite::Shot::new(world, art, self.size).view(look).between(live.past, self.weight);
         let shot = shot.time(self.time).overlay(self.overlay);
         Some(if self.eye.is_some() { shot.over() } else { shot })
+    }
+    /// From where it is heard.
+    pub fn ear(&self) -> Ear {
+        match (&self.eye, self.flat_eye()) {
+            (Some(eye), _) => Ear::Space(eye.place),
+            (None, Some(eye)) => Ear::Flat { center: eye.center, height: eye.height },
+            (None, None) => Ear::Nowhere,
+        }
     }
     fn flat_eye(&self) -> Option<FlatEye> {
         match self.look {
