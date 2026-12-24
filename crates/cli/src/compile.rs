@@ -1,6 +1,6 @@
 //! Calls cargo, and makes its errors short enough to read.
 use crate::args::Args;
-use crate::games::prune;
+use crate::games::prune_old;
 use crate::out::Context;
 use crate::problem::{Kind, Problem, Result};
 use serde_json::Value;
@@ -124,7 +124,8 @@ pub fn cargo(context: &Context, args: &[&str]) -> Result<Output> {
     static COUNT: AtomicU32 = AtomicU32::new(0);
     let folder = std::env::temp_dir().join("agentengine");
     fs::create_dir_all(&folder).map_err(|e| Problem::file(&folder, &e))?;
-    prune(&folder, "cargo", 40);
+    // Those of calls whose time was over. A build does not take a day.
+    prune_old(&folder, "cargo", Duration::from_secs(24 * 3600));
     let base = format!("{}-{}", std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed));
     let files = ["out", "err"].map(|end| folder.join(format!("{base}-{end}.cargo")));
     let open = |path: &PathBuf| File::create(path).map_err(|e| Problem::file(path, &e));
@@ -164,7 +165,8 @@ pub fn cargo(context: &Context, args: &[&str]) -> Result<Output> {
         std::thread::sleep(pause);
         pause = (pause * 2).min(Duration::from_millis(25));
     };
-    let (out, errors) = (read(&files[0]), read(&files[1]));
+    let out = fs::read(&files[0]).map_err(|e| Problem::file(&files[0], &e))?;
+    let (out, errors) = (String::from_utf8_lossy(&out).into_owned(), read(&files[1]));
     files.iter().for_each(|file| drop(fs::remove_file(file)));
     let (mut messages, mut text) = (Vec::new(), String::new());
     for line in out.lines() {

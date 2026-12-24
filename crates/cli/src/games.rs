@@ -338,6 +338,17 @@ pub fn folder(root: &Path, name: &str) -> Result<PathBuf> {
     Ok(folder)
 }
 
+/// Remove files with this ending that nobody has written to for so long. For a folder that all processes of this
+/// program share: a number alone would take the files of others who still use them.
+pub fn prune_old(folder: &Path, ending: &str, age: Duration) {
+    for file in fs::read_dir(folder).into_iter().flatten().flatten() {
+        let is_old = || file.metadata().ok()?.modified().ok()?.elapsed().ok().map(|since| since > age);
+        if file.path().extension().is_some_and(|e| e == ending) && is_old() == Some(true) {
+            let _ = fs::remove_file(file.path());
+        }
+    }
+}
+
 /// Keep only the newest files with this ending in a folder that this program fills.
 pub fn prune(folder: &Path, ending: &str, most: usize) {
     let files = fs::read_dir(folder).into_iter().flatten().flatten();
@@ -349,5 +360,23 @@ pub fn prune(folder: &Path, ending: &str, most: usize) {
     for (_, path) in files.iter().skip(most) {
         // It is only about space.
         let _ = fs::remove_file(path);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn files_in_use_stay_however_many_there_are() {
+        let folder = tempfile::tempdir().unwrap();
+        for i in 0..60 {
+            fs::write(folder.path().join(format!("{i}.cargo")), "").unwrap();
+        }
+        let old = fs::File::options().write(true).open(folder.path().join("7.cargo")).unwrap();
+        old.set_modified(SystemTime::now() - Duration::from_secs(90)).unwrap();
+        prune_old(folder.path(), "cargo", Duration::from_secs(60));
+        assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 59);
+        assert!(!folder.path().join("7.cargo").exists());
     }
 }
