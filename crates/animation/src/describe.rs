@@ -154,9 +154,6 @@ fn general(model: &Model, rig: &Rig, low: Vec3, size: Vec3, warnings: &mut Vec<S
     if facing(&rig.skeleton).is_some_and(|front| front.z > 0.5) {
         warnings.push("it faces +Z, but forward is -Z. Write `turn = 180` below [figure] in its graph".into());
     }
-    if let Some(node) = model.nodes.iter().find(|node| node.transform.basis.determinant() < 0.0) {
-        warnings.push(format!("the node {} is mirrored. Apply its scale before the export", node.name));
-    }
     for skin in &model.skins {
         let inside = |bone: usize| skin.joints.contains(&(bone as u32));
         let tops = skin.joints.iter().filter(|joint| {
