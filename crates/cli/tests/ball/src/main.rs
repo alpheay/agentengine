@@ -6,7 +6,7 @@ mod picture;
 use agentengine_core::{Fault, Result, Tick};
 use agentengine_reflect::{Reflect, Shapes, Value, find, json, load, outline, parse, save, state_hash, write};
 use agentengine_remote::{Flow, Options, Server, SimSide};
-use agentengine_sim::{Clock, Driver, Replay, Simulation, check};
+use agentengine_sim::{Clock, Driver, Recorder, Replay, Simulation, check, first_difference};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -308,7 +308,12 @@ fn play() -> Result<ExitCode> {
             "--root" => game.root = value()?.into(),
             "--scene" => game.open(&value()?)?,
             "--state" => game.load(&std::fs::read(value()?)?)?,
-            "--replay" => return replay(&value()?),
+            "--replay" => {
+                let file = value()?;
+                // `--root` comes between them.
+                let new = args.skip_while(|arg| arg != "--again").nth(1);
+                return new.map_or_else(|| replay(&file), |new| again(&file, &new));
+            }
             _ => return Err(Fault::new(format!("there is no option `{arg}`"))),
         }
     }
@@ -333,6 +338,26 @@ fn play() -> Result<ExitCode> {
         }
     }
     drop(server);
+    Ok(ExitCode::SUCCESS)
+}
+
+/// The commands of a recording in the game of now. How it had ended is only known from the hash.
+fn again(file: &str, new: &str) -> Result<ExitCode> {
+    let old = Replay::from_bytes(&std::fs::read(file)?)?;
+    let mut state = State::restore(old.seed, &old.start)?;
+    let mut recorder = Recorder::new(old.seed, old.from, &state, 1);
+    for tick in old.from.0 + 1..=old.until.0 {
+        let due = old.commands.iter().filter(|(at, _)| at.0 == tick);
+        let commands = due.map(|(_, bytes)| State::read_command(bytes)).collect::<Result<Vec<_>>>()?;
+        state.step(Tick(tick), &commands);
+        recorder.record(Tick(tick), &commands, &state);
+    }
+    let made = recorder.finish(&state);
+    let differs = first_difference(&old.hashes, &made.hashes).map(|difference| difference.tick.0);
+    if differs.is_some() {
+        std::fs::write(new, made.to_bytes())?;
+    }
+    println!("{}", json!({"same": differs.is_none(), "differs_at": differs, "until": old.until.0}));
     Ok(ExitCode::SUCCESS)
 }
 

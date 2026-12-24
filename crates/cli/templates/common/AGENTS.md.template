@@ -6,6 +6,9 @@ A game on Agent Engine. `agentengine help` is one page about the program that bu
   seen and set by path.
 - `assets/scenes/*.toml`: what stands where. `assets/prefabs/*.toml`: things that are used more than once.
 - `tests/*.play`: scripts with expectations. `agentengine test` runs them with the tests of cargo.
+- `tests/*.replay`: recordings, made with `agentengine record tests/jump.replay "send jump; step 60"`. They fail when
+  the game does anything else than then. After a change that is wanted, `agentengine record --again` tells what comes
+  out differently, and accepts it.
 
 ## One round
 

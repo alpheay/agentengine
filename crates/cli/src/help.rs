@@ -12,7 +12,8 @@ A round is one call: agentengine restart \"until player/on_floor; send jump; ste
   try SCRIPT [--diff PATH]     the same, tell what changed that matters (--all: everything), put all back
   check [--types]              compiler errors, warnings, and mistakes in scene and data files
   test [NAME]                  tests of cargo, tests/*.play (scripts) and tests/*.replay (recordings)
-  record FILE SCRIPT           play a script and keep its commands and hashes; replay FILE checks them
+  record FILE SCRIPT           play a script and keep its commands and hashes; replay FILE checks them;
+                               record --again [FILE ..] tells what is different now, and accepts it
   compare A B [--out PNG]      two recordings, pictures or saves: where they differ
   list, log, quit [--all]      what runs here; what happened and was printed; end it
   doctor, mcp, help NAME       check this computer; server for MCP; details of a command or step
@@ -99,10 +100,15 @@ test [NAME] [--jobs N]
   A .replay file comes from `record FILE SCRIPT` and fails when a hash differs."),
     ("record", "\
 record FILE SCRIPT [--replace]     play a script in the running game and keep it as a recording
+record --again [FILE ..]           play the commands of recordings again, in the game as it is now
 record start [FILE] | record stop [FILE]     the same as steps
   A recording holds the first state, every command and a hash of the state after the ticks. Written to
   tests/NAME.replay it becomes a test. What `set`, `load` or `scenario` change is no command, so a
-  recording across them is only true up to there, and the answer says so."),
+  recording across them is only true up to there, and the answer says so.
+  --again is for a change that is wanted: it takes the present behaviour as the right one, for all recordings
+  in tests/ or for those that are named. It tells what each has at its end that it had not before, so read
+  that before you keep it. The old files go to .x/recordings. A recording that began in a new game begins
+  again from the scene files of now, any other from the state that it holds."),
     ("replay", "\
 replay FILE
   Builds the game, plays the recording in it and compares the hashes: exit code 0 when all agree, or 1 and

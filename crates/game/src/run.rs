@@ -6,7 +6,8 @@ use crate::files::Files;
 use crate::game::{Game, Mouse, Settings};
 use crate::host::Host;
 use crate::picture::Shot;
-use crate::session::{Saves, Session, State, same_scenes};
+use crate::recording::{again, same_scenes};
+use crate::session::{Saves, Session, State};
 use crate::sound::Speaker;
 use agentengine_core::{Fault, Result};
 use agentengine_gpu::Gpu;
@@ -74,6 +75,11 @@ fn start<G: Game>(args: &Args) -> Result<bool> {
         return Ok(true);
     }
     let replay = args.replay.as_deref().map(read_replay).transpose()?;
+    if let (Some(replay), Some(out)) = (&replay, &args.again) {
+        let answer = again::<G>(replay, &args.folder(), out);
+        println!("{}", answer.as_ref().map_or_else(|fault| json!({"fault": fault.to_string()}), Value::clone));
+        return Ok(answer.is_ok());
+    }
     if let Some(replay) = &replay
         && !args.hold
         && !args.window

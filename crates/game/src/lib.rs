@@ -31,6 +31,7 @@ mod picture;
 mod places;
 mod plane;
 mod play;
+mod recording;
 mod run;
 mod scenes;
 mod session;

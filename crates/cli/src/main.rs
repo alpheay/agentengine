@@ -1,4 +1,5 @@
 //! `agentengine`: make, run, inspect and test games. `agentengine help` explains everything.
+mod again;
 mod args;
 mod check;
 mod compare;
@@ -149,7 +150,8 @@ pub fn execute(context: &mut Context, command: &str, words: Vec<Word>) -> Result
                 );
                 Ok(())
             } else {
-                Err(Problem::no(format!("the recording does not agree: {said}")))
+                let fix = suite::accept(&file.strip_prefix(&context.folder).unwrap_or(&file).display().to_string());
+                Err(Problem::no(format!("the recording does not agree: {said}")).fix(fix))
             }
         }
         "record" => record(context, args),
@@ -200,8 +202,13 @@ fn one(context: &mut Context, name: &str, words: Vec<Word>) -> Result<()> {
     }
 }
 
-/// `record FILE SCRIPT`, or one of the steps `record start` and `record stop`.
+/// `record FILE SCRIPT`, `record --again [FILE ..]`, or one of the steps `record start` and `record stop`.
 fn record(context: &mut Context, mut args: Args) -> Result<()> {
+    if args.flag("--again") {
+        let target = compile::target(&mut args)?;
+        let files: Vec<String> = args.rest()?.into_iter().map(|word| word.text).collect();
+        return again::run(context, &target, &files);
+    }
     let replace = args.flag("--replace");
     let mut words = args.rest()?;
     if words.first().is_some_and(|word| word.text == "start" || word.text == "stop") {

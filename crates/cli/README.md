@@ -36,9 +36,10 @@ except those in a window, when the client goes. Start it in the folder of the ga
 
 A program that serves `agentengine-remote` and knows these options: `--headless` (held at its first tick),
 `--window`, `--hold`, `--seed N`, `--state FILE`, `--scene NAME`, `--speed X`, `--root FOLDER` for `.x/run`, and
-`--replay FILE`, which ends with 0 or 1 and a line of JSON. `tests/ball` is a small one. Beyond the verbs of
-`remote` this program knows `ui`, `act`, `scenes`, `scene`, `reload_scenes`, `inspect`, `log` with `level` and
-`controls`. `describe` with `about: commands` should return the commands alone. A game can lack any of them.
+`--replay FILE`, which ends with 0 or 1 and a line of JSON, and with `--again NEW` writes what the same commands do
+now. `tests/ball` is a small one. Beyond the verbs of `remote` this program knows `ui`, `act`, `scenes`, `scene`,
+`reload_scenes`, `inspect`, `log` with `level`, `marks` and `controls`. `describe` with `about: commands` should return
+the commands alone. A game can lack any of them.
 
 ## Invariants
 

@@ -593,7 +593,8 @@ impl<'a> Player<'a> {
             let edited = answer.value["edited"].as_str().map_or_else(String::new, |edited| {
                 format!("; it proves nothing after `{edited}`, which was no command")
             });
-            format!("{}{edited}", show::brief(&answer.value["file"]).trim_matches('"'))
+            let file = PathBuf::from(answer.value["file"].as_str().unwrap_or_default());
+            format!("{}{edited}", file.strip_prefix(&self.context.folder).unwrap_or(&file).display())
         };
         Ok(Done { tick: answer.tick, value: answer.value, text: vec![text], quiet: start, ..Done::default() })
     }
@@ -829,9 +830,14 @@ fn changes(path: &str, before: &Value, after: &Value) -> Vec<String> {
     out
 }
 
-fn edited(file: &Path) -> PathBuf {
+/// It tells that a recording is only true up to some step.
+pub fn edited(file: &Path) -> PathBuf {
+    beside(file, ".edited")
+}
+
+pub fn beside(file: &Path, ending: &str) -> PathBuf {
     let mut name = file.as_os_str().to_owned();
-    name.push(".edited");
+    name.push(ending);
     name.into()
 }
 
