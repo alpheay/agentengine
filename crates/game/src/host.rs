@@ -1,0 +1,298 @@
+//! A session with everything around it that can show it. The window, the socket and the tests share it.
+use crate::game::Game;
+use crate::inspect::inspect;
+use crate::library::Library;
+use crate::picture::{Composer, Painter, Pixels, Shot};
+use crate::session::Session;
+use crate::view::{Sight, moment};
+use agentengine_core::{Fault, Result, Vec2};
+use agentengine_gpu::Gpu;
+use agentengine_reflect::{Value, closest, json};
+use std::cell::Cell;
+use std::sync::Arc;
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+/// Opening the graphics card takes longer than everything else together, so it happens beside it.
+enum Graphics {
+    Closed,
+    Opening(JoinHandle<Result<Gpu>>),
+    Open(Box<Painter>),
+}
+
+pub struct Host<G: Game> {
+    pub session: Session<G>,
+    pub composer: Composer,
+    graphics: Graphics,
+    /// Of the window, or of a picture that names no size.
+    pub size: [u32; 2],
+    /// How long the last picture took, on the processor and on the graphics card.
+    pub spent: Vec<(String, Duration)>,
+    /// When somebody last got an answer.
+    pub asked: Cell<Instant>,
+}
+
+impl<G: Game> Host<G> {
+    pub fn new(session: Session<G>) -> Self {
+        let composer = Composer::new(Library::new(session.root.clone()));
+        let size = session.settings.size;
+        Self {
+            session,
+            composer,
+            graphics: Graphics::Closed,
+            size,
+            spent: Vec::new(),
+            asked: Cell::new(Instant::now()),
+        }
+    }
+
+    /// Begin to open the graphics card.
+    pub fn warm(&mut self) {
+        if let Graphics::Closed = self.graphics
+            && let Ok(thread) = std::thread::Builder::new().name("graphics".into()).spawn(Gpu::headless)
+        {
+            self.graphics = Graphics::Opening(thread);
+        }
+    }
+    /// The one of a window.
+    pub fn open(&mut self, gpu: Gpu) -> Result<()> {
+        let painter = Painter::new(Arc::new(gpu), &self.session.root, self.session.settings.fine)?;
+        self.graphics = Graphics::Open(Box::new(painter));
+        Ok(())
+    }
+    pub fn painter(&mut self) -> Result<&mut Painter> {
+        if !matches!(self.graphics, Graphics::Open(_)) {
+            let gpu = match std::mem::replace(&mut self.graphics, Graphics::Closed) {
+                Graphics::Opening(thread) => {
+                    thread.join().unwrap_or_else(|_| Err(Fault::new("the graphics card could not be opened")))
+                }
+                _ => Gpu::headless(),
+            };
+            self.open(gpu?)?;
+        }
+        match &mut self.graphics {
+            Graphics::Open(painter) => Ok(painter),
+            _ => Err(Fault::new("there is no graphics card")),
+        }
+    }
+    /// Tell what went wrong with files, once.
+    fn tell(&mut self, faults: Vec<Fault>) {
+        for fault in faults {
+            self.session.once(&fault);
+        }
+    }
+
+    /// Take a picture and bring it into main memory.
+    pub fn take(&mut self, shot: &Shot) -> Result<Pixels> {
+        let began = Instant::now();
+        let mut picture = self.composer.compose(&self.session, shot)?;
+        let composed = began.elapsed();
+        self.tell(std::mem::take(&mut picture.faults));
+        if shot.sight == Sight::Game {
+            self.session.controls.eye = picture.eye;
+        }
+        self.painter()?;
+        let Graphics::Open(painter) = &mut self.graphics else { return Err(Fault::new("there is no graphics card")) };
+        let painted = painter.paint(picture, &mut self.composer, false)?;
+        let recorded = began.elapsed() - composed;
+        let pixels = painter.read(&painted, shot.size)?;
+        self.spent = vec![("compose (processor)".into(), composed), ("record (processor)".into(), recorded)];
+        self.spent.extend(painter.times());
+        let faults = std::mem::take(&mut self.composer.library.faults);
+        self.tell(faults);
+        Ok(pixels)
+    }
+
+    /// Draw for a window, whose size this is, and leave the picture on the graphics card.
+    pub fn show(&mut self, shot: &Shot) -> Result<wgpu::TextureView> {
+        let mut picture = self.composer.compose(&self.session, shot)?;
+        self.tell(std::mem::take(&mut picture.faults));
+        self.session.controls.eye = picture.eye;
+        self.painter()?;
+        let Graphics::Open(painter) = &mut self.graphics else { return Err(Fault::new("there is no graphics card")) };
+        let painted = painter.paint(picture, &mut self.composer, true)?;
+        self.spent = painter.latest().to_vec();
+        painter.output(&painted)
+    }
+
+    /// Several views or moments side by side, each with its name.
+    pub fn sheet(&mut self, views: &[String]) -> Result<Pixels> {
+        let columns = match views.len() {
+            0..=3 => views.len().max(1),
+            4 => 2,
+            5..=9 => 3,
+            _ => 4,
+        };
+        // Four large pictures side by side are as much as anybody can look at.
+        let width = (1920 / columns).min(960) as u32;
+        let height = (f64::from(width) * f64::from(self.size[1]) / f64::from(self.size[0].max(1))).round();
+        let size = [width, (height as u32).max(1)];
+        let mut jobs = Vec::new();
+        for (i, name) in views.iter().enumerate() {
+            let (view, ticks) = moment(name);
+            jobs.push((ticks.unwrap_or(0), i, view.to_owned()));
+        }
+        // From the present into the future, so that nothing is computed twice.
+        jobs.sort();
+        let mut cells = vec![None; views.len()];
+        let mut ahead: Option<Session<G>> = None;
+        for (ticks, i, view) in jobs {
+            if ticks > 0 {
+                if ahead.is_none() {
+                    ahead = Some(self.session.copy()?);
+                }
+                if let Some(copy) = &mut ahead {
+                    while copy.tick.0 < self.session.tick.0 + ticks && copy.broken.is_none() {
+                        copy.step();
+                    }
+                    std::mem::swap(copy, &mut self.session);
+                }
+            }
+            let picture = Sight::parse(&Value::from(view), self.session.world()).and_then(|sight| {
+                let shot = Shot { sight, caption: views[i].clone(), ..Shot::new(size) };
+                self.take(&shot)
+            });
+            if ticks > 0
+                && let Some(copy) = &mut ahead
+            {
+                std::mem::swap(copy, &mut self.session);
+            }
+            cells[i] = Some(picture.map_err(|f| Fault { cause: format!("view `{}`: {}", views[i], f.cause), ..f })?);
+        }
+        Pixels::contact_sheet(&cells.into_iter().flatten().collect::<Vec<_>>(), columns as u32)
+    }
+
+    /// What is in a picture, without drawing it.
+    pub fn inspect(&mut self, shot: &Shot, most: usize) -> Result<Value> {
+        let picture = self.composer.compose(&self.session, shot)?;
+        Ok(inspect(&mut self.composer, &picture, self.session.world(), &self.session.places, most))
+    }
+
+    /// Read tables, shaders, models and pictures again.
+    pub fn reload(&mut self) -> Vec<Fault> {
+        let mut faults = self.session.files.read(true);
+        self.session.read_bindings();
+        self.composer.library.reload();
+        if let Graphics::Open(painter) = &mut self.graphics
+            && let Err(fault) = painter.reload(&self.composer.stage.scene)
+        {
+            faults.push(fault);
+        }
+        faults
+    }
+
+    /// Of the window, or of the picture that an agent sees, to the canvas.
+    pub fn to_canvas(&self, at: Vec2) -> Vec2 {
+        at * (1. / crate::frame::scale(self.size, self.session.settings.canvas.into()))
+    }
+
+    /// The verbs that belong to games made with this crate. `None` if it is none of them.
+    pub fn other(&mut self, verb: &str, args: &Value) -> Option<Result<Value>> {
+        Some(match verb {
+            "press" => self.press(args),
+            "hold" => named(args, "hold", &["name"]).and_then(|name| self.session.controls.hold(name, None)).map(done),
+            "release" => {
+                named(args, "release", &["name"]).and_then(|name| self.session.controls.release(name)).map(done)
+            }
+            "axis" => named(args, "axis", &["name", "value"]).and_then(|name| {
+                let value = match &args["value"] {
+                    Value::Null => None,
+                    value => Some(value.as_f64().ok_or_else(|| Fault::new("`value` is no number from -1 to 1"))?),
+                };
+                self.session.controls.push(name, value).map(done)
+            }),
+            "point" => self.point(args),
+            "controls" => Ok(self.session.controls.to_value()),
+            "inspect" => self.look(args),
+            "restart" => self.restart(args),
+            _ => return None,
+        })
+    }
+
+    /// For one tick or some. The next `step` sees it.
+    fn press(&mut self, args: &Value) -> Result<Value> {
+        let name = named(args, "press", &["name", "ticks"])?;
+        let ticks = whole(args, "ticks", 1)?;
+        self.session.controls.hold(name, Some(ticks as u32)).map(done)
+    }
+
+    fn point(&mut self, args: &Value) -> Result<Value> {
+        known(args, "point", &["x", "y", "entity"])?;
+        let at = match (args["x"].as_f64(), args["y"].as_f64(), args["entity"].as_str()) {
+            (Some(x), Some(y), None) => Vec2::new(x as f32, y as f32),
+            (None, None, Some(name)) => self.find(name)?,
+            _ => return Err(Fault::new("`point` needs `x` and `y` in pixels, or an `entity`")),
+        };
+        let at_canvas = self.to_canvas(at);
+        self.session.controls.point(at_canvas);
+        Ok(json!([at.x.round(), at.y.round()]))
+    }
+
+    /// The middle of an entity in the picture of the player.
+    fn find(&mut self, name: &str) -> Result<Vec2> {
+        let seen = self.inspect(&Shot::new(self.size), usize::MAX)?;
+        for list in ["entities", "hidden"] {
+            let entry = seen[list].as_array().into_iter().flatten().find(|entry| entry["entity"] == name);
+            if let Some(entry) = entry {
+                let n = |v: &Value| v.as_f64().unwrap_or(0.);
+                let (rect, at) = (&entry["rect"], &entry["at"]);
+                let (x, y) = if at.is_array() {
+                    (n(&at[0]), n(&at[1]))
+                } else {
+                    (n(&rect[0]) + n(&rect[2]) * 0.5, n(&rect[1]) + n(&rect[3]) * 0.5)
+                };
+                return Ok(Vec2::new(x as f32, y as f32));
+            }
+        }
+        Err(Fault::new(format!("`{name}` is not in the picture")).fix("ask `inspect` for what is"))
+    }
+
+    fn look(&mut self, args: &Value) -> Result<Value> {
+        known(args, "inspect", &["view", "size", "most"])?;
+        let size = match args["size"].as_array().map(Vec::as_slice) {
+            Some([w, h]) => match (w.as_u64(), h.as_u64()) {
+                (Some(w @ 1..=16_384), Some(h @ 1..=16_384)) => [w as u32, h as u32],
+                _ => return Err(Fault::new("`size` is a list of two whole numbers")),
+            },
+            _ => self.size,
+        };
+        let most = whole(args, "most", 40)? as usize;
+        let shot = Shot { sight: Sight::parse_optional(&args["view"], self.session.world())?, ..Shot::new(size) };
+        self.inspect(&shot, most)
+    }
+
+    fn restart(&mut self, args: &Value) -> Result<Value> {
+        known(args, "restart", &["seed", "scene"])?;
+        self.session.seed = whole(args, "seed", self.session.seed)?;
+        self.session.restart(args["scene"].as_str()).map(done)
+    }
+}
+
+fn done((): ()) -> Value {
+    Value::Null
+}
+
+/// A misspelt argument would otherwise be ignored without a word.
+fn known(args: &Value, verb: &str, names: &[&str]) -> Result<()> {
+    let keys = args.as_object().into_iter().flatten().map(|(key, _)| key);
+    match keys.into_iter().find(|key| !names.contains(&key.as_str())) {
+        Some(key) => {
+            Err(Fault::new(format!("`{verb}` has no argument `{key}`")).fix(closest(key, names.iter().copied())))
+        }
+        None => Ok(()),
+    }
+}
+
+fn named<'a>(args: &'a Value, verb: &str, names: &[&str]) -> Result<&'a str> {
+    known(args, verb, names)?;
+    args["name"].as_str().ok_or_else(|| {
+        Fault::new(format!("`{verb}` needs a `name`")).fix("`controls` lists them; a key such as `space` works too")
+    })
+}
+
+fn whole(args: &Value, key: &str, usual: u64) -> Result<u64> {
+    match &args[key] {
+        Value::Null => Ok(usual),
+        value => value.as_u64().ok_or_else(|| Fault::new(format!("`{key}` is no whole number: {value}"))),
+    }
+}

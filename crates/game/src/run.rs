@@ -1,0 +1,556 @@
+//! From `main` to the end: arguments, the loops with and without a window, and what is left behind.
+use crate::args::{Args, HELP};
+use crate::crash::{UNFINISHED, guard};
+use crate::game::{Game, Mouse};
+use crate::host::Host;
+use crate::picture::Shot;
+use crate::session::{Saves, Session, State};
+use crate::sound::Speaker;
+use agentengine_core::{Fault, Result};
+use agentengine_gpu::Gpu;
+use agentengine_platform::{App, Desktop, GameFolders, Input, MouseMode, Window, WindowAttributes};
+use agentengine_reflect::{Reflect, Shapes, Value, json};
+use agentengine_sim::{Clock, Replay, check};
+use std::path::Path;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+/// The whole program of a game. `--help` lists the arguments, see also [`Args`].
+///
+/// It returns when the game ends well. A failure is printed and ends the program with the code 1, a wrong
+/// argument with 2.
+pub fn run<G: Game>() {
+    let args = match Args::parse(std::env::args().skip(1)) {
+        Ok(args) => args,
+        Err(fault) => {
+            eprintln!("{fault}");
+            std::process::exit(2);
+        }
+    };
+    if args.help {
+        println!("{}\n\n{HELP}\n{}", G::NAME, keys::<G>());
+        return;
+    }
+    // Everything is gone before the program ends, such as the file of the socket.
+    match start::<G>(&args) {
+        Ok(true) => {}
+        Ok(false) => std::process::exit(1),
+        Err(fault) => {
+            eprintln!("{fault}");
+            #[cfg(all(feature = "packaged", any(windows, target_os = "macos")))]
+            agentengine_platform::error_dialog(G::NAME, &fault.to_string());
+            std::process::exit(1);
+        }
+    }
+}
+
+fn keys<G: Game>() -> String {
+    let bindings = crate::game::Settings::of::<G>().bindings;
+    let all = bindings.actions().iter().chain(bindings.axes());
+    let lines: Vec<String> = all.map(|(name, sources)| format!("  {name:<14} {}", sources.join(", "))).collect();
+    let shapes = &mut Shapes::default();
+    let commands = crate::describe::examples(&G::Command::describe(shapes), shapes);
+    let mut out = String::new();
+    if !lines.is_empty() {
+        out += &format!("\nkeys:\n{}\n", lines.join("\n"));
+    }
+    if !commands.is_empty() {
+        out += &format!("\ncommands:\n  {}\n", commands.iter().map(Value::to_string).collect::<Vec<_>>().join("\n  "));
+    }
+    if !G::scenes().is_empty() {
+        out += &format!("\nscenes: {}\n", G::scenes().join(", "));
+    }
+    out
+}
+
+/// `false` is a failure that was already told.
+fn start<G: Game>(args: &Args) -> Result<bool> {
+    let replay = args.replay.as_deref().map(read_replay).transpose()?;
+    if let Some(replay) = &replay
+        && !args.headless
+        && !args.window
+    {
+        return verify::<G>(replay);
+    }
+    let mut session = guard(|| Session::<G>::new(args.seed, args.scene.as_deref(), args.folder()))
+        .map_err(|fault| Fault { cause: format!("{} in `Game::new`", fault.cause), ..fault })??;
+    session.talks = true;
+    let _profile = if cfg!(feature = "packaged") {
+        // Players have their own folder, and nobody else may write into it.
+        let profile = GameFolders { name: G::NAME, old: None }.open_game()?;
+        session.saves = Saves::Folder(profile.path().to_owned());
+        session.read_bindings();
+        Some(profile)
+    } else {
+        None
+    };
+    if let Some(file) = &args.state {
+        let bytes = std::fs::read(file).map_err(|e| Fault::from(e).at(file.display().to_string(), 0))?;
+        session.load(&bytes)?;
+    }
+    if let Some(replay) = replay {
+        session.play(replay)?;
+    }
+    let host = Host::new(session);
+    match (args.headless, args.ticks) {
+        (true, Some(ticks)) => Ok(sprint(host, ticks)),
+        (true, None) => headless(host, args),
+        _ => window(host, args),
+    }
+}
+
+fn read_replay(file: &Path) -> Result<Replay> {
+    let named = |fault: Fault| fault.at(file.display().to_string(), 0);
+    let bytes = std::fs::read(file).map_err(|e| named(e.into()))?;
+    Replay::from_bytes(&bytes).map_err(named)
+}
+
+/// Play a recording as fast as possible and compare. One line of JSON tells the result.
+fn verify<G: Game>(replay: &Replay) -> Result<bool> {
+    let began = Instant::now();
+    let checked = guard(|| check::<State<G>>(replay));
+    let ticks = replay.until.0 - replay.from.0;
+    let mut out = json!({"game": G::NAME, "ticks": ticks, "from": replay.from.0, "until": replay.until.0});
+    let ok = match checked {
+        Err(fault) => {
+            out["fault"] = fault.to_string().into();
+            false
+        }
+        Ok(result) => match result?.difference {
+            None => true,
+            // It was left by a panic, which did not come back.
+            Some(difference) if difference.expected == UNFINISHED => {
+                out["note"] = "the last tick had panicked and does not any more".into();
+                true
+            }
+            Some(difference) => {
+                out["same_until"] = json!(difference.agreed.map(|tick| tick.0));
+                out["differs_at"] = json!(difference.tick.0);
+                out["fix"] = "the game has changed since the recording, or its step uses something that is not in \
+                              its state"
+                    .into();
+                false
+            }
+        },
+    };
+    out["ok"] = ok.into();
+    out["seconds"] = json!(began.elapsed().as_secs_f64());
+    println!("{out}");
+    Ok(ok)
+}
+
+/// Some ticks as fast as possible, without a window or a socket.
+fn sprint<G: Game>(mut host: Host<G>, ticks: u64) -> bool {
+    let began = Instant::now();
+    let first = host.session.tick.0;
+    while host.session.tick.0 - first < ticks && host.session.broken.is_none() && !host.session.quit {
+        host.session.step();
+        host.session.sounds.clear();
+    }
+    let (seconds, done) = (began.elapsed().as_secs_f64(), host.session.tick.0 - first);
+    let mut out = json!({
+        "game": G::NAME,
+        "seed": host.session.seed,
+        "tick": host.session.tick.0,
+        "hash": format!("{:016x}", host.session.hash()),
+        "seconds": seconds,
+        "ticks_per_second": (done as f64 / seconds.max(1e-9)).round(),
+    });
+    let ok = host.session.broken.is_none();
+    if let Some(fault) = &host.session.broken {
+        out["fault"] = fault.to_string().into();
+    }
+    out["ok"] = ok.into();
+    println!("{out}");
+    ok
+}
+
+#[cfg(all(feature = "remote", not(feature = "packaged")))]
+mod socket {
+    use super::*;
+    use agentengine_remote::{Flow, Options, RenderPort, Server, SimPort};
+
+    /// A headless game that nobody has asked anything for so long was forgotten.
+    const FORGOTTEN: Duration = Duration::from_secs(2 * 60 * 60);
+
+    /// The socket, for as long as this lives.
+    pub struct Socket {
+        sim: SimPort,
+        render: RenderPort,
+        _server: Server,
+    }
+
+    impl Socket {
+        pub fn open<G: Game>(host: &Host<G>, hold: bool) -> Result<Self> {
+            // Tells a client whether the program is older than the code.
+            let built = std::env::current_exe().and_then(|exe| exe.metadata()?.modified());
+            let built = built.ok().and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok());
+            let build = built.map_or_else(String::new, |time| time.as_secs().to_string());
+            let options = Options { root: host.session.root.clone(), build };
+            let (server, mut sim, render) = Server::start(options, G::NAME)?;
+            sim.hold(hold);
+            Ok(Self { sim, render, _server: server })
+        }
+        /// Answer everybody. `true` if the world has to stand still.
+        pub fn serve<G: Game>(&mut self, host: &mut Host<G>) -> bool {
+            let flow = self.sim.serve(host);
+            self.render.serve(host);
+            flow == Flow::Hold
+        }
+        pub fn hold(&mut self, held: bool) {
+            self.sim.hold(held);
+        }
+        pub fn is_held(&self) -> bool {
+            self.sim.is_held()
+        }
+    }
+
+    pub fn headless<G: Game>(mut host: Host<G>, args: &Args) -> Result<bool> {
+        let mut socket = Socket::open(&host, true)?;
+        host.warm();
+        let mut clock = Clock::default();
+        let mut last = Instant::now();
+        while !host.session.quit {
+            let held = socket.serve(&mut host);
+            host.session.sounds.clear();
+            if held {
+                (clock, last) = (Clock::default(), Instant::now());
+                if host.asked.get().elapsed() > FORGOTTEN {
+                    eprintln!("nobody asked for anything in two hours");
+                    break;
+                }
+                continue;
+            }
+            let now = Instant::now();
+            for _ in 0..clock.advance((now - last).mul_f64(args.speed)).steps {
+                host.session.step();
+            }
+            last = now;
+            // Short, so that nobody waits long for an answer.
+            std::thread::sleep(clock.wait().div_f64(args.speed).min(Duration::from_millis(2)));
+        }
+        // A panic was told to whoever has asked for the tick.
+        Ok(true)
+    }
+}
+#[cfg(all(feature = "remote", not(feature = "packaged")))]
+use socket::{Socket, headless};
+
+#[cfg(not(all(feature = "remote", not(feature = "packaged"))))]
+mod no_socket {
+    use super::*;
+
+    /// This build has none.
+    pub struct Socket {
+        held: bool,
+    }
+    impl Socket {
+        pub fn open<G: Game>(_: &Host<G>, held: bool) -> Result<Self> {
+            Ok(Self { held })
+        }
+        pub fn serve<G: Game>(&mut self, _: &mut Host<G>) -> bool {
+            self.held
+        }
+        pub fn hold(&mut self, held: bool) {
+            self.held = held;
+        }
+        pub fn is_held(&self) -> bool {
+            self.held
+        }
+    }
+    pub fn headless<G: Game>(_: Host<G>, _: &Args) -> Result<bool> {
+        Err(Fault::new("this build has no socket, so nobody could steer a game without a window")
+            .fix("build it with the feature `remote` and without `packaged`, or give --ticks"))
+    }
+}
+#[cfg(not(all(feature = "remote", not(feature = "packaged"))))]
+use no_socket::{Socket, headless};
+
+fn window<G: Game>(host: Host<G>, args: &Args) -> Result<bool> {
+    let settings = &host.session.settings;
+    let [width, height] = settings.size.map(f64::from);
+    // In points: twice as many pixels on a screen with a high density.
+    let attrs = WindowAttributes::default()
+        .with_title(settings.title.clone())
+        .with_inner_size(winit::dpi::LogicalSize::new(width, height));
+    let mut screen = Screen {
+        socket: Socket::open(&host, args.hold)?,
+        speaker: (!args.mute).then(Speaker::new),
+        host,
+        surface: None,
+        clock: Clock::default(),
+        last: Instant::now(),
+        speed: args.speed,
+        slow: false,
+        once: false,
+        overlays: false,
+        full: false,
+        photo: false,
+        end: args.ticks,
+        failed: false,
+    };
+    screen.host.session.smooth = true;
+    if let Some(ticks) = screen.end {
+        screen.end = Some(screen.host.session.tick.0 + ticks);
+    }
+    let failed = std::rc::Rc::new(std::cell::Cell::new(false));
+    agentengine_platform::run(attrs, Outer { screen, failed: failed.clone() })?;
+    Ok(!failed.get())
+}
+
+struct Output {
+    surface: wgpu::Surface<'static>,
+    config: wgpu::SurfaceConfiguration,
+    blitter: wgpu::util::TextureBlitter,
+    gpu: Arc<Gpu>,
+    stale: bool,
+}
+
+/// A game in its window. Everything happens on this thread, one after the other: answer agents, compute the ticks
+/// that are due, draw. So a key that goes down is in the very next picture.
+struct Screen<G: Game> {
+    socket: Socket,
+    speaker: Option<Speaker>,
+    host: Host<G>,
+    surface: Option<Output>,
+    clock: Clock,
+    last: Instant,
+    speed: f64,
+    slow: bool,
+    once: bool,
+    overlays: bool,
+    full: bool,
+    photo: bool,
+    end: Option<u64>,
+    failed: bool,
+}
+
+/// Tells the end to whoever has started the window.
+struct Outer<G: Game> {
+    screen: Screen<G>,
+    failed: std::rc::Rc<std::cell::Cell<bool>>,
+}
+
+impl<G: Game> App for Outer<G> {
+    fn ready(&mut self, desktop: &mut Desktop) -> Result<()> {
+        self.screen.open(&desktop.window)
+    }
+    fn input(&mut self, event: Input) {
+        self.screen.input(&event);
+    }
+    fn draw(&mut self, desktop: &mut Desktop) -> Result<bool> {
+        let goes_on = self.screen.draw(desktop)?;
+        self.failed.set(self.screen.failed);
+        Ok(goes_on)
+    }
+}
+
+impl<G: Game> Screen<G> {
+    fn open(&mut self, window: &Arc<Window>) -> Result<()> {
+        let (gpu, surface) = Gpu::for_window(window.clone())?;
+        self.host.open(gpu)?;
+        let gpu = self.host.painter()?.gpu.clone();
+        let able = surface.get_capabilities(&gpu.adapter);
+        // The picture already has the curve of the screen.
+        let format = able.formats.iter().copied().find(|f| !f.has_srgb_suffix()).or(able.formats.first().copied());
+        let format = format.ok_or_else(|| Fault::new("the window has no format that can be drawn"))?;
+        let config = wgpu::SurfaceConfiguration {
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            format,
+            color_space: wgpu::SurfaceColorSpace::Auto,
+            width: 0,
+            height: 0,
+            present_mode: wgpu::PresentMode::AutoVsync,
+            // One picture in advance instead of two: a key is seen earlier.
+            desired_maximum_frame_latency: 1,
+            alpha_mode: wgpu::CompositeAlphaMode::Auto,
+            view_formats: Vec::new(),
+        };
+        self.surface = Some(Output { surface, config, blitter: gpu.blitter(format), gpu, stale: true });
+        self.last = Instant::now();
+        Ok(())
+    }
+
+    fn input(&mut self, event: &Input) {
+        match event {
+            Input::Quit => self.host.session.quit = true,
+            Input::Resize { width, height, .. } if *width > 0 && *height > 0 => {
+                self.host.size = [*width, *height];
+                let canvas = self.host.session.settings.canvas;
+                self.host.session.controls.resize(self.host.size, canvas.into());
+                if let Some(output) = &mut self.surface {
+                    output.stale = true;
+                }
+            }
+            Input::Key { code, down: true, repeat: false, .. } if !self.host.session.controls.uses(*code) => {
+                self.shortcut(*code);
+            }
+            _ => {}
+        }
+        self.host.session.controls.input(event);
+    }
+
+    /// For people who make a game. Those that the game uses belong to it.
+    fn shortcut(&mut self, code: u32) {
+        use agentengine_platform::*;
+        if code == KEY_F11 {
+            self.full = !self.full;
+        }
+        if cfg!(feature = "packaged") {
+            return;
+        }
+        match code {
+            KEY_F3 => self.overlays = !self.overlays,
+            KEY_F8 => self.slow = !self.slow,
+            KEY_F9 => {
+                let held = self.socket.is_held();
+                self.socket.hold(!held);
+            }
+            KEY_F10 => {
+                self.socket.hold(true);
+                self.once = true;
+            }
+            KEY_F12 => self.photo = true,
+            _ => {}
+        }
+    }
+
+    fn draw(&mut self, desktop: &mut Desktop) -> Result<bool> {
+        let held = self.socket.serve(&mut self.host);
+        self.advance(held);
+        if std::mem::take(&mut self.host.session.played) {
+            self.socket.hold(true);
+        }
+        let session = &mut self.host.session;
+        if session.quit || self.end.is_some_and(|end| session.tick.0 >= end) {
+            self.failed = session.broken.is_some();
+            return Ok(false);
+        }
+        let mouse = if held || session.broken.is_some() { Mouse::Visible } else { session.state.game.mouse() };
+        desktop.mouse_mode(match mouse {
+            Mouse::Visible => MouseMode::Visible,
+            Mouse::Hidden => MouseMode::Hidden,
+            Mouse::Captured => MouseMode::Captured,
+        });
+        if self.full != desktop.window.fullscreen().is_some() {
+            desktop.fullscreen(self.full);
+        }
+        self.present(held)?;
+        if let Some(speaker) = &mut self.speaker {
+            speaker.update(self.host.session.controls.eye.as_ref());
+        }
+        Ok(true)
+    }
+
+    /// The ticks that are due.
+    fn advance(&mut self, held: bool) {
+        let now = Instant::now();
+        let elapsed = now - std::mem::replace(&mut self.last, now);
+        let session = &mut self.host.session;
+        let waits = session.settings.pauses && !session.controls.focused();
+        if held || waits {
+            // This time is not caught up, and the picture is the last tick and not one between two.
+            self.clock = Clock::default();
+            if std::mem::take(&mut self.once) {
+                session.step();
+            }
+        } else {
+            let speed = self.speed * if self.slow { 0.25 } else { 1. };
+            for _ in 0..self.clock.advance(elapsed.mul_f64(speed)).steps {
+                if session.quit || self.end.is_some_and(|end| session.tick.0 >= end) {
+                    break;
+                }
+                session.step();
+            }
+        }
+        let (sounds, music) = (std::mem::take(&mut session.sounds), session.music.take());
+        if let Some(speaker) = &mut self.speaker {
+            speaker.play(sounds, &mut self.host.composer.library);
+            if let Some(music) = music {
+                speaker.music(music, &mut self.host.composer.library);
+            }
+        }
+    }
+
+    fn shot(&self, held: bool) -> Shot {
+        let session = &self.host.session;
+        let mut shot = Shot::new(self.host.size);
+        shot.exact = false;
+        shot.weight = if held { 1. } else { self.clock.fraction() };
+        if self.overlays {
+            shot.overlays = crate::picture::OVERLAYS.map(String::from).into();
+            shot.overlays.extend(session.settings.overlays.iter().cloned());
+        }
+        let speed = self.speed * if self.slow { 0.25 } else { 1. };
+        match &session.broken {
+            Some(fault) if cfg!(feature = "packaged") => {
+                shot.notice = format!("Something went wrong, and the game cannot go on.\n\n{}", fault.cause);
+            }
+            Some(fault) => shot.notice = fault.to_string(),
+            None if held => shot.caption = format!("held at tick {} (F9 goes on, F10 one tick)", session.tick.0),
+            None if speed != 1. => shot.caption = format!("speed {speed}"),
+            None => {}
+        }
+        shot
+    }
+
+    fn present(&mut self, held: bool) -> Result<()> {
+        let Some(output) = &mut self.surface else { return Ok(()) };
+        let size = output.gpu.frame_size(self.host.size);
+        if output.stale {
+            [output.config.width, output.config.height] = size;
+            output.surface.configure(&output.gpu.device, &output.config);
+            output.stale = false;
+        }
+        let mut shot = self.shot(held);
+        shot.size = size;
+        let shown = match self.host.show(&shot) {
+            Ok(view) => view,
+            Err(fault) => {
+                // The state can still be looked at with overlays, or be repaired.
+                self.host.session.once(&fault);
+                self.host.session.broken.get_or_insert(fault);
+                return Ok(());
+            }
+        };
+        if std::mem::take(&mut self.photo) {
+            self.photograph(&shot);
+        }
+        let Some(output) = &mut self.surface else { return Ok(()) };
+        use wgpu::CurrentSurfaceTexture as Current;
+        let frame = match output.surface.get_current_texture() {
+            Current::Success(frame) => frame,
+            Current::Suboptimal(frame) => {
+                output.stale = true;
+                frame
+            }
+            Current::Outdated | Current::Lost => {
+                output.stale = true;
+                return Ok(());
+            }
+            // Behind other windows. The loop would run as fast as it can.
+            Current::Occluded | Current::Timeout => {
+                std::thread::sleep(Duration::from_millis(8));
+                return Ok(());
+            }
+            Current::Validation => return output.gpu.check(),
+        };
+        let mut encoder = output.gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        let target = frame.texture.create_view(&wgpu::TextureViewDescriptor::default());
+        output.blitter.copy(&output.gpu.device, &mut encoder, &shown, &target);
+        output.gpu.submit(encoder)?;
+        output.gpu.queue.present(frame);
+        Ok(())
+    }
+
+    /// What the player sees, as a file.
+    fn photograph(&mut self, shot: &Shot) {
+        let folder = self.host.session.root.join(".x/shots");
+        let file = folder.join(format!("{}-{}.png", G::NAME, self.host.session.tick.0));
+        let done = std::fs::create_dir_all(&folder).map_err(Fault::from).and_then(|()| self.host.take(shot));
+        match done.and_then(|picture| picture.write_png(&file)) {
+            Ok(()) => println!("{}", file.display()),
+            Err(fault) => self.host.session.fault(&fault),
+        }
+    }
+}

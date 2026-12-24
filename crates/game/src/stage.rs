@@ -1,0 +1,698 @@
+//! Keeps the scene of the renderer like the world. Needs no graphics card.
+use crate::library::Library;
+use crate::look::{Finish, Hidden, Light, Material, Mesh};
+use crate::places::Places;
+use crate::shapes;
+use agentengine_core::{Aabb, Basis, Color, Fault, Transform3D, Vec2, Vec3, Vec4};
+use agentengine_render::{
+    self as render, Content, Instance, MultiMesh, Node, NodeId, Scene, Shadow, Spot, Surface, Texture, params,
+};
+use agentengine_world::{Entity, World};
+use std::collections::HashMap;
+use std::sync::Arc;
+
+params! {
+    /// Of the shader `soft`. The color, the metal and the light of its own belong to the copy.
+    struct Soft("soft") {
+        unshaded: bool = false,
+        normal_scale: f32 = 0.,
+        albedo_texture: Texture = white,
+        normal_texture: Texture = white,
+    }
+}
+params! {
+    struct SoftGlass("soft_glass") {
+        tint: Color = Color::WHITE,
+    }
+}
+params! {
+    struct Contact("contact") {
+        radius: f32 = 0.5,
+        strength: f32 = 1.,
+    }
+}
+
+/// The color of a plane without a material.
+const GROUND: Color = Color::rgb(0.6, 0.62, 0.64);
+
+/// A mesh that many entities can share.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+enum Form {
+    /// Made for a side between 2^(n-1) and 2^n metres and scaled to the wanted size, so that all boxes are one
+    /// mesh, but a hill is still round.
+    Unit(Kind, i8),
+    /// Of an exact size, with the numbers as bits. The last says how often a texture repeats.
+    Exact(Kind, [u32; 5]),
+    /// A surface of a model.
+    Piece(String, u32, u32),
+    /// In place of a missing model.
+    Missing,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Kind {
+    Box,
+    Rounded,
+    Ball,
+    Capsule,
+    Cylinder,
+    Cone,
+    Torus,
+    Plane,
+    Wedge,
+}
+
+/// What entities have to share to be drawn at once.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct Key {
+    form: Form,
+    skin: Skin,
+    shadow: bool,
+    /// Glass is sorted by distance and a mirrored mesh is turned inside out, so each has a node of its own.
+    alone: Option<usize>,
+}
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct Skin {
+    finish: Finish,
+    texture: Option<String>,
+    normal: Option<(String, u32)>,
+}
+
+struct Group {
+    glass: bool,
+    mesh: render::Mesh,
+    material: render::Material,
+    shadow: bool,
+    node: Option<NodeId>,
+    /// Whose copies these are, by the place in `items`.
+    owners: Vec<usize>,
+    next: Vec<Instance>,
+    /// Orders the groups by the state alone: the first entity, and which part of it.
+    first: (usize, usize),
+}
+
+/// One mesh of an entity.
+#[derive(Clone)]
+struct Part {
+    group: usize,
+    place: Transform3D,
+    color: Color,
+    custom: [f32; 4],
+}
+
+struct Seen {
+    entity: Entity,
+    mesh: Mesh,
+    material: Option<Material>,
+    parts: Arc<[Part]>,
+    bounds: Aabb,
+}
+
+/// What was drawn of an entity.
+#[derive(Clone, Copy, Debug)]
+pub struct Item {
+    pub entity: Entity,
+    pub place: Transform3D,
+    /// Before `place`.
+    pub bounds: Aabb,
+    /// A plane, which is probably the ground.
+    pub flat: bool,
+}
+impl Item {
+    pub fn around(&self) -> Aabb {
+        around(self.place, self.bounds)
+    }
+}
+
+/// The box around a box that was turned.
+pub fn around(place: Transform3D, bounds: Aabb) -> Aabb {
+    let first = place * bounds.get_endpoint(0);
+    (1..8).fold(Aabb::new(first, Vec3::ZERO), |all, i| all.expand(place * bounds.get_endpoint(i)))
+}
+
+/// A surface of a model with its place in it.
+struct Piece {
+    form: Form,
+    place: Transform3D,
+    bounds: Aabb,
+    look: Material,
+}
+
+pub struct Stage {
+    pub scene: Scene,
+    pub items: Vec<Item>,
+    meshes: HashMap<Form, render::Mesh>,
+    skins: HashMap<Skin, render::Material>,
+    models: HashMap<(String, String), Arc<Vec<Piece>>>,
+    groups: Vec<Group>,
+    keys: HashMap<Key, usize>,
+    seen: Vec<Option<Seen>>,
+    versions: [u64; 2],
+    library: u32,
+    lights: Vec<(Entity, NodeId, Option<(Light, bool)>)>,
+    contact: Option<(NodeId, render::Material, [f32; 2])>,
+    pub faults: Vec<Fault>,
+}
+
+impl Default for Stage {
+    fn default() -> Self {
+        Self {
+            scene: Scene::new(),
+            items: Vec::new(),
+            meshes: HashMap::new(),
+            skins: HashMap::new(),
+            models: HashMap::new(),
+            groups: Vec::new(),
+            keys: HashMap::new(),
+            seen: Vec::new(),
+            versions: [u64::MAX; 2],
+            library: 0,
+            lights: Vec::new(),
+            contact: None,
+            faults: Vec::new(),
+        }
+    }
+}
+
+/// Whether anything in this world needs the renderer.
+pub fn has_scene(world: &World) -> bool {
+    world.first::<Mesh>().is_some()
+        || world.first::<crate::Camera>().is_some()
+        || world.first::<Light>().is_some()
+        || world.first::<crate::Sky>().is_some()
+}
+
+impl Stage {
+    /// Take over what has changed. `exact` also puts everything into the order that follows from the state
+    /// alone, whatever was drawn before, so that equal states give equal pictures.
+    pub fn sync(&mut self, world: &World, places: &Places, weight: f64, library: &mut Library, exact: bool) {
+        library.poll();
+        if self.library != library.version {
+            self.forget();
+            self.library = library.version;
+        }
+        let versions = [world.version::<Mesh>(), world.version::<Material>()];
+        // The versions of another world could be the same.
+        let compare = exact || self.versions != versions;
+        self.versions = versions;
+        self.items.clear();
+        for group in &mut self.groups {
+            group.owners.clear();
+            group.next.clear();
+        }
+        let hides = world.first::<Hidden>().is_some();
+        for (entity, mesh) in world.all::<Mesh>() {
+            if hides && hidden(world, entity) {
+                continue;
+            }
+            let index = entity.index();
+            if self.seen.len() <= index {
+                self.seen.resize_with(index + 1, || None);
+            }
+            let known = self.seen[index].as_ref().is_some_and(|seen| {
+                seen.entity == entity
+                    && (!compare || seen.mesh == *mesh && seen.material.as_ref() == world.get::<Material>(entity))
+            });
+            let place = places.global(world, entity, weight);
+            if !place.is_finite() {
+                let fault = Fault::new(format!("the transform of `{}` is not finite", world.label(entity)));
+                self.faults.push(fault.fix("look for a division by zero in `step`"));
+                continue;
+            }
+            if !known {
+                let material = world.get::<Material>(entity);
+                let (parts, bounds) = self.arrange(entity, mesh, material, place, library);
+                self.seen[index] =
+                    Some(Seen { entity, mesh: mesh.clone(), material: material.cloned(), parts, bounds });
+            }
+            let Some(seen) = &self.seen[index] else { continue };
+            let owner = self.items.len();
+            self.items.push(Item { entity, place, bounds: seen.bounds, flat: matches!(mesh, Mesh::Plane { .. }) });
+            for (nth, part) in seen.parts.iter().enumerate() {
+                let group = &mut self.groups[part.group];
+                if group.next.is_empty() {
+                    group.first = (index, nth);
+                }
+                group.owners.push(owner);
+                group.next.push(Instance { transform: place * part.place, color: part.color, custom: part.custom });
+            }
+        }
+        self.commit(exact);
+        self.shine(world, places, weight, hides);
+    }
+
+    /// Files have changed.
+    fn forget(&mut self) {
+        let faults = std::mem::take(&mut self.faults);
+        *self = Self { faults, ..Self::default() };
+    }
+
+    fn commit(&mut self, exact: bool) {
+        if exact {
+            let mut order: Vec<usize> = (0..self.groups.len()).filter(|i| !self.groups[*i].next.is_empty()).collect();
+            order.sort_by_key(|i| self.groups[*i].first);
+            let wanted: Vec<NodeId> = order.iter().filter_map(|i| self.groups[*i].node).collect();
+            let present: Vec<NodeId> = self.scene.roots().iter().copied().take(wanted.len()).collect();
+            if wanted.len() != order.len() || wanted != present {
+                self.scene = Scene::new();
+                self.lights.clear();
+                self.contact = None;
+                self.groups.iter_mut().for_each(|group| group.node = None);
+            }
+            for i in order {
+                self.groups[i].commit(&mut self.scene);
+            }
+        }
+        for group in &mut self.groups {
+            group.commit(&mut self.scene);
+        }
+    }
+
+    fn shine(&mut self, world: &World, places: &Places, weight: f64, hides: bool) {
+        let lamps: Vec<_> = world.all::<Light>().filter(|(entity, _)| !(hides && hidden(world, *entity))).collect();
+        if !self.lights.iter().map(|(entity, ..)| *entity).eq(lamps.iter().map(|(entity, _)| *entity)) {
+            for (_, node, _) in self.lights.drain(..) {
+                self.scene.remove(node);
+            }
+            for (entity, _) in &lamps {
+                self.lights.push((*entity, self.scene.add(render::Light::default()), None));
+            }
+        }
+        let mut shadow = true;
+        for ((entity, light), (_, node, known)) in lamps.iter().zip(&mut self.lights) {
+            let casts = light.shadow && light.spot.is_some() && std::mem::take(&mut shadow);
+            let place = places.global(world, *entity, weight).orthonormalized();
+            let now = Some((**light, casts));
+            if *known == now && self.scene[*node].transform == place {
+                continue;
+            }
+            *known = now;
+            let node = &mut self.scene[*node];
+            node.transform = place;
+            node.content = Content::Light(render::Light {
+                color: light.color,
+                energy: light.energy,
+                range: f64::from(light.range.max(0.06)),
+                spot: light.spot.map(|angle| Spot { shadow: casts, angle: angle.clamp(1., 89.), attenuation: 0.6 }),
+                ..Default::default()
+            });
+        }
+    }
+
+    /// Darken corners within this many metres. Zero strength is off.
+    pub fn contact(&mut self, radius: f32, strength: f32) {
+        if strength <= 0. {
+            if let Some((node, ..)) = self.contact.take() {
+                self.scene.remove(node);
+            }
+            return;
+        }
+        let wanted = [radius, strength];
+        match &mut self.contact {
+            Some((_, material, now)) => {
+                if *now != wanted && material.set(Contact { radius, strength }).is_ok() {
+                    *now = wanted;
+                }
+            }
+            None => {
+                let corners = [(-1., -1.), (3., -1.), (-1., 3.)].map(|(x, y)| Vec3::new(x, y, 0.));
+                let Ok(mesh) = render::Mesh::single(Surface { positions: corners.into(), ..Surface::default() }) else {
+                    return;
+                };
+                let material = render::Material::new(Contact { radius, strength });
+                let node = self.scene.add(Node {
+                    // It is always in the picture.
+                    bounds: Some(Aabb::new(Vec3::splat(-1e6), Vec3::splat(2e6))),
+                    priority: -1000,
+                    shadow: Shadow::Off,
+                    ..Node::from(mesh).material(material.clone())
+                });
+                self.contact = Some((node, material, wanted));
+            }
+        }
+    }
+
+    /// Everything in the scene but large grounds, which would make the rest small.
+    pub fn bounds(&self) -> Option<Aabb> {
+        let join = |all: Option<Aabb>, one: Aabb| Some(all.map_or(one, |all| all.merge(one)));
+        let things = self.items.iter().filter(|item| !item.flat).map(Item::around).fold(None, join);
+        let grounds = self.items.iter().filter(|item| item.flat).map(Item::around);
+        match things {
+            None => grounds.fold(None, join),
+            Some(things) => {
+                // Up to the size of what stands on it, a ground belongs to the picture.
+                let side = things.size.length().max(1.) * 1.6;
+                Some(grounds.filter(|ground| ground.size.length() < side).fold(things, Aabb::merge))
+            }
+        }
+    }
+
+    /// Every surface of the scene with the item that it belongs to, its place, and whether it is glass.
+    pub fn surfaces(&self) -> Vec<(usize, &Instance, &Surface, bool)> {
+        let mut all = Vec::new();
+        for group in &self.groups {
+            for (owner, copy) in group.owners.iter().zip(&group.next) {
+                all.extend(group.mesh.surfaces().iter().map(|surface| (*owner, copy, surface, group.glass)));
+            }
+        }
+        all
+    }
+
+    /// Which meshes an entity consists of, with its bounds.
+    fn arrange(
+        &mut self,
+        entity: Entity,
+        mesh: &Mesh,
+        material: Option<&Material>,
+        place: Transform3D,
+        library: &mut Library,
+    ) -> (Arc<[Part]>, Aabb) {
+        let mut plain = Material::default();
+        if let Mesh::Plane { .. } = mesh {
+            plain.color = GROUND;
+        }
+        let own = material.unwrap_or(&plain);
+        if let Mesh::Model { file, part } = mesh {
+            let pieces = self.model(file, part, library);
+            let mut all: Option<Aabb> = None;
+            let mut parts = Vec::with_capacity(pieces.len());
+            for piece in pieces.iter() {
+                let one = around(piece.place, piece.bounds);
+                all = Some(all.map_or(one, |all| all.merge(one)));
+                // The material of the entity takes the place of all that the file has.
+                let look = material.unwrap_or(&piece.look);
+                parts.push(self.part(entity, piece.form.clone(), piece.place, look, place, library));
+            }
+            return (parts.into(), all.unwrap_or_default());
+        }
+        let (kind, size) = extent(mesh);
+        let side = |v: f32| if v.is_finite() { v.abs().max(1e-5) } else { 1e-5 };
+        let size = Vec3::new(side(size.x), side(size.y), side(size.z));
+        let textured = own.texture.is_some() || own.normal.is_some();
+        let repeat = if textured { 1. / own.tile.max(1e-3) } else { 1. };
+        let bounds = Aabb::new(-size * 0.5, size);
+        let unit = !textured && !matches!(kind, Kind::Rounded | Kind::Capsule | Kind::Torus);
+        let (form, scale) = if unit {
+            let scale = place.basis.get_scale().abs();
+            let largest = f64::from(size.x.max(size.y).max(size.z) * scale.x.max(scale.y).max(scale.z));
+            let level = largest.log2().ceil().clamp(-3., 12.) as i8;
+            (Form::Unit(kind, level), size * (1. / 2f64.powi(level.into())))
+        } else {
+            let [a, b] = numbers(mesh);
+            (Form::Exact(kind, [size.x, size.y + b, size.z, a, repeat].map(f32::to_bits)), Vec3::ONE)
+        };
+        if !self.meshes.contains_key(&form) {
+            let made = match &form {
+                Form::Unit(kind, level) => make(*kind, Vec3::splat(2f32.powi((*level).into())), [0.; 2], 1.),
+                _ => make(kind, size, numbers(mesh), repeat.into()),
+            };
+            match made {
+                Ok(made) => drop(self.meshes.insert(form.clone(), made)),
+                Err(fault) => self.faults.push(fault),
+            }
+        }
+        let scaled = Transform3D { basis: Basis::from_scale(scale), origin: Vec3::ZERO };
+        (Arc::new([self.part(entity, form, scaled, own, place, library)]), bounds)
+    }
+
+    fn part(
+        &mut self,
+        entity: Entity,
+        form: Form,
+        offset: Transform3D,
+        look: &Material,
+        place: Transform3D,
+        library: &mut Library,
+    ) -> Part {
+        let mirrored = (place * offset).basis.determinant() < 0.;
+        let glass = look.finish == Finish::Glass;
+        let skin = Skin {
+            finish: look.finish,
+            texture: look.texture.clone().filter(|_| !glass),
+            normal: look.normal.clone().filter(|_| look.finish == Finish::Lit).map(|file| (file, 1f32.to_bits())),
+        };
+        let shadow = look.shadow && !glass;
+        let alone = (glass || mirrored).then_some(entity.index());
+        let key = Key { form, skin, shadow, alone };
+        let group = match self.keys.get(&key) {
+            Some(group) => *group,
+            None => {
+                let mesh = self.meshes.get(&key.form).or_else(|| self.meshes.get(&Form::Missing)).cloned();
+                let mesh = mesh.unwrap_or_else(|| {
+                    let made = shapes::cuboid(Vec3::ONE, 1.).expect("a box is a mesh");
+                    self.meshes.insert(Form::Missing, made.clone());
+                    made
+                });
+                let material = self.skin(&key.skin, library);
+                self.groups.push(Group {
+                    glass: key.skin.finish == Finish::Glass,
+                    mesh,
+                    material,
+                    shadow,
+                    node: None,
+                    owners: Vec::new(),
+                    next: Vec::new(),
+                    first: (0, 0),
+                });
+                self.keys.insert(key, self.groups.len() - 1);
+                self.groups.len() - 1
+            }
+        };
+        let light = look.emission.srgb_to_linear();
+        let light = [light.r, light.g, light.b].map(|v| v * look.energy);
+        let color = if glass { look.color } else { Color { a: light[2], ..look.color } };
+        Part { group, place: offset, color, custom: [look.metallic, look.roughness, light[0], light[1]] }
+    }
+
+    fn skin(&mut self, skin: &Skin, library: &mut Library) -> render::Material {
+        if let Some(known) = self.skins.get(skin) {
+            return known.clone();
+        }
+        let made = match skin.finish {
+            Finish::Glass => render::Material::new(SoftGlass::default()),
+            finish => render::Material::new(Soft {
+                unshaded: finish == Finish::Unshaded,
+                normal_scale: skin.normal.as_ref().map_or(0., |(_, strength)| f32::from_bits(*strength)),
+                albedo_texture: skin.texture.as_ref().map_or(Texture::White, |file| library.texture(file)),
+                normal_texture: skin.normal.as_ref().map_or(Texture::White, |(file, _)| library.texture(file)),
+            }),
+        };
+        self.skins.insert(skin.clone(), made.clone());
+        made
+    }
+
+    /// The surfaces below one node of a model, or all of them.
+    fn model(&mut self, file: &str, part: &str, library: &mut Library) -> Arc<Vec<Piece>> {
+        let name = (file.to_owned(), part.to_owned());
+        if let Some(known) = self.models.get(&name) {
+            return known.clone();
+        }
+        let mut pieces = Vec::new();
+        let model = library.model(file);
+        if let Some(model) = &model {
+            let mut places: Vec<(Transform3D, bool)> = Vec::with_capacity(model.nodes.len());
+            for node in &model.nodes {
+                let above = node.parent.and_then(|parent| places.get(parent as usize).copied());
+                let named = node.name == part;
+                // A part is drawn where the entity is, not where it lies in the file.
+                let place = match above {
+                    _ if named && !part.is_empty() => Transform3D::IDENTITY,
+                    Some((above, _)) => above * node.transform,
+                    None => node.transform,
+                };
+                let shown = named || part.is_empty() || above.is_some_and(|(_, shown)| shown);
+                places.push((place, shown));
+                let Some(index) = node.mesh.filter(|_| shown && node.visible) else { continue };
+                let Some(mesh) = model.meshes.get(index as usize) else { continue };
+                for (nth, surface) in mesh.surfaces.iter().enumerate() {
+                    let form = Form::Piece(file.to_owned(), index, nth as u32);
+                    if !self.meshes.contains_key(&form) {
+                        match surface_mesh(model, surface) {
+                            Ok(made) => drop(self.meshes.insert(form.clone(), made)),
+                            Err(fault) => self.faults.push(fault.at(format!("assets/{file}"), 0)),
+                        }
+                    }
+                    let look = surface.material.and_then(|m| model.materials.get(m as usize)).map(|m| Material {
+                        color: m.color,
+                        metallic: m.metallic,
+                        roughness: m.roughness,
+                        emission: m.color,
+                        energy: m.glow,
+                        texture: m.image.clone(),
+                        normal: m.normal_map.as_ref().map(|(file, _)| file.clone()),
+                        ..Material::default()
+                    });
+                    let look = look.unwrap_or_default();
+                    pieces.push(Piece { form, place, bounds: surface.bounds, look });
+                }
+            }
+            if pieces.is_empty() {
+                let names: Vec<&str> = model.nodes.iter().map(|node| node.name.as_str()).collect();
+                self.faults.push(
+                    Fault::new(format!("the model has no part `{part}` with a mesh"))
+                        .at(format!("assets/{file}"), 0)
+                        .fix(agentengine_reflect::closest(part, names.into_iter())),
+                );
+            }
+        }
+        if pieces.is_empty() {
+            pieces.push(Piece {
+                form: Form::Missing,
+                place: Transform3D::IDENTITY,
+                bounds: Aabb::new(Vec3::splat(-0.5), Vec3::ONE),
+                look: Material::unshaded(Color::rgb(1., 0., 0.8)),
+            });
+        }
+        let pieces = Arc::new(pieces);
+        self.models.insert(name, pieces.clone());
+        pieces
+    }
+}
+
+impl Group {
+    fn commit(&mut self, scene: &mut Scene) {
+        if self.next.is_empty() {
+            if let Some(node) = self.node.take() {
+                scene.remove(node);
+            }
+            return;
+        }
+        let mirrored = self.next.len() == 1 && self.next[0].transform.basis.determinant() < 0.;
+        let place = if mirrored { self.next[0].transform } else { Transform3D::IDENTITY };
+        let copies =
+            if mirrored { vec![Instance { transform: Transform3D::IDENTITY, ..self.next[0] }] } else { Vec::new() };
+        let copies = if mirrored { &copies } else { &self.next };
+        if let Some(node) = self.node {
+            let old = &scene[node];
+            if old.transform == place && matches!(&old.content, Content::MultiMesh(m) if m.instances == *copies) {
+                return;
+            }
+            let node = &mut scene[node];
+            node.transform = place;
+            if let Content::MultiMesh(m) = &mut node.content {
+                m.instances.clone_from(copies);
+            }
+            return;
+        }
+        self.node = Some(scene.add(Node {
+            transform: place,
+            shadow: if self.shadow { Shadow::On } else { Shadow::Off },
+            upright_normals: true,
+            ..Node::from(MultiMesh::new(self.mesh.clone(), copies.clone())).material(self.material.clone())
+        }));
+    }
+}
+
+fn hidden(world: &World, entity: Entity) -> bool {
+    let mut next = Some(entity);
+    while let Some(one) = next {
+        if world.has::<Hidden>(one) {
+            return true;
+        }
+        next = world.parent(one);
+    }
+    false
+}
+
+/// The kind of a shape and the sides of the box around it.
+fn extent(mesh: &Mesh) -> (Kind, Vec3) {
+    let round = |radius: f32, height: f32| Vec3::new(radius * 2., height, radius * 2.);
+    match mesh {
+        Mesh::Box { size } => (Kind::Box, *size),
+        Mesh::RoundedBox { size, .. } => (Kind::Rounded, *size),
+        Mesh::Ball { radius } => (Kind::Ball, Vec3::splat(radius * 2.)),
+        Mesh::Capsule { radius, height } => (Kind::Capsule, round(*radius, height.max(radius * 2.))),
+        Mesh::Cylinder { radius, height } => (Kind::Cylinder, round(*radius, *height)),
+        Mesh::Cone { radius, height } => (Kind::Cone, round(*radius, *height)),
+        Mesh::Torus { radius, thickness } => (Kind::Torus, round(radius + thickness, thickness * 2.)),
+        Mesh::Plane { size } => (Kind::Plane, Vec3::new(size.x, 0., size.y)),
+        Mesh::Wedge { size } => (Kind::Wedge, *size),
+        Mesh::Model { .. } => (Kind::Box, Vec3::ONE),
+    }
+}
+
+/// What the box around it does not tell.
+fn numbers(mesh: &Mesh) -> [f32; 2] {
+    match mesh {
+        Mesh::RoundedBox { radius, .. } => [*radius, 0.],
+        Mesh::Torus { radius, thickness } => [*radius, *thickness],
+        _ => [0.; 2],
+    }
+}
+
+fn make(kind: Kind, size: Vec3, [a, b]: [f32; 2], repeat: f64) -> agentengine_core::Result<render::Mesh> {
+    let (radius, height) = (size.x() * 0.5, size.y());
+    match kind {
+        Kind::Box => shapes::cuboid(size, repeat),
+        Kind::Rounded => shapes::rounded(size, a.into(), repeat),
+        Kind::Ball => shapes::ball(radius, repeat),
+        Kind::Capsule => shapes::capsule(radius, height, repeat),
+        Kind::Cylinder => shapes::cylinder(radius, height, repeat),
+        Kind::Cone => shapes::cone(radius, height, repeat),
+        Kind::Torus => shapes::torus(a.into(), b.into(), repeat),
+        Kind::Plane => shapes::plane(Vec2::new(size.x, size.z), repeat),
+        Kind::Wedge => shapes::wedge(size, repeat),
+    }
+}
+
+fn surface_mesh(
+    model: &agentengine_assets::Model,
+    surface: &agentengine_assets::Surface,
+) -> agentengine_core::Result<render::Mesh> {
+    let colors =
+        model.colors(surface).into_iter().map(|c| Color::from_rgba8(c[0].into(), c[1].into(), c[2].into(), 255));
+    let positions = model.points(surface);
+    let normals = model.directions(surface);
+    let uv = model.uvs(surface);
+    let indices = model.corners(surface.first_index, surface.indices);
+    let tangents = tangents(&positions, &normals, &uv, &indices);
+    let mut lods = Vec::new();
+    let mut last = f32::INFINITY;
+    for lod in &surface.lods {
+        // Nobody sees less than half a pixel.
+        let pixels = 0.5 / lod.edge.max(1e-6);
+        if pixels < last && lod.indices > 0 {
+            lods.push(render::Lod { pixels, indices: model.corners(lod.first_index, lod.indices) });
+            last = pixels;
+        }
+    }
+    render::Mesh::single(Surface {
+        normals,
+        tangents,
+        colors: colors.collect(),
+        uv,
+        indices,
+        lods,
+        positions,
+        ..Surface::default()
+    })
+}
+
+/// Where the first side of a texture leads, for bumps.
+fn tangents(points: &[Vec3], normals: &[Vec3], uv: &[Vec2], indices: &[u32]) -> Vec<Vec4> {
+    if uv.len() != points.len() || normals.len() != points.len() {
+        return Vec::new();
+    }
+    let mut sums = vec![(Vec3::ZERO, Vec3::ZERO); points.len()];
+    for t in indices.chunks_exact(3) {
+        let [a, b, c] = [t[0] as usize, t[1] as usize, t[2] as usize];
+        let (e, f) = (points[b] - points[a], points[c] - points[a]);
+        let (s, t) = (uv[b] - uv[a], uv[c] - uv[a]);
+        let area = s.cross(t);
+        if area.abs() < 1e-12 {
+            continue;
+        }
+        let along = (e * t.y() - f * s.y()) / area;
+        let across = (f * s.x() - e * t.x()) / area;
+        for i in [a, b, c] {
+            sums[i].0 += along;
+            sums[i].1 += across;
+        }
+    }
+    let make = |(normal, (along, across)): (&Vec3, &(Vec3, Vec3))| {
+        let flat = *along - *normal * normal.dot(*along);
+        let flat = if flat.length() < 1e-9 { normal.cross(Vec3::new(0.3, 0.5, 0.8)) } else { flat }.normalized();
+        let side = if normal.cross(flat).dot(*across) < 0. { -1. } else { 1. };
+        Vec4::new(flat.x, flat.y, flat.z, side)
+    };
+    normals.iter().zip(&sums).map(make).collect()
+}

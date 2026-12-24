@@ -1,0 +1,221 @@
+//! A game in a test: a player with exact fingers and good eyes.
+use crate::game::{Game, Sound};
+use crate::host::Host;
+use crate::picture::Shot;
+use crate::session::{Saves, Session, State};
+use crate::view::Sight;
+use agentengine_core::{Fault, Result, Tick, Vec2};
+use agentengine_reflect::{Value, find, write};
+use agentengine_sim::check;
+use std::collections::BTreeMap;
+use std::path::Path;
+
+/// Drives a game without a window. Only [`shot`](Self::shot) needs a graphics card.
+///
+/// ```
+/// # use agentengine_game::{Game, Play, Start, Step};
+/// # use agentengine_core::Result;
+/// # use agentengine_reflect::Reflect;
+/// # #[derive(Clone, Reflect)]
+/// # struct Counter { clicks: u32 }
+/// # impl Game for Counter {
+/// #     const NAME: &str = "counter";
+/// #     type Command = ();
+/// #     fn new(_: &mut Start) -> Result<Self> { Ok(Self { clicks: 0 }) }
+/// #     fn step(&mut self, step: &mut Step<()>) { self.clicks += step.commands.len() as u32; }
+/// #     fn controls(&self, input: &agentengine_game::Controls, send: &mut Vec<()>) {
+/// #         if input.pressed("space") { send.push(()) }
+/// #     }
+/// # }
+/// # fn main() -> Result<()> {
+/// let mut play = Play::<Counter>::new(1)?;
+/// play.press("space");
+/// play.step(3);
+/// assert_eq!(play.get("clicks")?, 1.);
+/// play.check()?; // Everything so far gives the same again, also from a saved state.
+/// # Ok(())
+/// # }
+/// ```
+///
+/// A panic of the game leaves the test with its own message.
+pub struct Play<G: Game> {
+    host: Host<G>,
+    sounds: Vec<(Tick, Sound)>,
+}
+
+impl<G: Game> Play<G> {
+    pub fn new(seed: u64) -> Result<Self> {
+        Self::start(seed, None)
+    }
+    /// One of [`Game::scenes`].
+    pub fn scene(seed: u64, name: &str) -> Result<Self> {
+        Self::start(seed, Some(name))
+    }
+    fn start(seed: u64, scene: Option<&str>) -> Result<Self> {
+        // Cargo starts tests in the folder of their crate.
+        let root = std::env::current_dir()?;
+        let mut session = Session::new(seed, scene, root)?;
+        session.loud = true;
+        session.saves = Saves::Memory(BTreeMap::new());
+        Ok(Self { host: Host::new(session), sounds: Vec::new() })
+    }
+
+    /// Tap an action or a key: the next tick sees it, and it is up again after that.
+    ///
+    /// Panics if there is none of this name, like all methods here that name one.
+    #[track_caller]
+    pub fn press(&mut self, name: &str) -> &mut Self {
+        self.expect(|c| c.hold(name, Some(1)))
+    }
+    /// Until [`release`](Self::release).
+    #[track_caller]
+    pub fn hold(&mut self, name: &str) -> &mut Self {
+        self.expect(|c| c.hold(name, None))
+    }
+    #[track_caller]
+    pub fn release(&mut self, name: &str) -> &mut Self {
+        self.expect(|c| c.release(name))
+    }
+    /// Move an axis until told otherwise, from -1 to 1.
+    #[track_caller]
+    pub fn axis(&mut self, name: &str, value: f64) -> &mut Self {
+        self.expect(|c| c.push(name, Some(value)))
+    }
+    /// Put the pointer to a place of the canvas, see [`Frame::size`](crate::Frame::size).
+    pub fn point(&mut self, x: f32, y: f32) -> &mut Self {
+        self.host.session.controls.point(Vec2::new(x, y));
+        self
+    }
+    #[track_caller]
+    fn expect(&mut self, work: impl FnOnce(&mut crate::Controls) -> Result<()>) -> &mut Self {
+        if let Err(fault) = work(&mut self.host.session.controls) {
+            panic!("{fault}");
+        }
+        self
+    }
+
+    pub fn send(&mut self, command: G::Command) -> &mut Self {
+        self.host.session.send(command);
+        self
+    }
+    pub fn step(&mut self, ticks: u64) -> &mut Self {
+        for _ in 0..ticks {
+            self.host.session.step();
+            let tick = self.host.session.tick;
+            self.sounds.extend(self.host.session.sounds.drain(..).map(|sound| (tick, sound)));
+        }
+        self
+    }
+    /// Step until it is so. Returns after how many ticks, or a fault after `most`.
+    pub fn until(&mut self, most: u64, is_so: impl Fn(&G) -> bool) -> Result<u64> {
+        for tick in 0..=most {
+            if is_so(self.game()) {
+                return Ok(tick);
+            }
+            if tick < most {
+                self.step(1);
+            }
+        }
+        Err(Fault::new(format!("it did not happen within {most} ticks")))
+    }
+
+    pub fn game(&self) -> &G {
+        &self.host.session.state.game
+    }
+    /// To prepare something. A recording starts again after it.
+    pub fn game_mut(&mut self) -> &mut G {
+        self.host.session.edited();
+        &mut self.host.session.state.game
+    }
+    pub fn tick(&self) -> Tick {
+        self.host.session.tick
+    }
+    /// A part of the state as JSON, by its path: `world/player/transform/position`.
+    pub fn value(&self, path: &str) -> Result<Value> {
+        let mut found = find(self.game(), path)?;
+        match found.len() {
+            1 => Ok(found.remove(0).1),
+            0 => Err(Fault::new(format!("there is nothing at `{path}`"))),
+            n => Err(Fault::new(format!("`{path}` names {n} parts")).fix("use a path without `*`, or `find`")),
+        }
+    }
+    /// A number of the state. `true` is 1.
+    pub fn get(&self, path: &str) -> Result<f64> {
+        let value = self.value(path)?;
+        value
+            .as_f64()
+            .or_else(|| value.as_bool().map(|b| f64::from(u8::from(b))))
+            .ok_or_else(|| Fault::new(format!("`{path}` is no number but {value}")).fix("use `value`"))
+    }
+    /// Change a part of the state.
+    pub fn set(&mut self, path: &str, value: impl Into<Value>) -> Result<()> {
+        let value: Value = value.into();
+        write(&mut self.host.session.state.game, path, &value.to_string())?;
+        self.host.session.edited();
+        Ok(())
+    }
+    pub fn hash(&self) -> u64 {
+        self.host.session.hash()
+    }
+
+    /// What `step.log` has told, and the faults, as text.
+    pub fn log(&self) -> Vec<String> {
+        let text = |v: Value| v.as_str().map_or_else(|| v.to_string(), str::to_owned);
+        self.host.session.log(Tick(0)).into_iter().map(|(_, event)| text(event)).collect()
+    }
+    /// The names of all sounds so far.
+    pub fn sounds(&self) -> Vec<&str> {
+        self.sounds.iter().map(|(_, sound)| sound.name.as_str()).collect()
+    }
+
+    /// The picture of the player as data: which entity is where, what hides it, and all texts. See the README.
+    pub fn inspect(&mut self) -> Result<Value> {
+        let size = self.host.size;
+        self.host.inspect(&Shot::new(size), usize::MAX)
+    }
+    /// Whether this text can be read in the picture.
+    pub fn shows(&mut self, text: &str) -> Result<bool> {
+        let seen = self.inspect()?;
+        let texts = seen["texts"].as_array().cloned().unwrap_or_default();
+        Ok(texts.iter().any(|one| one["text"].as_str().is_some_and(|one| one.contains(text))))
+    }
+    /// Write what the player sees as a PNG, to look at.
+    pub fn shot(&mut self, file: impl AsRef<Path>) -> Result<()> {
+        self.shot_of(file, "game")
+    }
+    /// From a side, `iso`, `top` and so on, or near an entity.
+    pub fn shot_of(&mut self, file: impl AsRef<Path>, view: &str) -> Result<()> {
+        let sight = Sight::parse(&view.into(), self.host.session.world())?;
+        let shot = Shot { sight, ..Shot::new(self.host.size) };
+        self.host.take(&shot)?.write_png(file)
+    }
+
+    /// Everything since the start gives the same result once more, and a saved state goes on in the same way.
+    /// If this fails, the game has used something that is not in its state: a `static`, a clock, the order of a
+    /// `HashMap`, or a field with `#[reflect(skip)]`.
+    pub fn check(&mut self) -> Result<()> {
+        let Some(replay) = self.host.session.recorded() else { return Ok(()) };
+        let result = check::<State<G>>(&replay)?;
+        if let Some(difference) = result.difference {
+            return Err(Fault::new(format!(
+                "the same commands gave another state between tick {} and {}",
+                difference.agreed.unwrap_or(replay.from).0,
+                difference.tick.0
+            ))
+            .fix("look for what is not part of the state: a static, a clock, a HashMap, a skipped field"));
+        }
+        let mut copy = self.host.session.copy()?;
+        let mut same = self.host.session.copy()?;
+        // One that was saved and loaded twice, and one that goes on.
+        copy = copy.copy()?;
+        for _ in 0..60 {
+            copy.step();
+            same.step();
+        }
+        if copy.hash() != same.hash() {
+            return Err(Fault::new("a loaded state goes on in another way")
+                .fix("look for a field with `#[reflect(skip)]` or `#[reflect(transient)]` that a step reads"));
+        }
+        Ok(())
+    }
+}

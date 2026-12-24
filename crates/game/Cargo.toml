@@ -11,6 +11,14 @@ description = "The loop of a game: window or none, state, scenes, pictures and t
 [lints]
 workspace = true
 
+[features]
+default = ["remote"]
+# The socket for agents.
+remote = ["dep:agentengine-remote"]
+# A build for players. It has no socket even when `remote` is on, takes shaders only from the program and
+# keeps saves in the folder of the player.
+packaged = ["agentengine-gpu/packaged"]
+
 [dependencies]
 agentengine-core.workspace = true
 agentengine-reflect.workspace = true
@@ -21,6 +29,29 @@ agentengine-render.workspace = true
 agentengine-canvas.workspace = true
 agentengine-platform.workspace = true
 agentengine-assets.workspace = true
+agentengine-audio.workspace = true
+agentengine-remote = { workspace = true, optional = true, features = ["server"] }
+agentengine-testkit.workspace = true
+serde_json.workspace = true
+png.workspace = true
+toml.workspace = true
+wgpu.workspace = true
+winit.workspace = true
+
+# The examples show how to test a game.
+[[example]]
+name = "marble"
+test = true
+
+[[example]]
+name = "bricks"
+test = true
+
+# The whole program, in a process of its own.
+[[test]]
+name = "program"
+harness = false
+required-features = ["remote"]
 
 [dev-dependencies]
-agentengine-testkit.workspace = true
+tempfile.workspace = true

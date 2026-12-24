@@ -1,0 +1,659 @@
+//! A game that runs: its state, the keys, and what is remembered of it. No window, no picture, no clock.
+use crate::controls::Controls;
+use crate::crash::{UNFINISHED, guard};
+use crate::files::Files;
+use crate::frame::Marks;
+use crate::game::{Ask, Game, Settings, Sound, Start, Step, Told};
+use crate::places::Places;
+use agentengine_core::{Fault, Result, Tick};
+use agentengine_reflect::{Reader, Reflect, Shape, Shapes, TypeKind, Value, closest, json, state_hash};
+use agentengine_sim::{Player, Recorder, Replay, Simulation};
+use agentengine_world::{Random, Types};
+use std::collections::{BTreeMap, VecDeque};
+use std::path::PathBuf;
+use std::sync::{Arc, RwLock};
+use std::time::{Duration, Instant};
+
+/// How many ticks lie between two hashes of a recording.
+const EVERY: u32 = 60;
+const LOG: usize = 10_000;
+const TIMES: usize = 600;
+
+/// The state of a game as [`agentengine_sim`] sees it, so that recordings can be played and checked:
+/// `agentengine_sim::check::<State<Pong>>(&replay)`.
+pub struct State<G: Game> {
+    pub game: G,
+    pub(crate) told: Told,
+    types: Arc<Types>,
+}
+
+/// Where the files of the game are. A recording that is checked has nobody else to ask.
+static ROOT: RwLock<Option<PathBuf>> = RwLock::new(None);
+
+fn root() -> PathBuf {
+    ROOT.read().ok().and_then(|root| root.clone()).unwrap_or_default()
+}
+
+/// All components that a game can name.
+pub(crate) fn all_types<G: Game>() -> Types {
+    let mut types = Types::new();
+    crate::look::types(&mut types);
+    G::types(&mut types);
+    types
+}
+
+fn reader(types: &Arc<Types>) -> Reader {
+    Reader::tolerant().give(types.clone())
+}
+
+impl<G: Game> State<G> {
+    pub(crate) fn new(game: G, types: Arc<Types>) -> Self {
+        Self { game, told: Told::default(), types }
+    }
+}
+
+impl<G: Game> Simulation for State<G> {
+    type Command = G::Command;
+
+    fn restore(_seed: u64, state: &[u8]) -> Result<Self> {
+        let types = Arc::new(all_types::<G>());
+        agentengine_reflect::load_with(state, reader(&types)).map(|(game, _)| Self::new(game, types))
+    }
+    fn save(&self) -> Vec<u8> {
+        agentengine_reflect::save(&self.game)
+    }
+    fn step(&mut self, tick: Tick, commands: &[G::Command]) {
+        self.told = Told::default();
+        let mut step = Step {
+            commands,
+            tick,
+            seconds: Tick::DT,
+            time: tick.seconds(),
+            told: &mut self.told,
+            types: &self.types,
+            root,
+        };
+        self.game.step(&mut step);
+    }
+    fn state_hash(&self) -> u64 {
+        state_hash(&self.game)
+    }
+    fn write_command(command: &G::Command, out: &mut Vec<u8>) {
+        out.extend(command.to_save().to_string().into_bytes());
+    }
+    fn read_command(bytes: &[u8]) -> Result<G::Command> {
+        let value = agentengine_reflect::serde_json::from_slice(bytes)
+            .map_err(|e| Fault::new(format!("a command of the recording is damaged: {e}")))?;
+        let mut reader = Reader::tolerant();
+        let command = G::Command::from_value(&value, &mut reader);
+        reader.finish()?;
+        command.ok_or_else(|| Fault::new(format!("this game has no command {value}")))
+    }
+}
+
+/// Where saved games go.
+pub(crate) enum Saves {
+    Folder(PathBuf),
+    /// For tests, which must not see each other's.
+    Memory(BTreeMap<String, Vec<u8>>),
+}
+
+impl Saves {
+    fn write(&mut self, name: &str, bytes: Vec<u8>) -> Result<()> {
+        match self {
+            Self::Memory(all) => drop(all.insert(name.into(), bytes)),
+            Self::Folder(folder) => {
+                let file = folder.join(format!("{}.json", plain(name)));
+                std::fs::create_dir_all(&*folder)?;
+                // A crash while writing leaves the old one.
+                let new = file.with_extension("tmp");
+                std::fs::write(&new, bytes).and_then(|()| std::fs::rename(&new, &file)).map_err(|e| {
+                    Fault::from(e).at(file.display().to_string(), 0).fix("check the disk and its permissions")
+                })?;
+            }
+        }
+        Ok(())
+    }
+    fn read(&self, name: &str) -> Option<Vec<u8>> {
+        match self {
+            Self::Memory(all) => all.get(name).cloned(),
+            Self::Folder(folder) => std::fs::read(folder.join(format!("{}.json", plain(name)))).ok(),
+        }
+    }
+}
+
+/// A name of a save cannot leave its folder.
+fn plain(name: &str) -> String {
+    name.chars().map(|c| if c.is_alphanumeric() || "-_ ".contains(c) { c } else { '_' }).collect()
+}
+
+/// Commands of a recording that is played.
+struct Script {
+    replay: Replay,
+    next: usize,
+    /// Whether another state than the recorded one was told.
+    differs: bool,
+}
+
+pub(crate) struct Session<G: Game> {
+    pub state: State<G>,
+    pub tick: Tick,
+    pub seed: u64,
+    pub settings: Settings,
+    pub controls: Controls,
+    pub types: Arc<Types>,
+    pub root: PathBuf,
+    pub files: Files,
+    /// The transforms of the tick before, when somebody draws between two ticks.
+    pub places: Places,
+    pub smooth: bool,
+    pub previous: Option<G>,
+    pub sounds: Vec<Sound>,
+    pub music: Option<Option<String>>,
+    pub marks: Marks,
+    pub quit: bool,
+    /// Why the game cannot go on.
+    pub broken: Option<Fault>,
+    pub saves: Saves,
+    /// Panics leave the step, for a test.
+    pub loud: bool,
+    /// Tell faults on the error output too.
+    pub talks: bool,
+    queue: Vec<G::Command>,
+    /// Runs all the time, so that a panic leaves a recording. `None` until the next tick starts one.
+    black_box: Option<Recorder>,
+    pub keeps: bool,
+    recording: Option<Recorder>,
+    script: Option<Script>,
+    /// A recording has come to its end. Whoever shows it stops there.
+    pub played: bool,
+    log: VecDeque<(Tick, Value)>,
+    times: VecDeque<Duration>,
+}
+
+impl<G: Game> Session<G> {
+    pub fn new(seed: u64, scene: Option<&str>, root: PathBuf) -> Result<Self> {
+        let settings = Settings::of::<G>();
+        let types = Arc::new(all_types::<G>());
+        let mut controls = Controls::new(settings.bindings.clone())
+            .map_err(|f| Fault { cause: format!("{} in the settings of the game", f.cause), ..f })?;
+        controls.resize(settings.size, settings.canvas.into());
+        let mut files = Files::new(&root, &settings.tables);
+        // A file can be newer than the program.
+        let faults = files.read(true);
+        if let Ok(mut place) = ROOT.write() {
+            *place = Some(root.clone());
+        }
+        let state = State::new(first::<G>(seed, scene, &types, &root)?, types.clone());
+        let mut session = Self {
+            state,
+            tick: Tick(0),
+            seed,
+            controls,
+            types,
+            saves: Saves::Folder(root.join(".x/saves")),
+            root,
+            files,
+            places: Places::default(),
+            smooth: false,
+            previous: None,
+            sounds: Vec::new(),
+            music: None,
+            marks: Marks::default(),
+            quit: false,
+            broken: None,
+            loud: false,
+            talks: false,
+            queue: Vec::new(),
+            black_box: None,
+            keeps: cfg!(not(feature = "packaged")),
+            recording: None,
+            script: None,
+            played: false,
+            log: VecDeque::new(),
+            times: VecDeque::new(),
+            settings,
+        };
+        session.read_bindings();
+        session.files.take_changed_bindings();
+        faults.iter().for_each(|fault| session.fault(fault));
+        session.advise();
+        Ok(session)
+    }
+
+    /// Mistakes that would only show as an empty picture.
+    fn advise(&mut self) {
+        match self.state.game.world() {
+            None => {
+                let mut shapes = Shapes::default();
+                if let Shape::Named(name) = G::describe(&mut shapes)
+                    && let Some(TypeKind::Struct { fields, .. }) = shapes.get(&name).map(|shape| &shape.kind)
+                    && let Some(field) = fields.iter().find(|f| f.name == "world")
+                    && matches!(field.shape, Shape::Map(_) | Shape::Any | Shape::Named(_))
+                {
+                    self.fault(&Fault::new("the state has a world, but nothing of it is drawn").fix(format!(
+                        "add `fn world(&self) -> Option<&World> {{ Some(&self.{}) }}` to `impl Game`",
+                        field.name
+                    )));
+                }
+            }
+            Some(world) if !self.types.names().all(|name| world.types().contains(name)) => {
+                self.fault(
+                    &Fault::new("the world does not know all components of the game by name")
+                        .fix("make it with `start.world()` and not with `World::new()`"),
+                );
+            }
+            Some(_) => {}
+        }
+    }
+
+    pub fn world(&self) -> Option<&agentengine_world::World> {
+        self.state.game.world()
+    }
+
+    pub fn send(&mut self, command: G::Command) {
+        self.queue.push(command);
+    }
+
+    /// Compute one tick, if the game can go on.
+    pub fn step(&mut self) {
+        if self.broken.is_some() {
+            return;
+        }
+        for fault in self.files.look() {
+            self.fault(&fault);
+        }
+        if self.files.take_changed_bindings() {
+            self.read_bindings();
+        }
+        if self.keeps && self.black_box.is_none() {
+            self.black_box = Some(Recorder::new(self.seed, self.tick, &self.state, EVERY));
+        }
+        if self.smooth {
+            self.places.keep(self.state.game.world());
+            self.previous = self.state.game.previous();
+        }
+        let tick = self.tick.next();
+        let mut commands = std::mem::take(&mut self.queue);
+        let began = Instant::now();
+        let result = if self.loud {
+            self.compute(tick, &mut commands);
+            Ok(())
+        } else {
+            guard(|| self.compute(tick, &mut commands))
+        };
+        if self.times.len() == TIMES {
+            self.times.pop_front();
+        }
+        self.times.push_back(began.elapsed());
+        if let Err(fault) = result {
+            return self.stop(fault, tick, &commands);
+        }
+        self.tick = tick;
+        self.compare();
+        for recorder in [&mut self.black_box, &mut self.recording].into_iter().flatten() {
+            recorder.record(tick, &commands, &self.state);
+        }
+        self.controls.end_tick();
+        self.listen();
+    }
+
+    /// Whether a recording that is played leads where it did.
+    fn compare(&mut self) {
+        let Some(script) = &mut self.script else { return };
+        let hashes = &script.replay.hashes;
+        if !script.differs
+            && let Ok(at) = hashes.binary_search_by_key(&self.tick, |(tick, _)| *tick)
+            && hashes[at].1 != UNFINISHED
+            && hashes[at].1 != self.state.state_hash()
+        {
+            script.differs = true;
+            let agreed = at.checked_sub(1).map_or(0, |at| hashes[at].0.0);
+            self.fault(
+                &Fault::new(format!("the recording had another state here; they were the same at tick {agreed}"))
+                    .fix("the game has changed since, or its step uses something that is not in its state"),
+            );
+        }
+        if self.script.as_ref().is_some_and(|script| script.replay.until <= self.tick) {
+            self.script = None;
+            self.played = true;
+            self.remember(json!({"note": "the recording ends here"}));
+        }
+    }
+
+    fn compute(&mut self, tick: Tick, commands: &mut Vec<G::Command>) {
+        match &mut self.script {
+            Some(script) => {
+                while let Some((at, bytes)) = script.replay.commands.get(script.next)
+                    && *at <= tick
+                {
+                    commands.extend(State::<G>::read_command(bytes));
+                    script.next += 1;
+                }
+            }
+            None => self.state.game.controls(&self.controls, commands),
+        }
+        self.state.step(tick, commands);
+    }
+
+    /// Take what the tick has told.
+    fn listen(&mut self) {
+        let told = std::mem::take(&mut self.state.told);
+        for sound in &told.sounds {
+            self.remember(json!({"sound": sound.name}));
+        }
+        for event in told.log {
+            self.remember(event);
+        }
+        // Nobody may listen for hours.
+        if self.sounds.len() < 256 {
+            self.sounds.extend(told.sounds);
+        }
+        self.music = told.music.or(self.music.take());
+        self.marks = told.marks;
+        self.places.cut(&told.cuts);
+        let asks = std::mem::take(self.controls.asks.get_mut());
+        for name in asks.unknown {
+            self.once(&self.controls.unknown(&name));
+        }
+        if !asks.rebind.is_empty() {
+            self.rebind(asks.rebind);
+        }
+        for ask in told.asks {
+            let done = match ask {
+                Ask::Quit => {
+                    self.quit = true;
+                    Ok(())
+                }
+                Ask::Save(name) => {
+                    let bytes = self.save();
+                    self.saves.write(&name, bytes)
+                }
+                Ask::Load(name) => match self.saves.read(&name) {
+                    Some(bytes) => self.load(&bytes),
+                    None => {
+                        self.remember(json!({"note": format!("there is no saved game `{name}`")}));
+                        Ok(())
+                    }
+                },
+            };
+            if let Err(fault) = done {
+                self.fault(&fault);
+            }
+        }
+    }
+
+    pub fn remember(&mut self, event: Value) {
+        if self.log.len() == LOG {
+            self.log.pop_front();
+        }
+        self.log.push_back((self.tick, event));
+    }
+    /// A problem that does not stop the game.
+    pub fn fault(&mut self, fault: &Fault) {
+        if self.talks {
+            eprintln!("{fault}");
+        }
+        self.remember(json!({"fault": fault.to_string()}));
+    }
+    /// The same, unless it was told before.
+    pub fn once(&mut self, fault: &Fault) {
+        let event = json!({"fault": fault.to_string()});
+        if !self.log.iter().any(|(_, known)| *known == event) {
+            self.fault(fault);
+        }
+    }
+
+    pub fn log(&self, since: Tick) -> Vec<(Tick, Value)> {
+        self.log.iter().filter(|(tick, _)| *tick >= since).cloned().collect()
+    }
+    pub fn times(&self) -> Vec<Duration> {
+        self.times.iter().copied().collect()
+    }
+
+    /// The state changed without a command, so what was recorded does not lead to it.
+    pub fn edited(&mut self) {
+        self.black_box = None;
+        self.broken = None;
+        self.previous = None;
+        self.places.forget();
+        self.marks = Marks::default();
+    }
+
+    pub fn hash(&self) -> u64 {
+        self.state.state_hash()
+    }
+
+    /// The state with its tick. [`load`](Self::load) and `--state` take it.
+    pub fn save(&self) -> Vec<u8> {
+        let mut text = json!({"game": G::NAME, "tick": self.tick.0, "seed": self.seed}).to_string();
+        // Not through a value: a world can be large.
+        text.pop();
+        text.push_str(",\"state\":");
+        text.push_str(&self.state.game.to_save().to_string());
+        text.push('}');
+        text.into_bytes()
+    }
+
+    pub fn load(&mut self, bytes: &[u8]) -> Result<()> {
+        if self.recording.is_some() {
+            return Err(Fault::new("a recording is running, and it cannot jump to another state").fix("stop it first"));
+        }
+        let mut saved: Value = agentengine_reflect::serde_json::from_slice(bytes).map_err(|e| {
+            Fault::new(format!("this is no saved state: {e}")).fix("use a file that `save` has written")
+        })?;
+        let game = saved["game"].as_str().unwrap_or_default();
+        if game != G::NAME {
+            return Err(Fault::new(format!("the state belongs to the game `{game}`, not to `{}`", G::NAME))
+                .fix("use a file that `save` has written"));
+        }
+        let mut reader = reader(&self.types);
+        let state = G::from_value(&saved["state"].take(), &mut reader);
+        let notes = reader.notes().to_vec();
+        reader.finish()?;
+        let state = state.ok_or_else(|| Fault::new("the saved state does not fit this game"))?;
+        self.state = State::new(state, self.types.clone());
+        self.tick = Tick(saved["tick"].as_u64().unwrap_or(0));
+        self.seed = saved["seed"].as_u64().unwrap_or(self.seed);
+        self.edited();
+        for note in notes {
+            self.remember(json!({"note": note}));
+        }
+        Ok(())
+    }
+
+    /// Start again in one of the scenes, or at the beginning.
+    pub fn restart(&mut self, scene: Option<&str>) -> Result<()> {
+        if self.recording.is_some() {
+            return Err(Fault::new("a recording is running, and it cannot jump to another state").fix("stop it first"));
+        }
+        for fault in self.files.read(false) {
+            self.fault(&fault);
+        }
+        let game = guard(|| first::<G>(self.seed, scene, &self.types, &self.root))??;
+        self.state = State::new(game, self.types.clone());
+        self.tick = Tick(0);
+        self.edited();
+        Ok(())
+    }
+
+    pub fn record(&mut self) -> Result<()> {
+        if self.broken.is_some() {
+            return Err(Fault::new("the game has stopped").fix("load a state or a scenario first"));
+        }
+        self.recording = Some(Recorder::new(self.seed, self.tick, &self.state, EVERY));
+        Ok(())
+    }
+    pub fn finish(&mut self) -> Result<Replay> {
+        let recorder = self.recording.take().ok_or_else(|| Fault::new("no recording is running"))?;
+        Ok(recorder.finish(&self.state))
+    }
+    /// Everything since the start or the last edit.
+    pub fn recorded(&mut self) -> Option<Replay> {
+        self.black_box.take().map(|recorder| recorder.finish(&self.state))
+    }
+
+    /// Play the commands of a recording instead of listening to the keys.
+    pub fn play(&mut self, replay: Replay) -> Result<()> {
+        replay.verify()?;
+        self.state = State::restore_replay(replay.seed, &replay.start)?;
+        (self.seed, self.tick) = (replay.seed, replay.from);
+        self.edited();
+        self.script = Some(Script { replay, next: 0, differs: false });
+        Ok(())
+    }
+    /// The step of `tick` did not come back. Leave everything that helps to find out why.
+    fn stop(&mut self, fault: Fault, tick: Tick, commands: &[G::Command]) {
+        let recording = self.recording.take();
+        let replay = self.black_box.take().or(recording).map(|recorder| {
+            let mut replay = recorder.finish(&self.state);
+            // The last hash is that of the half changed state, under the number of the last good tick.
+            let from = replay.from;
+            replay.hashes.retain(|(at, _)| at.next() < tick || *at == from);
+            replay.until = tick;
+            replay.hashes.push((tick, UNFINISHED));
+            for command in commands {
+                let mut bytes = Vec::new();
+                State::<G>::write_command(command, &mut bytes);
+                replay.commands.push((tick, bytes));
+            }
+            replay
+        });
+        let files = replay.map(|replay| self.leave(&replay, tick, &fault));
+        let fix = match files {
+            Some(Ok((replay, Some(state)))) => format!(
+                "`--state {state}` starts right before it, and `--replay {replay}` leads there from the start and \
+                 checks the repair"
+            ),
+            Some(Ok((replay, None))) => format!("`--replay {replay}` leads there and checks the repair"),
+            Some(Err(e)) => format!("the recording could not be written: {e}"),
+            None => String::new(),
+        };
+        let fault = Fault { cause: format!("{} (in tick {})", fault.cause, tick.0), ..fault }.fix(fix);
+        self.fault(&fault);
+        self.broken = Some(fault);
+    }
+
+    /// Write the recording and the state before its last tick.
+    fn leave(&self, replay: &Replay, tick: Tick, fault: &Fault) -> Result<(String, Option<String>)> {
+        let folder = self.root.join(".x/crash");
+        std::fs::create_dir_all(&folder)?;
+        let name = format!("{}-{}-tick{}", G::NAME, std::process::id(), tick.0);
+        let file = folder.join(format!("{name}.replay"));
+        std::fs::write(&file, replay.to_bytes())?;
+        std::fs::write(folder.join(format!("{name}.txt")), format!("{fault}\n"))?;
+        // The state in memory is half changed. Play up to the last good one, unless that takes too long.
+        let began = Instant::now();
+        let before = guard(|| {
+            let mut player = Player::<State<G>>::new(replay).ok()?;
+            while player.tick().next() < tick {
+                player.step().ok()?;
+                if began.elapsed() > Duration::from_secs(2) {
+                    return None;
+                }
+            }
+            Some(json!({"game": G::NAME, "tick": player.tick().0, "seed": self.seed,
+                "state": player.sim().game.to_save()}))
+        });
+        let state = before.ok().flatten().and_then(|state| {
+            let file = folder.join(format!("{name}.state.json"));
+            std::fs::write(&file, state.to_string()).ok()?;
+            Some(file.display().to_string())
+        });
+        Ok((file.display().to_string(), state))
+    }
+
+    /// Those of the code, then `input.toml` of the game, then that of the player.
+    pub fn read_bindings(&mut self) {
+        let mut bindings = self.settings.bindings.clone();
+        let mut files = vec![self.root.join("input.toml")];
+        if let Saves::Folder(folder) = &self.saves {
+            files.push(folder.join("input.toml"));
+        }
+        for file in files {
+            if let Ok(text) = std::fs::read_to_string(&file)
+                && let Err(fault) = bindings.read(&file.display().to_string(), &text)
+            {
+                self.fault(&fault);
+            }
+        }
+        if let Err(fault) = self.controls.set_bindings(bindings) {
+            self.fault(&fault);
+        }
+    }
+
+    fn rebind(&mut self, changes: Vec<(String, Vec<String>)>) {
+        let done = self.controls.rebound(changes).and_then(|bindings| {
+            if let Saves::Folder(folder) = &self.saves {
+                std::fs::create_dir_all(folder)?;
+                std::fs::write(folder.join("input.toml"), bindings.to_toml())?;
+            }
+            self.controls.set_bindings(bindings)
+        });
+        if let Err(fault) = done {
+            self.fault(&fault);
+        }
+    }
+
+    /// The same game at the same moment, to look into its future without changing it.
+    pub fn copy(&self) -> Result<Self> {
+        let mut state = Self::from_state(State::restore(self.seed, &self.state.save())?, self)?;
+        state.queue.clone_from(&self.queue);
+        Ok(state)
+    }
+    fn from_state(state: State<G>, other: &Self) -> Result<Self> {
+        let settings = Settings::of::<G>();
+        Ok(Self {
+            state,
+            tick: other.tick,
+            seed: other.seed,
+            controls: other.controls.clone(),
+            types: other.types.clone(),
+            root: other.root.clone(),
+            files: Files::new(&other.root, &[]),
+            places: Places::default(),
+            smooth: false,
+            previous: None,
+            sounds: Vec::new(),
+            music: None,
+            marks: other.marks.clone(),
+            quit: false,
+            broken: other.broken.clone(),
+            saves: Saves::Memory(BTreeMap::new()),
+            loud: false,
+            talks: false,
+            queue: Vec::new(),
+            black_box: None,
+            keeps: false,
+            recording: None,
+            script: other.script.as_ref().map(|s| Script { replay: s.replay.clone(), next: s.next, differs: true }),
+            played: false,
+            log: VecDeque::new(),
+            times: VecDeque::new(),
+            settings,
+        })
+    }
+}
+
+/// The first state of a game.
+fn first<G: Game>(seed: u64, scene: Option<&str>, types: &Arc<Types>, root: &std::path::Path) -> Result<G> {
+    if let Some(scene) = scene {
+        let known = G::scenes();
+        if !known.iter().any(|name| name == scene) {
+            let fix = if known.is_empty() {
+                "this game has no scenes; name them in `Game::scenes`".into()
+            } else {
+                closest(scene, known.iter().map(String::as_str))
+            };
+            return Err(Fault::new(format!("there is no scene `{scene}`")).fix(fix));
+        }
+    }
+    let mut start = Start {
+        seed,
+        scene: scene.map(str::to_owned),
+        random: Random::new(seed),
+        types: types.clone(),
+        root: root.to_owned(),
+    };
+    G::new(&mut start)
+}
