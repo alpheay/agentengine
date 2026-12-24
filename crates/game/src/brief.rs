@@ -4,7 +4,6 @@
 use crate::game::Game;
 use agentengine_core::Result;
 use agentengine_reflect::{Kind, LeftOut, Reflect, Shape, Shapes, Value, find, json, outline};
-use agentengine_remote::Brief;
 use agentengine_world::{Types, World};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -50,14 +49,16 @@ fn keys(path: &str) -> Vec<&str> {
     path.split('/').filter(|key| !key.is_empty()).collect()
 }
 
+/// Parts of the state, and what was left out of them.
+pub type Brief = (Vec<(String, Value)>, LeftOut);
+
 /// Like `find`, or like `outline` with a depth. A path to a single field has all of its answer.
 pub fn brief<G: Game>(game: &G, path: &str, depth: Option<usize>) -> Result<Brief> {
-    let parts = depth.map_or_else(|| find(game, path), |depth| outline(game, path, depth))?;
-    let mut brief = Brief { parts, ..Brief::default() };
-    let Some(world) = game.world().and_then(|world| place(game, world)) else { return Ok(brief) };
-    let world = keys(&world);
+    let mut parts = depth.map_or_else(|| find(game, path), |depth| outline(game, path, depth))?;
     let mut left = LeftOut::default();
-    for (path, value) in &mut brief.parts {
+    let Some(world) = game.world().and_then(|world| place(game, world)) else { return Ok((parts, left)) };
+    let world = keys(&world);
+    for (path, value) in &mut parts {
         let path = keys(path);
         if path.iter().zip(&world).any(|(a, b)| a != b) {
             continue;
@@ -76,8 +77,7 @@ pub fn brief<G: Game>(game: &G, path: &str, depth: Option<usize>) -> Result<Brie
     }
     left.memory.sort();
     left.memory.dedup();
-    (brief.defaults, brief.memory) = (left.defaults, left.memory);
-    Ok(brief)
+    Ok((parts, left))
 }
 
 fn entity(value: &mut Value, left: &mut LeftOut) {
@@ -192,14 +192,14 @@ mod tests {
             ("level/world/on*", &one),
             ("level/world/one/transform", &one["transform"]),
         ] {
-            let brief = brief(game, path, None).unwrap();
-            assert_eq!(&brief.parts[0].1, value, "{path}");
-            assert_eq!(brief.defaults, if path.ends_with("transform") { 1 } else { 2 }, "{path}");
+            let (parts, left) = brief(game, path, None).unwrap();
+            assert_eq!(&parts[0].1, value, "{path}");
+            assert_eq!(left.defaults, if path.ends_with("transform") { 1 } else { 2 }, "{path}");
         }
-        let short = brief(game, "level/world/one", Some(3)).unwrap();
-        assert_eq!((&short.parts[0].1["transform"], short.defaults), (&one["transform"], 2));
-        let field = brief(game, "level/world/one/transform/scale", None).unwrap();
-        assert_eq!((&field.parts[0].1, field.defaults), (&json!([1.0, 1.0, 1.0]), 0));
+        let (short, left) = brief(game, "level/world/one", Some(3)).unwrap();
+        assert_eq!((&short[0].1["transform"], left.defaults), (&one["transform"], 2));
+        let (field, left) = brief(game, "level/world/one/transform/scale", None).unwrap();
+        assert_eq!((&field[0].1, left.defaults), (&json!([1.0, 1.0, 1.0]), 0));
         let marks = marks(game, &session.base().types);
         assert_eq!(marks["world"], "level/world");
         let memory: Vec<&str> = marks["memory"].as_array().unwrap().iter().filter_map(Value::as_str).collect();

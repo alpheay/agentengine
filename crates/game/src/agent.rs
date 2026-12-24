@@ -35,7 +35,8 @@ impl<G: Game> SimSide for Host<G> {
         find(&self.session.state.game, path)
     }
     fn brief(&self, path: &str, depth: Option<usize>) -> Result<Brief> {
-        crate::brief::brief(&self.session.state.game, path, depth)
+        let (parts, left) = crate::brief::brief(&self.session.state.game, path, depth)?;
+        Ok(Brief { parts, defaults: left.defaults, memory: left.memory })
     }
     fn outline(&self, path: &str, depth: usize) -> Result<Vec<(String, Value)>> {
         outline(&self.session.state.game, path, depth)

@@ -12,6 +12,7 @@ use std::process::{Command, Stdio};
 mod icon;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod mac;
+mod notices;
 
 /// What a game is called and looks like outside of itself.
 struct Plan {
@@ -51,6 +52,13 @@ impl Plan {
 const FEATURES: &str = "write into Cargo.toml, under [features], `packaged = [\"agentengine-game/packaged\"]`, and let \
                         only a feature of `default` bring `agentengine-game/remote`";
 
+/// How the program for players is built.
+const PACKAGED: [&str; 3] = ["--no-default-features", "--features", "packaged"];
+
+fn cargo() -> Command {
+    Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
+}
+
 /// Build into the folder `out`. Returns what is there now, as a line of text.
 pub fn export<G: Game>(folder: &Path, out: &Path) -> Result<String> {
     if !folder.join("Cargo.toml").is_file() {
@@ -77,6 +85,8 @@ pub fn export<G: Game>(folder: &Path, out: &Path) -> Result<String> {
         let _ = std::fs::remove_file(&keys);
     }
     let program = build(folder, &plan)?;
+    let (notices, packages) = notices::of(folder, &PACKAGED)?;
+    std::fs::write(files.join("NOTICES.txt"), notices)?;
     let size = |file: &Path| std::fs::metadata(file).map_or(0., |data| data.len() as f64 / 1e6);
     #[cfg(target_os = "macos")]
     let place = {
@@ -93,6 +103,7 @@ pub fn export<G: Game>(folder: &Path, out: &Path) -> Result<String> {
     if let Some(pack) = pack {
         line += &format!(", its files {:.1} MB", size(&pack));
     }
+    line += &format!(". NOTICES.txt names the {packages} packages of others in it, and what is built into the engine");
     Ok(line)
 }
 
@@ -126,15 +137,13 @@ fn pack(folder: &Path, out: &Path) -> Result<Option<PathBuf>> {
 }
 
 fn build(folder: &Path, plan: &Plan) -> Result<PathBuf> {
-    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let exe = std::env::current_exe()?;
-    let mut command = Command::new(cargo);
-    let how = ["--release", "--no-default-features", "--features", "packaged"];
+    let mut command = cargo();
     let linked = link(folder, plan)?;
     if linked.is_empty() {
-        command.arg("build").args(how);
+        command.args(["build", "--release"]).args(PACKAGED);
     } else {
-        command.arg("rustc").args(how).arg("--bin").arg(exe.file_stem().unwrap_or_default());
+        command.args(["rustc", "--release"]).args(PACKAGED).arg("--bin").arg(exe.file_stem().unwrap_or_default());
     }
     command.arg("--message-format=json-render-diagnostics").current_dir(folder);
     if !linked.is_empty() {

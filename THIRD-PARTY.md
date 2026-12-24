@@ -12,6 +12,7 @@
 Everything else that is built in, such as the mannequin, textures, tiles, sounds and effects, was made for this
 engine and has its licence.
 
-A program that contains the engine also contains the crates in `Cargo.lock`. Ship the notices
-of those as well. Portions of this software are copyright © 2026 The FreeType Project
-(https://freetype.org). All rights reserved.
+A program that contains the engine also contains crates from `Cargo.lock`. Ship the notices of all of them:
+`cargo run -- --export dist` writes them into `NOTICES.txt`, next to the files of the game.
+
+Portions of this software are copyright © 2026 The FreeType Project (https://freetype.org). All rights reserved.

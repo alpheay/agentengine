@@ -24,17 +24,21 @@ fn a_new_game_runs_at_once(kind: &str, walk: &str) {
     says(&game.good(&["check", "--timeout", "600"]), &["ok: the code compiles"]);
     game.good(&["quit"]);
 
-    // The build for players has no server in it.
-    let parts = |features: &[&str]| {
+    // The build for players has no server in it, and compiles.
+    let builds = Path::new(env!("CARGO_TARGET_TMPDIR")).join(game.builds);
+    let cargo = |what: &[&str], features: &[&str]| {
         let mut cargo = std::process::Command::new(env!("CARGO"));
-        cargo.args(["tree", "--offline", "--edges", "normal", "--prefix", "none"]).args(features);
-        let out = cargo.current_dir(&game.root).output().unwrap();
+        cargo.env_remove("CARGO_TARGET_DIR").env("CARGO_BUILD_BUILD_DIR", &builds).args(what).arg("--offline");
+        let out = cargo.args(features).current_dir(&game.root).output().unwrap();
         assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
         String::from_utf8(out.stdout).unwrap()
     };
-    assert!(parts(&[]).contains("agentengine-remote"));
-    let players = parts(&["--no-default-features", "--features", "packaged"]);
-    assert!(players.contains("agentengine-game") && !players.contains("agentengine-remote"), "{players}");
+    let (tree, players) =
+        (["tree", "--edges", "normal", "--prefix", "none"], ["--no-default-features", "--features", "packaged"]);
+    assert!(cargo(&tree, &[]).contains("agentengine-remote"));
+    let parts = cargo(&tree, &players);
+    assert!(parts.contains("agentengine-game") && !parts.contains("agentengine-remote"), "{parts}");
+    cargo(&["check"], &players);
 }
 
 #[test]
