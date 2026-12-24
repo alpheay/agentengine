@@ -203,7 +203,10 @@ impl Reflect for Physics {
         reader.fields(NAME, &FIELDS, false, path, value, &mut |key, rest, value, reader| {
             reader.within(key, |reader| match key {
                 "gravity" => self.gravity.set_at(rest, value, reader),
-                "unit" => self.unit.set_at(rest, value, reader),
+                "unit" => {
+                    self.unit.set_at(rest, value, reader);
+                    reader.range(&self.unit, Some(1e-3), Some(1e6));
+                }
                 "iterations" => self.iterations.set_at(rest, value, reader),
                 "state" => self.restore(value, reader),
                 key if VIEWS.contains(&key) => {

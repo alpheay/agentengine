@@ -21,6 +21,7 @@ use column::{AnyColumn, Column};
 use std::any::TypeId;
 use std::collections::{BTreeMap, HashMap};
 use std::hash::{BuildHasherDefault, Hasher};
+use std::sync::Arc;
 
 /// A type id is a hash already.
 #[derive(Clone, Copy, Default)]
@@ -60,7 +61,8 @@ pub struct World {
     slots: Vec<Slot>,
     /// Slots without an entity. The lowest is used first.
     free: std::collections::BTreeSet<u32>,
-    names: BTreeMap<String, Entity>,
+    /// Shared with a `Reader`, so that what is written can name them.
+    names: Arc<Names>,
     /// For `box`: every name from `box-2` to below this number is taken. It only saves the search.
     numbers: BTreeMap<String, u32>,
     /// `None` only while [`each`](Self::each) has it.
@@ -161,7 +163,7 @@ impl World {
     pub fn find(&self, name: &str) -> Option<Entity> {
         match name.strip_prefix('#') {
             Some(index) => self.at(index.parse().ok()?),
-            None => self.names.get(name).copied(),
+            None => self.names.0.get(name).copied(),
         }
     }
     pub fn name(&self, entity: Entity) -> Option<&str> {
@@ -183,25 +185,25 @@ impl World {
             return String::new();
         }
         let mut unique = wanted.clone();
-        if self.names.contains_key(&unique) {
+        if self.names.0.contains_key(&unique) {
             let mut number = self.numbers.get(&wanted).copied().unwrap_or(2);
             loop {
                 unique = format!("{wanted}-{number}");
                 number += 1;
-                if !self.names.contains_key(&unique) {
+                if !self.names.0.contains_key(&unique) {
                     break;
                 }
             }
             self.numbers.insert(wanted, number);
         }
-        self.names.insert(unique.clone(), entity);
+        Arc::make_mut(&mut self.names).0.insert(unique.clone(), entity);
         self.slots[entity.index as usize].name = Some(unique.clone());
         unique
     }
 
     fn free_name(&mut self, name: Option<String>) {
         let Some(name) = name else { return };
-        self.names.remove(&name);
+        Arc::make_mut(&mut self.names).0.remove(&name);
         if let Some((base, number)) = name.rsplit_once('-') {
             if let (Some(next), Ok(number)) = (self.numbers.get_mut(base), number.parse::<u32>()) {
                 *next = number.clamp(2, *next);

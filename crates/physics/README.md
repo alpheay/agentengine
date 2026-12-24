@@ -75,7 +75,7 @@ physics.step(&mut world);
 ## What goes wrong
 
 - **Units.** In pixels use `Physics2::with_unit` and `Character2::with_unit`, or everything floats and sinks.
-  `Vec2::UP` is up on a screen: here up is `Vec2::new(0., 1.)`.
+  `Vec2::UP` is up on a screen: here up is `Vec2::new(0., 1.)`. Sizes and places go up to 10,000,000.
 - **Mass** is 1 kg unless given. Something 100 times heavier on top of something light sinks in a little, 1,000 times heavier squeezes it out.
 - **Moving scenery** by its transform carries nobody. Give it `Body::kinematic()` and a velocity or a place in each step.
 - **Hollow shapes** (mesh, heights, line) are for scenery. Bodies need a hull or a few simple shapes.

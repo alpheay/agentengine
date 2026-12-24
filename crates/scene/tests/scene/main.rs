@@ -1,4 +1,5 @@
 //! Scene files as a game uses them, with small components of its own.
+mod again;
 mod check;
 mod load;
 mod look;

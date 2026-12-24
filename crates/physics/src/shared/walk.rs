@@ -350,7 +350,7 @@ impl Physics {
         let fall = inward(self.gravity).length() * character.gravity_scale;
         let mut rise = velocity.dot(up);
         let mut level = velocity - up * rise;
-        let rate = if stood || flies { character.acceleration } else { character.air_acceleration } * dt;
+        let rate = if stood || flies { character.acceleration } else { character.air_acceleration }.max(0.) * dt;
         let jump = std::mem::take(&mut character.jump);
         if flies {
             let climb = wanted.dot(up);

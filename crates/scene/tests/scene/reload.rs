@@ -60,6 +60,35 @@ fn new_entities_appear_and_removed_ones_go() {
 }
 
 #[test]
+fn children_stay_when_the_file_takes_them_away_from_a_parent_that_goes() {
+    let mut scenes = scenes("[entities.ship]\n[entities.me]\nparent = \"ship\"\n[entities.hat]\nparent = \"me\"");
+    let mut world = loads(&scenes);
+    let (me, hat) = (world.find("me"), world.find("hat"));
+    world.insert(me.unwrap(), Health { now: 7, most: 9 });
+    let edits = level("[entities.me]\n[entities.hat]\nparent = \"me\"");
+    let changes = scenes.reload(&mut world, &edits).unwrap();
+    assert_eq!(lines(&changes), ["- ship", "- me/parent"]);
+    assert_eq!((world.find("me"), world.find("hat"), world.parent(hat.unwrap())), (me, hat, me));
+    assert_eq!(get::<Health>(&world, "me").now, 7);
+}
+
+#[test]
+fn a_map_of_entities_is_changed_too() {
+    let level = |likes: &str| format!("[entities.wolf]\nlikes = {{ {likes} }}\n[entities.hero]\n[entities.sheep]");
+    let mut scenes = scenes(&level("hero = 1, sheep = 2"));
+    let mut world = loads(&scenes);
+    let [hero, sheep, wolf] = ["hero", "sheep", "wolf"].map(|name| world.find(name).unwrap());
+    // The game has added one.
+    world.get_mut::<Likes>(wolf).unwrap().0.insert(wolf, 9);
+    let edits = self::level(&level("hero = 5, sheep = 2"));
+    assert_eq!(lines(&scenes.reload(&mut world, &edits).unwrap()), ["~ wolf/likes/hero: 1 -> 5"]);
+    assert_eq!(get::<Likes>(&world, "wolf").0, [(hero, 5), (sheep, 2), (wolf, 9)].into());
+    let edits = self::level(&level("sheep = 2"));
+    assert_eq!(lines(&scenes.reload(&mut world, &edits).unwrap()), ["- wolf/likes/hero"]);
+    assert_eq!(get::<Likes>(&world, "wolf").0, [(sheep, 2), (wolf, 9)].into());
+}
+
+#[test]
 fn with_a_mistake_everything_stays() {
     let text = "[entities.hero]\nprefab = \"hero\"";
     let mut scenes = scenes(text);

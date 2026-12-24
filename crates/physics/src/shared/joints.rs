@@ -185,7 +185,7 @@ impl Physics {
             let short = |angle: f32| if turns { (angle + 180.).rem_euclid(360.) - 180. } else { angle };
             let wish = match motor.target {
                 Some(target) => {
-                    let fastest = if motor.speed == 0. { f32::INFINITY } else { motor.speed.abs() };
+                    let fastest = if motor.speed.abs() > 0. { motor.speed.abs() } else { f32::INFINITY };
                     let limited = limits(link.joint.as_ref()).is_some();
                     let left = if limited { target - now } else { short(target - now) };
                     // Near enough. Looking for the last bit would keep it awake for ever.

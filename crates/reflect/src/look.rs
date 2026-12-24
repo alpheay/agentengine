@@ -146,15 +146,55 @@ pub fn write_value(root: &mut dyn Reflect, path: &str, value: &Value) -> Result<
     if path.contains('*') {
         return Err(Fault::new("only one part can be changed at a time").fix("use a path without `*`"));
     }
-    let before = visit(root, path, &mut |item| item.to_save()).ok().and_then(|mut found| found.pop());
+    let before = Seen::at(root, path, &keys);
     let mut reader = Reader::strict();
     root.set_at(&keys, value, &mut reader);
-    if !reader.problems().is_empty() {
-        if let Some((_, before)) = before {
-            root.set_at(&keys, &before, &mut Reader::tolerant());
+    // Many types have changed nothing then, and a type can count its changes.
+    if !reader.problems().is_empty() && before != Seen::at(root, path, &keys) {
+        if let Some(Seen { saved, transient }) = before {
+            root.set_at(&keys, &saved, &mut Reader::tolerant());
+            for (keys, value) in transient {
+                let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
+                root.set_at(&keys, &value, &mut Reader::tolerant());
+            }
         }
     }
     reader.finish()
+}
+
+/// A part of the state, to put it back after a mistake.
+#[derive(PartialEq)]
+struct Seen {
+    saved: Value,
+    /// What a save leaves out, by its keys.
+    transient: Vec<(Vec<String>, Value)>,
+}
+
+impl Seen {
+    fn at(root: &dyn Reflect, path: &str, keys: &[&str]) -> Option<Self> {
+        let mut transient = Vec::new();
+        let saved = visit(root, path, &mut |item| {
+            loose(item, &mut keys.iter().map(|key| (*key).to_owned()).collect(), &mut transient);
+            item.to_save()
+        });
+        Some(Self { saved: saved.ok()?.pop()?.1, transient })
+    }
+}
+
+/// All parts that are not saved, by their keys.
+fn loose(item: &dyn Reflect, at: &mut Vec<String>, found: &mut Vec<(Vec<String>, Value)>) {
+    if item.part_kind() == Kind::Leaf {
+        return;
+    }
+    item.each_part(&mut |part| {
+        at.push(part.key.to_owned());
+        if part.saved {
+            loose(part.item, at, found);
+        } else {
+            found.push((at.clone(), part.item.to_value()));
+        }
+        at.pop();
+    });
 }
 
 /// The hash of a whole state.

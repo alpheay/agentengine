@@ -21,7 +21,7 @@ macro_rules! leaf {
 }
 
 /// Text that stands for a number, from a command line.
-fn number(value: &Value) -> Option<f64> {
+pub(crate) fn number(value: &Value) -> Option<f64> {
     match value {
         Value::String(text) => match text.as_str() {
             "inf" => Some(f64::INFINITY),
@@ -116,7 +116,13 @@ impl Reflect for f32 {
     }
     leaf!();
     fn from_value(value: &Value, reader: &mut Reader) -> Option<Self> {
-        f64::from_value(value, reader).map(|n| n as f32)
+        let wide = f64::from_value(value, reader)?;
+        let read = wide as f32;
+        if read.is_infinite() && wide.is_finite() {
+            reader.expected("a number that is not so large", value);
+            return None;
+        }
+        Some(read)
     }
     fn when_absent(strict: bool) -> Option<Self> {
         (!strict).then_some(0.)
