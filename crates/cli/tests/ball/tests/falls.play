@@ -1,0 +1,8 @@
+start --scene arena
+# It falls on the floor, and stays there.
+expect ball/height == 4
+until ball/on_floor
+let floor = ball/height
+step 30
+expect ball/height == $floor
+expect coins/far/at == 2

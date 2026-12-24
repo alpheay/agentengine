@@ -114,8 +114,13 @@ dependencies = [
 name = "agentengine-cli"
 version = "0.1.0"
 dependencies = [
+ "agentengine-core",
  "agentengine-remote",
+ "agentengine-sim",
+ "png",
  "serde_json",
+ "tempfile",
+ "toml",
 ]
 
 [[package]]
@@ -180,6 +185,8 @@ dependencies = [
  "agentengine-render",
  "agentengine-testkit",
  "agentengine-world",
+ "bytemuck",
+ "pollster",
 ]
 
 [[package]]
@@ -267,8 +274,12 @@ version = "0.1.0"
 dependencies = [
  "agentengine-core",
  "agentengine-reflect",
- "agentengine-testkit",
+ "agentengine-sim",
  "agentengine-world",
+ "indexmap",
+ "tempfile",
+ "toml",
+ "toml_edit",
 ]
 
 [[package]]
@@ -309,6 +320,7 @@ dependencies = [
  "agentengine-core",
  "agentengine-reflect",
  "agentengine-testkit",
+ "toml",
 ]
 
 [[package]]
@@ -2874,6 +2886,7 @@ dependencies = [
  "indexmap",
  "toml_datetime",
  "toml_parser",
+ "toml_writer",
  "winnow",
 ]
 

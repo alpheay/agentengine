@@ -188,6 +188,86 @@ fn lamps_and_copies_follow_a_figure() -> Result<()> {
     Ok(())
 }
 
+/// The shadow maps of lamps are kept between pictures, so each new pose has to be noticed.
+#[test]
+fn the_shadow_of_a_lamp_follows_a_limb() -> Result<()> {
+    let gpu = Gpu::headless()?;
+    // A flat arm that reaches to both sides, held by joint 1. The other half of it stays.
+    let mut surface = library::cuboid(Vec3::new(2., 0.1, 0.5))?.surfaces()[0].clone();
+    surface.material = Some(Material::new(Standard::default()));
+    let mesh = Mesh::single(surface)?;
+    let points = &mesh.surfaces()[0].positions;
+    let joints = points.iter().map(|p| [u16::from(p.x > 0.), 0, 0, 0]).collect();
+    let bends = Bends { joints, weights: vec![[1., 0., 0., 0.]; points.len()], ..Default::default() };
+    let skin = Skin::new(mesh.clone(), vec![bends], 2)?;
+    let floor = library::plane(agentengine_core::Vec2::ONE * 8.)?;
+    let mut camera = View::default();
+    camera.environment.ambient_energy = 0.1;
+    // Down to the floor. The arm is above the camera, so only its shadow is to be seen.
+    camera.camera =
+        Transform3D { origin: Vec3::new(0., 1.5, 0.), basis: turned(Vec3::RIGHT, -1.5707, Vec3::ZERO).basis }.into();
+    let picture = |r: &mut Renderer, scene: &Scene| -> Result<Vec<u8>> {
+        r.draw(&gpu, &mut Graph::new(&gpu, 0)?, scene, &camera)?.0.wait(&gpu)?;
+        r.read_back(&gpu)
+    };
+    for boxed in [false, true] {
+        let figure = skin.figure();
+        let mut scene = Scene::new();
+        let ground = Material::new(Standard::default());
+        scene.add(Node::from(floor.clone()).material(ground.clone()));
+        let arm = scene.add(figure.mesh());
+        scene[arm].transform.origin = Vec3::new(0., 2., 0.);
+        // A box that somebody chose says nothing about the pose.
+        scene[arm].bounds = boxed.then(|| agentengine_core::Aabb::new(Vec3::ONE * -3., Vec3::ONE * 6.));
+        let lamp =
+            scene.add(Node::from(Light { range: 8., energy: 6., ..Default::default() }).casts(LampShadow::default()));
+        scene[lamp].transform.origin = Vec3::new(0., 3.5, 0.);
+
+        let mut kept = renderer(&gpu)?;
+        let mut last = picture(&mut kept, &scene)?;
+        // The second pose has the same box as the first. The one after it goes far, and back.
+        let axis = Vec3::new(0., 0., 1.);
+        for (step, place) in [
+            turned(axis, 0.7, Vec3::ZERO),
+            turned(axis, -0.7, Vec3::ZERO),
+            turned(Vec3::UP, 0.9, Vec3::ZERO),
+            turned(Vec3::UP, 0.9, Vec3::RIGHT * 30.),
+            turned(Vec3::UP, 0.4, Vec3::ZERO),
+            turned(axis, 0.5, Vec3::ZERO),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            figure.pose(&[Transform3D::IDENTITY, place], &[])?;
+            match step {
+                // Together with a new draw list, for something that no lamp reaches.
+                2 | 3 => {
+                    let other = scene.add(mesh.clone());
+                    scene[other].transform.origin = Vec3::new(100. * step as f32, 0., 0.);
+                }
+                4 => scene[arm].transform.origin.x += 0.3,
+                5 => {
+                    let other = scene.add(mesh.clone());
+                    scene[other].transform.origin = Vec3::new(1., 1.8, 1.);
+                }
+                _ => {}
+            }
+            let lists = kept.rebuilds();
+            let now = picture(&mut kept, &scene)?;
+            assert_eq!(kept.rebuilds() > lists, [2, 3, 5].contains(&step), "step {step}");
+            let fresh = picture(&mut renderer(&gpu)?, &scene)?;
+            assert_eq!(apart(&now, &fresh), (0, 0), "step {step}, boxed: {boxed}");
+            assert!(apart(&now, &last).1 > 30, "the shadow of step {step} has moved, boxed: {boxed}");
+            assert!(kept.lamps()?.redrawn > 0, "step {step}");
+            // Nothing is drawn again for a pose that stays.
+            assert_eq!(picture(&mut kept, &scene)?, now);
+            assert_eq!(kept.lamps()?.redrawn, 0);
+            last = now;
+        }
+    }
+    Ok(())
+}
+
 #[test]
 fn a_wrong_skin_or_pose_is_a_fault() -> Result<()> {
     let mesh = ball()?;

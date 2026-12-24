@@ -1,6 +1,7 @@
 //! A scene is CPU data. Graphics resources belong to the renderer.
 pub mod canvas;
 pub mod instances;
+mod lamps;
 pub mod library;
 mod material;
 #[cfg(feature = "models")]
@@ -11,6 +12,7 @@ mod scene;
 mod shaders;
 pub mod skin;
 mod view;
+pub use lamps::*;
 pub use material::*;
 pub use pose::Pose;
 pub use resources::*;
@@ -22,4 +24,5 @@ mod renderer;
 /// How vertices are stored, for tests against other engines.
 #[doc(hidden)]
 pub use renderer::reference;
+pub use renderer::{Guest, GuestLayouts, Offer, Offers, Sight};
 pub use renderer::{Preload, Quality, Renderer, Stats, Warmup};

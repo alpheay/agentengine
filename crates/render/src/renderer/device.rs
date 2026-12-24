@@ -2,7 +2,7 @@
 //! independent frame buffers, even when two cameras use the same target size.
 use super::world::{Part, Stream};
 use super::{Batch, Gpu, Graph, Layouts, OUTPUT, Quality, ScenePass, Stats, Submitted, materials};
-use crate::{Scene, Target, Texture, View};
+use crate::{LampQuality, LampReport, Scene, Target, Texture, View};
 use agentengine_core::{Fault, Result};
 use agentengine_gpu::wgpu::{self, util::TextureBlitter};
 use std::{
@@ -90,6 +90,7 @@ impl Slot {
                     return false;
                 }
                 *saved = revision;
+                self.pass.world.edited(index, &self.pass.batch, &self.pass.materials);
             }
         }
         // A mesh gets ready without a change of the scene. Nodes that come and go
@@ -126,6 +127,7 @@ pub struct Renderer {
     first: Option<materials::Recipes>,
     resources: Resources,
     quality: Quality,
+    lamps: LampQuality,
     slots: Vec<Slot>,
     last: Option<usize>,
     uploads: u64,
@@ -163,6 +165,7 @@ impl Renderer {
             first: None,
             resources,
             quality,
+            lamps: LampQuality::default(),
             slots: vec![],
             last: None,
             uploads: 0,
@@ -178,6 +181,15 @@ impl Renderer {
     pub fn set_quality(&mut self, mut quality: Quality) {
         quality.samples = self.supported(quality.samples);
         self.quality = quality;
+    }
+    /// How many lamps the next pictures can have, and what their shadows can cost.
+    pub fn set_lamp_quality(&mut self, quality: LampQuality) {
+        self.lamps = quality;
+    }
+    /// What became of each lamp in the last recorded view: its shadow map, or why it has none.
+    pub fn lamps(&self) -> Result<LampReport> {
+        let pass = self.last()?;
+        Ok(pass.lamps.report(&pass.world, &pass.batch))
     }
     fn supported(&self, count: u32) -> u32 {
         match count {
@@ -379,9 +391,6 @@ impl Renderer {
         assemblies.sync(gpu, scene, view.layers, &mut self.uploads)?;
         let previous = slot.map(|i| &self.slots[i].pass.batch);
         let batch = Batch::new(scene, view, &stream, assemblies, previous);
-        if batch.lamps.iter().filter(|(_, _, l)| l.spot.is_some_and(|s| s.shadow)).count() > 1 {
-            return Err(Fault::new("Only one shadowed spotlight per view"));
-        }
         let material_revisions: Vec<_> = batch.materials.iter().map(|m| m.revision()).collect();
         if let Some(i) = slot.filter(|&i| {
             !self.slots[i].reload
@@ -459,10 +468,11 @@ impl Renderer {
         // Warm common compute pipelines even if the registry has no nodes yet.
         self.load(gpu, &Scene::new(), &View::default())
     }
-    /// Material and shared render pipelines plus the four assembly and motion stages and the one for figures.
+    /// Material and shared render pipelines plus the four assembly and motion stages, the one that
+    /// empties a shadow map and the one for figures.
     pub fn pipeline_count(&self) -> usize {
         let pages = &self.resources.pages;
-        self.resources.programs.count() + 4 * usize::from(pages.compute.is_some()) + pages.skins.pipelines()
+        self.resources.programs.count() + 5 * usize::from(pages.compute.is_some()) + pages.skins.pipelines()
     }
     pub fn finish_loading(&mut self) {
         self.resources.programs.sealed = true;
@@ -488,9 +498,30 @@ impl Renderer {
         Ok(())
     }
     pub fn record(&mut self, gpu: &Gpu, graph: &mut Graph, scene: &Scene, view: &View) -> Result<Stats> {
-        self.record_frame(gpu, graph, scene, view).map_err(|e| gpu.failure(e))
+        self.record_frame(gpu, graph, scene, view, None).map_err(|e| gpu.failure(e))
     }
-    fn record_frame(&mut self, gpu: &Gpu, graph: &mut Graph, scene: &Scene, view: &View) -> Result<Stats> {
+    /// The same with a guest, such as particles, that draws itself inside the scene.
+    pub fn record_with(
+        &mut self,
+        gpu: &Gpu,
+        graph: &mut Graph,
+        scene: &Scene,
+        view: &View,
+        guest: &mut dyn super::Guest,
+    ) -> Result<Stats> {
+        self.record_frame(gpu, graph, scene, view, Some(guest)).map_err(|e| gpu.failure(e))
+    }
+    pub(super) fn layouts(&self) -> &Layouts {
+        &self.resources.layouts
+    }
+    fn record_frame(
+        &mut self,
+        gpu: &Gpu,
+        graph: &mut Graph,
+        scene: &Scene,
+        view: &View,
+        guest: Option<&mut dyn super::Guest>,
+    ) -> Result<Stats> {
         let dest = match &view.target {
             Target::Texture(t) => Some(self.texture(gpu, t)?),
             _ => None,
@@ -523,9 +554,10 @@ impl Renderer {
         let pass = &mut slot.pass;
         pass.skip.clone_from(&self.skip);
         pass.general.clone_from(&self.general);
+        pass.lamps.quality = self.lamps;
         let mut camera = view.clone();
         camera.camera = camera.camera.relative(pass.batch.origin);
-        let stats = pass.encode(gpu, graph, &camera, view.time)?;
+        let stats = pass.encode(gpu, graph, &camera, view.time, guest)?;
         if let Some(t) = dest {
             graph.encoder.copy_texture_to_texture(pass.output.as_image_copy(), t.as_image_copy(), t.size());
         }

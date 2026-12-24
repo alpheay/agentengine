@@ -18,3 +18,4 @@ agentengine-reflect.workspace = true
 
 [dev-dependencies]
 agentengine-testkit.workspace = true
+toml.workspace = true

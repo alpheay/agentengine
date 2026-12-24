@@ -1,4 +1,7 @@
-use super::super::{Layouts, materials::COMPACT};
+use super::super::{
+    Layouts,
+    materials::{COMPACT, SHADOW},
+};
 use super::*;
 use agentengine_gpu::{Graph, Pipeline, Pipelines, initialized};
 
@@ -144,6 +147,14 @@ impl Builder {
         })
     }
 }
+/// The lamps whose maps are drawn for this picture.
+#[derive(Default)]
+pub struct Lamps {
+    /// Place and range.
+    pub balls: Vec<[f32; 4]>,
+    /// The most texels that something of one metre covers at a distance of one metre. 0 if no map is drawn.
+    pub focal: f32,
+}
 pub(crate) struct Compact {
     pub id: crate::NodeId,
     groups: Vec<Arc<Vec<u32>>>,
@@ -166,6 +177,7 @@ impl Compact {
         width: u32,
         frames: &[Frame; 4],
         shadow_lines: u32,
+        lamps: &Lamps,
     ) {
         let mut data = [[0u32; 104]; 4];
         let frustum = view.frustum(view.near, view.far);
@@ -191,6 +203,16 @@ impl Compact {
                 chunk[3] = (p.d as f32).to_bits();
             }
         }
+        if lamps.focal > 0. {
+            // One list for all maps that are drawn, with the balls of their lamps for planes.
+            let row = &mut data[3];
+            // None at all keeps everything.
+            let balls = Some(&lamps.balls).filter(|b| b.len() <= 24).map_or(&[][..], |b| b);
+            row[3..8].copy_from_slice(&[lamps.focal.to_bits(), balls.len() as u32, 2, self.commands, self.blocks]);
+            for (chunk, ball) in row[8..].chunks_exact_mut(4).zip(balls) {
+                chunk.copy_from_slice(&ball.map(f32::to_bits));
+            }
+        }
         gpu.queue.write_buffer(&self.views, 0, bytemuck::cast_slice(&data));
 
         for (p, g, n) in &self.passes {
@@ -198,7 +220,7 @@ impl Compact {
             pass.set_bind_group(0, g, &[]);
             pass.dispatch_workgroups(
                 *n,
-                if !casters[2].is_empty() {
+                if !casters[2].is_empty() || lamps.focal > 0. {
                     4
                 } else {
                     // The camera, and the one or two maps of the sun.
@@ -250,6 +272,30 @@ impl Motion {
                     },
                 )?;
             }
+            let empty = d.create_pipeline_layout(&PipelineLayoutDescriptor::default());
+            pipelines.declare_embedded(
+                "clear lamp",
+                "clear.wgsl",
+                include_str!("../lamps/clear.wgsl"),
+                move |d, module, cache| {
+                    Pipeline::Render(d.create_render_pipeline(&RenderPipelineDescriptor {
+                        label: Some("clear lamp"),
+                        layout: Some(&empty),
+                        vertex: VertexState {
+                            module,
+                            entry_point: Some("vs"),
+                            compilation_options: Default::default(),
+                            buffers: &[],
+                        },
+                        primitive: Default::default(),
+                        depth_stencil: Some(super::super::materials::depth_state(SHADOW, true, false)),
+                        multisample: Default::default(),
+                        fragment: None,
+                        multiview_mask: None,
+                        cache,
+                    }))
+                },
+            )?;
             pipelines.load(gpu)?;
             *cache = Some(pipelines);
         }

@@ -62,6 +62,8 @@ pub struct Kind {
     /// From a registry of the program at its start. Only such a shader may be part of a bundle,
     /// which trusts its rows. One that was read from a file later is checked by wgpu.
     declared: bool,
+    /// Its shadow changes with `frame.time`.
+    pub waves: bool,
 }
 
 impl Kind {
@@ -149,6 +151,7 @@ impl Kind {
         let layout =
             gpu.device.create_bind_group_layout(&BindGroupLayoutDescriptor { label: Some(name), entries: &entries });
         Ok(Self {
+            waves: state.own_shadow && super::lamps::reads_time(&module),
             name: name.into(),
             label: name.into(),
             constants: Vec::new(),
@@ -399,6 +402,10 @@ impl Layouts {
             }),
             count: None,
         }));
+        // Which lamps reach a pixel, and where their shadows are.
+        frame.extend(
+            [14, 15].map(|b| BindGroupLayoutEntry { visibility: ShaderStages::FRAGMENT, ..buffer_entry(b, storage) }),
+        );
         let smooth = TextureSampleType::Float { filterable: true };
         let sampler = |binding| BindGroupLayoutEntry {
             binding,
@@ -599,7 +606,7 @@ impl Recipe {
     }
 }
 
-fn depth_state(format: TextureFormat, write: bool, test: bool) -> DepthStencilState {
+pub fn depth_state(format: TextureFormat, write: bool, test: bool) -> DepthStencilState {
     DepthStencilState {
         format,
         depth_write_enabled: Some(write),

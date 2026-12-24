@@ -1,4 +1,5 @@
 #![doc = include_str!("../README.md")]
+mod any;
 mod column;
 mod entity;
 mod query;
@@ -8,7 +9,8 @@ mod transform;
 mod types;
 
 pub use agentengine_reflect::Component;
-pub use entity::{Entity, Names};
+pub use any::AnyComponent;
+pub use entity::{Entity, Later, Names};
 pub use query::{Query, Without};
 pub use random::Random;
 pub use transform::{Transform, Transform2};
@@ -59,6 +61,8 @@ pub struct World {
     /// Slots without an entity. The lowest is used first.
     free: std::collections::BTreeSet<u32>,
     names: BTreeMap<String, Entity>,
+    /// For `box`: every name from `box-2` to below this number is taken. It only saves the search.
+    numbers: BTreeMap<String, u32>,
     /// `None` only while [`each`](Self::each) has it.
     columns: Vec<Option<Box<dyn AnyColumn>>>,
     by_type: HashMap<TypeId, usize, BuildHasherDefault<Same>>,
@@ -71,6 +75,7 @@ impl Clone for World {
             slots: self.slots.clone(),
             free: self.free.clone(),
             names: self.names.clone(),
+            numbers: self.numbers.clone(),
             columns: self.columns.iter().map(|c| c.as_ref().map(|c| c.copy())).collect(),
             by_type: self.by_type.clone(),
         }
@@ -120,10 +125,9 @@ impl World {
         while let Some(entity) = gone.pop() {
             let slot = &mut self.slots[entity.index as usize];
             gone.append(&mut slot.children);
-            if let Some(name) = slot.name.take() {
-                self.names.remove(&name);
-            }
+            let name = slot.name.take();
             *slot = Slot { generation: slot.generation.wrapping_add(1), ..Slot::default() };
+            self.free_name(name);
             self.free.insert(entity.index);
             for column in self.columns.iter_mut().flatten() {
                 column.remove(entity.index);
@@ -173,21 +177,36 @@ impl World {
             return String::new();
         }
         let wanted: String = name.chars().map(|c| if matches!(c, '/' | '*' | '#') { '_' } else { c }).collect();
-        if let Some(old) = self.slots[entity.index as usize].name.take() {
-            self.names.remove(&old);
-        }
+        let old = self.slots[entity.index as usize].name.take();
+        self.free_name(old);
         if wanted.is_empty() {
             return String::new();
         }
         let mut unique = wanted.clone();
-        let mut number = 2;
-        while self.names.contains_key(&unique) {
-            unique = format!("{wanted}-{number}");
-            number += 1;
+        if self.names.contains_key(&unique) {
+            let mut number = self.numbers.get(&wanted).copied().unwrap_or(2);
+            loop {
+                unique = format!("{wanted}-{number}");
+                number += 1;
+                if !self.names.contains_key(&unique) {
+                    break;
+                }
+            }
+            self.numbers.insert(wanted, number);
         }
         self.names.insert(unique.clone(), entity);
         self.slots[entity.index as usize].name = Some(unique.clone());
         unique
+    }
+
+    fn free_name(&mut self, name: Option<String>) {
+        let Some(name) = name else { return };
+        self.names.remove(&name);
+        if let Some((base, number)) = name.rsplit_once('-') {
+            if let (Some(next), Ok(number)) = (self.numbers.get_mut(base), number.parse::<u32>()) {
+                *next = number.clamp(2, *next);
+            }
+        }
     }
 
     /// Attach to another entity, or to nothing. The transform then counts from the parent, and

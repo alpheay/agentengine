@@ -89,5 +89,5 @@ An agent reads and writes the same by path: `player/animator/state` to `"run"`,
 - Order in a pose: states, layers, `[figure]`, feet, looks, long chains, then hands and feet that reach.
 - Call `animate`, then `plant_feet`, then `Poses::update`. A game adds the components with `types(&mut types)`.
 
-Apple M5 Pro, 1,000 mannequins that blend two clips: `animate` 0.13 ms, `Poses::update` 0.5 ms on all threads,
-`Poses::figures` 0.3 ms. Reading the `.glb` takes 0.8 ms. The example `figures` of `agentengine-render` measures.
+Apple M5 Pro, 1,000 mannequins that blend two clips: `animate` 0.14 ms, `Poses::update` 0.4 ms on all threads,
+`Poses::figures` 0.3 ms. Reading the `.glb` takes 0.9 ms. The example `figures` of `agentengine-render` measures.

@@ -1,6 +1,7 @@
 //! Geometry and objects of a dump on the GPU, and which of them each pass draws.
 pub(super) mod assembly;
-mod compact;
+pub mod compact;
+mod lamps;
 mod stream;
 use super::{
     batch::Batch,
@@ -59,6 +60,10 @@ pub struct Frame {
     pub spot_clip: [[f32; 4]; 4],
     pub origin: [f32; 3],
     pub pad: f32,
+    /// Columns, rows and slices of the grid of lamps, all 0 without one.
+    pub lamp_grid: [u32; 4],
+    /// `Grid::depth`, then one over the width of the atlas.
+    pub lamp_depth: [f32; 4],
 }
 
 #[derive(Clone, Copy, Pod, Zeroable, Default)]
@@ -72,7 +77,9 @@ pub struct Light {
     pub specular: f32,
     pub cone: f32,
     pub cone_attenuation: f32,
-    pub pad: [f32; 2],
+    /// 1 for the spotlight with a map of its own.
+    pub casts_shadow: f32,
+    pub layers: u32,
 }
 
 #[derive(Clone, Copy, Pod, Zeroable, Default)]
@@ -82,7 +89,7 @@ pub struct Draw {
     lights: u32,
     first_instance: u32,
     mode: u32,
-    pad: u32,
+    layers: u32,
 }
 
 #[derive(Clone, Copy, Pod, Zeroable, Default)]
@@ -197,6 +204,14 @@ struct Node {
     cast_shadow: Shadow,
     sorting_offset: f64,
     range: [f64; 2],
+    /// Its entries in `World::items`.
+    items: Range<usize>,
+    /// Has a surface that casts a shadow, and whether a shader moves that with the time.
+    solid: bool,
+    waves: bool,
+    /// Whether the shadow maps of the lamps show it, and `lamps::key`.
+    cast: bool,
+    key: u64,
 }
 
 /// One draw call.
@@ -216,6 +231,8 @@ pub struct Call {
     pub shadow_cull: usize,
     pub bank: usize,
     pub commands: Range<u32>,
+    /// Priority and distance of something transparent.
+    pub sort: (i32, f64),
 }
 
 /// All draw calls of one frame.
@@ -238,6 +255,9 @@ struct Lamp {
     bounds: Bounds,
     mask: u32,
     spot: bool,
+    range: f64,
+    /// Sine and cosine of half the angle.
+    cone: Option<(f64, f64)>,
     data: Light,
 }
 
@@ -245,6 +265,8 @@ pub struct World {
     pub compact: Vec<compact::Compact>,
     motion: Option<compact::Motion>,
 
+    /// Empties a shadow map of a lamp.
+    pub clear: RenderPipeline,
     pub instances: Buffer,
     pub table: Buffer,
     pub items: Vec<Item>,
@@ -255,8 +277,16 @@ pub struct World {
     lit: Vec<usize>,
     draws: Vec<Draw>,
     masks: [u32; 2],
-    /// Nodes whose bounds follow the pose of a figure.
-    figures: Vec<usize>,
+    /// Nodes that show a figure, each with the pose that its bounds and the shadow maps know.
+    figures: Vec<(usize, u64)>,
+    /// How much of the light of each of `lit` this picture has. Empty if it has all.
+    strength: Vec<f32>,
+    /// The lamps are sorted into cells, so they are no longer chosen per object.
+    grid: bool,
+    /// Whether lamps have maps in the atlas, so that somebody asks for `disturbed`.
+    tracks: bool,
+    disturbed: Vec<Bounds>,
+    time: Option<f32>,
 }
 
 /// As many lamps as one picture can have.
@@ -372,7 +402,7 @@ pub fn linear(c: [f32; 4], energy: f32) -> [f32; 3] {
     })
 }
 
-fn lamp(&(pose, mask, l): &(Pose, u32, crate::Light)) -> Lamp {
+fn lamp(&super::batch::Lamp { pose, layers: mask, light: l, .. }: &super::batch::Lamp) -> Lamp {
     let pose = pose.orthonormal();
     let spot = l.spot.is_some();
     let (range, attenuation) = (l.range, l.attenuation);
@@ -388,6 +418,8 @@ fn lamp(&(pose, mask, l): &(Pose, u32, crate::Light)) -> Lamp {
         pose,
         mask,
         spot,
+        range,
+        cone: spot.then(|| (agentengine_core::real::sin(angle), agentengine_core::real::cos(angle))),
         data: Light {
             inv_radius: 1.0 / range as f32,
             color: linear(l.color.to_array(), l.energy * std::f32::consts::PI),
@@ -395,7 +427,8 @@ fn lamp(&(pose, mask, l): &(Pose, u32, crate::Light)) -> Lamp {
             specular: l.specular * 2.0,
             cone: if spot { agentengine_core::real::cos(angle) as f32 } else { -2.0 },
             cone_attenuation: l.spot.map_or(0., |s| 1. / s.attenuation),
-            pad: [if l.spot.is_some_and(|s| s.shadow) { 1. } else { 0. }, 0.],
+            casts_shadow: if l.spot.is_some_and(|s| s.shadow) { 1. } else { 0. },
+            layers: mask,
             ..Default::default()
         },
     }
@@ -520,7 +553,8 @@ impl World {
             })
             .sum::<usize>();
         let mut local = Vec::with_capacity(output);
-        let views = 3 + usize::from(scene.spot().is_some());
+        let tracks = scene.atlas();
+        let views = 3 + usize::from(scene.spot().is_some() || tracks);
         let mut mesh = 0;
         for source in &scene.instances {
             // The passes of one mesh follow each other.
@@ -555,6 +589,7 @@ impl World {
                     &rows.data
                 }
             };
+            let first_item = items.len();
             for (s, material) in source.materials.iter().enumerate() {
                 if source.pass > 0 && material.is_none() {
                     continue;
@@ -596,7 +631,15 @@ impl World {
                 draws.push(Draw { model: pose.rows(), first_instance, ..Default::default() });
             }
 
+            let looks = || items[first_item..].iter().map(|i: &Item| i.look.map(|l| &materials.kinds[l.0]));
             nodes.push(Node {
+                solid: source.pass == 0
+                    && source.cast_shadow != Shadow::Off
+                    && looks().any(|k| k.is_none_or(|k| k.state.pass != Pass::Transparent)),
+                waves: looks().flatten().any(|k| k.waves),
+                cast: false,
+                key: if tracks { lamps::key(source, &scene.meshes[source.mesh], scene, materials) } else { 0 },
+                items: first_item..items.len(),
                 id: source.id,
                 in_range: visible.contains(&source.id),
                 margins: source.margins,
@@ -621,10 +664,8 @@ impl World {
         }
 
         let buffer = |label, contents: &[u8], usage| agentengine_gpu::initialized(gpu, label, contents, usage);
-        let bends = |o: &super::batch::Object| {
-            !o.assembly && o.bounds_override.is_none() && scene.meshes[o.mesh].bent().is_some()
-        };
-        let figures = scene.instances.iter().enumerate().filter(|(_, o)| bends(o)).map(|(i, _)| i).collect();
+        let bends = |(i, o): (usize, &super::batch::Object)| Some((i, scene.meshes[o.mesh].bent()?.now().revision));
+        let figures = scene.instances.iter().enumerate().filter_map(bends).collect();
         let bytes = output.max(1) as u64 * size_of::<Instance>() as u64;
         let max = gpu.device.limits().max_storage_buffer_binding_size;
         if bytes > max {
@@ -644,8 +685,12 @@ impl World {
             });
         let instances = out;
         let table = buffer("draws", bytemuck::cast_slice(&draws), BufferUsages::STORAGE | BufferUsages::COPY_DST)?;
+        let motion = compact::Motion::new(gpu, &mut pages.compute, &local, &instances, &table, layouts)?;
+        let clear = pages.compute.as_ref().expect("loaded").get("clear lamp")?;
+        let agentengine_gpu::Pipeline::Render(clear) = clear else { unreachable!() };
         Ok(Self {
-            motion: compact::Motion::new(gpu, &mut pages.compute, &local, &instances, &table, layouts)?,
+            clear: clear.clone(),
+            motion,
             compact: builders
                 .into_iter()
                 .map(|(id, builder)| {
@@ -671,17 +716,33 @@ impl World {
             lit: (0..scene.lamps.len().min(LAMPS)).collect(),
             draws,
             figures,
+            strength: vec![],
+            grid: false,
+            tracks,
+            disturbed: vec![],
+            time: None,
         })
     }
 
-    /// Figures move within their node, so their bounds are new in each picture.
+    /// Figures move within their node, so their bounds are new in each picture, and so are the shadow maps
+    /// that show them.
     pub fn follow(&mut self, gpu: &Gpu, batch: &Batch) {
         let mut moved = false;
-        for &i in &self.figures {
-            let (n, src) = (&mut self.nodes[i], &batch.instances[i]);
-            let bounds = Bounds::new(&n.pose, &src.bounds_of(&batch.meshes[src.mesh]), src.extra_cull_margin);
-            moved |= (bounds.min, bounds.max) != (n.bounds.min, n.bounds.max);
-            n.bounds = bounds;
+        for (i, known) in &mut self.figures {
+            let (n, src) = (&mut self.nodes[*i], &batch.instances[*i]);
+            let mesh = &batch.meshes[src.mesh];
+            let Some(revision) = mesh.bent().map(|bent| bent.now().revision) else { continue };
+            // An assembly culls its parts by itself, and other nodes can have a box that somebody chose.
+            let fixed = src.assembly || src.bounds_override.is_some();
+            let bounds =
+                if fixed { n.bounds } else { Bounds::new(&n.pose, &src.bounds_of(mesh), src.extra_cull_margin) };
+            let apart = (bounds.min, bounds.max) != (n.bounds.min, n.bounds.max);
+            let before = std::mem::replace(&mut n.bounds, bounds);
+            if n.cast && (apart || *known != revision) {
+                self.disturbed.extend(before.and(bounds));
+            }
+            *known = revision;
+            moved |= apart;
         }
         if moved && !self.lamps.is_empty() {
             self.draws();
@@ -689,9 +750,10 @@ impl World {
         }
     }
 
-    /// Bend the figures that one of the passes shows.
-    pub fn bend(&self, gpu: &Gpu, graph: &mut agentengine_gpu::Graph, plan: &Plan) -> Result<()> {
-        let calls = plan.opaque.iter().chain(&plan.transparent).chain(plan.shadow.iter().flatten());
+    /// Bend the figures that one of the passes shows. `lamps` has the calls of each shadow map.
+    pub fn bend(&self, gpu: &Gpu, graph: &mut agentengine_gpu::Graph, plan: &Plan, lamps: &[Vec<Call>]) -> Result<()> {
+        let shadows = plan.shadow.iter().chain(lamps).flatten();
+        let calls = plan.opaque.iter().chain(&plan.transparent).chain(shadows);
         let places = calls.filter_map(|call| self.parts[call.page].figure.as_ref());
         super::skin::bend(gpu, graph, places.collect())
     }
@@ -711,7 +773,10 @@ impl World {
             if n.pose != src.pose || !src.changed.is_empty() {
                 n.pose = src.pose;
                 n.moved = true;
-                n.bounds = Bounds::new(&n.pose, &src.aabb, src.extra_cull_margin);
+                let before = std::mem::replace(&mut n.bounds, Bounds::new(&n.pose, &src.aabb, src.extra_cull_margin));
+                if n.cast {
+                    self.disturbed.extend(before.and(n.bounds));
+                }
                 n.scale = n.pose.largest_scale() * src.lod_bias;
             }
         }
@@ -767,12 +832,14 @@ impl World {
     /// The lamps as this view sees them.
     pub fn lights(&self, view: &Pose) -> Vec<Light> {
         let v3 = |v: V3| v.map(|x| x as f32);
-        self.lit
-            .iter()
-            .map(|&i| &self.lamps[i])
-            .map(|l| Light {
+        self.lit()
+            .map(|(i, strength)| (&self.lamps[i], strength))
+            .map(|(l, strength)| Light {
                 position: v3(view.apply(l.pose.origin)),
                 direction: v3(view.turn(scale(l.pose.axes[2], -1.0))),
+                color: if self.strength.is_empty() { l.data.color } else { l.data.color.map(|c| c * strength) },
+                // The lamps with a map in the atlas have it from `lamp_maps`.
+                casts_shadow: if self.tracks { 0. } else { l.data.casts_shadow },
                 ..l.data
             })
             .collect()
@@ -781,6 +848,15 @@ impl World {
     /// Choose the lamps of this picture. Of more than it can have, those stay that reach
     /// into it, spotlights first and then the nearest.
     pub fn choose(&mut self, gpu: &Gpu, view: &View) {
+        if std::mem::take(&mut self.grid) {
+            // Back from a picture that had more of them.
+            self.strength.clear();
+            self.lit = (0..self.lamps.len().min(LAMPS)).collect();
+            self.draws();
+            if !self.draws.is_empty() {
+                gpu.queue.write_buffer(&self.table, 0, bytemuck::cast_slice(&self.draws));
+            }
+        }
         if self.lamps.len() <= LAMPS {
             return;
         }
@@ -819,8 +895,10 @@ impl World {
                 | (u32::from(node.layers & self.masks[1] == 0) << 2)
                 | (u32::from(node.plain_normals) << 3);
             draw.model = node.pose.rows();
+            draw.layers = node.layers;
             draw.lights = 0;
-            for (i, lamp) in self.lit.iter().map(|&i| &self.lamps[i]).enumerate() {
+            // With a grid only shaders with an older loop of their own look at these bits.
+            for (i, lamp) in self.lit.iter().take(LAMPS).map(|&i| &self.lamps[i]).enumerate() {
                 let left = &mut left[usize::from(lamp.spot)];
                 if *left > 0 && lamp.mask & node.layers != 0 && lamp.bounds.touches(&node.bounds) {
                     *left -= 1;
@@ -831,8 +909,19 @@ impl World {
         &self.draws
     }
 
-    /// Decide what to draw. `casters` bounds the space of each shadow map.
-    pub fn plan(&mut self, materials: &Materials, view: &View, casters: &[Vec<Plane>; 3], width: u32) -> Plan {
+    /// The lamps that reach a box, up to 8 of each kind as in `draws`. With a grid the shaders have a better list.
+    pub fn reaching(&self, bounds: &Bounds) -> u32 {
+        let mut left = [8, 8];
+        self.lit.iter().take(LAMPS).map(|&i| &self.lamps[i]).enumerate().fold(0, |mask, (i, lamp)| {
+            let left = &mut left[usize::from(lamp.spot)];
+            let reaches = *left > 0 && lamp.bounds.touches(bounds);
+            *left -= i32::from(reaches);
+            mask | u32::from(reaches) << i
+        })
+    }
+
+    /// Decide what to draw, after `range`. `casters` bounds the space of each shadow map.
+    pub fn plan(&self, materials: &Materials, view: &View, casters: &[Vec<Plane>; 3], width: u32) -> Plan {
         let frustum = view.frustum(view.near, view.far);
         let eye = view.pose.origin;
         let mut plan = Plan::default();
@@ -840,18 +929,10 @@ impl World {
         // Which passes see a node: the camera, then the two shadow maps.
         let seen: Vec<[bool; 4]> = self
             .nodes
-            .iter_mut()
+            .iter()
             .map(|n| {
-                if n.range != [0., f64::INFINITY] {
-                    let distance = length(sub(n.bounds.center(), eye));
-                    // Enter only after crossing the inner edge. Stay visible
-                    // until crossing the outer edge on the way back.
-                    let sign = if n.in_range { -1. } else { 1. };
-                    n.in_range = (n.range[0] <= 0. || distance >= n.range[0] + sign * n.margins[0])
-                        && distance <= n.range[1] - sign * n.margins[1];
-                    if !n.in_range {
-                        return [false; 4];
-                    }
+                if n.range != [0., f64::INFINITY] && !n.in_range {
+                    return [false; 4];
                 }
                 let casts = !n.followup && n.cast_shadow != Shadow::Off;
                 let sun = casts && self.masks[0] & n.layers != 0;
@@ -885,25 +966,18 @@ impl World {
             let (kind, group, row) = item.look.unwrap_or((usize::MAX, usize::MAX, None));
             let state = materials.kinds.get(kind).map(|k| &k.state);
             let call = Call {
+                sort: (item.priority, 0.),
                 page: item.part,
                 bank: item.bank,
                 commands: item.commands.clone(),
                 kind,
                 group,
                 row,
-                plain: draw.lights == 0 && draw.mode & 6 == 0,
+                plain: draw.mode & 6 == 0 && if self.grid { seen[0] && !self.reached(node) } else { draw.lights == 0 },
                 indices: triangles.look.clone(),
                 base_vertex: part.base_vertex,
                 instances: item.first_instance..item.first_instance + item.instances,
-                shadow_cull: if node.cast_shadow == Shadow::DoubleSided {
-                    2
-                } else {
-                    match state.map(|s| s.cull) {
-                        Some(crate::Cull::None) => 2,
-                        Some(crate::Cull::Front) => 1,
-                        _ => 0,
-                    }
-                },
+                shadow_cull: shadow_cull(node, state),
                 own: materials.shadow.get(kind).is_some_and(Option::is_some),
             };
             let clear = state.is_some_and(|s| s.pass == Pass::Transparent);
@@ -933,6 +1007,7 @@ impl World {
                     } else {
                         length(middle)
                     } - node.sorting_offset;
+                    let call = Call { sort: (item.priority, distance), ..call };
                     transparent.push((item.priority, distance, item, call));
                 } else {
                     append(&mut plan.opaque, call);
@@ -940,21 +1015,28 @@ impl World {
             }
         }
         plan.opaque.sort_by_key(|c| (c.kind, c.plain, c.group, c.row, c.page, c.indices.start));
-        for list in &mut plan.shadow {
-            list.sort_by_key(|c| {
-                (
-                    c.own,
-                    c.shadow_cull,
-                    if c.own { (c.kind, c.group, c.row) } else { (0, 0, None) },
-                    c.page,
-                    c.indices.start,
-                )
-            });
-        }
+        plan.shadow.iter_mut().for_each(|list| sort_shadow(list));
         transparent.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)).then(a.2.order.cmp(&b.2.order)));
         plan.transparent = transparent.into_iter().map(|t| t.3).collect();
         plan
     }
+}
+
+/// Index into `Materials::plain_shadow`.
+fn shadow_cull(node: &Node, state: Option<&crate::ShaderState>) -> usize {
+    if node.cast_shadow == Shadow::DoubleSided {
+        return 2;
+    }
+    match state.map(|s| s.cull) {
+        Some(crate::Cull::None) => 2,
+        Some(crate::Cull::Front) => 1,
+        _ => 0,
+    }
+}
+fn sort_shadow(list: &mut [Call]) {
+    list.sort_by_key(|c| {
+        (c.own, c.shadow_cull, if c.own { (c.kind, c.group, c.row) } else { (0, 0, None) }, c.page, c.indices.start)
+    });
 }
 
 /// The instances of a MultiMesh in the world.
