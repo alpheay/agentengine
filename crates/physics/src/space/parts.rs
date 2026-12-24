@@ -13,8 +13,10 @@ use std::collections::BTreeSet;
 pub struct Body {
     pub kind: BodyKind,
     /// Metres per second.
+    #[reflect(live)]
     pub velocity: Vec3,
     /// Degrees per second about the axes of the world.
+    #[reflect(live)]
     pub spin: Vec3,
     /// Kilograms, however large the colliders are.
     #[reflect(min = 0.000001)]
@@ -339,6 +341,7 @@ pub enum JointKind {
 pub struct Character {
     /// Where it wants to go, in metres per second. On the ground only the direction along it
     /// counts. Set it in every step, or once for as long as it goes on.
+    #[reflect(live)]
     pub walk: Vec3,
     /// Jump with this speed in the next step, if it stands. It is 0 again afterwards.
     /// 5 jumps 1.3 metres high.
@@ -347,12 +350,16 @@ pub struct Character {
     pub drop: bool,
     /// Its own velocity. On something that moves, compared to that. Change it for a blow or a
     /// jump in the air.
+    #[reflect(live)]
     pub velocity: Vec3,
     /// Whether it stands. Set by the physics.
+    #[reflect(live)]
     pub on_ground: bool,
     /// On what it stands. Set by the physics.
+    #[reflect(live)]
     pub ground: Option<Entity>,
     /// Away from the wall that stopped it in the last step. Set by the physics.
+    #[reflect(live)]
     pub wall: Option<Vec3>,
     /// The steepest ground that it can stand on, in degrees.
     #[reflect(min = 0, max = 89)]

@@ -103,7 +103,8 @@ impl<T: Component> AnyColumn for Column<T> {
                 self.insert(index, item);
             }
         } else {
-            reader.problem("the entity does not have it", "set the whole component first");
+            let whole = if let [field] = path { format!(", such as {{\"{field}\": {value}}}") } else { String::new() };
+            reader.problem("the entity does not have it", format!("set the whole component first{whole}"));
         }
     }
     fn hash(&self, hash: &mut StateHash) {

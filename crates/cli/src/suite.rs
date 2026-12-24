@@ -8,7 +8,7 @@ use crate::step::{self, Step};
 use crate::words::{self, Word};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -54,7 +54,18 @@ pub fn run(context: &mut Context, start: &Start, filter: Option<&str>, jobs: Opt
         &value,
         "`--all` shows all, a name as argument runs only that",
     );
-    Err(Problem::no(format!("{} failed; {good}", failures.len())))
+    let problem = Problem::no(format!("{} failed; {good}", failures.len()));
+    let recording =
+        failures.iter().find_map(|text| text.strip_prefix("FAILED ")?.split_once(": ")?.0.strip_suffix(".replay"));
+    Err(match recording {
+        Some(name) => problem.fix(accept(&format!("{name}.replay"))),
+        None => problem,
+    })
+}
+
+/// What to do when a recording does not agree.
+pub fn accept(file: &str) -> String {
+    format!("if that is wanted, `agentengine record --again {file}` tells what is different and accepts it")
 }
 
 struct Unit {
@@ -107,7 +118,7 @@ fn shortened(line: &str) -> &str {
 }
 
 /// The scripts and recordings in `tests/`, by name.
-fn files(folder: &Path, filter: Option<&str>) -> Vec<PathBuf> {
+pub fn files(folder: &Path, filter: Option<&str>) -> Vec<PathBuf> {
     let mut found = Vec::new();
     let mut folders = vec![folder.join("tests")];
     while let Some(folder) = folders.pop() {
@@ -125,34 +136,42 @@ fn files(folder: &Path, filter: Option<&str>) -> Vec<PathBuf> {
     found
 }
 
-/// Every file in a game of its own, as many at once as the computer has room for.
+/// Every file in a game of its own.
 fn all(context: &Context, built: &Built, start: &Start, files: &[PathBuf], jobs: Option<usize>) -> Vec<Case> {
+    each(files, jobs, |file| {
+        let result = if file.extension().is_some_and(|e| e == "play") {
+            script(context, built, start, file)
+        } else {
+            recording(context, built, file).and_then(|(same, text)| if same { Ok(()) } else { Err(Problem::no(text)) })
+        };
+        let name = file.strip_prefix(&context.folder).unwrap_or(file).display().to_string();
+        let failure = result.err().map(|problem| problem.to_string().trim_start_matches("error: ").to_owned());
+        Case { name, failure }
+    })
+}
+
+/// Work on the files side by side, as many at once as the computer has room for. The results are in their order.
+pub fn each<T: Send>(files: &[PathBuf], jobs: Option<usize>, work: impl Fn(&Path) -> T + Sync) -> Vec<T> {
     // A game has several threads of its own.
     let cores = std::thread::available_parallelism().map_or(4, |count| count.get());
-    let jobs = jobs.unwrap_or(cores.div_ceil(2)).clamp(1, files.len());
+    let jobs = jobs.unwrap_or(cores.div_ceil(2)).clamp(1, files.len().max(1));
     let next = AtomicUsize::new(0);
-    let cases = Mutex::new(Vec::new());
+    let results = Mutex::new(Vec::new());
     std::thread::scope(|scope| {
         for _ in 0..jobs {
             scope.spawn(|| {
-                while let Some(file) = files.get(next.fetch_add(1, Ordering::Relaxed)) {
-                    let result = if file.extension().is_some_and(|e| e == "play") {
-                        script(context, built, start, file)
-                    } else {
-                        recording(context, built, file)
-                            .and_then(|(same, text)| if same { Ok(()) } else { Err(Problem::no(text)) })
-                    };
-                    let name = file.strip_prefix(&context.folder).unwrap_or(file).display().to_string();
-                    let failure =
-                        result.err().map(|problem| problem.to_string().trim_start_matches("error: ").to_owned());
-                    cases.lock().unwrap_or_else(|e| e.into_inner()).push(Case { name, failure });
+                loop {
+                    let at = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(file) = files.get(at) else { break };
+                    let result = work(file);
+                    results.lock().unwrap_or_else(|e| e.into_inner()).push((at, result));
                 }
             });
         }
     });
-    let mut cases = cases.into_inner().unwrap_or_else(|e| e.into_inner());
-    cases.sort_by(|a, b| a.name.cmp(&b.name));
-    cases
+    let mut results = results.into_inner().unwrap_or_else(|e| e.into_inner());
+    results.sort_by_key(|(at, _)| *at);
+    results.into_iter().map(|(_, result)| result).collect()
 }
 
 /// A script can say in its first line how its game starts: `start --scene arena --seed 5`.
@@ -188,17 +207,60 @@ fn script(context: &Context, built: &Built, start: &Start, file: &Path) -> Resul
 
 /// Let the game play a recording and compare the hashes. Returns whether they agree, and what it said.
 pub fn recording(context: &Context, built: &Built, file: &Path) -> Result<(bool, String)> {
-    let mark = PathBuf::from(format!("{}.edited", file.display()));
-    let edited = std::fs::read_to_string(&mark).map_or_else(
+    let edited = std::fs::read_to_string(play::edited(file)).map_or_else(
         |_| String::new(),
         |how| format!(" (it is only true up to `{}`, which was no command)", how.trim()),
     );
-    let mut child = Command::new(&built.exe)
-        .args(["--headless", "--replay"])
-        .arg(file)
-        .arg("--root")
-        .arg(&built.root)
-        .current_dir(&built.root)
+    let (status, out, errors) = played(context, built, file, None)?;
+    let said = said(&out).map_or_else(|| out.trim().to_owned(), |answer| outcome(&answer));
+    match status.code() {
+        Some(0) => Ok((true, said)),
+        Some(1) => Ok((false, format!("{said}{edited}"))),
+        _ => Err(ended(status, &errors)),
+    }
+}
+
+/// What a game tells of a recording that it has played, in words. A game without `run` has its own way to tell it.
+fn outcome(answer: &Value) -> String {
+    let (Some(ticks), Some(until)) = (answer["ticks"].as_u64(), answer["until"].as_u64()) else {
+        return crate::show::anything(answer).join(", ");
+    };
+    let text = |key: &str| answer[key].as_str().map(str::to_owned);
+    let seconds = answer["seconds"].as_f64().unwrap_or_default();
+    let differs = answer["differs_at"].as_u64().map(|tick| {
+        let before = answer["same_until"].as_u64().map_or_else(String::new, |tick| format!(", and not at tick {tick}"));
+        format!("the state differs at tick {tick} of {until}{before}")
+    });
+    let good = || format!("{ticks} ticks in {seconds:.2} s");
+    let first = text("fault").or(differs).unwrap_or_else(good);
+    [Some(first), text("note"), text("fix")].into_iter().flatten().collect::<Vec<_>>().join("; ")
+}
+
+/// The JSON in the output of a game.
+pub fn said(out: &str) -> Option<Value> {
+    out.lines().rev().find_map(|line| serde_json::from_str(line).ok()).or_else(|| serde_json::from_str(out).ok())
+}
+
+pub fn ended(status: ExitStatus, errors: &str) -> Problem {
+    let lines: Vec<String> = errors.lines().map(str::to_owned).collect();
+    let words = launch::words(&lines[lines.len().saturating_sub(8)..]);
+    Problem::new(Kind::Lost, format!("the game ended while it played ({status}){words}"))
+}
+
+/// A game that only plays this recording, and writes it anew if there is a file for that. Returns how it ended, its
+/// output and its errors.
+pub fn played(
+    context: &Context,
+    built: &Built,
+    file: &Path,
+    again: Option<&Path>,
+) -> Result<(ExitStatus, String, String)> {
+    let mut command = Command::new(&built.exe);
+    command.args(["--headless", "--replay"]).arg(file).arg("--root").arg(&built.root).current_dir(&built.root);
+    if let Some(new) = again {
+        command.arg("--again").arg(new);
+    }
+    let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -219,21 +281,7 @@ pub fn recording(context: &Context, built: &Built, file: &Path) -> Result<(bool,
         std::thread::sleep(Duration::from_millis(3));
     };
     let [out, errors] = pipes.map(|pipe| pipe.and_then(|pipe| pipe.join().ok()).unwrap_or_default());
-    let mut answer: Option<Value> =
-        out.lines().rev().find_map(|line| serde_json::from_str(line).ok()).or_else(|| serde_json::from_str(&out).ok());
-    if let Some(Value::Object(parts)) = &mut answer {
-        parts.retain(|_, part| !part.is_null());
-    }
-    let said = answer.as_ref().map_or_else(|| out.trim().to_owned(), |value| crate::show::anything(value).join(", "));
-    match status.code() {
-        Some(0) => Ok((true, said)),
-        Some(1) => Ok((false, format!("{said}{edited}"))),
-        _ => {
-            let lines: Vec<String> = errors.lines().map(str::to_owned).collect();
-            let words = launch::words(&lines[lines.len().saturating_sub(8)..]);
-            Err(Problem::new(Kind::Lost, format!("the game ended while it played ({status}){words}")))
-        }
-    }
+    Ok((status, out, errors))
 }
 
 fn reader(mut pipe: impl std::io::Read + Send + 'static) -> std::thread::JoinHandle<String> {
@@ -248,6 +296,18 @@ fn reader(mut pipe: impl std::io::Read + Send + 'static) -> std::thread::JoinHan
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_recording_is_told_in_words() {
+        let good = json!({"game": "a", "ticks": 60, "from": 10, "until": 70, "ok": true, "seconds": 0.0123});
+        assert_eq!(outcome(&good), "60 ticks in 0.01 s");
+        let mut bad = good.clone();
+        (bad["same_until"], bad["differs_at"], bad["fix"]) = (10.into(), 70.into(), "it has changed".into());
+        assert_eq!(outcome(&bad), "the state differs at tick 70 of 70, and not at tick 10; it has changed");
+        bad["fault"] = "it panics".into();
+        assert_eq!(outcome(&bad), "it panics; it has changed");
+        assert_eq!(outcome(&json!({"compared": 3})), "compared = 3");
+    }
 
     #[test]
     fn results_of_cargo() {

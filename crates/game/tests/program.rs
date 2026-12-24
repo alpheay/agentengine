@@ -34,6 +34,8 @@ impl Game for Trap {
     fn step(&mut self, step: &mut Step<Command>) {
         for command in step.commands {
             match command {
+                // As if somebody has changed the rules.
+                Command::Add(n) if std::env::var_os("TWICE").is_some() => self.count += 2 * n,
                 Command::Add(n) => self.count += n,
                 // As if somebody has repaired it.
                 Command::Break if std::env::var_os("REPAIRED").is_some() => {}
@@ -152,6 +154,41 @@ fn a_panic_leaves_what_is_needed_to_repair_it(root: &Path) {
     assert_eq!(output.status.code(), Some(0), "{}", String::from_utf8_lossy(&output.stdout));
 }
 
+fn a_recording_is_played_again_in_the_game_of_now(root: &Path) {
+    let mut child = Running(game(root, &["--headless"]).spawn().unwrap());
+    let mut client = connect(root);
+    let mut ask = |verb: &str, args: Value| client.call(verb, args).unwrap_or_else(|e| panic!("{verb}: {e}")).value;
+    let (old, new) = (root.join("a.replay"), root.join("b.replay"));
+    ask("record", json!({"action": "start", "file": old}));
+    ask("send", json!({"command": {"add": 5}}));
+    ask("step", json!({"count": 70}));
+    ask("record", json!({"action": "stop"}));
+    ask("quit", json!({}));
+    child.0.wait().unwrap();
+
+    let (old, new) = (old.display().to_string(), new.display().to_string());
+    let play = |file: &str, twice: bool| {
+        let mut process = game(root, &["--headless", "--replay", file, "--again", &new]);
+        if twice { process.env("TWICE", "1") } else { &mut process }.output().unwrap()
+    };
+    // Nothing is different, so nothing is written.
+    let output = play(&old, false);
+    assert!(output.status.success() && result(&output)["same"] == true, "{}", result(&output));
+    assert!(!Path::new(&new).exists());
+    // The game has changed, and this is what it does now.
+    let output = play(&old, true);
+    let answer = result(&output);
+    assert!(output.status.success(), "{answer}");
+    assert_eq!((&answer["same"], &answer["differs_at"], &answer["anew"]), (&json!(false), &json!(60), &json!(true)));
+    assert_eq!((&answer["before"]["count"], &answer["after"]["count"]), (&json!(75), &json!(80)));
+    assert_eq!(answer["marks"]["world"], Value::Null);
+    let checked = |twice: bool| {
+        let mut process = game(root, &["--headless", "--replay", &new]);
+        if twice { process.env("TWICE", "1") } else { &mut process }.output().unwrap().status.code()
+    };
+    assert_eq!((checked(true), checked(false)), (Some(0), Some(1)));
+}
+
 fn arguments_decide_how_it_ends(root: &Path) {
     let output = game(root, &["--headless", "--ticks", "100"]).output().unwrap();
     assert!(output.status.success());
@@ -203,9 +240,10 @@ fn main() {
     if std::env::args().any(|arg| arg == "--root") {
         return agentengine_game::run::<Trap>();
     }
-    let tests: [(&str, fn(&Path)); 4] = [
+    let tests: [(&str, fn(&Path)); 5] = [
         ("agents_steer_a_game_without_a_window", agents_steer_a_game_without_a_window),
         ("a_panic_leaves_what_is_needed_to_repair_it", a_panic_leaves_what_is_needed_to_repair_it),
+        ("a_recording_is_played_again_in_the_game_of_now", a_recording_is_played_again_in_the_game_of_now),
         ("arguments_decide_how_it_ends", arguments_decide_how_it_ends),
         ("a_test_sees_a_panic_of_the_game", a_test_sees_a_panic_of_the_game),
     ];

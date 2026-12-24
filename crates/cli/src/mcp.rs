@@ -386,6 +386,7 @@ fn command(name: &str, args: &Value) -> Result<(String, Vec<Word>)> {
             }
             if what == "state" {
                 option(&mut words, "--depth", text("depth"));
+                words.extend((args["full"] == true).then(|| "--full".into()));
                 words.extend(list("paths").into_iter().map(|path| Word { text: path, quoted: true }));
             }
             if what == "log" {
@@ -412,6 +413,11 @@ fn command(name: &str, args: &Value) -> Result<(String, Vec<Word>)> {
         "check" => {
             words.extend((args["types"] == true).then(|| "--types".into()));
             "check".into()
+        }
+        "test" if text("accept").is_some() => {
+            words.push("--again".into());
+            words.extend(text("accept").filter(|file| file != "all").map(|file| file.as_str().into()));
+            "record".into()
         }
         "test" => {
             words.extend(text("name").map(|name| name.as_str().into()));
@@ -507,12 +513,13 @@ fn tools(commands: &str) -> Value {
             "what": {"type": "string", "enum": LOOKS, "description": "`state` without it"},
             "paths": list("string", "state: such as `player/health`. * matches within one key. Without paths an outline of all"),
             "depth": number("state: how many levels to show"),
+            "full": flag("state: also the settings that have their default, which are only counted without it"),
             "name": text("describe: one type or part"),
             "since": number("log: only what happened after this tick"),
             "level": text("log: debug, info, warn or error"),
         })),
         tool("picture", "Look at the game: returns the picture itself, and its path.".into(), true, &[], json!({
-            "view": text("A view of the game by its name"),
+            "view": text("A view of the game by its name, or one thing alone: `effect:fire` in moments of its life, `prefab:coin`, `model:fox`"),
             "eye": list("number", "Instead: the place to look from, x y z"),
             "target": list("number", "and the place to look at"),
             "views": list("string", "Several views side by side in one picture"),
@@ -525,6 +532,7 @@ fn tools(commands: &str) -> Value {
         })),
         tool("test", "Run the tests of cargo, the scripts tests/*.play and the recordings tests/*.replay.".into(), false, &[], json!({
             "name": text("Only what contains this"),
+            "accept": text("Instead, after a wanted change: a recording such as tests/jump.replay, or `all`. Tells what comes out differently, and takes that as right from now on"),
             "folder": folder,
         })),
     ])
@@ -601,6 +609,9 @@ mod tests {
         );
         assert_eq!(line("play", json!({"script": "step", "try": true})), "try|step\n");
         assert_eq!(line("look", json!({"paths": ["a", "b"], "depth": 2})), "state|--depth|2|a|b");
+        assert_eq!(line("look", json!({"paths": ["a"], "full": true})), "state|--full|a");
+        assert_eq!(line("test", json!({"accept": "tests/a.replay"})), "record|--again|tests/a.replay");
+        assert_eq!(line("test", json!({"accept": "all"})), "record|--again");
         assert_eq!(
             line("picture", json!({"eye": [0, 2, 5.5], "overlays": ["physics"]})),
             "shot|--eye|0,2,5.5|--size|1024x576|--overlay|physics"

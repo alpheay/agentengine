@@ -6,7 +6,7 @@ mod sim;
 mod watch;
 
 pub use render::{Input, Picture, RenderPort, RenderSide};
-pub use sim::{Flow, SimPort, SimSide};
+pub use sim::{Brief, Flow, SimPort, SimSide};
 
 use crate::entry::{Entry, folder};
 use crate::lines::{Lines, Next};
@@ -286,7 +286,8 @@ impl Connection {
         } else {
             &[(sim, "simulation"), (render, "renderer")]
         };
-        let mut refusal = Refusal::Side(Fault::new(format!("unknown verb `{verb}`")));
+        let fault = Fault::new(format!("unknown verb `{verb}`"));
+        let mut refusal = Refusal::Side(fault.fix(format!("those of every game are {}", SimPort::VERBS.join(", "))));
         for (side, name) in sides {
             match self.ask(side, verb, args.clone(), lines)? {
                 Reply::Here(tick, result) => return Some((tick, result.map_err(Refusal::Side))),

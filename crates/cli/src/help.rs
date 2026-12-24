@@ -9,10 +9,11 @@ A round is one call: agentengine restart \"until player/on_floor; send jump; ste
   run [SCRIPT]                 build, start without a window, held at its first tick; replaces the old one
   restart [SCRIPT]             build again and go on from the present state; the old game stays if that fails
   do SCRIPT | FILE | -         steps separated by ; or lines, up to the first that fails
-  try SCRIPT [--diff PATH]     the same, tell what changed, then put everything back
+  try SCRIPT [--diff PATH]     the same, tell what changed that matters (--all: everything), put all back
   check [--types]              compiler errors, warnings, and mistakes in scene and data files
   test [NAME]                  tests of cargo, tests/*.play (scripts) and tests/*.replay (recordings)
-  record FILE SCRIPT           play a script and keep its commands and hashes; replay FILE checks them
+  record FILE SCRIPT           play a script and keep its commands and hashes; replay FILE checks them;
+                               record --again [FILE ..] tells what is different now, and accepts it
   compare A B [--out PNG]      two recordings, pictures or saves: where they differ
   list, log, quit [--all]      what runs here; what happened and was printed; end it
   doctor, mcp, help NAME       check this computer; server for MCP; details of a command or step
@@ -20,17 +21,17 @@ A round is one call: agentengine restart \"until player/on_floor; send jump; ste
 Steps, alone as commands or in a SCRIPT:
   step [N] [--watch PATH,..] [--every K] [--diff [PATH]]     let ticks pass (60 a second); table or changes
   until PATH [OP VALUE] [--max N] [--watch PATH,..]          step until it is so. OP: == != < <= > >= in gone there
-  state [PATH ..] [--depth N]        values; * matches within one key; without a path an outline of all
+  state [PATH ..] [--depth N] [--full]     values; * within one key; --full with those at their default
   set PATH VALUE                     change the state itself (a recording is then no proof any more)
   send jump | send move x=1 y=0 | send {move: {x: 1}} [--for N]     give a command; it counts in the next step
   expect PATH [OP VALUE] [--within X]     fail unless every match is so
   let NAME PATH; ... $NAME           keep a value, to compare with it later
   repeat N { STEPS }
   shot [FILE] [--view NAME | --eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME,..]     prints the path
-  sheet VIEW,VIEW [FILE]             several views in one picture
+  sheet VIEW,VIEW [FILE]             several views in one picture; effect:NAME, prefab:NAME, model:NAME alone
   press KEY [--for N], hold KEY, release KEY, axis NAME VALUE, click X Y, type TEXT, input ..     as a player does
   ui [WIDGET], act WIDGET ACTION [VALUE]     the widgets as text; use one
-  inspect                            what is visible in the picture, as data
+  inspect [--view NAME] [--at X,Y]   what is visible in the picture, as data; what is at one of its pixels
   describe [NAME]                    commands and state with their comments and limits
   scenes, scene NAME, scenarios, scenario NAME, controls, reload
   save [NAME], load [NAME]           keep the whole state, go back to it
@@ -81,7 +82,8 @@ do SCRIPT | do FILE | do -
     ("try", "\
 try SCRIPT [--diff PATH]
   Saves the state, runs the script, and goes back to the state before, also after a failed step. A script
-  that only sends, sets and steps is followed by everything it has changed; --diff PATH asks for a part."),
+  that only sends, sets and steps is followed by what it has changed; --diff PATH asks for a part. Changes
+  too small to matter and what the engine notes for itself are named in the last line; --all shows them."),
     ("check", "\
 check [--types]
   Compiles everything including tests and shows errors and warnings, parses every .toml file, then starts
@@ -98,10 +100,21 @@ test [NAME] [--jobs N]
   A .replay file comes from `record FILE SCRIPT` and fails when a hash differs."),
     ("record", "\
 record FILE SCRIPT [--replace]     play a script in the running game and keep it as a recording
+record --again [FILE ..]           play the commands of recordings again, in the game as it is now
 record start [FILE] | record stop [FILE]     the same as steps
   A recording holds the first state, every command and a hash of the state after the ticks. Written to
   tests/NAME.replay it becomes a test. What `set`, `load` or `scenario` change is no command, so a
-  recording across them is only true up to there, and the answer says so."),
+  recording across them is only true up to there, and the answer says so.
+  --again is for a change that is wanted: it takes the present behaviour as the right one, for all recordings
+  in tests/ or for those that are named. It tells what each has at its end that it had not before, so read
+  that before you keep it. The old files go to .x/recordings. A recording that began in a new game begins
+  again from the scene files of now, any other from the state that it holds."),
+    ("inspect", "\
+inspect [--view NAME] [--at X,Y]
+  What a picture of `shot` would show, without looking at it. `rect` is x, y, width and height in pixels from the
+  upper left corner, `share` the part of the picture that is this, `seen` the part of the thing that nothing
+  covers (all of it if there is no number), and `distance` is from the camera. Then the texts, and the names of
+  what is behind something or outside. --at tells only what is at this pixel, the nearest first."),
     ("replay", "\
 replay FILE
   Builds the game, plays the recording in it and compares the hashes: exit code 0 when all agree, or 1 and
@@ -127,9 +140,11 @@ mcp
     ("step", "\
 step [N] [--watch PATH,..] [--every K] [--diff [PATH]]
   Computes N ticks (one without a number) as fast as it can and holds the world after them.
-  --watch PATH   a table of the values over time, about 20 rows or one every K ticks. Values that never
-                 change stand below it in one line.
-  --diff [PATH]  what has changed: `path: old -> new`, + for a new part and - for one that is gone"),
+  --watch PATH   a table of the values over time, about 20 looks or one every K ticks. Looks that find the
+                 same are one row, `3-60`, and values that never change stand below in one line.
+  --diff [PATH]  what has changed: `path: old -> new`, + for a new part and - for one that is gone. What is
+                 too small to matter, and the notes of the engine, are named in the last line. --all or a
+                 PATH to one value shows them"),
     ("until", "\
 until PATH [OP VALUE] [--max N] [--watch PATH,..] [--every K]
   Steps until the value at PATH fits, at most N ticks (3600), and fails if it never does. Without OP the
@@ -137,10 +152,12 @@ until PATH [OP VALUE] [--max N] [--watch PATH,..] [--every K]
   after the jump. With a * one match is enough. `gone` waits until nothing is there any more, and `there`
   until something is. In a shell without quotes: eq ne lt le gt ge."),
     ("state", "\
-state [PATH ..] [--depth N]
+state [PATH ..] [--depth N] [--full]
   `path = value`, one line for each part of what is long. * stands for any characters within one key:
   `state \"enemy*/health\"`. --depth 1 shows only the next level, with {12} for a part that has 12 parts.
-  Without a path it is an outline of the whole state."),
+  Without a path it is an outline of the whole state. Settings of the engine's components that have their
+  default are counted, not shown; --full (or --defaults) shows them, and so does a path to one of them.
+  Position, velocity and what else moves by itself is always shown."),
     ("set", "\
 set PATH VALUE
   VALUE is JSON or plain text. An object changes only the fields that it names. The answer is the value as
@@ -165,7 +182,13 @@ shot [FILE] [--view V] [--eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME
   place to look from: `front`, `iso`, `top`, `all`, the name of an entity, or in a flat game a part of it,
   --view '{\"center\": [40, 8], \"height\": 20}', which shows a level well with `--size 1600x400`. An overlay
   draws on top what is else invisible, such as `physics` or `names`."),
-    ("sheet", "sheet VIEW,VIEW,.. [FILE]\n  Several views of one tick side by side in one picture, each with its name."),
+    ("sheet", "\
+sheet VIEW,VIEW,.. [FILE]
+  Several views side by side in one picture, each with its name. `game+30` is 30 ticks later. Without the
+  game around them, which stays as it is:
+    effect:NAME      an effect in 8 moments of its life; effect:NAME+30 is only the one after 30 ticks
+    prefab:NAME      a prefab, and model:NAME a model from both sides
+  Both are views of `shot` too. `describe assets` lists the names."),
     ("press", "\
 press KEY [--for N] | hold KEY | release KEY | axis NAME [VALUE] | click X Y [--button right] | type TEXT
 input key NAME down|up | input button NAME down|up | input pointer X Y | input wheel X Y | input text TEXT
@@ -205,7 +228,6 @@ const ALIASES: &[(&str, &str)] = &[
     ("release", "press"),
     ("axis", "press"),
     ("load", "save"),
-    ("logs", "log"),
     ("controls", "press"),
 ];
 

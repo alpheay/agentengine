@@ -50,6 +50,9 @@ fn looks_into_the_state() {
     let failure = refused(&mut client, "state", json!({"paths": ["nmae"]}));
     assert!(failure.cause.contains("no `nmae`") && failure.fix.contains("name, at, speed"), "{failure:?}");
     assert!(refused(&mut client, "state", json!({"paths": "name"})).cause.contains("a list of texts"));
+    // A game that knows nothing to leave out says so.
+    let brief = ask(&mut client, "state", json!({"paths": ["name"], "brief": true}));
+    assert_eq!(brief, json!({"values": {"name": "red"}, "left_out": {"defaults": 0, "memory": []}}));
 }
 
 #[test]
@@ -62,6 +65,8 @@ fn changes_the_state() {
     assert_eq!(ask(&mut client, "set", json!({"path": "at", "text": "2.5"})), json!(2.5));
     assert_eq!(at(&mut client), 2.5);
     assert_ne!(ask(&mut client, "hash", Value::Null), before);
+    ask(&mut client, "set", json!({"path": "pushes/wind", "text": "3"}));
+    assert_eq!(ask(&mut client, "set", json!({"path": "pushes/wind", "text": "null"})), Value::Null);
     let failure = refused(&mut client, "set", json!({"path": "name", "text": "much too long a name"}));
     assert!(failure.cause.starts_with("name"), "{failure:?}");
     assert_eq!(ask(&mut client, "state", json!({"paths": ["name"]})), json!({"name": "red"}));

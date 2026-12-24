@@ -283,3 +283,47 @@ fn names_that_look_alike_stay_apart() {
     let arms = vec![Arm::Rifle(1), Arm::Gun(2)];
     assert_eq!(load::<Vec<Arm>>(&save(&arms)).unwrap().0, arms);
 }
+
+#[derive(Clone, Debug, Default, PartialEq, Reflect)]
+#[reflect(default)]
+struct Runner {
+    speed: f32,
+    kind: Mood,
+    #[reflect(live)]
+    velocity: Vec3,
+    legs: Vec<Leg>,
+    #[reflect(memory)]
+    way: Vec<u32>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Reflect)]
+#[reflect(default)]
+struct Leg {
+    length: f32,
+    #[reflect(memory)]
+    since: u32,
+}
+
+#[test]
+fn what_says_nothing_can_be_left_out() {
+    let mut shapes = Shapes::default();
+    let shape = Runner::describe(&mut shapes);
+    let short = |runner: &Runner| {
+        let mut value = runner.to_value();
+        let left = shapes.shorten(&shape, &mut value);
+        (value, left.defaults, left.memory)
+    };
+    // What changes by itself is there although it is zero.
+    let still = short(&Runner::default());
+    assert_eq!(still, (json!({"velocity": [0.0, 0.0, 0.0]}), 4, vec![]));
+    let kind = Mood::Angry { at: "fox".into(), level: 1. };
+    let legs = vec![Leg::default(), Leg { length: 2., since: 7 }];
+    let (value, defaults, memory) = short(&Runner { kind, legs, way: vec![1], ..Runner::default() });
+    let expected =
+        json!({"kind": {"angry": {"at": "fox"}}, "velocity": [0.0, 0.0, 0.0], "legs": [{}, {"length": 2.0}]});
+    // To the letter: the fields that are left keep their order.
+    assert_eq!((value.to_string(), defaults), (expected.to_string(), 4));
+    assert_eq!(memory, ["legs/1/since", "way"]);
+    let marked = shapes.marked(&shape);
+    assert_eq!((marked.live, marked.memory), (vec!["velocity".into()], vec!["legs/*/since".into(), "way".into()]));
+}

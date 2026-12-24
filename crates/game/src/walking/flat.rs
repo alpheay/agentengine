@@ -16,6 +16,7 @@ use agentengine_world::{Transform2, World};
 pub struct Navigation2 {
     pub grid: Grid,
     /// The hash of what it was made of. 0 is none.
+    #[reflect(memory)]
     made: u64,
 }
 

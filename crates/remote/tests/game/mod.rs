@@ -63,6 +63,9 @@ impl Ball {
         let value: Value = serde_json::from_str(text).unwrap_or_else(|_| text.into());
         let mut new = json!(self);
         match path.split_once('/') {
+            Some(("pushes", who)) if value.is_null() => {
+                new["pushes"].as_object_mut().and_then(|all| all.remove(who));
+            }
             Some(("pushes", who)) => new["pushes"][who] = value,
             _ => {
                 self.get(path)?;

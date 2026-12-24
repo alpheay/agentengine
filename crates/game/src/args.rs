@@ -16,6 +16,8 @@ pub struct Args {
     pub scene: Option<String>,
     /// Play a recording and check that it gives the same states. With `window` it is shown, with `hold` looked into.
     pub replay: Option<PathBuf>,
+    /// With `replay`: play its commands in the game as it is now, and write a new recording into this file.
+    pub again: Option<PathBuf>,
     /// `--window` was given, which is the default for all but a recording.
     pub window: bool,
     /// End after this many ticks.
@@ -40,6 +42,7 @@ impl Default for Args {
             state: None,
             scene: None,
             replay: None,
+            again: None,
             window: false,
             ticks: None,
             root: None,
@@ -52,7 +55,7 @@ impl Default for Args {
     }
 }
 
-const NAMES: [&str; 13] = [
+const NAMES: [&str; 14] = [
     "--headless",
     "--window",
     "--hold",
@@ -60,6 +63,7 @@ const NAMES: [&str; 13] = [
     "--state",
     "--scene",
     "--replay",
+    "--again",
     "--ticks",
     "--root",
     "--speed",
@@ -77,6 +81,8 @@ pub const HELP: &str = "\
 --state FILE      go on from a saved state
 --replay FILE     play a recording, check it, and print the result as JSON; the exit code is 0 or 1.
                   With --window it is shown instead, and with --hold an agent can look into it tick by tick
+--again FILE      with --replay: play the same commands in the game as it is now, whatever comes out, write that as
+                  a new recording into this file, and print as JSON what is different
 --ticks N         end after N ticks. With --headless as fast as possible, and prints the result as JSON
 --speed X         how fast the game runs (default 1)
 --root FOLDER     where `.x` goes, with the socket, saves and recordings. The files of the game are then in the
@@ -121,6 +127,7 @@ impl Args {
                 "--state" => out.state = Some(value("a file")?.into()),
                 "--scene" => out.scene = Some(value("the name of a scene")?),
                 "--replay" => out.replay = Some(value("a file")?.into()),
+                "--again" => out.again = Some(value("a file")?.into()),
                 "--export" => out.export = Some(value("a folder")?.into()),
                 "--proof" => out.proof = Some(value("a folder")?.into()),
                 "--root" => out.root = Some(value("a folder")?.into()),
@@ -129,6 +136,9 @@ impl Args {
                         .fix(format!("{}\n{HELP}", closest(other, NAMES.into_iter()))));
                 }
             }
+        }
+        if out.again.is_some() && out.replay.is_none() {
+            return Err(Fault::new("`--again` needs the recording to play").fix("add --replay FILE"));
         }
         if out.headless && out.window {
             return Err(Fault::new("a game has a window or not").fix("leave out --headless or --window"));

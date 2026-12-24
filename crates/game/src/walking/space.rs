@@ -18,6 +18,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub struct Navigation {
     pub mesh: NavMesh,
     /// Which scenery it was made of, by name, and the hash of each.
+    #[reflect(memory)]
     made: BTreeMap<String, u64>,
     /// The links that come from entities.
     links: BTreeSet<String>,

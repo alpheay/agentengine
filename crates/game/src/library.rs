@@ -238,6 +238,10 @@ impl Library {
     }
 
     pub fn model(&self, file: &str) -> Option<Arc<Model>> {
+        if file == "mannequin" {
+            static OWN: OnceLock<Arc<Model>> = OnceLock::new();
+            return Some(OWN.get_or_init(|| Arc::new(animation::mannequin().clone())).clone());
+        }
         self.0.stock.find::<Model>(file).map_err(|fault| self.fault(fault)).ok().map(|(_, model)| model)
     }
     pub fn sound(&self, file: &str) -> Result<Arc<Sound>> {

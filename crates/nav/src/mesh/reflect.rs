@@ -12,11 +12,11 @@ mod file {
     pub struct NavMesh {
         #[reflect(default)]
         pub settings: NavSettings,
-        #[reflect(default)]
+        #[reflect(default, memory)]
         pub pieces: BTreeMap<String, Piece>,
         #[reflect(default)]
         pub links: BTreeMap<String, Link>,
-        #[reflect(default)]
+        #[reflect(default, memory)]
         pub version: u64,
     }
 }
@@ -37,9 +37,12 @@ struct View {
     pieces: BTreeMap<String, PieceView>,
     links: BTreeMap<String, Link>,
     version: u64,
+    #[reflect(transient)]
     tiles: usize,
+    #[reflect(transient)]
     polygons: usize,
     /// Parts that nothing connects, the largest first, in square metres.
+    #[reflect(transient)]
     islands: Vec<f32>,
 }
 

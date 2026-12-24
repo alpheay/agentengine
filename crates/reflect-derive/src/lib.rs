@@ -82,6 +82,10 @@ fn doc(attributes: &[Attribute]) -> String {
 struct Options {
     skip: bool,
     transient: bool,
+    /// It changes by itself, so its default says something too.
+    live: bool,
+    /// Only the code itself needs it.
+    memory: bool,
     /// `Some(None)` is a bare `default`.
     default: Option<Option<Expr>>,
     min: Option<Expr>,
@@ -102,6 +106,8 @@ fn options(attributes: &[Attribute], allowed: &[&str]) -> Result<Options> {
             match key.as_str() {
                 "skip" => found.skip = true,
                 "transient" => found.transient = true,
+                "live" => found.live = true,
+                "memory" => found.memory = true,
                 "default" => {
                     let given = meta.input.peek(syn::Token![=]);
                     found.default = Some(if given { Some(meta.value()?.parse()?) } else { None });
@@ -131,7 +137,8 @@ struct Field {
 fn fields(fields: &Fields) -> Result<Vec<Field>> {
     let mut list = Vec::new();
     for (i, field) in fields.iter().enumerate() {
-        let options = options(&field.attrs, &["skip", "transient", "default", "min", "max", "was"])?;
+        let known = ["skip", "transient", "live", "memory", "default", "min", "max", "was"];
+        let options = options(&field.attrs, &known)?;
         let key =
             field.ident.as_ref().map_or_else(|| i.to_string(), |n| n.to_string().trim_start_matches("r#").to_owned());
         list.push(Field {
@@ -288,6 +295,13 @@ impl Shape {
         })
     }
 
+    /// The keys of the fields that are `live`, and of those that are `memory`.
+    fn roles(&self) -> [Vec<String>; 2] {
+        let keys =
+            |wanted: fn(&Options) -> bool| self.seen().filter(|f| wanted(&f.options)).map(|f| f.key.clone()).collect();
+        [keys(|options| options.live), keys(|options| options.memory)]
+    }
+
     fn shape(&self, root: &TokenStream) -> TokenStream {
         let whole = self.whole_default.then(|| quote!(let whole = <Self as ::core::default::Default>::default();));
         let list = self.seen().map(|f| {
@@ -311,6 +325,14 @@ impl Shape {
             vec![#(#list),*]
         })
     }
+}
+
+/// Tell the shapes which fields are `live` and which are `memory`, if there are any.
+fn say_roles([live, memory]: [Vec<String>; 2]) -> TokenStream {
+    if live.is_empty() && memory.is_empty() {
+        return TokenStream::new();
+    }
+    quote!(shapes.roles(::core::any::type_name::<Self>(), &[#(#live),*], &[#(#memory),*]);)
 }
 
 fn bounded(generics: &Generics, root: &TokenStream) -> Generics {
@@ -374,7 +396,7 @@ fn of_struct(root: &TokenStream, title: &str, about: &str, shape: &Shape) -> Tok
             fn describe(shapes: &mut #root::Shapes) -> #root::Shape { <#kind as #root::Reflect>::describe(shapes) }
         };
     }
-    let (each, list, fields) = (shape.each(root), shape.list, shape.shape(root));
+    let (each, list, fields, roles) = (shape.each(root), shape.list, shape.shape(root), say_roles(shape.roles()));
     let arms = shape.seen().map(|f| {
         let (key, held) = (&f.key, &f.held);
         quote!(#key => { visit(#held); true })
@@ -390,6 +412,7 @@ fn of_struct(root: &TokenStream, title: &str, about: &str, shape: &Shape) -> Tok
         fn when_absent(strict: bool) -> Option<Self> { #absent }
         fn describe(shapes: &mut #root::Shapes) -> #root::Shape {
             shapes.named(::core::any::type_name::<Self>(), #title, #about, |shapes| {
+                #roles
                 #root::TypeKind::Struct { list: #list, fields: #fields }
             })
         }
@@ -400,10 +423,13 @@ fn of_enum(root: &TokenStream, title: &str, about: &str, data: &syn::DataEnum, w
     let mut parts = [const { Vec::<TokenStream>::new() }; 7];
     let [each, kinds, names, sets, reads, shapes, numbers] = &mut parts;
     let (mut keys, mut old_names) = (Vec::new(), Vec::new());
+    // Variants share them: a field of the same name means the same.
+    let mut roles = [Vec::new(), Vec::new()];
     let mut first_choice = None;
     for (i, variant) in data.variants.iter().enumerate() {
         let options = options(&variant.attrs, &["was"])?;
         let shape = Shape::new(&variant.fields, false)?;
+        roles.iter_mut().zip(shape.roles()).for_each(|(all, own)| all.extend(own));
         let (name, key, about) = (&variant.ident, snake(&variant.ident.to_string()), doc(&variant.attrs));
         let (braces, number) = (shape.braces(), i as u64);
         old_names.extend(options.was.iter().map(|was| quote!((#was, #key))));
@@ -445,6 +471,7 @@ fn of_enum(root: &TokenStream, title: &str, about: &str, data: &syn::DataEnum, w
         (false, Some(choice)) => quote!(Some(#choice)),
         (false, None) => quote!(None),
     };
+    let roles = say_roles(roles);
     Ok(quote! {
         fn part_kind(&self) -> #root::Kind {
             let unit = match self { #(#kinds)* };
@@ -490,6 +517,7 @@ fn of_enum(root: &TokenStream, title: &str, about: &str, data: &syn::DataEnum, w
         fn when_absent(strict: bool) -> Option<Self> { #absent }
         fn describe(shapes: &mut #root::Shapes) -> #root::Shape {
             shapes.named(::core::any::type_name::<Self>(), #title, #about, |shapes| {
+                #roles
                 #root::TypeKind::Enum { variants: vec![#(#shapes),*] }
             })
         }

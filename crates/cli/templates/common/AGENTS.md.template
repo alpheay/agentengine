@@ -6,6 +6,9 @@ A game on Agent Engine. `agentengine help` is one page about the program that bu
   seen and set by path.
 - `assets/scenes/*.toml`: what stands where. `assets/prefabs/*.toml`: things that are used more than once.
 - `tests/*.play`: scripts with expectations. `agentengine test` runs them with the tests of cargo.
+- `tests/*.replay`: recordings, made with `agentengine record tests/jump.replay "send jump; step 60"`. They fail when
+  the game does anything else than then. After a change that is wanted, `agentengine record --again` tells what comes
+  out differently, and accepts it.
 
 ## One round
 
@@ -18,8 +21,9 @@ After a change of the code, the same situation goes on with the new program:
     agentengine restart "step 60; state world/player; shot"
 
 `shot` prints the path of a picture. `inspect` says the same as data, `--overlay names,physics,nav` draws over it what
-cannot be seen, and `sheet game,game+30,game+60` shows several moments in one picture. `inspect` also tells what is
-heard, from where and how loud, and `log` when it began.
+cannot be seen, and `sheet game,game+30,game+60` shows several moments in one picture. `sheet effect:fire` shows an
+effect alone over its life, `sheet prefab:crate` a prefab. `inspect` also tells what is heard, from where and how loud,
+and `log` when it began.
 Try something without keeping it: `agentengine try "set world/player/player/jump 12; send jump; step 30; shot"`.
 
 For players: `cargo run -- --export dist` builds the program with all files, and without the socket or anything else for

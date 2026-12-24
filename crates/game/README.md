@@ -45,13 +45,11 @@ fn main() { agentengine_game::run::<Hop>() }
 ```
 
 `agentengine new NAME` writes such a game with a level, tests and instructions for agents, `--flat` one in two
-dimensions. `examples/marble.rs` and `examples/bricks.rs` are games in one file, and
-[docs/Interface.md](../../docs/Interface.md) shows the calls that most games need, from settings to tests.
+dimensions. [docs/Interface.md](../../docs/Interface.md) shows the calls that most games need, from settings to tests.
 
 A camera that the mouse turns is a [`View`](src/view.rs) in the state. The window waits for the screen before it reads
 the mouse, and each picture shows all of its motion so far, so the view follows the hand and does not tremble.
-`cargo run -- --export dist` builds a game for players, without the socket and with all files in one pack: on a Mac an
-application, on Windows a program without a console. `icon.png` beside Cargo.toml is its icon. You sign it.
+`cargo run -- --export dist` builds a game for players, with all files in one pack and without the socket. You sign it.
 
 ## What a scene file does alone
 
@@ -75,9 +73,10 @@ application, on Windows a program without a console. `icon.png` beside Cargo.tom
 
 All verbs of `agentengine-remote`, `ui` and `act`, and: `inspect` (what is visible, where, how much, what hides it, and
 what is heard; `at = [x, y]` for one point), `press`, `hold`, `release`, `axis`, `point`, `controls`, `particles`,
-`restart`. Views of `shot` and `sheet`: `game`, `game+30` (30 ticks later), `all`, `top`, `front`, … or `eye` and
-`target`. Overlays: `names bounds axes physics nav bones lights grid`, flat `cells collision`. In a window F3 shows
-them, F8 is slow, F9 stands still, F10 is one tick, F11 the whole screen, F12 a picture. `--help` lists the arguments.
+`restart`, `marks`. Views of `shot` and `sheet`: `game`, `game+30` (30 ticks later), `all`, `top`, `front`, … or `eye`
+and `target`, and `effect:fire`, `prefab:coin`, `model:fox`: only that, on a plain ground, an effect in eight moments.
+Overlays: `names bounds axes physics nav bones lights grid`, flat `cells collision`. In a window F3 shows them, F8 is
+slow, F9 stands still, F10 is one tick, F11 the whole screen, F12 a picture. `--help` lists the arguments.
 
 ## Invariants
 

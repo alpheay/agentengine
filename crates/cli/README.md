@@ -36,9 +36,10 @@ except those in a window, when the client goes. Start it in the folder of the ga
 
 A program that serves `agentengine-remote` and knows these options: `--headless` (held at its first tick),
 `--window`, `--hold`, `--seed N`, `--state FILE`, `--scene NAME`, `--speed X`, `--root FOLDER` for `.x/run`, and
-`--replay FILE`, which ends with 0 or 1 and a line of JSON. `tests/ball` is a small one. Beyond the verbs of
-`remote` this program knows `ui`, `act`, `scenes`, `scene`, `reload_scenes`, `inspect`, `log` with `level` and
-`controls`. `describe` with `about: commands` should return the commands alone. A game can lack any of them.
+`--replay FILE`, which ends with 0 or 1 and a line of JSON, and with `--again NEW` writes what the same commands do
+now. `tests/ball` is a small one. Beyond the verbs of `remote` this program knows `ui`, `act`, `scenes`, `scene`,
+`reload_scenes`, `inspect`, `log` with `level`, `marks` and `controls`. `describe` with `about: commands` should return
+the commands alone. A game can lack any of them.
 
 ## Invariants
 
@@ -48,6 +49,7 @@ A program that serves `agentengine-remote` and knows these options: `--headless`
   program. Everything else is asked, or left alone and named.
 - Every wait has an end: 100 s for a call (50 s in `mcp`), 12 s for one answer. `--timeout` changes both. A build
   that takes longer goes on, and the next call waits for it.
+- What an answer leaves out is said in its last line, with the option that shows it. `--json` leaves out nothing.
 - A script is read as a whole before its first step runs, and stops at the first step that fails. It goes on when
   nobody reads its answers any more, as in `| head`.
 - `run` and `restart` end the old game only when the new one answers. `test` and `check` start games of their own

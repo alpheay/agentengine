@@ -79,7 +79,7 @@ const PARTS: &[Part] = &[
 const FLAT: &[&str] = &["Physics2", "Filter2", "Hit2", "Event2", "Touch2"];
 
 /// What a game calls most, to begin with.
-pub const NAMES: &str = "Game, Settings, Bindings, Start, Step, Sound, Frame, Controls, Ui, Play, World, Entity, Transform, \
+pub const NAMES: &str = "Game, Settings, Bindings, Start, Step, Sound, Frame, View, Controls, Ui, Play, World, Entity, Transform, \
                          Random, Physics, Filter, Hit, Navigation, NavMesh, Walker, Animator, Vec3, Quat, Color";
 
 /// The functions of a type, a trait or an enum with exactly this name, and its fields unless they are known.

@@ -6,6 +6,7 @@ mod fields;
 mod implement;
 mod look;
 mod reader;
+mod roles;
 mod shape;
 
 pub use agentengine_reflect_derive::{Component, Key, Reflect};
@@ -14,6 +15,7 @@ pub use diff::{Change, brief, diff};
 pub use fields::{Group, same_name, whole};
 pub use look::{closest, find, outline, state_hash, write, write_value};
 pub use reader::{Problem, Reader, exact};
+pub use roles::{LeftOut, Marked};
 pub use serde_json::{self, Map, Value, json};
 pub use shape::{FieldShape, Shape, Shapes, TypeKind, TypeShape, VariantShape};
 

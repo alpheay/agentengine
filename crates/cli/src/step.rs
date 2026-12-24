@@ -1,5 +1,6 @@
 //! What the steps of a script mean. The same words are commands of the program.
 use crate::args::{Args, duration};
+use crate::names;
 use crate::problem::{Problem, Result, closest};
 use crate::words::{self, Line, Word};
 use agentengine_remote::Compare;
@@ -77,6 +78,8 @@ pub enum Action {
     State {
         paths: Vec<String>,
         depth: Option<u64>,
+        /// Also what has its default.
+        full: bool,
     },
     Set {
         path: String,
@@ -187,6 +190,7 @@ pub fn read(line: Line) -> Result<Step> {
 }
 
 pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
+    let (typed, name) = (name, names::meant(name));
     let mut args = Args::new(name, words);
     let args = &mut args;
     let plain = |verb: &str, args: Value| Action::Call { verb: verb.to_owned(), args };
@@ -208,10 +212,12 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
         }
         "state" => {
             let depth = args.number("--depth")?;
+            // Whoever wants to see the defaults guesses one of them.
+            let full = args.flag("--full") | args.flag("--defaults");
             let paths: Vec<String> = args.rest()?.into_iter().map(|word| word.text).collect();
             // All of a state is long, so without a path only its outline is shown.
             let depth = if paths.is_empty() { depth.or(Some(2)) } else { depth };
-            Action::State { paths: if paths.is_empty() { vec![String::new()] } else { paths }, depth }
+            Action::State { paths: if paths.is_empty() { vec![String::new()] } else { paths }, depth, full }
         }
         "set" => {
             let path = args.need("a path and a value")?.text;
@@ -302,7 +308,11 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
             plain("act", json!({"path": path, "act": act, "value": value}))
         }
         "ui" => plain(name, args.maybe()?.map_or(Value::Null, |word| json!({"path": word.text}))),
-        "inspect" | "controls" | "scenes" | "scenarios" | "hash" | "pause" | "resume" => plain(name, Value::Null),
+        "inspect" => {
+            let at = args.text("--at")?.map(|text| side(&text)).transpose()?;
+            plain(name, json!({"view": args.text("--view")?, "at": at}))
+        }
+        "controls" | "scenes" | "scenarios" | "hash" | "pause" | "resume" => plain(name, Value::Null),
         "describe" => plain(name, json!({"about": args.maybe()?.map(|word| word.text).unwrap_or_default()})),
         "scene" | "scenario" => plain(name, json!({"name": args.need("a name")?.text})),
         "reload" => Action::Reload,
@@ -323,7 +333,7 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
             };
             Action::Record { start, file: args.maybe()?.map(|word| word.text), replace }
         }
-        "log" | "logs" => Action::Log { since: args.number("--since")?, level: args.text("--level")? },
+        "log" => Action::Log { since: args.number("--since")?, level: args.text("--level")? },
         "wait" => Action::Wait(duration(&args.need("a time, such as 0.5s")?.text)?),
         "call" => {
             let verb = args.need("a verb of the game")?.text;
@@ -340,8 +350,19 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
             Action::Call { verb, args: given }
         }
         _ => {
-            let fix = format!("{} A verb of the game itself: `call {name} {{...}}`", closest(name, NAMES));
-            return Err(Problem::usage(format!("there is no step `{name}`")).fix(fix));
+            let near = closest(name, NAMES);
+            let fix = match names::otherwise(name) {
+                _ if crate::COMMANDS.contains(&name) => {
+                    format!("`agentengine {name}` is a command of its own and does not go into a script")
+                }
+                Some(advice) => advice.to_owned(),
+                None if near.starts_with("use one of") => format!(
+                    "`agentengine help` has all. For a command of the game it is `send {name}`, for a verb of its own \
+                     `call {name} {{...}}`"
+                ),
+                None => near,
+            };
+            return Err(Problem::usage(format!("there is no step `{typed}`")).fix(fix));
         }
     };
     args.end()?;
@@ -349,12 +370,12 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
 }
 
 /// `--diff` may stand alone or have a path.
-fn optional_path(args: &mut Args, name: &'static str) -> Result<Option<String>> {
+pub fn optional_path(args: &mut Args, name: &'static str) -> Result<Option<String>> {
     match args.text(name) {
         Err(_) => Ok(Some(String::new())),
-        // `step --diff 5` means five steps.
-        Ok(Some(count)) if count.parse::<u64>().is_ok() => {
-            args.put(count);
+        // `step --diff 5` means five steps, and `try --diff "send jump; step"` has a script behind it.
+        Ok(Some(other)) if other.parse::<u64>().is_ok() || other.contains([' ', ';', '\n']) => {
+            args.put(other);
             Ok(Some(String::new()))
         }
         found => found,
@@ -440,7 +461,9 @@ fn point(text: &str) -> Result<Value> {
 /// `1280x720`.
 fn side(text: &str) -> Result<Value> {
     let sides = text.split_once(['x', ',']).and_then(|(w, h)| Some([w.parse::<u32>().ok()?, h.parse::<u32>().ok()?]));
-    sides.map(|sides| json!(sides)).ok_or_else(|| Problem::usage(format!("`{text}` is no size")).fix("write 1280x720"))
+    sides
+        .map(|sides| json!(sides))
+        .ok_or_else(|| Problem::usage(format!("`{text}` is not two whole numbers")).fix("write 1280x720"))
 }
 
 /// `key NAME down`, `button NAME up`, `pointer X Y`, `wheel X Y` or `text TEXT`.
@@ -565,6 +588,8 @@ mod tests {
         assert_eq!(step("step 5 --diff a/b"), (5, String::new(), 1, Some("a/b".into())));
         assert_eq!(step("step 5 --diff"), (5, String::new(), 1, Some(String::new())));
         assert!(one("step 5 --every 3").is_err());
+        let full = |text: &str| matches!(one(text), Ok(Action::State { full: true, .. }));
+        assert!(full("state a --full") && full("state --defaults a") && !full("state a"));
     }
 
     #[test]

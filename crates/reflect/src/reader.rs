@@ -116,7 +116,8 @@ impl Reader {
         let mut fault = Fault::new(line(&first)).fix(first.fix);
         for problem in problems {
             fault.cause += &format!("\n{}", line(&problem));
-            if !problem.fix.is_empty() {
+            // The same advice does for all.
+            if !problem.fix.is_empty() && problem.fix != fault.fix {
                 fault.cause += &format!(" (fix: {})", problem.fix);
             }
         }

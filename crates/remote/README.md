@@ -49,7 +49,7 @@ beside it. A line is one JSON object:
 
 | Verb | Arguments | Answer |
 | --- | --- | --- |
-| `state` | `paths`; `*` matches within one key, `""` is everything. With `depth`, `{12}` stands for what is deeper | value by path, all of one tick |
+| `state` | `paths`; `*` matches within one key, `""` is everything. With `depth`, `{12}` stands for what is deeper | value by path, all of one tick. With `brief` it is `values` and `left_out`: `defaults`, a number, and `memory`, names |
 | `describe` | `about`, or nothing | the types of commands and state as text |
 | `save`, `load` | `file` | the whole state, to go back to it or to go on after a rebuild |
 | `set` | `path`, `text` | the new value |

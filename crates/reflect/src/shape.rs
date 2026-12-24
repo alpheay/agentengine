@@ -66,6 +66,15 @@ pub struct TypeShape {
 pub struct Shapes {
     /// By the full name of the Rust type, in the order of their first use.
     types: Vec<(&'static str, TypeShape)>,
+    /// Of the types that have any, by the same name.
+    roles: Vec<(&'static str, Roles)>,
+}
+
+/// The names of the fields of a type that are more, or less, than a setting.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Roles {
+    pub live: &'static [&'static str],
+    pub memory: &'static [&'static str],
 }
 
 impl Shapes {
@@ -74,6 +83,16 @@ impl Shapes {
     }
     pub fn get(&self, name: &str) -> Option<&TypeShape> {
         self.types().find(|shape| shape.name == name)
+    }
+
+    /// Say which fields of a type are `live` and which are `memory`. The derive does it, within
+    /// [`named`](Self::named).
+    pub fn roles(&mut self, full: &'static str, live: &'static [&'static str], memory: &'static [&'static str]) {
+        self.roles.push((full, Roles { live, memory }));
+    }
+    pub(crate) fn roles_of(&self, name: &str) -> Roles {
+        let full = self.types.iter().find(|(_, shape)| shape.name == name).map(|(full, _)| *full);
+        self.roles.iter().find(|(of, _)| Some(*of) == full).map(|(_, roles)| *roles).unwrap_or_default()
     }
 
     /// Describe a type once. It can contain itself.
@@ -266,7 +285,9 @@ fn field(out: &mut String, indent: &str, field: &FieldShape) {
         }
         (None, None) => {}
     }
-    if let Some(default) = field.default.as_ref().filter(|v| !v.is_null()) {
+    // A default with parts of its own is told where its type is.
+    let is_whole = |value: &&Value| value.as_object().is_some_and(|parts| !parts.is_empty());
+    if let Some(default) = field.default.as_ref().filter(|v| !v.is_null() && !is_whole(v)) {
         let _ = write!(out, " = {default}");
     }
     out.push_str(if field.transient { ", not saved\n" } else { "\n" });

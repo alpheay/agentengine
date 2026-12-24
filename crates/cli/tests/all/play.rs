@@ -76,7 +76,7 @@ fn a_mistake_says_where_it_is() {
         &said,
         &[
             "error: step 2 of 7 (line 1) `expect ball/height > 100`: expected",
-            "at tick 5 ball/height is 0.959125\n",
+            "at tick 5 it is 0.959125\n",
             "not run: shot; state; step; 2 more",
         ],
     );
@@ -86,10 +86,7 @@ fn a_mistake_says_where_it_is() {
     says(&game.good(&["hash"]), &["tick 5\n"]);
     let said = game.bad(1, &["do", "repeat 9 { step 2; expect ball/height > 0.9 }"]);
     says(&said, &["`repeat 9", "round 2 of 9, step 2 of 2 (line 1) `expect ball/height > 0.9`"]);
-    says(
-        &game.bad(1, &["until", "ball/at", ">", "5", "--max", "100"]),
-        &["did not come true in 100 ticks: ball/at is 0"],
-    );
+    says(&game.bad(1, &["until", "ball/at", ">", "5", "--max", "100"]), &["did not come true in 100 ticks: it is 0"]);
     says(&game.bad(1, &["state", "bal"]), &["did you mean `ball`?"]);
     says(&game.bad(1, &["set", "ball/height", "-3"]), &["ball/height", "at least 0"]);
     says(&game.bad(1, &["send", "jmp"]), &["did you mean `jump`?"]);
@@ -219,8 +216,28 @@ fn recordings_and_scripts_are_tests() {
             "FAILED tests/jump.replay: ",
             "differs = 28",
             "error: 3 failed",
+            "`agentengine record --again tests/jump.replay`",
         ],
     );
+    // Then that is what it does. Nothing proves a recording that something else than a command has changed.
+    std::fs::copy(game.root.join("x.replay"), game.root.join("tests/x.replay")).unwrap();
+    std::fs::write(game.root.join("tests/x.replay.edited"), "set ball/at 2").unwrap();
+    let old = std::fs::read(game.root.join("tests/jump.replay")).unwrap();
+    let said = game.bad(1, &["record", "--again"]);
+    says(
+        &said,
+        &[
+            "tests/jump.replay: another way, first seen at tick 28",
+            "The recording expects this from now on. If it is wrong, put .x/recordings/",
+            "-jump.replay back",
+            "error: tests/x.replay: `set ball/at 2` has changed the state",
+        ],
+    );
+    assert_ne!(std::fs::read(game.root.join("tests/jump.replay")).unwrap(), old);
+    assert!(!game.root.join("tests/jump.replay.new").exists());
+    says(&game.good(&["record", "--again", "tests/jump.replay"]), &["tests/jump.replay: the same as before\n"]);
+    says(&game.good(&["replay", "tests/jump.replay"]), &["agrees"]);
+    says(&game.bad(1, &["record", "--again", "tests/jmp.replay"]), &["there is no recording"]);
     // The game that is played had no part in it.
     says(&game.good(&["list"]), &["held"]);
     assert_eq!(game.games().len(), 1);

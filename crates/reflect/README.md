@@ -47,6 +47,8 @@ assert!(notes.is_empty());
 | `#[reflect(was = "hp")]` | field, variant | The name in older saves |
 | `#[reflect(transient)]` | field | Can be seen and set, but is neither hashed nor saved |
 | `#[reflect(skip)]` | field | Not there at all. It starts as `Default` |
+| `#[reflect(live)]` | field | Changes by itself, such as a velocity: `Shapes::shorten` keeps it also at its default |
+| `#[reflect(memory)]` | field | A note of the code for itself, which `Shapes::shorten` leaves out and names |
 | `#[component(name = "...")]` | component | Instead of the type in `snake_case` |
 
 `#[derive(Component)]` lets entities of [`agentengine-world`](../world) carry the type. `#[derive(Key)]` lets an

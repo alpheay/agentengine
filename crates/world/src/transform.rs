@@ -7,8 +7,10 @@ use agentengine_reflect::Reflect;
 #[reflect(default)]
 pub struct Transform {
     /// In metres. Y is up, and -Z is forward.
+    #[reflect(live)]
     pub position: Vec3,
     /// A quaternion. Files can also give `[x, y, z]` in degrees.
+    #[reflect(live)]
     pub rotation: Quat,
     pub scale: Vec3,
 }
@@ -69,8 +71,10 @@ impl Transform {
 #[component(name = "transform2")]
 pub struct Transform2 {
     /// X is right and Y is up, in the units of the game.
+    #[reflect(live)]
     pub position: Vec2,
     /// Against the clock.
+    #[reflect(live)]
     pub degrees: f32,
     pub scale: Vec2,
 }

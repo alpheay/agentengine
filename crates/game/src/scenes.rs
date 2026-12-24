@@ -241,6 +241,9 @@ at = { ring = 3, radius = 2 }
         let hash = host.session.hash();
         let replay = host.session.recorded().unwrap();
         assert!(agentengine_sim::check::<crate::State<Level>>(&replay).unwrap().difference.is_none());
+        let saved = host.session.save();
+        host.session.load(&saved).unwrap();
+        assert!(log(&host, "warn").iter().all(|text| !text.contains("have changed")));
         // With other files it leads somewhere else, and that is told.
         write(folder.path(), "prefabs/wolf.toml", "health = { now = 21 }\n");
         host.session.restart(None).unwrap();
@@ -248,6 +251,8 @@ at = { ring = 3, radius = 2 }
         host.session.step();
         assert_ne!(host.session.hash(), hash);
         assert!(log(&host, "info").iter().any(|text| text.contains("have changed since the recording")));
+        host.session.load(&saved).unwrap();
+        assert!(log(&host, "warn").iter().any(|text| text.contains("have changed since this state was saved")));
     }
 
     #[test]

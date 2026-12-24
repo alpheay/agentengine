@@ -3,11 +3,13 @@
 #![cfg_attr(not(all(feature = "remote", not(feature = "packaged"))), allow(dead_code))]
 #[cfg(all(feature = "remote", not(feature = "packaged")))]
 mod agent;
+mod alone;
 mod api;
 mod args;
 mod base;
 #[cfg(any(feature = "physics", feature = "physics-flat"))]
 mod bodies;
+mod brief;
 mod controls;
 mod crash;
 mod describe;
@@ -31,6 +33,7 @@ mod places;
 mod plane;
 mod play;
 mod proof;
+mod recording;
 mod run;
 mod scenes;
 mod session;

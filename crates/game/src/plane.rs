@@ -29,7 +29,7 @@ pub fn on_canvas(look: &View2, scale: f64) -> Flat {
 }
 
 /// Everything that a world shows, in its own units.
-fn extent(world: &World, art: &Art, size: [u32; 2], only: Option<Entity>) -> Option<Rect2> {
+pub fn extent(world: &World, art: &Art, size: [u32; 2], only: Option<Entity>) -> Option<Rect2> {
     let below = |mut one: Entity, top: Entity| loop {
         if one == top {
             return true;
