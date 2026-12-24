@@ -2,7 +2,8 @@
 use crate::game::Game;
 use crate::inspect::inspect;
 use crate::library::Library;
-use crate::picture::{Composer, Painter, Pixels, Shot};
+use crate::menu::{Menu, act_of};
+use crate::picture::{Composed, Composer, Painter, Pixels, Shot};
 use crate::session::Session;
 use crate::view::{Sight, moment};
 use agentengine_core::{Fault, Result, Vec2};
@@ -23,6 +24,9 @@ enum Graphics {
 pub struct Host<G: Game> {
     pub session: Session<G>,
     pub composer: Composer,
+    pub menu: Menu,
+    /// The session is a copy that looks into the future.
+    ahead: bool,
     graphics: Graphics,
     /// Of the window, or of a picture that names no size.
     pub size: [u32; 2],
@@ -34,11 +38,13 @@ pub struct Host<G: Game> {
 
 impl<G: Game> Host<G> {
     pub fn new(session: Session<G>) -> Self {
-        let composer = Composer::new(Library::new(session.root.clone()));
+        let composer = Composer::new(Library::new(session.base().folder.clone()));
         let size = session.settings.size;
         Self {
             session,
             composer,
+            menu: Menu::default(),
+            ahead: false,
             graphics: Graphics::Closed,
             size,
             spent: Vec::new(),
@@ -56,7 +62,7 @@ impl<G: Game> Host<G> {
     }
     /// The one of a window.
     pub fn open(&mut self, gpu: Gpu) -> Result<()> {
-        let painter = Painter::new(Arc::new(gpu), &self.session.root, self.session.settings.fine)?;
+        let painter = Painter::new(Arc::new(gpu), &self.session.base().folder, self.session.settings.fine)?;
         self.graphics = Graphics::Open(Box::new(painter));
         Ok(())
     }
@@ -82,10 +88,28 @@ impl<G: Game> Host<G> {
         }
     }
 
+    /// Describe the interface, so that it is as the state wants it. Returns the commands that came of it.
+    pub fn describe_ui(&mut self, size: [u32; 2], still: bool) -> Result<Vec<Value>> {
+        self.menu.frame(&mut self.session, self.composer.fonts()?, size, still, !self.ahead)
+    }
+
+    /// Everything of a picture that needs no graphics card.
+    pub fn compose(&mut self, shot: &Shot) -> Result<Composed> {
+        if shot.sight != Sight::Game {
+            return self.composer.compose(&self.session, shot, None);
+        }
+        // A smaller picture shows the same interface, only smaller.
+        let part = |i: usize| f64::from(self.size[i]) / f64::from(shot.size[i].max(1));
+        let more = part(0).max(part(1));
+        let size = shot.size.map(|side| (f64::from(side) * more).round() as u32);
+        self.describe_ui(size, shot.exact)?;
+        self.composer.compose(&self.session, shot, Some((&self.menu, size)))
+    }
+
     /// Take a picture and bring it into main memory.
     pub fn take(&mut self, shot: &Shot) -> Result<Pixels> {
         let began = Instant::now();
-        let mut picture = self.composer.compose(&self.session, shot)?;
+        let mut picture = self.compose(shot)?;
         let composed = began.elapsed();
         self.tell(std::mem::take(&mut picture.faults));
         if shot.sight == Sight::Game {
@@ -105,7 +129,7 @@ impl<G: Game> Host<G> {
 
     /// Draw for a window, whose size this is, and leave the picture on the graphics card.
     pub fn show(&mut self, shot: &Shot) -> Result<wgpu::TextureView> {
-        let mut picture = self.composer.compose(&self.session, shot)?;
+        let mut picture = self.compose(shot)?;
         self.tell(std::mem::take(&mut picture.faults));
         self.session.controls.eye = picture.eye;
         self.painter()?;
@@ -146,6 +170,7 @@ impl<G: Game> Host<G> {
                         copy.step();
                     }
                     std::mem::swap(copy, &mut self.session);
+                    self.ahead = true;
                 }
             }
             let picture = Sight::parse(&Value::from(view), self.session.world()).and_then(|sight| {
@@ -156,6 +181,7 @@ impl<G: Game> Host<G> {
                 && let Some(copy) = &mut ahead
             {
                 std::mem::swap(copy, &mut self.session);
+                self.ahead = false;
             }
             cells[i] = Some(picture.map_err(|f| Fault { cause: format!("view `{}`: {}", views[i], f.cause), ..f })?);
         }
@@ -164,7 +190,7 @@ impl<G: Game> Host<G> {
 
     /// What is in a picture, without drawing it.
     pub fn inspect(&mut self, shot: &Shot, most: usize) -> Result<Value> {
-        let picture = self.composer.compose(&self.session, shot)?;
+        let picture = self.compose(shot)?;
         Ok(inspect(&mut self.composer, &picture, self.session.world(), &self.session.places, most))
     }
 
@@ -190,10 +216,8 @@ impl<G: Game> Host<G> {
     pub fn other(&mut self, verb: &str, args: &Value) -> Option<Result<Value>> {
         Some(match verb {
             "press" => self.press(args),
-            "hold" => named(args, "hold", &["name"]).and_then(|name| self.session.controls.hold(name, None)).map(done),
-            "release" => {
-                named(args, "release", &["name"]).and_then(|name| self.session.controls.release(name)).map(done)
-            }
+            "hold" => named(args, "hold", &["name"]).and_then(|name| self.key(name, true, None)),
+            "release" => named(args, "release", &["name"]).and_then(|name| self.key(name, false, None)),
             "axis" => named(args, "axis", &["name", "value"]).and_then(|name| {
                 let value = match &args["value"] {
                     Value::Null => None,
@@ -204,8 +228,10 @@ impl<G: Game> Host<G> {
             "point" => self.point(args),
             "controls" => Ok(self.session.controls.to_value()),
             "inspect" => self.look(args),
+            "ui" => self.tree(args),
+            "act" => self.act_verb(args),
             "restart" => self.restart(args),
-            _ => return None,
+            _ => return self.scene_verb(verb, args),
         })
     }
 
@@ -213,7 +239,68 @@ impl<G: Game> Host<G> {
     fn press(&mut self, args: &Value) -> Result<Value> {
         let name = named(args, "press", &["name", "ticks"])?;
         let ticks = whole(args, "ticks", 1)?;
-        self.session.controls.hold(name, Some(ticks as u32)).map(done)
+        self.key(name, true, Some(ticks as u32))
+    }
+
+    /// Press or release an action or a key. The interface gets a key first, as in a window. An action goes to the
+    /// game at once.
+    pub fn key(&mut self, name: &str, down: bool, ticks: Option<u32>) -> Result<Value> {
+        let is_action = self.session.controls.bindings().actions().contains_key(name);
+        if !is_action && let Some(event) = Menu::named(name, down) {
+            let mut commands = self.describe_ui(self.size, false)?;
+            if self.menu.input(event) {
+                commands.extend(self.describe_ui(self.size, false)?);
+                if ticks.is_some()
+                    && let Some(up) = Menu::named(name, false)
+                {
+                    self.menu.input(up);
+                    commands.extend(self.describe_ui(self.size, false)?);
+                }
+                return Ok(json!({"used_by": "ui", "commands": commands}));
+            }
+        }
+        match down {
+            true => self.session.controls.hold(name, ticks).map(done),
+            false => self.session.controls.release(name).map(done),
+        }
+    }
+
+    /// Something for the interface that has no name. `true` if it was used there.
+    pub fn event(&mut self, event: agentengine_ui::Event) -> Result<bool> {
+        self.describe_ui(self.size, false)?;
+        let used = self.menu.input(event);
+        self.describe_ui(self.size, false)?;
+        Ok(used)
+    }
+
+    /// Do something to a widget, as a player would. Returns the commands that came of it.
+    pub fn act(&mut self, path: &str, act: agentengine_ui::Act) -> Result<Vec<Value>> {
+        let mut commands = self.describe_ui(self.size, true)?;
+        self.menu.ui()?.act(path, act)?;
+        // A button that was pressed comes up again, and a row that was out of view is there.
+        for _ in 0..2 {
+            commands.extend(self.describe_ui(self.size, true)?);
+            if let Some(fault) = self.menu.ui()?.take_refused().into_iter().next() {
+                return Err(fault);
+            }
+        }
+        Ok(commands)
+    }
+
+    fn act_verb(&mut self, args: &Value) -> Result<Value> {
+        known(args, "act", &["path", "act", "value"])?;
+        let path = args["path"].as_str().ok_or_else(|| {
+            Fault::new("`act` needs the `path` of a widget")
+                .fix("`ui` shows them, and {\"path\": \"menu/play\"} clicks one")
+        })?;
+        let act = act_of(args["act"].as_str().unwrap_or("click"), &args["value"])?;
+        Ok(json!({"commands": self.act(path, act)?}))
+    }
+
+    fn tree(&mut self, args: &Value) -> Result<Value> {
+        known(args, "ui", &["path"])?;
+        self.describe_ui(self.size, true)?;
+        self.menu.text(args["path"].as_str().unwrap_or_default()).map(Value::from)
     }
 
     fn point(&mut self, args: &Value) -> Result<Value> {
@@ -223,9 +310,16 @@ impl<G: Game> Host<G> {
             (None, None, Some(name)) => self.find(name)?,
             _ => return Err(Fault::new("`point` needs `x` and `y` in pixels, or an `entity`")),
         };
-        let at_canvas = self.to_canvas(at);
-        self.session.controls.point(at_canvas);
+        self.pointer(at)?;
         Ok(json!([at.x.round(), at.y.round()]))
+    }
+
+    /// Move the pointer to a pixel.
+    pub fn pointer(&mut self, at: Vec2) -> Result<()> {
+        if !self.event(agentengine_ui::Event::Pointer(at))? {
+            self.session.controls.point(self.to_canvas(at));
+        }
+        Ok(())
     }
 
     /// The middle of an entity in the picture of the player.
@@ -273,7 +367,7 @@ fn done((): ()) -> Value {
 }
 
 /// A misspelt argument would otherwise be ignored without a word.
-fn known(args: &Value, verb: &str, names: &[&str]) -> Result<()> {
+pub fn known(args: &Value, verb: &str, names: &[&str]) -> Result<()> {
     let keys = args.as_object().into_iter().flatten().map(|(key, _)| key);
     match keys.into_iter().find(|key| !names.contains(&key.as_str())) {
         Some(key) => {
@@ -283,14 +377,19 @@ fn known(args: &Value, verb: &str, names: &[&str]) -> Result<()> {
     }
 }
 
-fn named<'a>(args: &'a Value, verb: &str, names: &[&str]) -> Result<&'a str> {
+pub fn named<'a>(args: &'a Value, verb: &str, names: &[&str]) -> Result<&'a str> {
     known(args, verb, names)?;
     args["name"].as_str().ok_or_else(|| {
-        Fault::new(format!("`{verb}` needs a `name`")).fix("`controls` lists them; a key such as `space` works too")
+        let list = if verb.starts_with("scene") {
+            "`scenes` lists them"
+        } else {
+            "`controls` lists them; a key such as `space` works too"
+        };
+        Fault::new(format!("`{verb}` needs a `name`")).fix(list)
     })
 }
 
-fn whole(args: &Value, key: &str, usual: u64) -> Result<u64> {
+pub fn whole(args: &Value, key: &str, usual: u64) -> Result<u64> {
     match &args[key] {
         Value::Null => Ok(usual),
         value => value.as_u64().ok_or_else(|| Fault::new(format!("`{key}` is no whole number: {value}"))),

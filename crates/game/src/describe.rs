@@ -1,4 +1,5 @@
 //! The types of a game as text, for somebody who has not read its code.
+use crate::base::Base;
 use crate::game::Game;
 use agentengine_core::{Fault, Result};
 use agentengine_reflect::{Reflect, Shape, Shapes, TypeKind, TypeShape, Value, closest, json};
@@ -6,7 +7,8 @@ use agentengine_world::Types;
 use std::fmt::Write;
 
 /// Everything, or what has to do with `about`: a type, a component, a command or a field.
-pub fn describe<G: Game>(types: &Types, about: &str) -> Result<String> {
+pub fn describe<G: Game>(base: &Base, about: &str) -> Result<String> {
+    let types = &*base.types;
     let mut shapes = Shapes::default();
     let command = G::Command::describe(&mut shapes);
     let commands = shapes.types().count();
@@ -22,7 +24,10 @@ pub fn describe<G: Game>(types: &Types, about: &str) -> Result<String> {
     let text = plain(&shapes.text());
     let blocks: Vec<(&TypeShape, &str)> = shapes.types().zip(text.trim_end().split("\n\n")).collect();
     let mut out = String::new();
-    if about.is_empty() {
+    if about == "scenes" {
+        return Ok(agentengine_scene::describe(types));
+    }
+    if about.is_empty() || about == "commands" {
         let _ = writeln!(out, "# {}: commands\n", G::NAME);
         let examples = examples(&command, &shapes);
         if examples.is_empty() {
@@ -36,6 +41,9 @@ pub fn describe<G: Game>(types: &Types, about: &str) -> Result<String> {
         blocks[..commands].iter().for_each(|(_, block)| {
             let _ = writeln!(out, "\n{block}");
         });
+        if !about.is_empty() {
+            return Ok(out);
+        }
         let _ = writeln!(out, "\n# State, and what it is made of\n");
         out.push_str("`state` and `set` take paths into it, such as `world/player/transform/position/y`.\n");
         blocks[commands..].iter().filter(|(shape, _)| !is_known(shape)).for_each(|(_, block)| {
@@ -51,9 +59,11 @@ pub fn describe<G: Game>(types: &Types, about: &str) -> Result<String> {
         }
         let _ = writeln!(out, "Of the engine: {}", names(true));
         out.push_str("Ask for one with `about`, such as {\"about\": \"material\"}.\n");
-        if !G::scenes().is_empty() {
-            let _ = writeln!(out, "\n# Scenes\n\n{}", G::scenes().join(", "));
+        let scenes = base.names::<G>();
+        if !scenes.is_empty() {
+            let _ = writeln!(out, "\n# Scenes\n\n{}", scenes.join(", "));
         }
+        out.push_str("\nHow scene files are written: {\"about\": \"scenes\"}.\n");
         return Ok(out);
     }
     let same = |name: &str| name.eq_ignore_ascii_case(about) || name.replace('_', "").eq_ignore_ascii_case(about);

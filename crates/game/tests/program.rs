@@ -59,6 +59,15 @@ fn game(root: &Path, args: &[&str]) -> Process {
     process
 }
 
+/// It ends with the test, also with one that fails.
+struct Running(std::process::Child);
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
 fn result(output: &Output) -> Value {
     let text = String::from_utf8_lossy(&output.stdout);
     agentengine_reflect::serde_json::from_str(text.lines().last().unwrap_or_default())
@@ -79,7 +88,7 @@ fn connect(root: &Path) -> Client {
 }
 
 fn agents_steer_a_game_without_a_window(root: &Path) {
-    let mut child = game(root, &["--headless"]).spawn().unwrap();
+    let mut child = Running(game(root, &["--headless"]).spawn().unwrap());
     let mut client = connect(root);
     let mut ask = |verb: &str, args: Value| match client.call(verb, args) {
         Ok(answer) => answer.value,
@@ -100,12 +109,12 @@ fn agents_steer_a_game_without_a_window(root: &Path) {
     ask("restart", json!({}));
     assert_eq!(ask("state", json!({"paths": ["count"]}))["count"], 0);
     ask("quit", json!({}));
-    assert!(child.wait().unwrap().success());
+    assert!(child.0.wait().unwrap().success());
 }
 
 fn a_panic_leaves_what_is_needed_to_repair_it(root: &Path) {
     // Started by an agent, who gets the fault as the answer.
-    let mut child = game(root, &["--headless"]).stderr(std::process::Stdio::null()).spawn().unwrap();
+    let mut child = Running(game(root, &["--headless"]).stderr(std::process::Stdio::null()).spawn().unwrap());
     let mut client = connect(root);
     client.call("step", json!({"count": 2})).unwrap();
     client.call("send", json!({"command": "break"})).unwrap();
@@ -113,7 +122,7 @@ fn a_panic_leaves_what_is_needed_to_repair_it(root: &Path) {
     assert!(failure.cause.contains("the trap has closed (in tick 5)"), "{failure}");
     assert!(failure.file.ends_with("program.rs") && failure.fix.contains("--replay"), "{failure}");
     client.call("quit", json!({})).unwrap();
-    child.wait().unwrap();
+    child.0.wait().unwrap();
 
     let find = |ending: &str| -> PathBuf {
         let all = std::fs::read_dir(root.join(".x/crash")).unwrap().map(|entry| entry.unwrap().path());

@@ -4,7 +4,7 @@ use agentengine_core::{Fault, Result};
 use agentengine_render::{Format as Pixel, Pixels, Texture, TextureKind};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 /// Opened when somebody asks for the first file, so a game without files does not wait for it.
 pub struct Library {
@@ -49,10 +49,7 @@ impl Library {
 
     fn open(&mut self) -> Result<Option<Assets>> {
         if cfg!(feature = "packaged") {
-            let folder = std::env::current_exe().ok().and_then(|exe| exe.parent().map(PathBuf::from));
-            let folder = folder.unwrap_or_default();
-            let pack = folder.join("assets.pack");
-            return if pack.is_file() { Assets::open(&pack).map(Some) } else { Ok(None) };
+            return pack();
         }
         let folder = self.root.join("assets");
         if !folder.is_dir() {
@@ -122,6 +119,17 @@ impl Library {
         self.textures.insert(file.into(), made.clone());
         made.unwrap_or(Texture::White)
     }
+}
+
+/// `assets.pack` beside the program. It is opened once, for the scenes and for everything else.
+pub fn pack() -> Result<Option<Assets>> {
+    static PACK: OnceLock<Result<Option<Assets>>> = OnceLock::new();
+    let open = || {
+        let exe = std::env::current_exe()?;
+        let pack = exe.parent().map(|folder| folder.join("assets.pack")).filter(|pack| pack.is_file());
+        pack.map(Assets::open).transpose()
+    };
+    PACK.get_or_init(open).clone()
 }
 
 fn convert(file: &str, stored: &Stored) -> Result<Texture> {

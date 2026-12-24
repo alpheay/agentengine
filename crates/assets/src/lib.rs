@@ -21,6 +21,7 @@ mod sound;
 mod sources;
 mod store;
 mod svg;
+mod text;
 mod texture;
 mod watch;
 
@@ -32,5 +33,6 @@ pub use model::{Lod, Material, Mesh, Model, Node, Surface, octahedral_decode, oc
 pub use numbers::{NumberType, Numbers};
 pub use sound::{Codec, Sound, Stream};
 pub use store::write_pack;
+pub use text::Text;
 pub use texture::{Format, Region, Texture, add_levels};
 pub use watch::{Change, Watcher};

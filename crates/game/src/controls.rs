@@ -270,6 +270,13 @@ struct Hold {
     /// After so many ticks it is released.
     ticks: Option<u32>,
 }
+impl Hold {
+    /// One tick is over.
+    fn goes_on(&mut self) -> bool {
+        self.ticks = self.ticks.map(|ticks| ticks.saturating_sub(1));
+        self.ticks != Some(0)
+    }
+}
 
 /// What the game asks for while it reads the controls.
 #[derive(Clone, Debug, Default)]
@@ -289,7 +296,10 @@ pub struct Controls {
     down: BTreeSet<Source>,
     pressed: BTreeSet<Source>,
     released: BTreeSet<Source>,
+    /// Actions by name, and until when.
     held: BTreeMap<String, Hold>,
+    /// The same for keys. They are in `down` too, so they do all that a finger does.
+    keys: BTreeMap<Source, Hold>,
     tapped: BTreeSet<String>,
     lifted: BTreeSet<String>,
     axes: BTreeMap<String, f64>,
@@ -318,6 +328,7 @@ impl Controls {
             pressed: BTreeSet::new(),
             released: BTreeSet::new(),
             held: BTreeMap::new(),
+            keys: BTreeMap::new(),
             tapped: BTreeSet::new(),
             lifted: BTreeSet::new(),
             axes: BTreeMap::new(),
@@ -383,9 +394,8 @@ impl Controls {
                 }
             },
         };
-        let is_down = |source: &Source| {
-            f64::from(u8::from(self.down.contains(source) || self.pressed.contains(source) || self.names(*source)))
-        };
+        let is_down =
+            |source: &Source| f64::from(u8::from(self.down.contains(source) || self.pressed.contains(source)));
         let value = |range: &Range| match range {
             Range::Pair(minus, plus) => is_down(plus) - is_down(minus),
             Range::Stick(axis, sign) => {
@@ -395,11 +405,6 @@ impl Controls {
             }
         };
         ranges.iter().map(value).fold(0., |a, b| if b.abs() > a.abs() { b } else { a })
-    }
-
-    /// Somebody holds the key by its name.
-    fn names(&self, source: Source) -> bool {
-        self.held.keys().chain(&self.tapped).any(|name| Source::parse(name).is_ok_and(|own| own == source))
     }
 
     /// Two axes as a direction, never longer than 1.
@@ -481,15 +486,21 @@ impl Controls {
         self.text.clear();
         let lifted = &mut self.lifted;
         self.held.retain(|name, hold| {
-            if let Some(ticks) = &mut hold.ticks {
-                *ticks = ticks.saturating_sub(1);
-                if *ticks == 0 {
-                    lifted.insert(name.clone());
-                    return false;
-                }
+            let goes_on = hold.goes_on();
+            if !goes_on {
+                lifted.insert(name.clone());
             }
-            true
+            goes_on
         });
+        let mut keys = std::mem::take(&mut self.keys);
+        keys.retain(|source, hold| {
+            let goes_on = hold.goes_on();
+            if !goes_on {
+                self.set(*source, false);
+            }
+            goes_on
+        });
+        self.keys = keys;
     }
 
     /// Of a window whose picture has this many pixels.
@@ -563,16 +574,30 @@ impl Controls {
 
     /// Press an action or a key by its name. After `ticks` it is released, or with `None` when told.
     pub(crate) fn hold(&mut self, name: &str, ticks: Option<u32>) -> Result<()> {
-        self.known(name)?;
         // One tick is a tap.
-        self.held.insert(name.into(), Hold { ticks: ticks.map(|n| n.max(1)) });
-        self.tapped.insert(name.into());
+        let hold = Hold { ticks: ticks.map(|n| n.max(1)) };
+        match self.known(name)? {
+            Some(source) => {
+                self.set(source, true);
+                self.keys.insert(source, hold);
+            }
+            None => {
+                self.held.insert(name.into(), hold);
+                self.tapped.insert(name.into());
+            }
+        }
         Ok(())
     }
     pub(crate) fn release(&mut self, name: &str) -> Result<()> {
-        self.known(name)?;
-        if self.held.remove(name).is_some() {
-            self.lifted.insert(name.into());
+        match self.known(name)? {
+            Some(source) => {
+                self.keys.remove(&source);
+                self.set(source, false);
+            }
+            None if self.held.remove(name).is_some() => {
+                self.lifted.insert(name.into());
+            }
+            None => {}
         }
         Ok(())
     }
@@ -597,9 +622,13 @@ impl Controls {
         self.pointer = at;
     }
 
-    fn known(&self, name: &str) -> Result<()> {
-        if self.parsed.actions.contains_key(name) || Source::parse(name).is_ok() {
-            return Ok(());
+    /// `None` is an action, whose name counts more than that of a key.
+    fn known(&self, name: &str) -> Result<Option<Source>> {
+        if self.parsed.actions.contains_key(name) {
+            return Ok(None);
+        }
+        if let Ok(source) = Source::parse(name) {
+            return Ok(Some(source));
         }
         if self.parsed.axes.contains_key(name) {
             let fix = format!("move it with `axis`: {{\"name\": \"{name}\", \"value\": 1}}");
@@ -697,6 +726,10 @@ mod tests {
         assert!(!c.held("jump") && c.released("jump"));
         c.hold("d", None).unwrap();
         assert_eq!(c.axis("walk"), 1., "a key held by name moves its axis");
+        c.hold("Space", Some(1)).unwrap();
+        assert!(c.pressed("jump") && c.pressed("space"), "and a pressed one does its action");
+        c.end_tick();
+        assert!(!c.held("jump") && c.released("jump") && c.held("d"));
         assert!(c.hold("jmup", None).unwrap_err().fix.contains("`jump`"));
         c.pressed("jmup");
         assert!(c.asks.borrow().unknown.contains("jmup"));

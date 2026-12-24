@@ -1,14 +1,16 @@
 //! From `main` to the end: arguments, the loops with and without a window, and what is left behind.
 use crate::args::{Args, HELP};
+use crate::base::Base;
 use crate::crash::{UNFINISHED, guard};
-use crate::game::{Game, Mouse};
+use crate::files::Files;
+use crate::game::{Game, Mouse, Settings};
 use crate::host::Host;
 use crate::picture::Shot;
-use crate::session::{Saves, Session, State};
+use crate::session::{Saves, Session, State, same_scenes};
 use crate::sound::Speaker;
 use agentengine_core::{Fault, Result};
 use agentengine_gpu::Gpu;
-use agentengine_platform::{App, Desktop, GameFolders, Input, MouseMode, Window, WindowAttributes};
+use agentengine_platform::{App, Clipboard, Desktop, GameFolders, Input, MouseMode, Window, WindowAttributes};
 use agentengine_reflect::{Reflect, Shapes, Value, json};
 use agentengine_sim::{Clock, Replay, check};
 use std::path::Path;
@@ -28,7 +30,7 @@ pub fn run<G: Game>() {
         }
     };
     if args.help {
-        println!("{}\n\n{HELP}\n{}", G::NAME, keys::<G>());
+        println!("{}\n\n{HELP}\n{}", G::NAME, keys::<G>(&args.folder()));
         return;
     }
     // Everything is gone before the program ends, such as the file of the socket.
@@ -44,7 +46,7 @@ pub fn run<G: Game>() {
     }
 }
 
-fn keys<G: Game>() -> String {
+fn keys<G: Game>(folder: &Path) -> String {
     let bindings = crate::game::Settings::of::<G>().bindings;
     let all = bindings.actions().iter().chain(bindings.axes());
     let lines: Vec<String> = all.map(|(name, sources)| format!("  {name:<14} {}", sources.join(", "))).collect();
@@ -57,8 +59,9 @@ fn keys<G: Game>() -> String {
     if !commands.is_empty() {
         out += &format!("\ncommands:\n  {}\n", commands.iter().map(Value::to_string).collect::<Vec<_>>().join("\n  "));
     }
-    if !G::scenes().is_empty() {
-        out += &format!("\nscenes: {}\n", G::scenes().join(", "));
+    let scenes = Base::open::<G>(folder).map_or_else(|_| G::scenes(), |base| base.names::<G>());
+    if !scenes.is_empty() {
+        out += &format!("\nscenes: {}\n", scenes.join(", "));
     }
     out
 }
@@ -70,11 +73,14 @@ fn start<G: Game>(args: &Args) -> Result<bool> {
         && !args.headless
         && !args.window
     {
-        return verify::<G>(replay);
+        return verify::<G>(replay, &args.folder());
     }
     let mut session = guard(|| Session::<G>::new(args.seed, args.scene.as_deref(), args.folder()))
         .map_err(|fault| Fault { cause: format!("{} in `Game::new`", fault.cause), ..fault })??;
-    session.talks = true;
+    session.talk();
+    if let Some(root) = &args.root {
+        session.write_to(std::path::absolute(root)?);
+    }
     let _profile = if cfg!(feature = "packaged") {
         // Players have their own folder, and nobody else may write into it.
         let profile = GameFolders { name: G::NAME, old: None }.open_game()?;
@@ -106,7 +112,10 @@ fn read_replay(file: &Path) -> Result<Replay> {
 }
 
 /// Play a recording as fast as possible and compare. One line of JSON tells the result.
-fn verify<G: Game>(replay: &Replay) -> Result<bool> {
+fn verify<G: Game>(replay: &Replay, folder: &Path) -> Result<bool> {
+    let base = Base::open::<G>(folder)?;
+    // As at any other start.
+    Files::new(folder, &Settings::of::<G>().tables).read(true);
     let began = Instant::now();
     let checked = guard(|| check::<State<G>>(replay));
     let ticks = replay.until.0 - replay.from.0;
@@ -126,9 +135,12 @@ fn verify<G: Game>(replay: &Replay) -> Result<bool> {
             Some(difference) => {
                 out["same_until"] = json!(difference.agreed.map(|tick| tick.0));
                 out["differs_at"] = json!(difference.tick.0);
-                out["fix"] = "the game has changed since the recording, or its step uses something that is not in \
-                              its state"
-                    .into();
+                out["fix"] = if same_scenes(replay, &base) {
+                    "the game has changed since the recording, or its step uses something that is not in its state"
+                } else {
+                    "the scene files have changed since the recording"
+                }
+                .into();
                 false
             }
         },
@@ -215,6 +227,7 @@ mod socket {
         while !host.session.quit {
             let held = socket.serve(&mut host);
             host.session.sounds.clear();
+            host.menu.sounds.clear();
             if held {
                 (clock, last) = (Clock::default(), Instant::now());
                 if host.asked.get().elapsed() > FORGOTTEN {
@@ -292,6 +305,8 @@ fn window<G: Game>(host: Host<G>, args: &Args) -> Result<bool> {
         failed: false,
     };
     screen.host.session.smooth = true;
+    // A tick comes with every picture, and an agent waits longer than one.
+    screen.host.session.files.pause = Duration::from_millis(25);
     if let Some(ticks) = screen.end {
         screen.end = Some(screen.host.session.tick.0 + ticks);
     }
@@ -374,6 +389,11 @@ impl<G: Game> Screen<G> {
     }
 
     fn input(&mut self, event: &Input) {
+        // The interface comes first. What the window is like concerns both.
+        let used = self.host.menu.window(event);
+        if used && !matches!(event, Input::Focus(_) | Input::Resize { .. } | Input::Quit) {
+            return;
+        }
         match event {
             Input::Quit => self.host.session.quit = true,
             Input::Resize { width, height, .. } if *width > 0 && *height > 0 => {
@@ -419,7 +439,19 @@ impl<G: Game> Screen<G> {
 
     fn draw(&mut self, desktop: &mut Desktop) -> Result<bool> {
         let held = self.socket.serve(&mut self.host);
-        self.advance(held);
+        let now = Instant::now();
+        let elapsed = now - std::mem::replace(&mut self.last, now);
+        // Animations go on while the game stands still.
+        self.host.menu.clock += elapsed.as_secs_f64();
+        if self.host.menu.waits && self.host.session.broken.is_none() {
+            // What was clicked belongs to the next tick.
+            let size = self.host.size;
+            if let Err(fault) = self.host.describe_ui(size, false) {
+                self.host.session.fault(&fault);
+                self.host.session.broken = Some(fault);
+            }
+        }
+        self.advance(held, elapsed);
         if std::mem::take(&mut self.host.session.played) {
             self.socket.hold(true);
         }
@@ -429,6 +461,13 @@ impl<G: Game> Screen<G> {
             return Ok(false);
         }
         let mouse = if held || session.broken.is_some() { Mouse::Visible } else { session.state.game.mouse() };
+        desktop.cursor(self.host.menu.cursor());
+        desktop.text_field(self.host.menu.caret());
+        if let Some(text) = self.host.menu.take_clipboard()
+            && let Err(fault) = Clipboard::new().and_then(|mut clipboard| clipboard.set(&text))
+        {
+            self.host.session.once(&fault);
+        }
         desktop.mouse_mode(match mouse {
             Mouse::Visible => MouseMode::Visible,
             Mouse::Hidden => MouseMode::Hidden,
@@ -445,9 +484,7 @@ impl<G: Game> Screen<G> {
     }
 
     /// The ticks that are due.
-    fn advance(&mut self, held: bool) {
-        let now = Instant::now();
-        let elapsed = now - std::mem::replace(&mut self.last, now);
+    fn advance(&mut self, held: bool, elapsed: Duration) {
         let session = &mut self.host.session;
         let waits = session.settings.pauses && !session.controls.focused();
         if held || waits {
@@ -465,7 +502,8 @@ impl<G: Game> Screen<G> {
                 session.step();
             }
         }
-        let (sounds, music) = (std::mem::take(&mut session.sounds), session.music.take());
+        let (mut sounds, music) = (std::mem::take(&mut session.sounds), session.music.take());
+        sounds.append(&mut self.host.menu.sounds);
         if let Some(speaker) = &mut self.speaker {
             speaker.play(sounds, &mut self.host.composer.library);
             if let Some(music) = music {

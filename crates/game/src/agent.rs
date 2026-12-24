@@ -38,7 +38,7 @@ impl<G: Game> SimSide for Host<G> {
         outline(&self.session.state.game, path, depth)
     }
     fn describe(&self, about: &str) -> Result<String> {
-        describe::<G>(&self.session.types, about)
+        describe::<G>(self.session.base(), about)
     }
     fn save(&self) -> Result<Vec<u8>> {
         Ok(self.session.save())
@@ -86,14 +86,14 @@ impl<G: Game> SimSide for Host<G> {
         self.session.times()
     }
     fn scenarios(&self) -> Vec<String> {
-        let mut all = G::scenes();
+        let mut all = self.session.base().names::<G>();
         if !all.iter().any(|name| name == START) {
             all.insert(0, START.into());
         }
         all
     }
     fn scenario(&mut self, name: &str) -> Result<()> {
-        let own = G::scenes();
+        let own = self.session.base().names::<G>();
         if name == START && !own.iter().any(|own| own == name) {
             return self.session.restart(None);
         }
@@ -131,31 +131,25 @@ impl<G: Game> RenderSide for Host<G> {
         self.spent.clone()
     }
     fn input(&mut self, input: Input) -> Result<()> {
-        let controls = &mut self.session.controls;
         match input {
-            Input::Key { name, down } => {
-                if down {
-                    controls.hold(&name, None)
-                } else {
-                    controls.release(&name)
-                }
-            }
+            Input::Key { name, down } => self.key(&name, down, None).map(drop),
             Input::Button { name, down } => {
                 // `left` alone is a key.
                 let name = if name.contains(' ') { name } else { format!("mouse {name}") };
-                if down { controls.hold(&name, None) } else { controls.release(&name) }
+                self.key(&name, down, None).map(drop)
             }
-            Input::Pointer { x, y } => {
-                let at = self.to_canvas(Vec2::new(x as f32, y as f32));
-                self.session.controls.point(at);
-                Ok(())
-            }
+            Input::Pointer { x, y } => self.pointer(Vec2::new(x as f32, y as f32)),
             Input::Wheel { x, y } => {
-                controls.input(&Event::Wheel { delta: Vec2::new(x as f32, y as f32), at: Vec2::ZERO });
+                let delta = Vec2::new(x as f32, y as f32);
+                if !self.event(agentengine_ui::Event::Wheel(delta))? {
+                    self.session.controls.input(&Event::Wheel { delta, at: Vec2::ZERO });
+                }
                 Ok(())
             }
             Input::Text(text) => {
-                controls.input(&Event::Text(text));
+                if !self.event(agentengine_ui::Event::Text(text.clone()))? {
+                    self.session.controls.input(&Event::Text(text));
+                }
                 Ok(())
             }
         }

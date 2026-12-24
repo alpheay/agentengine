@@ -20,7 +20,7 @@ pub struct Args {
     pub window: bool,
     /// End after this many ticks.
     pub ticks: Option<u64>,
-    /// Where `.x` goes, and where the files of the game are.
+    /// Where `.x` goes: the socket, saves and recordings.
     pub root: Option<PathBuf>,
     pub speed: f64,
     pub mute: bool,
@@ -72,7 +72,8 @@ pub const HELP: &str = "\
                   With --window or --headless it is played there instead
 --ticks N         end after N ticks. With --headless as fast as possible, and prints the result as JSON
 --speed X         how fast the game runs (default 1)
---root FOLDER     the folder of the game, with its files and `.x/run` (default: that of its Cargo.toml)
+--root FOLDER     where `.x` goes, with the socket, saves and recordings. The files of the game are then in the
+                  present folder, and without this both are in that of its Cargo.toml
 --mute            no sound";
 
 impl Args {
@@ -124,16 +125,14 @@ impl Args {
         Ok(out)
     }
 
-    /// The folder of the game.
+    /// The folder with the files of the game. A tool that names a root starts the game there, and can itself have
+    /// been started by cargo for another package.
     pub(crate) fn folder(&self) -> PathBuf {
-        let given = self.root.clone().or_else(|| std::env::var_os("CARGO_MANIFEST_DIR").map(PathBuf::from));
-        let folder = given.or_else(|| {
-            // Started without cargo, for example from `target/debug` in the folder of the game.
-            let here = std::env::current_dir().ok()?;
-            here.ancestors().find(|folder| folder.join("Cargo.toml").is_file()).map(PathBuf::from).or(Some(here))
-        });
-        let folder = folder.unwrap_or_default();
-        std::path::absolute(&folder).unwrap_or(folder)
+        let here = std::env::current_dir().unwrap_or_default();
+        let cargo = std::env::var_os("CARGO_MANIFEST_DIR").filter(|_| self.root.is_none()).map(PathBuf::from);
+        // Started without cargo, for example from `target/debug` in the folder of the game.
+        let above = || here.ancestors().find(|folder| folder.join("Cargo.toml").is_file()).map(PathBuf::from);
+        cargo.or_else(above).unwrap_or(here.clone())
     }
 }
 

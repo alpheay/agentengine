@@ -347,6 +347,7 @@ pub struct Hidden;
 
 /// The components of this crate and the transforms, so that agents and files can name them.
 pub fn types(types: &mut Types) {
-    types.add::<agentengine_world::Transform>().add::<agentengine_world::Transform2>();
+    // The transforms too.
+    agentengine_scene::types(types);
     types.add::<Mesh>().add::<Material>().add::<Light>().add::<Camera>().add::<Sky>().add::<Hidden>();
 }

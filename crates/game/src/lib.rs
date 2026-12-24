@@ -2,6 +2,7 @@
 #[cfg(all(feature = "remote", not(feature = "packaged")))]
 mod agent;
 mod args;
+mod base;
 mod controls;
 mod crash;
 mod describe;
@@ -12,10 +13,12 @@ mod host;
 mod inspect;
 mod library;
 mod look;
+mod menu;
 mod picture;
 mod places;
 mod play;
 mod run;
+mod scenes;
 mod session;
 mod shapes;
 mod sky;
@@ -37,6 +40,11 @@ pub use sound::SOUNDS;
 pub use tuning::Tuning;
 pub use view::{Eye, SIDES, Sight};
 
+/// Scenes and prefabs as files, see [`Start::load`].
+pub use agentengine_scene as scene;
+/// Widgets for [`Game::ui`].
+pub use agentengine_ui as ui;
+
 /// What almost every file of a game needs: `use agentengine_game::prelude::*;`
 pub mod prelude {
     pub use crate::{
@@ -44,6 +52,7 @@ pub mod prelude {
         Sky, Start, Step, Tuning,
     };
     pub use agentengine_core::{Color, Fault, Quat, Rect2, Result, Tick, Vec2, Vec3};
-    pub use agentengine_reflect::{Reflect, Value, json};
-    pub use agentengine_world::{Component, Entity, Random, Transform, Transform2, Types, World};
+    pub use agentengine_reflect::{Component, Reflect, Value, json};
+    pub use agentengine_ui::{Anchor, Theme, Ui};
+    pub use agentengine_world::{Entity, Random, Transform, Transform2, Types, World};
 }

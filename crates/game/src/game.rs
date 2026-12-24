@@ -1,11 +1,14 @@
 //! What a game is, and what it gets to work with.
+use crate::base::{Base, shown};
 use crate::controls::{Bindings, Controls};
 use crate::frame::{Frame, Marks};
+use crate::tuning::Tuning;
 use agentengine_core::{Color, Fault, Reload, Result, Tick, Vec3};
-use agentengine_reflect::{Reflect, Value};
+use agentengine_reflect::{Reflect, Value, closest};
+use agentengine_scene::{Changes, Scenes};
+use agentengine_ui::{Theme, Ui};
 use agentengine_world::{Entity, Random, Types, World};
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::path::Path;
 
 /// A game: its state, what may be asked of it, and how it is shown.
 ///
@@ -30,7 +33,8 @@ pub trait Game: Reflect + Sized + 'static {
     /// The components of the game, and those of the libraries that it uses. Those of this crate are there.
     fn types(_types: &mut Types) {}
 
-    /// The names that `start.scene` can have. Agents can jump to them while the game runs.
+    /// The names that `start.scene` can have, beside those of the scene files. Agents can jump to them while the
+    /// game runs.
     fn scenes() -> Vec<String> {
         Vec::new()
     }
@@ -47,12 +51,53 @@ pub trait Game: Reflect + Sized + 'static {
         None
     }
 
+    /// The same to change it. With this, scene files change the entities while the game runs.
+    fn world_mut(&mut self) -> Option<&mut World> {
+        None
+    }
+
     /// Turn what the player does into commands. Called once before every tick. Nothing can be changed here,
     /// so that a recording holds everything.
     fn controls(&self, _input: &Controls, _send: &mut Vec<Self::Command>) {}
 
     /// Whatever is not an entity: score, menus, the camera that follows.
     fn draw(&self, _frame: &mut Frame) {}
+
+    /// Menus, dialogs and whatever else the player clicks, over what [`draw`](Self::draw) shows. It is described anew
+    /// for every picture. What the player does with it is sent as commands:
+    ///
+    /// ```
+    /// # use agentengine_game::prelude::*;
+    /// # #[derive(Clone, Reflect)] enum Command { Play, Volume(f32) }
+    /// # #[derive(Clone, Reflect)] struct Pong { paused: bool, volume: f32 }
+    /// # impl Game for Pong {
+    /// #     const NAME: &str = "pong";
+    /// #     type Command = Command;
+    /// #     fn new(_: &mut Start) -> Result<Self> { Ok(Self { paused: true, volume: 1. }) }
+    /// #     fn step(&mut self, _: &mut Step<Command>) {}
+    /// fn ui(&self, ui: &mut Ui, send: &mut Vec<Command>) {
+    ///     if self.paused {
+    ///         ui.anchor(Anchor::Center).width(320).id("menu").panel(|ui| {
+    ///             ui.heading("Paused");
+    ///             let mut volume = self.volume;
+    ///             if ui.slider("Volume", &mut volume, 0.0..=1.0).changed() {
+    ///                 send.push(Command::Volume(volume));
+    ///             }
+    ///             if ui.primary().button("Play").clicked() || ui.back() {
+    ///                 send.push(Command::Play);
+    ///             }
+    ///         });
+    ///     }
+    /// }
+    /// # }
+    /// # let mut play = Play::<Pong>::new(1).unwrap();
+    /// # play.act("menu/volume", "set", 0.5).unwrap();
+    /// # play.click("menu/play").unwrap();
+    /// # assert!(play.shows("Paused").unwrap());
+    /// ```
+    ///
+    /// The game does not get the keys and clicks that a widget has used.
+    fn ui(&self, _ui: &mut Ui, _send: &mut Vec<Self::Command>) {}
 
     /// What the pointer does in the window.
     fn mouse(&self) -> Mouse {
@@ -94,6 +139,11 @@ pub struct Settings {
     pub fine: bool,
     /// Stand still while the player looks at another window.
     pub pauses: bool,
+    /// Colors and sizes of the interface: `Some(&THEME)` with
+    /// `static THEME: Tuning<Theme> = Tuning::new("theme.toml", include_str!("../theme.toml"));`
+    pub theme: Option<&'static Tuning<Theme>>,
+    /// The quiet clicks of buttons and menus.
+    pub ui_sounds: bool,
 }
 
 impl Settings {
@@ -112,8 +162,11 @@ impl Settings {
             overlays: Vec::new(),
             fine: true,
             pauses: false,
+            theme: None,
+            ui_sounds: true,
         };
         G::settings(&mut settings);
+        settings.tables.extend(settings.theme.map(|theme| theme as &dyn Reload));
         settings
     }
 }
@@ -121,28 +174,65 @@ impl Settings {
 /// Everything that a first state may depend on.
 pub struct Start {
     pub seed: u64,
-    /// From `--scene`, or from an agent. One of [`Game::scenes`].
+    /// From `--scene`, or from an agent. One of [`Game::scenes`] or a scene file.
     pub scene: Option<String>,
     /// Made from the seed. Keep it in the state.
     pub random: Random,
-    pub(crate) types: Arc<Types>,
-    pub(crate) root: PathBuf,
+    pub(crate) base: Base,
 }
 
 impl Start {
     /// An empty world that knows all components by name. `World::new` does not.
     pub fn world(&self) -> World {
-        World::with_types((*self.types).clone())
+        self.base.world()
     }
+
+    /// A world with the entities of a scene file: the one that was asked for with `--scene`, or else
+    /// `assets/scenes/<usual>.toml`.
+    pub fn load(&self, usual: &str) -> Result<World> {
+        let asked = self.scene.as_deref().filter(|name| self.base.has_scene(name));
+        let name = asked.unwrap_or(usual);
+        if !self.base.has_scene(name) {
+            let fault = Fault::new("there is no such scene file").at(format!("assets/scenes/{name}.toml"), 0);
+            return Err(if self.base.scenes.scenes().next().is_none() {
+                fault.fix(format!(
+                    "write it below {}, or make the entities with `start.world()`",
+                    self.base.folder.display()
+                ))
+            } else {
+                fault.fix(closest(name, self.base.scenes.scenes()))
+            });
+        }
+        let mut world = self.world();
+        self.base.scenes.load(&mut world, name).map_err(shown)?;
+        Ok(world)
+    }
+    /// Make an entity from `assets/prefabs/<prefab>.toml`, see [`Step::spawn`].
+    pub fn spawn(&self, world: &mut World, prefab: &str, name: &str, changes: impl Into<Changes>) -> Result<Entity> {
+        self.base.scenes.spawn(world, prefab, name, changes).map_err(shown)
+    }
+    /// All scene files, for everything else that they can do.
+    pub fn files(&self) -> &Scenes {
+        &self.base.scenes
+    }
+
     /// The folder of the game.
     pub fn folder(&self) -> &Path {
-        &self.root
+        &self.base.folder
     }
-    /// A text file in the folder of the game, for a level or a dialogue.
+    /// A text file in the folder of the game, for a level or a dialogue. Name it `assets/<name>.toml`, or a build for
+    /// players will not have it.
     pub fn read(&self, path: &str) -> Result<String> {
-        std::fs::read_to_string(self.root.join(path)).map_err(|e| {
-            Fault::from(e).at(path, 0).fix(format!("put the file into {}, or start with --root", self.root.display()))
-        })
+        // In the build for players the texts are in the pack.
+        if let Some(asset) = path.strip_prefix("assets/")
+            && cfg!(feature = "packaged")
+            && let Some(assets) = crate::library::pack()?
+        {
+            return assets.get::<agentengine_assets::Text>(asset).map(|text| text.0.clone());
+        }
+        let folder = self.folder();
+        std::fs::read_to_string(folder.join(path))
+            .map_err(|e| Fault::from(e).at(path, 0).fix(format!("put the file into {}", folder.display())))
     }
 }
 
@@ -195,6 +285,7 @@ pub(crate) struct Told {
     pub marks: Marks,
     pub cuts: Vec<Entity>,
     pub asks: Vec<Ask>,
+    pub faults: Vec<Fault>,
 }
 
 /// One tick of a game.
@@ -208,20 +299,35 @@ pub struct Step<'a, C> {
     /// Since the start, by the count of ticks.
     pub time: f64,
     pub(crate) told: &'a mut Told,
-    pub(crate) types: &'a Arc<Types>,
-    pub(crate) root: fn() -> PathBuf,
+    pub(crate) base: &'a Base,
 }
 
 impl<C> Step<'_, C> {
     /// To begin again: `*self = Self::new(&mut step.start(self.random.bits(), None))?`. The ticks go on counting.
     pub fn start(&self, seed: u64, scene: Option<&str>) -> Start {
-        Start {
-            seed,
-            scene: scene.map(str::to_owned),
-            random: Random::new(seed),
-            types: self.types.clone(),
-            root: (self.root)(),
-        }
+        Start { seed, scene: scene.map(str::to_owned), random: Random::new(seed), base: self.base.clone() }
+    }
+
+    /// Make an entity from `assets/prefabs/<prefab>.toml`, for example
+    /// `step.spawn(&mut self.world, "bullet", "", at)`.
+    ///
+    /// The name can be empty. `changes` is what is different in this one: `()`, a place as `Vec3`, `Vec2` or
+    /// `Transform`, or `json!({"health": {"now": 5}})`. After a mistake nothing is made, and the log tells why.
+    pub fn spawn(
+        &mut self,
+        world: &mut World,
+        prefab: &str,
+        name: &str,
+        changes: impl Into<Changes>,
+    ) -> Option<Entity> {
+        let made = self.base.scenes.spawn(world, prefab, name, changes);
+        made.map_err(|fault| self.told.faults.push(shown(fault))).ok()
+    }
+    /// Add the entities of a scene file to the world. The others stay: `agentengine_scene::unload` removes those of
+    /// a scene. After a mistake nothing is added, and the log tells why.
+    pub fn load_scene(&mut self, world: &mut World, name: &str) -> bool {
+        let made = self.base.scenes.load(world, name);
+        made.map_err(|fault| self.told.faults.push(shown(fault))).is_ok()
     }
 
     /// Play a sound: a file below `assets` such as `hit.wav`, or without an ending one that the engine makes,

@@ -29,6 +29,8 @@ agentengine-render.workspace = true
 agentengine-canvas.workspace = true
 agentengine-platform.workspace = true
 agentengine-assets.workspace = true
+agentengine-scene.workspace = true
+agentengine-ui.workspace = true
 agentengine-audio.workspace = true
 agentengine-remote = { workspace = true, optional = true, features = ["server"] }
 agentengine-testkit.workspace = true

@@ -9,7 +9,7 @@ struct Watched {
     table: Option<&'static dyn Reload>,
 }
 
-/// The tuning tables and `input.toml`. Looking costs a few microseconds for each file, so it needs no thread,
+/// The tuning tables, `input.toml` and the scenes. Looking costs a few microseconds for each file, so it needs no thread,
 /// and a change is there before the next tick that somebody asks for.
 pub struct Files {
     watched: Vec<Watched>,
@@ -17,14 +17,44 @@ pub struct Files {
     /// The end of the last look or tick.
     seen: Instant,
     bindings: bool,
+    /// The folder with the scene files, and all of them with their time and length.
+    assets: Option<PathBuf>,
+    scenes: Vec<Stamp>,
+    /// Whoever takes them over sets this back.
+    pub scenes_changed: bool,
+    /// How long nothing has to happen until every step looks again: longer than between two ticks that are
+    /// computed one after the other.
+    pub pause: Duration,
 }
 
+type Stamp = (PathBuf, Option<SystemTime>, u64);
+
 const OFTEN: Duration = Duration::from_millis(100);
-/// Longer than between two ticks that are computed one after the other.
-const PAUSE: Duration = Duration::from_millis(4);
 
 fn changed(file: &Path) -> Option<SystemTime> {
     std::fs::metadata(file).and_then(|data| data.modified()).ok()
+}
+
+/// The scene files as `agentengine_scene` finds them.
+fn stamps(assets: &Path) -> Vec<Stamp> {
+    fn walk(folder: &Path, depth: usize, found: &mut Vec<Stamp>) {
+        for item in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+            let (path, Ok(data)) = (item.path(), item.metadata()) else { continue };
+            if data.is_dir() && depth > 0 {
+                walk(&path, depth - 1, found);
+            } else if path.extension().is_some_and(|ending| ending == "toml") {
+                found.push((path, data.modified().ok(), data.len()));
+            }
+        }
+    }
+    let mut found = Vec::new();
+    walk(&assets.join("scenes"), 8, &mut found);
+    walk(&assets.join("prefabs"), 8, &mut found);
+    if let Ok(data) = std::fs::metadata(assets.join("values.toml")) {
+        found.push((assets.join("values.toml"), data.modified().ok(), data.len()));
+    }
+    found.sort();
+    found
 }
 
 impl Files {
@@ -35,13 +65,37 @@ impl Files {
         let watched = all.map(|(file, table)| Watched { changed: None, file, table }).collect();
         // The first look reads everything: a file can be newer than the program.
         let now = Instant::now();
-        Self { watched, looked: now.checked_sub(OFTEN).unwrap_or(now), seen: now, bindings: true }
+        let assets = watch.then(|| root.join("assets"));
+        Self {
+            watched,
+            looked: now.checked_sub(OFTEN).unwrap_or(now),
+            seen: now,
+            bindings: true,
+            scenes: assets.as_deref().map(stamps).unwrap_or_default(),
+            assets,
+            scenes_changed: false,
+            pause: Duration::from_millis(4),
+        }
+    }
+    /// For somebody who must not see changes.
+    pub fn none() -> Self {
+        let now = Instant::now();
+        Self {
+            watched: Vec::new(),
+            looked: now,
+            seen: now,
+            bindings: false,
+            assets: None,
+            scenes: Vec::new(),
+            scenes_changed: false,
+            pause: OFTEN,
+        }
     }
 
     /// Take over what has changed. A file with a mistake is told, and the old values stay.
     pub fn look(&mut self) -> Vec<Fault> {
         let now = Instant::now();
-        let paused = now.duration_since(self.seen) > PAUSE;
+        let paused = now.duration_since(self.seen) > self.pause;
         self.seen = now;
         if !paused && now.duration_since(self.looked) < OFTEN {
             return Vec::new();
@@ -53,6 +107,12 @@ impl Files {
     /// Read all or only the changed files.
     pub fn read(&mut self, all: bool) -> Vec<Fault> {
         let mut faults = Vec::new();
+        if let Some(assets) = &self.assets {
+            let now = stamps(assets);
+            if now != self.scenes {
+                (self.scenes, self.scenes_changed) = (now, true);
+            }
+        }
         for one in &mut self.watched {
             let now = changed(&one.file);
             if now.is_none() || !all && now == one.changed {

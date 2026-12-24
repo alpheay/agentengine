@@ -3,6 +3,7 @@ use crate::frame::{self, Frame, Marks, fonts};
 use crate::game::Game;
 use crate::library::Library;
 use crate::look::{Camera, Hidden, Sky};
+use crate::menu::{Menu, append};
 use crate::session::Session;
 use crate::sky::{Lit, Weather};
 use crate::stage::{Stage, around, has_scene};
@@ -113,7 +114,13 @@ impl Composer {
         self.fonts.as_mut().ok_or_else(|| Fault::new("no fonts"))
     }
 
-    pub fn compose<G: Game>(&mut self, session: &Session<G>, shot: &Shot) -> Result<Composed> {
+    /// `menu` is the interface over the picture, if it belongs there, and the size that it was described for.
+    pub fn compose<G: Game>(
+        &mut self,
+        session: &Session<G>,
+        shot: &Shot,
+        menu: Option<(&Menu, [u32; 2])>,
+    ) -> Result<Composed> {
         let size = shot.size;
         let world = session.world();
         let scene = world.filter(|world| has_scene(world));
@@ -197,9 +204,14 @@ impl Composer {
         if let Some(world) = world {
             self.overlay(world, session, shot, eye.is_some(), flat, &mut marks);
         }
+        let back = place.affine_inverse();
+        if let Some((menu, laid_out)) = menu.filter(|(menu, _)| !menu.canvas.commands.is_empty()) {
+            let pixels = menu.scale * (f64::from(size[1]) / f64::from(laid_out[1].max(1))) as f32;
+            let view = Transform2D { x: Vec2::new(pixels, 0.), y: Vec2::new(0., pixels), origin: Vec2::ZERO };
+            append(&mut canvas, &menu.canvas, back * view, pixels);
+        }
         let own = canvas.commands.len();
         // From here on in pixels, so that it is as clear in a small picture.
-        let back = place.affine_inverse();
         canvas.clip(None);
         canvas.draw_set_transform_matrix(back);
         canvas.text_options.oversampling = 1.;
@@ -237,7 +249,11 @@ impl Composer {
             let [radius, strength] = lit.contact;
             self.stage.contact(radius, strength);
         }
-        let images = images.into_iter().collect();
+        let drawn = canvas.commands.iter().filter_map(|command| match command {
+            Draw::Image { image, .. } => Some(image.path.to_string()),
+            _ => None,
+        });
+        let images = images.into_iter().chain(drawn).collect();
         Ok(Composed { size, eye, lit, background, time: tick, canvas, own, place, flat, images, faults })
     }
 
@@ -745,7 +761,7 @@ mod tests {
         old.session.load(&fresh.session.save()).unwrap();
         assert_eq!(old.take(&shot).unwrap().mismatches(&first).unwrap(), 0);
         // As a window draws it.
-        let picture = old.composer.compose(&old.session, &shot).unwrap();
+        let picture = old.composer.compose(&old.session, &shot, None).unwrap();
         let Host { composer, .. } = &mut fresh;
         let mut painter = Painter::new(Arc::new(Gpu::headless().unwrap()), std::path::Path::new(""), true).unwrap();
         let painted = painter.paint(picture, composer, true).unwrap();
@@ -790,7 +806,7 @@ mod tests {
                 session.state.game.world.with(sky, Sky::new(mood));
                 let shot = Shot { caption: format!("{mood:?}"), ..Shot::new([960, 540]) };
                 let began = std::time::Instant::now();
-                let picture = composer.compose(&session, &shot).unwrap();
+                let picture = composer.compose(&session, &shot, None).unwrap();
                 assert!(picture.faults.is_empty(), "{:?}", picture.faults);
                 let painted = painter.paint(picture, &mut composer, false).unwrap();
                 cells.push(painter.read(&painted, shot.size).unwrap());

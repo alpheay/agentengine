@@ -1,6 +1,7 @@
 //! A game in a test: a player with exact fingers and good eyes.
 use crate::game::{Game, Sound};
 use crate::host::Host;
+use crate::menu::act_of;
 use crate::picture::Shot;
 use crate::session::{Saves, Session, State};
 use crate::view::Sight;
@@ -65,16 +66,16 @@ impl<G: Game> Play<G> {
     /// Panics if there is none of this name, like all methods here that name one.
     #[track_caller]
     pub fn press(&mut self, name: &str) -> &mut Self {
-        self.expect(|c| c.hold(name, Some(1)))
+        self.key(name, true, Some(1))
     }
     /// Until [`release`](Self::release).
     #[track_caller]
     pub fn hold(&mut self, name: &str) -> &mut Self {
-        self.expect(|c| c.hold(name, None))
+        self.key(name, true, None)
     }
     #[track_caller]
     pub fn release(&mut self, name: &str) -> &mut Self {
-        self.expect(|c| c.release(name))
+        self.key(name, false, None)
     }
     /// Move an axis until told otherwise, from -1 to 1.
     #[track_caller]
@@ -87,11 +88,34 @@ impl<G: Game> Play<G> {
         self
     }
     #[track_caller]
+    fn key(&mut self, name: &str, down: bool, ticks: Option<u32>) -> &mut Self {
+        if let Err(fault) = self.host.key(name, down, ticks) {
+            panic!("{fault}");
+        }
+        self
+    }
+    #[track_caller]
     fn expect(&mut self, work: impl FnOnce(&mut crate::Controls) -> Result<()>) -> &mut Self {
         if let Err(fault) = work(&mut self.host.session.controls) {
             panic!("{fault}");
         }
         self
+    }
+
+    /// Click a widget of [`Game::ui`] by its path, such as `menu/play`. The next tick gets the commands.
+    pub fn click(&mut self, path: &str) -> Result<&mut Self> {
+        self.act(path, "click", ())
+    }
+    /// Do something else to a widget: `play.act("settings/volume", "set", 0.5)`, or `type`, `submit`, `scroll`,
+    /// `hover`, `focus`, `press`, `release` and `drag_to`.
+    pub fn act(&mut self, path: &str, act: &str, value: impl Into<Value>) -> Result<&mut Self> {
+        self.host.act(path, act_of(act, &value.into())?)?;
+        Ok(self)
+    }
+    /// All widgets as text, with their paths, values and what is wrong with them.
+    pub fn ui(&mut self) -> Result<String> {
+        self.host.describe_ui(self.host.size, true)?;
+        self.host.menu.text("")
     }
 
     pub fn send(&mut self, command: G::Command) -> &mut Self {
@@ -160,8 +184,13 @@ impl<G: Game> Play<G> {
 
     /// What `step.log` has told, and the faults, as text.
     pub fn log(&self) -> Vec<String> {
-        let text = |v: Value| v.as_str().map_or_else(|| v.to_string(), str::to_owned);
-        self.host.session.log(Tick(0)).into_iter().map(|(_, event)| text(event)).collect()
+        let events = self.host.session.log(Tick(0)).into_iter().map(|(_, event)| event);
+        let text = |event: Value| match (event["level"].as_str(), event["text"].as_str(), event.as_str()) {
+            (Some(level), Some(text), _) => format!("{level}: {text}"),
+            (_, _, Some(text)) => text.to_owned(),
+            _ => event.to_string(),
+        };
+        events.filter(|event| event["level"] != "debug").map(text).collect()
     }
     /// The names of all sounds so far.
     pub fn sounds(&self) -> Vec<&str> {
