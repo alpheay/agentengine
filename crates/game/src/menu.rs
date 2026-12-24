@@ -59,7 +59,9 @@ impl Menu {
         self.canvas.clear();
         self.waits = false;
         let (mut sent, canvas, game) = (Vec::new(), &mut self.canvas, &session.state.game);
-        let screen = Screen::new(size[0], size[1], self.clock);
+        let mut screen = Screen::new(size[0], size[1], self.clock);
+        let wanted = game.preferences().interface;
+        screen.scale = Some(screen.scale() * if wanted.is_finite() { wanted.clamp(0.5, 3.) } else { 1. });
         self.scale = screen.scale();
         if let Err(fault) = guard(|| ui.frame(&screen, fonts, canvas, |ui| game.ui(ui, &mut sent))).flatten() {
             // It is half described.
@@ -361,6 +363,9 @@ mod tests {
         fn new(_: &mut Start) -> Result<Self> {
             Ok(Self { open: false, jumps: 0, volume: 1., name: String::new() })
         }
+        fn preferences(&self) -> crate::Preferences {
+            crate::Preferences { interface: 1. + self.jumps as f32 * 0.25, ..Default::default() }
+        }
         fn step(&mut self, step: &mut Step<Command>) {
             for command in step.commands {
                 match command {
@@ -442,6 +447,24 @@ mod tests {
         play.click("menu/leave").unwrap().step(1);
         assert!(!play.game().open);
         play.check().unwrap();
+    }
+
+    #[test]
+    fn the_player_decides_how_large_the_interface_is() {
+        let mut play = Play::<Shop>::new(1).unwrap();
+        play.press("escape").step(1);
+        let height = |play: &mut Play<Shop>, text: &str| {
+            let seen = play.inspect().unwrap();
+            let one = seen["texts"].as_array().unwrap().iter().find(|one| one["text"] == text).unwrap().clone();
+            one["rect"][3].as_f64().unwrap()
+        };
+        let (label, drawn) = (height(&mut play, "Leave"), height(&mut play, "jumps 0"));
+        play.set("jumps", 4).unwrap();
+        // The widgets are twice as large, what the game draws is not.
+        let (large, still) = (height(&mut play, "Leave"), height(&mut play, "jumps 4"));
+        assert!((1.8..2.2).contains(&(large / label)) && (still - drawn).abs() < 1., "{label} {large} {drawn} {still}");
+        play.click("menu/leave").unwrap().step(1);
+        assert!(!play.game().open);
     }
 
     /// The pictures of an agent have the interface, and looking changes nothing.

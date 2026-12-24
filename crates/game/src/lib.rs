@@ -50,7 +50,7 @@ pub use bodies::Turns;
 pub use controls::{Bindings, Controls, Device};
 pub use crash::UNFINISHED;
 pub use frame::{Flat, Frame, Marks, Painter2, fonts};
-pub use game::{Game, Mouse, Place, Settings, Sound, Spot, Start, Step};
+pub use game::{Game, Mouse, Place, Preferences, Settings, Sound, Spot, Start, Step};
 pub use look::{Camera, Finish, Hidden, Light, Material, Mesh, Mood, Sky, types};
 pub use play::Play;
 pub use run::run;
@@ -86,7 +86,7 @@ pub mod prelude {
     pub use crate::physics::{Body2, Character2, Collider2, Physics2};
     pub use crate::{
         Bindings, Camera, Controls, Finish, Frame, Game, Hidden, Light, Material, Mesh, Mood, Mouse, Navigation2, Play,
-        Settings, Sky, Start, Step, Tuning,
+        Preferences, Settings, Sky, Start, Step, Tuning,
     };
     #[cfg(feature = "physics")]
     pub use crate::{
