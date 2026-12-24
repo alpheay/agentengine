@@ -24,6 +24,8 @@ pub struct Args {
     pub root: Option<PathBuf>,
     pub speed: f64,
     pub mute: bool,
+    /// Build the game for players into this folder, and end.
+    pub export: Option<PathBuf>,
     pub help: bool,
 }
 
@@ -41,12 +43,13 @@ impl Default for Args {
             root: None,
             speed: 1.,
             mute: false,
+            export: None,
             help: false,
         }
     }
 }
 
-const NAMES: [&str; 12] = [
+const NAMES: [&str; 13] = [
     "--headless",
     "--window",
     "--hold",
@@ -58,6 +61,7 @@ const NAMES: [&str; 12] = [
     "--root",
     "--speed",
     "--mute",
+    "--export",
     "--help",
 ];
 
@@ -74,7 +78,8 @@ pub const HELP: &str = "\
 --speed X         how fast the game runs (default 1)
 --root FOLDER     where `.x` goes, with the socket, saves and recordings. The files of the game are then in the
                   present folder, and without this both are in that of its Cargo.toml
---mute            no sound";
+--mute            no sound
+--export FOLDER   build the game for players into this folder: `cargo run -- --export dist`";
 
 impl Args {
     /// Without the name of the program.
@@ -112,6 +117,7 @@ impl Args {
                 "--state" => out.state = Some(value("a file")?.into()),
                 "--scene" => out.scene = Some(value("the name of a scene")?),
                 "--replay" => out.replay = Some(value("a file")?.into()),
+                "--export" => out.export = Some(value("a folder")?.into()),
                 "--root" => out.root = Some(value("a folder")?.into()),
                 other => {
                     return Err(Fault::new(format!("there is no argument `{other}`"))
@@ -128,6 +134,12 @@ impl Args {
     /// The folder with the files of the game. A tool that names a root starts the game there, and can itself have
     /// been started by cargo for another package.
     pub(crate) fn folder(&self) -> PathBuf {
+        // Players start the program from anywhere, and its files lie beside it.
+        if cfg!(feature = "packaged")
+            && let Some(folder) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(PathBuf::from))
+        {
+            return folder;
+        }
         let here = std::env::current_dir().unwrap_or_default();
         let cargo = std::env::var_os("CARGO_MANIFEST_DIR").filter(|_| self.root.is_none()).map(PathBuf::from);
         // Started without cargo, for example from `target/debug` in the folder of the game.

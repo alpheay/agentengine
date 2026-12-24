@@ -68,6 +68,11 @@ fn keys<G: Game>(folder: &Path) -> String {
 
 /// `false` is a failure that was already told.
 fn start<G: Game>(args: &Args) -> Result<bool> {
+    #[cfg(not(feature = "packaged"))]
+    if let Some(out) = &args.export {
+        println!("{}", crate::export::export::<G>(&args.folder(), &std::path::absolute(out)?)?);
+        return Ok(true);
+    }
     let replay = args.replay.as_deref().map(read_replay).transpose()?;
     if let Some(replay) = &replay
         && !args.hold

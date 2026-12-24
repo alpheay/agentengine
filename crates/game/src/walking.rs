@@ -1,6 +1,8 @@
 //! Walkers from a scene file: the ground that they can walk on is made of whatever stands still.
 use agentengine_core::{Vec2, Vec2i};
-use agentengine_nav::{Grid, Walker};
+use agentengine_nav::Grid;
+#[cfg(any(feature = "physics", feature = "physics-flat"))]
+use agentengine_nav::Walker;
 use agentengine_reflect::{Reflect, StateHash};
 use agentengine_sprite::{Art, Tilemap};
 use agentengine_world::{Transform2, World};
@@ -91,6 +93,7 @@ pub(crate) fn lead2(world: &mut World) {
 }
 
 /// Those that a character moves are not moved by the walker. `lift` gives how far their feet are below them.
+#[cfg(any(feature = "physics", feature = "physics-flat"))]
 pub(crate) fn prepare(world: &mut World, lift: impl Fn(&World, agentengine_world::Entity) -> Option<f32>) {
     let mut news = Vec::new();
     for (entity, walker) in world.all::<Walker>() {

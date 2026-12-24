@@ -297,8 +297,11 @@ pub(crate) enum Ask {
 /// Which parts of the engine this tick has called, see [`crate::hints`].
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Ran {
+    #[cfg(feature = "physics")]
     pub physics: bool,
+    #[cfg(feature = "physics-flat")]
     pub physics2: bool,
+    #[cfg(feature = "physics")]
     pub navigate: bool,
     pub navigate2: bool,
 }

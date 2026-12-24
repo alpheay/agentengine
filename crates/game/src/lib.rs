@@ -1,4 +1,6 @@
 #![doc = include_str!("../README.md")]
+// Without the socket nobody asks for what is only made for agents, and the linker leaves it out.
+#![cfg_attr(not(all(feature = "remote", not(feature = "packaged"))), allow(dead_code))]
 #[cfg(all(feature = "remote", not(feature = "packaged")))]
 mod agent;
 mod args;
@@ -9,6 +11,8 @@ mod controls;
 mod crash;
 mod describe;
 mod effects;
+#[cfg(not(feature = "packaged"))]
+mod export;
 mod figures;
 mod files;
 mod frame;

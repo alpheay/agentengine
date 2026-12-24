@@ -65,7 +65,7 @@ fn faults(host: &Host<Parts>) -> Vec<String> {
     log.filter(|(_, event)| event["level"] != "info").map(|(_, event)| event["text"].to_string()).collect()
 }
 fn differ(a: &Pixels, b: &Pixels) -> usize {
-    a.mismatches(b).unwrap() as usize
+    a.mismatches(b).unwrap()
 }
 /// To look at them: `LOOK=<folder>`.
 fn keep(picture: &Pixels, name: &str) {

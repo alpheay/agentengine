@@ -185,10 +185,11 @@ fn lacks_patch(table: &toml::Table) -> bool {
             Some(Some(found.map_or_else(|| table.get(*key), |value| value.get(*key))?))
         })
     };
-    let whole = ["agentengine", "agentengine-game"].iter().any(|name| {
-        let engine = at(&["dependencies", name]).flatten();
-        engine.is_some_and(|engine| engine.get("default-features").and_then(toml::Value::as_bool) != Some(false))
-    });
+    let whole = at(&["dependencies", "agentengine"]).flatten();
+    let whole =
+        whole.is_some_and(|engine| engine.get("default-features").and_then(toml::Value::as_bool) != Some(false));
+    // The framework writes texts whatever its features are.
+    let whole = whole || at(&["dependencies", "agentengine-game"]).flatten().is_some();
     whole && table.contains_key("workspace") && at(&["patch", "crates-io", "freetype-sys"]).is_none()
 }
 
@@ -201,7 +202,7 @@ mod tests {
         let lacks = |text: &str| lacks_patch(&text.parse().unwrap());
         let game = "[workspace]\n[dependencies]\nagentengine = { path = \"a\"";
         assert!(lacks(&format!("{game} }}")));
-        assert!(lacks(&format!("{game} }}").replace("agentengine", "agentengine-game")));
+        assert!(lacks(&format!("{game}, default-features = false }}").replace("agentengine", "agentengine-game")));
         assert!(!lacks(&format!("{game}, default-features = false }}")));
         assert!(!lacks(&format!("{game} }}\n[patch.crates-io]\nfreetype-sys = {{ path = \"b\" }}")));
         assert!(!lacks("[dependencies]\nagentengine = \"1\""));

@@ -23,6 +23,18 @@ fn a_new_game_runs_at_once(kind: &str, walk: &str) {
     says(&game.good(&["test", "--timeout", "600"]), &["1 test of cargo, 1 script passed"]);
     says(&game.good(&["check", "--timeout", "600"]), &["ok: the code compiles"]);
     game.good(&["quit"]);
+
+    // The build for players has no server in it.
+    let parts = |features: &[&str]| {
+        let mut cargo = std::process::Command::new(env!("CARGO"));
+        cargo.args(["tree", "--offline", "--edges", "normal", "--prefix", "none"]).args(features);
+        let out = cargo.current_dir(&game.root).output().unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        String::from_utf8(out.stdout).unwrap()
+    };
+    assert!(parts(&[]).contains("agentengine-remote"));
+    let players = parts(&["--no-default-features", "--features", "packaged"]);
+    assert!(players.contains("agentengine-game") && !players.contains("agentengine-remote"), "{players}");
 }
 
 #[test]

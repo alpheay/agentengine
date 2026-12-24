@@ -5,7 +5,7 @@ use agentengine_animation::Animator;
 use agentengine_core::Fault;
 use agentengine_nav::Walker;
 use agentengine_sprite::{Camera2, SpriteAnimation};
-use agentengine_world::{Component, Transform, Transform2, World};
+use agentengine_world::{Component, Transform2, World};
 
 /// How many ticks pass from one look to the next.
 const OFTEN: u64 = 120;
@@ -44,38 +44,37 @@ fn has<T: Component>(world: &World) -> bool {
 }
 
 fn missing(world: &World, ran: Ran) -> Vec<(bool, &'static str, &'static str)> {
-    let mut all = Vec::new();
     #[cfg(feature = "physics")]
-    {
-        use agentengine_physics::{Body, Character};
-        all.push((
+    use agentengine_physics::{Body, Character};
+    #[cfg(feature = "physics-flat")]
+    use agentengine_physics::{Body2, Character2};
+    vec![
+        #[cfg(feature = "physics")]
+        (
             !ran.physics && (has::<Body>(world) || has::<Character>(world)),
             "the scene has a `body` or a `character`, and nothing moves it",
             "keep `physics: Physics` in the state, and call `step.physics(&mut self.world, &mut self.physics)` in `step`",
-        ));
-        all.push((
-            !ran.navigate && walker::<Transform>(world),
+        ),
+        #[cfg(feature = "physics")]
+        (
+            !ran.navigate && walker::<agentengine_world::Transform>(world),
             "the scene has a `walker`, and nothing moves it",
             "keep `navigation: Navigation` in the state, and call `step.navigate(&mut self.world, &mut self.navigation, \
              &mut self.physics)` in `step`, before `step.physics`",
-        ));
-    }
-    #[cfg(feature = "physics-flat")]
-    {
-        use agentengine_physics::{Body2, Character2};
-        all.push((
+        ),
+        #[cfg(feature = "physics-flat")]
+        (
             !ran.physics2 && (has::<Body2>(world) || has::<Character2>(world)),
             "the scene has a `body2` or a `character2`, and nothing moves it",
             "keep `physics: Physics2` in the state, and call `step.physics2(&mut self.world, &mut self.physics)` in `step`",
-        ));
-    }
-    all.push((
-        !ran.navigate2 && walker::<Transform2>(world),
-        "the scene has a `walker`, and nothing moves it",
-        "keep `navigation: Navigation2` in the state, and call `step.navigate2(&mut self.world, &mut self.navigation)` \
-         in `step`",
-    ));
-    all
+        ),
+        (
+            !ran.navigate2 && walker::<Transform2>(world),
+            "the scene has a `walker`, and nothing moves it",
+            "keep `navigation: Navigation2` in the state, and call `step.navigate2(&mut self.world, \
+             &mut self.navigation)` in `step`",
+        ),
+    ]
 }
 
 /// Whether somebody walks in this kind of world.

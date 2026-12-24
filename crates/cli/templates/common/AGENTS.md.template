@@ -21,6 +21,9 @@ After a change of the code, the same situation goes on with the new program:
 cannot be seen, and `sheet game,game+30,game+60` shows several moments in one picture.
 Try something without keeping it: `agentengine try "set world/player/player/jump 12; send jump; step 30; shot"`.
 
+For players: `cargo run -- --export dist` builds the program and one pack with all files into `dist`. It has no socket
+and nothing else for agents.
+
 ## What needs no code
 
 Ask before you write: `agentengine describe` lists commands, state and components, `describe NAME` explains one

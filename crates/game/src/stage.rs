@@ -723,7 +723,7 @@ impl Group {
 /// The material that somebody has given to a figure, for all of its parts.
 fn whole(own: &Material, library: &Library) -> render::Material {
     if own.finish == Finish::Glass {
-        return render::Material::new(SoftGlass { tint: own.color, ..SoftGlass::default() });
+        return render::Material::new(SoftGlass { tint: own.color });
     }
     let texture = |file: &Option<String>| file.as_ref().map_or(Texture::White, |file| library.texture(file));
     let light = own.emission.srgb_to_linear();
