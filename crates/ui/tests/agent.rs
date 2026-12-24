@@ -272,6 +272,19 @@ fn anchors_keep_to_the_safe_edges_of_every_window() {
 }
 
 #[test]
+fn a_hud_can_be_one_part_at_an_anchor() {
+    let mut stage = Stage::new(1280, 720);
+    stage.frame(|ui| {
+        ui.anchor(Anchor::TopLeft).id("score").hud(|ui| ui.label("12"));
+        ui.anchor(Anchor::TopRight).id("time").hud(|ui| ui.label("0:10"));
+    });
+    let rect = |name: &str| stage.ui.get(name).unwrap().rect;
+    assert!(rect("score").end().x() < 200. && rect("time").position.x() > 1000.);
+    let problems: Vec<String> = stage.ui.problems().iter().map(Problem::to_string).collect();
+    assert_eq!(problems, [""; 0]);
+}
+
+#[test]
 fn a_theme_is_data_and_a_wrong_one_is_explained() {
     let text = "[colors]\naccent = \"#40c0ff\"\n[space]\ncontrol = 60\n[motion]\nchange = 0\n";
     let value: Value = toml::from_str(text).unwrap();
