@@ -135,7 +135,10 @@ pub enum Action {
     },
     Wait(Duration),
     Reload,
-    Stats,
+    Stats {
+        pictures: u64,
+        size: Value,
+    },
     /// The game or the engine answers, and nothing here has to know more.
     Call {
         verb: String,
@@ -293,7 +296,10 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
         "describe" => plain(name, json!({"about": args.maybe()?.map(|word| word.text).unwrap_or_default()})),
         "scene" | "scenario" => plain(name, json!({"name": args.need("a name")?.text})),
         "reload" => Action::Reload,
-        "stats" => Action::Stats,
+        "stats" => {
+            let size = args.text("--size")?.map_or(Ok(Value::Null), |size| side(&size))?;
+            Action::Stats { pictures: args.count("a number of pictures")?.unwrap_or(0).min(1000), size }
+        }
         "save" | "load" => {
             let file = args.maybe()?.map_or_else(|| "quick".into(), |word| word.text);
             if name == "save" { Action::Save { name: file } } else { Action::Load { name: file } }
@@ -496,6 +502,7 @@ mod tests {
         assert_eq!(until("until a/b gone --max 5"), expected(Compare::Gone, "", 5));
         assert_eq!(until("until a/b < 3 max 9"), expected(Compare::Less, "3", 9));
         assert_eq!(until("until a/b == [1, two]"), expected(Compare::Equal, "[1,\"two\"]", 3600));
+        assert_eq!(until("until a/b in [1, two]"), expected(Compare::In, "[1,\"two\"]", 3600));
         assert_eq!(until("until a/b == \"two words\""), expected(Compare::Equal, "two words", 3600));
         assert!(until("until a/b => 3").unwrap_err().contains("no comparison"));
         assert!(until("until a/b < 3 4").unwrap_err().contains("does not know `4`"));

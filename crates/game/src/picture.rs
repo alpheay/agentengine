@@ -766,7 +766,8 @@ impl Painter {
     }
     fn keep(&mut self, timings: agentengine_gpu::Timings) {
         let time = |ms: f64| Duration::from_secs_f64(ms.max(0.) / 1000.);
-        self.timings = timings.passes.into_iter().map(|(name, ms)| (name.to_owned(), time(ms))).collect();
+        let passes = timings.passes.iter().zip(&timings.own_ms);
+        self.timings = passes.map(|((name, _), ms)| ((*name).to_owned(), time(*ms))).collect();
         self.timings.push(("whole".into(), time(timings.span_ms)));
     }
     /// Of the last picture that is known to be finished. It waits for nothing.

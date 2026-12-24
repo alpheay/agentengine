@@ -191,6 +191,7 @@ impl SimSide for Game {
         let (landed, taken) = (!floor && state.ball.on_floor, coins > state.coins.len());
         if landed {
             self.note("info", "the ball lands");
+            self.note("debug", "a thud");
         }
         if taken {
             self.note("warn", "a coin is gone");

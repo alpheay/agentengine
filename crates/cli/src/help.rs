@@ -19,7 +19,7 @@ A round is one call: agentengine restart \"until player/on_floor; send jump; ste
 
 Steps, alone as commands or in a SCRIPT:
   step [N] [--watch PATH,..] [--every K] [--diff [PATH]]     let ticks pass (60 a second); table or changes
-  until PATH [OP VALUE] [--max N] [--watch PATH,..]          step until it is so. OP: == != < <= > >= gone there
+  until PATH [OP VALUE] [--max N] [--watch PATH,..]          step until it is so. OP: == != < <= > >= in gone there
   state [PATH ..] [--depth N]        values; * matches within one key; without a path an outline of all
   set PATH VALUE                     change the state itself (a recording is then no proof any more)
   send jump | send move x=1 y=0 | send {move: {x: 1}} [--for N]     give a command; it counts in the next step
@@ -112,6 +112,7 @@ compare A B [--out FILE.png]
   and where; --out writes a picture with them in red. Two saves: every value that differs."),
     ("log", "\
 log [--since TICK] [--level debug|info|warn|error]
+  Sounds are events of the level debug, and only shown with it.
   The events of the game and the last lines that it printed, or without a running game why the last one
   ended. --since leaves out what is older, and the output."),
     ("quit", "\
@@ -180,7 +181,11 @@ ui | act WIDGET ACTION [VALUE]
 save [NAME] | load [NAME]
   The whole state in .x/saves/NAME.state (`quick` without a name), or in a file when NAME is a path."),
     ("reload", "reload\n  Reads shaders, tables and scenes again. What has a mistake keeps its old contents, and the mistake is told."),
-    ("stats", "stats\n  How long the last ticks took, and each pass of the last frame, in ms."),
+    ("stats", "\
+stats [PICTURES] [--size WxH]
+  How long the last ticks took, and each pass of the last picture, in ms. With a number it first draws so many
+  pictures of this moment, and tells the median and the worst: one alone is slower, as the card has rested.
+  `whole` is the time on the graphics card. Measure a build with `run --release`."),
     ("wait", "wait 0.5s\n  Lets real time pass, for a game that runs in a window."),
     ("call", "call VERB [name=value ..] | call VERB {name: value}\n  Any verb of the socket or of the game itself, with its arguments."),
 ];
