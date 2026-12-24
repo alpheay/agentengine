@@ -456,6 +456,11 @@ pub fn quit(context: &mut Context, all: bool) -> Result<()> {
         _ if all => games::all(&context.folder).0,
         Ok(game) => vec![game],
         Err(_) if forced => return Ok(()),
+        // It is as wanted, also when the game has ended before by itself.
+        Err(problem) if games::all(&context.folder).0.is_empty() && problem.kind == Kind::NoGame => {
+            context.answer(problem.cause.lines().map(str::to_owned).collect(), &json!([]), "");
+            return Ok(());
+        }
         Err(problem) => return Err(problem),
     };
     if games.is_empty() && !forced {

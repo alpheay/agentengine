@@ -284,11 +284,16 @@ impl SimPort {
     }
 
     fn set(&mut self, request: &Request, game: &mut impl SimSide) -> Result<Value> {
-        let path = request.path("path")?;
-        game.set(path, request.text("text")?)?;
+        let (path, text) = (request.path("path")?, request.text("text")?);
+        game.set(path, text)?;
         self.edited(game, &format!("set {path}"));
-        // As the state now has it, for example with a rounded number.
-        Ok(game.state(path)?.pop().map_or(Value::Null, |(_, value)| value))
+        match game.state(path) {
+            // As the state now has it, for example with a rounded number.
+            Ok(mut found) => Ok(found.pop().map_or(Value::Null, |(_, value)| value)),
+            // It was taken out, and that nothing is there any more is as wanted.
+            Err(_) if text.trim() == "null" => Ok(Value::Null),
+            Err(fault) => Err(fault),
+        }
     }
 
     fn scenario(&mut self, request: &Request, game: &mut impl SimSide) -> Result<Value> {

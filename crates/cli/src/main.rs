@@ -9,6 +9,7 @@ mod games;
 mod help;
 mod launch;
 mod mcp;
+mod names;
 mod new;
 mod out;
 mod play;
@@ -71,7 +72,7 @@ fn settings(words: Vec<Word>) -> Result<(Context, String, Vec<Word>)> {
     context.most = if args.flag("--all") { usize::MAX } else { lines.unwrap_or(context.most) };
     context.game =
         args.text("--game")?.or_else(|| std::env::var("AGENTENGINE_GAME").ok().filter(|name| !name.is_empty()));
-    let command = args.next().map_or_else(|| "help".to_owned(), |word| word.text);
+    let command = args.next().map_or_else(|| "help".to_owned(), |word| names::meant(&word.text).to_owned());
     // `quit --all` means the games, and not the lines.
     let mut rest = args.left();
     if command == "quit" && context.most == usize::MAX {
@@ -165,21 +166,24 @@ pub fn execute(context: &mut Context, command: &str, words: Vec<Word>) -> Result
             args.end()?;
             launch::quit(context, all)
         }
-        name if step::NAMES.contains(&name) || name == "logs" => one(context, name, args.left()),
-        name => {
-            let known: Vec<&str> = COMMANDS.iter().chain(step::NAMES).copied().collect();
-            Err(Problem::usage(format!("there is no command `{name}`")).fix(format!(
-                "{}`agentengine help` shows all; a verb of the game itself: `call {name}`",
-                nearest(name, &known)
-            )))
-        }
+        name if step::NAMES.contains(&name) => one(context, name, args.left()),
+        name => Err(unknown(name)),
     }
 }
 
-/// The advice without the whole list, which `help` has.
-fn nearest(name: &str, known: &[&str]) -> String {
-    let advice = closest(name, known);
-    if advice.starts_with("use one of") { String::new() } else { advice + " " }
+/// There is no such command. The whole list is in `help`, so the advice has only what is near.
+fn unknown(name: &str) -> Problem {
+    let known: Vec<&str> = COMMANDS.iter().chain(step::NAMES).copied().collect();
+    let near = closest(name, &known);
+    let advice = match names::otherwise(name) {
+        Some(advice) => advice.to_owned(),
+        None if near.starts_with("use one of") => format!(
+            "`agentengine help` shows all. For a command of the game it is `send {name}`, for a verb of its own \
+             `call {name}`"
+        ),
+        None => near,
+    };
+    Problem::usage(format!("there is no command `{name}`")).fix(advice)
 }
 
 /// A step as a command of its own.
@@ -248,6 +252,7 @@ fn help(context: &mut Context, name: &str) -> Result<()> {
         context.say(help::ALL);
         return Ok(());
     }
+    let name = names::meant(name);
     if let Some(text) = help::about(name) {
         context.say(text);
         return Ok(());
@@ -256,8 +261,7 @@ fn help(context: &mut Context, name: &str) -> Result<()> {
     let lines: Vec<&str> =
         help::ALL.lines().filter(|line| line.split([' ', ',', '|']).any(|word| word == name)).collect();
     if lines.is_empty() {
-        let known: Vec<&str> = COMMANDS.iter().chain(step::NAMES).copied().collect();
-        return Err(Problem::usage(format!("there is no command `{name}`")).fix(closest(name, &known)));
+        return Err(unknown(name));
     }
     context.say(&lines.join("\n"));
     Ok(())

@@ -206,7 +206,6 @@ const ALIASES: &[(&str, &str)] = &[
     ("release", "press"),
     ("axis", "press"),
     ("load", "save"),
-    ("logs", "log"),
     ("controls", "press"),
 ];
 

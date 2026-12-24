@@ -1,5 +1,6 @@
 //! What the steps of a script mean. The same words are commands of the program.
 use crate::args::{Args, duration};
+use crate::names;
 use crate::problem::{Problem, Result, closest};
 use crate::words::{self, Line, Word};
 use agentengine_remote::Compare;
@@ -186,6 +187,7 @@ pub fn read(line: Line) -> Result<Step> {
 }
 
 pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
+    let (typed, name) = (name, names::meant(name));
     let mut args = Args::new(name, words);
     let args = &mut args;
     let plain = |verb: &str, args: Value| Action::Call { verb: verb.to_owned(), args };
@@ -322,7 +324,7 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
             };
             Action::Record { start, file: args.maybe()?.map(|word| word.text), replace }
         }
-        "log" | "logs" => Action::Log { since: args.number("--since")?, level: args.text("--level")? },
+        "log" => Action::Log { since: args.number("--since")?, level: args.text("--level")? },
         "wait" => Action::Wait(duration(&args.need("a time, such as 0.5s")?.text)?),
         "call" => {
             let verb = args.need("a verb of the game")?.text;
@@ -339,8 +341,19 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
             Action::Call { verb, args: given }
         }
         _ => {
-            let fix = format!("{} A verb of the game itself: `call {name} {{...}}`", closest(name, NAMES));
-            return Err(Problem::usage(format!("there is no step `{name}`")).fix(fix));
+            let near = closest(name, NAMES);
+            let fix = match names::otherwise(name) {
+                _ if crate::COMMANDS.contains(&name) => {
+                    format!("`agentengine {name}` is a command of its own and does not go into a script")
+                }
+                Some(advice) => advice.to_owned(),
+                None if near.starts_with("use one of") => format!(
+                    "`agentengine help` has all. For a command of the game it is `send {name}`, for a verb of its own \
+                     `call {name} {{...}}`"
+                ),
+                None => near,
+            };
+            return Err(Problem::usage(format!("there is no step `{typed}`")).fix(fix));
         }
     };
     args.end()?;
