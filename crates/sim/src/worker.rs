@@ -51,7 +51,11 @@ pub trait Host<S: Simulation>: Send + 'static {
         true
     }
     /// Hand a snapshot of a finished tick to other threads.
-    fn publish(&mut self, sim: &S, tick: Tick);
+    ///
+    /// `due` is when the clock asked for this tick. These moments are exactly one step apart, while
+    /// the thread wakes up and finishes a little later each time. So show motion by them and not by
+    /// the moment of this call.
+    fn publish(&mut self, sim: &S, tick: Tick, due: Instant);
 }
 
 /// The driver in the hands of a [`Host`]. Its commands and steps come after everything that
@@ -111,7 +115,7 @@ impl<S: Simulation> HostDriver<'_, S> {
 struct Publish<F>(F);
 
 impl<S: Simulation, F: FnMut(&S, Tick) + Send + 'static> Host<S> for Publish<F> {
-    fn publish(&mut self, sim: &S, tick: Tick) {
+    fn publish(&mut self, sim: &S, tick: Tick, _: Instant) {
         self.0(sim, tick);
     }
 }
@@ -330,7 +334,10 @@ fn run<S: Simulation>(mut driver: Driver<S>, mut host: impl Host<S>, shared: &Sh
         let now = Instant::now();
         let due = driver.clock().advance(now - last);
         last = now;
-        for _ in 0..due.steps {
+        // What is left over has passed since the last of these steps.
+        let step = Duration::from_secs(1) / driver.clock().rate();
+        let first = now.checked_sub(driver.clock().past() + step * due.steps.saturating_sub(1)).unwrap_or(now);
+        for n in 0..due.steps {
             let Some(run) = look(&mut driver, &mut host, shared) else { return driver };
             if !run {
                 held = true;
@@ -345,7 +352,7 @@ fn run<S: Simulation>(mut driver: Driver<S>, mut host: impl Host<S>, shared: &Sh
                 }
                 driver.take(&mut state.waiting);
             }
-            if compute(&mut driver, shared, |sim, tick| host.publish(sim, tick)).is_none() {
+            if compute(&mut driver, shared, |sim, tick| host.publish(sim, tick, first + step * n)).is_none() {
                 return driver;
             }
         }
@@ -436,7 +443,7 @@ mod tests {
             let _ = self.0.send(driver.shared.locks.load(Ordering::Relaxed));
             true
         }
-        fn publish(&mut self, _: &Still, _: Tick) {}
+        fn publish(&mut self, _: &Still, _: Tick, _: Instant) {}
     }
 
     /// Between two ticks that are due at once: one for the orders, one for the finished tick.

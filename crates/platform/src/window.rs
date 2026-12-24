@@ -202,6 +202,11 @@ impl Desktop {
     pub fn cursor(&self, shape: CursorIcon) {
         self.window.set_cursor(shape)
     }
+    /// Seconds between two refreshes of the screen that the window is on, as far as the system tells.
+    pub fn refresh(&self) -> Option<f64> {
+        let rate = self.window.current_monitor()?.refresh_rate_millihertz().filter(|rate| *rate > 0)?;
+        Some(1e3 / f64::from(rate))
+    }
     fn resize(&self) -> Input {
         let size = self.window.inner_size();
         Input::Resize { width: size.width, height: size.height, scale: self.window.scale_factor() as f32 }
@@ -301,8 +306,31 @@ pub trait App {
     /// Fit the first window to the primary display before it appears.
     fn usable_area(&self, _attrs: &mut WindowAttributes, _bounds: (i32, i32, u32, u32)) {}
     fn ready(&mut self, desktop: &mut Desktop) -> Result<()>;
+    /// Wait here for whatever the next picture has to wait for, above all until the window takes one:
+    /// `get_current_texture`, and keep what it gives for [`draw`](App::draw). What the player does
+    /// meanwhile still comes to [`input`](App::input) before the picture. After a wait inside of `draw`
+    /// the picture would be one or two refreshes of the screen old.
+    ///
+    /// The system can also ask for a picture without this, for example while the player resizes the window.
+    fn wait(&mut self, _desktop: &mut Desktop) -> Result<()> {
+        Ok(())
+    }
     fn input(&mut self, event: Input);
     fn draw(&mut self, desktop: &mut Desktop) -> Result<bool>;
+}
+
+/// AppKit can wake the loop before it hands over the events that came during a wait. They are there
+/// long before this has passed.
+const SETTLE: Duration = if cfg!(target_os = "macos") { Duration::from_micros(200) } else { Duration::ZERO };
+
+/// How far the next picture is.
+#[derive(Clone, Copy, PartialEq)]
+enum Next {
+    /// The last one is done.
+    Wait,
+    /// The waiting is over, and what the player did meanwhile arrives until then.
+    Input(Instant),
+    Draw,
 }
 
 #[cfg(target_os = "macos")]
@@ -360,6 +388,7 @@ struct Runner<A> {
     desktop: Option<Desktop>,
     pads: Option<Gilrs>,
     error: Option<Fault>,
+    next: Next,
 }
 
 /// Build presentation on the calling thread. Its sender is dropped when
@@ -394,7 +423,7 @@ pub fn run(attrs: WindowAttributes, app: impl App) -> Result<()> {
     let events = EventLoop::builder().build().map_err(fault)?;
     #[cfg(target_os = "macos")]
     let _hooks = crate::macos::AppHooks::install(events.create_proxy())?;
-    let mut runner = Runner { app, attrs, desktop: None, pads: Gilrs::new().ok(), error: None };
+    let mut runner = Runner { app, attrs, desktop: None, pads: Gilrs::new().ok(), error: None, next: Next::Wait };
     events.run_app(&mut runner).map_err(fault)?;
     runner.error.map_or(Ok(()), Err)
 }
@@ -411,6 +440,7 @@ impl<A: App> Runner<A> {
         let Some(desktop) = self.desktop.as_mut() else { return Ok(true) };
         if matches!(event, WindowEvent::RedrawRequested) {
             desktop.settle();
+            self.next = Next::Wait;
             self.app.draw(desktop)
         } else {
             desktop.translate(event, |e| self.app.input(e));
@@ -484,6 +514,15 @@ impl<A: App> ApplicationHandler for Runner<A> {
         if events.exiting() {
             return;
         }
+        if self.next == Next::Wait
+            && let Some(d) = &mut self.desktop
+        {
+            if let Err(e) = self.app.wait(d) {
+                self.error = Some(e);
+                return events.exit();
+            }
+            self.next = Next::Input(Instant::now() + SETTLE);
+        }
         if let Some(pads) = &mut self.pads {
             while let Some(event) = pads.next_event() {
                 if let Some(input) = pad_event(event.event) {
@@ -491,11 +530,21 @@ impl<A: App> ApplicationHandler for Runner<A> {
                 }
             }
         }
-        if let Some(d) = &self.desktop {
-            d.window.request_redraw();
-        }
         // Continue polling controllers when the window is occluded.
-        events.set_control_flow(ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(16)));
+        let mut wake = Instant::now() + Duration::from_millis(16);
+        if let Some(d) = &self.desktop {
+            if let Next::Input(until) = self.next {
+                if Instant::now() < until {
+                    wake = until;
+                } else {
+                    self.next = Next::Draw;
+                }
+            }
+            if self.next == Next::Draw {
+                d.window.request_redraw();
+            }
+        }
+        events.set_control_flow(ControlFlow::WaitUntil(wake));
     }
 }
 
@@ -814,8 +863,14 @@ fn close_waits_for_the_application_to_finish_saving() -> Result<()> {
             Ok(true)
         }
     }
-    let mut runner =
-        Runner { app: Saving(0), attrs: WindowAttributes::default(), desktop: None, pads: None, error: None };
+    let mut runner = Runner {
+        app: Saving(0),
+        attrs: WindowAttributes::default(),
+        desktop: None,
+        pads: None,
+        error: None,
+        next: Next::Wait,
+    };
     for request in 1..=2 {
         assert!(runner.dispatch(WindowEvent::CloseRequested)?);
         assert_eq!(runner.app.0, request);

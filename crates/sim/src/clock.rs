@@ -51,6 +51,16 @@ impl Clock {
         Duration::from_nanos(missing as u64)
     }
 
+    /// Steps per second.
+    pub fn rate(&self) -> u32 {
+        self.rate
+    }
+
+    /// Time since the last step was due.
+    pub fn past(&self) -> Duration {
+        Duration::from_nanos((self.carry / u128::from(self.rate)) as u64)
+    }
+
     /// How far the present lies between the last step and the next, from 0 up to
     /// but not including 1. For drawing between two snapshots, never for a step.
     pub fn fraction(&self) -> f64 {

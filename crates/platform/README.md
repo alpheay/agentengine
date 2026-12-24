@@ -17,6 +17,14 @@ The window, input and folders of a desktop game, and runs without a window.
   tells the state of Shift, Control, Alt and Command after every change, also after one
   outside the window. A second press carries `Input::Button.double`. On macOS Cmd+Q delivers
   `Input::Quit` before the app drops and the worker joins.
+- Motion looks smooth if every picture shows what the player did just before it, and is drawn for an even moment:
+  - `App::wait` runs before the input of each picture. Get the next picture of the window there
+    (`get_current_texture`), not in `draw`. That saves one or two refreshes between the mouse and the screen.
+  - `Beat::picture` turns the uneven moments at which pictures begin into even ones. Use it for `dt` and to place
+    a picture between two ticks. `Beat::ahead` gives the `desired_maximum_frame_latency`.
+  - Turn the camera by all motion so far, also by what no tick has consumed yet. A camera that turns only with
+    the ticks stutters on a fast screen.
+  - `Desktop::refresh` is the time between two refreshes. A frame limit near it fights with the vsync, so use one.
 - `KEY_*` and `key_name` preserve Godot bindings. Both sides of a modifier
   share a code. `Held` clears on focus loss. Pad events use Godot button and
   axis numbers, with positive Y down. Pads share the menu input stream.

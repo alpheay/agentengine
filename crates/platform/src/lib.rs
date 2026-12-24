@@ -64,10 +64,12 @@ pub enum Input {
     Quit,
 }
 
+mod beat;
 mod clock;
 pub mod fonts;
 pub mod keys;
 pub mod profile;
+pub use beat::Beat;
 pub use clock::local_stamp;
 pub use keys::*;
 pub use profile::*;
