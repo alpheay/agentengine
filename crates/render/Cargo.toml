@@ -11,7 +11,13 @@ description = "Scene tree and forward renderer with materials, shadows, fog and 
 [lints]
 workspace = true
 
+[features]
+default = ["models"]
+# Meshes, skins and materials from the models of `agentengine-assets`.
+models = ["dep:agentengine-assets"]
+
 [dependencies]
+agentengine-assets = { workspace = true, optional = true }
 agentengine-canvas.workspace = true
 agentengine-core.workspace = true
 agentengine-gpu.workspace = true
@@ -19,6 +25,8 @@ wgpu.workspace = true
 bytemuck.workspace = true
 
 [dev-dependencies]
+agentengine-animation.workspace = true
+agentengine-world.workspace = true
 agentengine-core = { workspace = true, features = ["system-math"] }
 agentengine-platform.workspace = true
 image.workspace = true

@@ -4,10 +4,13 @@ pub mod instances;
 mod lamps;
 pub mod library;
 mod material;
+#[cfg(feature = "models")]
+pub mod models;
 mod pose;
 mod resources;
 mod scene;
 mod shaders;
+pub mod skin;
 mod view;
 pub use lamps::*;
 pub use material::*;
@@ -15,6 +18,7 @@ pub use pose::Pose;
 pub use resources::*;
 pub use scene::*;
 pub use shaders::*;
+pub use skin::{Bends, Figure, Skin};
 pub use view::*;
 mod renderer;
 /// How vertices are stored, for tests against other engines.

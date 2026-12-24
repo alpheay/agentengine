@@ -13,7 +13,7 @@ binary does the same: `cargo run -p agentengine-assets --bin cook -- --out FOLDE
 | --- | --- |
 | `.png` `.webp` `.jpg` `.svg` `.dds` | `Texture` |
 | `.wav` `.qoa` `.ogg` | `Sound` |
-| `.gltf` with its `.bin` | `Model` |
+| `.glb`, or `.gltf` with its `.bin` | `Model` |
 | `.ttf` `.otf` | `Font` |
 | `.npy` | `Numbers` |
 | `.toml` | `Text`: scenes and other data, so that they are in the pack |
@@ -25,6 +25,24 @@ border, compression, loops, texture arrays and atlases.
 `out` holds `manifest.json`, `blobs/<hash>`, `state.json` and `lock`. The last two
 belong to this computer. `write_pack(out, file)` joins the rest into one file
 for players.
+
+## Models
+
+A model comes from Blender or any other tool that writes glTF 2.0: skins, animations, morph targets, metallic-roughness
+materials, lights, embedded data and images, sparse and small numbers. `read_gltf(name, bytes, file)`
+reads one without cooking.
+
+- What has no place in the engine is a plain sentence in `Model::notes`. A fault is only what would make the picture
+  wrong: a damaged file, compressed vertices, an extension the file requires.
+- An image inside a file is the asset `robot.glb#name of the image`.
+- Vertices keep their 4 strongest joints. Surfaces without normals become flat, as glTF demands. Tangents
+  that are missing are computed by `Model::tangents_of`, not while cooking.
+- Colours of materials and vertices are sRGB numbers here. Vertex colours stored as bytes are taken as they
+  are, others are converted from linear. Every texture repeats, whatever its sampler says.
+- `extras` add what glTF lacks: `id` and `visible` of a node, `lods` of a surface, `shader`, `color`, `glow`
+  and `lens` of a material, `events` (`[{"time": 0.2, "name": "footstep"}]`) of an animation.
+- New fields of `Model` are optional and not written when empty, so old files cook to the same content. A
+  test compares it bit by bit.
 
 ## Loading
 

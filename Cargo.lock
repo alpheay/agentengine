@@ -62,6 +62,7 @@ dependencies = [
  "agentengine-reflect",
  "agentengine-testkit",
  "agentengine-world",
+ "serde_json",
 ]
 
 [[package]]
@@ -268,11 +269,14 @@ dependencies = [
 name = "agentengine-render"
 version = "0.1.0"
 dependencies = [
+ "agentengine-animation",
+ "agentengine-assets",
  "agentengine-canvas",
  "agentengine-core",
  "agentengine-gpu",
  "agentengine-platform",
  "agentengine-testkit",
+ "agentengine-world",
  "bytemuck",
  "image",
  "wgpu",
@@ -305,12 +309,15 @@ dependencies = [
 name = "agentengine-sprite"
 version = "0.1.0"
 dependencies = [
+ "agentengine-canvas",
  "agentengine-core",
  "agentengine-gpu",
  "agentengine-reflect",
- "agentengine-render",
  "agentengine-testkit",
  "agentengine-world",
+ "bytemuck",
+ "toml",
+ "wgpu",
 ]
 
 [[package]]

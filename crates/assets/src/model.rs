@@ -6,6 +6,7 @@
 //! `first_index`. The numbers are those the reference game keeps on the GPU.
 use crate::assets::Asset;
 use crate::blob;
+use crate::figure::{Animation, Finish, Light, Morph, Skin};
 use crate::manifest::Kind;
 use agentengine_core::{Aabb, Color, Fault, Result, Transform3D, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
@@ -95,8 +96,36 @@ pub struct Model {
     pub tangents: bool,
     /// Attributes include a second pair of texture coordinates.
     pub uv2: bool,
+    /// What bends the meshes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skins: Vec<Skin>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub animations: Vec<Animation>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub morphs: Vec<Morph>,
+    /// One for each material, or none at all if every material is plain.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub finishes: Vec<Finish>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lights: Vec<Light>,
+    /// What the file had that is not in here, in plain words.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
+    /// There is a stream of joints and weights.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub bends: bool,
+    /// How many vertex offsets of morph targets there are.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub offsets: u32,
+    /// How many numbers the animations have.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub keys: u32,
     #[serde(skip)]
     pub(crate) data: Vec<u8>,
+}
+
+fn is_zero(count: &u32) -> bool {
+    *count == 0
 }
 
 impl Model {
@@ -131,12 +160,36 @@ impl Model {
         &self.data[self.ranges()[4].clone()]
     }
 
-    fn ranges(&self) -> [Range<usize>; 5] {
+    /// Four joints as `u16` and four weights as `unorm16` per vertex, or empty.
+    pub fn influence_data(&self) -> &[u8] {
+        &self.data[self.ranges()[5].clone()]
+    }
+
+    /// Six `f32` per offset of a morph target: position, then normal.
+    pub fn offset_data(&self) -> &[u8] {
+        &self.data[self.ranges()[6].clone()]
+    }
+
+    pub(crate) fn key_data(&self) -> &[u8] {
+        &self.data[self.ranges()[7].clone()]
+    }
+
+    fn ranges(&self) -> [Range<usize>; 8] {
         let vertices = self.vertices as usize;
         let mut start = 0;
         let tangent = if self.tangents { 4 } else { 0 };
         let index = self.indices as usize * if self.wide { 4 } else { 2 };
-        [12 * vertices, 4 * vertices, tangent * vertices, self.attribute_stride() * vertices, index].map(|size| {
+        let sizes = [
+            12 * vertices,
+            4 * vertices,
+            tangent * vertices,
+            self.attribute_stride() * vertices,
+            index,
+            if self.bends { 16 * vertices } else { 0 },
+            24 * self.offsets as usize,
+            4 * self.keys as usize,
+        ];
+        sizes.map(|size| {
             start += size;
             start - size..start
         })
@@ -187,6 +240,11 @@ impl Model {
         if self.uv2 { self.pairs(surface, 12) } else { Vec::new() }
     }
 
+    pub(crate) fn stored_tangents(&self, surface: &Surface) -> Vec<[u16; 2]> {
+        let rows = self.vertices_of(self.tangents(), surface).as_chunks::<4>().0;
+        rows.iter().map(|b| bytemuck::pod_read_unaligned(b)).collect()
+    }
+
     fn pairs(&self, surface: &Surface, at: usize) -> Vec<Vec2> {
         let rows = self.vertices_of(self.attributes(), surface).chunks_exact(self.attribute_stride());
         rows.map(|b| bytemuck::pod_read_unaligned::<[f32; 2]>(&b[at..at + 8]).into()).collect()
@@ -215,8 +273,8 @@ impl Model {
     /// Make sure that no later access can leave the streams.
     pub(crate) fn checked(self) -> Result<Self> {
         let bad = |what: String| Err(Fault::new(what).fix("export the model again"));
-        if self.ranges()[4].end != self.data.len() {
-            return bad(format!("{} bytes of vertices instead of {}", self.data.len(), self.ranges()[4].end));
+        if self.ranges()[7].end != self.data.len() {
+            return bad(format!("{} bytes of vertices instead of {}", self.data.len(), self.ranges()[7].end));
         }
         for (i, node) in self.nodes.iter().enumerate() {
             if node.parent.is_some_and(|p| p as usize >= i)
@@ -243,6 +301,7 @@ impl Model {
                 }
             }
         }
+        self.check_figure()?;
         Ok(self)
     }
 }
@@ -292,6 +351,13 @@ pub(crate) fn tangent_encode([x, y, z, sign]: [f32; 4]) -> [u16; 2] {
     // Zero would lose the sign.
     let v = v.max(1.0 / 32767.0) * 0.5 + 0.5;
     [u, if sign >= 0.0 { v } else { 1.0 - v }].map(unorm16)
+}
+
+pub(crate) fn tangent_decode([u, v]: [u16; 2]) -> [f32; 4] {
+    let half = f32::from(v) / 65535.0;
+    let (sign, half) = if half >= 0.5 { (1.0, half) } else { (-1.0, 1.0 - half) };
+    let t = octahedral_decode([u, unorm16(half * 2.0 - 1.0)]);
+    [t.x, t.y, t.z, sign]
 }
 
 #[test]

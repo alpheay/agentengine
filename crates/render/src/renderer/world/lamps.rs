@@ -183,6 +183,12 @@ impl World {
             *last = (Some(*id), if last.0 == Some(*id) { last.1 + 1 } else { 0 });
             (id, last.1)
         }
+        let poses: HashMap<_, _> = old
+            .figures
+            .iter()
+            .map(|(i, revision)| (&old.nodes[*i], *revision))
+            .map(|(n, revision)| ((n.id, n.key), (revision, n.bounds)))
+            .collect();
         let mut last = (None, 0);
         let mut known: HashMap<_, _> = old
             .nodes
@@ -204,6 +210,13 @@ impl World {
             }
         }
         self.disturbed.extend(known.values().map(|(n, _)| n.bounds));
+        // The maps show the pose that a figure had then. `follow` compares it with the one of now.
+        for (i, revision) in &mut self.figures {
+            let n = &mut self.nodes[*i];
+            if let Some(then) = poses.get(&(n.id, n.key)).filter(|_| n.cast) {
+                (*revision, n.bounds) = *then;
+            }
+        }
     }
 
     /// Whether any lamp reaches this node.

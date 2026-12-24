@@ -1,484 +1,267 @@
-//! Reading models from glTF 2.0, the format they are kept in.
+//! Reading models from glTF 2.0, the format they are kept in: `.gltf` with its files, or `.glb`.
 //!
-//! Only what the game uses is read, and anything else is a fault, so nothing in
-//! a file is lost without notice. `extras` carry what glTF has no field for:
-//! part numbers, hidden nodes, levels of detail and Godot's sRGB colours.
-use crate::model::{Lod, Material, Mesh, Model, Node, Surface, octahedral_encode, tangent_encode};
-use agentengine_core::{Aabb, Basis, Color, Fault, Result, Transform3D, Vec3};
-use serde::Deserialize;
+//! What the engine has no use for becomes a note in the model. Only what would make the picture wrong is
+//! a fault. `extras` carry what glTF has no field for: part numbers, hidden nodes, levels of detail, sRGB
+//! colours, and events of an animation.
+mod materials;
+mod motion;
+mod reader;
+mod source;
+mod surfaces;
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct Document {
-    #[serde(rename = "asset")]
-    _asset: serde_json::Value,
-    #[serde(default, rename = "scene")]
-    _scene: usize,
-    scenes: Vec<Scene>,
-    nodes: Vec<SourceNode>,
-    #[serde(default)]
-    meshes: Vec<SourceMesh>,
-    #[serde(default)]
-    materials: Vec<SourceMaterial>,
-    #[serde(default)]
-    textures: Vec<SourceTexture>,
-    #[serde(default)]
-    images: Vec<SourceImage>,
-    #[serde(default)]
-    accessors: Vec<Accessor>,
-    #[serde(default)]
-    buffer_views: Vec<View>,
-    #[serde(default)]
-    buffers: Vec<Buffer>,
+use crate::model::{Model, Node};
+use crate::recipe::TextureSettings;
+use crate::texture::{self, Texture};
+use agentengine_core::{Basis, Fault, Quat, Result, Transform3D, Vec3};
+use reader::Reader;
+use source::Document;
+use std::borrow::Cow;
+use std::cell::RefCell;
+use surfaces::Streams;
+
+/// A model and the images that were inside its file.
+#[derive(Debug)]
+pub struct Gltf {
+    pub model: Model,
+    /// By the path that the materials use for them: that of the model, `#` and their name.
+    pub images: Vec<(String, Texture)>,
 }
 
-#[derive(Deserialize)]
-struct Scene {
-    nodes: Vec<usize>,
+/// Read a model without cooking it. `name` is its asset path, and `file` gives the content of a file beside
+/// it by its asset path, such as the `.bin` of a `.gltf`.
+///
+/// ```
+/// # let bytes = br#"{"asset": {"version": "2.0"}, "nodes": [{"name": "hand"}]}"#;
+/// let gltf = agentengine_assets::read_gltf("robot.gltf", bytes, |_| None)?;
+/// assert_eq!(gltf.model.nodes[0].name, "hand");
+/// # Ok::<_, agentengine_core::Fault>(())
+/// ```
+pub fn read_gltf(name: &str, bytes: &[u8], file: impl Fn(&str) -> Option<Vec<u8>>) -> Result<Gltf> {
+    let (model, images) = read(name, bytes, &file)?;
+    let images = images.into_iter().map(|(path, bytes)| Ok((path, embedded_texture(&bytes)?)));
+    Ok(Gltf { model, images: images.collect::<Result<_>>()? })
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct SourceNode {
-    #[serde(default)]
-    name: String,
-    mesh: Option<u32>,
-    #[serde(default)]
-    children: Vec<usize>,
-    translation: Option<[f32; 3]>,
-    matrix: Option<[f32; 16]>,
-    #[serde(default)]
-    extras: NodeExtras,
+/// An image from inside a model. One with 16 bits per channel is rounded to 8.
+pub(crate) fn embedded_texture(bytes: &[u8]) -> Result<Texture> {
+    let settings = TextureSettings::default();
+    let deep = image::load_from_memory(bytes).ok().filter(|i| i.color().bytes_per_pixel() > i.color().channel_count());
+    let Some(deep) = deep else { return texture::cook("", bytes, &settings) };
+    let mut png = std::io::Cursor::new(Vec::new());
+    let written = image::DynamicImage::from(deep.into_rgba8()).write_to(&mut png, image::ImageFormat::Png);
+    written.map_err(|e| Fault::new(e.to_string()))?;
+    texture::cook("", png.get_ref(), &settings)
 }
 
-#[derive(Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct NodeExtras {
-    id: Option<i32>,
-    visible: Option<bool>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct SourceMesh {
-    #[serde(default)]
-    name: String,
-    primitives: Vec<Primitive>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Primitive {
-    attributes: Attributes,
-    indices: usize,
-    material: Option<u32>,
-    #[serde(default)]
-    extras: PrimitiveExtras,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Attributes {
-    #[serde(rename = "POSITION")]
-    position: usize,
-    #[serde(rename = "NORMAL")]
-    normal: usize,
-    #[serde(rename = "TANGENT")]
-    tangent: Option<usize>,
-    #[serde(rename = "COLOR_0")]
-    color: usize,
-    #[serde(rename = "TEXCOORD_0")]
-    uv: usize,
-    #[serde(rename = "TEXCOORD_1")]
-    uv2: Option<usize>,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct PrimitiveExtras {
-    #[serde(default)]
-    lods: Vec<SourceLod>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct SourceLod {
-    edge: f32,
-    indices: usize,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct SourceMaterial {
-    #[serde(default)]
-    name: String,
-    #[serde(default)]
-    pbr_metallic_roughness: Pbr,
-    normal_texture: Option<TextureUse>,
-    #[serde(default)]
-    extras: MaterialExtras,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct Pbr {
-    base_color_texture: Option<TextureUse>,
-    metallic_factor: Option<f32>,
-    roughness_factor: Option<f32>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct TextureUse {
-    index: usize,
-    scale: Option<f32>,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct MaterialExtras {
-    shader: Option<String>,
-    color: Option<Color>,
-    glow: Option<f32>,
-    lens: Option<u32>,
-}
-
-#[derive(Deserialize)]
-struct SourceTexture {
-    source: usize,
-}
-
-#[derive(Deserialize)]
-struct SourceImage {
-    uri: String,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct Accessor {
-    buffer_view: usize,
-    #[serde(default)]
-    byte_offset: usize,
-    component_type: u32,
-    #[serde(default)]
-    normalized: bool,
-    count: usize,
-    #[serde(rename = "type")]
-    shape: String,
-    #[serde(default, rename = "min")]
-    _min: Vec<f32>,
-    #[serde(default, rename = "max")]
-    _max: Vec<f32>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct View {
-    buffer: usize,
-    #[serde(default)]
-    byte_offset: usize,
-    byte_length: usize,
-    byte_stride: Option<usize>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Buffer {
-    uri: String,
-    byte_length: usize,
-}
-
-const F32: u32 = 5126;
-const U32: u32 = 5125;
-const U16: u32 = 5123;
-const U8: u32 = 5121;
-
-struct Reader<'a> {
-    document: &'a Document,
-    /// The one buffer.
-    data: &'a [u8],
-}
-
-impl Reader<'_> {
-    /// The elements of an accessor, each `N` bytes.
-    fn elements<const N: usize>(
-        &self,
-        index: usize,
-        shape: &str,
-        component: u32,
-        count: Option<usize>,
-    ) -> Result<Vec<[u8; N]>> {
-        let bad = |what: &str| Fault::new(format!("accessor {index} {what}")).fix("export the model again");
-        let accessor = self.document.accessors.get(index).ok_or_else(|| bad("is missing"))?;
-        if accessor.shape != shape || accessor.component_type != component || accessor.normalized != (component == U8) {
-            return Err(bad(&format!(
-                "is a {} of type {}, not a {shape} of type {component}",
-                accessor.shape, accessor.component_type
-            )));
-        }
-        if count.is_some_and(|count| count != accessor.count) {
-            return Err(bad("has another length than the positions"));
-        }
-        let view = self
-            .document
-            .buffer_views
-            .get(accessor.buffer_view)
-            .filter(|v| v.buffer == 0)
-            .ok_or_else(|| bad("has no data"))?;
-        if view.byte_stride.is_some_and(|stride| stride != N) {
-            return Err(bad("is interleaved"));
-        }
-        let end = accessor
-            .count
-            .checked_mul(N)
-            .and_then(|size| size.checked_add(accessor.byte_offset))
-            .filter(|end| *end <= view.byte_length);
-        let bytes = end
-            .and_then(|end| self.data.get(view.byte_offset..)?.get(accessor.byte_offset..end))
-            .ok_or_else(|| bad("reaches past the end of the data"))?;
-        Ok(bytes.as_chunks::<N>().0.to_vec())
+/// The JSON and the data of a `.glb` file, or the whole of a `.gltf` file.
+fn split(bytes: &[u8]) -> Result<(&[u8], Option<&[u8]>)> {
+    if !bytes.starts_with(b"glTF") {
+        return Ok((bytes, None));
     }
+    let broken = |what: &str| Fault::new(format!("a damaged .glb file: {what}")).fix("export the model again");
+    let number = |at: usize| Some(u32::from_le_bytes(*bytes.get(at..)?.first_chunk::<4>()?));
+    if number(4) != Some(2) {
+        return Err(broken("it is not of version 2"));
+    }
+    let (mut at, mut json, mut data) = (12, None, None);
+    while let (Some(size), Some(kind)) = (number(at), number(at + 4)) {
+        let chunk = bytes[at + 8..].get(..size as usize).ok_or_else(|| broken("it ends early"))?;
+        match kind {
+            0x4E4F_534A => json = json.or(Some(chunk)),
+            0x004E_4942 => data = data.or(Some(chunk)),
+            _ => {}
+        }
+        at += 8 + size as usize;
+    }
+    Ok((json.ok_or_else(|| broken("it has no JSON"))?, data))
+}
 
-    /// Triangles, turned clockwise.
-    fn corners(&self, index: usize, vertices: u32) -> Result<Vec<u32>> {
-        let wide = self.document.accessors.get(index).is_some_and(|a| a.component_type == U32);
-        let mut corners: Vec<u32> = if wide {
-            self.elements::<4>(index, "SCALAR", U32, None)?.into_iter().map(u32::from_le_bytes).collect()
+fn parse(text: &[u8]) -> Result<Document> {
+    serde_json::from_slice(text)
+        .map_err(|e| Fault::new(e.to_string()).at("", e.line() as u32).fix("export the model again, as glTF 2.0"))
+}
+
+/// The files with vertices that a `.gltf` file at the path `name` needs.
+pub(crate) fn companions(name: &str, bytes: &[u8]) -> Vec<String> {
+    #[derive(serde::Deserialize)]
+    struct Buffers {
+        #[serde(default)]
+        buffers: Vec<source::Buffer>,
+    }
+    let list = serde_json::from_slice::<Buffers>(bytes).map_or_else(|_| Vec::new(), |found| found.buffers);
+    let outside = list.into_iter().filter_map(|buffer| buffer.uri).filter(|uri| !uri.starts_with("data:"));
+    outside.map(|uri| reader::beside(folder(name), &uri)).collect()
+}
+
+/// The part of a path up to its last `/`.
+fn folder(name: &str) -> &str {
+    name.rfind('/').map_or("", |at| &name[..=at])
+}
+
+/// What can be read, or is harmless to leave out.
+const KNOWN: [&str; 7] = [
+    "KHR_lights_punctual",
+    "KHR_materials_emissive_strength",
+    "KHR_materials_pbrSpecularGlossiness",
+    "KHR_materials_unlit",
+    "KHR_mesh_quantization",
+    "KHR_texture_transform",
+    "EXT_texture_webp",
+];
+
+/// The model, and the files of the images inside it by the path the materials use for them.
+#[allow(clippy::type_complexity)]
+pub(crate) fn read(
+    name: &str,
+    bytes: &[u8],
+    file: &dyn Fn(&str) -> Option<Vec<u8>>,
+) -> Result<(Model, Vec<(String, Vec<u8>)>)> {
+    let (text, inside) = split(bytes)?;
+    let document = parse(text)?;
+    if let Some(name) = document.extensions_required.iter().find(|name| !KNOWN.contains(&&***name)) {
+        return Err(if name.contains("compression") {
+            surfaces::compressed(name)
         } else {
-            self.elements::<2>(index, "SCALAR", U16, None)?.into_iter().map(|b| u16::from_le_bytes(b).into()).collect()
-        };
-        if !corners.len().is_multiple_of(3) || corners.iter().any(|c| *c >= vertices) {
-            return Err(Fault::new(format!("accessor {index} does not describe triangles of its {vertices} vertices"))
-                .fix("export the model again"));
-        }
-        for face in corners.as_chunks_mut::<3>().0 {
-            face.swap(1, 2);
-        }
-        Ok(corners)
+            Fault::new(format!("it cannot be shown without {name}, which is not read"))
+                .fix("export it without that extension")
+        });
+    }
+    let reader =
+        Reader { buffers: buffers(name, &document, inside, file)?, document: &document, notes: RefCell::default() };
+    for name in document.extensions_used.iter().filter(|name| !KNOWN.contains(&&***name)) {
+        reader.note(format!("{name} is not read"));
     }
 
-    fn image(&self, texture: &TextureUse, folder: &str) -> Result<String> {
-        let source = self.document.textures.get(texture.index).and_then(|t| self.document.images.get(t.source));
-        source
-            .map(|image| format!("{folder}{}", image.uri))
-            .ok_or_else(|| Fault::new(format!("texture {} is missing", texture.index)))
-    }
-}
-
-/// `name` is the asset path of the file and `data` the content of the `.bin`
-/// file beside it.
-pub(crate) fn cook(name: &str, text: &[u8], data: &[u8]) -> Result<Model> {
-    let document: Document =
-        serde_json::from_slice(text).map_err(|e| Fault::new(e.to_string()).at("", e.line() as u32))?;
-    let (folder, file) = name.rsplit_once('/').map_or(("", name), |(folder, file)| (&name[..folder.len() + 1], file));
-    let binary = file.replace(".gltf", ".bin");
-    if !matches!(&document.buffers[..], [buffer] if buffer.uri == binary && buffer.byte_length == data.len()) {
-        return Err(
-            Fault::new(format!("its data is not one {binary} of {} bytes", data.len())).fix("export both files again")
-        );
-    }
-    let reader = Reader { document: &document, data };
     let mut streams = Streams::default();
     let meshes = document
         .meshes
         .iter()
-        .map(|mesh| {
+        .enumerate()
+        .map(|(i, mesh)| {
             streams
-                .add_mesh(&reader, mesh)
+                .add_mesh(&reader, i, mesh)
                 .map_err(|fault| Fault { cause: format!("{}: {}", mesh.name, fault.cause), ..fault })
         })
         .collect::<Result<_>>()?;
-    let materials = document
-        .materials
-        .iter()
-        .map(|m| {
-            Ok(Material {
-                name: m.name.clone(),
-                shader: m.extras.shader.clone(),
-                color: m.extras.color.unwrap_or(Color::ONE),
-                metallic: m.pbr_metallic_roughness.metallic_factor.unwrap_or(1.0),
-                roughness: m.pbr_metallic_roughness.roughness_factor.unwrap_or(1.0),
-                glow: m.extras.glow.unwrap_or(0.0),
-                lens: m.extras.lens,
-                image: m
-                    .pbr_metallic_roughness
-                    .base_color_texture
-                    .as_ref()
-                    .map(|t| reader.image(t, folder))
-                    .transpose()?,
-                normal_map: m
-                    .normal_texture
-                    .as_ref()
-                    .map(|t| Ok::<_, Fault>((reader.image(t, folder)?, t.scale.unwrap_or(1.0))))
-                    .transpose()?,
-            })
-        })
-        .collect::<Result<_>>()?;
-    streams.finish(Model { nodes: nodes(&document)?, meshes, materials, ..Model::default() })
+    let mut images = materials::Images::new(&reader, name);
+    let (materials, finishes) = materials::read(&reader, &mut images)?;
+    let images = images.finish();
+    let (nodes, places) = nodes(&reader)?;
+    let mut model = Model { nodes, meshes, materials, finishes, ..Model::default() };
+    model.skins = motion::skins(&reader, &places)?;
+    model.lights = materials::lights(&reader, &places);
+    motion::rest_weights(&document, &places, &mut streams);
+    model.animations = motion::animations(&reader, &places, &mut streams)?;
+    model.notes = reader.notes.into_inner();
+    Ok((streams.finish(model)?, images))
 }
 
-/// The tree in the order parent, then children.
-fn nodes(document: &Document) -> Result<Vec<Node>> {
+fn buffers<'a>(
+    name: &str,
+    document: &Document,
+    inside: Option<&'a [u8]>,
+    file: &dyn Fn(&str) -> Option<Vec<u8>>,
+) -> Result<Vec<Cow<'a, [u8]>>> {
+    let own = |(i, buffer): (usize, &source::Buffer)| {
+        let (data, path): (Cow<[u8]>, _) = match &buffer.uri {
+            None if i == 0 && inside.is_some() => (inside.unwrap_or_default().into(), "its own data".to_owned()),
+            None => return Err(Fault::new(format!("buffer {i} has no data")).fix("export the model again")),
+            Some(uri) => {
+                if let Some(data) = reader::embedded(uri) {
+                    (data?.into(), "embedded data".to_owned())
+                } else {
+                    let path = reader::beside(folder(name), uri);
+                    let data = file(&path).ok_or_else(|| {
+                        Fault::new(format!("its data {path} is not there"))
+                            .fix("put the file back, or export a .glb file")
+                    })?;
+                    (data.into(), path)
+                }
+            }
+        };
+        if data.len() < buffer.byte_length {
+            let file = path.rsplit('/').next().unwrap_or(&path);
+            let cause = format!("{file} has {} bytes instead of {}", data.len(), buffer.byte_length);
+            return Err(Fault::new(cause).fix("export both files again"));
+        }
+        Ok(data)
+    };
+    document.buffers.iter().enumerate().map(own).collect()
+}
+
+/// The tree in the order parent, then children, and where each node of the file is in it.
+fn nodes(reader: &Reader) -> Result<(Vec<Node>, Vec<Option<u32>>)> {
+    let document = reader.document;
     let mut found: Vec<Node> = Vec::with_capacity(document.nodes.len());
-    let mut todo: Vec<(usize, Option<u32>)> =
-        document.scenes.iter().flat_map(|s| &s.nodes).rev().map(|i| (*i, None)).collect();
+    let mut places = vec![None; document.nodes.len()];
+    let mut roots: Vec<usize> = document.scenes.iter().flat_map(|s| s.nodes.iter().copied()).collect();
+    if document.scenes.is_empty() {
+        let mut is_child = vec![false; document.nodes.len()];
+        for child in document.nodes.iter().flat_map(|node| &node.children) {
+            is_child.get_mut(*child).into_iter().for_each(|child| *child = true);
+        }
+        roots = (0..is_child.len()).filter(|i| !is_child[*i]).collect();
+    }
+    // A node may stand in several scenes.
+    let mut seen = std::collections::BTreeSet::new();
+    roots.retain(|root| seen.insert(*root));
+    let mut todo: Vec<(usize, Option<u32>)> = roots.into_iter().rev().map(|i| (i, None)).collect();
     while let Some((index, parent)) = todo.pop() {
         let node = document.nodes.get(index).ok_or_else(|| Fault::new(format!("node {index} is missing")))?;
-        if found.len() == document.nodes.len() {
-            return Err(Fault::new(format!("node {} has two parents", node.name)));
+        if places[index].is_some() {
+            return Err(Fault::new(format!("node {} has two parents", node.name)).fix("export the model again"));
         }
+        places[index] = Some(found.len() as u32);
         todo.extend(node.children.iter().rev().map(|child| (*child, Some(found.len() as u32))));
-        let mut transform = Transform3D::IDENTITY;
-        if let Some(m) = node.matrix {
-            let row = |i: usize| Vec3::new(m[i], m[4 + i], m[8 + i]);
-            transform =
-                Transform3D { basis: Basis { rows: [row(0), row(1), row(2)] }, origin: Vec3::new(m[12], m[13], m[14]) };
-        } else if let Some(at) = node.translation {
-            transform.origin = at.into();
-        }
         found.push(Node {
             name: node.name.clone(),
             id: node.extras.id,
             parent,
-            transform,
+            transform: transform(node),
             visible: node.extras.visible.unwrap_or(true),
             mesh: node.mesh,
         });
     }
-    if found.len() != document.nodes.len() {
-        return Err(Fault::new("some nodes are in no scene").fix("export the model again"));
+    let left: Vec<&str> =
+        document.nodes.iter().zip(&places).filter(|(_, place)| place.is_none()).map(|(node, _)| &*node.name).collect();
+    if !left.is_empty() {
+        reader.note(format!("{} nodes are in no scene and left out: {}", left.len(), left.join(", ")));
     }
-    Ok(found)
+    Ok((found, places))
 }
 
-#[derive(Default)]
-struct Streams {
-    positions: Vec<u8>,
-    normals: Vec<u8>,
-    /// Filled up with zeros where a surface has none.
-    tangents: Vec<u8>,
-    has_tangents: bool,
-    /// Colour, uv and uv2.
-    attributes: Vec<[u8; 20]>,
-    has_uv2: bool,
-    corners: Vec<u32>,
-    wide: bool,
-}
-
-impl Streams {
-    fn add_mesh(&mut self, reader: &Reader, mesh: &SourceMesh) -> Result<Mesh> {
-        let surfaces = mesh.primitives.iter().map(|p| self.add_surface(reader, p)).collect::<Result<Vec<_>>>()?;
-        let bounds = surfaces.iter().map(|s| s.bounds).reduce(merge).unwrap_or_default();
-        Ok(Mesh { name: mesh.name.clone(), bounds, surfaces })
+fn transform(node: &source::Node) -> Transform3D {
+    if let Some(m) = node.matrix {
+        let row = |i: usize| Vec3::new(m[i], m[4 + i], m[8 + i]);
+        return Transform3D { basis: Basis { rows: [row(0), row(1), row(2)] }, origin: Vec3::new(m[12], m[13], m[14]) };
     }
-
-    fn add_surface(&mut self, reader: &Reader, primitive: &Primitive) -> Result<Surface> {
-        let from = &primitive.attributes;
-        let positions = reader.elements::<12>(from.position, "VEC3", F32, None)?;
-        let count = Some(positions.len());
-        let normals = reader.elements::<12>(from.normal, "VEC3", F32, count)?;
-        let colors = reader.elements::<4>(from.color, "VEC4", U8, count)?;
-        let uvs = reader.elements::<8>(from.uv, "VEC2", F32, count)?;
-        let uvs2 = from.uv2.map(|i| reader.elements::<8>(i, "VEC2", F32, count)).transpose()?;
-        let tangents = from.tangent.map(|i| reader.elements::<16>(i, "VEC4", F32, count)).transpose()?;
-        let points: Vec<Vec3> = positions.iter().map(|b| bytemuck::pod_read_unaligned::<[f32; 3]>(b).into()).collect();
-        let bounds = bounds(&points).ok_or_else(|| Fault::new("a surface without points, or with infinite ones"))?;
-
-        let first_vertex = self.attributes.len() as u32;
-        self.positions.extend(positions.as_flattened());
-        let push = |stream: &mut Vec<u8>, code: [u16; 2]| stream.extend(code.iter().flat_map(|n| n.to_le_bytes()));
-        for normal in &normals {
-            push(&mut self.normals, octahedral_encode(bytemuck::pod_read_unaligned::<[f32; 3]>(normal).into()));
+    let mut transform = Transform3D::IDENTITY;
+    if let Some([x, y, z, w]) = node.rotation {
+        let turn = Quat { x, y, z, w };
+        let size = x * x + y * y + z * z + w * w;
+        if size.is_finite() && size > 1e-12 {
+            transform.basis = Basis::from(turn.normalized());
         }
-        match &tangents {
-            Some(list) => {
-                list.iter().for_each(|t| push(&mut self.tangents, tangent_encode(bytemuck::pod_read_unaligned(t))))
-            }
-            None => self.tangents.resize(self.tangents.len() + 4 * points.len(), 0),
-        }
-        self.has_tangents |= tangents.is_some();
-        self.has_uv2 |= uvs2.is_some();
-        for i in 0..points.len() {
-            let mut row = [0; 20];
-            row[..4].copy_from_slice(&colors[i]);
-            row[4..12].copy_from_slice(&uvs[i]);
-            if let Some(uvs2) = &uvs2 {
-                row[12..].copy_from_slice(&uvs2[i]);
-            }
-            self.attributes.push(row);
-        }
-
-        let vertices = points.len() as u32;
-        self.wide |= vertices > 1 << 16;
-        let (first_index, indices) = self.add_corners(reader, primitive.indices, vertices)?;
-        let lods = primitive
-            .extras
-            .lods
-            .iter()
-            .map(|lod| {
-                let (first_index, indices) = self.add_corners(reader, lod.indices, vertices)?;
-                Ok(Lod { edge: lod.edge, first_index, indices })
-            })
-            .collect::<Result<_>>()?;
-        Ok(Surface { material: primitive.material, bounds, first_vertex, vertices, first_index, indices, lods })
     }
-
-    fn add_corners(&mut self, reader: &Reader, index: usize, vertices: u32) -> Result<(u32, u32)> {
-        let corners = reader.corners(index, vertices)?;
-        let first = self.corners.len() as u32;
-        self.corners.extend(&corners);
-        Ok((first, corners.len() as u32))
+    if let Some(scale) = node.scale {
+        transform.basis = transform.basis.scaled_local(scale.into());
     }
-
-    fn finish(self, mut model: Model) -> Result<Model> {
-        model.vertices = self.attributes.len() as u32;
-        model.indices = self.corners.len() as u32;
-        (model.wide, model.tangents, model.uv2) = (self.wide, self.has_tangents, self.has_uv2);
-        let mut data = self.positions;
-        data.extend(self.normals);
-        if self.has_tangents {
-            data.extend(self.tangents);
-        }
-        let stride = model.attribute_stride();
-        data.extend(self.attributes.iter().flat_map(|row| &row[..stride]));
-        if self.wide {
-            data.extend(self.corners.iter().flat_map(|c| c.to_le_bytes()));
-        } else {
-            data.extend(self.corners.iter().flat_map(|c| (*c as u16).to_le_bytes()));
-        }
-        model.data = data;
-        model.checked()
+    if let Some(at) = node.translation {
+        transform.origin = at.into();
     }
-}
-
-/// The size of a flat surface across it, as in Godot, so that its box is never
-/// empty.
-const THINNEST: f32 = 1e-5;
-
-fn bounds(points: &[Vec3]) -> Option<Aabb> {
-    let (mut low, mut high) = (*points.first()?, *points.first()?);
-    for p in points {
-        if !p.is_finite() {
-            return None;
-        }
-        low = Vec3::new(low.x.min(p.x), low.y.min(p.y), low.z.min(p.z));
-        high = Vec3::new(high.x.max(p.x), high.y.max(p.y), high.z.max(p.z));
-    }
-    let size = high - low;
-    Some(Aabb { position: low, size: Vec3::new(size.x.max(THINNEST), size.y.max(THINNEST), size.z.max(THINNEST)) })
-}
-
-fn merge(a: Aabb, b: Aabb) -> Aabb {
-    let (a_end, b_end) = (a.position + a.size, b.position + b.size);
-    let low = Vec3::new(a.position.x.min(b.position.x), a.position.y.min(b.position.y), a.position.z.min(b.position.z));
-    let high = Vec3::new(a_end.x.max(b_end.x), a_end.y.max(b_end.y), a_end.z.max(b_end.z));
-    Aabb { position: low, size: high - low }
+    transform
 }
 
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::Asset;
+    use crate::{Alpha, Asset, Interpolation, LightKind};
+
+    /// A file with its `.bin` beside it.
+    pub(crate) fn cook(name: &str, text: &[u8], data: &[u8]) -> Result<Model> {
+        let beside = name.replace(".gltf", ".bin");
+        read(name, text, &|path| (path == beside).then(|| data.to_vec())).map(|(model, _)| model)
+    }
 
     /// One triangle below a node with a mount.
     pub(crate) fn triangle() -> (String, Vec<u8>) {
@@ -526,21 +309,282 @@ pub(crate) mod tests {
         assert_eq!(model.corners(surface.first_index, surface.indices), [0, 2, 1]);
     }
 
+    /// Everything that the first version of this reader understood, in one file. What came out of it
+    /// must stay the same to the bit.
+    pub(crate) fn early_file() -> (String, Vec<u8>) {
+        let mut data = Vec::new();
+        let mut floats = |list: &[f32]| data.extend(list.iter().flat_map(|n| n.to_le_bytes()));
+        floats(&[0.0, 0.0, 0.0, 1.0, 0.25, 0.0, 0.0, 2.0, 0.125, 1.5, 2.5, -0.75]);
+        floats(&[0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.6, 0.0, -0.8, 0.48, 0.6, 0.64]);
+        floats(&[1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, -1.0, 0.8, 0.0, 0.6, 1.0, -0.8, 0.0, 0.6, -1.0]);
+        floats(&[0.0, 0.5, 1.0, 1.5, 2.0, 2.5, -3.0, 3.5]);
+        floats(&[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]);
+        data.extend(1..=16u8);
+        data.extend([0, 1, 2, 2, 1, 3].iter().flat_map(|n: &u16| n.to_le_bytes()));
+        data.extend([0, 1, 3].iter().flat_map(|n: &u32| n.to_le_bytes()));
+        let text = r#"{
+"asset": {"version": "2.0", "generator": "a tool"}, "scene": 0, "scenes": [{"nodes": [2, 0]}, {"nodes": [3]}],
+"nodes": [
+	{"name": "mount", "translation": [0.1, 3, 0]},
+	{"name": "part", "mesh": 0, "extras": {"id": 7}},
+	{"name": "", "children": [1], "matrix": [0, 0, -1, 0, 0, 2, 0, 0, 1, 0, 0, 0, 4, 5, 6, 1]},
+	{"name": "far", "mesh": 1, "extras": {"visible": false}}
+],
+"meshes": [
+	{"name": "Quad", "primitives": [
+		{"attributes": {"POSITION": 0, "NORMAL": 1, "TANGENT": 2, "TEXCOORD_0": 3, "TEXCOORD_1": 4, "COLOR_0": 5}, "indices": 6, "material": 0,
+		 "extras": {"lods": [{"edge": 0.25, "indices": 7}]}},
+		{"attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 3, "COLOR_0": 5}, "indices": 6, "material": 1}
+	]},
+	{"primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 3, "COLOR_0": 5}, "indices": 7, "material": 2}]}
+],
+"materials": [
+	{"name": "hull", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0.3, "roughnessFactor": 0.7},
+	 "normalTexture": {"index": 1, "scale": 0.5}, "extras": {"shader": "hull", "color": [0.1, 0.2, 0.3, 1], "glow": 2.5, "lens": 3}},
+	{"name": "bump", "normalTexture": {"index": 1}},
+	{}
+],
+"textures": [{"source": 1}, {"source": 0, "sampler": 4}], "images": [{"uri": "n.png"}, {"uri": "a/c.webp"}],
+"accessors": [
+	{"bufferView": 0, "componentType": 5126, "count": 4, "type": "VEC3", "min": [0, 0, -1], "max": [2, 3, 1]},
+	{"bufferView": 0, "byteOffset": 48, "componentType": 5126, "count": 4, "type": "VEC3"},
+	{"bufferView": 0, "byteOffset": 96, "componentType": 5126, "count": 4, "type": "VEC4"},
+	{"bufferView": 0, "byteOffset": 160, "componentType": 5126, "count": 4, "type": "VEC2"},
+	{"bufferView": 0, "byteOffset": 192, "componentType": 5126, "count": 4, "type": "VEC2"},
+	{"bufferView": 1, "byteOffset": 0, "componentType": 5121, "normalized": true, "count": 4, "type": "VEC4"},
+	{"bufferView": 2, "componentType": 5123, "count": 6, "type": "SCALAR"},
+	{"bufferView": 2, "byteOffset": 12, "componentType": 5125, "count": 3, "type": "SCALAR"}
+],
+"bufferViews": [
+	{"buffer": 0, "byteLength": 224}, {"buffer": 0, "byteOffset": 224, "byteLength": 16, "byteStride": 4},
+	{"buffer": 0, "byteOffset": 240, "byteLength": 24}
+],
+"buffers": [{"uri": "early.bin", "byteLength": 264}]
+}"#;
+        (text.into(), data)
+    }
+
+    #[test]
+    fn an_early_file_gives_the_same_model_to_the_bit() {
+        let (text, data) = early_file();
+        let model = cook("kits/early.gltf", text.as_bytes(), &data).unwrap();
+        let header = serde_json::to_string(&model).unwrap();
+        let hash = |bytes: &[u8]| blake3::hash(bytes).to_hex()[..16].to_owned();
+        assert_eq!(hash(header.as_bytes()), "3f8d7bc4d4469767", "{header}");
+        assert_eq!(hash(&model.data), "28cec8ae9597bac2");
+    }
+
     #[test]
     fn faults_say_what_is_wrong() {
         let (text, data) = triangle();
-        let cause = |text: &str, data: &[u8]| cook("kits/tri.gltf", text.as_bytes(), data).unwrap_err();
-        assert!(cause(&text, &data[..100]).cause.contains("not one tri.bin of 100 bytes"));
-        assert!(
-            cause(&text.replace("108, \"componentType\"", "112, \"componentType\""), &data)
-                .cause
-                .contains("Tri: accessor 4 reaches past")
-        );
+        let cause = |text: &str, data: &[u8]| cook("kits/tri.gltf", text.as_bytes(), data).unwrap_err().cause;
+        assert_eq!(cause(&text, &data[..100]), "tri.bin has 100 bytes instead of 114");
+        let short = text.replace("108, \"componentType\"", "112, \"componentType\"");
+        assert_eq!(cause(&short, &data), "Tri: accessor 4 reaches past the end of the data");
         let mut far = data.clone();
         far[108] = 3;
-        assert!(cause(&text, &far).cause.contains("triangles of its 3 vertices"));
-        let skinned = cause(&text.replace("\"COLOR_0\"", "\"JOINTS_0\""), &data);
-        assert_eq!((skinned.line, skinned.cause.contains("JOINTS_0")), (7, true), "{skinned}");
-        assert!(cause(&text.replace("\"nodes\": [1]", "\"nodes\": [0]"), &data).cause.contains("in no scene"));
+        assert!(cause(&text, &far).contains("triangles of its 3 vertices"));
+        let packed = text.replace("\"scene\": 0,", "\"extensionsRequired\": [\"KHR_draco_mesh_compression\"],");
+        assert!(cause(&packed, &data).contains("compressed with KHR_draco"));
+        let fault = cook("tri.gltf", b"{\n\"nodes\": 3}", &[]).unwrap_err();
+        assert_eq!(fault.line, 2, "{fault}");
+        assert!(
+            read("a.gltf", text.as_bytes(), &|_| None).unwrap_err().cause.contains("its data tri.bin is not there")
+        );
+    }
+
+    fn png() -> Vec<u8> {
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::from_pixel(1, 1, image::Rgba([10, 20, 30, 255]))
+            .write_to(&mut png, image::ImageFormat::Png)
+            .unwrap();
+        png.into_inner()
+    }
+
+    /// Every feature that the first reader refused, once.
+    fn modern_file() -> (String, Vec<u8>) {
+        let mut data: Vec<u8> = Vec::new();
+        let floats = |data: &mut Vec<u8>, list: &[f32]| data.extend(list.iter().flat_map(|n| n.to_le_bytes()));
+        // 0: a quad as a strip, interleaved with joints and weights as bytes.
+        for (x, y) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
+            floats(&mut data, &[x, y, 0.0]);
+            data.extend([0, 1, 0, 0, if y > 0.0 { 51 } else { 255 }, if y > 0.0 { 204 } else { 0 }, 0, 0]);
+        }
+        // 80: the inverse binds, the second one metre up.
+        floats(&mut data, &[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]);
+        floats(&mut data, &[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, -1.0, 0.0, 1.0]);
+        // 208: times, then two rotations as shorts, then weights for a cubic channel.
+        floats(&mut data, &[0.0, 0.5]);
+        data.extend([0i16, 0, 0, 32767, 0, 0, 32767, 0].iter().flat_map(|n| n.to_le_bytes()));
+        floats(&mut data, &[0.0, 0.25, 0.0, 0.0, 1.0, 0.0]);
+        // 256: a sparse target: vertex 3 moves.
+        data.extend([3, 0, 0, 0]);
+        floats(&mut data, &[0.0, 0.0, 2.0]);
+        // 272: linear colours.
+        floats(&mut data, &[1.0, 0.0, 0.214_041_14].repeat(4));
+        let image = png();
+        let text = format!(
+            r#"{{"asset": {{"version": "2.0"}}, "scenes": [{{"nodes": [0, 1]}}], "extensionsUsed": ["KHR_materials_unlit", "KHR_materials_clearcoat"],
+"nodes": [
+    {{"name": "body", "mesh": 0, "skin": 0, "extras": {{"id": "text", "mood": 3}}}},
+    {{"name": "hip", "children": [2], "translation": [0, 0, 0], "camera": 0}},
+    {{"name": "head", "translation": [0, 1, 0], "rotation": [0, 0.70710678, 0, 0.70710678], "scale": [2, 2, 2],
+      "extensions": {{"KHR_lights_punctual": {{"light": 0}}}}}},
+    {{"name": "stray"}}],
+"extensions": {{"KHR_lights_punctual": {{"lights": [{{"type": "spot", "intensity": 5, "spot": {{"outerConeAngle": 0.5}}}}]}}}},
+"skins": [{{"joints": [1, 2], "inverseBindMatrices": 3}}],
+"meshes": [{{"name": "Quad", "extras": {{"targetNames": ["smile"]}}, "weights": [0.25], "primitives": [
+    {{"mode": 5, "attributes": {{"POSITION": 0, "JOINTS_0": 1, "WEIGHTS_0": 2, "COLOR_0": 8, "_TEMPERATURE": 0}}, "targets": [{{"POSITION": 7}}], "material": 0}},
+    {{"mode": 1, "attributes": {{"POSITION": 0}}}}]}}],
+"materials": [{{"name": "skin", "doubleSided": true, "alphaMode": "MASK", "emissiveFactor": [0, 1, 0],
+    "pbrMetallicRoughness": {{"baseColorFactor": [0.214041144, 1, 1, 0.5], "baseColorTexture": {{"index": 0, "extensions": {{"KHR_texture_transform": {{"scale": [2, 2]}}}}}}}},
+    "extensions": {{"KHR_materials_unlit": {{}}, "KHR_materials_emissive_strength": {{"emissiveStrength": 4}}}}}}],
+"textures": [{{"source": 0}}], "images": [{{"name": "a/b", "bufferView": 5, "mimeType": "image/png"}}],
+"animations": [{{"name": "nod", "extras": {{"events": [{{"time": 0.2, "name": "blink"}}]}},
+    "channels": [{{"sampler": 0, "target": {{"node": 2, "path": "rotation"}}}}, {{"sampler": 1, "target": {{"node": 0, "path": "weights"}}}},
+        {{"sampler": 0, "target": {{"path": "pointer"}}}}],
+    "samplers": [{{"input": 4, "output": 5}}, {{"input": 4, "output": 6, "interpolation": "CUBICSPLINE"}}]}}],
+"accessors": [
+    {{"bufferView": 0, "componentType": 5126, "count": 4, "type": "VEC3"}},
+    {{"bufferView": 0, "byteOffset": 12, "componentType": 5121, "count": 4, "type": "VEC4"}},
+    {{"bufferView": 0, "byteOffset": 16, "componentType": 5121, "normalized": true, "count": 4, "type": "VEC4"}},
+    {{"bufferView": 1, "componentType": 5126, "count": 2, "type": "MAT4"}},
+    {{"bufferView": 2, "componentType": 5126, "count": 2, "type": "SCALAR"}},
+    {{"bufferView": 2, "byteOffset": 8, "componentType": 5122, "normalized": true, "count": 2, "type": "VEC4"}},
+    {{"bufferView": 2, "byteOffset": 24, "componentType": 5126, "count": 6, "type": "SCALAR"}},
+    {{"componentType": 5126, "count": 4, "type": "VEC3", "sparse": {{"count": 1,
+        "indices": {{"bufferView": 3, "componentType": 5121}}, "values": {{"bufferView": 3, "byteOffset": 4}}}}}},
+    {{"bufferView": 4, "componentType": 5126, "count": 4, "type": "VEC3"}}],
+"bufferViews": [
+    {{"buffer": 0, "byteLength": 80, "byteStride": 20}}, {{"buffer": 0, "byteOffset": 80, "byteLength": 128}},
+    {{"buffer": 0, "byteOffset": 208, "byteLength": 48}}, {{"buffer": 0, "byteOffset": 256, "byteLength": 16}},
+    {{"buffer": 0, "byteOffset": 272, "byteLength": 48}}, {{"buffer": 0, "byteOffset": 320, "byteLength": {}}}],
+"buffers": [{{"byteLength": {}}}]}}"#,
+            image.len(),
+            320 + image.len()
+        );
+        data.extend(image);
+        (text, data)
+    }
+
+    /// The two as one `.glb` file.
+    pub(crate) fn glb(text: &str, data: &[u8]) -> Vec<u8> {
+        let mut text = text.as_bytes().to_vec();
+        text.resize(text.len().next_multiple_of(4), b' ');
+        let mut data = data.to_vec();
+        data.resize(data.len().next_multiple_of(4), 0);
+        let mut out = b"glTF".to_vec();
+        let number = |n: usize| (n as u32).to_le_bytes();
+        out.extend([number(2), number(28 + text.len() + data.len()), number(text.len())].as_flattened());
+        out.extend(b"JSON");
+        out.extend(text);
+        out.extend(number(data.len()));
+        out.extend(b"BIN\0");
+        out.extend(data);
+        out
+    }
+
+    #[test]
+    fn reads_figures_from_one_file() {
+        let (text, data) = modern_file();
+        let Gltf { model, images } = read_gltf("kits/man.glb", &glb(&text, &data), |_| None).unwrap();
+        assert_eq!(
+            model.notes,
+            [
+                "KHR_materials_clearcoat is not read",
+                "Quad has points or lines, which are left out",
+                "1 nodes are in no scene and left out: stray",
+                "animation nod moves something other than a node, which is left out"
+            ]
+        );
+        // Two faces of the strip, clockwise, each with corners of its own because there are no normals.
+        let surface = &model.meshes[0].surfaces[0];
+        let points = model.points(surface);
+        assert_eq!((surface.vertices, points[1], points[2]), (6, Vec3::new(0.0, 1.0, 0.0), Vec3::new(1.0, 0.0, 0.0)));
+        assert!(model.directions(surface).iter().all(|n| (n.z - 1.0).abs() < 1e-4));
+        assert_eq!(model.colors(surface)[0], [255, 0, 128, 255]);
+        // The strongest joint comes first.
+        let bends = model.influences(surface);
+        assert_eq!(bends[0], ([0; 4], [1.0, 0.0, 0.0, 0.0]));
+        assert_eq!((bends[1].0, bends[1].1.iter().sum::<f32>()), ([1, 0, 0, 0], 1.0));
+        assert!((bends[1].1[0] - 0.8).abs() < 1e-4);
+
+        let head = &model.nodes[2];
+        assert_eq!((&*head.name, head.parent, model.nodes[0].id), ("head", Some(1), None));
+        assert!((head.transform * Vec3::new(1.0, 0.0, 0.0) - Vec3::new(0.0, 1.0, -2.0)).length() < 1e-5);
+        assert_eq!((&model.skins[0].joints[..], &model.skins[0].nodes[..]), (&[1, 2][..], &[0][..]));
+        assert_eq!(model.joints().iter().map(|j| j.node).collect::<Vec<_>>(), [1, 2, 0]);
+        assert_eq!((model.joints()[1].inverse_bind.origin.y, model.joints_of(0)), (-1.0, (Some(0), 2)));
+
+        let morph = model.morph(0).unwrap();
+        assert_eq!((&morph.names[..], &morph.weights[..]), (&["smile".to_owned()][..], &[0.25][..]));
+        let moved: Vec<f32> = model.morph_offsets(morph, 0, 0).iter().map(|(at, _)| at.z).collect();
+        assert_eq!(moved.iter().sum::<f32>(), 2.0);
+
+        let (nod, keys) = (&model.animations[0], model.keys());
+        assert_eq!((nod.length, nod.channels.len(), &*nod.events[0].name), (0.5, 2, "blink"));
+        let turn = nod.channels[0];
+        assert_eq!(keys[turn.values as usize..][..8], [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0]);
+        assert_eq!((nod.channels[1].interpolation, nod.channels[1].times), (Interpolation::Cubic, turn.times));
+
+        let (material, finish) = (&model.materials[0], &model.finishes[0]);
+        assert_eq!(material.image.as_deref(), Some("kits/man.glb#a_b"));
+        assert_eq!((images[0].0.as_str(), images[0].1.level(0, 0)), ("kits/man.glb#a_b", &[10, 20, 30, 255][..]));
+        assert!((material.color.r - 0.5).abs() < 1e-3 && material.color.a == 0.5);
+        assert_eq!((finish.alpha, finish.double_sided, finish.unlit), (Alpha::Mask(0.5), true, true));
+        assert_eq!((finish.emission, finish.uv.unwrap().scale), (Some([0.0, 4.0, 0.0]), [2.0; 2]));
+        assert_eq!((model.lights[0].node, model.lights[0].kind), (2, LightKind::Spot(0.0, 0.5)));
+        // All of it survives cooking.
+        assert_eq!(Model::decode("", &model.clone().encode().unwrap()).unwrap(), model);
+    }
+
+    #[test]
+    fn embedded_and_neighbouring_files_are_the_same() {
+        let (text, data) = triangle();
+        let beside = cook("kits/tri.gltf", text.as_bytes(), &data).unwrap();
+        assert_eq!(
+            read_gltf("kits/tri.glb", &glb(&text.replace("\"uri\": \"tri.bin\", ", ""), &data), |_| None)
+                .unwrap()
+                .model,
+            beside
+        );
+        // `AAAA` is three zeros. The first float of the file is one too.
+        assert_eq!(reader::embedded("data:text/plain;base64,TWFu TWE=").unwrap().unwrap(), b"ManMa");
+        assert!(reader::embedded("data:text/plain;base64,?").unwrap().is_err());
+        assert_eq!(reader::beside("kits/ships/", "../my%20files/./a.png"), "kits/my files/a.png");
+        assert_eq!(
+            companions("kits/a.gltf", br#"{"buffers": [{"uri": "x.bin", "byteLength": 1}, {"byteLength": 2}]}"#),
+            ["kits/x.bin"]
+        );
+    }
+
+    #[test]
+    fn missing_tangents_follow_the_texture() {
+        let (text, data) = early_file();
+        let model = cook("kits/early.gltf", text.as_bytes(), &data).unwrap();
+        let (stored, computed) = (&model.meshes[0].surfaces[0], &model.meshes[0].surfaces[1]);
+        assert!((model.tangents_of(stored)[1][3] + 1.0).abs() < 1e-6, "the sign of the file");
+        for (tangent, normal) in model.tangents_of(computed).iter().zip(model.directions(computed)) {
+            let t = Vec3::new(tangent[0], tangent[1], tangent[2]);
+            assert!(t.dot(normal).abs() < 1e-4 && (t.length() - 1.0).abs() < 1e-4);
+        }
+    }
+
+    #[test]
+    fn no_file_makes_it_panic() {
+        let (text, data) = modern_file();
+        let whole = glb(&text, &data);
+        let mut random = 7u32;
+        for round in 0..3000 {
+            let mut file = whole.clone();
+            for _ in 0..1 + round % 3 {
+                random = random.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                let at = (random >> 8) as usize % file.len();
+                // Digits hurt more than letters.
+                file[at] = if round % 2 == 0 { b'0' + (random >> 4) as u8 % 10 } else { (random >> 3) as u8 };
+            }
+            let _ = read_gltf("man.glb", &file, |_| None);
+            let _ = read_gltf("man.glb", &whole[..(random >> 8) as usize % whole.len()], |_| None);
+        }
     }
 }

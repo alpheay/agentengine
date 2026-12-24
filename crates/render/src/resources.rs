@@ -185,6 +185,8 @@ impl Surface {
 struct Geometry {
     surfaces: Vec<Surface>,
     bounds: Aabb,
+    /// For a mesh that bends. Then the surfaces are those of its skin.
+    figure: Option<crate::skin::Bent>,
 }
 #[derive(Debug, Clone)]
 pub struct Mesh(Arc<Geometry>);
@@ -195,7 +197,13 @@ impl Mesh {
         }
         let start = surfaces.first().ok_or_else(|| Fault::new("Empty mesh"))?.positions[0];
         let bounds = surfaces.iter().flat_map(|s| &s.positions).fold(Aabb::new(start, Vec3::ZERO), |a, &p| a.expand(p));
-        Ok(Self(Arc::new(Geometry { surfaces, bounds })))
+        Ok(Self(Arc::new(Geometry { surfaces, bounds, figure: None })))
+    }
+    pub(crate) fn figure(figure: crate::skin::Bent) -> Self {
+        Self(Arc::new(Geometry { surfaces: Vec::new(), bounds: Aabb::default(), figure: Some(figure) }))
+    }
+    pub(crate) fn bent(&self) -> Option<&crate::skin::Bent> {
+        self.0.figure.as_ref()
     }
     pub fn single(surface: Surface) -> Result<Self> {
         Self::new(vec![surface])
@@ -207,10 +215,10 @@ impl Mesh {
         Arc::strong_count(&self.0) > 1
     }
     pub fn surfaces(&self) -> &[Surface] {
-        &self.0.surfaces
+        self.bent().map_or(&self.0.surfaces, |bent| bent.rest.mesh.surfaces())
     }
     pub fn bounds(&self) -> Aabb {
-        self.0.bounds
+        self.bent().map_or(self.0.bounds, |bent| bent.now().bounds)
     }
     pub fn same(&self, rhs: &Self) -> bool {
         Arc::ptr_eq(&self.0, &rhs.0)

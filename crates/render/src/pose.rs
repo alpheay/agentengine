@@ -149,6 +149,11 @@ impl Bounds {
     pub fn touches(&self, o: &Self) -> bool {
         (0..3).all(|i| self.min[i] <= o.max[i] && self.max[i] >= o.min[i])
     }
+    /// The space that something left and the one that it came to: one box, unless it went far.
+    pub fn and(self, now: Self) -> impl Iterator<Item = Self> {
+        let near = self.touches(&now);
+        [if near { self.with(&now) } else { self }].into_iter().chain((!near).then_some(now))
+    }
     pub fn inside(&self, planes: &[Plane]) -> bool {
         planes.iter().all(|p| {
             let nearest: f64 =

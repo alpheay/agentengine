@@ -1,0 +1,5 @@
+//! pass=transparent blend=mix cull=none depth=read
+// A glTF surface that is mixed with what is behind it.
+#include "include/model.wgsl"
+
+const BLENDED = true;
