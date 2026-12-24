@@ -82,6 +82,12 @@ impl Piece {
             _ => None,
         }
     }
+    /// Whether it has something that only a flat world shows or moves.
+    fn looks_flat(&self) -> bool {
+        const FLAT: [&str; 4] = ["sprite", "sprite_animation", "tilemap", "parallax"];
+        self.transform().is_none()
+            && self.components.iter().any(|c| c.name().ends_with('2') || FLAT.contains(&c.name()))
+    }
 }
 
 /// A scene or a prefab, ready to be copied into a world.
@@ -421,7 +427,9 @@ impl<'a> Builder<'a> {
         }
         self.body(file, start, node, role);
         let Some(at) = node.get("at") else { return };
-        let read = match place::read(at, self.out.pieces[start].is_flat()) {
+        // `{ line = 9, .. }` looks the same in both kinds of world, so what stands there decides.
+        let likely = self.out.pieces[start..].iter().any(Piece::looks_flat);
+        let read = match place::read(at, self.out.pieces[start].is_flat(), likely) {
             Ok(read) => read,
             Err(wrong) => return self.wrong_place(file, &full, wrong),
         };
@@ -469,7 +477,7 @@ impl<'a> Builder<'a> {
     fn place_again(&mut self, file: &File, piece: usize, node: &Node) {
         let Some(at) = node.get("at") else { return };
         let full = self.out.pieces[piece].name.clone();
-        match place::read(at, self.out.pieces[piece].is_flat()) {
+        match place::read(at, self.out.pieces[piece].is_flat(), false) {
             Err(wrong) => self.wrong_place(file, &full, wrong),
             Ok(read) => match read.places {
                 Places::One(place) => {
