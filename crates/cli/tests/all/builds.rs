@@ -49,6 +49,15 @@ fn a_restart_keeps_the_situation() {
 }
 
 #[test]
+fn a_restart_keeps_a_game_in_a_window_held_or_going() {
+    let game = Project::new();
+    says(&game.good(&["run", "--window"]), &["runs in a window, running from tick "]);
+    says(&game.good(&["restart"]), &["goes on in a window, running from tick "]);
+    game.good(&["pause"]);
+    says(&game.good(&["restart"]), &["goes on in a window, held at tick "]);
+}
+
+#[test]
 fn a_build_that_takes_long_goes_on_alone() {
     let game = Project::new();
     game.write("build.rs", "fn main() { std::thread::sleep(std::time::Duration::from_secs(2)); }\n");
@@ -81,6 +90,7 @@ fn a_check_finds_every_mistake_at_once() {
             "in the files of the game",
         ],
     );
+    assert_eq!(said.matches("bad.toml").count(), 1, "{said}");
     // Also when the code does not compile.
     game.edit("src/main.rs", "fn unused() {}", "fn unused() { 1 }");
     says(&game.bad(5, &["check"]), &["scenes/bad.toml:2: ", "error[E0308] src/main.rs:"]);
