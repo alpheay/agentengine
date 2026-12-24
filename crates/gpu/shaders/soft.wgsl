@@ -9,10 +9,16 @@ struct Material {
     // The plain color, whatever the light.
     unshaded: u32,
     normal_scale: f32,
+    // A figure is alone in its mesh, and each part of it has a color, metal, roughness and light here.
+    alone: u32,
+    tint: vec4f,
+    surface: vec4f,
 }
 @group(1) @binding(0) var<storage, read> materials: array<Material>;
 @group(1) @binding(1) var albedo_texture: texture_2d<f32>;
 @group(1) @binding(2) var normal_texture: texture_2d<f32>;
+// Roughness in its green and metal in its blue, for a figure.
+@group(1) @binding(3) var metal_texture: texture_2d<f32>;
 
 const FOG = true;
 const DIFFUSE = DIFFUSE_BURLEY;
@@ -57,6 +63,14 @@ fn fs(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     ALBEDO = texel.rgb * in.mesh_color.rgb;
     METALLIC = in.custom.x;
     ROUGHNESS = in.custom.y;
+    var light = vec3f(in.custom.zw, in.mesh_color.a);
+    if m.alone != 0u {
+        let worn = textureSample(metal_texture, linear_mipmap_anisotropic_repeat, in.mesh_uv);
+        ALBEDO *= m.tint.rgb;
+        METALLIC = m.surface.x * worn.b;
+        ROUGHNESS = m.surface.y * worn.g;
+        light = vec3f(m.surface.zw, m.tint.a);
+    }
     if m.unshaded != 0u {
         return unlit();
     }
@@ -64,5 +78,5 @@ fn fs(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
         NORMAL_MAP_DEPTH = m.normal_scale;
         apply_normal_map();
     }
-    return soft_lit(vec3f(in.custom.zw, in.mesh_color.a));
+    return soft_lit(light);
 }

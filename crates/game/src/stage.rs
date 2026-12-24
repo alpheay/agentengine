@@ -21,8 +21,15 @@ params! {
     struct Soft("soft") {
         unshaded: bool = false,
         normal_scale: f32 = 0.,
+        /// For a figure, which has all of it here.
+        alone: bool = false,
+        /// The alpha is the blue of its own light.
+        tint: Color = Color::WHITE,
+        /// Metal, roughness, and the red and green of its own light.
+        surface: Vec4 = Vec4::new(0., 1., 0., 0.),
         albedo_texture: Texture = white,
         normal_texture: Texture = white,
+        metal_texture: Texture = white,
     }
 }
 params! {
@@ -277,7 +284,7 @@ impl Stage {
             }
         }
         self.dress(world, places, weight, figures, library, hides);
-        self.commit(exact);
+        self.commit(exact, library);
         self.shine(world, places, weight, hides);
     }
 
@@ -318,7 +325,12 @@ impl Stage {
     fn tailor(&mut self, model: &str, material: Option<&Material>, library: &Library) -> Option<Dressed> {
         if !self.suits.contains_key(model) {
             let made = figures::with_model(model, library, |file| {
-                let materials = models::materials(file, |path| Ok(library.texture(path)))?;
+                let mut materials = models::materials(file, |path| Ok(library.texture(path)))?;
+                for (i, material) in materials.iter_mut().enumerate() {
+                    if let Some(soft) = soft_part(file, i, library) {
+                        *material = soft;
+                    }
+                }
                 models::skin(file, &materials)
             });
             let made = made.and_then(|made| made.map_err(|fault| self.faults.push(fault)).ok());
@@ -342,7 +354,7 @@ impl Stage {
         *self = Self { faults, ..Self::default() };
     }
 
-    fn commit(&mut self, exact: bool) {
+    fn commit(&mut self, exact: bool, library: &Library) {
         if exact {
             let mut order: Vec<usize> = (0..self.groups.len()).filter(|i| !self.groups[*i].next.is_empty()).collect();
             order.sort_by_key(|i| self.groups[*i].first);
@@ -367,7 +379,7 @@ impl Stage {
                 let material = one.material.as_ref();
                 self.scene.add(Node {
                     shadow: if material.is_none_or(|own| own.shadow) { Shadow::On } else { Shadow::Off },
-                    material_override: material.map(plain),
+                    material_override: material.map(|own| whole(own, library)),
                     ..Node::from(one.mesh.clone())
                 })
             });
@@ -598,6 +610,7 @@ impl Stage {
                 normal_scale: skin.normal.as_ref().map_or(0., |(_, strength)| f32::from_bits(*strength)),
                 albedo_texture: skin.texture.as_ref().map_or(Texture::White, |file| library.texture(file)),
                 normal_texture: skin.normal.as_ref().map_or(Texture::White, |(file, _)| library.texture(file)),
+                ..Soft::default()
             }),
         };
         self.skins.insert(skin.clone(), made.clone());
@@ -707,18 +720,53 @@ impl Group {
 }
 
 /// A material of an entity in place of those of its model with bones.
-fn plain(own: &Material) -> render::Material {
+/// The material that somebody has given to a figure, for all of its parts.
+fn whole(own: &Material, library: &Library) -> render::Material {
+    if own.finish == Finish::Glass {
+        return render::Material::new(SoftGlass { tint: own.color, ..SoftGlass::default() });
+    }
+    let texture = |file: &Option<String>| file.as_ref().map_or(Texture::White, |file| library.texture(file));
     let light = own.emission.srgb_to_linear();
-    let light = [light.r, light.g, light.b].map(|v| v * own.energy);
-    render::Material::new(models::Look {
-        albedo: own.color,
-        metallic: own.metallic,
-        roughness: own.roughness,
-        emission: Color::new(light[0], light[1], light[2], 1.).linear_to_srgb(),
-        unlit: own.finish == Finish::Unshaded,
-        occlusion: 0.,
-        ..models::Look::default()
+    render::Material::new(Soft {
+        unshaded: own.finish == Finish::Unshaded,
+        normal_scale: if own.normal.is_some() { 1. } else { 0. },
+        alone: true,
+        albedo_texture: texture(&own.texture),
+        normal_texture: texture(&own.normal),
+        ..colors(own.color, [own.metallic, own.roughness], [light.r, light.g, light.b].map(|v| v * own.energy))
     })
+}
+
+fn colors(color: Color, [metallic, roughness]: [f32; 2], light: [f32; 3]) -> Soft {
+    // The shader gets it as it is, because the alpha is no alpha.
+    let tint = Color { a: light[2], ..color };
+    Soft { tint, surface: Vec4::new(metallic, roughness, light[0], light[1]), ..Soft::default() }
+}
+
+/// A material of a file under the same light as everything else. `None` for what only the renderer's own can do:
+/// holes, glass, and a second set of texture coordinates.
+fn soft_part(file: &agentengine_assets::Model, i: usize, library: &Library) -> Option<render::Material> {
+    let (material, none) = (file.materials.get(i)?, agentengine_assets::Finish::default());
+    let finish = file.finishes.get(i).unwrap_or(&none);
+    if finish.alpha != agentengine_assets::Alpha::Opaque
+        || finish.double_sided
+        || finish.uv.is_some()
+        || finish.emission_image.is_some()
+    {
+        return None;
+    }
+    let texture = |file: Option<&String>| file.map_or(Texture::White, |file| library.texture(file));
+    let shines = material.color.srgb_to_linear();
+    let shines = finish.emission.unwrap_or([shines.r, shines.g, shines.b].map(|part| part * material.glow));
+    Some(render::Material::new(Soft {
+        unshaded: finish.unlit,
+        normal_scale: material.normal_map.as_ref().map_or(0., |(_, scale)| *scale),
+        alone: true,
+        albedo_texture: texture(material.image.as_ref()),
+        normal_texture: texture(material.normal_map.as_ref().map(|(path, _)| path)),
+        metal_texture: texture(finish.metallic_roughness_image.as_ref()),
+        ..colors(material.color, [material.metallic, material.roughness], shines)
+    }))
 }
 
 fn hidden(world: &World, entity: Entity) -> bool {

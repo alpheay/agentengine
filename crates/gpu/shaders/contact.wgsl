@@ -41,13 +41,16 @@ fn fs(@builtin(position) at: vec4f) -> @location(0) vec4f {
     let scale = 0.5 * frame.viewport.y * frame.clip[1].y / (-frame.clip[2].w * -center.z + frame.clip[3].w);
     let reach = clamp(m.radius * scale, 3.0, 0.25 * frame.viewport.y);
     let radius = reach / scale;
-    // Four neighbouring pixels share one spiral of points and take the mean, see `soft.wgsl`.
+    // Four neighbouring pixels share one spiral of points and take the mean, see `soft.wgsl`. It is turned from four to
+    // four, or something narrow would leave a copy of itself for every point.
     let odd = vec2i(at.xy) & vec2i(1);
-    const COUNT = 24;
+    let block = floor(at.xy * 0.5);
+    let turned = 6.2831853 * fract(52.9829189 * fract(dot(block, vec2f(0.06711056, 0.00583715))));
+    const COUNT = 32;
     var sum = 0.0;
     for (var i = 0; i < COUNT; i++) {
         let n = f32(i * 4 + odd.x + odd.y * 2);
-        let angle = n * 2.39996323;
+        let angle = n * 2.39996323 + turned;
         let part = (n + 0.5) / f32(COUNT * 4);
         let ray = place(at.xy + vec2f(cos(angle), sin(angle)) * reach * part) - center;
         let far = dot(ray, ray);
