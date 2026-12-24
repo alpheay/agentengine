@@ -1,9 +1,9 @@
 //! The sounds that a game has without a file, and the bridge from what a tick tells to the loudspeaker.
-use crate::game::{Place, Sound};
+use crate::game::{Place, Preferences, Sound};
 use crate::library::Library;
 use crate::view::Eye;
 use agentengine_audio::{
-    Clip, Controller, Cpal, Listener, LoopMode, Mixer, Output, Player, Source, Spatial, linear_to_db,
+    Bus, Clip, Controller, Cpal, Listener, LoopMode, Mixer, Output, Player, Source, Spatial, linear_to_db,
 };
 use agentengine_core::{Fault, Result};
 use std::collections::{BTreeMap, HashMap};
@@ -162,6 +162,8 @@ fn load(name: &str, library: &Library, looping: bool) -> Result<Clip> {
 /// The sounds of one round are few. A game that starts hundreds in a tick would only be loud.
 const AT_ONCE: usize = 24;
 const MUSIC: [u32; 2] = [1, 2];
+/// The bus of the music. It goes to bus 0, which is everything.
+const MUSIC_BUS: usize = 1;
 
 /// Plays what the ticks tell.
 pub struct Speaker {
@@ -173,6 +175,8 @@ pub struct Speaker {
     /// Which of the two players has the music.
     side: usize,
     library: u32,
+    /// What the buses were set to.
+    loudness: [f32; 2],
 }
 
 /// Opening the device can take a tenth of a second, so it happens beside the first pictures.
@@ -193,6 +197,19 @@ impl Speaker {
             music: None,
             side: 0,
             library: 0,
+            loudness: [1.; 2],
+        }
+    }
+
+    /// As loud as the player wants it.
+    pub fn prefer(&mut self, wanted: &Preferences) {
+        for (bus, volume) in [wanted.volume, wanted.music].into_iter().enumerate() {
+            let volume = if volume.is_finite() { volume.clamp(0., 8.) } else { 1. };
+            let own = Bus { volume_db: linear_to_db(volume), mute: volume == 0., ..Bus::default() };
+            // A full queue takes it with the next picture.
+            if self.loudness[bus] != volume && self.controller.bus(bus, own).is_ok() {
+                self.loudness[bus] = volume;
+            }
         }
     }
 
@@ -254,7 +271,7 @@ impl Speaker {
         let Some(file) = wanted else { return };
         self.side = 1 - self.side;
         let source = music(&file, library);
-        let player = Player { id: MUSIC[self.side], volume_db: -8., ..Player::default() };
+        let player = Player { id: MUSIC[self.side], volume_db: -8., bus: MUSIC_BUS, ..Player::default() };
         if let Err(fault) = source.and_then(|source| self.controller.play(player, source)) {
             library.fault(fault);
         }

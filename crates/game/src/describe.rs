@@ -46,6 +46,7 @@ pub fn describe<G: Game>(base: &Base, about: &str) -> Result<String> {
         "sheets" => return Ok(file::<agentengine_sprite::Sheet>(SHEETS)),
         "effects" => return Ok(file::<agentengine_particles::Effect>(EFFECTS)),
         "keys" => return Ok(crate::controls::describe()),
+        "code" => return Ok(include_str!("../../../docs/Interface.md").to_owned()),
         _ => {}
     }
     let mut shapes = Shapes::default();
@@ -106,7 +107,8 @@ pub fn describe<G: Game>(base: &Base, about: &str) -> Result<String> {
         );
         let _ = writeln!(
             out,
-            "\n# What the code can call\n\n{}\n`describe Step` lists the fields and functions of one, in this case.",
+            "\n# What the code can call\n\n{}\n`describe Step` lists the fields and functions of one, in this case. `describe code` shows the calls that most games\n\
+             need, in one program.",
             crate::api::NAMES
         );
         return Ok(out);

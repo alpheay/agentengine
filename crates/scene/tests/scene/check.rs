@@ -140,7 +140,7 @@ scenes/level.toml:11: bee-1/hunts: there is no entity `crate` (column 9) (fix: t
 scenes/level.toml:12: bee-1/parent: there is no entity `crate-3` (column 10) (fix: did you mean `crate-1`? If the program or another scene makes it, add `needs = ["crate-3"]`)
 scenes/level.toml:13: bee/at: `Grid` has no `stp` (column 20) (fix: did you mean `step`?)
 scenes/level.toml:13: bee/at: grid has 1 numbers (column 15) (fix: use [x, y, z], or [x, z] for the ground)
-scenes/level.toml:16: hero/health: `health.now` cannot be removed: expected a whole number from -2147483648 to 2147483647, found null (column 20) (fix: only optional fields and keys of maps can)
+scenes/level.toml:16: hero/health: `health.now` cannot be removed: expected a whole number, found null (column 20) (fix: only optional fields and keys of maps can)
 scenes/level.toml:16: there is no `solid` to remove (column 11) (fix: use one of: health, transform)
 scenes/level.toml:16: there is no part `hero.gun.gun.label` to remove (column 47) (fix: what a part has is removed with `parts.gun.remove = ["gun.label"]`)
 scenes/level.toml:16: there is no part `hero.hat` to remove (column 34) (fix: did you mean `hero.gun`?)

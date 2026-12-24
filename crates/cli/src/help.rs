@@ -29,7 +29,7 @@ Steps, alone as commands or in a SCRIPT:
   shot [FILE] [--view NAME | --eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME,..]     prints the path
   sheet VIEW,VIEW [FILE]             several views in one picture
   press KEY [--for N], hold KEY, release KEY, axis NAME VALUE, click X Y, type TEXT, input ..     as a player does
-  ui, act WIDGET ACTION [VALUE]      the widgets as text; use one
+  ui [WIDGET], act WIDGET ACTION [VALUE]     the widgets as text; use one
   inspect                            what is visible in the picture, as data
   describe [NAME]                    commands and state with their comments and limits
   scenes, scene NAME, scenarios, scenario NAME, controls, reload
@@ -175,11 +175,13 @@ input key NAME down|up | input button NAME down|up | input pointer X Y | input w
   lists what this game uses, `describe keys` all names.
   Commands (`send`) are more exact; use these to test the input itself."),
     ("act", "\
-ui | act WIDGET ACTION [VALUE]
-  `ui` shows the widgets as text with their paths. `act menu/start click`, `act settings/volume set 0.5`."),
+ui [WIDGET] | act WIDGET ACTION [VALUE]
+  `ui` shows the widgets as text with their paths, `ui menu` only those in `menu`.
+  `act menu/start click`, `act settings/volume set 0.5`."),
     ("describe", "describe [NAME]\n  The commands and the state as types with their comments, limits and defaults. NAME asks for one of them,
   or for a type of the code, such as Step, Frame, World or Physics: its functions with their comments. Also
-  `describe scenes`, `describe assets` and `describe keys`."),
+  `describe code` (the calls that most games need, as a program), `describe scenes`, `assets`, `sheets`,
+  `effects` and `keys`."),
     ("save", "\
 save [NAME] | load [NAME]
   The whole state in .x/saves/NAME.state (`quick` without a name), or in a file when NAME is a path."),

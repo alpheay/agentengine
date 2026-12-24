@@ -106,6 +106,11 @@ pub trait Game: Reflect + Sized + 'static {
         Mouse::Visible
     }
 
+    /// How loud and how large the player wants it, from the page with the settings. Keep the numbers in the state.
+    fn preferences(&self) -> Preferences {
+        Preferences::default()
+    }
+
     /// `Some(self.clone())` lets `draw` see the state of the tick before with
     /// [`Frame::previous`], to draw between the two. Entities do not need it.
     fn previous(&self) -> Option<Self> {
@@ -120,6 +125,22 @@ pub enum Mouse {
     Hidden,
     /// Hidden and kept in place, for looking around with [`Controls::motion`].
     Captured,
+}
+
+/// What a page with settings offers. See [`Game::preferences`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Preferences {
+    /// Of everything, with the clicks of the interface. 0 is silent, 1 as it was made.
+    pub volume: f32,
+    /// Of the music alone, on top of `volume`.
+    pub music: f32,
+    /// The size of all widgets, from 0.5 to 3: 1.25 is a quarter larger than usual. `Ui::size` then tells less room.
+    pub interface: f32,
+}
+impl Default for Preferences {
+    fn default() -> Self {
+        Self { volume: 1., music: 1., interface: 1. }
+    }
 }
 
 /// How a game presents itself. The defaults are usable.

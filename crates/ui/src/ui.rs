@@ -497,6 +497,7 @@ impl Ui {
         mut describe: impl FnMut(&mut Ui),
     ) -> Result<()> {
         self.start(screen);
+        let mut looked = false;
         for pass in 1.. {
             let told = !self.told.is_empty() || self.again;
             self.begin_pass();
@@ -509,7 +510,11 @@ impl Ui {
                 break;
             }
             self.go_on();
-            if self.told.is_empty() && !self.again && !told && !more {
+            // The program hears in this frame what the pointer is over now. Once, because a page that changes under the
+            // pointer could go on for ever.
+            let other = !looked && self.look_under_pointer();
+            looked |= other;
+            if self.told.is_empty() && !self.again && !told && !more && !other {
                 break;
             }
         }

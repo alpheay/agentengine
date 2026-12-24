@@ -53,7 +53,8 @@ assert!(ui.problems().is_empty());
 - **Text and pictures:** `label`, `caption`, `heading`, `title`, `paragraph`, `rich`, `prompt`, `icon`, `image`, `badge`,
   `progress`, and `canvas` for what the game draws itself.
 - **Controls:** `button`, `icon_button`, `menu_item`, `clickable`, `selectable`, `toggle`, `check`, `radio`, `slider`,
-  `stepper`, `number`, `text_field`, `text_area`, `binding`, `dropdown`, `tabs`, `radial`, `slot`.
+  `stepper`, `number`, `text_field`, `text_area`, `binding`, `dropdown`, `tabs`, `radial`, `slot`. `hotspot` is a place on
+  the picture of the game, such as a cell of a board.
 - **Many things:** `list` and `table` describe only the rows in view. `branch` is a part of a tree.
 - **Above the page:** `tip`, `tooltip`, `context_menu`, `toast`.
 - `Theme` is data. A TOML file names only what differs: `[colors]`, `accent = "#40c0ff"`.

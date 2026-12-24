@@ -325,6 +325,21 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    /// Many agents build at once on one computer, and all of them write into one folder.
+    #[test]
+    fn the_output_of_a_running_build_stays() {
+        let folder = tempfile::tempdir().unwrap();
+        let day = Duration::from_secs(24 * 3600);
+        for i in 0..100 {
+            let file = File::create(folder.path().join(format!("{i}-out.cargo"))).unwrap();
+            if i < 10 {
+                file.set_modified(std::time::SystemTime::now() - 2 * day).unwrap();
+            }
+        }
+        prune_older(folder.path(), "cargo", day);
+        assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 90);
+    }
+
     #[test]
     fn an_error_keeps_what_helps() {
         let span = |line: u32, column: u32, end: u32, primary: bool, label: &str| {

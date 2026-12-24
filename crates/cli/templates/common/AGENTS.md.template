@@ -37,7 +37,8 @@ Sounds, effects, tiles and textures have built-in names, so a game can begin wit
 
 ## The code
 
-`src/state.rs` uses most of this. `cargo doc -p agentengine-game --open`, or its README, has the rest.
+`src/state.rs` uses most of this. `agentengine describe code` shows the calls that most games need in one program that
+compiles, and `describe Step` or `describe World` everything of one type.
 
 - `Step`: `commands`, `tick`, `time` and `seconds` (of one tick); `sound("coin", ()).volume = 0.5`,
   `effect(&mut world, "sparks", at)`, `spawn(&mut world, "crate", "name", at)`, `load_scene(&mut world, "two")`,
@@ -50,7 +51,9 @@ Sounds, effects, tiles and textures have built-in names, so a game can begin wit
   What is said before a widget is for that one: `ui.anchor(Anchor::Top).id("menu").width(300).panel(|ui| ..)`.
 - `Tuning<T>`: numbers in a file of their own, which the running game reads again.
 - Tests: `Play::<State>::new(1)?`, then `press`, `hold`, `axis`, `send`, `step`, `until`, `click`, `shows`, `shot`.
-- Fields are often `f32`, lengths and angles come out as `f64`: `length() as f32`.
+- Numbers: the engine keeps `f32` in its components and counts in `f64`: `v.x()`, `length()`, `v * 2.0`. Let your own
+  components have `f64` fields, build with `vec2(x, y)` and `vec3(x, y, z)`, and write `as f32` only into a field of
+  the engine. `Vec2::new` takes `f32`.
 
 ## Rules that keep it easy to test
 

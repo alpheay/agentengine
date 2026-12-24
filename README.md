@@ -75,7 +75,8 @@ most of the newer parts have only been compiled for Windows. [ROADMAP.md](ROADMA
 | [`agentengine-remote`](crates/remote) | The socket of a running game, and its client |
 | [`agentengine-testkit`](crates/testkit) | Picture comparison, contact sheets, tests in a process of their own |
 
-[docs/Design.md](docs/Design.md) tells how the pieces fit together.
+[docs/Interface.md](docs/Interface.md) shows the calls of a game in one program. [docs/Design.md](docs/Design.md) tells
+how the pieces fit together.
 
 ## Look around
 

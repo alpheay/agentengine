@@ -1,5 +1,5 @@
 use crate::implement::number;
-use crate::{Map, Reflect, Value, closest, same_name};
+use crate::{Map, Reflect, Value, look::advice, same_name};
 use agentengine_core::{Fault, Result};
 use std::any::Any;
 use std::borrow::Cow;
@@ -146,12 +146,12 @@ impl Reader {
         if !self.strict {
             return self.note(cause);
         }
-        self.add(Some(key), cause, closest(key, known.iter().copied()));
+        self.add(Some(key), cause, advice(key, known.iter().copied()));
     }
 
     /// A variant that does not exist cannot be left out, not even in a save.
     pub fn no_variant(&mut self, whole: &str, key: &str, known: &[&str]) {
-        self.add(Some(key), format!("`{whole}` has no `{key}`"), closest(key, known.iter().copied()));
+        self.add(Some(key), format!("`{whole}` has no `{key}`"), advice(key, known.iter().copied()));
     }
 
     /// Whether a value that somebody has written is within the limits of its field. A save is not
@@ -245,7 +245,7 @@ impl Reader {
     ) {
         if let Some((key, rest)) = path.split_first() {
             if !apply(key, rest, value, self) {
-                self.add(Some(key), format!("`{whole}` has no `{key}`"), closest(key, known.iter().copied()));
+                self.add(Some(key), format!("`{whole}` has no `{key}`"), advice(key, known.iter().copied()));
             }
             return;
         }

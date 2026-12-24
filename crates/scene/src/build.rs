@@ -706,7 +706,7 @@ impl<'a> Builder<'a> {
         if role == Role::Root && node.table().is_some() {
             return format!("an entity inside of a prefab is `[parts.{key}]`; {close}");
         }
-        format!("{close}; a new component has to be added to the `Types` of the game")
+        format!("{close}; a new component is added in `fn types` of the game")
     }
 
     /// The components that have a field with this name.
