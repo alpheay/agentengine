@@ -96,6 +96,10 @@ fn every_part_has_a_path() {
     assert_eq!(outline(&wolf, "", 1).unwrap()[0].1["friends"], "[1]");
     let fault = find(&wolf, "friends/0/nam").unwrap_err();
     assert_eq!(fault.to_string(), "there is no `nam` in `friends/0` (fix: did you mean `name`?)");
+    let fault = find(&wolf, "friends.0.name").unwrap_err();
+    assert!(fault.to_string().contains("written with `/`: `friends/0/name`"), "{fault}");
+    let fault = write(&mut wolf.clone(), "purse.red_gold", "4").unwrap_err();
+    assert!(fault.to_string().contains("written with `/`: `purse/red_gold`"), "{fault}");
 }
 
 #[test]
