@@ -263,7 +263,8 @@ fn a_panic_is_a_fault_with_its_tick() {
 /// 15.6 ms apart on Windows, leaves out one picture in about fifteen.
 #[test]
 fn ticks_come_evenly() {
-    const WIDE: Duration = Duration::from_millis(24);
+    // With the clock of Windows a wide gap has 31 ms. macOS may wake a busy program 8.3 ms late, which makes 25.
+    const WIDE: Duration = Duration::from_millis(26);
     let gaps = || {
         let ball = Good { seed: 1, at: 0.0, speed: 0.0, drift: 0.0 };
         let (sender, times) = std::sync::mpsc::channel();
