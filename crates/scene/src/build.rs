@@ -534,7 +534,13 @@ impl<'a> Builder<'a> {
                 fields.push((path, place));
             } else if !self.out.pieces[at].remove(&path) && !self.out.pieces[at].broken.contains(&path) {
                 let known: Vec<&str> = self.out.pieces[at].components.iter().map(AnyComponent::name).collect();
-                let fix = closest(&path, known.into_iter());
+                let fix = if self.out.by_name.contains_key(&path) {
+                    format!(
+                        "this takes components away; `remove = [\"{path}\"]` at the top of the scene takes the entity"
+                    )
+                } else {
+                    closest(&path, known.into_iter())
+                };
                 self.fault(file, place, format!("there is no `{path}` to remove"), fix);
             }
         }
