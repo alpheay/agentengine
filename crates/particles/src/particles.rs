@@ -1,6 +1,7 @@
 //! The particles of a world: they follow its emitters, and draw themselves inside a scene or a flat game.
 use crate::bake::{Baked, BakedSource, Reach, Surroundings};
 use crate::draw::{FlatTarget, Look, Pipelines, flat_name};
+use crate::emitters::{Emitters, Emitting};
 use crate::layout::{BLOCK, Eye, RIBBON, Seen, Show, Step, TRAIL};
 use crate::meshes::Models;
 use crate::simulate::{Behind, Simulation};
@@ -9,12 +10,12 @@ use crate::store::{Store, Stream};
 use crate::textures::{self, Picture};
 use crate::timing::Moment;
 use crate::track::{Places, Track, blend};
-use crate::{Blend, Draw, Effect, Emitter, Sheet, library};
-use agentengine_core::{Fault, Result, Transform2D, Vec2};
+use crate::{Blend, Draw, Effect, Sheet, library};
+use agentengine_core::{Fault, Result, Vec2};
 use agentengine_gpu::{Gpu, Graph, wgpu::*};
 use agentengine_reflect::closest;
 use agentengine_render::{Guest, Mesh, Offer, Offers, Pose, Renderer, Sight};
-use agentengine_world::{Entity, Transform2, World};
+use agentengine_world::{Entity, World};
 use std::collections::BTreeMap;
 use std::ops::Range;
 
@@ -91,7 +92,7 @@ fn less(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 fn at(origin: [f64; 3]) -> Pose {
     Pose { origin, ..Pose::default() }
 }
-fn length(v: [f64; 3]) -> f64 {
+pub(crate) fn length(v: [f64; 3]) -> f64 {
     v.iter().map(|v| v * v).sum::<f64>().sqrt()
 }
 fn four(v: [f64; 3], w: f64) -> [f32; 4] {
@@ -102,19 +103,6 @@ pub(crate) fn scale_of(pose: &Pose, flat: bool) -> f64 {
     let [x, y, z] = pose.axes.map(length);
     if flat { (x * y).sqrt() } else { (x * y * z).cbrt() }
 }
-fn flat_place(world: &World, entity: Entity) -> Pose {
-    let own = |entity| world.get::<Transform2>(entity).map_or(Transform2D::IDENTITY, Transform2::matrix);
-    let mut place = own(entity);
-    let mut above = world.parent(entity);
-    while let Some(parent) = above {
-        place = own(parent) * place;
-        above = world.parent(parent);
-    }
-    let axis = |v: Vec2| [f64::from(v.x), f64::from(v.y), 0.];
-    let size = (length(axis(place.x)) * length(axis(place.y))).sqrt();
-    Pose { axes: [axis(place.x), axis(place.y), [0., 0., size]], origin: axis(place.origin) }
-}
-
 impl Particles {
     /// With the effects, textures and meshes of the engine. `ticks_per_second` is that of the simulation of the game.
     pub fn new(gpu: &Gpu, ticks_per_second: u32) -> Result<Self> {
@@ -257,31 +245,29 @@ impl Particles {
     /// See what the emitters of the world do. Call it after every step of the simulation, with its tick. It costs no
     /// work on the graphics card. Ticks can be left out: between two of them everything moves evenly.
     pub fn follow(&mut self, world: &World, tick: u64) {
+        self.follow_emitters(&Emitters::of(world), tick);
+    }
+    /// The same with what [`Emitters`] has kept of a world.
+    pub fn follow_emitters(&mut self, emitters: &Emitters, tick: u64) {
         let now = tick as i64;
         if self.now.is_some_and(|old| now < old) {
-            return self.seek(world, tick);
+            self.clear();
         }
         self.now = Some(now);
         let index: BTreeMap<Entity, usize> =
             self.runs.iter().enumerate().filter(|(_, r)| !r.track.gone).map(|(i, r)| (r.track.entity, i)).collect();
         let mut seen = vec![false; self.runs.len()];
-        for (entity, emitter) in world.all::<Emitter>() {
-            let emitter = &*emitter.sane();
-            let flat = world.has::<Transform2>(entity);
-            let mut pose = if flat { flat_place(world, entity) } else { world.global(entity).into() };
-            // Numbers that are none, or far too large, must not reach the memory of the card.
-            let sane = |v: f64, most: f64| if v.is_finite() { v.clamp(-most, most) } else { 0. };
-            pose.axes = pose.axes.map(|axis| axis.map(|v| sane(v * f64::from(emitter.scale), 1e6)));
-            pose.origin = pose.origin.map(|v| sane(v, 1e9));
+        for Emitting { entity, emitter, pose, flat } in &emitters.0 {
+            let (entity, flat) = (*entity, *flat);
             if let Some(&i) = index.get(&entity)
                 && self.runs[i].track.continues(emitter, flat)
             {
-                self.runs[i].track.follow(emitter, pose, now);
+                self.runs[i].track.follow(emitter, *pose, now);
                 seen[i] = true;
                 continue;
             }
             let warm_up = self.effect(&emitter.effect).map_or(0., |e| e.warm_up);
-            let track = Track::new(entity, emitter.clone(), warm_up, pose, flat, now, self.tick);
+            let track = Track::new(entity, emitter.clone(), warm_up, *pose, flat, now, self.tick);
             self.runs.push(Run { track, streams: Vec::new(), done: None, anchor: [0.; 3] });
         }
         for i in (0..seen.len()).filter(|i| !seen[*i]) {
