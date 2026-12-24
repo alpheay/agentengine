@@ -69,6 +69,8 @@ A number can be `0.5`, a range `[0.2, 0.5]` or a curve over life `[[0, 1], [1, 0
   is the present place. Only `collide.depth` breaks this, because it asks the last picture.
 - One tick is one step on the card. `follow` costs no work there: `update`, or the next picture, catches up.
 - The box of an emitter holds all its particles, so what lies outside of the picture costs no drawing.
+- `lit` particles get the light of every lamp of the scene, and the shadows of lamps with `Node::casts`, with one
+  look at the map per pixel. A `Spot { shadow: true }` without `Node::casts` lights them without its shadow.
 - Particles live on when their entity goes or its emitter is off, and their memory is free after the last one.
 - Everything blends in the encoded colours of the scene. Particles cast no shadows.
 - After `finish_loading` nothing compiles a shader. A number of samples that was not prepared is a fault.

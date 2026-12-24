@@ -1,9 +1,9 @@
 mod common;
-use agentengine_core::{Aabb, Fault, Result, Vec2, Vec3};
+use agentengine_core::{Aabb, Basis, Fault, Result, Transform3D, Vec2, Vec3};
 use agentengine_gpu::{Graph, wgpu::*};
 use agentengine_particles::*;
 use agentengine_render::library::{Glass, Unshaded, cuboid};
-use agentengine_render::{Light, Material, Node};
+use agentengine_render::{LampQuality, LampShadow, Light, Material, Node};
 use agentengine_testkit::Image;
 use agentengine_world::{Entity, Transform, Transform2, World};
 use common::{Stage, difference};
@@ -289,6 +289,39 @@ fn lamps_light_what_is_lit() -> Result<()> {
     // Too far away to reach them.
     stage.scene[lamp].transform.origin = Vec3::new(0., 30., 2.);
     assert_eq!(bright(&stage.draw(&mut particles)?), dark);
+    Ok(())
+}
+
+#[test]
+fn many_lamps_and_their_shadows_reach_particles() -> Result<()> {
+    let text =
+        "[emitters.a]\nburst = 20\nspeed = 0\nlifetime = 9\nsize = 1\nalpha = 1\nlit = true\ntexture = \"smoke\"";
+    let (mut stage, mut particles, world, _) = setup(text, [0.; 3])?;
+    stage.view.environment.ambient_energy = 0.;
+    stage.look([0., 0., 6.], [0.; 3]);
+    particles.follow(&world, 2);
+    let bright = |image: &Image| image.rgba.chunks_exact(4).map(|p| u64::from(p[0])).sum::<u64>();
+    let dark = bright(&stage.draw(&mut particles)?);
+    // The one that matters comes after the 32 that a picture without a grid can have.
+    stage.renderer.set_lamp_quality(LampQuality { lamps: 64, ..Default::default() });
+    let lamp = |x: f32| {
+        let at = Transform3D::new(Basis::IDENTITY, Vec3::new(x, 2., 0.));
+        Node::from(Light { energy: 4., range: 5., ..Default::default() }).at(at)
+    };
+    for i in 0..40 {
+        stage.scene.add(lamp(30. + i as f32));
+    }
+    assert_eq!(bright(&stage.draw(&mut particles)?), dark);
+    let last = stage.scene.add(lamp(0.));
+    let lit = bright(&stage.draw(&mut particles)?);
+    assert!(lit > dark + dark / 5, "{lit} and {dark}");
+    // A shadow without anything in the way changes nothing, and a lid takes the light away.
+    stage.scene[last].casts = Some(LampShadow::default());
+    let open = bright(&stage.draw(&mut particles)?);
+    assert!(open.abs_diff(lit) < lit / 50, "{open} and {lit}");
+    stage.block([0., 1.2, 0.], [3., 0.05, 3.], [0., 0., 0., 1.])?;
+    let shut = bright(&stage.draw(&mut particles)?);
+    assert!(shut < dark + (lit - dark) / 10, "{shut}, {lit} and {dark}");
     Ok(())
 }
 

@@ -43,8 +43,8 @@ struct Frame {
     spot_clip: mat4x4f,
     // Where the zero of all positions is in the world, on whole multiples of 1024 m.
     origin: vec3f,
-    // Columns, rows and slices of the grid of lamps, all 0 without one. `lamp_cell` in
-    // lighting.wgsl reads this and the next.
+    // Columns, rows and slices of the grid of lamps, all 0 without one. `lamp_cell`
+    // reads this and the next.
     lamp_grid: vec4u,
     // Scale and shift of the slices, the depth behind which there are no lamps, and one over
     // the width of the atlas in `spot_depth`.
@@ -145,4 +145,43 @@ fn scene_color(uv: vec2f) -> vec4f {
 fn scene_depth(uv: vec2f) -> vec4f {
     let at = clamp(vec2i(floor(uv * frame.viewport)), vec2i(0), vec2i(frame.viewport) - 1);
     return vec4f(textureLoad(scene_depth_texture, at, 0).r, 0.0, 0.0, 1.0);
+}
+
+// The cell of the grid of lamps that a point in view space lies in: where its lamps start and end in
+// `lamp_cells`, counted in half words. A fragment shader can read it, a vertex shader cannot.
+fn lamp_cell(point: vec3f) -> vec2u {
+    let depth = -point.z;
+    if depth > frame.lamp_depth.z {
+        return vec2u(0u);
+    }
+    let grid = frame.lamp_grid.xyz;
+    let w = frame.clip[2].w * point.z + frame.clip[3].w;
+    let picture = vec2f(frame.clip[0].x * point.x, -frame.clip[1].y * point.y) / w * 0.5 + 0.5;
+    let slice = log2(max(depth, 1e-6)) * frame.lamp_depth.x + frame.lamp_depth.y;
+    let cell = vec3u(clamp(vec3f(picture * vec2f(grid.xy), slice), vec3f(0.0), vec3f(grid) - 1.0));
+    let index = (cell.z * grid.y + cell.y) * grid.x + cell.x;
+    return vec2u(lamp_cells[index], lamp_cells[index + 1u]);
+}
+
+// Which face of a cube a direction points to, and the direction as this face sees it: right, up
+// and the distance along its axis. `turn` in maps.rs of the renderer does the same.
+fn lamp_side(v: vec3f) -> u32 {
+    let size = abs(v);
+    if size.z >= size.x && size.z >= size.y {
+        return select(1u, 0u, v.z < 0.0);
+    }
+    if size.x >= size.y {
+        return select(3u, 2u, v.x < 0.0);
+    }
+    return select(5u, 4u, v.y < 0.0);
+}
+fn lamp_face(face: u32, v: vec3f) -> vec3f {
+    switch face {
+        case 0u: { return vec3f(v.x, v.y, -v.z); }
+        case 1u: { return vec3f(-v.x, v.y, v.z); }
+        case 2u: { return vec3f(-v.z, v.y, -v.x); }
+        case 3u: { return vec3f(v.z, v.y, v.x); }
+        case 4u: { return vec3f(v.x, -v.z, -v.y); }
+        default: { return vec3f(v.x, v.z, v.y); }
+    }
 }

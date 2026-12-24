@@ -23,32 +23,74 @@ fn fogged(color: vec3f, point: vec3f, adds: bool) -> vec3f {
     return linear_to_srgb(mix(srgb_to_linear(color), fog.rgb, fog.a));
 }
 
-// The lamps that reach the emitter. Without a normal the light goes through, as in smoke.
+// Without a normal the light goes through, as in smoke.
+fn lamp_light(light: Light, point: vec3f, normal: vec3f) -> vec3f {
+    let ray = light.position - point;
+    let distance = length(ray);
+    var near = distance * light.inv_radius;
+    near *= near;
+    near = max(1.0 - near * near, 0.0);
+    if near <= 0.0 {
+        return vec3f(0.0);
+    }
+    let way = ray / max(distance, 0.0001);
+    // Right at a lamp a particle is not brighter than half a metre away.
+    var strength = near * near * pow(max(distance, 0.5), -light.attenuation);
+    if light.cone > -1.5 {
+        let inside = max(dot(-way, light.direction), light.cone);
+        let rim = max(0.0001, (1.0 - inside) / (1.0 - light.cone));
+        strength *= 1.0 - pow(rim, light.cone_attenuation);
+    }
+    let facing = select(max(dot(normal, way), 0.0), 0.6, all(normal == vec3f(0.0)));
+    return light.color * (strength * facing / PI);
+}
+// The lamps that reach the emitter, for a scene without a grid of lamps.
 fn lamps_at(point: vec3f, normal: vec3f) -> vec3f {
     var sum = vec3f(0.0);
-    if !has(LIT) {
+    if !has(LIT) || frame.lamp_grid.w != 0u {
         return sum;
     }
     var left = show.lamps;
     while left != 0u {
-        let light = lights[firstTrailingBit(left)];
+        sum += lamp_light(lights[firstTrailingBit(left)], point, normal);
         left &= left - 1u;
-        let ray = light.position - point;
-        let distance = length(ray);
-        var near = distance * light.inv_radius;
-        near *= near;
-        near = max(1.0 - near * near, 0.0);
-        if near <= 0.0 { continue; }
-        let way = ray / max(distance, 0.0001);
-        // Right at a lamp a particle is not brighter than half a metre away.
-        var strength = near * near * pow(max(distance, 0.5), -light.attenuation);
-        if light.cone > -1.5 {
-            let inside = max(dot(-way, light.direction), light.cone);
-            let rim = max(0.0001, (1.0 - inside) / (1.0 - light.cone));
-            strength *= 1.0 - pow(rim, light.cone_attenuation);
+    }
+    return sum;
+}
+// What arrives of a lamp with a map in the atlas. One look is enough where nothing has a hard edge.
+fn lamp_reaches(index: u32, point: vec3f) -> f32 {
+    let map = lamp_maps[index];
+    if map.faces == 0u {
+        return 1.0;
+    }
+    let here = vec4f(point, 1.0);
+    var at = vec3f(dot(map.to_lamp[0], here), dot(map.to_lamp[1], here), dot(map.to_lamp[2], here));
+    let face = select(0u, lamp_side(at), map.faces == 6u);
+    at = lamp_face(face, at);
+    let place = at.xy / at.z * map.spread * vec2f(0.5, -0.5) + 0.5;
+    if at.z <= 0.0 || any(place != saturate(place)) {
+        return 1.0;
+    }
+    let tiles = map.tiles[face >> 1u] >> (16u * (face & 1u));
+    let corner = 64.0 * vec2f(vec2u(tiles, tiles >> 8u) & vec2u(255u));
+    let texel = corner + clamp(place * map.size, vec2f(1.0), vec2f(map.size - 1.0));
+    let depth = map.depth.x + map.depth.y / at.z + map.bias * 2.0 / 65535.0;
+    let lit = textureSampleCompareLevel(spot_depth, shadow_compare, texel * frame.lamp_depth.w, depth);
+    return mix(1.0, lit, map.opacity);
+}
+// The lamps in the grid, for a pixel.
+fn lamps_here(point: vec3f, normal: vec3f) -> vec3f {
+    var sum = vec3f(0.0);
+    if frame.lamp_grid.w == 0u {
+        return sum;
+    }
+    let cell = lamp_cell(point);
+    for (var i = cell.x; i < cell.y; i++) {
+        let index = (lamp_cells[i >> 1u] >> (16u * (i & 1u))) & 0xffffu;
+        let light = lamp_light(lights[index], point, normal);
+        if any(light > vec3f(0.0)) {
+            sum += light * lamp_reaches(index, point);
         }
-        let facing = select(max(dot(normal, way), 0.0), 0.6, all(normal == vec3f(0.0)));
-        sum += light.color * (strength * facing / PI);
     }
     return sum;
 }
@@ -75,7 +117,8 @@ fn lit_color(color: vec3f, normal: vec3f, point: vec3f, glow: vec3f, inside: f32
     let facing = max((dot(normal, frame.sun) + wrap) / (1.0 + wrap), 0.0);
     let fill = max((dot(normal, frame.fill) + wrap) / (1.0 + wrap), 0.0);
     let thin = select(exp(-1.1 * inside), 1.0, hard);
-    var base = (frame.ambient + frame.fill_color * (fill / PI) + glow) * albedo;
+    let lamps = glow + lamps_here(point, select(vec3f(0.0), normal, kind.draw == DRAW_MESH));
+    var base = (frame.ambient + frame.fill_color * (fill / PI) + lamps) * albedo;
     var sun = frame.sun_color * (facing * thin * sun_reaches(point) / PI) * albedo;
     if frame.shadow_split.y <= 0.0 {
         base += sun;
