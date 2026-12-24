@@ -338,6 +338,17 @@ pub fn folder(root: &Path, name: &str) -> Result<PathBuf> {
     Ok(folder)
 }
 
+/// Remove what calls that were ended have left in a folder. The others still use theirs, however many there are.
+pub fn prune_older(folder: &Path, ending: &str, age: Duration) {
+    let Some(since) = SystemTime::now().checked_sub(age) else { return };
+    for file in fs::read_dir(folder).into_iter().flatten().flatten() {
+        let old = || file.metadata().and_then(|data| data.modified()).is_ok_and(|at| at < since);
+        if file.path().extension().is_some_and(|e| e == ending) && old() {
+            let _ = fs::remove_file(file.path());
+        }
+    }
+}
+
 /// Keep only the newest files with this ending in a folder that this program fills.
 pub fn prune(folder: &Path, ending: &str, most: usize) {
     let files = fs::read_dir(folder).into_iter().flatten().flatten();

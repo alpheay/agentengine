@@ -1,6 +1,6 @@
 //! Calls cargo, and makes its errors short enough to read.
 use crate::args::Args;
-use crate::games::prune;
+use crate::games::prune_older;
 use crate::out::Context;
 use crate::problem::{Kind, Problem, Result};
 use serde_json::Value;
@@ -124,7 +124,7 @@ pub fn cargo(context: &Context, args: &[&str]) -> Result<Output> {
     static COUNT: AtomicU32 = AtomicU32::new(0);
     let folder = std::env::temp_dir().join("agentengine");
     fs::create_dir_all(&folder).map_err(|e| Problem::file(&folder, &e))?;
-    prune(&folder, "cargo", 40);
+    prune_older(&folder, "cargo", Duration::from_secs(24 * 3600));
     let base = format!("{}-{}", std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed));
     let files = ["out", "err"].map(|end| folder.join(format!("{base}-{end}.cargo")));
     let open = |path: &PathBuf| File::create(path).map_err(|e| Problem::file(path, &e));
@@ -164,7 +164,9 @@ pub fn cargo(context: &Context, args: &[&str]) -> Result<Output> {
         std::thread::sleep(pause);
         pause = (pause * 2).min(Duration::from_millis(25));
     };
-    let (out, errors) = (read(&files[0]), read(&files[1]));
+    // Without it nothing is known about the build, which is not the same as nothing was built.
+    let out = fs::read(&files[0]).map_err(|e| Problem::file(&files[0], &e))?;
+    let (out, errors) = (String::from_utf8_lossy(&out), read(&files[1]));
     files.iter().for_each(|file| drop(fs::remove_file(file)));
     let (mut messages, mut text) = (Vec::new(), String::new());
     for line in out.lines() {
@@ -316,6 +318,21 @@ pub fn took(since: Instant) -> String {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// Many agents build at once on one computer, and all of them write into one folder.
+    #[test]
+    fn the_output_of_a_running_build_stays() {
+        let folder = tempfile::tempdir().unwrap();
+        let day = Duration::from_secs(24 * 3600);
+        for i in 0..100 {
+            let file = File::create(folder.path().join(format!("{i}-out.cargo"))).unwrap();
+            if i < 10 {
+                file.set_modified(std::time::SystemTime::now() - 2 * day).unwrap();
+            }
+        }
+        prune_older(folder.path(), "cargo", day);
+        assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 90);
+    }
 
     #[test]
     fn an_error_keeps_what_helps() {
