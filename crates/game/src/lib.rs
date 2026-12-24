@@ -64,6 +64,8 @@ pub use walking::Navigation2;
 
 /// Figures with bones: [`Animator`](animation::Animator) on an entity shows one.
 pub use agentengine_animation as animation;
+/// What [`Frame::canvas`] draws with: fonts, styles, images.
+pub use agentengine_canvas as canvas;
 /// Ways around walls and each other: a [`Walker`](nav::Walker) on an entity goes to its goal.
 pub use agentengine_nav as nav;
 /// Particle effects: [`Emitter`](particles::Emitter) on an entity shows one, see also [`Step::effect`].
@@ -102,3 +104,8 @@ pub mod prelude {
     pub use agentengine_ui::{Anchor, Theme, Ui};
     pub use agentengine_world::{Entity, Random, Transform, Transform2, Types, World};
 }
+
+/// The page with the calls of a game has to compile.
+#[cfg(doctest)]
+#[doc = include_str!("../../../docs/Interface.md")]
+mod interface {}

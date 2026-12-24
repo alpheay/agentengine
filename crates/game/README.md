@@ -51,8 +51,8 @@ fn main() {
 ```
 
 `agentengine new NAME` writes such a game with a level, tests and instructions for agents, `--flat` one in two
-dimensions. `examples/marble.rs` and `examples/bricks.rs` are games in one file. `ui` describes panels and buttons,
-`draw` adds to a picture. A test plays as a player does: `Play::<Hop>::new(1)?.axis("ahead", 1.).step(20)`.
+dimensions. `examples/marble.rs` and `examples/bricks.rs` are games in one file, and
+[docs/Interface.md](../../docs/Interface.md) shows the calls that most games need, from settings to tests.
 `cargo run -- --export dist` builds a game for players: the program without the socket, and one pack of files.
 
 ## What a scene file does alone

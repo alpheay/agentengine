@@ -34,6 +34,11 @@ of them, `describe scenes` how scene files are written. These work from a scene 
 Sounds, effects, tiles and textures have built-in names, so a game can begin without files. A file of the same name in
 `assets` takes the place of the built-in one.
 
+## What code calls
+
+`docs/Interface.md` in the repository of the engine shows the calls that most games need, in one program that compiles.
+Where the engine lies: `cargo metadata --format-version 1 | grep -o '[^"]*crates/game/Cargo.toml'`.
+
 ## Rules that keep it easy to test
 
 - `step` depends on the state and the commands alone: no clock, no chance but a `Random` that is part of
