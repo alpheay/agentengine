@@ -537,6 +537,17 @@ impl Painter {
         })
     }
 
+    /// Compile now what the first picture of such a world needs.
+    pub fn warm(&mut self, flat: bool) -> Result<()> {
+        if flat {
+            self.sprites = Some(SpriteRenderer::new(&self.gpu, OUTPUT)?);
+        } else {
+            let quality = self.quality([1280, 720]);
+            self.renderer = Some(Renderer::new(&self.gpu, &self.shaders, quality)?);
+        }
+        Ok(())
+    }
+
     fn quality(&self, size: [u32; 2]) -> Quality {
         let (samples, shadow_size) = if self.fine { (4, 4096) } else { (1, 2048) };
         Quality { size, samples, shadow_size, ..Quality::default() }

@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 /// Opening the graphics card takes longer than everything else together, so it happens beside it.
 enum Graphics {
     Closed,
-    Opening(JoinHandle<Result<Gpu>>),
+    Opening(JoinHandle<Result<Painter>>),
     Open(Box<Painter>),
 }
 
@@ -51,11 +51,18 @@ impl<G: Game> Host<G> {
         }
     }
 
-    /// Begin to open the graphics card.
+    /// Begin to open the graphics card, and compile what the first picture will need.
     pub fn warm(&mut self) {
-        if let Graphics::Closed = self.graphics
-            && let Ok(thread) = std::thread::Builder::new().name("graphics".into()).spawn(Gpu::headless)
-        {
+        let Graphics::Closed = self.graphics else { return };
+        let (folder, fine) = (self.session.base().folder.clone(), self.session.settings.fine);
+        let world = self.session.state.game.world();
+        let flat = world.is_none_or(crate::plane::has_plane);
+        let open = move || {
+            let mut painter = Painter::new(Arc::new(Gpu::headless()?), &folder, fine)?;
+            painter.warm(flat)?;
+            Ok(painter)
+        };
+        if let Ok(thread) = std::thread::Builder::new().name("graphics".into()).spawn(open) {
             self.graphics = Graphics::Opening(thread);
         }
     }
@@ -67,13 +74,13 @@ impl<G: Game> Host<G> {
     }
     pub fn painter(&mut self) -> Result<&mut Painter> {
         if !matches!(self.graphics, Graphics::Open(_)) {
-            let gpu = match std::mem::replace(&mut self.graphics, Graphics::Closed) {
+            match std::mem::replace(&mut self.graphics, Graphics::Closed) {
                 Graphics::Opening(thread) => {
-                    thread.join().unwrap_or_else(|_| Err(Fault::new("the graphics card could not be opened")))
+                    let failed = |_| Err(Fault::new("the graphics card could not be opened"));
+                    self.graphics = Graphics::Open(Box::new(thread.join().unwrap_or_else(failed)?));
                 }
-                _ => Gpu::headless(),
-            };
-            self.open(gpu?)?;
+                _ => self.open(Gpu::headless()?)?,
+            }
         }
         match &mut self.graphics {
             Graphics::Open(painter) => Ok(painter),
