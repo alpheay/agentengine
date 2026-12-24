@@ -98,9 +98,9 @@ pub fn inspect(shot: &Shot<'_>) -> Vec<Seen> {
     let mut seen = Vec::new();
     for (_, place) in found.order.iter().rev() {
         let item = found.item(*place);
-        let rect = around(item.corner, item.x, item.y);
+        let mut entry = lookup.entry(*place);
+        let rect = entry.rect;
         let inside = rect.intersection(picture);
-        let mut entry = lookup.entry(item, rect);
         let covering = item.flags & (flag::BLEND | flag::ADD) == 0;
         if item.flags & flag::INVISIBLE != 0 || item.tint[3] == 0 && item.extra == 0 {
             entry.sight = Sight::Invisible;
@@ -174,7 +174,7 @@ pub fn pick(shot: &Shot<'_>, pixel: Vec2) -> Vec<Picked> {
         if item.flags & flag::INVISIBLE != 0 || lookup.alpha(*place, pixel) < 0.05 {
             continue;
         }
-        let entry = lookup.entry(item, Rect2::default());
+        let entry = lookup.entry(*place);
         let mut answer = Picked { entity: item.entity, name: entry.name, shows: entry.shows, cell: None, tile: None };
         if item.flags & flag::KIND == flag::TILES
             && let Some((cell, _)) = lookup.cell(*place, pixel)
@@ -205,8 +205,9 @@ impl<'a> Lookup<'a> {
         Self { shot, found, layers }
     }
 
-    fn entry(&self, item: &Item, rect: Rect2) -> Seen {
-        let world = self.shot.world;
+    fn entry(&self, place: u32) -> Seen {
+        let (world, item) = (self.shot.world, self.found.item(place));
+        let mut rect = around(item.corner, item.x, item.y);
         let (mut shows, mut layer, mut order) = (String::new(), 0, 0.);
         match item.flags & flag::KIND {
             flag::TILES => {
@@ -217,6 +218,13 @@ impl<'a> Lookup<'a> {
                         shows += &format!(" `{}`", own.name);
                     }
                     (layer, order) = (own.layer, own.order);
+                    // The quad has whole chunks, and only the tiles in it count.
+                    if let (Some([x, y, w, h]), Some(extra)) = (own.cells.bounds(), self.found.extra(place)) {
+                        let [left, top] = [extra.colors[0], extra.colors[1]].map(i32::from_le_bytes);
+                        let (cell_x, cell_y) = (item.x / f64::from(extra.a[0]), item.y / f64::from(extra.a[1]));
+                        let corner = item.corner + cell_x * f64::from(x - left) + cell_y * f64::from(top - y - h);
+                        rect = around(corner, cell_x * f64::from(w), cell_y * f64::from(h));
+                    }
                 }
             }
             flag::LETTER => {

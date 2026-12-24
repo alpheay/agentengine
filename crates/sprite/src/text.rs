@@ -6,6 +6,7 @@ use agentengine_core::{Color, Fault, Result, Transform2D, Vec2};
 use agentengine_reflect::{Component, Reflect, closest};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 /// Text at the place of the entity. It is sharp at every zoom.
 ///
@@ -152,7 +153,17 @@ pub(crate) struct Lettering {
     canvas: Canvas,
     /// Which parts of which pages were written, since `round`.
     log: Vec<(usize, [u32; 4])>,
-    round: u32,
+    round: Round,
+}
+
+/// A number that no other pages have, so that a renderer sees when it gets those of another `Art`.
+struct Round(u32);
+
+impl Default for Round {
+    fn default() -> Self {
+        static NEXT: AtomicU32 = AtomicU32::new(1);
+        Self(NEXT.fetch_add(1, Ordering::Relaxed))
+    }
 }
 
 impl Lettering {
@@ -193,7 +204,7 @@ impl Lettering {
             fonts.begin_frame(1., &[]);
             self.known.clear();
             self.log.clear();
-            self.round += 1;
+            self.round = Round::default();
         }
         if self.known.len() > 4096 {
             self.known.clear();
@@ -201,7 +212,7 @@ impl Lettering {
     }
     /// Changes when all pages start again, together with the parts that were written since then.
     pub fn written(&self) -> (u32, &[(usize, [u32; 4])]) {
-        (self.round, &self.log)
+        (self.round.0, &self.log)
     }
     pub fn pages(&self) -> impl ExactSizeIterator<Item = &[u8]> {
         self.fonts.as_ref().map_or(&[][..], |fonts| &fonts.atlases[..]).iter().map(|page| &page.pixels[..])

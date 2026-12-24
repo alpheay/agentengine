@@ -233,6 +233,11 @@ impl View2 {
         Self::through(&camera, center, 0., size)
     }
 
+    /// The camera turned, counterclockwise.
+    pub fn turned(self, degrees: f32) -> Self {
+        Self { degrees, ..self }
+    }
+
     /// The view of a camera, or without one the view of the first active camera. A world without a
     /// camera is seen from its middle.
     pub fn of(world: &World, camera: Option<Entity>, size: [u32; 2]) -> Self {

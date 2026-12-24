@@ -161,6 +161,29 @@ fn no_line_is_between_tiles_at_any_zoom() -> Check {
 }
 
 #[test]
+fn an_image_that_repeats_has_no_line_either() -> Check {
+    let art = Art::default();
+    for smooth in [false, true] {
+        let sheet = if smooth { Sheet::default().smooth() } else { Sheet::default() };
+        art.insert("wall", Image::from_fn(16, 40, |_, _| color([200, 100, 50, 255])), sheet)?;
+        for (height, degrees, repeat_y) in [(7.3, 8., false), (7.3, 0., true), (40., 3., true), (1.7, 20., true)] {
+            let mut world = World::new();
+            let camera = black(&mut world, height);
+            world.with(camera, Transform2 { position: Vec2::new(0.4, 0.21), degrees, ..Transform2::default() });
+            let far = world.spawn("far");
+            let size = if repeat_y { 1. } else { 14. };
+            world.with(far, Transform2::default()).with(far, Sprite::new("wall").size(size, size));
+            world.with(far, Parallax { repeat_y, ..Parallax::far(0.5) });
+            let image = draw(&Shot::new(&world, &art, [97, 61]))?;
+            for pixel in image.rgba.as_chunks::<4>().0 {
+                assert!(near(*pixel, [200, 100, 50, 255], 1), "{pixel:?} at {height}, smooth: {smooth}");
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn a_tile_turns_and_flips() -> Check {
     let art = Art::default().pixels_per_unit(2.);
     art.insert("four", four(), Sheet::grid(2, 2))?;
@@ -303,6 +326,52 @@ fn a_retro_picture_has_only_whole_pixels_of_the_art() -> Check {
         }
     }
     assert!([RED, GREEN, BLUE, WHITE].iter().all(|c| image.rgba.as_chunks::<4>().0.contains(c)));
+    Ok(())
+}
+
+#[test]
+fn a_target_with_srgb_shows_the_same_colours() -> Check {
+    let art = art()?;
+    let mut world = World::new();
+    let camera = black(&mut world, 4.);
+    let background = Color::new(0.3, 0.5, 0.1, 1.);
+    world.with(camera, Camera2 { background, ..Camera2::new(4.) });
+    let hero = world.spawn("hero");
+    world.with(hero, Transform2::default());
+    world.with(hero, Sprite::new("four").tint(Color::new(0.7, 0.4, 0.2, 1.)));
+    let mut renderer = SpriteRenderer::new(&painter().0, TextureFormat::Bgra8UnormSrgb)?;
+    for lamp in [false, true] {
+        if lamp {
+            world.with(hero, Light2 { height: 0.5, ..Light2::point(3., Color::WHITE) });
+        }
+        let shot = Shot::new(&world, &art, [16, 16]);
+        let plain = draw(&shot)?;
+        let other = renderer.picture(&painter().0, &shot)?;
+        let pixels = plain.rgba.as_chunks::<4>().0.iter().zip(other.rgba.as_chunks::<4>().0);
+        for (a, b) in pixels {
+            assert!(near(*a, *b, 1), "{a:?} {b:?}, lamp: {lamp}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_past_moves_things_between_two_ticks() -> Check {
+    let art = art()?;
+    let mut world = World::new();
+    black(&mut world, 4.);
+    let hero = world.spawn("hero");
+    world.with(hero, Transform2::at(Vec2::new(-1., 0.))).with(hero, Sprite::new("four"));
+    let mut past = Past::default();
+    past.remember(&world);
+    world.with(hero, Transform2::at(Vec2::new(1., 0.)));
+    let shot = Shot::new(&world, &art, [8, 8]);
+    let row = |weight: f64| -> Check<Vec<bool>> {
+        let image = draw(&shot.between(&past, weight))?;
+        Ok((0..8).map(|x| image.pixel(x, 2) != BLACK).collect())
+    };
+    let from = |first: usize| -> Vec<bool> { (0..8).map(|x| (first..first + 4).contains(&x)).collect() };
+    assert_eq!((row(0.)?, row(0.5)?, row(1.)?), (from(0), from(2), from(4)));
     Ok(())
 }
 

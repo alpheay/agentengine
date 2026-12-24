@@ -157,7 +157,26 @@ fn reach(texels: vec2f, size: vec2f, flags: u32) -> vec2f {
 
 fn image(v: Point) -> Surface {
     let extra = extras[v.extra - 1u];
-    var at = v.image;
+    if (v.flags & SMOOTH) != 0u || extra.a.x <= 0 && extra.a.y <= 0 { return look(v.image, v, extra); }
+    // Each texel has its own line and its own grain, so they are mixed only after that. Mostly it is one.
+    let p = sharp(v.image * v.rect.zw, v.texels.xy, v.flags) - 0.5;
+    let first = floor(p + 1e-3);
+    let part = max(p - first, vec2f(0));
+    var out: Surface;
+    for (var i = 0u; i < 4u; i++) {
+        let corner = vec2f(f32(i & 1u), f32(i >> 1u));
+        let weights = mix(1 - part, part, corner);
+        let weight = weights.x * weights.y;
+        if weight > 1e-3 {
+            let one = look((first + corner + 0.5) / v.rect.zw, v, extra);
+            out.color += one.color * weight;
+            out.normal += one.normal * weight;
+        }
+    }
+    return out;
+}
+fn look(place: vec2f, v: Point, extra: Extra) -> Surface {
+    var at = place;
     let repeats = vec2<bool>((v.flags & REPEAT_X) != 0u, (v.flags & REPEAT_Y) != 0u);
     at = select(at, fract(at), repeats);
     var out = inside(v.rect.xy + at * v.rect.zw, v.rect, v.texels, v.flags);
@@ -174,7 +193,7 @@ fn image(v: Point) -> Surface {
             out = blend(out, next, weight.y);
         }
     }
-    let covered = select(within(at, v), 1.0, all(repeats));
+    let covered = within(at, v);
     out.color *= covered;
     out.normal *= covered;
     out.color = vec4f(out.color.rgb * v.tint.rgb, out.color.a);
@@ -190,7 +209,8 @@ fn image(v: Point) -> Surface {
                 let angle = f32(i) * 0.39269908;
                 var way = vec2f(cos(angle), sin(angle)) * extra.a.x * f32(ring) / f32(rings);
                 if (v.flags & SMOOTH) == 0u { way = round(way); }
-                let there = at + way / v.rect.zw;
+                var there = at + way / v.rect.zw;
+                there = select(there, fract(there), repeats);
                 near = max(near, inside(v.rect.xy + there * v.rect.zw, v.rect, v.texels, v.flags).color.a * within(there, v));
             }
         }
@@ -213,10 +233,11 @@ fn image(v: Point) -> Surface {
 fn blend(a: Surface, b: Surface, weight: f32) -> Surface {
     return Surface(mix(a.color, b.color, weight), mix(a.normal, b.normal, weight));
 }
-// Whether a place is in the image, with half a pixel for the edge.
+// Whether a place is in the image, with half a pixel for the edge. One that is repeated has no end.
 fn within(at: vec2f, v: Point) -> f32 {
     let texels = select(max(v.texels.xy, vec2f(1e-4)), vec2f(1e-4), (v.flags & HARD) != 0u);
-    let d = min(at, 1 - at) * v.rect.zw / texels + 0.5;
+    let repeats = vec2<bool>((v.flags & REPEAT_X) != 0u, (v.flags & REPEAT_Y) != 0u);
+    let d = select(min(at, 1 - at) * v.rect.zw / texels + 0.5, vec2f(1), repeats);
     return clamp(min(d.x, d.y), 0, 1);
 }
 fn hash(p: vec2f) -> f32 {
