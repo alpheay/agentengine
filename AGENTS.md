@@ -38,11 +38,19 @@ card with Metal or Direct3D 12. `AGENTENGINE_GPU=software` uses WARP on Windows.
 
 The version of Rust is pinned in `rust-toolchain.toml`. Keep a crate README below 100 lines.
 
+## Pull requests
+
+- Every pull request is squashed: one pull request is one commit on `main`. The repository allows no other way.
+- The title becomes the subject of that commit, so write it as a conventional commit: `feat: add water`,
+  `fix(audio): stop the click at the end of a loop`. Types: `feat`, `fix`, `docs`, `refactor`, `perf`, `test`,
+  `build`, `chore`. Lower case after the colon, no full stop. The description becomes the body.
+- Merge with `gh pr merge --squash`, and give the noreply address of the account with `--author-email`.
+
 ## Change something for a game
 
 A game can hold this repository as a submodule. Change the engine there, test it with the game, then:
 
 1. Commit on a branch in the submodule, push it and open a pull request here.
-2. After the merge, move the submodule of the game to the merge commit in a pull request there.
+2. After the merge, move the submodule of the game to the squashed commit on `main` in a pull request there.
 
 Never let a game point to a commit that only exists on one computer.
