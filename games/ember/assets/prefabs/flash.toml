@@ -1,0 +1,4 @@
+# The light of something that bursts.
+spawned = true
+light = { color = "$warm", energy = 12, range = 13 }
+flash = { left = 16, of = 16, energy = 12 }

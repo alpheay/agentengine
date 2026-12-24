@@ -1,0 +1,9 @@
+spawned = true
+prop = {}
+shape2 = { form.rect = { size = [0.96, 0.96], corner = 0.1 }, fill = "#5b3428", edge = "#e07b39", edge_width = 0.04, layer = 2 }
+[parts.coal]
+at = [[-0.22, -0.2], [0.2, -0.24], [0.02, -0.08], [-0.18, 0.16], [0.24, 0.12]]
+shape2 = { form.circle = { radius = 0.07 }, fill = "#f08a3c", layer = 3 }
+[parts.flame]
+at = [0, -0.22]
+emitter = { effect = "fire", scale = 0.5 }

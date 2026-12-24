@@ -1,0 +1,7 @@
+spawned = true
+mesh.rounded_box = { size = [0.16, 0.24, 0.13], radius = 0.03 }
+material = { color = "#2b2f36", emission = "$cold", energy = 0.5 }
+solid = {}
+collider = { layers = "debris", hits = ["default", "prop"], restitution = 0.2 }
+body.mass = 1.5
+fading.left = 190

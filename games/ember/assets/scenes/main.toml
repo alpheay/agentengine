@@ -1,0 +1,94 @@
+# The ruin: a court with a great fire, a terrace in the north (2.4 m), a gallery in the west (2.4 m), a tower corner
+# (4.4 m) and a chamber with two doors in the south-east. -Z is north.
+include = ["walls", "things"]
+remove = ["column-7"]                       # It would stand before the title.
+
+[entities.sky]
+sky = { mood = "night", fog = 75, sun = [34, 142], sun_energy = 2.4, ambient = 1.5, exposure = 0.45, glow = 0.9, shadow_distance = 55 }
+
+[entities.player]
+prefab = "keeper"
+at = [0, 0, 8]
+
+[entities.court]
+at = [0, -0.5, 0]
+mesh.box.size = [42, 1, 42]
+material = { color = "$stone", texture = "textures/flags.png", normal = "textures/flags_bumps.png", tile = 4, roughness = 0.85 }
+solid = {}
+
+[entities.terrace]
+prefab = "stone"
+at = [0, 1.2, -16]
+mesh.box.size = [40, 2.4, 8]
+
+[entities.stair]
+prefab = "stone"
+at = { line = 9, from = [0, 0.12, -10], step = [0, 0.24, -0.4] }
+mesh.box.size = [6, 0.24, 4]
+material = { color = "#a3a6b0", tile = 3 }
+
+[entities.gallery]
+prefab = "stone"
+at = [-16.5, 1.2, -7]
+mesh.box.size = [7, 2.4, 10]
+
+[entities.tower]
+prefab = "stone"
+at = [-17, 3.4, -17.5]
+mesh.box.size = [6, 2, 5]
+
+[entities.ramp_east]
+prefab = "slope"
+at = [15, 1.2, -8]
+mesh.wedge.size = [4, 2.4, 8]
+
+[entities.ramp_west]
+prefab = "slope"
+at = [-17, 1.2, 1]
+mesh.wedge.size = [4, 2.4, 6]
+
+[entities.ramp_tower]
+prefab = "slope"
+at = [-11, 3.4, -18]
+transform.rotation = [0, 90, 0]
+mesh.wedge.size = [3, 2, 6]
+
+# The great fire in the middle.
+[entities.basin]
+at = [0, 0.3, 2]
+mesh.cylinder = { radius = 2.1, height = 0.6 }
+material = { color = "#6d707b", roughness = 0.9 }
+solid = {}
+[entities.basin_rim]
+at = [0, 0.62, 2]
+mesh.torus = { radius = 1.95, thickness = 0.17 }
+material = { color = "#8f929e", roughness = 0.7 }
+[entities.basin_coals]
+at = [0, 0.6, 2]
+mesh.cylinder = { radius = 1.7, height = 0.1 }
+material = { color = "#3a1a0c", emission = "#ff5a14", energy = 0.55, texture = "textures/flags.png", tile = 1.1 }
+[entities.great_fire]
+at = [0, 0.6, 2]
+emitter = { effect = "fire", scale = 2.6 }
+# Only the camera stops at it, so that it does not look out of the flames.
+collider = { shape.cylinder = { radius = 1, height = 5 }, offset = [0, 2.5, 0], layers = "veil", hits = "veil" }
+parts.glow = { at = [0, 2.2, 0], light = { color = "#ff8a3a", energy = 9, range = 19, shadow = true }, flicker = { energy = 9, seed = 3 } }
+
+[entities.column]
+prefab = "column"
+at = { ring = 8, radius = 7.6, center = [0, 0, 2] }
+
+# Two have fallen.
+[entities.fallen]
+at = [[8.6, 0.45, -2.4], [-7.4, 0.45, 9.2]]
+transform.rotation = [90, 62, 0]
+mesh.cylinder = { radius = 0.45, height = 4.2 }
+material = { color = "$stone", texture = "textures/bricks.png", normal = "textures/bricks_bumps.png", tile = 2.4, roughness = 0.9 }
+solid = {}
+
+[entities.pedestal]
+prefab = "stone"
+at = [[-4, 0.7, -8.6], [4, 0.7, -8.6]]
+mesh.box.size = [1, 1.4, 1]
+parts.bowl = { at = [0, 0.8, 0], mesh.cone = { radius = 0.5, height = 0.4 }, transform.rotation = [180, 0, 0], material = { color = "#3a2d22", metallic = 0.8, roughness = 0.4 } }
+parts.fire = { at = [0, 0.95, 0], emitter = { effect = "fire", scale = 0.8 }, light = { color = "$warm", energy = 4, range = 10, shadow = true }, flicker = { energy = 4 } }

@@ -1,0 +1,19 @@
+# One turn of the player, taken back, and the answer of the computer.
+step 30
+expect page == title
+send begin 0
+step 60
+expect page == battle
+expect over == null
+send next
+step 5
+expect aim/piece != null
+send card 0
+step 5
+expect aim/card == 0
+send cancel
+step 5
+expect aim/card == null
+send end
+step 900
+expect page == battle

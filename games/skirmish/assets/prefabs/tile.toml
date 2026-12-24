@@ -1,0 +1,6 @@
+# One cell of the board, with its lower edge.
+spawned = true
+shape2 = { form.rect = { size = [0.96, 0.96], corner = 0.1 }, fill = "#5d8f6b", layer = 1 }
+[parts.lip]
+at = [0, -0.1]
+shape2 = { form.rect = { size = [0.96, 0.96], corner = 0.1 }, fill = "#2f4f42", layer = 0 }

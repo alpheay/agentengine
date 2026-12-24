@@ -1,0 +1,17 @@
+# To look at the models by themselves: `agentengine do "scene bench; shot"`.
+[entities.sky]
+sky.mood = "studio"
+[entities.player]
+prefab = "keeper"
+at = [40, 0, 0]
+[entities.caster]
+at = [0, 0, 0]
+transform.rotation = [0, 70, 0]
+mesh.model.file = "models/caster.glb"
+[entities.urn]
+at = [0.9, 0.3, 0]
+mesh.model.file = "models/urn.glb"
+[entities.glowing]
+at = [-0.6, 0.1, 0]
+mesh.ball.radius = 0.1
+material = { color = "#000000", emission = "#ff6a1a", energy = 5 }

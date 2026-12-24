@@ -1,0 +1,3 @@
+mesh.box = {}
+material = { color = "#8d8f98", texture = "textures/bricks.png", normal = "textures/bricks_bumps.png", tile = 3.2, roughness = 0.92 }
+solid = {}

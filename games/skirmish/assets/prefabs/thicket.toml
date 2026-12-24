@@ -1,0 +1,8 @@
+spawned = true
+prop = {}
+[parts.back]
+at = [[-0.26, 0.22], [0.04, 0.28], [0.28, 0.18]]
+shape2 = { form.circle = { radius = 0.18 }, fill = "#2f6b45", edge = "#214d33", edge_width = 0.03, layer = 3 }
+[parts.front]
+at = [[-0.3, -0.26], [0, -0.32], [0.3, -0.24]]
+shape2 = { form.circle = { radius = 0.17 }, fill = "#3f8a58", edge = "#214d33", edge_width = 0.03, layer = 4 }

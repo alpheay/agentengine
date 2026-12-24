@@ -1,0 +1,10 @@
+# Two shots, and it takes everybody with it.
+mesh.cylinder = { radius = 0.36, height = 1 }
+material = { color = "#7a2a1a", metallic = 0.3, roughness = 0.5 }
+solid = {}
+collider.layers = "prop"
+body = { mass = 26, spin_damping = 0.6 }
+obstacle = { radius = 0.45, height = 1, lift = 0.5 }
+barrel = {}
+parts.hoops = { at = [[0, -0.32, 0], [0, 0.32, 0]], mesh.cylinder = { radius = 0.375, height = 0.07 }, material = { color = "#2c2d31", metallic = 0.9, roughness = 0.4 } }
+parts.band = { mesh.cylinder = { radius = 0.366, height = 0.16 }, material = { color = "#ffb347", emission = "#ff7a1a", energy = 1.1 } }

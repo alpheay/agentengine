@@ -1,0 +1,6 @@
+# Runs up to the player and strikes.
+extends = "foe"
+spawned = true
+walker.speed = 4.9
+foe = { health = 30, damage = 11, reach = 1.9, wind = 24, score = 100 }
+parts.blade = { attached = { bone = "hand.r", position = [0, -0.1, -0.35] }, mesh.box.size = [0.025, 0.09, 0.85], material = { color = "#6d7682", metallic = 0.9, roughness = 0.3, emission = "$cold", energy = 0.25 } }

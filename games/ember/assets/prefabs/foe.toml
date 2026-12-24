@@ -1,0 +1,10 @@
+# What all of them have in common.
+spawned = true
+character = { step_height = 0.32, acceleration = 30 }
+collider = { shape.capsule = { radius = 0.3, height = 1.8 }, offset = [0, 0.9, 0], layers = "foe" }
+animator = { model = "mannequin", graph = "person" }
+walker = { speed = 3, reach = 0.9 }
+material = { color = "#2b2f36", emission = "$cold", energy = 0.05, roughness = 0.75 }
+foe = {}
+parts.eye_left = { attached = { bone = "head", position = [-0.04, 0.1, -0.095] }, mesh.ball.radius = 0.02, material = { color = "#000000", emission = "$cold", energy = 7 } }
+parts.eye_right = { attached = { bone = "head", position = [0.04, 0.1, -0.095] }, mesh.ball.radius = 0.02, material = { color = "#000000", emission = "$cold", energy = 7 } }

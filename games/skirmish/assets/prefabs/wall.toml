@@ -1,0 +1,6 @@
+spawned = true
+prop = {}
+shape2 = { form.rect = { size = [0.86, 0.8], corner = 0.05 }, fill = "#8b7355", edge = "#54432f", edge_width = 0.04, layer = 6 }
+[parts.stone]
+at = [[-0.2, 0.22], [0.2, 0.22], [-0.27, -0.01], [0.05, -0.01], [0.31, -0.01], [-0.2, -0.24], [0.2, -0.24]]
+shape2 = { form.rect = { size = [0.3, 0.17], corner = 0.03 }, fill = "#c2a27a", layer = 7 }

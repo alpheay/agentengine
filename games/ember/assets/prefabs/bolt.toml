@@ -1,0 +1,6 @@
+spawned = true
+mesh.ball.radius = 0.06
+material = { color = "#000000", emission = "#ffb050", energy = 9, shadow = false }
+light = { color = "$warm", energy = 2, range = 4.5 }
+emitter.effect = "trail"
+bolt = { mine = true, damage = 10, left = 90 }

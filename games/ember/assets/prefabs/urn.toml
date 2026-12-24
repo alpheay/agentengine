@@ -1,0 +1,5 @@
+mesh.model.file = "models/urn.glb"
+solid = {}
+collider.layers = "prop"
+body.mass = 4
+urn = {}

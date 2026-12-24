@@ -1,0 +1,11 @@
+about = "What a shot leaves behind."
+duration = 1
+[emitters.glow]
+rate = 90
+lifetime = [0.12, 0.28]
+speed = [0, 0.3]
+size = { value = [0.1, 0.17], over_life = [1, 0.2] }
+color = [[0, "#ffd9a0"], [1, "#ff6a1a"]]
+alpha = { value = 0.6, over_life = [1, 0] }
+texture = "spark"
+blend = "add"

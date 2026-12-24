@@ -1,0 +1,8 @@
+# Three metres wide, open to +Z. Its origin is the middle of the threshold.
+mesh.box.size = [0.01, 0.01, 0.01]
+parts.ground = { at = [0, -0.5, -2.5], mesh.box.size = [4, 1, 5], material = { color = "#4a4c55", roughness = 1 }, solid = {} }
+parts.left = { prefab = "wall", at = [-2, 2, -2.5], mesh.box.size = [1, 4.4, 5] }
+parts.right = { prefab = "wall", at = [2, 2, -2.5], mesh.box.size = [1, 4.4, 5] }
+parts.back = { prefab = "wall", at = [0, 2, -5.3], mesh.box.size = [5, 4.4, 0.6] }
+parts.top = { prefab = "wall", at = [0, 4, -2.5], mesh.box.size = [4, 0.4, 5] }
+parts.glow = { at = [0, 1.6, -3.6], light = { color = "$cold", energy = 2.5, range = 6 } }

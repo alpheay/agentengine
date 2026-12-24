@@ -1,0 +1,5 @@
+# Its origin is at the foot.
+mesh.cylinder = { radius = 0.02, height = 0.02 }
+parts.foot = { at = [0, 0.2, 0], mesh.rounded_box = { size = [1.3, 0.4, 1.3], radius = 0.05 }, material = { color = "#7f828d", texture = "textures/flags.png", normal = "textures/flags_bumps.png", tile = 5, roughness = 0.9 }, solid = {} }
+parts.shaft = { at = [0, 2.5, 0], mesh.cylinder = { radius = 0.45, height = 4.3 }, material = { color = "#9a9da8", texture = "textures/bricks.png", normal = "textures/bricks_bumps.png", tile = 2.4, roughness = 0.9 }, solid = {} }
+parts.head = { at = [0, 4.8, 0], mesh.rounded_box = { size = [1.2, 0.4, 1.2], radius = 0.05 }, material = { color = "#7f828d", texture = "textures/flags.png", normal = "textures/flags_bumps.png", tile = 5, roughness = 0.9 }, solid = {} }

@@ -1,0 +1,9 @@
+# The look of the interface. A file names only what differs from the usual.
+[colors]
+background = "#10191f"
+surface = "#16222af2"
+raised = "#26363f"
+accent = "#f5c052"
+focus = "#ffe3a0"
+good = "#7fd68b"
+bad = "#ff7a6d"
