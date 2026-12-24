@@ -310,7 +310,8 @@ fn plan<'a>(files: &'a [Source], recipes: &[RecipeFile], faults: &mut Vec<Fault>
             "bin" if data.contains(&*file.name) => continue,
             "ttf" | "otf" => Recipe::Font,
             "npy" => Recipe::Numbers,
-            "toml" => Recipe::Text,
+            // Tables, what an editor exports for a sheet, and maps of Tiled.
+            "toml" | "json" | "tmj" | "tsj" => Recipe::Text,
             _ => {
                 faults.push(
                     Fault::new("no asset uses this file")
