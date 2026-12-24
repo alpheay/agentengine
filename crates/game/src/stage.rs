@@ -11,7 +11,7 @@ use agentengine_render::{
     self as render, Content, Figure, Instance, LampShadow, MultiMesh, Node, NodeId, Scene, Shadow, Skin as Suit, Spot,
     Surface, Texture, models, params,
 };
-use agentengine_world::{Entity, Transform2, World};
+use agentengine_world::{Entity, World};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -218,7 +218,7 @@ pub fn has_scene(world: &World) -> bool {
         || world.first::<Light>().is_some()
         || world.first::<crate::Sky>().is_some()
         || world.first::<Animator>().is_some()
-        || world.all::<Emitter>().any(|(entity, _)| !world.has::<Transform2>(entity))
+        || world.all::<Emitter>().any(|(entity, _)| !agentengine_particles::is_flat(world, entity))
 }
 
 impl Stage {
