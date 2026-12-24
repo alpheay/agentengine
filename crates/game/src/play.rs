@@ -130,7 +130,8 @@ impl<G: Game> Play<G> {
         }
         self
     }
-    /// Step until it is so. Returns after how many ticks, or a fault after `most`.
+    /// Step until it is so. Returns after how many ticks, or a fault after `most` that names the line of the test.
+    #[track_caller]
     pub fn until(&mut self, most: u64, is_so: impl Fn(&G) -> bool) -> Result<u64> {
         for tick in 0..=most {
             if is_so(self.game()) {
@@ -140,7 +141,10 @@ impl<G: Game> Play<G> {
                 self.step(1);
             }
         }
-        Err(Fault::new(format!("it did not happen within {most} ticks")))
+        let place = std::panic::Location::caller();
+        Err(Fault::new(format!("it did not happen within {most} ticks, now at tick {}", self.tick().0))
+            .at(place.file(), place.line())
+            .fix("look at the game there: `value` of a path, `ui` or `shot`"))
     }
 
     pub fn game(&self) -> &G {
