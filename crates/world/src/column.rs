@@ -1,5 +1,5 @@
 //! The components of one type.
-use crate::Component;
+use crate::{AnyComponent, Component};
 use agentengine_reflect::{Reader, Reflect, StateHash, Value};
 use std::any::Any;
 
@@ -61,6 +61,7 @@ pub(crate) trait AnyColumn: Send + Sync {
     fn into_any(self: Box<Self>) -> Box<dyn Any>;
     fn copy(&self) -> Box<dyn AnyColumn>;
     fn item(&self, index: u32) -> Option<&dyn Reflect>;
+    fn lift(&self, index: u32) -> Option<AnyComponent>;
     fn remove(&mut self, index: u32);
     /// Change a component, or read one where none is.
     fn set(&mut self, index: u32, path: &[&str], value: &Value, reader: &mut Reader);
@@ -85,6 +86,9 @@ impl<T: Component> AnyColumn for Column<T> {
     }
     fn item(&self, index: u32) -> Option<&dyn Reflect> {
         self.get(index).map(|item| item as &dyn Reflect)
+    }
+    fn lift(&self, index: u32) -> Option<AnyComponent> {
+        self.get(index).cloned().map(AnyComponent::new)
     }
     fn remove(&mut self, index: u32) {
         self.take(index);

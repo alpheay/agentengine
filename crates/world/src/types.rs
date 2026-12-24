@@ -1,11 +1,12 @@
-use crate::{Component, Entity, World};
+use crate::{AnyComponent, Component, Entity, World};
 use agentengine_reflect::{Reader, Shape, Shapes, Value, closest};
 use std::any::TypeId;
 use std::collections::BTreeMap;
 
 #[derive(Clone, Copy)]
-struct Type {
-    id: TypeId,
+pub(crate) struct Type {
+    pub id: TypeId,
+    pub read: fn(&Value, &mut Reader) -> Option<AnyComponent>,
     set: fn(&mut World, Entity, &[&str], &Value, &mut Reader),
     shape: fn(&mut Shapes) -> Shape,
 }
@@ -26,15 +27,30 @@ impl Types {
             use crate::column::AnyColumn;
             world.make_column::<T>().set(entity.index, path, value, reader);
         };
-        let old = self.0.insert(T::NAME, Type { id, set, shape: T::describe });
+        let read = |value: &Value, reader: &mut Reader| T::from_value(value, reader).map(AnyComponent::new);
+        let old = self.0.insert(T::NAME, Type { id, read, set, shape: T::describe });
         assert!(old.is_none_or(|old| old.id == id), "two component types are called `{}`", T::NAME);
         self
+    }
+    pub(crate) fn get(&self, name: &str) -> Option<&Type> {
+        self.0.get(name)
+    }
+    /// What to do about a name that does not exist.
+    pub(crate) fn advice(&self, name: &str) -> String {
+        match closest(name, self.names()) {
+            advice if advice.starts_with("did") => advice,
+            advice => format!("{advice}; a new one has to be added to the `Types` of the game"),
+        }
     }
     pub fn names(&self) -> impl Iterator<Item = &'static str> + '_ {
         self.0.keys().copied()
     }
     pub fn contains(&self, name: &str) -> bool {
         self.0.contains_key(name)
+    }
+    /// The type of one component.
+    pub fn shape(&self, name: &str, shapes: &mut Shapes) -> Option<Shape> {
+        Some((self.get(name)?.shape)(shapes))
     }
     /// The type of every component, by its name.
     pub fn shapes(&self, shapes: &mut Shapes) -> BTreeMap<&'static str, Shape> {
@@ -50,13 +66,9 @@ impl World {
         }
         match self.types.0.get(name).copied() {
             Some(kind) => reader.within(name, |reader| (kind.set)(self, entity, path, value, reader)),
-            None if reader.is_strict() => reader.problem(
-                format!("there is no component `{name}`"),
-                match closest(name, self.types.names()) {
-                    advice if advice.starts_with("did") => advice,
-                    advice => format!("{advice}; a new one has to be added to the `Types` of the game"),
-                },
-            ),
+            None if reader.is_strict() => {
+                reader.problem(format!("there is no component `{name}`"), self.types.advice(name));
+            }
             None => reader.note(format!("there is no component `{name}`")),
         }
     }
