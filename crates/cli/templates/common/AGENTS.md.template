@@ -37,7 +37,7 @@ Sounds, effects, tiles and textures have built-in names, so a game can begin wit
 ## What code calls
 
 `docs/Interface.md` in the repository of the engine shows the calls that most games need, in one program that compiles.
-Where the engine lies: `cargo metadata --format-version 1 | grep -o '[^"]*crates/game/Cargo.toml'`.
+`cargo tree -p agentengine-game --depth 0` tells where that is on this computer.
 
 ## Rules that keep it easy to test
 
