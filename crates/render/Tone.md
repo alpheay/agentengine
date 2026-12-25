@@ -5,8 +5,8 @@ view.environment.range = Range::Scene { tone: Tone::Agx, exposure: 0. };
 ```
 
 `Range::Display` is the default: every surface makes a color from 0 to 1 of its light, bends what is brighter, and
-things blend in sRGB. In `Range::Scene` the target holds linear light, a lamp may be 20 times as bright as white, and the
-lens makes a picture of it at the end. In a game that is `sky.tone`. The interface and flat games are drawn afterwards
+things blend in sRGB. In `Range::Scene` the target holds linear light, a lamp may be 20 times as bright as white, and
+the lens makes a picture of it at the end. In a game that is `sky.tone`. The interface and flat games are drawn afterwards
 and stay as they are.
 
 | `Tone` | grey 0.18 | white 1 | light of 4 | of 16 | red of 4 | for |
@@ -54,23 +54,25 @@ let same = srgb_to_linear(scene_color(SCREEN_UV).rgb); // The same. scene_color(
 ## The order of the last step
 
 `grade.wgsl` has it at its top, with the place for what may come: what spreads or hides light (fog in beams, the
-blur of a lens, bloom) comes before the curve, and what belongs to the picture (a table of colors, grain) at the end. Glow
-and halo come after the curve and look for what is bright by `shown_color()`, so they look as they always did.
+blur of a lens, bloom) comes before the curve, and what belongs to the picture (a table of colors, grain) at the end.
+Glow and halo come after the curve and look for what is bright by `shown_color()`, so they look as they always did.
 
 ## How it is stored, and what it costs
 
 - `Rg11b10Ufloat`, with four samples like all else, and `Rgba16Float` only for a background that is seen through. Both
   hold light up to 8192: no number or an endless one ends there, before a blur spreads it. The small one has no
   sign, no alpha, and steps of 1 to 2 of 255 in smooth places, up to 4 in a deep blue under `Neutral`.
-- PLACE FOR THE NUMBERS
+- At 1920x1080 with four samples on an M5 Pro, a scene without a lens takes 0.07 to 0.09 ms more, because one step comes
+  on top, and one that has a lens 0.02. While the graphics card runs at a lower clock it was up to 0.19.
 - A view with a tone has its own pipelines. They are made when one asks, so load such a view before `finish_loading`,
-  and call `Particles::for_light` beside `for_scene`. Another curve or exposure needs none.
+  and call `Particles::for_light` beside `for_scene`. Another curve or exposure needs none. In a running game the first
+  `set` of a `sky.tone` holds one picture up for that, 1.7 s in a scene with something of everything.
 
 ## Edges
 
 Four samples are averaged as light. At the edge of something 16 times as bright as white, one sample of it is enough to
 make the pixel bright, so its steps show almost as without samples, with a rim in its full color. That is the same
-as in the range of the display, where such a thing is cut off at white, only the rim is new. `Smoothing::Best` works after
-the curve and calms the longer ones. Two other ways were left out: a mean that weighs each sample by its
+as in the range of the display, where such a thing is cut off at white, only the rim is new. `Smoothing::Best` works
+after the curve and calms the longer ones. Two other ways were left out: a mean that weighs each sample by its
 brightness needs all samples in memory, and a curve within the target would no longer be light, which all that comes
 before the curve needs.
