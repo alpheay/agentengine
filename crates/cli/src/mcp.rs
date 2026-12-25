@@ -234,8 +234,8 @@ impl Session {
         }
         let (command, words) = command(name, args)?;
         let before = context.folder.clone();
-        let result = crate::execute(context, &command, words);
-        if ["run", "restart"].contains(&command.as_str()) && result.is_ok() {
+        let result = crate::calls::execute(context, &command, words);
+        if ["run", "restart", "wait"].contains(&command.as_str()) && result.is_ok() {
             self.started(context, &before);
         }
         result
@@ -479,13 +479,15 @@ fn command(name: &str, args: &Value) -> Result<(String, Vec<Word>)> {
     Ok((command, words))
 }
 
-const ACTIONS: [&str; 6] = ["run", "restart", "quit", "list", "doctor", "new"];
+const ACTIONS: [&str; 7] = ["run", "restart", "wait", "quit", "list", "doctor", "new"];
 const LOOKS: [&str; 12] =
     ["state", "describe", "ui", "inspect", "log", "stats", "scenes", "scenarios", "controls", "player", "hash", "list"];
 
 /// The answer to a call: text, then the pictures themselves.
 fn content(context: &mut Context, problem: Option<Problem>) -> Value {
     let mut text = context.take();
+    // What is not done yet is no failure.
+    let problem = problem.filter(|problem| !problem.is_told());
     if let Some(problem) = &problem {
         text.push_str(&problem.to_string());
     }
@@ -542,7 +544,7 @@ fn tools(commands: &str) -> Value {
     };
     let folder = text("Folder of the game, when it is not the one of the server. It stays for later calls");
     json!([
-        tool("game", "Build and start the game, held at its first tick, and play a script in it. `restart` after a change of the code: it goes on from the present state, and when the build fails the errors come back and the old game stays.".into(), false, &["action"], json!({
+        tool("game", "Build and start the game, held at its first tick, and play a script in it. `restart` after a change of the code: it goes on from the present state, and when the build fails the errors come back and the old game stays. An answer that is not done yet goes on by itself: `wait` brings its end.".into(), false, &["action"], json!({
             "action": {"type": "string", "enum": ACTIONS},
             "script": text("Steps to play when the game answers, as in `play`"),
             "scene": text("run: the scene to start with"),

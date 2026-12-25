@@ -4,6 +4,7 @@ mod again;
 mod ahead;
 mod args;
 mod brief;
+mod calls;
 mod check;
 mod closest;
 mod compare;
@@ -35,6 +36,7 @@ mod step;
 mod suite;
 mod told;
 mod tune;
+mod turn;
 mod words;
 
 use args::{Args, duration};
@@ -50,11 +52,15 @@ use words::Word;
 /// Every command that is not a step of a script.
 const COMMANDS: &[&str] = &[
     "new", "run", "restart", "do", "try", "check", "critic", "test", "record", "replay", "compare", "playtest", "list",
-    "log", "quit", "kits", "add", "recipes", "doctor", "mcp", "help",
+    "log", "quit", "kits", "add", "recipes", "turn", "doctor", "mcp", "help",
 ];
 
 fn main() -> ExitCode {
     process::keep_pipes();
+    let mut own = std::env::args_os().skip(1);
+    if own.next().is_some_and(|word| word == calls::WORK) {
+        return calls::work(own.next().unwrap_or_default().into());
+    }
     let words: Vec<Word> = std::env::args_os().skip(1).map(|word| word.to_string_lossy().as_ref().into()).collect();
     let mut json = false;
     let result = settings(words).and_then(|(mut context, command, args)| {
@@ -62,10 +68,16 @@ fn main() -> ExitCode {
         if command == "mcp" && args.is_empty() {
             return mcp::serve(context);
         }
-        execute(&mut context, &command, args)
+        if command == "turn" {
+            // Whatever the command answers is the answer.
+            std::process::exit(turn::run(&context, args)?);
+        }
+        calls::execute(&mut context, &command, args)
     });
     let Err(problem) = result else { return ExitCode::SUCCESS };
-    if json {
+    if problem.is_told() {
+        // The answer is there already.
+    } else if json {
         Context::new(PathBuf::new(), None, out::PATIENCE)
             .say(&serde_json::json!({"error": problem.to_value()}).to_string());
     } else {
@@ -187,6 +199,12 @@ pub fn execute(context: &mut Context, command: &str, words: Vec<Word>) -> Result
             let diff = step::optional_path(&mut args, "--diff")?;
             let steps = script(context, args.left())?;
             play::attempt(&mut play::find(context)?, context, &steps, diff.as_deref())
+        }
+        // For `calls::begin`.
+        "build" => {
+            let built = compile::build(context, &compile::target(&mut args)?)?;
+            context.answer(vec![format!("{} is built", built.name)], &serde_json::json!({"built": built.name}), "");
+            Ok(())
         }
         "check" => {
             let types_only = args.flag("--types");

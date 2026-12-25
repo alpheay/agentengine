@@ -8,13 +8,12 @@ use crate::engine::{self, Game};
 use crate::kept::{Kept, real};
 use crate::kit::{self, FEATURES, Kit, START, World};
 use crate::out::Context;
-use crate::problem::{Kind, Problem, Result};
+use crate::problem::{Problem, Result};
 use crate::process::ask;
-use crate::{add, ahead, compile, kits, setup};
+use crate::{add, ahead, calls, compile, kits, setup};
 use serde_json::json;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
-use std::time::Duration;
 
 include!(concat!(env!("OUT_DIR"), "/templates.rs"));
 
@@ -301,11 +300,9 @@ fn begun(context: &Context, folder: &Path, wish: &Wish, ready: Option<bool>) -> 
     if wish.waits {
         return long.into();
     }
-    // It waits for no answer: the time is over at once, and cargo goes on alone.
-    let at_once = context.part(folder.to_owned(), Some(Duration::ZERO));
-    match compile::build(&at_once, &[]) {
-        Err(problem) if problem.kind == Kind::Late => format!("its first build has begun; {long}"),
-        _ => long.into(),
+    match calls::begin(context, folder, "build") {
+        Ok(()) => format!("its first build has begun; {long}"),
+        Err(_) => long.into(),
     }
 }
 

@@ -27,7 +27,7 @@ them stays. They call `agentengine` by its name, or by its path when it is not i
 ## Exit codes
 
 0 good. 1 the answer is no: refused, failed or different. 2 wrong usage. 3 no game runs, or it is not clear which.
-4 the game crashed, ended or is stuck. 5 it does not compile. 6 the time was over: the same call again goes on.
+4 the game crashed, ended or is stuck. 5 it does not compile. 6 not done yet, and nothing is wrong: `agentengine wait`.
 
 ## What a game has to do
 
@@ -44,15 +44,15 @@ them. `describe` with `about: commands` should return the commands alone.
   window. One whose start was interrupted before it answered is ended by the next `run` or `quit`.
 - Force only ends a process that this program has started (`.x/tool/<pid>.json`) and that is still the same
   program. Everything else is asked, or left alone and named.
-- Every wait has an end: 100 s for a call (50 s in `mcp`), 12 s for one answer. `--timeout` changes both. A build
-  that takes longer goes on, and the next call waits for it.
+- Every wait has an end: 100 s for a call (50 s in `mcp`), 12 s for one answer, or `--timeout`. A call that builds goes
+  on in a process of its own (`src/calls.rs`), which has its [turn](../turns), and `wait` brings its answer.
 - What an answer leaves out is said in its last line, with the option that shows it. `--json` leaves out nothing.
 - A script is read as a whole before its first step runs, and stops at the first step that fails. It goes on when
   nobody reads its answers any more, as in `| head`.
 - `run` and `restart` end the old game only when the new one answers. `test`, `check` and `critic` start games of
   their own in `.x/aside` and never touch the one that is played.
-- Nothing is written outside of `.x`, the build folder and files that somebody names, except the output of cargo
-  in the folder for temporary files and the kept builds below. `.x` ignores itself in git.
+- Nothing is written outside of `.x`, the build folder and files that somebody names, except what cargo and calls
+  say, in the folder for temporary files, the line of `turns` and the kept builds below. Git ignores `.x`.
 - `try` puts the state back also after a failed step, and after Ctrl-C with the next call. While a recording runs it
   refuses, because the recording would prove nothing any more.
 - `mcp` writes nothing but messages to stdout, and refuses an argument that a tool does not know. The protocol, with
@@ -89,11 +89,11 @@ The last two are ranges, with 8 jobs beside other builds (load 8 to 38 on 18 cor
 the first game has compiled to `~/Library/Caches/agentengine` (`%LOCALAPPDATA%`, `~/.cache`), and the next one begins
 with it, also when somebody types `cargo run`. `doctor` tells its size and place, `AGENTENGINE_CACHE` changes that.
 Every new game has the physics of both kinds, so that one build fits all of them. After the first `run` of a new game
-`src/ahead.rs` builds what the first `check` and `test` need, at a low priority: every later build ends it first.
+`src/ahead.rs` builds what the first `check` and `test` need, with what no other build wants. Every later one ends it.
 
 ## Limits and tests
 
 - As a submodule the engine has to say the same in both games, to the last letter.
-- A cargo typed by hand waits for the build that runs ahead, since only this program ends it.
+- A cargo typed by hand waits for the build that runs ahead, unless it is typed after `agentengine turn --`.
 - On Windows it is only type checked: [docs/Windows.md](../../docs/Windows.md) has the way to prove it.
 - Where a stuck game is busy is only told on macOS with the developer mode (`DevToolsSecurity -status`).

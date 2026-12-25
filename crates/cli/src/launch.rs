@@ -3,7 +3,7 @@ use crate::args::{Args, duration};
 use crate::compile::{self, Built, many, took};
 pub use crate::games::last_words as words;
 use crate::games::{self, Game, Record, crashed, folder, last_words, prune};
-use crate::out::Context;
+use crate::out::{Context, PATIENCE};
 use crate::problem::{Kind, Problem, Result};
 use crate::process;
 use crate::step::Step;
@@ -279,13 +279,14 @@ pub fn spawn(command: &mut Command, log: &Path, keep: u64) -> Result<Child> {
 /// Wait until the game answers a question, not only until it listens.
 pub fn wait(context: &Context, child: &mut Child, root: &Path, record: &Record) -> Result<Game> {
     let mut pause = Duration::from_millis(1);
+    let until = Instant::now() + context.one(PATIENCE);
     loop {
         let entry = entries(root).into_iter().find(|entry| entry.pid == record.pid);
         if let Some(entry) = entry
             && let Ok(Some(client)) = entry.connect()
         {
             let mut game = Game { entry, client, root: root.to_owned(), record: Some(record.clone()) };
-            let asking = context.part(root.to_owned(), Some(context.left()));
+            let asking = context.part(root.to_owned(), Some(until.saturating_duration_since(Instant::now())));
             game.call(&asking, "stats", Value::Null)?;
             return Ok(game);
         }
@@ -299,7 +300,7 @@ pub fn wait(context: &Context, child: &mut Child, root: &Path, record: &Record) 
             return Err(Problem::new(Kind::Lost, cause).fix(advice(&record.output(12))));
         }
         context.go_on()?;
-        if context.left().is_zero() {
+        if Instant::now() > until {
             let words = last_words(&record.output(6));
             let mut cause = format!("the game does not answer in time{words}");
             for place in process::busy(record.pid) {

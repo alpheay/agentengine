@@ -199,17 +199,22 @@ fn ctrl_c_leaves_nothing_behind() {
     says(&game.good(&["hash"]), &["the last `try` was interrupted; it is undone now, back at tick ", &before]);
     assert_eq!((game.good(&["hash"]), saves()), (before, 0));
 
-    // One that never comes up is found by the next call.
+    // One that never comes up ends with the call that has started it. The old one stays.
     let records = || game.root.join(".x/tool").read_dir().map_or(0, |files| files.count());
     interrupt(&["run", "--scene", "endless"], &mut || records() == 2);
-    says(&game.good(&["list"]), &["held", "has never answered"]);
-    game.good(&["run"]);
-    assert_eq!((game.games().len(), records()), (1, 1));
-    assert!(!game.good(&["list"]).contains("never answered"));
+    wait_until("it has ended", || records() == 1);
+    says(&game.good(&["list"]), &["held"]);
+    assert_eq!(game.games().len(), 1);
 
-    // Without a new one, `quit` ends it.
-    interrupt(&["run", "--scene", "endless"], &mut || records() == 2);
-    std::thread::sleep(std::time::Duration::from_millis(50));
+    // And if that call could not do it, the next one finds what is left.
+    let record = game.root.join(".x/tool").read_dir().unwrap().next().unwrap().unwrap().path();
+    let mut left = Command::new(env!("CARGO_BIN_EXE_agentengine"));
+    let mut left = left.arg("mcp").stdin(Stdio::piped()).stdout(Stdio::null()).spawn().unwrap();
+    let mut forged: Value = serde_json::from_str(&std::fs::read_to_string(&record).unwrap()).unwrap();
+    (forged["pid"], forged["exe"]) = (left.id().into(), env!("CARGO_BIN_EXE_agentengine").into());
+    std::fs::write(record.with_file_name(format!("{}.json", left.id())), forged.to_string()).unwrap();
+    says(&game.good(&["list"]), &["held", "has never answered"]);
     says(&game.good(&["quit", "--all"]), &["had never answered, and was ended by force", "ended"]);
+    left.wait().unwrap();
     assert_eq!((game.games().len(), records()), (0, 0));
 }

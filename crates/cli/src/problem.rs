@@ -47,6 +47,13 @@ impl Problem {
         self.fix = fix.into();
         self
     }
+    /// What the answer has said already, so that only the exit code is left.
+    pub fn told(kind: Kind) -> Self {
+        Self::new(kind, "")
+    }
+    pub fn is_told(&self) -> bool {
+        self.cause.is_empty()
+    }
     /// The problem of a file that cannot be read or written.
     pub fn file(path: &std::path::Path, error: &std::io::Error) -> Self {
         let mut problem = Self::no(error.to_string());
@@ -61,6 +68,13 @@ impl Problem {
             }
         }
         value
+    }
+    /// The other way round.
+    pub fn from_value(value: &Value) -> Self {
+        let text = |key: &str| value[key].as_str().unwrap_or_default().to_owned();
+        let kinds = [Kind::No, Kind::Usage, Kind::NoGame, Kind::Lost, Kind::Build, Kind::Late];
+        let kind = kinds.into_iter().find(|kind| value["code"] == *kind as u8).unwrap_or(Kind::No);
+        Self { kind, place: text("place"), cause: text("cause"), fix: text("fix") }
     }
 }
 

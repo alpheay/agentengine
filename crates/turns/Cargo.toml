@@ -1,0 +1,12 @@
+[package]
+name = "agentengine-turns"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "A line for builds and tests, so that many of them on one computer do not slow each other down"
+
+[lints]
+workspace = true

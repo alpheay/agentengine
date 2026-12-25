@@ -157,6 +157,15 @@ fn a_session() {
     again["replace"] = true.into();
     says(&client.tool("play", again).0, &["tests/a.replay"]);
 
+    // A build that takes longer than the call is no failure.
+    game.write("build.rs", "fn main() { std::thread::sleep(std::time::Duration::from_secs(3)); }\n");
+    let (said, failed, _) = client.tool("game", json!({"action": "restart", "script": "shot", "timeout": 1}));
+    assert!(!failed, "{said}");
+    says(&said, &["not done yet after ", "nothing is wrong", "`game` with the action `wait`"]);
+    let (said, failed, pictures) = client.tool("game", json!({"action": "wait"}));
+    assert_eq!((failed, pictures), (false, 1), "{said}");
+    says(&said, &["ball goes on without a window", ".png"]);
+
     // A cancelled call gets no answer, and the next one does.
     let long = client.send("tools/call", json!({"name": "play", "arguments": {"script": "step 1000000000"}}));
     std::thread::sleep(Duration::from_millis(300));

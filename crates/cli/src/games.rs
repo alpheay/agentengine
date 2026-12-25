@@ -1,5 +1,5 @@
 //! Finds running games, talks to one, and explains why one does not answer.
-use crate::out::Context;
+use crate::out::{Context, LONG};
 use crate::problem::{Kind, Problem, Result};
 use crate::process;
 use agentengine_remote::{Answer, Client, Crash, Entry, Failure, Lost, crashes, entries};
@@ -263,14 +263,14 @@ impl Game {
         // the way.
         let long = ["critic", "motion", "check"].contains(&verb);
         let usual = if long {
-            context.left()
+            LONG
         } else if heavy {
             HEAVY
         } else {
             ANSWER
         };
         // Somebody who gives a time wants it for a single slow answer too. The least is enough to say no.
-        self.client.timeout = context.timeout.map_or(usual, |_| context.left().max(Duration::from_secs(1)));
+        self.client.timeout = context.one(usual);
         let answer = self.client.call(verb, args).or_else(|failure| self.wait_on(context, verb, failure));
         answer.map_err(|failure| self.explain(failure.into()))
     }
@@ -280,7 +280,8 @@ impl Game {
     fn wait_on(&mut self, context: &Context, verb: &str, mut failure: Failure) -> std::result::Result<Answer, Failure> {
         let (began, first) = (Instant::now(), self.client.timeout);
         let (mut before, mut told) = (None, false);
-        while self.client.lost == Some(Lost::Silent) && context.timeout.is_none() && !context.left().is_zero() {
+        let waits = context.timeout.is_none() || context.works;
+        while self.client.lost == Some(Lost::Silent) && waits && !context.left().is_zero() {
             let Some(state) = self.state().map(|answer| answer.value) else { break };
             let beat = state["beat"].as_u64();
             let moves = state["moves"] == true || before.is_some_and(|before| before != beat);

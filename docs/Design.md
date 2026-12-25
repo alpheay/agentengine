@@ -22,7 +22,7 @@ make that loop short, and to make its answers few and exact.
 | State | `core`, `sim`, `reflect`, `world`, `physics`, `nav`, `land`, `animation`, `scene` | No graphics card, window or clock. Deterministic |
 | Picture and sound | `gpu`, `render`, `canvas`, `ui`, `sprite`, `particles`, `audio` | Reads the state and never changes it |
 | Program | `platform`, `assets`, `remote`, `game` | The loop, input, files and the socket |
-| Tools | `cli`, `testkit` | Work with every game that is built on `game` |
+| Tools | `cli`, `turns`, `testkit` | Work with every game that is built on `game` |
 
 `animation` computes poses in the state layer, because a hit can depend on them. `ui` and `particles` are
 picture: a click becomes a command, and only the command changes the state.
@@ -59,6 +59,7 @@ picture: a click becomes a command, and only the command changes the state.
 | [`agentengine-assets`](../crates/assets) | Reads and packs images, sounds, glTF models and fonts |
 | [`agentengine-platform`](../crates/platform) | Window, keyboard, mouse, gamepads and their rumble, clipboard, player folders |
 | [`agentengine-remote`](../crates/remote) | The socket of a running game, and its client |
+| [`agentengine-turns`](../crates/turns) | Shares the processors between all builds and tests on a computer |
 | [`agentengine-testkit`](../crates/testkit) | Picture comparison, contact sheets, tests in a process of their own |
 
 ## State

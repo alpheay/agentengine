@@ -5,7 +5,7 @@ use crate::kept::Kept;
 use crate::out::Context;
 use crate::problem::Result;
 use crate::process::ask;
-use crate::{setup, show};
+use crate::{setup, show, turn};
 use serde_json::{Value, json};
 
 /// Less free space than this ends a build of the engine.
@@ -87,7 +87,9 @@ pub fn doctor(context: &mut Context) -> Result<()> {
     };
     let text = checks.iter().map(line).collect::<Vec<_>>().join("\n");
     let values: Vec<Value> = checks.iter().map(|c| json!({"what": c.what, "found": c.found, "fix": c.fix})).collect();
-    context.answer(text.lines().map(str::to_owned).collect(), &json!({"checks": values}), "");
+    let mut text: Vec<String> = text.lines().map(str::to_owned).collect();
+    text.push(format!("turns: {}", turn::jobs().join("\n  ")));
+    context.answer(text, &json!({"checks": values, "turns": turn::jobs()}), "");
     if !context.json {
         list(context)?;
     }

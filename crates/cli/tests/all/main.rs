@@ -7,3 +7,5 @@ mod mcp;
 mod new;
 mod play;
 mod processes;
+#[cfg(unix)]
+mod turns;
