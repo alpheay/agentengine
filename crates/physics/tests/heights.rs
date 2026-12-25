@@ -34,6 +34,34 @@ fn heights_are_rows_from_north_to_south() {
 }
 
 #[test]
+fn the_nearest_place_is_found_from_near_and_far() {
+    let (mut scene, land) = hills();
+    let post = scene.add("post", at(3., 9., 3.), None, Collider::ball(0.5));
+    scene.run(1);
+    let (physics, all) = (&scene.physics, Filter::default());
+    let ground = physics.surface(land).unwrap();
+    let flat = |place: Vec3| Vec3::new(place.x, 0., place.z);
+    let places = [[5., 3., 5.], [-20.3, 14., 7.7], [30., 60., -40.], [3., 11., 3.4], [-8., 2., 0.1]];
+    for (i, from) in places.map(Vec3::from).into_iter().enumerate() {
+        let hit = physics.closest(from, 200., &all).unwrap();
+        // None of the corners is nearer, and the place is on the ground.
+        let corner =
+            ground.points.iter().map(|point| f64::from(point.distance_to(from) as f32)).fold(f64::MAX, f64::min);
+        assert!(f64::from(hit.distance) <= corner + 1e-3, "{i}: {hit:?}, {corner}");
+        assert_eq!(hit.entity, if i == 3 { post } else { land }, "{i}");
+        if hit.entity == land {
+            let below =
+                physics.ray(flat(hit.point) + Vec3::UP * 80., Vec3::DOWN, 100., &all.clone().without(post)).unwrap();
+            near(below.point.y, hit.point.y, 2e-2);
+        }
+        // What is out of reach does not count.
+        assert_eq!(physics.closest(from, hit.distance + 0.01, &all), Some(hit), "{i}");
+        assert_eq!(physics.closest(from, hit.distance - 0.01, &all), None, "{i}");
+    }
+    assert_eq!(physics.closest(Vec3::UP * 30., f32::INFINITY, &all.without(post)).unwrap().entity, land);
+}
+
+#[test]
 fn bodies_and_characters_stay_on_top_of_it() {
     let (mut scene, _) = hills();
     let ball = scene.add("ball", at(5., 12., 5.), Some(Body::dynamic()), Collider::ball(0.4));

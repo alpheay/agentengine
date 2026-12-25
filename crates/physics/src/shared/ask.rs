@@ -7,7 +7,7 @@ use crate::common::Layers;
 use agentengine_reflect::Wall;
 use agentengine_world::Entity;
 use rapier::geometry::Collider as Solid;
-use rapier::parry::query::{Ray, ShapeCastOptions, ShapeCastStatus};
+use rapier::parry::query::{PointProjection, PointQuery, Ray, ShapeCastOptions, ShapeCastStatus};
 
 /// Which colliders a question is about: `Filter::on("enemy").without(player)`.
 #[derive(Clone, Debug)]
@@ -80,11 +80,15 @@ impl Physics {
     }
     /// Ask with a filter that is ready for Rapier.
     fn asking<R>(&self, filter: &Filter, ask: impl FnOnce(QueryPipeline) -> R) -> R {
+        self.asking_only(filter, |_| true, ask)
+    }
+    fn asking_only<R>(&self, filter: &Filter, only: fn(&Solid) -> bool, ask: impl FnOnce(QueryPipeline) -> R) -> R {
         let state = &self.state;
         let bits = state.layers.bits(&filter.layers);
         let fits = |_: ColliderHandle, solid: &Solid| {
             let body = || solid.parent().and_then(|body| state.bodies.get(body)).map(|body| body.user_data as u64);
             solid.collision_groups().memberships.bits() & bits != 0
+                && only(solid)
                 && !filter
                     .without
                     .iter()
@@ -197,12 +201,48 @@ impl Physics {
     /// point. Inside of something it is the point itself, with a distance of 0.
     pub fn closest(&self, point: Point, reach: f32, filter: &Filter) -> Option<Hit> {
         let point = inward(point);
-        self.asking(filter, |ask| {
-            let (handle, near) = ask.project_point(point, reach, true)?;
-            let solid = self.state.colliders.get(handle)?;
-            let away = point - near.point;
-            let distance = if near.is_inside { 0. } else { away.length() };
-            Some(Hit::new(solid, near.point, away.normalize_or_zero(), distance))
-        })
+        let far = |best: &Option<(ColliderHandle, PointProjection)>| {
+            best.map_or(reach, |(_, near)| (point - near.point).length())
+        };
+        let is_other = |solid: &Solid| solid.shape().as_heightfield().is_none();
+        let mut best = self.asking_only(filter, is_other, |ask| ask.project_point(point, reach, true));
+        // Rapier forgets the reach here: high above the ground it would go through thousands of triangles.
+        self.asking_only(
+            filter,
+            |solid| solid.shape().as_heightfield().is_some(),
+            |ask| {
+                let around = Vector::splat(far(&best));
+                for (handle, solid) in ask.intersect_aabb_conservative(Aabb::new(point - around, point + around)) {
+                    best = near_ground(solid, point, far(&best)).map(|near| (handle, near)).or(best);
+                }
+            },
+        );
+        let (handle, near) = best?;
+        let distance = if near.is_inside { 0. } else { far(&best) };
+        Some(Hit::new(
+            self.state.colliders.get(handle)?,
+            near.point,
+            (point - near.point).normalize_or_zero(),
+            distance,
+        ))
+    }
+}
+
+/// The nearest place on ground from heights, if it is nearer than `reach`.
+fn near_ground(solid: &Solid, point: Vector, reach: f32) -> Option<PointProjection> {
+    let field = solid.shape().as_heightfield()?;
+    let point = solid.position().inverse_transform_point(point);
+    let all = field.root_aabb();
+    // From here nothing of it is farther away.
+    let reach = reach.min((point - all.center()).length() + all.extents().length());
+    let mut look = reach.min(all.extents().length() / 256.);
+    loop {
+        // What is found within the box is the nearest one, because all that is nearer lies in it too.
+        let near = field.project_local_point_with_max_dist(point, true, look);
+        if near.is_some() || look >= reach {
+            let near = near.filter(|near| (near.point - point).length() < reach)?;
+            return Some(near.transform_by(solid.position()));
+        }
+        look = reach.min(look * 4.);
     }
 }
