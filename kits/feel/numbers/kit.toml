@@ -1,0 +1,20 @@
+about = "Harm as numbers that jump off whoever is hit, larger for hard blows and in the colour of fire, ice or poison. And bars over heads that shrink with a part that follows slowly, and hide when full."
+tags = ["damage numbers", "health bar", "floating text", "hud", "combat", "numbers", "feedback"]
+world = "any"
+needs = ["system/health"]
+use = """
+// In src/state.rs, at the top:
+use crate::kit::numbers;
+
+// At the end of each `step`, with the hits of `system/fight`, `system/shoot` or your own, also when there are none:
+numbers::show(&mut self.world, step.tick, &hits);
+// In `draw`, before your own panels:
+numbers::draw(&self.world, frame);
+
+# In a scene, only if something should be different:
+numbers = { size = 30, team = "us" }     # On any entity, such as the camera. `on = false` leaves out the numbers.
+bar = { height = 3 }                     # Beside a `health`. `on = false` is for a player with a bar of its own.
+"""
+
+[picture]
+script = "step 80"

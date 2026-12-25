@@ -1,0 +1,17 @@
+about = "The air below a drone: a short light that flickers, along -Z."
+duration = 1
+warm_up = 1
+
+[emitters.light]
+rate = 45
+direction = [0, 0, -1]
+spread = 5
+shape = { disc = { radius = 0.03 } }
+lifetime = [0.10, 0.20]
+speed = [1.2, 1.8]
+size = { value = [0.12, 0.17], over_life = [1, 0.7, 0.2] }
+color = [[0, "#ffffff"], [0.5, "#ffd9b0"], [1, "#ff9a5a"]]
+alpha = { value = 0.32, over_life = [[0, 1], [1, 0]] }
+texture = "soft"
+blend = "add"
+local = true

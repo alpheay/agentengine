@@ -1,5 +1,8 @@
 use super::*;
-use gilrs::{Axis, Button, EventType, Gilrs};
+use gilrs::{
+    Axis, Button, EventType, Gilrs,
+    ff::{BaseEffect, BaseEffectType, Effect, EffectBuilder},
+};
 use std::{
     sync::Arc,
     time::{Duration, Instant},
@@ -164,9 +167,19 @@ pub struct Desktop {
     /// The left button went down with Control, on a Mac.
     secondary: bool,
     last_click: Option<(u8, Vec2, Instant)>,
+    /// How hard the gamepads shall rumble: the strong and the weak motor.
+    rumble: [f32; 2],
+    /// Who has made the gamepad that was used last, as a number of the USB.
+    pub gamepad: Option<u16>,
 }
 
 impl Desktop {
+    /// Let all gamepads rumble from now on, until told otherwise: the slow strong motor and the fast weak one, from 0
+    /// to 1. The drivers hear of it twenty times a second. Without the focus of the window they rest. Nothing happens
+    /// where [`can_rumble`] is false.
+    pub fn rumble(&mut self, strong: f32, weak: f32) {
+        self.rumble = [strong, weak].map(|motor| if motor.is_finite() { motor.clamp(0., 1.) } else { 0. });
+    }
     /// Physical window coordinates of the active text field's caret.
     pub fn text_field(&mut self, caret: Option<Vec2>) {
         let caret = caret.filter(|_| self.focused);
@@ -387,8 +400,57 @@ struct Runner<A> {
     attrs: WindowAttributes,
     desktop: Option<Desktop>,
     pads: Option<Gilrs>,
+    motors: Motors,
     error: Option<Fault>,
     next: Next,
+}
+
+/// Whether this system lets a program move the motors of a gamepad. macOS does not, as far as `gilrs` knows it.
+pub const fn can_rumble() -> bool {
+    cfg!(not(target_os = "macos"))
+}
+
+/// The strong and the weak motor of all gamepads. Each has one effect without an end, and only its strength changes.
+#[derive(Default)]
+struct Motors {
+    effects: Option<[Effect; 2]>,
+    /// The gamepads that the effects know.
+    pads: Vec<gilrs::GamepadId>,
+    now: [f32; 2],
+}
+impl Motors {
+    fn turn(&mut self, pads: &mut Gilrs, wanted: [f32; 2]) {
+        if wanted == self.now || !can_rumble() {
+            return;
+        }
+        self.now = wanted;
+        let able: Vec<_> = pads.gamepads().filter(|(_, pad)| pad.is_ff_supported()).map(|(id, _)| id).collect();
+        if able.is_empty() {
+            return;
+        }
+        // A gamepad that went away or cannot rumble is no mistake of the game.
+        if self.effects.is_none() || self.pads != able {
+            self.effects = Self::make(pads, &able).ok();
+            self.pads = able;
+        }
+        for (effect, wanted) in self.effects.iter().flatten().zip(wanted) {
+            let _ = effect.set_gain(wanted);
+        }
+    }
+    fn make(pads: &mut Gilrs, able: &[gilrs::GamepadId]) -> Result<[Effect; 2]> {
+        let mut one = |kind| {
+            let effect = EffectBuilder::new()
+                .add_effect(BaseEffect { kind, ..BaseEffect::default() })
+                .gamepads(able)
+                .gain(0.)
+                .finish(pads)
+                .map_err(fault)?;
+            effect.play().map_err(fault)?;
+            Ok::<_, Fault>(effect)
+        };
+        let whole = u16::MAX;
+        Ok([one(BaseEffectType::Strong { magnitude: whole })?, one(BaseEffectType::Weak { magnitude: whole })?])
+    }
 }
 
 /// Build presentation on the calling thread. Its sender is dropped when
@@ -423,7 +485,15 @@ pub fn run(attrs: WindowAttributes, app: impl App) -> Result<()> {
     let events = EventLoop::builder().build().map_err(fault)?;
     #[cfg(target_os = "macos")]
     let _hooks = crate::macos::AppHooks::install(events.create_proxy())?;
-    let mut runner = Runner { app, attrs, desktop: None, pads: Gilrs::new().ok(), error: None, next: Next::Wait };
+    let mut runner = Runner {
+        app,
+        attrs,
+        desktop: None,
+        pads: Gilrs::new().ok(),
+        motors: Motors::default(),
+        error: None,
+        next: Next::Wait,
+    };
     events.run_app(&mut runner).map_err(fault)?;
     runner.error.map_or(Ok(()), Err)
 }
@@ -474,6 +544,8 @@ impl<A: App> ApplicationHandler for Runner<A> {
                 modifiers: ModifiersState::empty(),
                 secondary: false,
                 last_click: None,
+                rumble: [0.; 2],
+                gamepad: None,
             };
             self.app.ready(&mut desktop)?;
             self.app.input(desktop.resize());
@@ -526,9 +598,14 @@ impl<A: App> ApplicationHandler for Runner<A> {
         if let Some(pads) = &mut self.pads {
             while let Some(event) = pads.next_event() {
                 if let Some(input) = pad_event(event.event) {
+                    if let Some(desktop) = &mut self.desktop {
+                        desktop.gamepad = pads.gamepad(event.id).vendor_id();
+                    }
                     self.app.input(input);
                 }
             }
+            let wanted = self.desktop.as_ref().filter(|desktop| desktop.focused).map_or([0.; 2], |d| d.rumble);
+            self.motors.turn(pads, wanted);
         }
         // Continue polling controllers when the window is occluded.
         let mut wake = Instant::now() + Duration::from_millis(16);
@@ -868,6 +945,7 @@ fn close_waits_for_the_application_to_finish_saving() -> Result<()> {
         attrs: WindowAttributes::default(),
         desktop: None,
         pads: None,
+        motors: Motors::default(),
         error: None,
         next: Next::Wait,
     };

@@ -1,0 +1,12 @@
+# Oodi with a bow on the helmet.
+extends = "car/kart-oodi"
+
+[parts.body.parts.driver.parts.bow]
+at = [[-0.2, 2.04, 0.16], [0.2, 2.04, 0.16]]
+transform.scale = [1.25, 0.95, 0.6]
+mesh.ball.radius = 0.17
+material = { color = "#fff3dc", roughness = 0.4 }
+[parts.body.parts.driver.parts.knot]
+at = [0, 2.02, 0.18]
+mesh.ball.radius = 0.1
+material = { color = "#c92f63", roughness = 0.4 }

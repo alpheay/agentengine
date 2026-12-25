@@ -1,0 +1,6 @@
+# Two bottles of sauce.
+spawned = true
+mesh.model.file = "models/home/sauces.glb"
+surface = "stone"
+collider = { shape.box.size = [0.3, 0.35, 0.17], offset = [0, 0.18, 0.01] }
+body = { mass = 0.5 }

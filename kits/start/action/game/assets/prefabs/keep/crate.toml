@@ -1,0 +1,5 @@
+# A crate to break.
+extends = "dungeon/crate-small"
+spawned = true
+holds = { loot = ["coin", "heart"], chance = 0.45 }
+obstacle = { radius = 0.5, height = 0.8 }

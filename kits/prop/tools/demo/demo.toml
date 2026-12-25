@@ -1,0 +1,70 @@
+# All tools.
+[entities.sky]
+sky = { mood = "night", sun = [38, 205], ambient = 0.55, occlusion = 1, smoothing = "best" }
+[entities.camera]
+at = [0, 0, 6.75]
+camera.fov = 28
+[entities.board]
+at = [0, 0, -0.1]
+mesh.box.size = [40, 30, 0.2]
+material = { like = "planks", color = "#6f7f86" }
+[entities.lamp]
+at = [-1.94, 1.81, 4.16]
+light = { color = "#ffe6c8", energy = 15.12, range = 14.4 }
+[entities.fishing-rod]
+prefab = "tools/fishing-rod"
+at = [-2.69, -0.21, 0.09]
+[entities.pickaxe]
+prefab = "tools/pickaxe"
+at = [-1.86, 0.10, 0.14]
+[entities.shovel]
+prefab = "tools/shovel"
+at = [-0.85, 0.58, 0.12]
+[entities.axe]
+prefab = "tools/axe"
+at = [-0.07, 0.28, 0.15]
+[entities.hammer]
+prefab = "tools/hammer"
+at = [0.53, 0.32, 0.19]
+[entities.mallet]
+prefab = "tools/mallet"
+at = [1.22, 0.26, 0.23]
+[entities.wrench]
+prefab = "tools/wrench"
+at = [1.80, 0.47, 0.10]
+[entities.torch]
+prefab = "tools/torch"
+at = [2.21, 0.18, 0.15]
+[entities.saw]
+prefab = "tools/saw"
+at = [2.65, 0.22, 0.08]
+transform.rotation = [0, 0, -90]
+[entities.lantern]
+prefab = "tools/lantern"
+at = [-2.32, -1.21, 0.19]
+[entities.bucket]
+prefab = "tools/bucket"
+at = [-1.79, -1.26, 0.22]
+[entities.mug]
+prefab = "tools/mug"
+at = [-1.27, -1.05, 0.18]
+[entities.knife]
+prefab = "tools/knife"
+at = [-0.75, -1.21, 0.09]
+[entities.trowel]
+prefab = "tools/trowel"
+at = [-0.38, -1.24, 0.09]
+transform.rotation = [0, 90, 0]
+[entities.magnifying-glass]
+prefab = "tools/magnifying-glass"
+at = [0.10, -1.19, 0.10]
+[entities.float]
+prefab = "tools/float"
+at = [0.52, -1.04, 0.11]
+[entities.map]
+prefab = "tools/map"
+at = [1.23, -1.03, 0.06]
+transform.rotation = [90, 0, 0]
+[entities.journal]
+prefab = "tools/journal"
+at = [2.17, -1.00, 0.10]

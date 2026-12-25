@@ -1,0 +1,53 @@
+# Broken Moon: through the rocks of a moon that has burst, before a large planet.
+floor = -4000
+
+[entities.sky]
+sky = { mood = "space", picture = "skies/nebula.jpg", strength = 1, haze = 0, turn = 150, sun = [24, 150], sun_energy = 1.9, sun_color = "#ffe2bd", ambient = 22, ambient_color = "#9fa9e0", occlusion = 1, smoothing = "best", glow = 0.6, contrast = 1.05 }
+
+[entities.course]
+[entities.course.course]
+laps = 2
+ring = 8
+points = [
+    [0, 0, 0], [0, 6, -125], [-45, 22, -240], [-150, 34, -300], [-265, 22, -285],
+    [-345, -8, -205], [-350, -34, -85], [-280, -34, 10], [-180, -14, 30], [-125, 18, 105],
+    [-150, 42, 205], [-240, 40, 275], [-345, 14, 300], [-420, -18, 380], [-390, -40, 480],
+    [-280, -34, 510], [-165, -10, 460], [-75, 10, 370], [-10, 12, 250], [6, 4, 120],
+]
+# `size` 1 is about 7 metres. `clear` is the room around the way.
+rocks = { put = ["space/asteroid-1", "space/asteroid-2", "space/asteroid-3", "space/asteroid-4"], many = 460, clear = 10.5, far = 130, size = [0.5, 6], seed = 4 }
+
+# Large ones that come close and go away again.
+[[entities.course.course.along]]
+put = ["sky/rock-that-swings"]
+side = [0]
+at = [430, 700, 1130, 1500, 1900]
+high = 34
+
+[entities.moon]
+prefab = "space/planet-moon"
+at = [-210, -20, -130]
+transform.rotation = [20, 40, 10]
+transform.scale = [1.15, 1.15, 1.15]
+
+[entities.giant]
+prefab = "space/planet-ringed"
+at = [-900, 260, -2300]
+transform.rotation = [16, 30, 14]
+transform.scale = [11, 11, 11]
+[entities.home]
+prefab = "space/planet-green"
+at = [2100, -500, 1200]
+transform.rotation = [0, 200, 14]
+transform.scale = [7, 7, 7]
+[entities.violet]
+prefab = "space/planet-violet"
+at = [-1900, 320, 1500]
+transform.scale = [3, 3, 3]
+
+[entities.place]
+prefab = "ambience-space"
+
+[entities.camera]
+prefab = "flight-camera"
+camera.far = 7000

@@ -1,0 +1,22 @@
+# To think with, 25 seconds, three layers that go over into each other.
+tempo = 152
+beats = 4
+fade = 2.0
+duck = 0.4
+
+[layers.pause]  # Little happens: a menu, a hint
+file = "puzzle-pause.ogg"
+heat = [0, 0, 0.3, 0.42]
+
+[layers.chords]  # Somebody thinks
+file = "puzzle-chords.ogg"
+heat = [0.3, 0.42, 0.65, 0.77]
+
+[layers.tones]  # The last steps
+file = "puzzle-tones.ogg"
+heat = [0.65, 0.77]
+
+[stingers]
+found = "puzzle-found.ogg"
+won = "puzzle-won.ogg"
+lost = "puzzle-lost.ogg"

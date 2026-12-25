@@ -1,0 +1,31 @@
+# The start and the finish: a larger ring with lamps, and a wing on each side.
+extends = "sky/ring"
+spawned = true
+
+[parts.hull]
+[parts.hull.parts.hoop]
+transform.rotation = [90, 0, 0]
+mesh.torus = { radius = 13.4, thickness = 1.1 }
+material = { color = "#ff6a2e", roughness = 0.4 }
+[parts.hull.parts.spoke-left]
+at = [[-8.1, 8.1, 0], [8.1, -8.1, 0]]
+transform.rotation = [0, 0, 45]
+mesh.rounded_box = { size = [1.6, 3.6, 1.2], radius = 0.3 }
+material = { color = "#e9edf4", metallic = 0.3, roughness = 0.35 }
+[parts.hull.parts.spoke-right]
+at = [[8.1, 8.1, 0], [-8.1, -8.1, 0]]
+transform.rotation = [0, 0, -45]
+mesh.rounded_box = { size = [1.6, 3.6, 1.2], radius = 0.3 }
+material = { color = "#e9edf4", metallic = 0.3, roughness = 0.35 }
+[parts.hull.parts.lamp]
+at = [[0, 13.4, 1.2], [6.7, 11.6, 1.2], [11.6, 6.7, 1.2], [13.4, 0, 1.2], [11.6, -6.7, 1.2], [6.7, -11.6, 1.2], [0, -13.4, 1.2], [-6.7, -11.6, 1.2], [-11.6, -6.7, 1.2], [-13.4, 0, 1.2], [-11.6, 6.7, 1.2], [-6.7, 11.6, 1.2]]
+mesh.ball.radius = 0.55
+material = { color = "#201810", emission = "#ffe2b0", energy = 2, shadow = false }
+[parts.hull.parts.wing]
+at = [[-20, 0, 0.4], [20, 0, 0.4]]
+mesh.rounded_box = { size = [11, 1.4, 5], radius = 0.5 }
+material = { color = "#e9edf4", metallic = 0.3, roughness = 0.35 }
+[parts.hull.parts.tip]
+at = [[-26, 1.4, 1.2], [26, 1.4, 1.2]]
+mesh.rounded_box = { size = [1.2, 5, 5], radius = 0.5 }
+material = { color = "#ff6a2e", roughness = 0.4 }

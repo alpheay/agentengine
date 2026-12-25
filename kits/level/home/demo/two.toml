@@ -1,0 +1,34 @@
+# A house with two storeys and ceilings, seen from inside: `agentengine run --scene level/home-two`.
+[entities.sky]
+prefab = "light-day"
+[entities.land]
+mesh.plane.size = [200, 200]
+material = { color = "#8fc46a" }
+solid = {}
+at = [0, -0.06, 0]
+[entities.house]
+prefab = "home/set"
+plan.look.texture = "textures/home/rose.webp"
+plan.ceiling = true
+plan.rows = """
+#=##=##=##=#
+#.>>l#so#un#
+#....+.l+~w=
+#S.L.#fT#,,#
+#=D#P##=##H#
+"""
+plan.upper = ["""
+#=##=##=##=#
+#.  l#bl#B.#
+#.--.+__+_l=
+#K--p#_d#.W#
+#=##=##C##=#
+"""]
+[entities.camera]
+camera = { fov = 60 }
+at = [4, 1.7, -3]
+transform.rotation = [-5, 20, 0]
+# For scale.
+[entities.person]
+prefab = "rogue-duelist"
+at = [6, 0, -7]

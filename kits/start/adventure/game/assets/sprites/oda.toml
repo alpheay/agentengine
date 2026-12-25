@@ -1,0 +1,32 @@
+# An old woman, one unit high, with `idle` and `walk` for three sides, and `cheer`.
+pixels_per_unit = 16
+
+clips.idle-down = { frames = ["step-down-0", "breath-down"], fps = 1.3, mode = "loop" }
+clips.walk-down = { frames = ["step-down-0", "step-down-1"], fps = 5, mode = "loop" }
+clips.idle-up = { frames = ["step-up-0", "breath-up"], fps = 1.3, mode = "loop" }
+clips.walk-up = { frames = ["step-up-0", "step-up-1"], fps = 5, mode = "loop" }
+clips.idle-side = { frames = ["step-side-0", "breath-side"], fps = 1.3, mode = "loop" }
+clips.walk-side = { frames = ["step-side-0", "step-side-1"], fps = 5, mode = "loop" }
+clips.cheer = { frames = ["step-down-0", "step-down-1"], fps = 5, mode = "loop" }
+
+[frames]
+breath-down = [45, 0, 15, 14]
+breath-side = [60, 0, 15, 14]
+breath-up = [75, 0, 15, 14]
+step-down-0 = [0, 0, 15, 15]
+step-down-1 = [90, 0, 15, 14]
+step-side-0 = [15, 0, 15, 15]
+step-side-1 = [105, 0, 15, 14]
+step-up-0 = [30, 0, 15, 15]
+step-up-1 = [0, 15, 15, 14]
+
+[pivots]
+breath-down = [0.466667, 0.000000]
+breath-side = [0.466667, 0.000000]
+breath-up = [0.466667, 0.000000]
+step-down-0 = [0.466667, 0.000000]
+step-down-1 = [0.466667, 0.000000]
+step-side-0 = [0.466667, 0.000000]
+step-side-1 = [0.466667, 0.000000]
+step-up-0 = [0.466667, 0.000000]
+step-up-1 = [0.466667, 0.000000]

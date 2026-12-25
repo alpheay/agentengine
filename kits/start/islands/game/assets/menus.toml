@@ -1,0 +1,131 @@
+# Everything that the pages around the game say, and how they look. A running game takes changes over at once.
+
+# calm (light and quiet), playful (large buttons that stand on something) or dark. With "game" it is whatever
+# `settings.theme` has, such as `ui/adventure`.
+style = "playful"
+
+# Empty is the `title` of the settings.
+title = "Cloudhop"
+subtitle = ""
+# Where title and buttons stand: a part of the width to the left (-) or right of the middle, so that they hide nobody.
+aside = -0.24
+
+# The scene behind the title. Empty is that of the first level. Its camera goes around slowly, in degrees per second.
+scene = "title"
+turn = 0
+# A piece of music for the title, such as "menu" of the piece `music/menu`. Empty leaves it to the scene.
+music = "menu"
+
+# Places for saved games, beside the one that fills itself. 0 is a game without saved games.
+places = 3
+# At the start of each level. For more call `self.menus.saves.checkpoint(step)`.
+autosave = true
+# All levels can be chosen from the beginning. Otherwise one opens when the one before it is won.
+all_open = false
+# "Levels" stands in the pause too, and at the end of the last one. Good where somebody can be stuck, or wants more stars.
+levels_at_hand = true
+# Open the page with the pause when the player looks at another window.
+pauses = true
+# The rows of the settings, from volume music sounds speech interface rumble shake smoothing full.
+settings = ["volume", "music", "sounds", "interface", "shake", "rumble", "smoothing", "full"]
+# One of them is shown while a level loads. Names of actions in braces become the keys of the player.
+tips = [
+    "Hold {jump} for a high jump, tap it for a short one.",
+    "Press {jump} again in the air. It also saves whoever has jumped too late.",
+    "The round shadow shows where you will land.",
+    "Each island hides three stars. Look behind walls, and turn the view.",
+    "25 coins are a new heart.",
+]
+# What the title leaves out, from resume play levels load settings credits quit. Their texts are in `[words]`.
+hidden = []
+
+# In their order. `scene` is a file of assets/scenes, and `picture` one of the screen, which is not needed:
+# `agentengine shot FILE --size 448x252`.
+[[levels]]
+scene = "meadow"
+name = "Spring Meadow"
+picture = "sprites/islands/meadow.jpg"
+[[levels]]
+scene = "dunes"
+name = "Tumbling Dunes"
+picture = "sprites/islands/dunes.jpg"
+[[levels]]
+scene = "peak"
+name = "Pendulum Peak"
+picture = "sprites/islands/peak.jpg"
+[[levels]]
+scene = "fair"
+name = "Lantern Fair"
+picture = "sprites/islands/fair.jpg"
+
+# Entries of your own on the title, after `play`. With a `level` they begin it, and `self.menus.mode` says "trial" there.
+# Without one the game does what it wants with `Command::Menu(menus::Command::Entry(name))` in `step`.
+[[entries]]
+name = "rush"
+label = "Rush"
+more = "All islands against the clock"
+level = "meadow"
+
+# Who made it. Below them stand those of CREDITS.md, who made the pieces.
+[[credits]]
+what = "Made by"
+who = ["You"]
+
+[words]
+play = "Play"
+fresh = "New game"
+resume = "Continue"
+levels = "Islands"
+load = "Load game"
+save = "Save game"
+settings = "Settings"
+credits = "Credits"
+quit = "Quit"
+back = "Back"
+
+pause = "Paused"
+again = "Begin again"
+leave = "Back to the title"
+
+won = "You did it"
+lost = "Not this time"
+done = "That was it"
+next = "Next island"
+retry = "Try again"
+time = "Time"
+score = "Score"
+best = "New best"
+star = "{n} of 3 stars"
+
+game = "Game"
+keys = "Keys"
+volume = "Volume"
+music = "Music"
+sounds = "Sounds"
+speech = "Speech"
+interface = "Size of texts"
+rumble = "Rumble"
+shake = "Camera shake"
+smoothing = "Smooth edges"
+full = "Full screen"
+
+locked = "Locked"
+pieces = "With works by"
+
+# Questions before something is lost.
+again_title = "Begin again?"
+again_text = "The level starts from its beginning."
+leave_title = "Leave the game?"
+leave_text = "The last {time} are not saved and will be lost."
+leave_level = "What you have done in this level will be lost."
+quit_title = "Quit the game?"
+yes = "Yes"
+no = "No"
+broken_title = "It cannot be loaded"
+broken_text = "The file is damaged, or it is from another version of the game. Nothing has changed."
+okay = "All right"
+
+# The page with the saved games has texts of its own, such as `saves.empty`. `agentengine describe Words` lists them.
+[words.saves]
+auto = "Autosave"
+place = "Place {n}"

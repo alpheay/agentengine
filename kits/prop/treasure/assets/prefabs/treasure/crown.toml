@@ -1,0 +1,4 @@
+# A crown. It fits the head of a person: `parts.crown.prefab = "treasure/crown"`.
+spawned = true
+mesh.model.file = "models/treasure/crown.glb"
+attached = { bone = "head", position = [0, 0.62, 0], grows = true }

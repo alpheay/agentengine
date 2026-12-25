@@ -1,0 +1,31 @@
+# A door that stays shut until something opens it: a switch with the same `group`, a key, or your code with `wish`.
+# `parts.left.opens` and `parts.right.opens` take the same: { group = "engine" }. For a card it is
+# { by = "hand", key = "card", group = "engine" } for the left and { group = "engine" } for the right.
+spawned = true
+mesh.model.file = "models/base/gate.glb"
+surface = "metal"
+[collider.shape.compound]
+parts = [
+    { shape.box.size = [0.66, 3, 1.05], offset = [-1.17, 1.5, 0] },
+    { shape.box.size = [0.66, 3, 1.05], offset = [1.17, 1.5, 0] },
+    { shape.box.size = [1.68, 0.6, 1.05], offset = [0, 2.7, 0] },
+]
+
+[parts.left]
+mesh.model.file = "models/base/heavy-left.glb"
+surface = "metal"
+body.kind = "kinematic"
+collider = { shape.box.size = [0.9, 2.42, 0.3], offset = [-0.45, 1.21, 0] }
+opens = { shift = [-0.86, 0, 0], seconds = 1.1, stays = true, sounds = ["slide-open", "slide-close"] }
+
+[parts.right]
+mesh.model.file = "models/base/heavy-right.glb"
+surface = "metal"
+body.kind = "kinematic"
+collider = { shape.box.size = [0.9, 2.42, 0.3], offset = [0.45, 1.21, 0] }
+opens = { shift = [0.86, 0, 0], seconds = 1.1, stays = true }
+
+[parts.sign]
+at = [0, 2.62, 0]
+mesh.box.size = [0.7, 0.07, 1.1]
+material = { color = "#05080a", emission = "#ff5a3c", energy = 2 }

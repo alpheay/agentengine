@@ -1,0 +1,8 @@
+# The light of the old graves.
+extends = "valley/night"
+spawned = true
+[sky]
+sun_energy = 0.95
+sun_color = "#c79bff"
+ambient_color = "#7a63bd"
+tint_dark = "#9a70e0"

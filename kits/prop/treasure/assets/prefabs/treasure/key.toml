@@ -1,0 +1,4 @@
+# A key of iron.
+spawned = true
+mesh.model.file = "models/treasure/key.glb"
+attached = { bone = "handslot.r", rotation = [0, 0, 90] }

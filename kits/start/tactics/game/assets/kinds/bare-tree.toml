@@ -1,0 +1,12 @@
+name = "Bare tree"
+about = "In the way of everybody. Burns down."
+letter = "y"
+prefab = ["thing/tree-dead"]
+body = { health = 2, heavy = true, burns = true }
+
+[show]
+icon = "leaf"
+effect = "splinters"
+lands = "crate-break"
+height = 2.4
+loose = true

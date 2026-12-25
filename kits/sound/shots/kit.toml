@@ -1,0 +1,77 @@
+about = "Bows, guns, lasers, explosions and spells: shots, magazines, shells, ricochets, bullets on four materials, fire, ice, lightning and healing. 128 takes under 34 names."
+tags = ["shot", "gun", "pistol", "rifle", "shotgun", "smg", "reload", "bow", "arrow", "bullet", "ricochet", "laser", "explosion", "rocket", "magic", "spell", "fireball", "ice", "lightning", "heal"]
+world = "any"
+made = "Guns, explosions and some spells are made of noise and tones by art/make.py and layered with the takes named below."
+use = """
+// In a step, where it happens. Takes of a name take turns, and none comes twice in a row.
+step.sound("shoot", muzzle);
+step.sound("bullet-metal", hit);                  // By what was hit: `bullet-` and stone, metal, wood or dirt.
+step.sound("explosion", at).range = Some(120.);   // How far it carries. Farther away, `explosion-far`.
+
+# Name (takes)          What it is
+# bow-draw (3)          the string is drawn, 0.6 s      bow-shoot (5)      and let go
+# arrow-fly (4)         it passes by                    arrow-hit (5)      it sticks in wood
+# shoot (5)             a pistol                        rifle (4)          one shot of a rifle
+# smg (6)               short, for many in a second     shotgun (4)
+# gun-empty (3)         nothing left                    gun-cock (3)       made ready
+# magazine-out (3), magazine-in (3)                     reload (3)         both and the slide, in one
+# shell (4)             a case falls to the floor       ricochet (4)       it flies on
+# bullet-stone (4)  bullet-metal (4)  bullet-wood (4)  bullet-dirt (3)
+# laser (5)             a light one                     laser-heavy (5)    a strong one
+# laser-hit (4)         it burns a hole
+# explosion (4)         near                            explosion-small (4)  a grenade, a barrel
+# explosion-far (3)     far away, dull                  rocket (3)         it starts
+# spell (4)             any spell leaves the hand       spell-hit (4)      and arrives
+# fireball (3)          fire leaves the hand            fireball-hit (3)
+# ice (4)               something freezes or breaks     lightning (3)      it strikes
+# heal (3)              somebody gets well              summon (2)         something appears after 0.9 s
+# An enemy with the same gun: step.sound("rifle", at).pitch = 0.92;
+"""
+
+[picture]
+script = "step 60; send hear shotgun; step 10"
+
+[[from]]
+files = ["assets/sounds/shots"]
+title = "400 Sounds Pack"
+author = "Chequered Ink"
+licence = "CC0-1.0"
+source = "https://ci.itch.io/400-sounds-pack"
+date = "2026-12-24"
+changed = "cut, cleaned, brought to one loudness, and some layered with others. `art/make.py` names the take behind each file"
+
+[[from]]
+files = ["assets/sounds/shots"]
+title = "The Complete Designer's Choice SFX Collection"
+author = "Nicholas A. Judy"
+licence = "CC0-1.0"
+source = "https://archive.org/details/designers-choice-complete"
+date = "2026-12-24"
+changed = "cut, cleaned, brought to one loudness, and some layered with others. `art/make.py` names the take behind each file"
+
+[[from]]
+files = ["assets/sounds/shots"]
+title = "Sci-Fi Weapon Shots"
+author = "lentikula"
+licence = "CC0-1.0"
+source = "https://lentikula.itch.io/sci-fi-weapon-shots-sfx-freecc0"
+date = "2026-12-24"
+changed = "cut, cleaned, brought to one loudness, and some layered with others. `art/make.py` names the take behind each file"
+
+[[from]]
+files = ["assets/sounds/shots"]
+title = "Essentials Series"
+author = "Nox_Sound_Design"
+licence = "CC0-1.0"
+source = "https://nox-sound-design.itch.io/essentials-series-sfx-nox-sound"
+date = "2026-12-24"
+changed = "cut, cleaned, brought to one loudness, and some layered with others. `art/make.py` names the take behind each file"
+
+[[from]]
+files = ["assets/sounds/shots"]
+title = "Superpowers asset packs"
+author = "Pixel-boy, Sparklin Labs"
+licence = "CC0-1.0"
+source = "https://github.com/sparklinlabs/superpowers-asset-packs"
+date = "2026-12-24"
+changed = "cut, cleaned, brought to one loudness, and some layered with others. `art/make.py` names the take behind each file"

@@ -1,0 +1,9 @@
+# Old stones, and the wood that comes back.
+ground = "temple"
+slopes = "-"
+grows = ["grass-tall"]
+wild = 0.06
+ledge = "log"
+steps = "stone"
+stands = ["bush", "face", "rocks", "lamp", "block-big", "pine", "skulls"]
+apart = 8

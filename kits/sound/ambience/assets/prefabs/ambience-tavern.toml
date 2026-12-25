@@ -1,0 +1,4 @@
+# A room full of people. No word can be understood.
+spawned = true                    # Nobody has to use it.
+sound = { file = "tavern", volume = 0.8, range = 0 }
+room = { kind = "small_room" }

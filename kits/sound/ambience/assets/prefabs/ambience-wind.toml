@@ -1,0 +1,3 @@
+# Wind on a mountain.
+spawned = true                    # Nobody has to use it.
+sound = { file = "wind", volume = 0.7, range = 0 }

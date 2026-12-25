@@ -1,0 +1,8 @@
+# Clouds, white and pale. Each part is 1024 pixels wide, goes on at its sides, and has the colour of its lower end below it.
+pixels_per_unit = 102.4
+filter = "smooth"
+pivot = [0.5, 0]
+
+[frames]
+near = [0, 0, 1024, 340]
+far = [0, 340, 1024, 508]

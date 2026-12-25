@@ -1,0 +1,32 @@
+# Signs, scrolls and other things that say something.
+
+== notice [start]
+: *TONIGHT! LANTERN FESTIVAL!* With noodles, cake, and a speech by the mayor.
+: Below, in small letters: *Please hold on to the cake when it gets loud.*
+
+== scroll [start]
+: "Who strikes in anger strikes twice." Below, in another hand: *"THAT IS GOOD, IS IT NOT?!"*
+
+== closed [start]
+in turn:
+    - : Nobody is at home. A note: *"Have gone to look for some quiet."*
+    - : The note says also: *"Since 1.30 pm."*
+
+== sign [start]
+: North: the old temple. East: racoons. West: more racoons.
+: Somebody has added: *You will hear it.*
+
+== bed [start]
+: A bed with a red blanket. It smells of onions. *Hilda rents them for ten coins.*
+
+== cake [start]
+in turn:
+    - : A small cake with one candle. Beside it is a card, in a child's hand: *"In case he comes."*
+    - : The card is very old. The cake is not.
+
+== plaque [start]
+: *"Here lives the guardian of the lake. He was asked to stay until somebody tells him that it is enough."*
+: Below: *"Do not forget to tell him."*
+
+== stones [start]
+: *"Both plates want a stone. Whoever gets stuck may leave the room, and the stones will do as if nothing had happened."*

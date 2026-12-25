@@ -1,0 +1,148 @@
+about = "A house from a text map: papered walls, windows with curtains, doors, stairs and floors, with furniture for a living room, a kitchen, a bedroom, a bath and a study, food and lamps. People sit on every chair, lie in beds, turn lamps on and off, and open the fridge. In four colours."
+tags = ["level", "house", "home", "room", "indoors", "furniture", "cosy", "kitchen", "restaurant", "bedroom", "bath", "living-room", "wall", "window", "door", "stairs", "chair", "sofa", "sit", "bed", "sleep", "table", "lamp", "light-switch", "fridge", "food", "puzzle", "horror", "life"]
+world = "space"
+made = "The walls, windows, doors, stairs and floors, the bath, the bookcase, the wardrobe, the fireplace, the clock, the television, the tall plant, the hanging lamp and what is painted on the pictures: drawn by art/make.py, which also writes the prefabs."
+needs = ["level/plan", "level/doors", "system/pickup", "sound/world"]
+use = '''
+# In a scene. `#` is a wall, and a cell is 3 metres wide. In walls: `+` a door, `D` the front door, `'` an open passage,
+# `=` a window, `P` a picture, `H` a shelf, `C` a clock. Rooms that are 1 to 3 cells wide are the cosiest.
+[entities.house]
+prefab = "home/set"
+at = [-6, 0.05, 6]                          # The lower left corner of the map.
+plan.rows = """
+#=##=#
+#so#q#
+#fT+~#
+#'P###
+#.FS.=
+#.V.t#
+#D#=##
+"""
+# With the back to a wall: `s o f` sink, stove and fridge, `B b` beds, `S` sofa, `F` fire, `V` television, `K` books, `W`
+# wardrobe, `d` desk, `q` a whole bath, `u n w` its parts. In the middle: `T t` tables with chairs, `r` rug, `L` lamp,
+# `l` hanging lamp, `p` plant. Floors: `,` tiles, `~` bath, `_` carpet. `level/plan` tells more: storeys, own letters.
+plan.legend = { c = "home/crate-tomatoes" }     # A letter for any other prefab.
+plan.look.texture = "textures/home/sage.webp"   # Or rose, sea. Beside a `mesh`, `look` does the same for one thing.
+plan.ceiling = true                             # A ceiling and a flat roof, for a game that is seen from inside.
+
+# All furniture stands alone too. It looks to -Z, and its back is at +Z:
+[entities.chair]
+prefab = "home/armchair"
+at = [-2.6, 0.05, 1.4]
+
+// In src/state.rs, at the top. Doors, fridges and ovens open with `level/doors`:
+use crate::kit::{doors, home, pickup};
+// In `settings`: E, and the left button of a gamepad.
+pickup::keys(&mut settings.bindings);
+// In `enum Command`:
+Use,
+// In `controls`:
+if input.pressed("use") {
+    send.push(Command::Use);
+}
+// In `step`, with the other commands: open, sit down, lie down, stand up again, or turn a lamp on or off.
+Command::Use => {
+    if let Some(player) = self.world.find("player") {
+        pickup::touch(&mut self.world, player);
+    }
+}
+// In `step`, after what moves the player and before `step.physics`:
+doors::step(&mut self.world, step, &self.physics);
+home::step(&mut self.world, step);
+// In `ui`: the key and what it does, above whatever is nearest.
+if let Some(player) = self.world.find("player") {
+    pickup::prompt(&self.world, player, ui);
+}
+
+// To sit and to sleep, a figure needs the motions of `animation/person`, as each `character/..` has:
+// `animator = { model = "dummy.glb", graph = "adventurer" }`. Somebody who sits stays there until `home::touch`
+// or `home::rise`. So whoever wants to walk stands up first. Where the game gives the player his way:
+home::rise(&mut self.world, player);
+// Others sit down in the same way: `home::touch(&mut self.world, step, friend, chair)`, from up to 2 metres away.
+'''
+
+[picture]
+script = "press use; step 260"
+view = "game"
+
+[[from]]
+files = [
+    "assets/models/home/armchair.glb",
+    "assets/models/home/bed-double.glb",
+    "assets/models/home/bed.glb",
+    "assets/models/home/book.glb",
+    "assets/models/home/books.glb",
+    "assets/models/home/cabinet-small.glb",
+    "assets/models/home/cabinet.glb",
+    "assets/models/home/cactus-small.glb",
+    "assets/models/home/cactus.glb",
+    "assets/models/home/chair-wood.glb",
+    "assets/models/home/chair.glb",
+    "assets/models/home/lamp-shade.glb",
+    "assets/models/home/lamp-small-shade.glb",
+    "assets/models/home/lamp-small.glb",
+    "assets/models/home/lamp.glb",
+    "assets/models/home/photo.glb",
+    "assets/models/home/picture-high.glb",
+    "assets/models/home/picture-small.glb",
+    "assets/models/home/picture.glb",
+    "assets/models/home/pillow.glb",
+    "assets/models/home/rug-oval.glb",
+    "assets/models/home/rug.glb",
+    "assets/models/home/shelf-small.glb",
+    "assets/models/home/shelf.glb",
+    "assets/models/home/sofa.glb",
+    "assets/models/home/stool.glb",
+    "assets/models/home/table-long.glb",
+    "assets/models/home/table-low.glb",
+    "assets/models/home/table-small.glb",
+    "assets/models/home/table.glb",
+]
+title = "KayKit : Furniture Bits"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/furniture-bits"
+date = "2026-12-24"
+changed = "in metres, looking to -Z, in the colours of this set. `art/make.py` does it"
+
+[[from]]
+files = [
+    "assets/models/home/board.glb",
+    "assets/models/home/bowl.glb",
+    "assets/models/home/bun.glb",
+    "assets/models/home/burger.glb",
+    "assets/models/home/carrot.glb",
+    "assets/models/home/cheese.glb",
+    "assets/models/home/counter-corner.glb",
+    "assets/models/home/counter.glb",
+    "assets/models/home/crate-buns.glb",
+    "assets/models/home/crate-carrots.glb",
+    "assets/models/home/crate-tomatoes.glb",
+    "assets/models/home/crate.glb",
+    "assets/models/home/cupboard.glb",
+    "assets/models/home/dinner.glb",
+    "assets/models/home/dishes.glb",
+    "assets/models/home/fridge-door.glb",
+    "assets/models/home/fridge.glb",
+    "assets/models/home/hood.glb",
+    "assets/models/home/jars.glb",
+    "assets/models/home/oven-door.glb",
+    "assets/models/home/oven.glb",
+    "assets/models/home/pan.glb",
+    "assets/models/home/plate.glb",
+    "assets/models/home/pot.glb",
+    "assets/models/home/sauces.glb",
+    "assets/models/home/sink.glb",
+    "assets/models/home/stew.glb",
+    "assets/models/home/stool-round.glb",
+    "assets/models/home/stove.glb",
+    "assets/models/home/table-round.glb",
+    "assets/models/home/tomato.glb",
+    "assets/models/home/towels.glb",
+]
+title = "KayKit : Restaurant Bits"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/restaurant-bits"
+date = "2026-12-24"
+changed = "in metres, looking to -Z, in the colours of this set; dishes and food are smaller, and doors are parts of their own. `art/make.py` does it"

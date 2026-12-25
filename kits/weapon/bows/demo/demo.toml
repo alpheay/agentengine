@@ -1,0 +1,54 @@
+# Bows, crossbows, arrows and quivers.
+[entities.sky]
+sky = { mood = "night", sun = [38, 205], ambient = 0.55, occlusion = 1, smoothing = "best" }
+[entities.camera]
+at = [0, 0, 6.9]
+camera.fov = 28
+[entities.board]
+at = [0, 0, -0.1]
+mesh.box.size = [40, 30, 0.2]
+material = { like = "castle", color = "#8b93a5" }
+[entities.lamp]
+at = [-1.54, 1.99, 3.31]
+light = { color = "#ffe6c8", energy = 11.1, range = 11.5 }
+[entities.longbow]
+prefab = "bows/longbow"
+at = [-1.32, 0.76, 0.10]
+transform.rotation = [0, 90, 90]
+[entities.bow]
+prefab = "bows/bow"
+at = [-0.76, 0.76, 0.12]
+transform.rotation = [-90, 0, 0]
+[entities.horn-bow]
+prefab = "bows/horn-bow"
+at = [-0.19, 0.76, 0.13]
+transform.rotation = [0, 90, 90]
+[entities.quiver]
+prefab = "bows/quiver"
+at = [0.44, 0.79, 0.12]
+[entities.bone-quiver]
+prefab = "bows/bone-quiver"
+at = [0.90, 0.71, 0.13]
+[entities.arrows]
+prefab = "bows/arrows"
+at = [1.42, 0.71, 0.22]
+[entities.heavy-crossbow]
+prefab = "bows/heavy-crossbow"
+at = [-1.56, -1.29, 0.70]
+transform.rotation = [68, 25, 0]
+[entities.crossbow]
+prefab = "bows/crossbow"
+at = [-0.26, -1.20, 0.59]
+transform.rotation = [68, 25, 0]
+[entities.bone-crossbow]
+prefab = "bows/bone-crossbow"
+at = [1.00, -1.29, 0.67]
+transform.rotation = [68, 25, 0]
+[entities.arrow]
+prefab = "bows/arrow"
+at = [1.83, -0.93, 0.14]
+transform.rotation = [90, 0, 0]
+[entities.bolt]
+prefab = "bows/bolt"
+at = [2.16, -0.95, 0.09]
+transform.rotation = [90, 0, 0]

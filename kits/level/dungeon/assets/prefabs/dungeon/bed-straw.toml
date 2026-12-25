@@ -1,0 +1,4 @@
+# A bed on the floor.
+spawned = true
+mesh.model.file = "models/dungeon/bed-straw.glb"
+collider = { shape.box.size = [1.13, 0.42, 2.25], offset = [0, 0.21, 0] }

@@ -1,9 +1,10 @@
 //! Somebody who plays by the rules: it gives the commands that a player would give. For tests, and to measure.
 use crate::fight::Bolt;
 use crate::foes::{Act, Foe, Kind};
-use crate::keeper::{HEAD, on_ground, turn};
+use crate::keeper::{HEAD, Player, on_ground, turn};
 use crate::state::{Command, Phase, Pickup, State};
 use agentengine_game::math::{real, scalar::single};
+use agentengine_game::nav::Path;
 use agentengine_game::physics::Filter;
 use agentengine_game::prelude::*;
 
@@ -19,12 +20,7 @@ pub fn play(state: &State) -> Vec<Command> {
         let way = at - chest;
         state.physics.ray(chest, way, way.length() as f32, &Filter::on("default")).is_none()
     };
-    let foes: Vec<(Vec3, &Foe)> = state
-        .world
-        .all::<Foe>()
-        .filter_map(|(entity, foe)| Some((state.world.get::<Transform>(entity)?.position, foe)))
-        .collect();
-    let height = |foe: &Foe| Vec3::UP * if foe.kind == Kind::Abbot { 2.4 } else { 1.1 };
+    let foes = foes(state);
     let seen = foes.iter().filter(|(at, foe)| clear(*at + height(foe)));
     let target = seen.min_by(|a, b| a.0.distance_to(feet).total_cmp(&b.0.distance_to(feet)));
 
@@ -52,7 +48,30 @@ pub fn play(state: &State) -> Vec<Command> {
         }
     }
 
-    // To where few foes are, or to something that helps.
+    if let Some(way) = walk(state, feet, &own, &foes) {
+        send.push(Command::Walk { x: way.x, y: -way.z });
+    }
+    send
+}
+
+/// All foes, with their feet.
+fn foes(state: &State) -> Vec<(Vec3, &Foe)> {
+    let all = state.world.all::<Foe>();
+    all.filter_map(|(entity, foe)| Some((state.world.get::<Transform>(entity)?.position, foe))).collect()
+}
+fn height(foe: &Foe) -> Vec3 {
+    Vec3::UP * if foe.kind == Kind::Abbot { 2.4 } else { 1.1 }
+}
+
+/// Where to walk, as seen by the camera.
+fn walk(state: &State, feet: Vec3, own: &Player, foes: &[(Vec3, &Foe)]) -> Option<Vec3> {
+    let path = way(state, feet, own, foes)?;
+    let next = path.points().find(|at| on_ground(*at - feet).length() > 0.4)?;
+    Some(turn(-state.view.yaw, 0.) * on_ground(next - feet).normalized())
+}
+
+/// To where few foes are, or to something that helps.
+fn way(state: &State, feet: Vec3, own: &Player, foes: &[(Vec3, &Foe)]) -> Option<Path> {
     let mesh = &state.navigation.mesh;
     let help =
         state.world.all::<Pickup>().filter_map(|(entity, _)| Some(state.world.get::<Transform>(entity)?.position));
@@ -70,13 +89,34 @@ pub fn play(state: &State) -> Vec<Command> {
         let around = (0..12).filter_map(|i| mesh.nearest(feet + turn(i as f32 * 30., 0.) * Vec3::FORWARD * 5.));
         around.filter(|at| mesh.reachable(feet, *at).is_ok()).min_by(|a, b| danger(*a).total_cmp(&danger(*b)))
     };
-    let next = goal.and_then(|goal| mesh.path(feet, goal).ok());
-    let next = next.and_then(|path| path.points().find(|at| on_ground(*at - feet).length() > 0.4));
-    if let Some(next) = next {
-        let way = turn(-state.view.yaw, 0.) * on_ground(next - feet).normalized();
-        send.push(Command::Walk { x: way.x, y: -way.z });
+    goal.and_then(|goal| mesh.path(feet, goal).ok())
+}
+
+/// The same as a wish for the bots of `agentengine playtest`, which have keys and a mouse as a person has.
+pub fn advise(state: &State, bot: &mut Bot) {
+    let Some((_, feet, own)) = state.player().filter(|_| state.is_played()) else { return };
+    let foes = foes(state);
+    let chest = feet + Vec3::UP * 1.34;
+    let clear =
+        |at: Vec3| state.physics.ray(chest, at - chest, at.distance_to(chest) as f32, &Filter::on("default")).is_none();
+    let seen = foes.iter().map(|(at, foe)| *at + height(foe)).filter(|at| clear(*at));
+    if let Some(at) = seen.min_by(|a, b| a.distance_to(feet).total_cmp(&b.distance_to(feet))) {
+        bot.aim(at);
+        if own.heat < 0.88 {
+            bot.press("fire");
+        }
+        if own.pulse_in == 0 && foes.iter().filter(|(at, _)| at.distance_to(feet) < 3.2).count() > 1 {
+            bot.press("pulse");
+        }
+        let strikes = |(at, foe): &(Vec3, &Foe)| matches!(foe.act, Act::Wind(_)) && at.distance_to(feet) < 4.;
+        if own.dash_in == 0 && foes.iter().any(strikes) {
+            bot.press("dash");
+        }
     }
-    send
+    if let Some(way) = walk(state, feet, &own, &foes) {
+        bot.push("right", way.x);
+        bot.push("ahead", -way.z);
+    }
 }
 
 #[cfg(test)]

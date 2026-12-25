@@ -48,6 +48,9 @@ pub enum WalkerState {
     Arrived,
     /// It does not get any nearer. It keeps trying, so this can end by itself.
     Stuck(Stuck),
+    /// There is no path to its goal, for this reason, so it goes as near as it can. There it is `Stuck` until a way
+    /// opens. Only with [`Walker::approach`].
+    Approaching(NoPath),
 }
 
 /// Why a walker does not get to its goal.
@@ -84,8 +87,8 @@ impl From<Stuck> for Fault {
 
 /// Somebody who walks to a goal along a path and around others. [`navigate`](crate::navigate()) moves all of them.
 ///
-/// It needs a `Transform` or a `Transform2`, whose position is at its feet, and no parent. The defaults suit a
-/// person, in metres and seconds.
+/// It needs a `Transform` or a `Transform2`, whose position is at its feet, and no parent except
+/// one at the origin. The defaults suit a person, in metres and seconds.
 #[derive(Clone, Debug, PartialEq, Reflect, Component)]
 #[reflect(default)]
 pub struct Walker {
@@ -117,6 +120,10 @@ pub struct Walker {
     /// no room to step aside.
     #[reflect(min = 0)]
     pub patience: f32,
+    /// Whether it goes as near as it can when there is no way to its goal, and waits there until one opens. If not, it
+    /// stops where it is.
+    #[reflect(added)]
+    pub approach: bool,
     /// What areas and links cost for this one, if that is not what they cost for all. `inf` forbids one.
     pub costs: Costs,
     #[reflect(live)]
@@ -157,7 +164,7 @@ pub struct Memory {
     pub(crate) cramped: bool,
     /// Where it was last between two walls, as long as that is near.
     pub(crate) door: Option<Vec3>,
-    /// How far from its goal it has arrived.
+    /// How far from its goal, or from the place nearest to it, it stands.
     pub(crate) hold: f32,
     /// Where it was, and how fast.
     pub(crate) seen: Option<Vec3>,
@@ -166,6 +173,9 @@ pub struct Memory {
     pub(crate) cross: bool,
     /// Its place is in a flat game.
     pub(crate) flat: bool,
+    /// The way leads only near the goal, because there is none to it.
+    #[reflect(added)]
+    pub(crate) near: Option<NoPath>,
 }
 
 impl Default for Walker {
@@ -181,6 +191,7 @@ impl Default for Walker {
             turn: 540.,
             lift: 0.,
             patience: 4.,
+            approach: false,
             costs: Costs::new(),
             state: WalkerState::Idle,
             wanted: Vec3::ZERO,
@@ -210,6 +221,10 @@ impl Walker {
     /// Let it take the link in front of which it waits.
     pub fn cross(&mut self) {
         self.memory.cross = true;
+    }
+    /// While it walks: to its goal, or only near it.
+    pub(crate) fn on_the_way(&self) -> WalkerState {
+        self.memory.near.map_or(WalkerState::Moving, WalkerState::Approaching)
     }
     pub fn has_arrived(&self) -> bool {
         self.state == WalkerState::Arrived

@@ -1,0 +1,12 @@
+# A loose rug slides with whoever steps onto it, until something is in the way.
+title = "The flying carpet"
+best = 7
+tells = "The red rug is loose: it slides with whoever steps onto it."
+rows = """
+########
+#1.22..#
+#@=..oO#
+#......#
+#Q..q.3#
+########
+"""

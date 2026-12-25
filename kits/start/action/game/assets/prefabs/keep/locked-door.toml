@@ -1,0 +1,6 @@
+# A door that wants a key: `parts.leaf.opens.key = "gold"`.
+extends = "keep/door"
+spawned = true
+[parts.leaf]
+remove = ["obstacle"]
+opens = { by = "hand", key = "iron", stays = true, reach = 2.4 }

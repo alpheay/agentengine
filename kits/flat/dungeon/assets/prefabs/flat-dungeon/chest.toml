@@ -1,0 +1,5 @@
+# A chest. `restart("chest-full")` opens it. Also "chest-empty", and "mimic-bites", which was no chest at all.
+spawned = true
+sprite = { image = "sprites/dungeon/things.webp", layer = 2, by_y = true }
+sprite_animation = { clip = "chest" }
+collider2 = { shape.box.size = [0.95, 0.6], offset = [0, 0.3] }

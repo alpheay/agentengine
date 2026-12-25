@@ -42,10 +42,13 @@ assert!(notes.is_empty());
 | Attribute | On | Effect |
 |---|---|---|
 | `#[reflect(default)]` | type | A file may leave out any field; `Default` of the type fills it |
+| `#[reflect(text = "like")]` | struct | A text alone is this field, with the default for all others: `"oak"` is `{"like": "oak"}` |
+| `#[reflect(check = function)]` | struct | `fn(&Self, &Value, &mut Reader)` sees what was read, and tells what is wrong with it as a whole |
 | `#[reflect(default = 3.0)]`, `#[reflect(default)]` | field | The same for one field |
 | `#[reflect(min = 0, max = 100)]` | field | Checked in what people and agents write. A save is not: what a game has done must load |
 | `#[reflect(was = "hp")]` | field, variant | The name in older saves |
 | `#[reflect(transient)]` | field | Can be seen and set, but is neither hashed nor saved |
+| `#[reflect(added)]` | field | Came later: neither hashed nor saved while it has its default, so older recordings and saves still fit |
 | `#[reflect(skip)]` | field | Not there at all. It starts as `Default` |
 | `#[reflect(live)]` | field | Changes by itself, such as a velocity: `Shapes::shorten` keeps it also at its default |
 | `#[reflect(memory)]` | field | A note of the code for itself, which `Shapes::shorten` leaves out and names |
@@ -59,6 +62,8 @@ enum without data be the key of a `BTreeMap`.
 - A variant without data is its name in `snake_case`, `"key"`. One with data is an object with one part,
   `{"potion": {"strength": 0.5}}`, and so are the paths. A struct or variant with one field and no name
   stands for that field.
+- `copy_with(state, reader)` makes a copy in memory the way of a save. A type with much in it hands over a clone with
+  `lend` in `to_save` and `lent` in `from_value`, as physics and walking meshes do.
 - `to_value()` is for looking, `to_save()` for reading again. Only a hand-written implementation has a reason to
   let them differ. A `f32` is shown with the fewest digits that give it back.
 - An object given to `set_at` changes only the fields that it names. A list is replaced. `null` empties an

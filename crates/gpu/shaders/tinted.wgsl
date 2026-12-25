@@ -1,0 +1,47 @@
+//! pass=transparent blend=none cull=back depth=write reads=scene
+// Colored glass, ice or crystal, with every picture that `include/rich.wgsl` knows. It bends what is behind it, and
+// blurs it where it is rough.
+#include "include/rich.wgsl"
+
+fn blow(paint: f32) {}
+
+// The solid scene behind the glass, as light. What stands before the glass is left out.
+fn behind(uv: vec2f, away: vec2f, depth: f32) -> vec4f {
+    let at = uv + away;
+    if any(at != saturate(at)) || scene_depth(at).r > depth {
+        return vec4f(0.0);
+    }
+    return vec4f(srgb_to_linear(scene_color(at).rgb), 1.0);
+}
+
+@fragment
+fn fs(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+    load_fragment(in.draw, in.clip, in.view_position, front);
+    let m = materials[MATERIAL];
+    // No light of its own: a part of that is where a solid surface has no use for the alpha.
+    rich_surface(in);
+    let alpha = in.mesh_color.a * m.tint.a;
+    let color = soft_lit(vec3f(0.0)).rgb;
+    let rim = pow(1.0 - saturate(dot(NORMAL, VIEW)), 3.0);
+    let shine = saturate(max(color.r, max(color.g, color.b)) - 0.75) * 2.0;
+    let seen = saturate(alpha + rim * 0.35 + shine);
+
+    let shape = vec2f(frame.clip[0].x, frame.clip[1].y) * vec2f(0.5, -0.5);
+    let distance = max(-VERTEX.z, 0.05);
+    let away = -(NORMAL.xy - VIEW.xy * dot(NORMAL, VIEW)) * m.bend * 0.25 * shape / max(distance, 1.0);
+    let haze = shape * (saturate(ROUGHNESS - 0.08) * 0.35 / max(distance, 1.0));
+    var sum = behind(SCREEN_UV, away, FRAGCOORD.z);
+    if haze.x > frame.pixel.x {
+        for (var i = 0; i < 8; i++) {
+            sum += behind(SCREEN_UV, away + quad_disc(i, 8) * haze, FRAGCOORD.z);
+        }
+    }
+    if sum.a == 0.0 {
+        sum = vec4f(srgb_to_linear(scene_color(SCREEN_UV).rgb), 1.0);
+    }
+    // Light that goes through takes the color of the glass, more of it where the glass is less clear.
+    let paint = srgb_to_linear(ALBEDO);
+    let through = sum.rgb / sum.a * mix(vec3f(1.0), paint / max(max(paint.r, max(paint.g, paint.b)), 1e-3),
+                                        saturate(0.35 + alpha));
+    return vec4f(linear_to_srgb(mix(through, srgb_to_linear(color), seen)), 1.0);
+}

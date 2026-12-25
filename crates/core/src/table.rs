@@ -75,6 +75,11 @@ pub trait Reload: Sync {
     fn check(&self) -> Vec<Fault>;
     /// Check and take over new contents. Keeps the old ones on any fault, and returns all of them.
     fn replace(&self, text: &str) -> Result<(), Vec<Fault>>;
+    /// The types behind the values with their comments and limits, for a tool that knows this form. `None` if the table
+    /// cannot tell.
+    fn shape(&self) -> Option<Box<dyn std::any::Any>> {
+        None
+    }
     /// Like [`Reload::replace`], for callers that want only the first fault.
     fn reload(&self, text: &str) -> Result<()> {
         self.replace(text).map_err(|mut faults| faults.swap_remove(0))

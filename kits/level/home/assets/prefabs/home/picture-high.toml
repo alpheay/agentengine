@@ -1,0 +1,3 @@
+# A high picture for a wall. Its back is at the origin.
+spawned = true
+mesh.model.file = "models/home/picture-high.glb"

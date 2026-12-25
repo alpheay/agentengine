@@ -352,3 +352,130 @@ fn what_stands_still_and_what_moves_is_known_without_a_step() {
     assert_eq!(still(&game.world), [floor, crate_]);
     assert_ne!(scenery2(&game.world, &|entity| entity == crate_), before);
 }
+
+#[test]
+fn a_wall_takes_sound_whatever_the_unit_is() {
+    use agentengine_core::Vec3;
+    for unit in [1., 100.] {
+        let mut game = Game::new(unit);
+        game.add("wall", at(0., 2. * unit), None, Collider2::rect(Vec2::new(unit, 4. * unit)));
+        game.ball(3. * unit, 0.3 * unit, 0.3 * unit);
+        game.physics.step(&mut game.world);
+        let [left, right] = [-4., 5.].map(|x| Vec3::new(x * unit, 0.3 * unit, 0.));
+        let found = game.physics.wall_between(left, right, true).unwrap();
+        near(found.near / unit, 3.5, 1e-3);
+        near(found.far / unit, 4.5, 1e-3);
+        assert!(game.physics.wall_between(Vec3::new(unit, 0.3 * unit, 0.), right, true).is_none());
+        assert!(game.physics.wall_between(left, right, false).is_none());
+    }
+}
+
+#[test]
+fn its_own_gravity_makes_a_jump_as_high_as_was_said() {
+    let mut game = Game::new(1.);
+    game.physics.gravity = Vec2::new(0., -100.);
+    let hero = game.hero(0., 1.);
+    game.run(60);
+    let ground = game.place(hero).y;
+    // Up by 3 in half a second.
+    let character = game.character(hero);
+    (character.gravity, character.jump) = (Some(24.), 12.);
+    game.run(30);
+    near(game.place(hero).y - ground, 3., 0.01);
+    game.run(32);
+    assert!(game.character(hero).on_ground);
+}
+
+/// Head and feet slip past an edge that they have only just hit, and not past one that is really in the way.
+#[test]
+fn in_the_air_it_slips_past_edges() {
+    let jump = |corner: f32, x: f32, walk: f32| {
+        let mut game = Game::new(1.);
+        game.add("ceiling", at(-2.5, 3.), None, Collider2::rect(Vec2::new(5., 1.)));
+        let hero = game.hero(x, 0.91);
+        game.world.insert(hero, Collider2::rect(Vec2::new(0.6, 1.8)));
+        game.character(hero).corner = corner;
+        game.character(hero).walk.x = walk;
+        game.run(1);
+        game.character(hero).jump = 7.;
+        let mut top = 0f32;
+        for _ in 0..40 {
+            game.run(1);
+            top = top.max(game.place(hero).y);
+        }
+        (top, game.place(hero).x)
+    };
+    let (stopped, _) = jump(0., 0.1, 0.);
+    near(stopped, 1.6, 0.02);
+    let (free, x) = jump(0.25, 0.1, 0.);
+    near(free, 0.91 + 2.5, 0.05);
+    assert!(x < 0.35, "no farther than needed: {x}");
+    near(jump(0.25, 0., 0.).0, 1.6, 0.02);
+    // Whoever goes under the ceiling wants to go there.
+    near(jump(0.25, 0.1, -0.2).0, 1.6, 0.02);
+
+    let leap = |corner: f32| {
+        let mut game = Game::new(1.);
+        game.add("ledge", at(3., 1.), None, Collider2::rect(Vec2::new(4., 2.)));
+        let hero = game.hero(0.5, 2.75);
+        game.world.insert(hero, Collider2::rect(Vec2::new(0.6, 1.8)));
+        let character = game.character(hero);
+        (character.corner, character.walk, character.velocity) = (corner, Vec2::new(5., 0.), Vec2::new(5., 0.));
+        game.run(40);
+        game.place(hero)
+    };
+    assert!(leap(0.).y < 1.);
+    assert!(leap(0.2).y > 2.8 && leap(0.2).x > 1.5, "{:?}", leap(0.2));
+}
+
+#[test]
+fn in_the_air_it_feels_a_wall_beside_it() {
+    let mut game = Game::new(1.);
+    game.add("wall", at(2., 5.), None, Collider2::rect(Vec2::new(1., 10.)));
+    let hero = game.hero(1., 6.);
+    game.run(2);
+    assert_eq!(game.character(hero).wall, None);
+    game.character(hero).reach = 0.3;
+    game.run(2);
+    assert_eq!(game.character(hero).wall, Some(Vec2::new(-1., 0.)));
+    near(game.place(hero).x, 1., 1e-6);
+    game.run(120);
+    assert!(game.character(hero).on_ground && game.character(hero).wall.is_none());
+}
+
+/// Seen from above it gets around a tree and pushes a box in the same way, wherever it goes.
+#[test]
+fn seen_from_above_all_directions_are_alike() {
+    let go = |ahead: Vec2, top_down: bool| {
+        let side = Vec2::new(-ahead.y, ahead.x);
+        let mut game = Game::new(1.);
+        game.physics.gravity = Vec2::ZERO;
+        let middle = Vec2::new(0., 40.); // Far from the floor.
+        let tree = middle + ahead * 2. + side * 0.1;
+        game.add("tree", at(tree.x, tree.y), None, Collider2::ball(0.5));
+        let crate_ = middle + side * 4. + ahead * 1.5;
+        let mud = Body2 { mass: 40., damping: 8., ..Body2::dynamic() };
+        let crate_ = game.add("crate", at(crate_.x, crate_.y), Some(mud), Collider2::rect(Vec2::ONE));
+        let mut walk = |name: &str, from: Vec2| {
+            let hero = game.add(name, at(from.x, from.y), None, Collider2::ball(0.3));
+            let one = Character2 { top_down, gravity_scale: 0., walk: ahead * 4., ..Character2::default() };
+            game.world.insert(hero, one);
+            game.run(90);
+            game.place(hero)
+        };
+        let ends = [walk("around", middle), walk("pushes", middle + side * 4.)];
+        let crate_ = game.place(crate_);
+        let seen = |place: Vec2| [(place - middle).dot(ahead) as f32, (place - middle).dot(side) as f32];
+        [ends[0], ends[1], crate_].map(seen)
+    };
+    let right = go(Vec2::new(1., 0.), true);
+    assert!(right[0][0] > 4. && right[0][1] < -0.5, "around the tree: {right:?}");
+    assert!(right[2][0] > 2.5 && right[1][0] > 1.5, "with the box: {right:?}");
+    for ahead in [Vec2::new(0., 1.), Vec2::new(-1., 0.), Vec2::new(0., -1.)] {
+        for (one, other) in go(ahead, true).into_iter().flatten().zip(right.into_iter().flatten()) {
+            near(one, other, 0.02);
+        }
+    }
+    // Without it a tree beside it is a wall, and a box above it one too.
+    assert!(go(Vec2::new(1., 0.), false)[0][0] < 1.5);
+}

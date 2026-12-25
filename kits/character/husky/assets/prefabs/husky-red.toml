@@ -1,0 +1,4 @@
+# A red husky.
+extends = "husky"
+spawned = true
+look.colors = { fur = "#b4623a", light = "#fbf1e4" }

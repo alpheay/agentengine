@@ -1,0 +1,13 @@
+name = "Spear"
+text = "Keeps trouble two steps away."
+kind = "weapon"
+cell = [0, 1]
+worth = 55
+weight = 4
+prefab = "blades/spear"
+lies = { position = [-0.13, -0.155, 0.0], rotation = [0, 0, -40], scale = 0.47 }
+place = "hand"
+both = true
+graph = "brute"
+harm = 24
+with.blade = { to = [0, 1.5, 0], thick = 0.12, push = 3 }

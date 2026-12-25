@@ -1,0 +1,17 @@
+about = "A cloud in which somebody is gone."
+duration = 0.05
+loop = false
+flat = true
+[emitters.cloud]
+burst = 16
+offset = [0, 0.6, 0]
+shape = { disc = { radius = 0.35, outwards = true } }
+direction = [0, 0, 1]
+lifetime = [0.35, 0.7]
+speed = [1.2, 3.4]
+drag = 4
+size = { value = [0.25, 0.55], over_life = [[0, 0.6], [0.25, 1], [1, 0]] }
+color = "#ffffff"
+alpha = [[0, 0.95], [0.7, 0.8], [1, 0]]
+texture = "disc"
+lit = true

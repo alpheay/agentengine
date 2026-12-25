@@ -1,0 +1,49 @@
+about = "Pictures for the pointer of the mouse: 57 shapes, smooth or as large pixels. An arrow, hands, a sword, an axe, a bubble for talk, doors, stairs, locks, a cross, a target, tools, arrows for sizes and turns, and one that waits. Buttons and text fields change it on their own, and the game says the rest: a sword over an enemy."
+tags = ["ui", "cursor", "pointer", "mouse", "hand", "crosshair", "aim", "target", "click", "point and click", "strategy", "adventure", "hover", "wait", "busy", "drag", "pixel"]
+world = "any"
+use = """
+// In the code of the game, beside the state, with `use agentengine_game::Cursors;` at the top of the file.
+// `cursors-pixel.toml` has the same names for a game of large pixels:
+static CURSORS: Tuning<Cursors> = Tuning::new("assets/ui/cursors.toml", include_str!("../assets/ui/cursors.toml"));
+
+// In `settings`. Buttons, sliders and text fields already show `hand`, `grab` and `text` then, all else `arrow`:
+settings.cursors = Some(&CURSORS);
+
+// In `Game::draw`, what a click would do there. In space the place is `frame.ground(0.)`:
+if let Some(at) = frame.pointer2() {
+    let player = self.world.find("player").and_then(|player| self.world.get::<Transform2>(player));
+    if player.is_some_and(|player| (player.position - at).length() < 1.) {
+        frame.cursor("talk");
+    }
+}
+
+// arrow hand grab open text wait busy help menu copy forbidden question exclamation talk look sword axe bow hammer
+// pickaxe shovel hoe wand torch bomb wrench water boot steps gauntlet gauntlet-open move size-x size-y size-up size-down
+// turn-left turn-right target aim cross dot zoom zoom-in zoom-out door enter leave stairs-up stairs-down lock unlock
+// pencil brush bucket eraser picker
+
+// The file is read again while the game runs. A smaller `density` makes all of them larger, `tint = "#ffd76a"` gives one
+// a colour, `turns = 1` lets it turn. A player who wants large ones: `frame.cursors = Some(&LARGE);` with a second file.
+// To see it without a window: `input pointer 640 360; step 2; shot`.
+"""
+
+[picture]
+script = "step 5; input pointer 800 280; step 2"
+
+[[from]]
+files = ["assets/sprites/cursors.webp"]
+title = "Cursor Pack"
+author = "Kenney"
+licence = "CC0-1.0"
+source = "https://opengameart.org/content/cursor-pack-1"
+date = "2026-12-24"
+changed = "57 of them with a soft shadow, packed into one picture"
+
+[[from]]
+files = ["assets/sprites/cursors-pixel.webp"]
+title = "Cursor Pixel Pack"
+author = "Kenney"
+licence = "CC0-1.0"
+source = "https://opengameart.org/content/cursor-pixel-pack"
+date = "2026-12-24"
+changed = "the same 57, four times as large and packed into one picture"

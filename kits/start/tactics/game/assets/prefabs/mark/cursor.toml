@@ -1,0 +1,10 @@
+# The cell under the pointer.
+spawned = true
+
+[decal]
+picture = "textures/mark/corners.png"
+color = "#ffffffff"
+size = [2.0, 2.0]
+depth = 0.35
+glow = 1
+priority = 8

@@ -1,0 +1,5 @@
+# A chest that opens. It is empty: put something in. The lock looks to -Z.
+spawned = true
+animator = { model = "models/treasure/chest.glb", graph = "chest" }    # `play("open", 0.)`, `close` or `locked`.
+collider = { shape.box.size = [1.3, 0.95, 0.95], offset = [0, 0.475, 0.02] }
+sounds = { events = { creak = "step-wood", bang = "thud", rattle = "click" } }

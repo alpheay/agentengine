@@ -1,0 +1,9 @@
+# In orange, as people wear it who start and land.
+extends = "astronaut"
+spawned = true
+look.colors = { "#747e82" = "#e8772e", "#a6b3b8" = "#d9dfe6", "#995842" = "#3c4656", "#41484c" = "#3a3f4a", "#ca2b34" = "#3c4656" }
+parts.head.mesh.model.file = "models/astronaut-head-4.glb"
+parts.collar.material.color = "#3c4656"
+parts.pack.material.color = "#d9dfe6"
+parts.pack.parts.tank-1.material.color = "#3c4656"
+parts.pack.parts.tank-2.material.color = "#3c4656"

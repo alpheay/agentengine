@@ -1,0 +1,6 @@
+# The Bone King of this keep. What he does is in `assets/bosses/bone-king.toml`.
+extends = "foes/bone-king"
+spawned = true
+health.most = 1040
+bar.height = 3.7         # The numbers of the blows jump off above his helmet.
+holds.loot = ["crown"]

@@ -172,6 +172,48 @@ impl Grid {
         near.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, cell)| cell)
     }
 
+    /// The cell nearest to a point among all that one can get to from `start`, which is free.
+    pub(crate) fn nearest_from(&self, start: Vec2i, point: Vec2, work: &mut u32) -> Vec2i {
+        let size = self.size();
+        let inside = point.floor().clamp(Vec2::ZERO, Vec2::from(size - Vec2i::ONE));
+        let middle = Vec2i::new(inside.x as i32, inside.y as i32);
+        let far = |cell: Vec2i| nearest_in(cell, point).distance_squared_to(point);
+        // Of several that are equally near, the one that is nearest to the start.
+        let rate = |cell: Vec2i| (far(cell), nearest_in(cell, point).distance_squared_to(Vec2::from(start)), cell);
+        let mut best = rate(start);
+        let mut looked = 0;
+        // Around the point in squares that grow. What is farther out is at least so far away.
+        for ring in 0..size.x.max(size.y) {
+            let least = f64::from(ring - 1).max(0.);
+            if best.0 < far(middle) + least * least {
+                break;
+            }
+            let mut look = |x: i32, y: i32| {
+                let cell = middle + Vec2i::new(x, y);
+                looked += 1;
+                if self.is_reachable(start, cell) {
+                    let found = rate(cell);
+                    if found.0.total_cmp(&best.0).then(found.1.total_cmp(&best.1)).is_lt() {
+                        best = found;
+                    }
+                }
+            };
+            for x in -ring..=ring {
+                look(x, -ring);
+                if ring > 0 {
+                    look(x, ring);
+                }
+            }
+            for y in 1 - ring..ring {
+                look(-ring, y);
+                look(ring, y);
+            }
+        }
+        // That is less work than a step of a search.
+        *work += looked / 16;
+        best.2
+    }
+
     /// Every blocked cell near a point, with its nearest point and how far that is.
     pub(crate) fn walls(&self, point: Vec2, within: f32, visit: &mut dyn FnMut(Vec2, f32)) {
         let low = (point - Vec2::splat(within)).floor();

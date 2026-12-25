@@ -1,0 +1,17 @@
+# The sun goes down, and the hall gets red.
+spawned = true
+[sky]
+mood = "studio"
+picture = "skies/studio.jpg"
+fog = 0
+sun = [46, 215]                  # Degrees above the horizon, and around from the north by the east.
+sun_color = "#ffab78"
+sun_energy = 1.7
+ambient = 1.25
+exposure = 0
+glow = 0.3
+contrast = 1.05
+vignette = 0.22
+occlusion = 1
+smoothing = "best"
+tint_dark = "#8f86c8"

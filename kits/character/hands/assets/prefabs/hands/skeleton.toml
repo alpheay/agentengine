@@ -1,0 +1,6 @@
+# The arms of a skeleton alone, as somebody sees his own. Bones, and some old iron.
+spawned = true
+animator = { model = "models/hands/skeleton-hands.glb", graph = "skeleton" }
+
+[transform]
+position = [0, -1.2, -0.25]                     # Seen from the eye: a little too high, so that one sees what they do.

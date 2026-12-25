@@ -1,0 +1,18 @@
+# A short pistol with a wide mouth: six shots that throw people over.
+spawned = true
+extends = "guns/hand-cannon"
+
+[gun]
+graph = "pistol"
+sound = "shotgun"
+muzzle = [0, 0.02, -0.29]
+harm = 34
+every = 26
+push = 3
+range = 45
+full = 12
+recoil = 3
+kick = [2, 0.5]
+magazine = 6
+shots = 6
+loads = 95

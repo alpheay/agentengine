@@ -1,0 +1,12 @@
+# The place where the ship has come down.
+extends = "land/meadow"
+spawned = true
+[stage.stands]
+D = "camp/door"
+V = "camp/lever"
+Y = "camp/ship"
+1 = "camp/suit-green"
+2 = "camp/suit-beige"
+3 = "camp/suit-yellow"
+4 = "camp/suit-pink"
+5 = "camp/suit-purple"

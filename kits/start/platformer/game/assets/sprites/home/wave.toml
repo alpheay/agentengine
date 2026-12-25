@@ -1,0 +1,19 @@
+# The wave that the Slime King makes. It runs to the right. Drawn by art/king.py.
+pixels_per_unit = 85.333
+filter = "smooth"
+
+clips.run = { frames = "0-4", fps = 12, mode = "loop" }
+
+[frames]
+f00 = [634, 0, 148, 109]
+f01 = [479, 0, 153, 113]
+f02 = [312, 0, 165, 117]
+f03 = [150, 0, 160, 121]
+f04 = [0, 0, 148, 125]
+
+[pivots]
+f00 = [0.5270, 0.0550]
+f01 = [0.5098, 0.0531]
+f02 = [0.4727, 0.0513]
+f03 = [0.4875, 0.0496]
+f04 = [0.5270, 0.0480]

@@ -1,0 +1,15 @@
+about = "A small cloud where a shot begins or ends."
+duration = 0.05
+loop = false
+flat = true
+[emitters.puff]
+burst = 7
+shape.disc.radius = 0.08
+spread = 180
+lifetime = [0.18, 0.36]
+speed = [0.8, 2.2]
+drag = 5
+size = { value = [0.12, 0.26], over_life = [[0, 0.8], [0.3, 1], [1, 0]] }
+color = "#ffd0a0"
+alpha = [[0, 0.9], [0.6, 0.7], [1, 0]]
+texture = "disc"

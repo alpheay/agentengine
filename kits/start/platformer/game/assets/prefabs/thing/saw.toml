@@ -1,0 +1,4 @@
+# A blade. Give it a `lift` to let it wander.
+extends = "platformer/saw"
+spawned = true
+sprite.lighting = "unlit"

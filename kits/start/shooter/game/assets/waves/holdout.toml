@@ -1,0 +1,86 @@
+# Who comes when you hold out. Ten waves by hand, and then they never end. More: `agentengine kits system/waves`.
+pause = 7
+most = 6
+every = 0.8
+places = ["gate"]
+effect = "machine-comes"
+sound = "summon"
+# They know where you are, and never give up.
+changes.enemy.hunts = "player"
+
+[[waves]]
+name = "The post"
+foes = [{ prefab = "machines/drone", count = 4, every = 1.5 }]
+
+[[waves]]
+name = "Run"
+foes = [{ prefab = "machines/bomber", count = 7, every = 1.1 }]
+
+[[waves]]
+name = "The day shift"
+foes = [{ prefab = "machines/gunner", count = 3 }, { prefab = "machines/drone", count = 3, after = 5 }]
+
+[[waves]]
+name = "From above"
+foes = [
+    { prefab = "machines/gunner", count = 3, places = ["balcony"] },
+    { prefab = "machines/bomber", count = 5, after = 6 },
+]
+
+[[waves]]
+name = "Two loaders"
+special = true
+foes = [
+    { prefab = "machines/loader", count = 2, every = 8 },
+    { prefab = "machines/drone", count = 4, after = 4, every = 3 },
+]
+
+[[waves]]
+name = "A swarm"
+most = 9
+foes = [{ prefab = "machines/drone", count = 10, every = 0.7 }]
+
+[[waves]]
+name = "The night shift"
+foes = [
+    { prefab = "machines/gunner", count = 5, every = 2 },
+    { prefab = "machines/loader", after = 6 },
+    { prefab = "machines/bomber", count = 5, after = 12 },
+]
+
+[[waves]]
+name = "Fire everywhere"
+most = 10
+foes = [{ prefab = "machines/bomber", count = 16, every = 0.6 }]
+
+[[waves]]
+name = "All of them"
+most = 8
+foes = [
+    { prefab = "machines/drone", count = 5 },
+    { prefab = "machines/gunner", count = 4, after = 5, places = ["balcony"] },
+    { prefab = "machines/loader", count = 2, after = 12, every = 6 },
+    { prefab = "machines/bomber", count = 6, after = 20 },
+]
+
+[[waves]]
+name = "The foreman"
+special = true
+foes = [
+    { prefab = "machines/foreman", changes.health.most = 1200 },
+    { prefab = "machines/bomber", count = 6, after = 15, every = 6 },
+]
+
+[endless]
+begin = 14
+grow = 3
+more = 0.6
+limit = 12
+tougher = 1.06
+foes = [
+    { prefab = "machines/drone", weight = 3 },
+    { prefab = "machines/bomber", weight = 3 },
+    { prefab = "machines/gunner", costs = 1.6, weight = 3 },
+    { prefab = "machines/loader", costs = 4, weight = 1.2, most = 3 },
+]
+special = [{ every = 5, name = "The foreman returns", foes = [{ prefab = "machines/foreman" }] }]

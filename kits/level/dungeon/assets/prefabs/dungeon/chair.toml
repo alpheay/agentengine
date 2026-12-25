@@ -1,0 +1,5 @@
+# A chair. It looks to the front, so its back is at +Z.
+spawned = true
+mesh.model.file = "models/dungeon/chair.glb"
+surface = "wood"
+collider = { shape.box.size = [0.46, 0.47, 0.46], offset = [0, 0.23, 0] }

@@ -1,0 +1,11 @@
+# A chest that opens when somebody uses it. `doors::step` returns `opened`, so that a game knows when to give something.
+spawned = true
+mesh.model.file = "models/dungeon/chest.glb"
+surface = "wood"
+collider = { shape.box.size = [1.2, 0.45, 0.93], offset = [0, 0.22, -0.02] }
+
+# Its origin is at the hinge.
+[parts.lid]
+at = [0, 0.38, 0.42]
+mesh.model.file = "models/dungeon/chest-lid.glb"
+opens = { by = "hand", reach = 2.2, turn = [70, 0, 0], seconds = 0.5, sounds = ["chest-open", "chest-close"] }

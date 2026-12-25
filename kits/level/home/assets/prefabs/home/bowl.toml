@@ -1,0 +1,6 @@
+# A bowl.
+spawned = true
+mesh.model.file = "models/home/bowl.glb"
+surface = "stone"
+collider = { shape.box.size = [0.43, 0.14, 0.43], offset = [0, 0.07, 0] }
+body = { mass = 0.4 }

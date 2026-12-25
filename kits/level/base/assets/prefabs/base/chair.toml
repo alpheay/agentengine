@@ -1,0 +1,5 @@
+# A chair with arms.
+spawned = true
+mesh.model.file = "models/base/chair.glb"
+surface = "metal"
+collider = { shape.box.size = [0.8, 0.75, 0.7], offset = [0, 0.375, 0] }

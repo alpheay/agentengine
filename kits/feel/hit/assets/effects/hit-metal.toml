@@ -1,0 +1,34 @@
+about = "Steel on steel, or a blow that a shield stops: a short flash and sparks that spray back (+Z) and jump on the ground."
+duration = 0.1
+loop = false
+
+[emitters.star]
+burst = 1
+speed = 0
+lifetime = 0.1
+size = { value = 0.55, over_life = [[0, 0.6], [0.3, 1], [1, 0.6]] }
+color = "#ffe0a0"
+alpha = [[0, 1], [0.4, 0.8], [1, 0]]
+angle = [0, 360]
+texture = "flare"
+blend = "add"
+soft = 0
+layer = 3
+
+[emitters.sparks]
+burst = 26
+shape = { cone = { angle = 58 } }
+direction = [0, 0.5, 1]
+lifetime = [0.18, 0.5]
+speed = [2, 6.5]
+gravity = 9.8
+drag = 1.5
+size = { value = [0.022, 0.045], over_life = [1, 0.8, 0.2] }
+color = [[0, "#fff6da"], [0.3, "#ffd070"], [0.7, "#ff8a26"], [1, "#c83200"]]
+brightness = 2
+alpha = [[0, 1], [0.7, 1], [1, 0]]
+collide = { planes = [{ point = [0, -1, 0] }], bounce = 0.4, friction = 0.25 }
+draw = { stretched = { by_speed = 0.05 } }
+texture = "spark"
+blend = "add"
+layer = 2

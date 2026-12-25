@@ -1,0 +1,25 @@
+# The way of a new player, with real clicks and keys: `agentengine test first-minute`.
+start --seed 1
+step 60
+expect menus/page == title
+act title/entries/play click
+until menus/playing == dock --max 200
+step 100
+expect run/task == "Look for the crew"
+let steps = world/player/transform/position/z
+hold w; step 60; release w
+expect world/player/transform/position/z != $steps
+expect run/teaches == {sprint: Run}
+# A shot, and a new magazine.
+hold shoot; step 3; release shoot; step 40
+expect world/player.pistol/gun/shots == 11
+tap reload; step 100
+expect world/player.pistol/gun/shots == 12
+# Pause, and on again.
+tap escape; step 30
+expect menus/page == pause
+let then = run/learns
+step 60
+expect run/learns == $then
+tap escape; step 60
+expect menus/page == game

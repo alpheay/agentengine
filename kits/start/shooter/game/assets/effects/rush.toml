@@ -1,0 +1,24 @@
+about = "Iron over a metal floor: sparks and dust at the feet of somebody who rushes ahead. Call it every few ticks."
+duration = 0.2
+loop = false
+[emitters.sparks]
+burst = 22
+shape = { sphere = { radius = 0.9 } }
+lifetime = [0.25, 0.7]
+speed = [3, 9]
+gravity = 12
+size = { value = [0.03, 0.08], over_life = [1, 0] }
+color = [[0, "#fff3c0"], [0.4, "#ffb040"], [1, "#ff4a18"]]
+brightness = 3
+texture = "spark"
+blend = "add"
+draw = { stretched = { by_speed = 0.05 } }
+[emitters.dust]
+burst = 5
+shape = { sphere = { radius = 0.8 } }
+lifetime = [0.5, 0.9]
+speed = [0.5, 1.6]
+size = { value = [1, 1.8], over_life = [0.6, 1.4] }
+color = "#8d8a99"
+alpha = [[0, 0], [0.15, 0.4], [1, 0]]
+texture = "smoke"

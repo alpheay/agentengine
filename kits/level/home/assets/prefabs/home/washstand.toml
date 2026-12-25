@@ -1,0 +1,5 @@
+# A basin below a mirror. Its back is at the origin.
+spawned = true
+[parts]
+basin = { prefab = "home/basin", at = [0, 0, 0] }
+mirror = { prefab = "home/mirror", at = [0, 1.62, 0] }

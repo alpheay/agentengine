@@ -1,0 +1,5 @@
+letter = "p"
+prefab = "home/plant"
+size = 0.85
+turn = 180
+color = "#59b947"

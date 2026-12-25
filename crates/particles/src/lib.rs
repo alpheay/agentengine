@@ -26,4 +26,4 @@ pub use file::read;
 pub use library::{names, source};
 pub use particles::{FlatEye, FlatItem, Particles};
 pub use report::Report;
-pub use textures::Picture;
+pub use textures::{Picture, textures};

@@ -1,0 +1,67 @@
+# The great frog, four units wide. `idle`, `puff` (it takes a deep breath), `call`, `crouch`, `leap`, `land`, `hurt`. `shade` lies
+# below him, and `mark` where he comes down.
+pixels_per_unit = 16
+
+clips.idle = { frames = ["idle-0", "idle-1", "idle-2", "idle-3", "idle-4"], fps = 6, mode = "loop" }
+clips.puff = { frames = ["puff-0", "puff-1", "puff-2", "puff-3", "puff-4", "puff-5", "puff-6"], fps = 12, mode = "once" }
+clips.call = { frames = ["call-0", "call-1", "call-2"], fps = 12, mode = "loop" }
+clips.hurt = { frames = ["hurt-0", "hurt-1", "hurt-2"], fps = 12, mode = "once" }
+clips.crouch = { frames = ["leap-4", "leap-5"], fps = 10, mode = "once" }
+clips.leap = { frames = ["leap-0", "leap-1", "leap-2", "leap-3"], fps = 10, mode = "once" }
+clips.land = { frames = ["leap-4", "leap-5", "leap-4"], fps = 12, mode = "once" }
+
+[frames]
+call-0 = [272, 128, 80, 50]
+call-1 = [0, 128, 76, 52]
+call-2 = [408, 66, 72, 56]
+hurt-0 = [0, 0, 64, 66]
+hurt-1 = [64, 0, 64, 66]
+hurt-2 = [128, 0, 70, 64]
+idle-0 = [76, 128, 64, 52]
+idle-1 = [140, 128, 64, 52]
+idle-2 = [352, 128, 68, 50]
+idle-3 = [420, 128, 68, 50]
+idle-4 = [204, 128, 68, 52]
+leap-0 = [198, 0, 60, 64]
+leap-1 = [398, 0, 62, 62]
+leap-2 = [0, 66, 64, 62]
+leap-3 = [64, 66, 64, 62]
+leap-4 = [204, 128, 68, 52]
+leap-5 = [0, 180, 76, 46]
+mark = [76, 180, 72, 32]
+puff-0 = [258, 0, 66, 64]
+puff-1 = [338, 66, 70, 58]
+puff-2 = [128, 66, 66, 60]
+puff-3 = [194, 66, 70, 60]
+puff-4 = [264, 66, 74, 60]
+puff-5 = [324, 0, 74, 64]
+puff-6 = [324, 0, 74, 64]
+shade = [148, 180, 68, 24]
+
+[pivots]
+call-0 = [0.500000, 0.060000]
+call-1 = [0.500000, 0.057692]
+call-2 = [0.500000, 0.053571]
+hurt-0 = [0.468750, -0.015152]
+hurt-1 = [0.468750, -0.015152]
+hurt-2 = [0.485714, -0.015625]
+idle-0 = [0.500000, -0.019231]
+idle-1 = [0.500000, -0.019231]
+idle-2 = [0.500000, -0.020000]
+idle-3 = [0.500000, -0.020000]
+idle-4 = [0.500000, -0.019231]
+leap-0 = [0.533333, 0.015625]
+leap-1 = [0.516129, -0.080645]
+leap-2 = [0.500000, -0.048387]
+leap-3 = [0.500000, -0.016129]
+leap-4 = [0.500000, -0.019231]
+leap-5 = [0.500000, -0.021739]
+mark = [0.500000, 0.500000]
+puff-0 = [0.515152, -0.015625]
+puff-1 = [0.514286, -0.017241]
+puff-2 = [0.515152, -0.016667]
+puff-3 = [0.514286, -0.016667]
+puff-4 = [0.513514, -0.016667]
+puff-5 = [0.513514, -0.015625]
+puff-6 = [0.513514, -0.015625]
+shade = [0.500000, 0.500000]

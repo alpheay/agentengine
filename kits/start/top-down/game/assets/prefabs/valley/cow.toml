@@ -1,0 +1,6 @@
+# It has stayed at the old farm. It is tame.
+extends = "cow-brown"
+spawned = true
+wild = { shy = 0, roams = 1.5, walks = 0.7 }
+walker = { radius = 0.4, moves = false, approach = true, reach = 0.5 }
+feet = { reach = 1 }                            # The slopes at the edge of the valley are steep.

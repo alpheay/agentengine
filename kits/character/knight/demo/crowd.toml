@@ -1,0 +1,277 @@
+# Fifty persons from eight models. No two that stand beside each other look the same: other colours, proportions,
+# weapons and tempo. The two in front show how a scene makes one more of its own.
+[entities.sky]
+sky = { mood = "day", sun = [38, 150], occlusion = 1, smoothing = "best" }
+[entities.camera]
+at = [0, 4.0, 12.6]
+transform.rotation = [-15, 0, 0]
+camera.fov = 36
+[entities.floor]
+at = [0, -0.5, 0]
+mesh.box.size = [120, 1, 120]
+solid = {}
+material = { color = "#83925f", roughness = 0.95 }
+[entities.p1]
+prefab = "barbarian-chief"
+at = [-1.32, 0, 2.24]
+transform.rotation = [0, 211, 0]
+animator.speed = 0.89
+[entities.p2]
+prefab = "skeleton-burnt"
+at = [1.43, 0, 2.29]
+transform.rotation = [0, 137, 0]
+animator.speed = 1.07
+[entities.p3]
+prefab = "mage"
+at = [-2.43, 0, 2.35]
+transform.rotation = [0, 212, 0]
+animator.speed = 0.87
+[entities.p4]
+prefab = "skeleton-guard"
+at = [2.45, 0, 2.54]
+transform.rotation = [0, 137, 0]
+animator.speed = 0.91
+[entities.p5]
+prefab = "ranger"
+at = [-3.84, 0, 2.46]
+transform.rotation = [0, 223, 0]
+animator.speed = 0.86
+animator.state = "wave"
+[entities.p6]
+prefab = "skeleton-mage"
+at = [3.69, 0, 2.70]
+transform.rotation = [0, 139, 0]
+animator.speed = 0.88
+[entities.p7]
+prefab = "barbarian"
+at = [-4.94, 0, 2.81]
+transform.rotation = [0, 205, 0]
+animator.speed = 1.10
+[entities.p8]
+prefab = "skeleton-cursed"
+at = [4.98, 0, 2.62]
+transform.rotation = [0, 157, 0]
+animator.speed = 0.86
+[entities.p9]
+prefab = "knight"
+at = [-6.13, 0, 2.78]
+transform.rotation = [0, 213, 0]
+animator.speed = 1.11
+animator.state = "cheer"
+[entities.p10]
+prefab = "skeleton-warrior"
+at = [6.15, 0, 2.72]
+transform.rotation = [0, 154, 0]
+animator.speed = 0.90
+[entities.p11]
+prefab = "knight-guard"
+at = [-7.41, 0, 2.85]
+transform.rotation = [0, 223, 0]
+animator.speed = 1.12
+[entities.p12]
+prefab = "skeleton"
+at = [7.43, 0, 2.84]
+transform.rotation = [0, 149, 0]
+animator.speed = 0.98
+[entities.p13]
+prefab = "mage-fire"
+at = [-1.85, 0, 0.58]
+transform.rotation = [0, 208, 0]
+animator.speed = 1.10
+[entities.p14]
+prefab = "skeleton-frost"
+at = [2.01, 0, 0.64]
+transform.rotation = [0, 144, 0]
+animator.speed = 1.07
+[entities.p15]
+prefab = "rogue-hooded"
+at = [-3.00, 0, 0.65]
+transform.rotation = [0, 223, 0]
+animator.speed = 0.99
+animator.state = "wave"
+[entities.p16]
+prefab = "skeleton-necromancer"
+at = [3.12, 0, 0.55]
+transform.rotation = [0, 149, 0]
+animator.speed = 0.98
+[entities.p17]
+prefab = "barbarian-red"
+at = [-4.30, 0, 0.93]
+transform.rotation = [0, 215, 0]
+animator.speed = 1.08
+animator.state = "cheer"
+[entities.p18]
+prefab = "skeleton-champion"
+at = [4.21, 0, 0.92]
+transform.rotation = [0, 146, 0]
+animator.speed = 0.87
+[entities.p19]
+prefab = "ranger-forest"
+at = [-5.57, 0, 1.08]
+transform.rotation = [0, 209, 0]
+animator.speed = 0.88
+animator.state = "cheer"
+[entities.p20]
+prefab = "skeleton-rogue"
+at = [5.46, 0, 1.11]
+transform.rotation = [0, 139, 0]
+animator.speed = 0.96
+[entities.p21]
+prefab = "mage-elder"
+at = [-6.82, 0, 0.85]
+transform.rotation = [0, 204, 0]
+animator.speed = 0.87
+[entities.p22]
+prefab = "skeleton-mage"
+at = [6.76, 0, 1.20]
+transform.rotation = [0, 154, 0]
+animator.speed = 0.90
+[entities.p23]
+prefab = "knight-blue"
+at = [-8.00, 0, 0.96]
+transform.rotation = [0, 223, 0]
+animator.speed = 1.14
+animator.state = "cheer"
+[entities.p24]
+prefab = "skeleton-guard"
+at = [7.93, 0, 1.22]
+transform.rotation = [0, 136, 0]
+animator.speed = 0.97
+[entities.p25]
+prefab = "rogue"
+at = [-1.37, 0, -1.18]
+transform.rotation = [0, 227, 0]
+animator.speed = 0.99
+[entities.p26]
+prefab = "skeleton-warrior"
+at = [1.45, 0, -1.10]
+transform.rotation = [0, 139, 0]
+animator.speed = 1.10
+[entities.p27]
+prefab = "rogue-night"
+at = [-2.63, 0, -1.02]
+transform.rotation = [0, 208, 0]
+animator.speed = 1.02
+[entities.p28]
+prefab = "skeleton-rogue"
+at = [2.58, 0, -1.15]
+transform.rotation = [0, 152, 0]
+animator.speed = 0.96
+[entities.p29]
+prefab = "ranger-hunter"
+at = [-3.86, 0, -0.98]
+transform.rotation = [0, 203, 0]
+animator.speed = 0.95
+[entities.p30]
+prefab = "skeleton-frost"
+at = [3.87, 0, -1.05]
+transform.rotation = [0, 147, 0]
+animator.speed = 1.01
+[entities.p31]
+prefab = "knight-black"
+at = [-4.94, 0, -0.65]
+transform.rotation = [0, 227, 0]
+animator.speed = 0.99
+[entities.p32]
+prefab = "skeleton-necromancer"
+at = [4.96, 0, -0.66]
+transform.rotation = [0, 150, 0]
+animator.speed = 1.05
+[entities.p33]
+prefab = "rogue-duelist"
+at = [-6.16, 0, -0.88]
+transform.rotation = [0, 212, 0]
+animator.speed = 0.89
+[entities.p34]
+prefab = "skeleton"
+at = [6.20, 0, -0.60]
+transform.rotation = [0, 153, 0]
+animator.speed = 0.86
+[entities.p35]
+prefab = "knight"
+at = [-7.47, 0, -0.46]
+transform.rotation = [0, 226, 0]
+animator.speed = 1.05
+animator.state = "cheer"
+[entities.p36]
+prefab = "skeleton-cursed"
+at = [7.25, 0, -0.58]
+transform.rotation = [0, 157, 0]
+animator.speed = 0.88
+[entities.p37]
+prefab = "barbarian-chief"
+at = [-1.79, 0, -3.09]
+transform.rotation = [0, 220, 0]
+animator.speed = 0.93
+[entities.p38]
+prefab = "skeleton-burnt"
+at = [1.87, 0, -2.76]
+transform.rotation = [0, 140, 0]
+animator.speed = 0.97
+[entities.p39]
+prefab = "ranger"
+at = [-3.07, 0, -2.92]
+transform.rotation = [0, 216, 0]
+animator.speed = 1.12
+[entities.p40]
+prefab = "skeleton-cursed"
+at = [2.98, 0, -2.95]
+transform.rotation = [0, 137, 0]
+animator.speed = 1.05
+[entities.p41]
+prefab = "knight-blue"
+at = [-4.41, 0, -2.63]
+transform.rotation = [0, 210, 0]
+animator.speed = 1.15
+animator.state = "cheer"
+[entities.p42]
+prefab = "skeleton-mage"
+at = [4.19, 0, -2.71]
+transform.rotation = [0, 134, 0]
+animator.speed = 1.07
+[entities.p43]
+prefab = "mage"
+at = [-5.48, 0, -2.55]
+transform.rotation = [0, 203, 0]
+animator.speed = 0.97
+animator.state = "cast_raise"
+[entities.p44]
+prefab = "skeleton-warrior"
+at = [5.54, 0, -2.65]
+transform.rotation = [0, 142, 0]
+animator.speed = 0.86
+[entities.p45]
+prefab = "barbarian"
+at = [-6.81, 0, -2.61]
+transform.rotation = [0, 215, 0]
+animator.speed = 0.99
+animator.state = "taunt"
+[entities.p46]
+prefab = "skeleton-rogue"
+at = [6.62, 0, -2.31]
+transform.rotation = [0, 154, 0]
+animator.speed = 0.93
+[entities.p47]
+prefab = "rogue"
+at = [-8.02, 0, -2.33]
+transform.rotation = [0, 203, 0]
+animator.speed = 1.09
+[entities.p48]
+prefab = "skeleton-necromancer"
+at = [7.88, 0, -2.50]
+transform.rotation = [0, 151, 0]
+animator.speed = 0.92
+[entities.own]
+prefab = "knight"
+at = [-0.75, 0, 4.7]
+transform.rotation = [0, 205, 0]
+look.colors = { "#d93e43" = "#e0a030", "#778185" = "#c9b48a" }
+build = { height = 0.92, width = 1.12, head = 1.1 }
+remove = ["parts.helmet", "parts.visor", "parts.sword"]
+parts.sword.prefab = "blades/mace"
+[entities.foe]
+prefab = "skeleton-warrior"
+at = [0.85, 0, 4.6]
+transform.rotation = [0, 160, 0]
+look.colors = { "#66233b" = "#2c5f4a" }
+build = { height = 1.1, legs = 1.12 }

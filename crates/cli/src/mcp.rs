@@ -36,7 +36,12 @@ const COMMANDS: usize = 60;
 const INSTRUCTIONS: &str = "\
 Builds, runs, inspects and tests a game made with Agent Engine. One round is one call: change the code, then \
 `game` with action `restart` and a script such as `until player/on_floor; send jump; step 20; state player; shot`. \
-Pictures of a script come back with its answer. The game stands still between calls.";
+Pictures of a script come back with its answer. The game stands still between calls. `kits` has finished pieces of \
+many kinds: look there before you make a character, a camera, a movement, a level or a system yourself. `recipes` \
+tells how something is done, with the lines to copy, also by the words of Unity, Godot and Unreal. `check` with \
+`critic` tells what players would criticise: use it before you call something finished. A person feels better than you \
+whether a jump is right: name the values in `dials.toml`, and the step `tune` in `play` gives them sliders in the \
+window of the game.";
 
 /// A call on its way, by the number that the client gave it.
 struct Call {
@@ -319,6 +324,21 @@ fn checked(name: &str, args: &Value) -> Result<()> {
     if several {
         clash("views", &["view", "eye", "target", "overlays", "size"])?;
     }
+    if name == "kits" {
+        for (one, others) in [("add", &["words", "sheet"][..]), ("update", &["add", "force", "words", "sheet"])] {
+            if given(&args[one]) {
+                clash(one, others)?;
+            }
+        }
+    }
+    if args["motion"] == true {
+        clash("motion", &["try", "record"])?;
+    }
+    if name == "check" && args["critic"] == true {
+        clash("critic", &["types"])?;
+    } else if name == "check" && given(&args["script"]) {
+        return Err(Problem::usage("`script` is only for `critic`").fix("set `critic` too, or use the tool `play`"));
+    }
     if args["try"] == true { clash("try", &["record"]) } else { Ok(()) }
 }
 
@@ -357,6 +377,7 @@ fn command(name: &str, args: &Value) -> Result<(String, Vec<Word>)> {
             if action == "new" {
                 words.extend(text("name").map(|name| name.as_str().into()));
                 words.extend((args["flat"] == true).then(|| "--flat".into()));
+                option(&mut words, "--start", text("start"));
             }
             words.extend(text("options").iter().flat_map(|options| options.split_whitespace()).map(Word::from));
             if action == "run" || action == "restart" {
@@ -366,11 +387,14 @@ fn command(name: &str, args: &Value) -> Result<(String, Vec<Word>)> {
         }
         "play" => {
             let script = text("script").ok_or_else(|| Problem::usage("`play` needs a `script`"))?;
-            let command = if args["try"] == true {
+            let command = if args["motion"] == true {
+                "motion"
+            } else if args["try"] == true {
                 "try"
             } else if let Some(file) = text("record") {
                 words.push(file.as_str().into());
                 words.extend((args["replace"] == true).then(|| "--replace".into()));
+                words.extend((args["won"] == true).then(|| "--won".into()));
                 "record"
             } else {
                 "do"
@@ -410,6 +434,26 @@ fn command(name: &str, args: &Value) -> Result<(String, Vec<Word>)> {
                 "shot".into()
             }
         }
+        "kits" if args["update"] == true => "add".into(),
+        "kits" if !list("add").is_empty() => {
+            words.extend((args["force"] == true).then(|| "--force".into()));
+            words.extend(list("add").iter().map(|name| name.as_str().into()));
+            "add".into()
+        }
+        "kits" => {
+            words.extend((args["sheet"] == true).then(|| "--sheet".into()));
+            words.extend(text("words").iter().flat_map(|words| words.split_whitespace()).map(Word::from));
+            "kits".into()
+        }
+        "recipes" => {
+            words.extend(text("words").iter().flat_map(|words| words.split_whitespace()).map(Word::from));
+            "recipes".into()
+        }
+        "check" if args["critic"] == true => {
+            // A single word would be taken for a file.
+            words.extend(text("script").map(|script| (script + "\n").as_str().into()));
+            "critic".into()
+        }
         "check" => {
             words.extend((args["types"] == true).then(|| "--types".into()));
             "check".into()
@@ -418,6 +462,13 @@ fn command(name: &str, args: &Value) -> Result<(String, Vec<Word>)> {
             words.push("--again".into());
             words.extend(text("accept").filter(|file| file != "all").map(|file| file.as_str().into()));
             "record".into()
+        }
+        "test" if args["playtest"].is_number() => {
+            words.extend(["--time".into(), args["playtest"].to_string().as_str().into()]);
+            for (key, option) in [("scene", "--scene"), ("won", "--won"), ("compare", "--compare")] {
+                words.extend(text(key).into_iter().flat_map(|value| [option.into(), value.as_str().into()]));
+            }
+            "playtest".into()
         }
         "test" => {
             words.extend(text("name").map(|name| name.as_str().into()));
@@ -429,8 +480,8 @@ fn command(name: &str, args: &Value) -> Result<(String, Vec<Word>)> {
 }
 
 const ACTIONS: [&str; 6] = ["run", "restart", "quit", "list", "doctor", "new"];
-const LOOKS: [&str; 11] =
-    ["state", "describe", "ui", "inspect", "log", "stats", "scenes", "scenarios", "controls", "hash", "list"];
+const LOOKS: [&str; 12] =
+    ["state", "describe", "ui", "inspect", "log", "stats", "scenes", "scenarios", "controls", "player", "hash", "list"];
 
 /// The answer to a call: text, then the pictures themselves.
 fn content(context: &mut Context, problem: Option<Problem>) -> Value {
@@ -444,7 +495,8 @@ fn content(context: &mut Context, problem: Option<Problem>) -> Value {
         if file.metadata().is_ok_and(|data| data.len() > PICTURE) {
             text += &format!("\n{} is too large to come with this answer: ask for a smaller `size`", file.display());
         } else if let Ok(bytes) = std::fs::read(file) {
-            pictures.push(json!({"type": "image", "data": base64(&bytes), "mimeType": "image/png"}));
+            let kind = if bytes.starts_with(b"\xff\xd8") { "image/jpeg" } else { "image/png" };
+            pictures.push(json!({"type": "image", "data": base64(&bytes), "mimeType": kind}));
         }
     }
     if hidden > 0 {
@@ -500,16 +552,19 @@ fn tools(commands: &str) -> Value {
             "keep": text("run: when a forgotten game ends, such as 2h. 15m without it"),
             "name": text("new: the name of the game, which is also its folder"),
             "flat": flag("new: a game in two dimensions"),
+            "start": text("new: begin with a finished small game, a piece of the group `start` of `kits`"),
             "options": text("More options as on the command line, such as `--release --bin NAME`"),
             "folder": folder,
         })),
         tool("play", format!("Run steps in the game, separated by ; or lines, up to the first that fails. Pictures of `shot` come back too.\n{steps}{known}"), false, &["script"], json!({
             "script": text("Such as: send jump; step 20; expect player/on_floor == false; state player; shot"),
             "try": flag("Put everything back afterwards, and tell what the script has changed"),
+            "motion": flag("Measure how it all moves meanwhile: trembling, sliding feet, jumps, late answers. No picture shows that"),
             "record": text("Keep it as a recording in this file, such as tests/jump.replay"),
             "replace": flag("With `record`, when there is already such a file"),
+            "won": flag("With `record`: keep it only if the game is won at the end, as `Game::playtest` tells it"),
         })),
-        tool("look", "Read the game without changing it: values of the state by path, its types and commands (`describe`), widgets, what is visible, events and output (`log`), times of ticks (`stats`).".into(), true, &[], json!({
+        tool("look", "Read the game without changing it: values of the state by path, its types and commands (`describe`), widgets, what is visible, events and output (`log`), times of ticks (`stats`), settings and progress of the `player`.".into(), true, &[], json!({
             "what": {"type": "string", "enum": LOOKS, "description": "`state` without it"},
             "paths": list("string", "state: such as `player/health`. * matches within one key. Without paths an outline of all"),
             "depth": number("state: how many levels to show"),
@@ -519,19 +574,37 @@ fn tools(commands: &str) -> Value {
             "level": text("log: debug, info, warn or error"),
         })),
         tool("picture", "Look at the game: returns the picture itself, and its path.".into(), true, &[], json!({
-            "view": text("A view of the game by its name, or one thing alone: `effect:fire` in moments of its life, `prefab:coin`, `model:fox`"),
+            "view": text("A view of the game by its name, or one thing alone: `effect:fire` in moments of its life, `prefab:coin`, `model:fox`, `material:oak`"),
             "eye": list("number", "Instead: the place to look from, x y z"),
             "target": list("number", "and the place to look at"),
             "views": list("string", "Several views side by side in one picture"),
             "overlays": list("string", "What to draw on top, such as `physics` or `names`"),
             "size": text("1024x576 without it"),
         })),
-        tool("check", "Find all mistakes at once: compiler errors and warnings, and scene and data files. The running game is not touched.".into(), true, &[], json!({
-            "types": flag("Only compile and parse, without starting the game"),
+        tool("kits", "Finished pieces for a game: characters, cameras, movements, materials, levels, sounds, systems, starting points. One line each; a name tells all about one with its picture and how to use it; `add` copies pieces into the game, where they can be changed.".into(), false, &[], json!({
+            "words": text("What it should be, such as `sword fight`, a group such as `character`, or the name of one. All without it"),
+            "sheet": flag("The pictures of those that fit, in one picture"),
+            "add": list("string", "Instead: copy these pieces into the game, with what they need"),
+            "force": flag("With `add`: also replace files that the game has changed"),
+            "update": flag("Instead: bring the pieces of the game up to date with its engine"),
             "folder": folder,
         })),
-        tool("test", "Run the tests of cargo, the scripts tests/*.play and the recordings tests/*.replay.".into(), false, &[], json!({
+        tool("recipes", "How games do what they need, such as a locked door, a dash, a boss with phases or high scores: the lines for the scene and the code with their places, tested. The best answer comes whole.".into(), true, &[], json!({
+            "words": text("A question or some words, also those of other engines, such as `coroutine` or `NavMeshAgent`; the name of one; `unity` for the table of what is what. All without it"),
+            "folder": folder,
+        })),
+        tool("check", "Find all mistakes at once: compiler errors and warnings, and scene and data files. With `critic` also what players would criticise. The running game is not touched.".into(), true, &[], json!({
+            "types": flag("Only compile and parse, without starting the game"),
+            "critic": flag("Instead: play the game in copies and judge it: placeholders, texts that cannot be read, silent actions, stiff figures, dead keys, menus, speed. With places, fixes and a picture"),
+            "script": text("What `critic` plays, as in `play`: show fights, menus and the end. Without it the game plays itself"),
+            "folder": folder,
+        })),
+        tool("test", "Run the tests of cargo, the scripts tests/*.play and the recordings tests/*.replay. Or let bots play the game.".into(), false, &[], json!({
             "name": text("Only what contains this"),
+            "playtest": number("Instead, bots play the game for so many seconds and tell crashes, traps, dead ends, what nobody comes to, and how hard it is. 30 is a good start"),
+            "scene": text("For playtest: begin only here"),
+            "won": text("For playtest: when it is won, such as `page == Won`"),
+            "compare": text("For playtest: other values of a table, such as `foe/harm=10,14`"),
             "accept": text("Instead, after a wanted change: a recording such as tests/jump.replay, or `all`. Tells what comes out differently, and takes that as right from now on"),
             "folder": folder,
         })),
@@ -564,6 +637,8 @@ mod tests {
         bad("picture", json!({"views": ["a", "b"], "size": "9x9"}), ["`views`", "`size`"]);
         bad("picture", json!({"eye": [1, "2", 3]}), ["`eye`", "each a number"]);
         bad("game", json!({"action": "restart", "seed": 5}), ["`seed` is only for `run`", "`restart`"]);
+        bad("kits", json!({"add": ["knight"], "words": "sword"}), ["`add`", "`words`"]);
+        bad("kits", json!({"update": true, "add": ["knight"]}), ["`update`", "`add`"]);
         bad("game", json!(["run"]), ["have to be an object", "[\"run\"]"]);
         for (name, args) in [
             (
@@ -573,6 +648,7 @@ mod tests {
             ("game", json!({"action": "run", "keep": 60, "script": "step"})),
             ("look", json!({"since": 5, "what": "log", "paths": []})),
             ("test", Value::Null),
+            ("kits", json!({"add": ["knight"], "force": true, "words": ""})),
         ] {
             checked(name, &args).unwrap();
         }
@@ -608,6 +684,11 @@ mod tests {
             "run|--seed|5|--window|step 5; shot"
         );
         assert_eq!(line("play", json!({"script": "step", "try": true})), "try|step\n");
+        assert_eq!(line("play", json!({"script": "step", "motion": true})), "motion|step\n");
+        assert_eq!(line("check", json!({"critic": true, "script": "step"})), "critic|step\n");
+        assert_eq!(line("check", json!({"critic": true})), "critic");
+        assert!(checked("check", &json!({"script": "step"})).is_err());
+        assert!(checked("check", &json!({"critic": true, "types": true})).is_err());
         assert_eq!(line("look", json!({"paths": ["a", "b"], "depth": 2})), "state|--depth|2|a|b");
         assert_eq!(line("look", json!({"paths": ["a"], "full": true})), "state|--full|a");
         assert_eq!(line("test", json!({"accept": "tests/a.replay"})), "record|--again|tests/a.replay");
@@ -617,6 +698,14 @@ mod tests {
             "shot|--eye|0,2,5.5|--size|1024x576|--overlay|physics"
         );
         assert_eq!(line("picture", json!({"views": ["a", "b"]})), "sheet|a,b");
+        assert_eq!(line("kits", json!({"words": "sword fight", "sheet": true})), "kits|--sheet|sword|fight");
+        assert_eq!(line("kits", json!({"add": ["a/b", "c"], "force": true})), "add|--force|a/b|c");
+        assert_eq!(line("kits", json!({"update": true})), "add");
+        assert_eq!(line("recipes", json!({"words": "door key"})), "recipes|door|key");
+        assert_eq!(
+            line("game", json!({"action": "new", "name": "hold", "start": "shooter"})),
+            "new|hold|--start|shooter"
+        );
         assert!(command("game", &json!({"action": "fly"})).is_err() && command("fly", &json!({})).is_err());
     }
 }

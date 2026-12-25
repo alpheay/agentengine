@@ -1,0 +1,10 @@
+# A ranger with a bow. She aims at where you run to, and goes aside after each arrow.
+extends = "ranger"
+spawned = true
+remove = ["parts.bow"]
+health = { most = 45, team = "foes" }
+enemy = { walk = 1.8, run = 4.4, flees = 0.3, sight = 18 }
+voice = "woman"
+[parts.gun]
+prefab = "arms/bow"
+gun = { harm = 13, head = 1 }

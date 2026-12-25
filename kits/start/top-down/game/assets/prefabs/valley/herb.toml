@@ -1,0 +1,4 @@
+# What a herb looks like where it grows.
+extends = "nature/bluebells"
+spawned = true
+transform.scale = [0.8, 0.8, 0.8]

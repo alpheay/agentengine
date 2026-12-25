@@ -1,7 +1,6 @@
 //! Poses for pictures, which are drawn between two steps.
 use crate::animator::Animator;
-use crate::feet::Feet;
-use crate::library::Library;
+use crate::library::{Library, Own};
 use crate::machine::Machine;
 use crate::rig::Shown;
 use crate::skeleton::Pose;
@@ -33,10 +32,10 @@ impl Poses {
             .all::<Animator>()
             .filter_map(|(entity, animator)| {
                 let machine = library.machine(&animator.model, &animator.graph).ok()?;
-                Some((entity, animator, machine, world.get::<Feet>(entity), world.global(entity)))
+                Some((entity, animator, machine, Own::of(world, entity)))
             })
             .collect();
-        let poses = jobs::map(&figures, |(_, animator, machine, feet, place)| machine.pose(animator, *feet, place));
+        let poses = jobs::map(&figures, |(_, animator, machine, own)| machine.pose(animator, own));
         let mut old = std::mem::take(&mut self.0);
         for ((entity, _, machine, ..), now) in figures.into_iter().zip(poses) {
             let before = old.remove(&entity).filter(|kept| kept.now.bones.len() == now.bones.len());

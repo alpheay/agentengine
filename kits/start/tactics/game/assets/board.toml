@@ -1,0 +1,56 @@
+# What makes a board a piece of a world. The cells are the prefabs in `assets/prefabs/ground`, by the name of the ground.
+
+often = 0.4                 # How often something small lies on a cell, from 0 to 1.
+under = ["nature/crag", "nature/crag-tall", "nature/rock-tall"]     # Hangs upside down under the board.
+
+# The camera: metres away for each cell of the board, how far it looks down, to which side, and how much nearer it comes
+# for a blow, from 0 to 1.
+far = 4.15
+pitch = -40
+yaw = 28
+lean = 0.12
+# How much of the picture a wide page takes at the bottom, such as a hand of cards: 0.25 is a quarter of its height. The
+# camera goes back until nobody on the board stands behind it, as it does for the other pages.
+bottom = 0
+
+# How quickly everything is shown.
+walk = 0.36                 # Seconds from one cell to the next.
+rest = 0.45                 # Seconds of rest after something has happened, before the next one acts.
+fast = 3                    # So much faster while Shift is held, or after a click.
+
+[small]
+grass = ["nature/daisies", "nature/fern", "nature/mushrooms", "nature/tulips", "nature/bluebells"]
+earth = ["nature/stone", "nature/fern"]
+stone = ["nature/stone"]
+sand = ["nature/stone", "nature/reeds"]
+snow = ["nature/stone"]
+
+# The board behind the title: ours to the left of the menu, and theirs to the right.
+[title]
+light = "night"
+below = "clouds"
+sounds = "night"
+ground = """
+--,..,::::,:--
+-..,,,,~~,::::
+...,...~~::;::
+,.,,..,__,;,::
+-..,.,.~~,;;:-
+--,./--~~-:,--
+"""
+heights = """
+00111011111200
+01110000011222
+01100000011122
+00000000000111
+00000000000010
+00000000000000
+"""
+things = """
+--.....ii.y.--
+-t..l.....w.ki
+.1.3..l..a..g.
+m...2.....b...
+-.4..5....p.n-
+--.r.--..-..--
+"""

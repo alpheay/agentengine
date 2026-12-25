@@ -1,0 +1,5 @@
+# Whoever walks into it comes out elsewhere: `door = { to = "inn/door" }`, the scene and the entity in it. `way` is the
+# direction in which one goes in, [0, 1] for a house seen from the street and [0, -1] for its inside.
+spawned = true
+transform2 = {}
+door = { to = "" }

@@ -1,0 +1,8 @@
+# Farmer Moss. What they say is in assets/dialogues/moss.txt.
+extends = "town/farmer"
+spawned = true
+collider2 = { layers = "folk", hits = "!hero" }
+walks = { faces = "four", clips = ["idle", "walk"], walk = 2 }
+usable = { text = "Talk", at = [0, 0.8, 0], reach = 2.1 }
+speaker = { name = "Farmer Moss", talk = "moss", color = "#6f8a2f", voice = "ui/letter-low", pitch = 1.0, portrait = "sprites/faces/moss.webp", head = 1.35 }
+stroll = { far = 1.2, speed = 1.1, rests = 5 }

@@ -1,0 +1,10 @@
+# From here the chosen hero could strike the one under the pointer.
+spawned = true
+
+[decal]
+picture = "textures/mark/stripes.png"
+color = "#58d0ffff"
+size = [1.9, 1.9]
+depth = 0.35
+glow = 1
+priority = 4

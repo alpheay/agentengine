@@ -1,0 +1,7 @@
+# The shop with a sign in orange.
+extends = "race/shop"
+parts.wall.material.color = "#a08a80"
+parts.sign.material.emission = "#ff9a2e"
+parts.shine.light.color = "#ffb060"
+parts.upper-1.material.emission = "#ffcf8a"
+parts.upper-3.material.emission = "#1c2130"

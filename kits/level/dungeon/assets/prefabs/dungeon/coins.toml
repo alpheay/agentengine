@@ -1,0 +1,3 @@
+# A heap of gold coins.
+spawned = true
+mesh.model.file = "models/dungeon/coins.glb"

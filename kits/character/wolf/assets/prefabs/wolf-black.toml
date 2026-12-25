@@ -1,0 +1,4 @@
+# A wolf for the night.
+extends = "wolf"
+spawned = true
+look.colors = { fur = "#33363f", light = "#6d727e" }

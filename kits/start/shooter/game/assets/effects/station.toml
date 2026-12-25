@@ -1,0 +1,16 @@
+about = "A station has given: motes rise before it."
+duration = 0.4
+loop = false
+[emitters.motes]
+rate = 90
+shape = { box = { size = [0.7, 1, 0.5] } }
+offset = [0, 0, -0.4]
+direction = [0, 1, 0]
+spread = 10
+lifetime = [0.4, 0.9]
+speed = [0.6, 1.8]
+size = { value = [0.03, 0.07], over_life = [1, 0.7, 0] }
+color = [[0, "#f0fff6"], [1, "#4dff9a"]]
+brightness = 2
+texture = "flare"
+blend = "add"

@@ -1,0 +1,21 @@
+# A long table with a meal that has waited for a long time, and four stools. Whoever sits there is 1.12 metres from the
+# middle, so that the legs hang down before the stool. Nobody bumps into the stools.
+spawned = true
+[parts.table]
+prefab = "dungeon/table-feast"
+[parts.seat-1]
+prefab = "dungeon/stool"
+remove = ["collider"]
+at = [-1.36, 0, -0.75]
+[parts.seat-2]
+prefab = "dungeon/stool"
+remove = ["collider"]
+at = [1.36, 0, -0.75]
+[parts.seat-3]
+prefab = "dungeon/stool"
+remove = ["collider"]
+at = [-1.36, 0, 0.75]
+[parts.seat-4]
+prefab = "dungeon/stool"
+remove = ["collider"]
+at = [1.36, 0, 0.75]

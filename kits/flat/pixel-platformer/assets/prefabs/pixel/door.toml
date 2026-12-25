@@ -1,0 +1,5 @@
+# A door. Its origin is the ground. To open it, with warm light behind it:
+# world.insert(door, SpriteAnimation::new("door-opens"));       `sprite.frame = "door-open"` is the same without the movement.
+spawned = true
+sprite = { image = "sprites/pixel/night.webp", frame = "door" }
+collider2 = { shape.box.size = [0.9, 1.8], offset = [0, 0.9], sensor = true }

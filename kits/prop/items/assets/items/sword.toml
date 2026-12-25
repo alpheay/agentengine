@@ -1,0 +1,12 @@
+name = "Sword"
+text = "Plain steel, and straight. Good enough for most quarrels."
+kind = "weapon"
+cell = [1, 0]
+worth = 60
+weight = 3
+prefab = "blades/sword"
+lies = { position = [-0.174, -0.254, 0.0], rotation = [0, 0, -35], scale = 0.76 }
+place = "hand"
+graph = "fighter"
+harm = 16
+with.blade = { to = [0, 1.1, 0], thick = 0.12, push = 3 }

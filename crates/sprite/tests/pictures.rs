@@ -64,6 +64,22 @@ fn corners(image: &Image) -> [[u8; 4]; 4] {
     [image.pixel(2, 2), image.pixel(5, 2), image.pixel(2, 5), image.pixel(5, 5)]
 }
 
+/// Whoever was spawned in this tick has not been animated yet.
+#[test]
+fn a_new_sprite_shows_how_its_clip_begins() -> Check {
+    let (mut world, art) = (World::new(), Art::default().pixels_per_unit(1.));
+    let row = Image::from_text("RGB", &[('R', color(RED)), ('G', color(GREEN)), ('B', color(BLUE))]);
+    art.insert("row", row, Sheet::grid(1, 1).clip("blink", [2, 0], 4.))?;
+    black(&mut world, 1.);
+    let hero = world.spawn("hero");
+    world.with(hero, Transform2::default()).with(hero, Sprite::new("row").size(1., 1.));
+    world.with(hero, SpriteAnimation::new("blink"));
+    assert_eq!(draw(&Shot::new(&world, &art, [4, 4]))?.pixel(2, 2), BLUE);
+    animate(&mut world, &art, 0.);
+    assert_eq!(world.get::<Sprite>(hero).map(|own| own.frame.clone()), Some(Frame::Number(2)));
+    Ok(())
+}
+
 #[test]
 fn an_image_keeps_its_colours_and_its_even_squares() -> Check {
     let (mut world, art) = (World::new(), art()?);
@@ -96,6 +112,9 @@ fn an_image_keeps_its_colours_and_its_even_squares() -> Check {
     // A part of the image as large as the whole one.
     assert_eq!(look(Sprite { region: Some([1, 0, 1, 1]), ..four().size(2., 2.) }, 0.)?, [GREEN; 4]);
     assert_eq!(look(Sprite { region: Some([0, 1, 2, 1]), ..four().size(2., 2.) }, 0.)?, [BLUE, WHITE, BLUE, WHITE]);
+    // Twice as wide and half as high, around its feet.
+    let flat = Sprite { stretch: Vec2::new(2., 0.5), ..four().pivot(0.5, 0.) };
+    assert_eq!(look(flat, 0.)?, [RED, GREEN, BLACK, BLACK]);
     assert_eq!(look(four().tint(Color::new(1., 0.5, 1., 0.5)), 0.)?[3], [128, 64, 128, 255]);
     assert_eq!(look(Sprite { flash: Color::WHITE, ..four() }, 0.)?, [WHITE; 4]);
     assert_eq!(look(Sprite { dissolve: 1., ..four() }, 0.)?, [BLACK; 4]);
@@ -140,7 +159,15 @@ fn tiles() -> Check<Art> {
 #[test]
 fn no_line_is_between_tiles_at_any_zoom() -> Check {
     let art = tiles()?;
-    for (height, x, smooth) in [(7.3, 0.013, false), (31.7, 0.37, false), (3.1, 0.2, false), (7.3, 0.013, true)] {
+    for (height, x, smooth, by_y) in [
+        (7.3, 0.013, false, false),
+        (31.7, 0.37, false, false),
+        (3.1, 0.2, false, false),
+        (7.3, 0.013, true, false),
+        (7.3, 0.013, false, true),
+        (31.7, 0.37, true, true),
+        (12.2, 0., false, true),
+    ] {
         if smooth {
             let picture = art.get("tiles");
             art.insert("tiles", picture.image.clone(), picture.sheet.clone().smooth())?;
@@ -150,6 +177,7 @@ fn no_line_is_between_tiles_at_any_zoom() -> Check {
         world.with(camera, Transform2 { position: Vec2::new(x, 0.21), degrees: 7. * x, ..Transform2::default() });
         let mut map = Tilemap::new("tiles");
         map.fill(0, [-40, -40, 80, 80], 0);
+        map.layers[0].by_y = by_y;
         let ground = world.spawn("ground");
         world.with(ground, Transform2::default()).with(ground, map);
         let image = draw(&Shot::new(&world, &art, [97, 61]))?;
@@ -231,6 +259,35 @@ fn what_is_in_front_is_drawn_last() -> Check {
 }
 
 #[test]
+fn who_stands_before_a_row_of_tiles_is_in_front_of_it() -> Check {
+    let art = tiles()?;
+    let mut world = World::new();
+    black(&mut world, 8.);
+    let mut map = Tilemap::new("tiles");
+    map.fill(0, [-4, 0, 8, 2], 0);
+    // The upper half of what stands in the row with `y = 0`.
+    map.layers.push(TileLayer { order: 1., by_y: true, ..TileLayer::default() });
+    map.fill(1, [-4, 1, 8, 1], 1);
+    map.layers[0].by_y = true;
+    let wall = world.spawn("wall");
+    world.with(wall, Transform2::at(Vec2::new(0., -1.))).with(wall, map);
+    let figure = world.spawn("figure");
+    // Its feet are at its origin, and it covers all rows.
+    world.with(figure, Sprite::new("tiles").frame("1").size(3., 5.).pivot(0.5, 0.).tint(Color::GREEN).by_y());
+    let mut look = |y: f32| -> Check<Vec<[u8; 4]>> {
+        world.with(figure, Transform2::at(Vec2::new(0., y)));
+        let image = draw(&Shot::new(&world, &art, [8, 8]))?;
+        Ok([4, 3].map(|y| image.pixel(4, y)).to_vec())
+    };
+    let (low, high) = ([200, 100, 50, 255], [50, 100, 200, 255]);
+    let me = look(-1.1)?;
+    assert_eq!(me[0], me[1], "before all of the wall");
+    assert_ne!(me, [low, high]);
+    assert_eq!(look(-0.9)?, [low, high], "behind the wall, and behind its upper half");
+    Ok(())
+}
+
+#[test]
 fn shapes_have_smooth_borders_and_the_right_size() -> Check {
     let art = art()?;
     let mut world = World::new();
@@ -300,6 +357,58 @@ fn a_lamp_lights_and_a_wall_stops_it() -> Check {
     let (left, right) = (image.pixel(10, 50), image.pixel(90, 50));
     assert!(right[0] > 40 && left[0] == 0, "{left:?} {right:?}");
     assert_eq!(image.pixel(5, 5), GREEN);
+    Ok(())
+}
+
+/// The lantern of somebody who stands against a step is within the step. It shines from the wall into the room, and does not
+/// make the ground glow from inside.
+#[test]
+fn a_lamp_within_a_wall_shines_from_its_surface() -> Check {
+    let art = art()?;
+    art.insert("wall", Image::from_fn(1, 1, |_, _| Color::WHITE), Sheet::default().tag("solid", 0))?;
+    let mut world = World::new();
+    black(&mut world, 10.);
+    let ambient = world.spawn("ambient");
+    world.with(ambient, Ambient2 { color: Color::WHITE, energy: 0. });
+    let back = world.spawn("back");
+    world.with(back, Transform2::default()).with(back, Shape2::rect(20., 20.).fill(Color::WHITE));
+    // Rock from x = 1 to the right, and somebody on the left who carries a lamp in his hand.
+    let rock = world.spawn("rock");
+    world.with(rock, Transform2::default());
+    let bearer = world.spawn("bearer");
+    world.with(bearer, Transform2::at(Vec2::new(0., -0.5)));
+    let lamp = world.spawn("lamp");
+    world.attach(lamp, Some(bearer))?;
+    world.with(lamp, Light2::point(4., Color::WHITE));
+    let mut map = Tilemap::new("wall");
+    map.fill(0, [1, -6, 6, 12], 0);
+    for tiles in [true, false] {
+        if tiles {
+            world.with(rock, map.clone());
+        } else {
+            world.remove::<Tilemap>(rock);
+            world.with(rock, Transform2::at(Vec2::new(4., 0.)));
+            world.with(rock, Occluder2::new(Shape2::rect(6., 12.).form));
+        }
+        let mut held = |x: f64| {
+            world.with(lamp, Transform2::at(Vec2::new(x as _, 0.5)));
+            draw(&Shot::new(&world, &art, [100, 100]))
+        };
+        // Ten pixels are a unit, and the middle of the picture is 50.
+        let room = held(0.96)?;
+        for x in [1., 1.02, 1.2, 1.45] {
+            let image = held(x)?;
+            let (left, deep) = (image.pixel(40, 50), image.pixel(72, 50));
+            assert!(left[0] > 100 && deep[0] == 0, "{tiles}, at {x}: {left:?} in the room, {deep:?} in the rock");
+            // On the way from the hand to the wall it moves by less than half a unit.
+            let far = |a: [u8; 4], b: [u8; 4]| a[0].abs_diff(b[0]);
+            assert!(far(left, room.pixel(40, 50)) < 25, "{tiles}, at {x}: {left:?} and {:?}", room.pixel(40, 50));
+        }
+        // Free, however near, it is where it is.
+        assert_ne!(held(0.9)?, room);
+        // A lamp deep in the rock was put there by somebody who wants that glow.
+        assert!(held(4.)?.pixel(88, 50)[0] > 100);
+    }
     Ok(())
 }
 

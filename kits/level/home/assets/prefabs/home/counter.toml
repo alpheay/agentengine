@@ -1,0 +1,5 @@
+# A kitchen counter with drawers, 1.5 metres wide and deep.
+spawned = true
+mesh.model.file = "models/home/counter.glb"
+surface = "wood"
+collider = { shape.box.size = [1.5, 0.75, 1.53], offset = [0, 0.38, -0.02] }

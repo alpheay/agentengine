@@ -1,0 +1,17 @@
+about = "An empty case of a pistol or a rifle flies out to the right, falls and rolls."
+duration = 0.02
+loop = false
+[emitters.case]
+burst = 1
+direction = [1, 0.75, 0.25]
+spread = 12
+lifetime = [1.6, 2.2]
+speed = [1.8, 2.6]
+gravity = 9.8
+collide = { bounce = 0.45, friction = 0.4 }
+size = 0.016
+color = "#e0a848"
+angle = [0, 360]
+spin = [-900, 900]
+draw = { mesh = { name = "cube" } }
+lit = true

@@ -1,0 +1,6 @@
+# What somebody has hidden: a choice between three gifts.
+extends = "treasure/chest"
+spawned = true
+chest = {}
+usable = { text = "Open", reach = 2, at = [0, 0.6, 0], rank = 2 }
+parts.shine = { at = [0, 0.7, 0], emitter.effect = "pickup-shine" }

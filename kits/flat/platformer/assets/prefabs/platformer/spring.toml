@@ -1,0 +1,4 @@
+# A spring. Play its clip with `restart("spring")` when it throws somebody. Its origin is the ground.
+spawned = true
+sprite = { image = "sprites/platformer/things.webp", frame = "spring-00", pivot = [0.5, 0], layer = 3 }
+collider2 = { shape.box.size = [0.9, 0.7], offset = [0, 0.35], sensor = true }

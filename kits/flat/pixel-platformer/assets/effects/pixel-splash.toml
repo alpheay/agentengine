@@ -1,0 +1,18 @@
+about = "Drops from the surface of water, for somebody who jumps in or out."
+duration = 0.05
+loop = false
+flat = true
+[emitters.drops]
+burst = 22
+offset = [0, 0.7, 0]
+shape = { box = { size = [0.7, 0.1, 0] } }
+direction = [0, 1, 0]
+spread = 38
+lifetime = [0.35, 0.75]
+speed = [2.5, 7]
+gravity = 16
+size = { value = [0.125, 0.1875], over_life = [[0, 1], [0.5, 1], [1, 0.4]] }
+color = { any = ["#ffffff", "#93e6f4", "#2ba9e0"] }
+alpha = [[0, 1], [0.99, 1], [1, 0]]
+texture = "square"
+lit = true

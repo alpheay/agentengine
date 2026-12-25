@@ -1,0 +1,14 @@
+about = "Where a coin was taken."
+duration = 0.2
+loop = false
+[emitters.stars]
+burst = 14
+shape = { cone = { angle = 80 } }
+lifetime = [0.25, 0.5]
+speed = [2, 5]
+gravity = 9
+size = { value = [0.09, 0.16], over_life = [1, 0.7, 0] }
+color = [[0, "#fff6c8"], [0.4, "#ffd35a"], [1, "#ff9c1a"]]
+brightness = 1.6
+texture = "spark"
+blend = "add"

@@ -18,6 +18,28 @@ pub enum Compare {
     Gone,
 }
 
+/// What somebody compares with, as the state writes it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Meant {
+    pub text: String,
+    /// The part is one of several variants, so its name alone stands also for one with data: `go` for
+    /// `{"go": {"speed": 3}}`.
+    pub variant: bool,
+}
+
+impl Meant {
+    /// Whether a value that is there fits. The error says why the two have no order.
+    pub fn fits(&self, compare: Compare, value: &Value) -> Result<bool, String> {
+        let fits = compare.fits(value, &self.text)?;
+        let name = value.as_object().filter(|map| self.variant && map.len() == 1).and_then(|map| map.keys().next());
+        match (name, compare) {
+            (Some(name), Compare::Equal | Compare::In) => Ok(fits || compare.fits(&name.as_str().into(), &self.text)?),
+            (Some(name), Compare::NotEqual) => Ok(fits && compare.fits(&name.as_str().into(), &self.text)?),
+            _ => Ok(fits),
+        }
+    }
+}
+
 impl Compare {
     /// What [`read`](Self::read) takes.
     pub const WORDS: &str = "eq, ne, lt, le, gt, ge, in, there or gone";
@@ -41,6 +63,11 @@ impl Compare {
     /// Whether it needs no value to compare with.
     pub fn is_alone(self) -> bool {
         matches!(self, Self::There | Self::Gone)
+    }
+
+    /// Whether it asks for the same, and not for an order.
+    pub fn is_for_same(self) -> bool {
+        matches!(self, Self::Equal | Self::NotEqual | Self::In)
     }
 
     /// Whether a value that is there fits the one that the client wrote. The error says why the
@@ -172,6 +199,12 @@ mod tests {
         ] {
             assert_eq!(fits(value.clone(), compare, wanted), Ok(expected), "{value} {compare} {wanted}");
         }
+        let link = json!({"link": {"name": "door"}});
+        let variant = |compare: &str, text: &str, variant: bool| {
+            Meant { text: text.into(), variant }.fits(Compare::read(compare).unwrap(), &link)
+        };
+        assert_eq!((variant("eq", "link", true), variant("ne", "link", true)), (Ok(true), Ok(false)));
+        assert_eq!((variant("in", r#"["link"]"#, true), variant("eq", "link", false)), (Ok(true), Ok(false)));
         assert!(fits(json!("docked"), "<", "3").is_err());
         assert!(fits(json!(3), "<", "docked").is_err());
         assert!(Compare::read("=>").is_none());

@@ -1,0 +1,35 @@
+about = "A robot, 1.8 m high. It walks, runs, turns on the spot, jumps, strikes with each hand and with both, waves, dances, talks, says yes and no, sits, sleeps, pushes a button, gets hurt and falls to pieces, with five faces. Also a white one, a rusty one and one of the enemy."
+tags = ["robot", "machine", "android", "friend", "enemy", "player", "space", "factory"]
+world = "space"
+made = "The model by art/robot.py from the file of the artist, and then by `tidy`."
+use = """
+# In a scene. It walks up to 2.3 metres per second and then runs, at best below 5.5. It has 4,800 triangles.
+[entities.robot]
+prefab = "robot"                              # Or `robot-white`, `robot-rusty` or `robot-dark`.
+at = [0, 0, 0]
+walker = { speed = 1.6, goal.point = [3, 0, 2] }    # Only if it finds its own way. Without it, set `character.walk`.
+# look.colors = { paint = "#4f8f5a", glow = "#ffe14d" }     # Your own colors. Also `metal` and `dark`.
+
+// In code, once when something happens: a movement, and a face that stays until the next one.
+if let Some(robot) = self.world.find("robot") {
+    let animator = self.world.get_mut::<Animator>(robot).unwrap();
+    animator.play("wave", 0.2);     // Or `yes`, `no`, `cheer`, `talk`, `dance`, `look`, `interact`, `sit`, `sleep`, `rise`,
+                                    // `strike`, `strike_2`, `heavy`, `hurt`, `hurt_hard`, `die`.
+    animator.play_on("face", "happy", 0.1);     // Or `calm`, `angry`, `sad`, `surprised`, `bored`.
+}
+
+# It can carry things that are made for the hands of the other characters: `parent = "robot"` and `attached.bone = "handslot.r"`.
+"""
+
+[picture]
+scene = "demo"
+script = "step 45"
+
+[[from]]
+files = ["assets/models/robot.glb"]
+title = "Animated Robot (RobotExpressive)"
+author = "Tomás Laulhé (Quaternius), with changes by Don McCurdy"
+licence = "CC0-1.0"
+source = "https://quaternius.com/packs/animatedrobot.html"
+date = "2026-12-24"
+changed = "smooth edges, eyes with light, an antenna, a lamp, new colors, faces, feet that do not slide, and new clips: turns, backwards, more blows, hurt, sit, sleep, talk, look, interact"

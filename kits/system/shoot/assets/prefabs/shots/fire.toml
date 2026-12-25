@@ -1,0 +1,18 @@
+# A ball of fire that bursts and burns everybody near it. For `gun.flies`.
+spawned = true
+
+[shot]
+speed = 16
+thick = 0.12
+seconds = 4
+blast = 1.8
+shake = 0.3
+effect = "shot-fire-burst"
+sound = "fireball-hit"
+mark = "scorch"
+
+[parts.ball]
+emitter.effect = "shot-fire"
+
+[parts.light]
+light = { color = "#ff9a3c", energy = 3, range = 6 }

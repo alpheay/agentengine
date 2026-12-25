@@ -1,0 +1,61 @@
+# Tiles of 16 pixels. `ground` has grass, `earth` has none, for caves, and `temple` is worked stone. They find their edges.
+# Slopes: `up`, `down`, with `up-foot`, `down-foot` below. Two tiles long: `up-long-a`, `up-long-b`, with `up-long-foot` and
+# `up-long-foot-b` below, `down-long-a`, `down-long-b`, with `down-long-foot-b` and `down-long-foot`. In a cave: `earth-up` ..
+# `stones` and `pebbles` lie within the ground. What else lies there comes by itself, by how deep it is: roots below the grass,
+# then stones and bones, then darker ground with crystals. It is the `deep` of a terrain.
+pixels_per_unit = 16
+grid = { size = [16, 16] }
+terrains.ground = { kind = "blob", tiles = "0-46", tags = ["solid"], joins = ["down", "down-foot", "down-long-a", "down-long-b", "down-long-foot", "down-long-foot-b", "up", "up-foot", "up-long-a", "up-long-b", "up-long-foot", "up-long-foot-b", "earth", "stones", "pebbles"], deep = { 1 = [208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 220, 220, 220, 220], 2 = [221, 222], 3 = [223, 223, 223, 224, 224, 224, 225, 225, 225, 226, 226, 226, 227, 227, 227, 228, 228, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237], 5 = [238, 239], 6 = [240, 240, 240, 241, 241, 241, 242, 242, 242, 243, 243, 243, 244, 244, 244, 245, 245, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258] } }
+terrains.up = { kind = "one", tiles = [47] }
+terrains.up-foot = { kind = "one", tiles = [48], tags = ["solid"] }
+terrains.up-long-a = { kind = "one", tiles = [49] }
+terrains.up-long-b = { kind = "one", tiles = [50] }
+terrains.up-long-foot = { kind = "one", tiles = [51], tags = ["solid"] }
+terrains.up-long-foot-b = { kind = "one", tiles = [52], tags = ["solid"] }
+terrains.down = { kind = "one", tiles = [53] }
+terrains.down-foot = { kind = "one", tiles = [54], tags = ["solid"] }
+terrains.down-long-a = { kind = "one", tiles = [55] }
+terrains.down-long-b = { kind = "one", tiles = [56] }
+terrains.down-long-foot-b = { kind = "one", tiles = [57], tags = ["solid"] }
+terrains.down-long-foot = { kind = "one", tiles = [58], tags = ["solid"] }
+terrains.earth = { kind = "blob", tiles = "59-105", tags = ["solid"], joins = ["earth-down", "earth-down-foot", "earth-down-long-a", "earth-down-long-b", "earth-down-long-foot", "earth-down-long-foot-b", "earth-up", "earth-up-foot", "earth-up-long-a", "earth-up-long-b", "earth-up-long-foot", "earth-up-long-foot-b", "ground", "stones", "pebbles"], deep = { 1 = [208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 220, 220, 220, 220], 2 = [221, 222], 3 = [223, 223, 223, 224, 224, 224, 225, 225, 225, 226, 226, 226, 227, 227, 227, 228, 228, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237, 237], 5 = [238, 239], 6 = [240, 240, 240, 241, 241, 241, 242, 242, 242, 243, 243, 243, 244, 244, 244, 245, 245, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258, 258] } }
+terrains.earth-up = { kind = "one", tiles = [106] }
+terrains.earth-up-foot = { kind = "one", tiles = [107], tags = ["solid"] }
+terrains.earth-up-long-a = { kind = "one", tiles = [108] }
+terrains.earth-up-long-b = { kind = "one", tiles = [109] }
+terrains.earth-up-long-foot = { kind = "one", tiles = [110], tags = ["solid"] }
+terrains.earth-up-long-foot-b = { kind = "one", tiles = [111], tags = ["solid"] }
+terrains.earth-down = { kind = "one", tiles = [112] }
+terrains.earth-down-foot = { kind = "one", tiles = [113], tags = ["solid"] }
+terrains.earth-down-long-a = { kind = "one", tiles = [114] }
+terrains.earth-down-long-b = { kind = "one", tiles = [115] }
+terrains.earth-down-long-foot-b = { kind = "one", tiles = [116], tags = ["solid"] }
+terrains.earth-down-long-foot = { kind = "one", tiles = [117], tags = ["solid"] }
+terrains.temple = { kind = "blob", tiles = "118-164", tags = ["solid"], deep = { 1 = [259, 260, 261], 3 = [262, 263, 264], 6 = [265, 266, 267] } }
+terrains.ledge = { kind = "row", tiles = "165-168", tags = ["solid"] }
+terrains.log = { kind = "row", tiles = "169-172", tags = ["solid"] }
+terrains.plank = { kind = "one", tiles = [173], tags = ["solid"] }
+terrains.crate = { kind = "one", tiles = [174], tags = ["solid"] }
+terrains.block = { kind = "one", tiles = [175], tags = ["solid"] }
+terrains.maze = { kind = "one", tiles = [176], tags = ["solid"] }
+terrains.post = { kind = "one", tiles = [177] }
+terrains.ladder = { kind = "one", tiles = [178], tags = ["ladder"] }
+terrains.stones = { kind = "one", tiles = [179], tags = ["solid"], joins = ["ground", "earth", "stones", "pebbles", "down", "down-foot", "down-long-a", "down-long-b", "down-long-foot", "down-long-foot-b", "up", "up-foot", "up-long-a", "up-long-b", "up-long-foot", "up-long-foot-b", "earth-down", "earth-down-foot", "earth-down-long-a", "earth-down-long-b", "earth-down-long-foot", "earth-down-long-foot-b", "earth-up", "earth-up-foot", "earth-up-long-a", "earth-up-long-b", "earth-up-long-foot", "earth-up-long-foot-b"], deep = { 2 = [268], 3 = [269], 5 = [270], 6 = [271] } }
+terrains.pebbles = { kind = "one", tiles = [180], tags = ["solid"], joins = ["ground", "earth", "stones", "pebbles", "down", "down-foot", "down-long-a", "down-long-b", "down-long-foot", "down-long-foot-b", "up", "up-foot", "up-long-a", "up-long-b", "up-long-foot", "up-long-foot-b", "earth-down", "earth-down-foot", "earth-down-long-a", "earth-down-long-b", "earth-down-long-foot", "earth-down-long-foot-b", "earth-up", "earth-up-foot", "earth-up-long-a", "earth-up-long-b", "earth-up-long-foot", "earth-up-long-foot-b"], deep = { 2 = [272], 3 = [273], 5 = [274], 6 = [275] } }
+terrains.grass = { kind = "one", tiles = [181] }
+terrains.grass-tall = { kind = "one", tiles = [182] }
+terrains.twig-left = { kind = "one", tiles = [183] }
+terrains.twig-right = { kind = "one", tiles = [184] }
+terrains.dark = { kind = "one", tiles = [185] }
+terrains.bricks = { kind = "one", tiles = [186] }
+terrains.bricks-ivy = { kind = "one", tiles = [187] }
+terrains.ivy = { kind = "one", tiles = [188] }
+terrains.candle = { kind = "one", tiles = [189] }
+terrains.spikes = { kind = "one", tiles = [190], tags = ["spikes"] }
+terrains.spikes-top = { kind = "one", tiles = [191], tags = ["spikes"] }
+terrains.water-top = { kind = "one", tiles = [192], tags = ["water"] }
+terrains.water = { kind = "one", tiles = [200], tags = ["water"] }
+slopes = { 47 = [0, 1], 49 = [0, 0.5], 50 = [0.5, 1], 53 = [1, 0], 55 = [1, 0.5], 56 = [0.5, 0], 106 = [0, 1], 108 = [0, 0.5], 109 = [0.5, 1], 112 = [1, 0], 114 = [1, 0.5], 115 = [0.5, 0] }
+moving = { 192 = "water-top", 200 = "water" }
+clips.water-top = { frames = "192-199", fps = 8 }
+clips.water = { frames = "200-207", fps = 8 }

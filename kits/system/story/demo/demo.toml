@@ -1,0 +1,4 @@
+# Nothing but the colour behind the page.
+[entities.camera]
+at = [0, 0]
+camera2 = { height = 10, background = "#16303c" }

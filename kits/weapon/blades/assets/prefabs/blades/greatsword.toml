@@ -1,0 +1,5 @@
+# A long sword for both hands.
+spawned = true
+mesh.model.file = "models/blades/greatsword.glb"
+attached.bone = "handslot.r"
+trail = { from = [0, 0.35, 0], to = [0, 1.55, 0], color = "#ffffff99" }

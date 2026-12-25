@@ -1,0 +1,10 @@
+# One of the four sails of the mill: a beam with cloth on it.
+spawned = true
+[parts.beam]
+at = [0, 0.8, 0]
+mesh.box.size = [0.07, 1.6, 0.06]
+material = { color = "#6b4528", roughness = 0.8 }
+[parts.cloth]
+at = [0.2, 0.95, 0.01]
+mesh.rounded_box = { size = [0.36, 1.2, 0.03], radius = 0.012 }
+material = { color = "#fff6e4", roughness = 0.95 }

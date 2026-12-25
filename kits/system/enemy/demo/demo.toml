@@ -1,0 +1,56 @@
+# A cellar with guards. Who goes slowly is not heard, and who comes from behind is not seen. One of them walks his round,
+# past the archer and the gate to the chest. Behind the hall sleeps the champion.
+[values]
+map = """
+#T##F##T##T#F#T#F#
+#cb..#.......#...#
+#.@..+Xo...oX'.m.T
+#...b#.......#...#
+##'###.......#.B.#
+#....#.o...o.#####
+T.s..'...a...+...#
+#.b..#X..!..X#?C.T
+#cb..#=======#...#
+#====#       #===#
+"""
+[entities.sky]
+prefab = "light-dungeon"
+sky = { shadows = false, sun_energy = 0, ambient = 2.4 }
+music = { name = "fight-dark", heat = 0 }
+[entities.level]
+prefab = "dungeon/set"
+plan.rows = "$map"
+[entities.level.plan.legend]
+"=" = { wall = "dungeon/rail" }         # Nothing that is high stands before the camera.
+s = "foes/skeleton"
+a = "foes/skeleton-archer"
+m = "foes/skeleton-mage"
+B = "foes/bomber"
+C = "foes/skeleton-champion"
+# Light from a hole in the ceiling of the hall.
+[entities.shaft]
+at = [28.5, 9, -15]
+light = { color = "#ffdcb0", energy = 3, range = 18, shadow = true }
+[entities.camera]
+camera = { fov = 42 }
+rig = { kind = "top", target = "hero", distance = 13, height = 0.9, pitch = -52, yaw = 0, damping = 0.2 }
+[entities.battle]
+battle = {}
+
+# His round: from `round-1` to `round-4`, which are the four `X` in the map, counted like text.
+[entities.round]
+at = { letter = "X", rows = "$map", step = 3 }
+[entities.warden]
+prefab = "foes/skeleton-warrior"
+at = { letter = "!", rows = "$map", step = 3 }
+enemy = { round = "round", pause = 1.5 }
+
+[entities.hero]
+prefab = "knight"
+at = { letter = "@", rows = "$map", step = 3 }
+sounds.events.swing = "swing"
+health = { most = 120, team = "us", mercy = 20 }
+guard = {}
+fighter = { player = true, harm = 14 }
+voice = "man"
+bar = {}

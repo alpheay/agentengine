@@ -1,0 +1,4 @@
+# A candle that somebody has lit. Below the temple there is always somebody who does.
+spawned = true
+sprite = { image = "sprites/stuff.webp", frame = "candle", layer = 2, by_y = true, lighting = "unlit" }
+parts.light = { at = [0, 0.8], light2 = { color = "#ffb870", radius = 3.6, energy = 0.8, shadows = false } }

@@ -1,0 +1,9 @@
+# An arch over the road, 15 metres wide.
+spawned = true
+mesh.model.file = "models/track/arch.glb"
+surface = "metal"
+[collider.shape.compound]
+parts = [
+    { shape.box.size = [0.7, 6, 0.7], offset = [7.2, 3.0, 0] },
+    { shape.box.size = [0.7, 6, 0.7], offset = [-7.2, 3.0, 0] },
+]

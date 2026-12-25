@@ -40,6 +40,19 @@ impl Args {
         Err(self.wrong(format!("`{name}` needs a value")))
     }
 
+    /// All words behind `--name`, up to the next option.
+    pub fn words(&mut self, name: &'static str) -> Result<Option<Vec<Word>>> {
+        let Some(at) = self.find(name) else { return Ok(None) };
+        let mut words = self.words.split_off(at);
+        let own = words.remove(0).text;
+        let end = words.iter().position(|word| !word.quoted && word.text.starts_with("--"));
+        self.words.extend(words.split_off(end.unwrap_or(words.len())));
+        if let Some(value) = own.strip_prefix(name).and_then(|rest| rest.strip_prefix('=')) {
+            words.insert(0, value.into());
+        }
+        if words.is_empty() { Err(self.wrong(format!("`{name}` needs a value"))) } else { Ok(Some(words)) }
+    }
+
     pub fn text(&mut self, name: &'static str) -> Result<Option<String>> {
         Ok(self.word(name)?.map(|word| word.text))
     }

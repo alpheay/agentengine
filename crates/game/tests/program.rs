@@ -118,10 +118,36 @@ fn agents_steer_a_game_without_a_window(root: &Path) {
     let file = root.join("a.png");
     ask("shot", json!({"file": file, "size": [320, 180]}));
     assert_eq!(agentengine_testkit::Image::read_png(&file).unwrap().width, 320);
+    assert_eq!(ask("motion", json!({"start": true}))["watching"], true);
+    ask("send", json!({"command": {"add": 1}}));
+    ask("step", json!({"count": 20}));
+    let moved = ask("motion", json!({}));
+    assert_eq!((&moved["good"], &moved["answers"][0]["first"]["ticks"]), (&json!(true), &json!(1)), "{moved}");
     ask("restart", json!({}));
     assert_eq!(ask("state", json!({"paths": ["count"]}))["count"], 0);
     ask("quit", json!({}));
     assert!(child.0.wait().unwrap().success());
+}
+
+/// Whoever tests the game must not find the keys of the person who develops it, nor change them.
+fn without_a_window_everybody_is_new(root: &Path) {
+    let usual = root.join(".x/saves/player.profile.json");
+    std::fs::create_dir_all(usual.parent().unwrap()).unwrap();
+    std::fs::write(&usual, r#"{"preferences": {"music": 0.25}}"#).unwrap();
+    let play = |args: &[&str]| {
+        let mut child = Running(game(root, args).spawn().unwrap());
+        let mut client = connect(root);
+        let before = client.call("player", json!({})).unwrap().value["preferences"]["music"].clone();
+        client.call("player", json!({"path": "preferences/music", "value": 0.5})).unwrap();
+        client.call("quit", json!({})).unwrap();
+        assert!(child.0.wait().unwrap().success());
+        before
+    };
+    assert_eq!((play(&["--headless"]), play(&["--headless"])), (json!(1.), json!(1.)));
+    assert!(std::fs::read_to_string(&usual).unwrap().contains("0.25"));
+    let theirs = root.join("me.json");
+    let args = ["--headless", "--player", theirs.to_str().unwrap()];
+    assert_eq!((play(&args), play(&args)), (json!(1.), json!(0.5)));
 }
 
 fn a_panic_leaves_what_is_needed_to_repair_it(root: &Path) {
@@ -240,8 +266,9 @@ fn main() {
     if std::env::args().any(|arg| arg == "--root") {
         return agentengine_game::run::<Trap>();
     }
-    let tests: [(&str, fn(&Path)); 5] = [
+    let tests: [(&str, fn(&Path)); 6] = [
         ("agents_steer_a_game_without_a_window", agents_steer_a_game_without_a_window),
+        ("without_a_window_everybody_is_new", without_a_window_everybody_is_new),
         ("a_panic_leaves_what_is_needed_to_repair_it", a_panic_leaves_what_is_needed_to_repair_it),
         ("a_recording_is_played_again_in_the_game_of_now", a_recording_is_played_again_in_the_game_of_now),
         ("arguments_decide_how_it_ends", arguments_decide_how_it_ends),

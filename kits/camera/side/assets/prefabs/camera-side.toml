@@ -1,0 +1,14 @@
+# From the side, for a game in space that is played along a line. The scene adds whom it follows: `rig.target = "player"`.
+spawned = true                  # Without it there is a warning as long as no scene uses this one.
+camera = { fov = 34 }
+
+[rig]
+kind = "side"
+distance = 12
+height = 1.5
+pitch = -7
+yaw = 0                         # 0 looks along -Z: right in the picture is +X.
+damping = 0.2
+rise = 0.35
+dead_zone = [0.8, 2.6]          # A jump of 1.25 metres does not move it up and down.
+ahead = 0.4                     # Shows more of where somebody runs.

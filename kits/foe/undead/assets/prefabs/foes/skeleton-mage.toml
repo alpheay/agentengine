@@ -1,0 +1,11 @@
+# A skeleton that throws slow balls of magic, which seek whoever is near. It stays behind the others.
+extends = "skeleton-mage"
+spawned = true
+remove = ["parts.staff"]
+health = { most = 38, team = "foes", takes = { magic = 0.5 } }
+enemy = { style = "cast", walk = 1.5, run = 3.4, windup = 0.3 }
+surface = "bone"
+voice = "bones"
+[parts.gun]
+prefab = "arms/skull-staff"
+gun = { harm = 11, ailment = { kind = "fire", harm = 2, seconds = 2 }, shows = "cast_long" }

@@ -1,0 +1,4 @@
+# One that has stood in the rain for a hundred years.
+extends = "robot"
+spawned = true
+look.colors = { paint = "#9c5a35", metal = "#75604f", glow = "#ffb340" }

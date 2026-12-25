@@ -1,0 +1,5 @@
+# Two red lights on a post, 3.4 metres high.
+spawned = true
+mesh.model.file = "models/track/lights.glb"
+surface = "metal"
+collider = { shape.cylinder = { radius = 0.12, height = 3.4 }, offset = [0, 1.7, 0] }

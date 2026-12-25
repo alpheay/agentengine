@@ -1,0 +1,35 @@
+about = "Music for a wide and friendly world, in three layers from calm to a great moment, 33 seconds, with stingers."
+tags = ["music", "loop", "score", "explore", "adventure", "world", "calm", "travel", "village", "layers"]
+world = "any"
+made = "The stingers are brought to the notes of the piece by art/make.py."
+use = """
+# In a scene. It plays, loops, and goes on where it was in the next scene with the same name:
+[entities.sky]
+music = { name = "explore", heat = 0 }
+
+// Or in a step, for a game that decides about it:
+step.music("explore");                       // Each tick or once.
+step.heat(near);                            // 0 to walk, from 0.4 something goes on, from 0.8 a great moment.
+step.stinger("found");                      // On the next beat, in tune: found, won, lost.
+"""
+
+[picture]
+script = "send heat 0.5; step 130"
+
+[[from]]
+files = ["assets/music/explore-found.ogg", "assets/music/explore-won.ogg", "assets/music/explore-lost.ogg"]
+title = "400 Sounds Pack"
+author = "Chequered Ink"
+licence = "CC0-1.0"
+source = "https://ci.itch.io/400-sounds-pack"
+date = "2026-12-24"
+changed = "the stingers: brought to the notes of the piece, cut, quieter"
+
+[[from]]
+files = ["assets/music/explore-calm.ogg", "assets/music/explore-more.ogg", "assets/music/explore-full.ogg"]
+title = "Music Loop Bundle"
+author = "Tallbeard Studios, Abstraction (Ben Burnes)"
+licence = "CC0-1.0"
+source = "https://tallbeard.itch.io/music-loop-bundle"
+date = "2026-12-24"
+changed = "cut to the sample of its bars, brought to one loudness, smaller"

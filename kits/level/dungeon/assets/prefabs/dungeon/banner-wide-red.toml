@@ -1,0 +1,3 @@
+# Three red banners side by side, as wide as a cell.
+spawned = true
+mesh.model.file = "models/dungeon/banner-wide-red.glb"

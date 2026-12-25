@@ -1,0 +1,45 @@
+about = "Pictures of keys, mice and gamepads that are always the right ones: hints for an interface, sentences with keys in them, and signs above things in the world. They follow what the player holds, the keys that they have chosen, their keyboard, and what is written on their gamepad."
+tags = ["ui", "hint", "prompt", "key", "keys", "keyboard", "mouse", "gamepad", "controller", "button", "controls", "tutorial", "sign", "press", "interact", "hud", "rebind", "icon"]
+world = "any"
+use = """
+// The names below are those of the actions and axes in `settings`. A new game has `right` and `jump`:
+// keys.axis("right", ["a/d", "left/right", "pad left x"]).action("jump", ["space", "pad south"]);
+
+// At the top of the file, and in `Game::ui`:
+use crate::kit::prompts::Prompts;
+const HINTS: Prompts = Prompts::new(44.);               // How high a picture is.
+
+ui.anchor(Anchor::Bottom).offset(0., 14.).padding_xy(16, 6).id("help").panel(|ui| {
+    ui.gap(24).row(|ui| {
+        HINTS.hint(ui, "right", "Run");                 // The pictures and what they do.
+        HINTS.hint(ui, "jump", "Jump");
+    });
+    HINTS.line(ui, "Hold {jump} to fly higher.");       // A sentence with pictures in it, in two lines if one is full.
+});
+
+// In `Game::draw`, a sign above something in the world. In a flat world a place is a `Vec2`, in space a `Vec3`:
+HINTS.sign(frame, Vec2::new(4., 3.), "jump", "Hop on");
+
+// `right+up` is one hint for two axes: a whole stick, all four arrows, or W A S D. A key that never changes has its own
+// name: `escape`, `mouse left`, `pad start`. `HINTS.show(ui, "jump")` is only the picture.
+// Larger letters beside them, for a sign that somebody reads: Prompts { text: Some(24.), ..HINTS }.line(ui, "..")
+// For a page with both, or for players who choose what is written on their buttons:
+Prompts { device: Some(agentengine_game::Device::Pad), gamepad: Some(agentengine_game::Gamepad::Shapes), ..HINTS }.show(ui, "jump");
+
+# A picture in a scene, which always stays the same. The names are in assets/sprites/prompts.toml.
+[entities.sign]
+at = [2, 3]
+sprite = { image = "sprites/prompts.webp", frame = "mouse-left", size = [0, 0.8] }
+"""
+
+[picture]
+script = "step 30; hold right; step 20; release right; step 12"
+
+[[from]]
+files = ["assets/sprites"]
+title = "Input Prompts"
+author = "Kenney"
+licence = "CC0-1.0"
+source = "https://kenney-assets.itch.io/input-prompts"
+date = "2026-12-24"
+changed = "163 of them with ink, an edge and a lower side, packed into one picture"

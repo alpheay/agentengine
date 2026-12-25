@@ -1,0 +1,5 @@
+# The glass of a window, or of a bottle with another `color`.
+color = "#a9d6e24d"
+finish = "tinted"
+roughness = 0.06
+bend = 0.3

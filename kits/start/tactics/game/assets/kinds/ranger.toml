@@ -1,0 +1,17 @@
+# The ranger shoots over things.
+name = "Tam"
+about = "Shoots over everything, 2 to 4 cells far."
+prefab = ["ranger"]
+side = "us"
+body = { health = 3, steps = 3 }
+strike = { aim = "over", far = [2, 4], harm = 2 }
+
+[show]
+icon = "bow"
+clip = "shoot"
+after = 0.45
+shot = "shot/arrow"
+sound = "bow-shoot"
+lands = "arrow-hit"
+voice = "man"
+height = 2.0

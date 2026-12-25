@@ -1,0 +1,8 @@
+# White hills of cloud far below, as wide as a level.
+spawned = true
+[parts.high]
+prefab = "islands/cloud"
+at = { scatter = 70, size = [150, 5, 190], apart = 11, seed = 4, turn = true, scale = [2.4, 4.4] }
+[parts.low]
+prefab = "islands/cloud"
+at = { scatter = 60, size = [420, 8, 420], center = [0, -12, 0], apart = 26, seed = 9, turn = true, scale = [5, 8] }

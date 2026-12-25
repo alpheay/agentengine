@@ -1,0 +1,200 @@
+# Ten against ten, to see what a crowd costs: `run --scene system/fight-crowd "step 200; stats"`.
+[entities.sky]
+prefab = "light-day"
+[entities.level]
+prefab = "dungeon/set"
+plan.floor = "dirt"
+plan.rows = """
+##L##F##L##
+#c.......b#
+#.........#
+#.........#
+#.........#
+#.........#
+#b.......c#
+##L##F##L##
+"""
+[entities.camera]
+camera = { fov = 42 }
+at = [15, 9.5, 1.5]
+transform.rotation = [-38, 0, 0]
+[entities.us-0]
+prefab = "knight"
+at = [9.8, 0, -7.5]
+transform.rotation = [0, 0, 0]
+health = { most = 90, team = "us" }
+fighter = { harm = 12 }
+rival = { guards = 0.4 }
+surface = "metal"
+voice = "man"
+[entities.bones-0]
+prefab = "skeleton"
+at = [9.8, 0, -13.5]
+transform.rotation = [0, 180, 0]
+health = { most = 70, team = "bones" }
+fighter = { harm = 9 }
+rival = { guards = 0 }
+surface = "bone"
+voice = "bones"
+[entities.us-1]
+prefab = "barbarian"
+at = [12.4, 0, -7.5]
+transform.rotation = [0, 0, 0]
+health = { most = 90, team = "us" }
+fighter = { harm = 12 }
+rival = { guards = 0 }
+surface = "metal"
+voice = "brute"
+[entities.bones-1]
+prefab = "skeleton-warrior"
+at = [12.4, 0, -13.5]
+transform.rotation = [0, 180, 0]
+health = { most = 70, team = "bones" }
+fighter = { harm = 9 }
+rival = { guards = 0.4 }
+surface = "bone"
+voice = "bones"
+[entities.us-2]
+prefab = "knight-blue"
+at = [15.0, 0, -7.5]
+transform.rotation = [0, 0, 0]
+health = { most = 90, team = "us" }
+fighter = { harm = 12 }
+rival = { guards = 0.4 }
+surface = "metal"
+voice = "man"
+[entities.bones-2]
+prefab = "skeleton"
+at = [15.0, 0, -13.5]
+transform.rotation = [0, 180, 0]
+health = { most = 70, team = "bones" }
+fighter = { harm = 9 }
+rival = { guards = 0 }
+surface = "bone"
+voice = "bones"
+[entities.us-3]
+prefab = "rogue"
+at = [17.6, 0, -7.5]
+transform.rotation = [0, 0, 0]
+health = { most = 90, team = "us" }
+fighter = { harm = 12 }
+rival = { guards = 0 }
+surface = "metal"
+voice = "woman"
+[entities.bones-3]
+prefab = "skeleton-rogue"
+at = [17.6, 0, -13.5]
+transform.rotation = [0, 180, 0]
+health = { most = 70, team = "bones" }
+fighter = { harm = 9 }
+rival = { guards = 0 }
+surface = "bone"
+voice = "bones"
+[entities.us-4]
+prefab = "knight"
+at = [20.2, 0, -7.5]
+transform.rotation = [0, 0, 0]
+health = { most = 90, team = "us" }
+fighter = { harm = 12 }
+rival = { guards = 0.4 }
+surface = "metal"
+voice = "man"
+[entities.bones-4]
+prefab = "skeleton-warrior"
+at = [20.2, 0, -13.5]
+transform.rotation = [0, 180, 0]
+health = { most = 70, team = "bones" }
+fighter = { harm = 9 }
+rival = { guards = 0.4 }
+surface = "bone"
+voice = "bones"
+[entities.us-5]
+prefab = "barbarian-red"
+at = [9.8, 0, -5.7]
+transform.rotation = [0, 0, 0]
+health = { most = 90, team = "us" }
+fighter = { harm = 12 }
+rival = { guards = 0 }
+surface = "metal"
+voice = "brute"
+[entities.bones-5]
+prefab = "skeleton"
+at = [9.8, 0, -15.3]
+transform.rotation = [0, 180, 0]
+health = { most = 70, team = "bones" }
+fighter = { harm = 9 }
+rival = { guards = 0 }
+surface = "bone"
+voice = "bones"
+[entities.us-6]
+prefab = "knight"
+at = [12.4, 0, -5.7]
+transform.rotation = [0, 0, 0]
+health = { most = 90, team = "us" }
+fighter = { harm = 12 }
+rival = { guards = 0.4 }
+surface = "metal"
+voice = "man"
+[entities.bones-6]
+prefab = "skeleton-champion"
+at = [12.4, 0, -15.3]
+transform.rotation = [0, 180, 0]
+health = { most = 70, team = "bones" }
+fighter = { harm = 9 }
+rival = { guards = 0 }
+surface = "bone"
+voice = "bones"
+[entities.us-7]
+prefab = "rogue"
+at = [15.0, 0, -5.7]
+transform.rotation = [0, 0, 0]
+health = { most = 90, team = "us" }
+fighter = { harm = 12 }
+rival = { guards = 0 }
+surface = "metal"
+voice = "woman"
+[entities.bones-7]
+prefab = "skeleton"
+at = [15.0, 0, -15.3]
+transform.rotation = [0, 180, 0]
+health = { most = 70, team = "bones" }
+fighter = { harm = 9 }
+rival = { guards = 0 }
+surface = "bone"
+voice = "bones"
+[entities.us-8]
+prefab = "knight-guard"
+at = [17.6, 0, -5.7]
+transform.rotation = [0, 0, 0]
+health = { most = 90, team = "us" }
+fighter = { harm = 12 }
+rival = { guards = 0.4 }
+surface = "metal"
+voice = "man"
+[entities.bones-8]
+prefab = "skeleton-warrior"
+at = [17.6, 0, -15.3]
+transform.rotation = [0, 180, 0]
+health = { most = 70, team = "bones" }
+fighter = { harm = 9 }
+rival = { guards = 0.4 }
+surface = "bone"
+voice = "bones"
+[entities.us-9]
+prefab = "barbarian"
+at = [20.2, 0, -5.7]
+transform.rotation = [0, 0, 0]
+health = { most = 90, team = "us" }
+fighter = { harm = 12 }
+rival = { guards = 0 }
+surface = "metal"
+voice = "brute"
+[entities.bones-9]
+prefab = "skeleton-burnt"
+at = [20.2, 0, -15.3]
+transform.rotation = [0, 180, 0]
+health = { most = 70, team = "bones" }
+fighter = { harm = 9 }
+rival = { guards = 0 }
+surface = "bone"
+voice = "bones"

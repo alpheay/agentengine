@@ -1,0 +1,47 @@
+about = "A shot in wood: long splinters and a little dust that fly away from the wall (-Z)."
+duration = 0.1
+loop = false
+
+[emitters.star]
+burst = 1
+speed = 0
+lifetime = 0.07
+size = { value = 0.24, over_life = [[0, 1], [1, 0.5]] }
+color = "#ffe2a8"
+alpha = [[0, 1], [1, 0]]
+angle = [0, 360]
+texture = "flare"
+blend = "add"
+soft = 0
+layer = 3
+
+[emitters.puff]
+burst = 9
+shape = { cone = { angle = 26 } }
+direction = [0, 0, -1]
+lifetime = [0.35, 0.8]
+speed = [0.5, 3]
+drag = 5
+size = { value = [0.1, 0.2], over_life = [0.5, 1.7] }
+color = { any = ["#a98a63", "#8b6d49"] }
+alpha = { value = 0.35, over_life = [[0, 1], [0.4, 0.6], [1, 0]] }
+angle = [0, 360]
+spin = [-70, 70]
+texture = "smoke"
+lit = true
+
+[emitters.chips]
+burst = 13
+shape = { cone = { angle = 42 } }
+direction = [0, 0.25, -1]
+lifetime = [0.4, 0.8]
+speed = [1.5, 5]
+gravity = 9.8
+size = { value = [0.02, 0.055], over_life = [[0, 1], [0.8, 1], [1, 0]] }
+color = { any = ["#c79a62", "#9b6c3c", "#e2bd86"] }
+angle = [0, 360]
+spin = [-900, 900]
+draw = { mesh = { name = "shard" } }
+texture = "square"
+lit = true
+soft = 0

@@ -1,0 +1,5 @@
+# Plates in a rack.
+spawned = true
+mesh.model.file = "models/home/dishes.glb"
+surface = "stone"
+collider = { shape.box.size = [0.68, 0.62, 0.68], offset = [0, 0.31, 0] }

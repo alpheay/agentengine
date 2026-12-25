@@ -1,0 +1,8 @@
+# A staff with a blue crystal.
+spawned = true
+mesh.model.file = "models/staffs/crystal-staff.glb"
+attached.bone = "handslot.r"
+
+[parts.gem]                                     # It shines by itself. Another colour: `parts.gem.material.emission`.
+mesh.model.file = "models/staffs/crystal-staff-gem.glb"
+material = { color = "#2a7fc4", emission = "#1f7fe8", energy = 0.6, roughness = 0.25 }

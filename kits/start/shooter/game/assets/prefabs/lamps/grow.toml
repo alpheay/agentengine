@@ -1,0 +1,5 @@
+# The light under which plants grow.
+spawned = true
+extends = "lamps/low"
+parts.panel.material.emission = "#ff9af0"
+parts.light.light.color = "#ff6ae0"

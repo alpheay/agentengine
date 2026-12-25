@@ -1,0 +1,5 @@
+# A rock that nobody can move.
+spawned = true
+[parts.rock]
+mesh.model.file = "models/nature/boulder.glb"
+transform.scale = [0.62, 0.62, 0.62]

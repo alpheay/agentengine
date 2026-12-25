@@ -1,0 +1,7 @@
+# The worn floor of a hall or a garage.
+texture = "textures/concrete-floor/color.webp"
+normal = "textures/concrete-floor/normal.jpg"
+tile = 3.0
+roughness = 0.6
+mapping = "world"
+vary = "tone"

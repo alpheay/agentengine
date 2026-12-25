@@ -1,0 +1,69 @@
+about = "Enemies for flat games, from the side and from above. One word says what each does: it walks its ledge and turns at the edge, charges, hops, flies in a wave, swoops, shoots, bites, falls on whoever is below, or hunts around corners."
+tags = ["enemy", "2d", "platformer", "top-down", "stomp", "patrol", "charge", "monster", "ai", "behaviour", "bullet", "shooter", "slime", "turret", "roguelike"]
+world = "flat"
+needs = ["system/health", "sound/combat", "sound/shots", "sound/world"]
+use = """
+# Finished ones: `agentengine add foe/flat-platformer` for a game seen from the side, `foe/flat-dungeon` for one from above.
+# In a scene, one of your own. Its place is the ground between its feet:
+[entities.slime]
+at = [12, 2]
+character2 = {}
+collider2 = { shape.box.size = [0.8, 0.6], offset = [0, 0.3], friction = 0, layers = "foe", hits = "!hero" }
+health = { most = 10, team = "foes" }
+enemy_flat = { does = "walks", speed = 1.4 }
+[entities.slime.parts.body]                  # It is turned and squashed with what the slime does.
+transform2 = {}
+[entities.slime.parts.body.parts.shape]
+at = [0, 0.3]
+shape2 = { form.rect = { size = [0.8, 0.6], corner = 0.2 }, fill = "#6fbf4a", layer = 2 }
+# It does not stop the player but hurts it. The player needs `health = { most = 100, mercy = 60, team = "us" }`, and comes
+# onto the layer `hero` by itself if it has none.
+
+// In src/state.rs, at the top:
+use crate::kit::{enemy_flat, health};
+
+// In `step`, after the movement of the player (`move/platformer`, `move/flat-top-down` or your own) and before
+// `step.physics2(..)`:
+let told = enemy_flat::step(&mut self.world, step, &self.physics);
+// After it:
+let mut hits = told.hits.clone();
+hits.extend(health::step(&mut self.world));
+enemy_flat::knock(&mut self.world, &hits);
+enemy_flat::show(&mut self.world, step, &told);
+// In a function of its own beside `ui`, for "!" above their heads:
+fn draw(&self, frame: &mut Frame) {
+    enemy_flat::draw(&self.world, frame);
+}
+
+// Whoever jumps on one is thrown up again, right after `enemy_flat::step`. In a game with its own jump:
+for who in told.stomped() {
+    self.world.get_mut::<Character2>(who).unwrap().velocity.y = 14.;
+}
+// With `move/platformer` that line is `platformer::bounce(&mut self.world, who, 2.2);`, and with the other hits
+// `platformer::knock(&mut self.world, &hits);` throws back whoever was touched. `flat_top_down::knock(..)` does it too.
+
+# --- What they do
+enemy_flat = { does = "walks", speed = 0.7, shell = true }                 # A snail: jump on it, and kick its shell.
+enemy_flat = { does = "charges", fast = 7, windup = 0.5, rest = 1.6 }      # A wall stuns it.
+enemy_flat = { does = "hops", height = 1.9 }
+enemy_flat = { does = "waves", speed = 2.2, height = 1.6, range = 4 }      # Also "swoops". Both fly.
+enemy_flat = { does = "shoots", speed = 0, shot = { speed = 6, count = 3 } }    # shot.gravity = 20 goes in a curve.
+enemy_flat = { does = "bites", reach = 1.2, stomp = 0 }                    # With stomp = 0 jumping on it hurts.
+enemy_flat = { does = "hunts", reach = 1, windup = 0.5, together = 2 }     # With a part `weapon` that it swings.
+# None of them walks, runs or hops into a pit, into the `spikes` or the `pool` of `move/platformer`, or onto tiles with the
+# tag `spikes`, `water` or `lava`, and none comes near the two ends of a `lift`, where people wait and cannot go out of the
+# way. In front of anything else that hurts write beside it: shunned = { size = [6, 2] }
+# `range = 4` keeps them near their place, and `leash = 16` is how far from it they follow somebody.
+# A sheet of pictures beside them says which clips it has: clips = ["idle", "walk", "hurt", "die"]. If it has each of them
+# for three sides, as those of `flat/town`, begin with sprite_animation.clip = "idle-down".
+# All of them have `level = "easy"` or `"hard"`. All numbers: `agentengine describe enemy_flat`
+
+// Whoever comes back at a checkpoint is left alone until he has gone a step, and they go home. At the start of a level too:
+enemy_flat::spare(&mut self.world, player);
+
+// To strike one: `health::hurt(&mut self.world, Blow { to: Some(foe), by: Some(player), harm: 12., ..Blow::default() })`
+// before `enemy_flat::knock`, with its answer in `hits`. With `push: Vec3::new(7., 0., 0.)` it flies back.
+"""
+
+[picture]
+script = "hold right; step 213; hold space; step 34"

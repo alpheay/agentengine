@@ -1,0 +1,109 @@
+# A race through the rings of a canyon that a river has flooded.
+[entities.sky]
+sky = { mood = "day", sun = [30, 140], occlusion = 1, smoothing = "best" }
+
+[entities.land]
+terrain = { kind = "canyon", size = [800, 800], cell = 3, height = 70, width = 170, rough = 0.4, seed = 2, rim = 40 }
+terrain_look = { theme = "desert" }
+[entities.sea]
+at = [0, 4, 0]
+water = { size = [900, 900], kind = "choppy", clear = 3 }
+[entities.palms]
+parent = "land"
+scatter = { plant = "palm", density = 0.5, spacing = 5, size = [1, 1.7], limits = { height = [4.6, 9], slope = [0, 20], clumps = 0.7 }, solid = false }
+[entities.cactus]
+parent = "land"
+scatter = { plant = "cactus", density = 0.12, spacing = 7, size = [1.2, 2.4], seed = 2, limits = { height = [10, 200], slope = [0, 20] }, solid = false }
+[entities.rocks]
+parent = "land"
+scatter = { plant = "rock", density = 0.12, spacing = 6, size = [1.5, 4], seed = 3, color = "#b4794a", limits = { height = [5, 200], slope = [0, 30] }, solid = false }
+
+[entities.ring-01]
+prefab = "flight-ring"
+at = [-65, 16, -9]
+transform.rotation = [-1, 65, 0]
+
+[entities.ring-02]
+prefab = "flight-ring"
+at = [-137, 22, -69]
+transform.rotation = [4, 22, 0]
+
+[entities.ring-03]
+prefab = "flight-ring"
+at = [-122, 32, -152]
+transform.rotation = [1, -57, 0]
+
+[entities.ring-04]
+prefab = "flight-ring"
+at = [-28, 24, -140]
+transform.rotation = [-2, -94, 0]
+
+[entities.ring-05]
+prefab = "flight-ring"
+at = [83, 18, -139]
+transform.rotation = [0, -99, 0]
+
+[entities.ring-06]
+prefab = "flight-ring"
+at = [168, 24, -109]
+transform.rotation = [3, -127, 0]
+
+[entities.ring-07]
+prefab = "flight-ring"
+at = [229, 32, -28]
+transform.rotation = [2, -148, 0]
+
+[entities.ring-08]
+prefab = "flight-ring"
+at = [274, 38, 57]
+transform.rotation = [-1, -175, 0]
+
+[entities.ring-09]
+prefab = "flight-ring"
+at = [245, 26, 143]
+transform.rotation = [-6, 121, 0]
+
+[entities.ring-10]
+prefab = "flight-ring"
+at = [152, 15, 131]
+transform.rotation = [-1, 68, 0]
+
+[entities.ring-11]
+prefab = "flight-ring"
+at = [83, 20, 79]
+transform.rotation = [2, 47, 0]
+
+[entities.ring-12]
+prefab = "flight-ring"
+at = [18, 28, 5]
+transform.rotation = [-1, 59, 0]
+
+[entities.player]
+prefab = "ship/fighter"
+at = [-10, 18, -2]
+transform.rotation = [0, 80, 0]
+flight = { player = true }
+[entities.bee]
+prefab = "ship/bee"
+at = [-22, 20, -10]
+transform.rotation = [0, 80, 0]
+flight = { top = 45 }
+[entities.shuttle]
+prefab = "ship/shuttle"
+at = [-28, 16, 6]
+transform.rotation = [0, 80, 0]
+flight = { top = 46 }
+[entities.gunship]
+prefab = "ship/gunship"
+at = [-40, 21, -4]
+transform.rotation = [0, 80, 0]
+flight = { top = 44 }
+
+[entities.camera]
+prefab = "flight-camera"
+rig.target = "player"
+
+[entities.above]
+camera = { fov = 60, far = 4000, priority = -1 }
+at = [0, 800, 0]
+transform.rotation = [-90, 0, 0]

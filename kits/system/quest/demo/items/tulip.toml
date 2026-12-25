@@ -1,0 +1,4 @@
+name = "Tulip"
+text = "Red, and with a taste of pepper. The Duchess would know."
+kind = "food"
+prefab = "nature/tulips"

@@ -1,0 +1,7 @@
+# A crate. The sword opens it.
+spawned = true
+sprite = { image = "sprites/dungeon/things.webp", frame = "crate", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [0.9, 0.7], offset = [0, 0.3] }
+health = { most = 1, team = "things" }
+bar = { on = false }
+breakable = { sound = "world/crate-break", looks = "dust" }

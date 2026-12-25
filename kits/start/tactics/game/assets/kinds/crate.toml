@@ -1,0 +1,12 @@
+name = "Crate"
+about = "In the way. Breaks, burns, and can be pushed."
+letter = "r"
+prefab = ["thing/crates"]
+body = { health = 1, burns = true }
+
+[show]
+icon = "wood"
+effect = "splinters"
+lands = "crate-break"
+height = 1.4
+loose = true

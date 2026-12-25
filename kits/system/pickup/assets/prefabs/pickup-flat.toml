@@ -1,0 +1,5 @@
+# Something to pick up in a flat world: `parts.thing.sprite = { image = "sprites/items.webp", frame = "gem" }`. With
+# `system/inventory` the name of a thing in assets/items is enough: `pickup.what = "gem"`.
+spawned = true
+transform2 = {}
+pickup = { bob = 0.07 }

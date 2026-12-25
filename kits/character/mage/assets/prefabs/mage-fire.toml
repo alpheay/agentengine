@@ -1,0 +1,7 @@
+# Red cloth, brown hair and an orange crystal. `agentengine describe models/mage.glb` lists its colours.
+extends = "mage"
+spawned = true
+look.colors = { "#1f1c20" = "#6b3420", "#46426d" = "#a3322b", "#aa1a5c" = "#e08a2c" }
+build = { width = 0.95, legs = 1.05 }
+parts.hat.look.colors = { "#3c3861" = "#8f2a26", "#c3632d" = "#f0b040" }
+parts.staff.parts.gem.material = { color = "#d8661c", emission = "#ff6a10" }

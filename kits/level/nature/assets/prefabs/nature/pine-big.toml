@@ -1,0 +1,7 @@
+# A pine, 7.8 metres high. Only its trunk is solid.
+spawned = true
+mesh.model.file = "models/nature/pine-big.glb"
+sway = { amount = 0.11 }
+fades = { crown = true }
+surface = "wood"
+collider = { shape.cylinder = { radius = 0.43, height = 2.33 }, offset = [0, 1.16, -0] }

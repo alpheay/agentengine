@@ -1,0 +1,26 @@
+# Oobi with a crest on the helmet. The player sees them from behind for the whole race, so each has something there.
+extends = "car/kart"
+
+[parts.body.parts.driver.parts.crest-1]
+at = [0, 1.99, -0.04]
+transform.rotation = [-8, 0, 0]
+mesh.rounded_box = { size = [0.11, 0.2, 0.4], radius = 0.05 }
+material = { color = "#ffc93d", roughness = 0.4 }
+
+[parts.body.parts.driver.parts.crest-2]
+at = [0, 1.95, 0.29]
+transform.rotation = [22, 0, 0]
+mesh.rounded_box = { size = [0.11, 0.24, 0.4], radius = 0.05 }
+material = { color = "#ffc93d", roughness = 0.4 }
+
+[parts.body.parts.driver.parts.crest-3]
+at = [0, 1.74, 0.56]
+transform.rotation = [52, 0, 0]
+mesh.rounded_box = { size = [0.11, 0.2, 0.4], radius = 0.05 }
+material = { color = "#ffc93d", roughness = 0.4 }
+
+[parts.body.parts.driver.parts.crest-4]
+at = [0, 1.42, 0.69]
+transform.rotation = [82, 0, 0]
+mesh.rounded_box = { size = [0.11, 0.14, 0.4], radius = 0.05 }
+material = { color = "#ffc93d", roughness = 0.4 }

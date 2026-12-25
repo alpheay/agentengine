@@ -1,0 +1,95 @@
+# What the panel (F1 in the window, or `agentengine tune`) offers first. The values themselves are in their own files.
+ask = "Play the first island. Does the hero land where you meant, every time?"
+
+[[dial]]
+group = "The jump"
+name = "Height"
+path = "hero/third_person/legs/height"
+min = 1.2
+max = 4
+unit = "m"
+hint = "Of a whole jump. A step of an island is 1 metre, and a wall of 3 needs the second jump."
+
+[[dial]]
+group = "The jump"
+name = "Way up"
+path = "hero/third_person/legs/rise"
+min = 0.2
+max = 0.7
+unit = "s"
+hint = "Longer floats, shorter snaps."
+
+[[dial]]
+group = "The jump"
+name = "Way down"
+path = "hero/third_person/legs/fall"
+min = 0.2
+max = 0.7
+unit = "s"
+hint = "Shorter than the way up is easier to aim."
+
+[[dial]]
+group = "The jump"
+name = "Too late and still allowed"
+path = "hero/third_person/legs/coyote"
+min = 0
+max = 0.3
+unit = "s"
+hint = "After an edge. Nobody notices 0.1, everybody misses it."
+
+[[dial]]
+group = "The jump"
+name = "Jumps in the air"
+path = "hero/third_person/legs/air_jumps"
+min = 0
+max = 3
+
+[[dial]]
+group = "Running"
+name = "Speed"
+path = "hero/third_person/legs/run"
+min = 3
+max = 8
+unit = "m/s"
+hint = "The gaps of the islands are made for 5.2."
+
+[[dial]]
+group = "Running"
+name = "Steering in the air"
+path = "hero/third_person/legs/air"
+min = 5
+max = 60
+unit = "m/s²"
+
+[[dial]]
+group = "Foes"
+name = "Thrown up by a bee"
+path = "tune.toml/hop"
+min = 0.5
+max = 5
+unit = "m"
+
+[[dial]]
+group = "The rush"
+name = "Seconds at the start"
+path = "tune.toml/rush/begin"
+min = 15
+max = 120
+unit = "s"
+
+[[dial]]
+group = "The picture"
+name = "Distance"
+path = "camera/rig/distance"
+min = 5
+max = 18
+unit = "m"
+hint = "Far shows the next island, near shows the hero."
+
+[[dial]]
+group = "The picture"
+name = "From above"
+path = "camera/rig/pitch"
+min = -60
+max = 0
+unit = "degrees"

@@ -49,6 +49,11 @@ struct Frame {
     // Scale and shift of the slices, the depth behind which there are no lamps, and one over
     // the width of the atlas in `spot_depth`.
     lamp_depth: vec4f,
+    // With `SKY_SIDES`: what the fog gains towards +X and +Z of the world, and what the ambient light gains for a
+    // surface that faces an axis of the world.
+    fog_east: vec4f,
+    fog_south: vec4f,
+    ambient_along: mat3x4f,
 }
 
 struct Light {
@@ -145,6 +150,15 @@ fn scene_color(uv: vec2f) -> vec4f {
 fn scene_depth(uv: vec2f) -> vec4f {
     let at = clamp(vec2i(floor(uv * frame.viewport)), vec2i(0), vec2i(frame.viewport) - 1);
     return vec4f(textureLoad(scene_depth_texture, at, 0).r, 0.0, 0.0, 1.0);
+}
+
+// Fog and ambient light differ between the sides of the sky, as in the picture of one.
+override SKY_SIDES: bool = false;
+
+// The color of the fog in the direction of a point in view space, where it differs around the horizon.
+fn fog_side(point: vec3f) -> vec3f {
+    let to = normalize(mat3_from4(frame.inv_view) * point);
+    return max(frame.fog_color + frame.fog_east.rgb * to.x + frame.fog_south.rgb * to.z, vec3f(0.0));
 }
 
 // The cell of the grid of lamps that a point in view space lies in: where its lamps start and end in

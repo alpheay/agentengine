@@ -56,7 +56,8 @@ impl Pipelines {
     pub fn for_scene(&mut self, gpu: &Gpu, layouts: GuestLayouts, samples: u32) -> Result<()> {
         if self.scene.as_ref().is_none_or(|(old, ..)| old.frame != layouts.frame) {
             let hard = module(gpu, "particles in a scene", &["draw.wgsl", "scene.wgsl", "hard.wgsl"])?;
-            let soft = module(gpu, "soft particles in a scene", &["draw.wgsl", "scene.wgsl", "soft.wgsl"])?;
+            let soft =
+                module(gpu, "soft particles in a scene", &["draw.wgsl", "scene.wgsl", "near.wgsl", "soft.wgsl"])?;
             self.scene = Some((layouts, hard, soft));
             self.made.retain(|key, _| key.1.starts_with("flat"));
         }
@@ -88,6 +89,16 @@ impl Pipelines {
         for ((key, _), pipeline) in wanted.into_iter().zip(made) {
             self.made.insert(key, pipeline?);
         }
+        Ok(())
+    }
+    /// What draws soft particles at half size.
+    pub fn for_half(&mut self, gpu: &Gpu) -> Result<()> {
+        let Some((layouts, ..)) = self.scene.as_ref().filter(|_| !self.has(HALF, 1)) else { return Ok(()) };
+        let files = ["draw.wgsl", "scene.wgsl", "near.wgsl", "half.wgsl"];
+        let module = module(gpu, "particles at half size", &files)?;
+        let groups = [&layouts.frame, &self.layout, &layouts.light, &layouts.scene].map(Some);
+        let made = pipeline(gpu, &module, &groups, BIG, Renderer::GUEST_HALF, 1, None)?;
+        self.made.insert((BIG, HALF.into(), 1), made);
         Ok(())
     }
     fn flat_module(&mut self, gpu: &Gpu) -> Result<ShaderModule> {
@@ -137,7 +148,8 @@ impl Pipelines {
         self.scene.as_ref().map(|(layouts, ..)| layouts.clone())
     }
     pub fn has(&self, name: &str, samples: u32) -> bool {
-        self.made.contains_key(&(LOOKS[0], name.to_owned(), samples))
+        let look = if name == HALF { BIG } else { LOOKS[0] };
+        self.made.contains_key(&(look, name.to_owned(), samples))
     }
     pub fn get(&self, look: Look, name: &str, samples: u32) -> Option<&RenderPipeline> {
         self.made.get(&(look, name.to_owned(), samples))
@@ -147,6 +159,9 @@ impl Pipelines {
             .fix("Call `Particles::for_scene` or `for_flat` with this number of samples while loading")
     }
 }
+/// The name of the target of [`Pipelines::for_half`], and all that is drawn there.
+pub(crate) const HALF: &str = "half";
+pub(crate) const BIG: Look = Look { shape: Shape::Quad, soft: true, solid: false };
 /// The name of the target of [`Pipelines::for_flat_lit`].
 pub(crate) const FLAT_LIT: &str = "flat with lamps";
 pub(crate) fn flat_name(target: &FlatTarget) -> String {

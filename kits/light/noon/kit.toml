@@ -1,0 +1,26 @@
+about = "A clear blue sky and a high white sun. Friendly and easy to read, for almost any game."
+tags = ["light", "sky", "sun", "lighting", "clear", "blue", "sunny"]
+world = "space"
+made = "The picture by `../day/art/sky.py` from the panorama of its author."
+use = """
+# In a scene, in place of its `[entities.sky]`. One line, and the scene has its light, its sky and its colors:
+[entities.sky]
+prefab = "light-noon"
+
+# Any field can be changed beside it:
+sky.fog = 150                   # More haze.
+
+# From one light to another, such as day to night, there is the piece `light/clock`.
+"""
+
+[picture]
+script = "step 90"
+
+[[from]]
+files = ["assets/skies/noon.jpg"]
+title = "Qwantani Noon (Pure Sky)"
+author = "Greg Zaal, Jarod Guest"
+licence = "CC0-1.0"
+source = "https://polyhaven.com/a/qwantani_noon_puresky"
+date = "2026-12-24"
+changed = "brightness and colors, 2048 texels, JPEG"

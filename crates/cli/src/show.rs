@@ -179,6 +179,39 @@ pub fn anything(value: &Value) -> Vec<String> {
     out
 }
 
+/// What `tune --changes` answers: a line for each value, and below it what is left to do for one from the code.
+pub fn changes(value: &Value) -> Vec<String> {
+    let mut out = Vec::new();
+    let text = |one: &Value, key: &str| one[key].as_str().unwrap_or_default().to_owned();
+    for one in value["changes"].as_array().into_iter().flatten() {
+        let mut place = text(one, "file");
+        if let Some(line) = one["line"].as_u64().filter(|line| *line > 0) {
+            place += &format!(":{line}");
+        }
+        let whom = match &one["counts_for"] {
+            Value::Array(all) => all.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(" or "),
+            other => other.as_str().unwrap_or_default().to_owned(),
+        };
+        if !whom.is_empty() {
+            place += &format!(" ({whom})");
+        }
+        let change = match one["reads"].as_array().map(Vec::as_slice) {
+            Some([Value::String(before), Value::String(now)]) => format!("{before} -> {now}"),
+            _ => arrow(&one["before"], &one["now"], DIGITS),
+        };
+        out.push(format!("{}: {} {change}  {place}", text(one, "state"), text(one, "path")).trim_end().to_owned());
+        for (key, before) in [("why", "  "), ("text", "  is: "), ("new", "  would be: "), ("fault", "  ")] {
+            let said = text(one, key);
+            out.extend((!said.is_empty()).then(|| format!("{before}{said}")));
+        }
+    }
+    if out.is_empty() {
+        out.push("nothing was changed".into());
+    }
+    out.extend(value["panel"].as_str().map(|panel| format!("the panel is {panel}")));
+    out
+}
+
 /// What `inspect` answers. Of what cannot be seen only the names matter.
 pub fn seen(value: &Value) -> Vec<String> {
     let mut value = value.clone();
@@ -456,6 +489,20 @@ mod tests {
         out.clear();
         lines("world", &json!({"a": "{2}", "b": "{3}"}), &mut out);
         assert_eq!(out, ["world = {a: {2}, b: {3}}"]);
+    }
+
+    #[test]
+    fn what_somebody_has_tuned_is_told_with_its_place() {
+        let told = changes(&json!({"panel": "open", "changes": [
+            {"path": "hero/legs/speed", "before": 6.5, "now": 9, "state": "saved", "file": "assets/prefabs/hero.toml",
+                "line": 1, "counts_for": "every `hero`"},
+            {"path": "stone/legs/jumps", "before": 1, "now": 3, "state": "code", "file": "src/main.rs", "line": 2,
+                "text": "jumps: 1", "new": "jumps: 3"},
+        ]}));
+        let hero = "saved: hero/legs/speed 6.5 -> 9  assets/prefabs/hero.toml:1 (every `hero`)";
+        let stone = "code: stone/legs/jumps 1 -> 3  src/main.rs:2";
+        assert_eq!(told, [hero, stone, "  is: jumps: 1", "  would be: jumps: 3", "the panel is open"]);
+        assert_eq!(changes(&json!({"changes": []})), ["nothing was changed"]);
     }
 
     #[test]

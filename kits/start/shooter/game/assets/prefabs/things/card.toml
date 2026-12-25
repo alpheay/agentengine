@@ -1,0 +1,8 @@
+# A card for a door.
+spawned = true
+mesh.rounded_box = { size = [0.34, 0.22, 0.02], radius = 0.009 }
+material = { color = "#ee7d33", roughness = 0.4 }
+[parts.stripe]
+at = [0, 0.05, 0]
+mesh.box.size = [0.345, 0.035, 0.024]
+material = { color = "#101418", emission = "#ffd9a8", energy = 1.4 }

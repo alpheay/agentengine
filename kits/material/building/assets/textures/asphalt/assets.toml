@@ -1,0 +1,6 @@
+[[texture]]
+files = ["color.webp", "height.webp"]
+compress = "color"
+[[texture]]
+files = ["normal.jpg"]
+compress = "normal"

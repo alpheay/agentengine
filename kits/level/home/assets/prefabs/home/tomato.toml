@@ -1,0 +1,6 @@
+# A tomato.
+spawned = true
+mesh.model.file = "models/home/tomato.glb"
+surface = "stone"
+collider = { shape.box.size = [0.28, 0.26, 0.28], offset = [0, 0.13, 0] }
+body = { mass = 0.2 }

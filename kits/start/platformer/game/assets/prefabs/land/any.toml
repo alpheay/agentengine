@@ -1,0 +1,47 @@
+# What the letters of a plan are, for all lands. A level can add its own in `stage.stands` and `stage.floats`.
+spawned = true
+transform2 = {}
+parts.camera.watch = {}
+parts.camera.camera2 = { height = 10.5, smoothing = 0.1 }
+
+[stage]
+ground = "grass"
+
+[stage.tiles]                        # Of sprites/platformer/things.toml. Those with the tag `solid` stop the hero.
+B = "bricks"
+"?" = "box-coin-on"
+A = "box-alert-on"
+X = "box-plank"
+">" = "sign-right"
+"<" = "sign-left"
+
+[stage.stands]                       # On the lower edge of their cell.
+s = "foes-flat/slime"
+S = "foes-flat/spiky"
+l = "foes-flat/ladybug"
+n = "foes-flat/snail"
+f = "foes-flat/frog"
+m = "foes-flat/mouse"
+v = "foes-flat/barnacle"
+c = "foes-flat/cannon"
+p = "thing/spring"
+F = "thing/flag"
+K = "thing/king"
+
+[stage.floats]                       # In the middle of their cell.
+o = "thing/coin"
+"*" = "thing/star"
+k = "thing/key"
+h = "thing/heart"
+L = "thing/lock"
+C = "thing/crumbles"
+E = "thing/part"
+b = "foes-flat/bee"
+w = "foes-flat/wasp"
+T = "foes-flat/crusher"
+x = "thing/saw"
+Z = "thing/avalanche"
+d = "thing/fish"
+t = "thing/torch"
+g = "thing/gloves"
+j = "thing/booster"

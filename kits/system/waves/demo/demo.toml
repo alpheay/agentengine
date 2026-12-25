@@ -1,0 +1,43 @@
+# A crypt where the dead rise at four places, wave after wave.
+[values]
+map = """
+###T##F##T###
+#b....!....c#
+#..o.....o..#
+T...........T
+#!....@....!#
+T...........T
+#..o.....o..#
+#c....!....b#
+#===========#
+"""
+[entities.sky]
+prefab = "light-dungeon"
+sky = { shadows = false, sun_energy = 0 }
+music = { name = "fight-dark", heat = 0 }
+[entities.level]
+prefab = "dungeon/set"
+plan.rows = "$map"
+plan.legend = { "=" = { wall = "dungeon/rail" } }     # Nothing that is high stands before the camera.
+[entities.gate]
+at = { letter = "!", rows = "$map", step = 3 }
+[entities.camera]
+camera = { fov = 42 }
+rig = { kind = "top", target = "hero", distance = 13, height = 0.9, pitch = -46, yaw = 0, damping = 0.2 }
+[entities.waves]
+waves = { file = "crypt", begins = 3 }
+battle = {}
+# Light from a hole in the ceiling, so that the middle of the hall is seen.
+[entities.shaft]
+at = [19.5, 9, -13.5]
+light = { color = "#ffdcb0", energy = 3, range = 17, shadow = true }
+
+[entities.hero]
+prefab = "knight"
+at = { letter = "@", rows = "$map", step = 3 }
+sounds.events.swing = "swing"
+health = { most = 120, team = "us", mercy = 20 }
+guard = {}
+fighter = { player = true, harm = 14 }
+voice = "man"
+bar = {}

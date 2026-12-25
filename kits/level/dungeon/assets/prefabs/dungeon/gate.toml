@@ -1,0 +1,16 @@
+# A doorway with iron bars, which sink into the floor when something opens it: a lever, a key, or your code.
+spawned = true
+mesh.model.file = "models/dungeon/doorway.glb"
+surface = "stone"
+[collider.shape.compound]
+parts = [
+    { shape.box.size = [0.75, 3, 0.75], offset = [-1.12, 1.5, 0] },
+    { shape.box.size = [0.75, 3, 0.75], offset = [1.12, 1.5, 0] },
+    { shape.box.size = [1.5, 0.9, 0.75], offset = [0, 2.55, 0] },
+]
+[parts.bars]
+mesh.model.file = "models/dungeon/gate.glb"
+surface = "metal"
+body.kind = "kinematic"
+collider = { shape.box.size = [1.5, 2.04, 0.12], offset = [0, 1.02, 0] }
+opens = { shift = [0, -2.1, 0], seconds = 1.6, sounds = ["gate-open", "gate-close"] }

@@ -1,0 +1,16 @@
+# From above, at an angle. The scene adds whom it follows: `rig.target = "player"`.
+spawned = true                  # Without it there is a warning as long as no scene uses this one.
+camera = { fov = 38 }           # Narrow, so that walls do not lean over.
+
+[rig]
+kind = "top"
+distance = 13.5                 # The wheel changes it between half and twice as much.
+height = 0.9
+pitch = -56                     # -90 looks straight down.
+yaw = 0                         # 45 for a look over the corner.
+damping = 0.22                  # Seconds until it has come after.
+rise = 0.35
+dead_zone = [0.5, 0.4]          # Small steps do not move the picture.
+ahead = 0.3                     # Shows more of where somebody runs.
+wheel = [0.6, 1.6]
+fades = 1.1                     # Walls, trees and roofs so close to the line from the eye to the target fade. 0 is off.

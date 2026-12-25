@@ -1,0 +1,7 @@
+# A poplar, 3.6 metres high. Only its trunk is solid.
+spawned = true
+mesh.model.file = "models/nature/poplar-small.glb"
+sway = { amount = 0.06 }
+fades = { crown = true }
+surface = "wood"
+collider = { shape.cylinder = { radius = 0.26, height = 1.72 }, offset = [0, 0.86, 0] }

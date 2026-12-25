@@ -1,0 +1,18 @@
+# Open land in the snow, with a few trees, bushes and flowers in groups.
+# Make it a part of the ground: `parts.forest.prefab = "nature/meadow-winter"`.
+spawned = true
+
+[parts.trees]
+look.texture = "textures/nature/winter.webp"
+scatter = { models = ["models/nature/oak-small.glb", "models/nature/oak.glb", "models/nature/oak-big.glb", "models/nature/beech.glb"], density = 0.35, spacing = 6, size = [0.9, 1.25], sink = 0.05, sway = 0.6, limits = { paths = 2.5, clumps = 0.5, clump_width = 40 }, seed = 4 }
+
+[parts.bushes]
+look.texture = "textures/nature/winter.webp"
+scatter = { models = ["models/nature/bush-small.glb", "models/nature/bush.glb", "models/nature/bush-flat.glb"], density = 0.4, spacing = 0.7, solid = false, sway = 0.5, seed = 2, distance = 70, limits = { clumps = 0.6, clump_width = 11, paths = 0.4 } }
+
+[parts.stones]
+look.texture = "textures/nature/winter.webp"
+scatter = { models = ["models/nature/rock.glb", "models/nature/rock-tall.glb", "models/nature/boulder.glb"], density = 0.12, spacing = 7, size = [0.5, 1.1], sink = 0.15, limits = { slope = [0, 60] }, seed = 5 }
+
+[parts.grass]
+grass = { height = 0.34, width = 0.045, density = 70, color = "#aebcb9", tips = "#eef4f5", dry = 0.0, limits = { clumps = 0.55, clump_width = 14 }, distance = 60 }

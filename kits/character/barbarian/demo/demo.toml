@@ -1,0 +1,33 @@
+# Three barbarians from one model.
+[entities.sky]
+prefab = "light-golden"
+[entities.land]
+terrain = { size = [150, 150], height = 9, width = 55, flat = 15, seed = 3 }
+terrain_look.theme = "snow"
+parts.forest.prefab = "nature/pines-winter"
+[entities.glade]
+at = [0, 0, 1]
+clearing.radius = 5
+[entities.camera]
+at = [0, 0, 6.0]
+on_ground = { offset = 1.4 }
+transform.rotation = [-5, 0, 0]
+camera.fov = 34
+
+[entities.barbarian]
+prefab = "barbarian"
+at = [-0.45, 0, 1.5]
+transform.rotation = [0, 200, 0]
+animator.state = "strike"
+on_ground = {}
+[entities.barbarian-red]
+prefab = "barbarian-red"
+at = [1.6, 0, 0.5]
+transform.rotation = [0, 165, 0]
+animator.state = "heavy"
+on_ground = {}
+[entities.barbarian-chief]
+prefab = "barbarian-chief"
+at = [-2.35, 0, -1.0]
+transform.rotation = [0, 165, 0]
+on_ground = {}

@@ -1,0 +1,15 @@
+# The rogue strikes from behind.
+name = "Finn"
+about = "Slips past everybody. 2 more from behind."
+prefab = ["rogue-hooded"]
+side = "us"
+body = { health = 3, steps = 5, slips = true }
+strike = { aim = "beside", harm = 1, behind = 2 }
+
+[show]
+icon = "sword"
+clip = "thrust"
+sound = "swing"
+lands = "stab"
+voice = "man"
+height = 2.0

@@ -46,6 +46,8 @@ pub struct ShaderState {
     pub half: bool,
     pub early: bool,
     pub own_shadow: bool,
+    /// It casts none, and is in no picture of the depth alone: its vertices are not where the mesh has them.
+    pub no_shadow: bool,
     pub black: Vec<String>,
     pub skip_vertex_transform: bool,
     pub unshaded: bool,
@@ -96,6 +98,7 @@ impl ShaderState {
             half: false,
             early: false,
             own_shadow: false,
+            no_shadow: false,
             black: vec![],
             skip_vertex_transform: false,
             unshaded: false,
@@ -127,6 +130,7 @@ impl ShaderState {
                 ("size", "half") => s.half = true,
                 ("early", "half") => s.early = true,
                 ("shadow", "own") => s.own_shadow = true,
+                ("shadow", "none") => s.no_shadow = true,
                 ("shadow", "shared") => s.own_shadow = false,
                 ("black", names) if names.split(',').all(|n| !n.is_empty()) => {
                     s.black = names.split(',').map(str::to_owned).collect()

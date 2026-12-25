@@ -1,0 +1,6 @@
+# A barrel of powder.
+spawned = true
+[parts.barrel]
+mesh.model.file = "models/dungeon/barrel.glb"
+look = { tint = "#ff8f78" }
+transform.scale = [0.78, 0.78, 0.78]

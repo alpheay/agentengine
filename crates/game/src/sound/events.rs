@@ -1,7 +1,10 @@
 //! What happens to entities with [`Sounds`], and how that sounds.
 use super::Sounds;
+use super::names::on;
 use super::now::place_of;
+use super::space::surface_of;
 use crate::game::{Place, Sound};
+use crate::library::Library;
 use agentengine_animation::Animator;
 use agentengine_sprite::AnimationEvent;
 use agentengine_world::{Entity, Random, World};
@@ -31,7 +34,7 @@ fn make(name: &str, by: Entity, own: &Sounds, place: Place, volume: f64, tick: u
 }
 
 /// The events of figures and sprites in this tick.
-pub fn figures(world: &World, sprites: &[AnimationEvent], tick: u64, out: &mut Vec<Sound>) {
+pub fn figures(world: &World, sprites: &[AnimationEvent], tick: u64, library: &Library, out: &mut Vec<Sound>) {
     if world.first::<Sounds>().is_none() {
         return;
     }
@@ -51,8 +54,25 @@ pub fn figures(world: &World, sprites: &[AnimationEvent], tick: u64, out: &mut V
             "footstep" => speed.map_or(0.5, |speed| (0.25 + speed * 0.1).clamp(0.3, 0.9)),
             _ => 1.,
         };
-        out.push(make(name, by, own, place_of(world, entity), volume, tick));
+        // Only a foot is on the ground.
+        let ground = if event == "footstep" { ground(world, by).or_else(|| ground(world, entity)) } else { None };
+        let name = on(name, ground.and_then(|ground| surface_of(world, ground)), library);
+        out.push(make(&name, by, own, place_of(world, entity), volume, tick));
     }
+}
+
+/// On what a character stands.
+#[allow(unused_variables)]
+fn ground(world: &World, entity: Entity) -> Option<Entity> {
+    #[cfg(feature = "physics")]
+    if let Some(character) = world.get::<agentengine_physics::Character>(entity) {
+        return character.ground;
+    }
+    #[cfg(feature = "physics-flat")]
+    if let Some(character) = world.get::<agentengine_physics::Character2>(entity) {
+        return character.ground;
+    }
+    None
 }
 
 /// How fast a character walks. In a flat world the size of a metre is not known here, so it is as if it walked.
@@ -80,6 +100,8 @@ mod physical {
     pub struct Standing {
         entity: Entity,
         on_ground: bool,
+        /// On what.
+        ground: Option<Entity>,
         /// Upwards, in units per second.
         speed: f64,
     }
@@ -100,22 +122,24 @@ mod physical {
         (before, after): (&[Standing], &[Standing]),
         hits: impl Iterator<Item = Hit>,
         mass: impl Fn(Entity) -> f32,
-        (metre, tick): (f32, u64),
+        (metre, tick, library): (f32, u64, &Library),
         out: &mut Vec<Sound>,
     ) {
         let metre = f64::from(metre.max(1e-6));
         for old in before {
             let Some(new) = after.iter().find(|new| new.entity == old.entity) else { continue };
             let Some((by, own)) = owner(world, new.entity) else { continue };
-            let (name, volume) = if old.on_ground && !new.on_ground && new.speed > metre {
-                (&own.jump, 0.7)
+            // A jump sounds like the ground that is left, and a landing like the new one.
+            let (name, volume, ground) = if old.on_ground && !new.on_ground && new.speed > metre {
+                (&own.jump, 0.7, old.ground)
             } else if new.on_ground && !old.on_ground && old.speed < -1.5 * metre {
-                (&own.land, (-old.speed / metre / 9.).clamp(0.2, 1.))
+                (&own.land, (-old.speed / metre / 9.).clamp(0.2, 1.), new.ground)
             } else {
                 continue;
             };
             if !name.is_empty() {
-                out.push(make(name, by, own, place_of(world, new.entity), volume, tick));
+                let name = on(name, ground.and_then(|ground| surface_of(world, ground)), library);
+                out.push(make(&name, by, own, place_of(world, new.entity), volume, tick));
             }
         }
         let mut all: Vec<Sound> = Vec::new();
@@ -134,7 +158,8 @@ mod physical {
                 if hit.sensor {
                     all.push(make(name, by, own, place_of(world, entity), 1., tick));
                 } else if speed >= 0.5 {
-                    all.push(make(name, by, own, hit.place, (speed / 7.).clamp(0.08, 1.), tick));
+                    let special = on(name, surface_of(world, other), library);
+                    all.push(make(&special, by, own, hit.place, (speed / 7.).clamp(0.08, 1.), tick));
                 }
                 last = Some(name);
             }
@@ -147,7 +172,7 @@ mod physical {
         let all = world.all::<T>().filter(|(entity, _)| owner(world, *entity).is_some());
         all.map(|(entity, one)| {
             let (on_ground, speed) = stand(one);
-            Standing { entity, on_ground, speed }
+            Standing { entity, on_ground, ground: ground(world, entity), speed }
         })
         .collect()
     }
@@ -167,7 +192,7 @@ mod physical {
         world: &World,
         physics: &agentengine_physics::Physics,
         before: &[Standing],
-        tick: u64,
+        (tick, library): (u64, &Library),
         out: &mut Vec<Sound>,
     ) {
         let hits = physics.events().iter().filter_map(|event| match event {
@@ -177,14 +202,14 @@ mod physical {
             _ => None,
         });
         let after = standing(world);
-        bodies(world, (before, &after), hits, |entity| physics.mass(entity), (physics.unit, tick), out);
+        bodies(world, (before, &after), hits, |entity| physics.mass(entity), (physics.unit, tick, library), out);
     }
     #[cfg(feature = "physics-flat")]
     pub fn heard2(
         world: &World,
         physics: &agentengine_physics::Physics2,
         before: &[Standing],
-        tick: u64,
+        (tick, library): (u64, &Library),
         out: &mut Vec<Sound>,
     ) {
         let hits = physics.events().iter().filter_map(|event| match event {
@@ -194,7 +219,7 @@ mod physical {
             _ => None,
         });
         let after = standing2(world);
-        bodies(world, (before, &after), hits, |entity| physics.mass(entity), (physics.unit, tick), out);
+        bodies(world, (before, &after), hits, |entity| physics.mass(entity), (physics.unit, tick, library), out);
     }
 }
 #[cfg(any(feature = "physics", feature = "physics-flat"))]

@@ -1,0 +1,11 @@
+# The tyre that rolls ahead and looks for whoever drives there.
+spawned = true
+rolling = {}
+[parts.ring]
+transform.rotation = [0, 0, 90]
+mesh.torus = { radius = 0.42, thickness = 0.2 }
+material = { color = "#ff4b3e", roughness = 0.6, emission = "#ff2a1a", energy = 0.7 }
+[parts.hub]
+transform.rotation = [0, 0, 90]
+mesh.cylinder = { radius = 0.26, height = 0.22 }
+material = { color = "#fff2da", roughness = 0.5 }

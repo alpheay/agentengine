@@ -1,0 +1,7 @@
+# The bark of an old tree.
+texture = "textures/bark/color.webp"
+normal = "textures/bark/normal.jpg"
+tile = 1.95
+roughness = 0.9
+mapping = "world"
+vary = "tone"

@@ -1,0 +1,72 @@
+about = "Three bows whose string bends and that show an arrow while they are drawn, three crossbows, arrows, bolts and two quivers for the back. Each is ready for the hand that holds it, and an arrow looks to -Z as it flies."
+tags = ["bow", "crossbow", "arrow", "bolt", "quiver", "archer", "ranged", "weapon", "fantasy"]
+world = "space"
+made = "The string by art/string.py."
+use = """
+# In the hands of a person, in a scene or prefab. The left hand holds a bow, the right one a crossbow or an arrow:
+[entities.hero]
+prefab = "ranger"
+remove = ["parts.bow"]                      # The one that the ranger has already.
+parts.bow.prefab = "bows/longbow"           # Or bows/bow, horn-bow. For the graph `gunner`: crossbow, heavy-crossbow.
+# bows/quiver and bows/bone-quiver hang on the back of anybody.
+
+// In `step`: it draws, with an arrow on the string, and aims until it lets go. `system/shoot` does this by itself.
+if let Some(hero) = self.world.find("hero") {
+    let figure = self.world.get_mut::<Animator>(hero).unwrap();
+    if step.tick.0 % 180 == 60 {
+        figure.play_on("arms", "draw", 0.1);
+    }
+    if step.tick.0 % 180 == 120 {
+        figure.play_on("arms", "shoot", 0.03);
+        // An arrow of its own, in the air before the bow. `system/shoot` has arrows that fly and hit.
+        let mut from = *self.world.get::<Transform>(hero).unwrap();
+        from.position += from.rotation * Vec3::new(0., 1.05, -0.9);
+        step.spawn(&mut self.world, "bows/arrow", "", from);
+    }
+}
+"""
+
+[picture]
+scene = "demo"
+script = "step 30"
+
+[[from]]
+files = [
+    "assets/models/bows/bow.glb",
+    "assets/models/bows/crossbow.glb",
+    "assets/models/bows/heavy-crossbow.glb",
+    "assets/models/bows/arrow.glb",
+    "assets/models/bows/bolt.glb",
+    "assets/models/bows/arrows.glb",
+    "assets/models/bows/quiver.glb",
+]
+title = "KayKit Adventurers 2.0"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/kaykit-adventurers"
+date = "2026-12-24"
+changed = "turned, scaled for the persons, one mesh, a picture of 128 texels"
+
+[[from]]
+files = [
+    "assets/models/bows/longbow.glb",
+    "assets/models/bows/horn-bow.glb",
+]
+title = "KayKit Fantasy Weapons Bits 1.0"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/fantasy-weapons-bits"
+date = "2026-12-24"
+changed = "turned, scaled for the persons, one mesh, a picture of 128 texels"
+
+[[from]]
+files = [
+    "assets/models/bows/bone-crossbow.glb",
+    "assets/models/bows/bone-quiver.glb",
+]
+title = "KayKit Skeletons 1.1"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/kaykit-skeletons"
+date = "2026-12-24"
+changed = "turned, scaled for the persons, one mesh, a picture of 128 texels"

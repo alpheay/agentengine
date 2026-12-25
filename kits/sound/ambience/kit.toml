@@ -1,0 +1,89 @@
+about = "What a place sounds like: 18 loops from forest, sea and cave to tavern, city and machine room, with rooms that echo, and single birds, drips, owls, thunder and chains that come now and then."
+tags = ["ambience", "ambient", "background", "loop", "atmosphere", "forest", "birds", "sea", "rain", "wind", "cave", "dungeon", "fire", "water", "tavern", "city", "space", "night", "thunder", "room", "reverb"]
+world = "any"
+made = "`space`, `gust`, `beep` and `steam` are made of noise and tones by art/make.py."
+use = """
+# In a scene. The whole place in one line, with its loop and its echo:
+[entities.place]
+prefab = "ambience-forest"        # Or -night -meadow -heat -sea -rain -wind -cave -dungeon -tavern -city -machines -space
+
+# Single sounds on top, each from another place around the player:
+[entities.birds]
+now_and_then = { sound = "bird", every = [3, 9], away = [8, 25], up = [2, 8], around = "player" }
+
+// In src/state.rs, once in `step`, for `now_and_then` and `bed`:
+crate::kit::ambience::step(&mut self.world, step);
+
+# Several places in one scene. Each loop comes and goes at the edge of its box, and so does its echo:
+[entities.cave]
+at = [0, 3, -40]
+bed = { sound = "cave", size = [20, 8, 30], edge = 5 }
+room = { kind = "cave", size = [20, 8, 30] }
+
+# A fire, a brook or a machine that is heard near by. It needs no code:
+[entities.fire]
+at = [2, 0, 1]
+sound = { file = "fire", range = 14 }
+
+# Loops: forest forest-night meadow insects sea rain rain-soft water waterfall wind cave dungeon tavern city space
+#        machine-room fire fire-big
+# Single: bird (8)  crow (5)  owl (3)  howl (2)  drip (5)  thunder (3)  creak (4) wood  gust (3)  chain (3)
+#         pebbles (3)  bell (1)  beep (3)  steam (3)
+"""
+
+[picture]
+script = "step 150"
+
+[[from]]
+files = ["assets/sounds/ambience"]
+title = "400 Sounds Pack"
+author = "Chequered Ink"
+licence = "CC0-1.0"
+source = "https://ci.itch.io/400-sounds-pack"
+date = "2026-12-24"
+changed = "cut to loops without a seam or to single sounds, cleaned, brought to one loudness. `art/make.py` names the take behind each file"
+
+[[from]]
+files = ["assets/sounds/ambience"]
+title = "The Complete Designer's Choice SFX Collection"
+author = "Nicholas A. Judy"
+licence = "CC0-1.0"
+source = "https://archive.org/details/designers-choice-complete"
+date = "2026-12-24"
+changed = "cut to loops without a seam or to single sounds, cleaned, brought to one loudness. `art/make.py` names the take behind each file"
+
+[[from]]
+files = ["assets/sounds/ambience"]
+title = "Ambiente Sonoro Paseo Colon"
+author = "Albert Murillo"
+licence = "CC0-1.0"
+source = "https://archive.org/details/ambiente-sonoro-paseo-colon"
+date = "2026-12-24"
+changed = "a part of it, cut to a loop"
+
+[[from]]
+files = ["assets/sounds/ambience"]
+title = "Pub Londinenc"
+author = "Albert Murillo"
+licence = "CC0-1.0"
+source = "https://archive.org/details/pub-londinenc"
+date = "2026-12-24"
+changed = "a part without a word that can be understood, laid over itself, cut to a loop"
+
+[[from]]
+files = ["assets/sounds/ambience"]
+title = "Ninja Adventure Asset Pack"
+author = "pixel-boy and AAA"
+licence = "CC0-1.0"
+source = "https://pixel-boy.itch.io/ninja-adventure-asset-pack"
+date = "2026-12-24"
+changed = "cut to loops without a seam or to single sounds, cleaned, brought to one loudness. `art/make.py` names the take behind each file"
+
+[[from]]
+files = ["assets/sounds/ambience"]
+title = "Essentials Series"
+author = "Nox_Sound_Design"
+licence = "CC0-1.0"
+source = "https://nox-sound-design.itch.io/essentials-series-sfx-nox-sound"
+date = "2026-12-24"
+changed = "cut to loops without a seam or to single sounds, cleaned, brought to one loudness. `art/make.py` names the take behind each file"

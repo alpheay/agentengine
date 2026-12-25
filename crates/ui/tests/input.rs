@@ -1,6 +1,7 @@
 //! What a player does with mouse, keys and gamepad.
 mod common;
 use agentengine_core::Vec2;
+use agentengine_reflect::json;
 use agentengine_ui::*;
 use common::*;
 
@@ -50,6 +51,24 @@ fn the_pointer_is_over_a_widget_in_the_same_frame() {
     stage.key(Key::Tab);
     stage.frame(&mut page);
     assert_eq!(stage.focus(), "a1");
+}
+
+#[test]
+fn what_is_only_for_the_pointer_takes_no_key() {
+    let mut stage = stage();
+    let mut clicks = 0;
+    let mut page = |ui: &mut Ui| {
+        ui.width(200).height(100).no_focus().panel(|ui| clicks += i32::from(ui.button("Go on").clicked()));
+    };
+    stage.frame(&mut page);
+    stage.key(Key::Enter);
+    stage.frame(&mut page);
+    assert_eq!(stage.focus(), "");
+    stage.point("go-on");
+    stage.left(true);
+    stage.left(false);
+    stage.frame(&mut page);
+    assert_eq!(clicks, 1);
 }
 
 #[test]
@@ -189,6 +208,113 @@ fn a_dialog_takes_the_focus_and_gives_it_back() {
     stage.pad(Pad::A);
     stage.frame(&mut page);
     assert_eq!((stage.focus().as_str(), stage.ui.get("sure").is_err()), ("leave", true));
+}
+
+#[test]
+fn the_key_that_opened_a_page_closes_it() {
+    let mut stage = stage();
+    let (mut open, mut name) = (true, String::new());
+    let mut page = |ui: &mut Ui| {
+        ui.modal("Bag", &mut open, |ui| {
+            let _ = ui.button("Sort");
+            ui.id("name").text_field("Name", &mut name);
+            if ui.pressed_key(Key::Char('i')) {
+                ui.close();
+            }
+        });
+    };
+    stage.frame(&mut page);
+    // Who types an i means an i.
+    stage.ui.act("bag/name", Act::Focus).unwrap();
+    stage.key(Key::Char('i'));
+    stage.frame(&mut page);
+    stage.ui.act("bag/sort", Act::Focus).unwrap();
+    stage.key(Key::Char('o'));
+    stage.frame(&mut page);
+    assert!(stage.ui.get("bag").is_ok());
+    stage.key(Key::Char('i'));
+    stage.frame(&mut page);
+    assert!(stage.ui.get("bag").is_err());
+}
+
+#[test]
+fn the_program_moves_the_focus_when_a_page_changes() {
+    let mut stage = stage();
+    let page = |ui: &mut Ui, shop: bool, buys: bool, sure: &mut bool| {
+        if shop {
+            ui.focus("shop/buy");
+            ui.scope("shop", |ui| {
+                let _ = ui.button("Sell");
+                let _ = ui.enabled(buys).button("Buy");
+            });
+        } else {
+            ui.scope("menu", |ui| ["Play", "Options"].map(|name| ui.button(name).clicked()));
+        }
+        ui.modal("Sure", sure, |ui| ui.button("Yes").clicked());
+    };
+    stage.pad(Pad::A);
+    stage.frame(|ui| page(ui, false, true, &mut false));
+    assert_eq!(stage.focus(), "menu/play");
+    // Between two frames, by the end of its path. It makes no sound, because the player did not do it.
+    stage.ui.focus("options");
+    stage.frame(|ui| page(ui, false, true, &mut false));
+    assert_eq!((stage.focus().as_str(), stage.ui.cues()), ("menu/options", &[][..]));
+    // What the player does between two frames is heard with the next one, and only with that.
+    stage.click("menu/options");
+    stage.frame(|ui| page(ui, false, true, &mut false));
+    assert!(stage.ui.cues().contains(&Cue::Click));
+    stage.frame(|ui| page(ui, false, true, &mut false));
+    assert!(stage.ui.cues().is_empty());
+    stage.frame(|ui| page(ui, true, true, &mut false));
+    assert_eq!(stage.focus(), "shop/buy");
+    // The player moves it away, although the page asks in every frame.
+    stage.pad(Pad::Up);
+    for _ in 0..3 {
+        stage.frame(|ui| page(ui, true, true, &mut false));
+        assert_eq!(stage.focus(), "shop/sell");
+    }
+    // Another time it counts again, and waits for what lies above it.
+    stage.frame(|ui| page(ui, false, true, &mut true));
+    stage.frame(|ui| page(ui, true, true, &mut true));
+    assert_eq!(stage.focus(), "sure/yes");
+    stage.frame(|ui| page(ui, true, true, &mut false));
+    assert_eq!(stage.focus(), "shop/buy");
+    // Or for what cannot be used yet. Whoever wonders why is told.
+    stage.frame(|ui| page(ui, false, true, &mut false));
+    stage.wait(1.5, |ui| page(ui, true, false, &mut false));
+    assert_eq!(stage.focus(), "shop/sell");
+    let problems = stage.ui.problems();
+    assert!(problems[0].kind == ProblemKind::Unfocused && problems[0].cause.contains("disabled"), "{problems:?}");
+    stage.frame(|ui| page(ui, true, true, &mut false));
+    assert_eq!((stage.focus().as_str(), stage.ui.problems().len()), ("shop/buy", 0));
+    // A page stands for the first widget in it, and a wrong name does no harm.
+    stage.ui.focus("shop");
+    stage.frame(|ui| page(ui, true, true, &mut false));
+    assert_eq!(stage.focus(), "shop/sell");
+    stage.ui.focus("shop/by");
+    stage.wait(0.5, |ui| page(ui, true, true, &mut false));
+    assert_eq!(stage.focus(), "shop/sell");
+    // In a test an hour can lie between two frames, and the page comes only with the second of them.
+    stage.ui.focus("options");
+    for _ in 0..2 {
+        stage.screen.time += 3600.;
+        stage.frame(|ui| page(ui, true, true, &mut false));
+    }
+    stage.frame(|ui| page(ui, false, true, &mut false));
+    assert_eq!(stage.focus(), "menu/options");
+}
+
+#[test]
+fn a_gamepad_that_only_the_game_hears_is_the_device() {
+    let mut stage = stage();
+    stage.frame(|ui| ui.label("Run!"));
+    let first = stage.ui.device();
+    stage.ui.holds(Device::Keyboard);
+    assert_eq!(stage.ui.device(), first);
+    stage.ui.holds(Device::Gamepad);
+    assert_eq!(stage.ui.device(), Device::Gamepad);
+    stage.ui.holds(Device::Keyboard);
+    assert_eq!(stage.ui.device(), Device::Keyboard);
 }
 
 #[test]
@@ -390,9 +516,43 @@ fn numbers_and_bindings_take_only_what_fits() {
     assert_eq!(stage.text("now"), "20 Y");
     // Escape leaves it as it was.
     stage.key(Key::Enter);
+    stage.frame(&mut page);
+    assert!(stage.ui.waits_for_key());
     stage.key(Key::Escape);
     stage.frame(&mut page);
+    assert!(!stage.ui.waits_for_key());
     assert_eq!(stage.text("now"), "20 Y");
+    // And it can be emptied from every device.
+    for way in 0..3 {
+        stage.ui.act("jump", Act::Set(json!({"key": {"char": "f"}}))).unwrap();
+        stage.frame(&mut page);
+        assert_eq!(stage.text("now"), "20 F");
+        match way {
+            0 => assert!(stage.ui.input(Event::key(Key::Delete))),
+            1 => assert!(stage.pad(Pad::X)),
+            _ => {
+                stage.point("jump");
+                assert!(stage.ui.input(Event::Button { button: Button::Right, down: true }));
+            }
+        }
+        stage.frame(&mut page);
+        assert_eq!(stage.text("now"), "20 Not set", "{way}");
+    }
+}
+
+/// A widget that is made somewhere else finds what the program has lent, also when it is described twice.
+#[test]
+fn a_program_lends_something_to_widgets_of_its_own() {
+    let mut stage = stage();
+    stage.ui.lend(vec![3_u32]);
+    stage.frame(|ui| {
+        assert!(ui.lent::<String>().is_none() && ui.take_lent::<String>().is_none());
+        let mut list = ui.take_lent::<Vec<u32>>().unwrap();
+        ui.label(format!("{} left", list[0]));
+        list[0] -= 1;
+        ui.lend(list);
+    });
+    assert!(stage.ui.take_lent::<Vec<u32>>().unwrap()[0] < 3 && stage.ui.take_lent::<Vec<u32>>().is_none());
 }
 
 #[test]
@@ -429,6 +589,7 @@ fn menus_and_tabs_work_without_a_pointer() {
 fn things_are_dragged_with_the_pointer_and_with_the_gamepad() {
     let mut stage = stage();
     let mut slots = [Some(Icon::Sword), None, Some(Icon::Key), None];
+    let used = std::cell::Cell::new(0);
     let page = |ui: &mut Ui, slots: &mut [Option<Icon>; 4]| {
         ui.id("bag").row(|ui| {
             for i in 0..4 {
@@ -440,6 +601,7 @@ fn things_are_dragged_with_the_pointer_and_with_the_gamepad() {
                 if let Some(from) = slot.dropped() {
                     slots.swap(from as usize, i);
                 }
+                used.set(used.get() + u32::from(slot.double_clicked()));
             }
         });
     };
@@ -467,7 +629,13 @@ fn things_are_dragged_with_the_pointer_and_with_the_gamepad() {
         stage.pad(button);
         stage.frame(|ui| page(ui, &mut slots));
     }
-    assert_eq!(slots, [None, None, Some(Icon::Key), Some(Icon::Sword)]);
+    assert_eq!((slots, used.get()), ([None, None, Some(Icon::Key), Some(Icon::Sword)], 0));
+    // A twice on the same thing is a double click.
+    for _ in 0..2 {
+        stage.pad(Pad::A);
+        stage.frame(|ui| page(ui, &mut slots));
+    }
+    assert_eq!((slots[2], used.get()), (Some(Icon::Key), 1));
     // An empty slot has nothing to drag.
     stage.ui.act("bag/slot-2", Act::DragTo("bag/slot-0".into())).unwrap();
     stage.frame(|ui| page(ui, &mut slots));
@@ -567,6 +735,10 @@ fn a_long_list_describes_only_what_is_visible() {
     assert_eq!(frame(&mut stage).1, None);
     stage.key(Key::Enter);
     assert_eq!(frame(&mut stage).1, Some(9992));
+    // And so does the program, whichever widget of the row it is.
+    stage.ui.focus("items/7000/buy-7000");
+    frame(&mut stage);
+    assert_eq!(stage.focus(), "items/7000/buy-7000");
     // An agent reaches every row without scrolling.
     stage.ui.act("items/5000/buy-5000", Act::Click).unwrap();
     assert_eq!(frame(&mut stage).1, Some(5000));
@@ -826,4 +998,127 @@ fn the_pointer_stays_where_it_is_when_the_window_grows() {
     stage.screen = Screen::new(2560, 1440, stage.screen.time);
     stage.frame(&mut page);
     assert!(!stage.ui.get("middle").unwrap().is(State::Hovered) && !stage.left(true));
+}
+
+#[test]
+fn a_colour_is_mixed_in_its_menu() {
+    let mut stage = stage();
+    let mut paint = agentengine_core::Color::hex(0xff8800ff);
+    let mut page = |ui: &mut Ui| {
+        ui.id("page").width(420).panel(|ui| {
+            ui.color_picker("Paint", &mut paint);
+        });
+    };
+    stage.frame(&mut page);
+    assert_eq!(stage.ui.get("page/paint").unwrap().value, json!("#ff8800"));
+    stage.click("page/paint");
+    stage.frame(&mut page);
+    stage.frame(&mut page);
+    // The upper left corner is white, and the hue is still there when somebody comes back from it.
+    let shade = stage.ui.get("page/paint/shade").unwrap().rect;
+    let at =
+        |x: f64, y: f64| Event::Pointer(shade.position + Vec2::new(shade.size.x * x as f32, shade.size.y * y as f32));
+    stage.ui.input(at(0.5, 0.5));
+    stage.left(true);
+    stage.ui.input(at(-0.5, -0.5));
+    stage.frame(&mut page);
+    assert_eq!(stage.ui.get("page/paint").unwrap().value, json!("#ffffff"));
+    stage.ui.input(at(1., 0.));
+    stage.left(false);
+    stage.frame(&mut page);
+    assert_eq!(stage.ui.get("page/paint").unwrap().value, json!("#ff8800"));
+    // A gamepad has the lines below.
+    stage.ui.act("page/paint/opacity/bar", Act::Set(json!(0.5))).unwrap();
+    stage.frame(&mut page);
+    assert_eq!(stage.ui.get("page/paint").unwrap().value, json!("#ff880080"));
+    assert!(stage.ui.problems().is_empty(), "{:?}", stage.ui.problems());
+    stage.key(Key::Escape);
+    stage.frame(&mut page);
+    assert!(refused(stage.ui.act("page/paint", Act::Set(json!("rust")))).contains("#ff8800"));
+    stage.ui.act("page/paint", Act::Set(json!([0, 0, 2, 1]))).unwrap();
+    stage.frame(&mut page);
+    assert_eq!(paint, agentengine_core::Color::new(0., 0., 2., 1.));
+}
+
+#[test]
+fn a_track_has_no_number_and_a_surface_tells_the_place() {
+    let mut stage = stage();
+    let (mut speed, mut place, mut steps) = (5., None, 0);
+    let mut page = |ui: &mut Ui| {
+        ui.id("page").width(420).panel(|ui| {
+            ui.mark(2.5).step(0.5).track("speed", &mut speed, 0.0..=10.0);
+            let surface = ui.surface("curve", 200, 100, |canvas, size| {
+                canvas.draw_line(Vec2::ZERO, size, agentengine_core::Color::new(1., 1., 1., 1.), 2., true);
+            });
+            place = surface.place().or(place);
+            steps += surface.steps();
+        });
+    };
+    stage.frame(&mut page);
+    stage.click("page/speed");
+    stage.key(Key::Right);
+    stage.frame(&mut page);
+    stage.click("page/curve");
+    stage.key(Key::Right);
+    stage.frame(&mut page);
+    assert_eq!(stage.ui.get("page/speed").unwrap().value, json!(5.5));
+    assert_eq!((place, steps), (Some(Vec2::new(0.5, 0.5)), 1));
+}
+
+/// A page beside something else that wants the keys, such as sliders over a game that goes on.
+#[test]
+fn a_page_leaves_the_keys_to_others_until_somebody_takes_them() {
+    let mut stage = stage();
+    let (mut speed, mut over) = (5., false);
+    let mut page = |ui: &mut Ui| {
+        ui.id("page").width(420).panel(|ui| {
+            let _ = ui.button("Reset");
+            ui.id("line").row(|ui| {
+                over = ui.pointed();
+                ui.width(100).label("Speed");
+                ui.id("value").width(50).number("", &mut speed, 0.0..=10.0);
+            });
+        });
+    };
+    stage.frame(&mut page);
+    stage.click("page/line/value");
+    stage.frame(&mut page);
+    assert!(stage.ui.caret().is_some() && stage.ui.get("page/line/value").unwrap().rect.size.x == 50.);
+    stage.ui.rest();
+    stage.frame(&mut page);
+    assert!(stage.ui.caret().is_none());
+    stage.ui.wake(Device::Keyboard);
+    stage.frame(&mut page);
+    assert_eq!(stage.focus(), "page/reset");
+    // The line knows that the pointer is on it, also where it has no widget.
+    let at = stage.ui.get("page/line/speed").unwrap().rect.get_center();
+    stage.ui.input(Event::Pointer(at));
+    stage.frame(&mut page);
+    stage.frame(&mut page);
+    assert!(over);
+}
+
+#[test]
+fn a_page_scrolls_to_a_line_that_the_program_wants_to_show() {
+    let mut stage = stage();
+    let mut wanted = None;
+    let mut page = |ui: &mut Ui| {
+        ui.id("page").width(300).height(200).scroll(|ui| {
+            for i in 0..40 {
+                ui.id(format!("line-{i}")).row(|ui| {
+                    if wanted == Some(i) {
+                        ui.reveal(100);
+                    }
+                    let _ = ui.button("Use");
+                });
+            }
+        });
+        wanted = wanted.is_none().then_some(20);
+    };
+    for _ in 0..90 {
+        stage.frame(&mut page);
+    }
+    let (page, line) = (stage.ui.get("page").unwrap().rect, stage.ui.get("page/line-20").unwrap().rect);
+    assert!(line.position.y > page.position.y && line.position.y + 100. < page.end().y, "{line:?} in {page:?}");
+    assert_eq!(stage.focus(), "page/line-0/use");
 }

@@ -1,4 +1,7 @@
 /target/
 **/*.rs.bk
-/.x/
+.x/
 *.tmp
+# Laid together by kits/build.rs.
+/kits/assets/
+/kits/CREDITS.md

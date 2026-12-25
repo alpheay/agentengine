@@ -1,0 +1,14 @@
+# The plate on which a car stands in the garage. `src/pages.rs` turns the one that is chosen.
+spawned = true
+[parts.disc]
+at = [0, -0.1, 0]
+mesh.cylinder = { radius = 1.9, height = 0.2 }
+material = { color = "#39404f", roughness = 0.35, metallic = 0.3 }
+[parts.ring]
+at = [0, 0.005, 0]
+mesh.torus = { radius = 1.9, thickness = 0.045 }
+material = { color = "#ffc93d", emission = "#ffb52e", energy = 1.6 }
+[parts.stripe]
+at = [0, 0.003, 1.45]
+mesh.box.size = [0.5, 0.01, 0.3]
+material = { color = "#ffc93d" }

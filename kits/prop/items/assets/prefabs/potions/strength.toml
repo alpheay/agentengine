@@ -1,0 +1,4 @@
+# A round bottle with a violet drink that makes strong.
+extends = "treasure/potion"
+spawned = true
+parts.drink.material = { color = "#8a3fe0", emission = "#8f3cff" }

@@ -1,0 +1,37 @@
+about = "A tree falls: leaves and splinters."
+duration = 0.1
+loop = false
+
+[emitters.stones]
+burst = 34
+shape = { box = { size = [1.4, 1.2, 0.5] } }
+direction = [0, 1, 0]
+spread = 70
+lifetime = [0.7, 1.2]
+speed = [1, 3.6]
+gravity = 3
+drag = 2
+size = { value = [0.1, 0.26], over_life = [[0, 1], [0.85, 1], [1, 0]] }
+color = { any = ["#5f8f3a", "#7fae49", "#8a6a43"] }
+alpha = 1
+angle = [0, 360]
+spin = [-600, 600]
+draw = { mesh = { name = "shard" } }
+texture = "square"
+lit = true
+soft = 0
+
+[emitters.dust]
+burst = 16
+shape = { box = { size = [1.4, 0.6, 0.6] } }
+direction = [0, 1, 0]
+spread = 90
+lifetime = [0.6, 1.3]
+speed = [0.4, 1.6]
+drag = 2
+size = { value = [0.5, 1.0], over_life = [0.5, 1.5] }
+color = "#8d9a66"
+alpha = { value = 0.55, over_life = [[0, 0.4], [0.2, 1], [1, 0]] }
+angle = [0, 360]
+texture = "smoke"
+lit = true

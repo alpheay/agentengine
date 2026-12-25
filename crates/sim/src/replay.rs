@@ -25,7 +25,7 @@ pub struct Replay {
 
 /// Collects a [`Replay`] while a simulation runs. It stops after [`LONGEST`]
 /// ticks.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Recorder {
     replay: Replay,
     every: u64,

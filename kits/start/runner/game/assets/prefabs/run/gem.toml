@@ -1,0 +1,4 @@
+# A gem. Many of them are a cherry.
+spawned = true
+extends = "pixel/gem"
+treat = "gem"

@@ -1,0 +1,9 @@
+# A small screen for a wall. Its origin is at the wall, at its lower edge.
+spawned = true
+mesh.model.file = "models/base/display.glb"
+
+[parts.screen]
+at = [0, 0.44, -0.106]
+transform = { rotation = [-11.3, 0, 0], scale = [0.56, 0.6, 1] }
+mesh.model.file = "models/base/screen.glb"
+material = { color = "#04080c", emission = "#7fe0ff", emission_texture = "textures/base-screen-text.webp", energy = 1.6, roughness = 0.3 }

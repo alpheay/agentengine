@@ -1,0 +1,37 @@
+about = "Two flames out of the back of a car that has a boost. They burn backwards, along +Z."
+duration = 1
+
+[emitters.core]
+rate = 90
+direction = [0, 0, 1]
+shape = { box = { size = [0.75, 0.02, 0.02] } }
+spread = 3
+lifetime = [0.1, 0.18]
+speed = [7, 10]
+size = { value = [0.26, 0.36], over_life = [1, 0.8, 0.3] }
+color = [[0, "#fff6d8"], [0.4, "#ffc35a"], [1, "#ff6a1f"]]
+brightness = 1.4
+alpha = { value = 0.7, over_life = [[0, 0.7], [0.3, 1], [1, 0]] }
+draw = { stretched = { by_speed = 0.06 } }
+texture = "soft"
+blend = "add"
+local = true
+layer = 2
+
+[emitters.flame]
+rate = 80
+direction = [0, 0, 1]
+shape = { box = { size = [0.8, 0.05, 0.02] } }
+spread = 8
+lifetime = [0.16, 0.32]
+speed = [4, 7]
+inherit = 0.7
+drag = 1.5
+size = { value = [0.4, 0.62], over_life = [0.8, 1, 1.4] }
+color = [[0, "#ffb347"], [0.5, "#ff6a2a"], [1, "#7a2a18"]]
+alpha = { value = 0.5, over_life = [[0, 0.6], [0.15, 1], [1, 0]] }
+angle = [0, 360]
+spin = [-200, 200]
+texture = "flame"
+blend = "add"
+layer = 1

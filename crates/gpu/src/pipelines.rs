@@ -50,23 +50,40 @@ library![
     "include/early.wgsl",
     "include/floating_origin.wgsl",
     "include/frame.wgsl",
+    "include/land.wgsl",
     "include/lighting.wgsl",
     "include/model.wgsl",
+    "include/noise.wgsl",
+    "include/rich.wgsl",
+    "include/seen.wgsl",
+    "include/shine.wgsl",
     "include/sky.wgsl",
     "include/soft.wgsl",
     "include/spatial.wgsl",
     "include/std.wgsl",
+    "include/trail.wgsl",
     "blur.wgsl",
     "contact.wgsl",
     "copy_depth.wgsl",
+    "decal.wgsl",
+    "foliage.wgsl",
     "grade.wgsl",
     "gradient_sky.wgsl",
+    "grass.wgsl",
+    "halo.wgsl",
     "model.wgsl",
     "model_blend.wgsl",
     "model_cut.wgsl",
     "model_double.wgsl",
+    "occlusion.wgsl",
+    "picture_sky.wgsl",
     "reflection.wgsl",
+    "rich.wgsl",
+    "rich_cut.wgsl",
+    "rich_cut_sway.wgsl",
+    "rich_sway.wgsl",
     "shadow.wgsl",
+    "smooth.wgsl",
     "soft.wgsl",
     "soft_glass.wgsl",
     "soft_model.wgsl",
@@ -78,12 +95,32 @@ library![
     "standard_unshaded.wgsl",
     "stars.wgsl",
     "studio.wgsl",
+    "terrain.wgsl",
+    "tinted.wgsl",
+    "trail.wgsl",
+    "trail_glow.wgsl",
     "upsample.wgsl",
+    "veil.wgsl",
+    "water.wgsl",
 ];
 /// A shader of the engine such as `include/frame.wgsl`. Every shader folder has them all, without a copy.
 /// A file of the same name in the folder takes the place of the engine's.
 pub fn library(name: &str) -> Option<&'static str> {
     LIBRARY.iter().find(|(own, _)| *own == name).map(|(_, source)| *source)
+}
+/// The folder of a crate of the engine, if this computer has its sources, to read a shader again after an edit. `file`
+/// is the `file!()` of the caller. A folder that is compiled in could be that of another game: one whose engine is a
+/// submodule starts with what the last one has built.
+pub fn crate_folder(file: &str) -> Option<PathBuf> {
+    if cfg!(feature = "packaged") {
+        return None;
+    }
+    let folder = Path::new(file).ancestors().find(|folder| folder.ends_with("src"))?.parent()?;
+    // Cargo names a file of the workspace from there, where the program and its working folder are too.
+    let places = [std::env::current_exe(), std::env::current_dir()].into_iter().flatten();
+    let places: Vec<PathBuf> =
+        places.flat_map(|place| place.ancestors().map(Path::to_owned).collect::<Vec<_>>()).collect();
+    places.into_iter().map(|place| place.join(folder)).find(|folder| folder.join("Cargo.toml").is_file())
 }
 /// The real path and the text of a shader.
 fn open(path: &Path) -> std::io::Result<(PathBuf, String)> {
@@ -93,8 +130,9 @@ fn open(path: &Path) -> std::io::Result<(PathBuf, String)> {
     };
     let Some((name, source)) = LIBRARY.iter().find(|(name, _)| path.ends_with(name)) else { return Err(missing) };
     // Next to its sources the engine reads the file, so that an edit shows on a reload.
-    let own = Path::new(env!("CARGO_MANIFEST_DIR")).join("shaders").join(name);
-    if cfg!(not(feature = "packaged"))
+    static FOLDER: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+    let own = FOLDER.get_or_init(|| crate_folder(file!())).as_ref().map(|folder| folder.join("shaders").join(name));
+    if let Some(own) = own
         && let Ok(text) = fs::read_to_string(&own)
     {
         return Ok((own, text));

@@ -1,0 +1,7 @@
+# The blade of a king of old. It burns blue, and gives light where there is none.
+extends = "blades/longsword"
+spawned = true
+look.colors = { "#a0adb3" = "#bfe4ff" }
+blade = { to = [0, 1.12, 0], push = 4, kind = "magic", harm = 26 }
+trail.color = "#7fc8ffd0"
+light = { color = "#7fc8ff", energy = 0.9, range = 5 }

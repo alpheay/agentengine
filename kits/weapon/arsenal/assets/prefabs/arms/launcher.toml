@@ -1,0 +1,18 @@
+# Throws grenades that jump, roll and explode. `flies = "shots/rocket"` for rockets that fly straight on.
+spawned = true
+extends = "guns/launcher"
+
+[gun]
+graph = "gunner"
+sound = "rocket"
+flies = "shots/grenade"
+muzzle = [0, 0.03, -0.43]
+harm = 70
+head = 1
+every = 50
+push = 5
+spread = 0.4
+kick = [2.5, 0.4]
+magazine = 4
+shots = 4
+loads = 120

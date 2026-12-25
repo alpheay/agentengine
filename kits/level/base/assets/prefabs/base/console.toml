@@ -1,0 +1,11 @@
+# A wide screen with keys below it. Whoever works at it stands before it, on the side of -Z.
+spawned = true
+mesh.model.file = "models/base/console.glb"
+surface = "metal"
+collider = { shape.box.size = [1.6, 1.3, 0.7], offset = [0, 0.65, 0.05] }
+
+[parts.screen]
+at = [0, 0.86, 0.028]
+transform = { rotation = [11.3, 0, 0], scale = [1.36, 0.66, 1] }
+mesh.model.file = "models/base/screen.glb"
+material = { color = "#04080c", emission = "#7fe0ff", emission_texture = "textures/base-screen-graph.webp", energy = 1.6, roughness = 0.3 }

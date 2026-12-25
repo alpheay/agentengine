@@ -1,0 +1,3 @@
+# The second camera: over the track before the start, beside the road behind the title, and to look back.
+spawned = true
+camera = { fov = 58 }

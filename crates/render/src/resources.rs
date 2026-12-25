@@ -20,10 +20,20 @@ pub enum Format {
     Rg32Float,
     Rgba16Float,
     Rgba32Float,
+    /// These three keep 4 x 4 texels in a block of 16 bytes, see `agentengine_assets::decode`.
+    Bc3,
+    Bc5,
+    Bc7,
 }
 impl Format {
+    /// The side of a block of texels.
+    pub(crate) fn block(self) -> u32 {
+        if matches!(self, Self::Bc3 | Self::Bc5 | Self::Bc7) { 4 } else { 1 }
+    }
+    /// Of a texel, or of a block of them.
     pub fn bytes(self) -> usize {
         match self {
+            Self::Bc3 | Self::Bc5 | Self::Bc7 => 16,
             Self::R8 => 1,
             Self::Rg8 => 2,
             Self::Rgba16Float | Self::Rg32Float => 8,
@@ -70,13 +80,20 @@ impl Texture {
         }
         let bytes = (0..levels).try_fold(0usize, |total, i| {
             let shrink = |x: u32| (x >> i).max(1);
-            let size = [shrink(w), shrink(h), if p.kind == TextureKind::D3 { shrink(d) } else { d }];
+            let block = p.format.block();
+            let size = [
+                shrink(w).div_ceil(block),
+                shrink(h).div_ceil(block),
+                if p.kind == TextureKind::D3 { shrink(d) } else { d },
+            ];
             total.checked_add(size.into_iter().try_fold(p.format.bytes(), |n, k| n.checked_mul(k as usize))?)
         });
         if p.size.contains(&0)
             || bytes != Some(p.bytes.len())
             || (p.kind == TextureKind::D2 && d != 1)
             || (p.kind == TextureKind::Cube && (d != 6 || w != h))
+            // A graphics card takes no half blocks at the edge of the largest level.
+            || p.format.block() > 1 && (w % 4 != 0 || h % 4 != 0 || p.kind == TextureKind::D3)
         {
             return Err(Fault::new("Wrong texture dimensions or byte count"));
         }

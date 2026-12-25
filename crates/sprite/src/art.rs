@@ -206,6 +206,9 @@ impl Art {
                 return Err(fault.clone());
             }
         }
+        if path.is_empty() {
+            return Err(Fault::new("no image is named").fix("write one, such as `sprite.image = \"hero.webp\"`"));
+        }
         self.reload(path)
     }
 

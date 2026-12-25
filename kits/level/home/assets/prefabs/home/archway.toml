@@ -1,0 +1,10 @@
+# A wide way through a wall.
+spawned = true
+mesh.model.file = "models/home/archway.glb"
+surface = "wood"
+[collider.shape.compound]
+parts = [
+    { shape.box.size = [0.35, 3, 0.3], offset = [1.32, 1.5, 0] },
+    { shape.box.size = [0.35, 3, 0.3], offset = [-1.32, 1.5, 0] },
+    { shape.box.size = [2.3, 0.5, 0.3], offset = [0, 2.75, 0] },
+]

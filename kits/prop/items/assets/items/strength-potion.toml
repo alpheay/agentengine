@@ -1,0 +1,18 @@
+name = "Potion of Strength"
+text = "Doors that said `pull` have been pushed after it."
+kind = "potion"
+cell = [4, 4]
+rank = 2
+stack = 10
+worth = 45
+weight = 0.5
+prefab = "potions/strength"
+lies = { position = [0.0, -0.18, 0.0], scale = 1.24 }
+
+[used]
+play = "drink"
+sound = "drink"
+effect = "item-power"
+seconds = 0.9
+lasts = 30
+times = { harm = 1.5 }

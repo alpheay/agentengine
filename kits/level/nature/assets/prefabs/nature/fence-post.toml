@@ -1,0 +1,5 @@
+# The last post of a wooden fence.
+spawned = true
+mesh.model.file = "models/nature/fence-post.glb"
+surface = "wood"
+collider = { shape.cylinder = { radius = 0.09, height = 1.05 }, offset = [0, 0.53, 0] }

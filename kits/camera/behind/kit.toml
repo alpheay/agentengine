@@ -1,0 +1,38 @@
+about = "A camera over the shoulder: a little late, softly over stairs, nearer in front of walls without a jump, and nearer to aim."
+tags = ["camera", "third-person", "over-the-shoulder", "follow", "mouse", "aim"]
+world = "space"
+use = """
+# In the scene, in place of its `[entities.camera]`. For somebody of 1.8 metres:
+[entities.camera]
+prefab = "camera-behind"
+rig.target = "player"                       # The name of whom it follows.
+
+# Any number can be changed beside it. The file of the prefab says what they do:
+rig.distance = 4.5                          # Farther away, for a wide land.
+rig.side = -0.62                            # Over the left shoulder.
+rig.fades = 0.6                             # A tree or a post beside the line of sight fades. A wall brings it nearer.
+rig.align = 1.2                             # Turns behind who runs by itself: for players without a mouse.
+rig.over = 0                                # Before a wall it looks down from higher up, by so many degrees at most,
+                                            # and under a low roof flatter. 0 leaves both out.
+rig.thins = 0                               # So near, in metres, whom it follows gets thinner, like a sieve.
+
+// In src/state.rs. A new game has these lines already. In `enum Command`:
+Look(Gaze),
+// In `controls`. It is the mouse, the right stick, and the axes `turn` and `tilt` if the game has them:
+send.extend(Gaze::read(&self.world, input).map(Command::Look));
+// In `step`, with the other commands:
+Command::Look(look) => look.turn(&mut self.world),
+// Whoever aims sees more of it: 1.4 times as large, and the mouse turns slower. It gets there softly.
+self.world.each::<&mut Rig>(|_, rig| rig.zoom = if aims { 1.4 } else { 1. });
+
+// The mouse is captured by itself. While something can be clicked, `fn mouse` returns `Mouse::Visible`.
+// Whoever is put somewhere else takes the camera along at once with `step.cut(player)`.
+// `rig.foe` is an opponent whom the back of the player must not hide: it looks from higher up and a little from the side.
+// `system/fight` writes it by itself. Other games write whom the player has to see, and `None` afterwards.
+// With `rig.hold = RigHold::Beside` it is locked on him and turns to him wherever he is, and with `Middle` it aims at him.
+// `system/fight` does that too, as long as `third_person.foe` says on whom the player is locked.
+// `move/third-person` moves the player, aims and lowers the camera when it crouches.
+"""
+
+[picture]
+script = "step 1485"

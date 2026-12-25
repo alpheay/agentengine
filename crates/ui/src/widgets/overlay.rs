@@ -1,6 +1,7 @@
 //! What lies above the page: dialogs, menus, tips and messages.
 use crate::{
     Device, Icon, Response, Tone,
+    build::flat_surface,
     node::*,
     ui::{Cue, Toast, Told, Ui},
 };
@@ -22,14 +23,7 @@ impl Ui {
             pad: self.area.inset,
             ..Layout::default()
         };
-        let scrim = Surface {
-            fill: self.theme.colors.scrim,
-            border: Color::default(),
-            width: 0.,
-            radius: 0.,
-            shadow: 0.,
-            sheen: false,
-        };
+        let scrim = flat_surface(self.theme.colors.scrim, 0.);
         let flags = is::NAMED | is::LAYER | is::MODAL | is::SOLID | is::CONTAINER | is::ENTERS;
         let mut own = crate::ui::Next { name: next.name.clone(), ..Default::default() };
         if own.name.is_none() && title.is_empty() {
@@ -51,7 +45,15 @@ impl Ui {
         let own = crate::ui::Next { name: None, ..next };
         let panel = self.begin_with(&own, Role::Group, "", is::SOLID | is::CONTAINER, layout, surface);
         if !title.is_empty() {
-            self.heading(title);
+            if self.theme.pictures.title.is_there() {
+                // Over the upper edge of the panel, and a little room for what hangs down.
+                let up = f64::from(self.theme.space.padding) + 20.;
+                self.anchor(Anchor::Top).offset(0., -up);
+                self.banner(title);
+                self.space(4);
+            } else {
+                self.heading(title);
+            }
         }
         let outer = std::mem::take(&mut self.closes);
         let result = add(self);
@@ -77,6 +79,14 @@ impl Ui {
     pub fn back(&mut self) -> bool {
         self.asks_back = true;
         self.next_told(0).is_some()
+    }
+
+    /// Whether this key was pressed, wherever the focus is, but not while somebody types or a menu is open. Good for the
+    /// key that has opened a page and closes it too. While a page asks for it, nothing else gets it.
+    pub fn pressed_key(&mut self, key: crate::Key) -> bool {
+        self.asks_keys.push(key);
+        let at = self.told.iter().position(|(_, told)| matches!(told, Told::Key(own) if *own == key));
+        at.map(|at| self.told.remove(at)).is_some()
     }
 
     /// A small menu for a widget: the right button, X on a gamepad or a long press opens it. Fill it with
@@ -120,6 +130,7 @@ impl Ui {
         surface.fill = Color { a: 1., ..self.theme.colors.raised };
         surface.radius = self.theme.radius.control;
         surface.shadow = 14.;
+        surface.kind = Kind::Popup;
         let flags = is::LAYER | is::CONTAINER | is::ENTERS;
         let look = Look::Surface(surface);
         self.push(Node { role: Role::Tooltip, layout, look, flags, scope: owner as u32, ..Node::default() })
@@ -182,6 +193,7 @@ impl Ui {
             let mut surface = crate::build::panel_surface(&self.theme);
             surface.fill = Color { a: 0.97, ..self.theme.colors.raised };
             surface.radius = self.theme.radius.control + 2.;
+            surface.kind = Kind::Popup;
             let next = crate::ui::Next { name: Some(self.scene.say("toast")), ..Default::default() };
             let look = Look::Surface(surface);
             let index = self.begin_with(&next, Role::Toast, &toast.text, is::ENTERS, layout, look);

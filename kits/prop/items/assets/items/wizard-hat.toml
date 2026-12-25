@@ -1,0 +1,11 @@
+name = "Wizard's Hat"
+text = "Wide enough to think in the shade. Wounds close by themselves under it."
+kind = "wear"
+cell = [3, 2]
+rank = 2
+worth = 210
+weight = 1
+prefab = "wear/wizard-hat"
+lies = { position = [0.0, -0.337, -0.008], scale = 0.57 }
+place = "head"
+adds = { health = 10, heals = 1.5 }

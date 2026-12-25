@@ -1,0 +1,168 @@
+# A cottage at a lake, an hour before sunset.
+[entities.sky]
+prefab = "light-golden"
+[entities.air]
+wind = { toward = 70, strength = 0.3 }
+[entities.eye]
+at = [1.2, 0, 11.5]
+on_ground = { offset = 2.3 }
+transform.rotation = [-4, 6, 0]
+camera.fov = 46
+
+[entities.land]
+terrain = { size = [260, 260], cell = 1, kind = "hills", height = 26, width = 120, seed = 4, flat = 30, stamps = [
+  { dig = { at = [17, -20], radius = 13, depth = 3, soft = 5, level = 8.6 } },
+  { path = { points = [[3, 24], [1.5, 9], [-2, 2], [-9, -1], [-24, 4], [-60, -10]], width = 1.5, soft = 2 } },
+] }
+terrain_look = { ground = "lawn", path = "dirt", shore = "sand", cliff = "cliff" }
+[entities.lake]
+prefab = "water-pond"
+at = [17, 0, -18]
+on_ground = { offset = 2.5 }
+water.size = [36, 36]
+[entities.meadow]
+parent = "land"
+grass = { flowers = 1.4 }
+[entities.woods]
+parent = "land"
+scatter = { plant = "tree", density = 0.9, spacing = 4, seed = 2, limits = { clumps = 0.75, clump_width = 45, paths = 3 } }
+[entities.pines]
+parent = "land"
+scatter = { plant = "pine", density = 1.5, spacing = 3, seed = 5, limits = { clumps = 0.8, clump_width = 60, paths = 3 } }
+[entities.bushes]
+parent = "land"
+scatter = { plant = "bush", density = 0.6, spacing = 1.5, seed = 9, limits = { clumps = 0.5, paths = 1.5 } }
+[entities.stones]
+parent = "land"
+scatter = { plant = "rock", density = 0.3, spacing = 3, seed = 3, size = [0.3, 1.4], limits = { paths = 1 } }
+[entities.garden]
+at = [-3, 0, 2]
+clearing = { radius = 16, of = ["woods", "pines", "bushes", "stones"] }
+[entities.view]
+at = [5, 0, -4]
+clearing = { radius = 8, of = ["woods", "pines"] }
+
+# A cottage. `home` stands on the ground, and all of the house belongs to it.
+[entities.home]
+at = [-4.2, 0, -3.2]
+on_ground = { offset = -0.05 }
+transform.rotation = [0, 14, 0]
+[entities.cottage]
+parent = "home"
+at = [0, 1.35, 0]
+mesh.box.size = [5.4, 2.7, 4.2]
+material = { like = "plaster", color = "#f6e3bf" }
+
+[entities.cottage-gable-1]
+parent = "home"
+at = [0, 3.7, 1.05]
+transform.rotation = [0, 0, 0]
+mesh.wedge.size = [5.4, 2, 2.1]
+material = { like = "plaster", color = "#f6e3bf" }
+
+[entities.cottage-roof-1]
+parent = "home"
+at = [0, 3.63, 1.24]
+transform.rotation = [43.603, 0, 0]
+mesh.box.size = [6.1, 0.16, 3.425]
+material = "roof-clay"
+
+[entities.cottage-gable-2]
+parent = "home"
+at = [0, 3.7, -1.05]
+transform.rotation = [0, 180, 0]
+mesh.wedge.size = [5.4, 2, 2.1]
+material = { like = "plaster", color = "#f6e3bf" }
+
+[entities.cottage-roof-2]
+parent = "home"
+at = [0, 3.63, -1.24]
+transform.rotation = [-43.603, 0, 0]
+mesh.box.size = [6.1, 0.16, 3.425]
+material = "roof-clay"
+
+[entities.cottage-door]
+parent = "home"
+at = [-1.75, 1.02, 2.14]
+mesh.box.size = [0.95, 2.04, 0.12]
+material = { like = "planks", color = "#7fa08c" }
+
+[entities.cottage-frame]
+parent = "home"
+at = [[-2.31, 1.1, 2.17], [-1.19, 1.1, 2.17]]
+mesh.box.size = [0.16, 2.2, 0.18]
+material = "planks"
+
+[entities.cottage-lintel]
+parent = "home"
+at = [-1.75, 2.18, 2.17]
+mesh.box.size = [1.5, 0.18, 0.2]
+material = "planks"
+
+[entities.cottage-window]
+parent = "home"
+at = [[-0.15, 1.55, 2.12], [1.65, 1.55, 2.12]]
+mesh.box.size = [0.95, 1.05, 0.06]
+material = { color = "#2c4257", roughness = 0.08 }
+
+[entities.cottage-cross]
+parent = "home"
+at = [[-0.15, 1.55, 2.17], [1.65, 1.55, 2.17]]
+mesh.box.size = [0.07, 1.1, 0.07]
+material = "planks"
+
+[entities.cottage-bar]
+parent = "home"
+at = [[-0.15, 1.55, 2.17], [1.65, 1.55, 2.17]]
+mesh.box.size = [1, 0.07, 0.07]
+material = "planks"
+
+[entities.cottage-sill]
+parent = "home"
+at = [[-0.15, 0.97, 2.19], [-0.15, 2.13, 2.19], [1.65, 0.97, 2.19], [1.65, 2.13, 2.19]]
+mesh.box.size = [1.2, 0.13, 0.2]
+material = "planks"
+
+[entities.chimney]
+parent = "home"
+at = [1.6, 4.3, -0.9]
+mesh.box.size = [0.7, 1.9, 0.7]
+material = "brick"
+[entities.smoke]
+parent = "home"
+at = [1.6, 5.3, -0.9]
+emitter.effect = "smoke"
+transform.scale = [0.6, 0.6, 0.6]
+
+[entities.person]
+prefab = "ranger-forest"
+at = [0.9, 0, 4.5]
+on_ground = {}
+transform.rotation = [0, 248, 0]
+animator.state = "talk"
+[entities.friend]
+prefab = "mage-elder"
+at = [2.45, 0, 4.0]
+on_ground = {}
+transform.rotation = [0, 124, 0]
+[entities.dog]
+prefab = "husky"
+at = [0.1, 0, 5.9]
+on_ground = {}
+transform.rotation = [0, 215, 0]
+[entities.horse]
+prefab = "horse"
+at = [-5.6, 0, 2.6]
+on_ground = {}
+transform.rotation = [0, 292, 0]
+animator.state = "eat"
+[entities.post]
+at = [-0.5, 0, -0.9]
+on_ground = {}
+mesh.box.size = [0.14, 2.3, 0.14]
+material = "planks"
+[entities.lantern]
+at = [-0.5, 0, -0.9]
+on_ground = { offset = 2.2 }
+mesh.box.size = [0.26, 0.34, 0.26]
+material = { color = "#40240c", emission = "#ffb95e", energy = 0.4 }

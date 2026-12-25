@@ -1,0 +1,7 @@
+# Tiles of clay on a roof.
+texture = "textures/roof-clay/color.webp"
+normal = "textures/roof-clay/normal.jpg"
+tile = 2.5
+roughness = 0.85
+mapping = "world"
+vary = "tone"

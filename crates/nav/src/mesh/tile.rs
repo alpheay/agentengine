@@ -5,6 +5,7 @@ use super::triangles::{Beside, polygons};
 use super::voxels::{Body, NONE, Places, SIDES, Solid};
 use agentengine_core::{Vec2, Vec3};
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 /// Everything that a tile needs to know about the mesh.
 #[derive(Clone, Copy, Debug)]
@@ -97,7 +98,8 @@ pub(crate) struct Tile {
     /// Walls, by polygon.
     solid: Vec<(u32, [Vec3; 2])>,
     pub gates: Vec<Gate>,
-    heights: Heights,
+    /// Most of the memory. A copy of the mesh shares it.
+    heights: Arc<Heights>,
     /// The height of each region that is flat.
     flat: Vec<Option<f32>>,
     pub thin: Vec<Thin>,
@@ -163,6 +165,7 @@ impl Tile {
     }
 
     fn keep_heights(&mut self, places: &Places, regions: &Regions, inside: Inside) {
+        let mut heights = Heights::default();
         let mut ranges = vec![(f32::INFINITY, f32::NEG_INFINITY); regions.areas.len()];
         for (region, floor) in regions.near.iter().zip(&places.floor) {
             let range = &mut ranges[*region as usize];
@@ -174,17 +177,21 @@ impl Tile {
         }
         for z in -1..=inside.size {
             for x in -1..=inside.size {
-                self.heights.first.push(self.heights.floor.len() as u32);
+                heights.first.push(heights.floor.len() as u32);
                 for place in places.at(x + inside.border, z + inside.border) {
                     let region = regions.near[place];
                     if region != NOWHERE && self.flat[region as usize].is_none() {
-                        self.heights.region.push(region);
-                        self.heights.floor.push(places.floor[place]);
+                        heights.region.push(region);
+                        heights.floor.push(places.floor[place]);
                     }
                 }
             }
         }
-        self.heights.first.push(self.heights.floor.len() as u32);
+        heights.first.push(heights.floor.len() as u32);
+        heights.first.shrink_to_fit();
+        heights.region.shrink_to_fit();
+        heights.floor.shrink_to_fit();
+        self.heights = heights.into();
     }
 
     /// The height of a region in a cell.

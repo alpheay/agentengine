@@ -1,0 +1,4 @@
+# A wand of bent wood.
+spawned = true
+mesh.model.file = "models/staffs/wand.glb"
+attached.bone = "handslot.r"

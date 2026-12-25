@@ -1,0 +1,36 @@
+# Three skeletons in armour. Their eyes shine.
+[entities.sky]
+prefab = "light-dungeon"
+[entities.yard]
+prefab = "dungeon/set"
+at = [-13.5, 0, 8.5]
+plan.floor = "dirt"
+plan.rows = """
+##R###T##
+#.......#
+#.......#
+#.......#
+#.......#
+"""
+[entities.lamp-1]
+at = [-2.5, 3, 4]
+light = { color = "#c9d6ff", energy = 2, range = 9 }
+[entities.camera]
+at = [0, 1.5, 6.0]
+transform.rotation = [-8, 0, 0]
+camera.fov = 34
+
+[entities.skeleton-warrior]
+prefab = "skeleton-warrior"
+at = [-0.35, 0, 1.5]
+transform.rotation = [0, 200, 0]
+animator.state = "strike"
+[entities.skeleton-guard]
+prefab = "skeleton-guard"
+at = [1.65, 0, 0.5]
+transform.rotation = [0, 165, 0]
+animator.state = "block"
+[entities.skeleton-champion]
+prefab = "skeleton-champion"
+at = [-2.25, 0, -1.3]
+transform.rotation = [0, 160, 0]

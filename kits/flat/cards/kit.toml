@@ -1,0 +1,76 @@
+about = "Cards for a card game in a flat world: a rich frame in six colours with picture, name, text, cost, strength, life and rarity, four backs, and code for the piles they lie in. A deck, a hand like a fan, a row on the table. Cards are drawn, turned over, come up under the pointer, can be dragged, and glide to where they belong. The same cards on the interface, as a hand, a choice or a page, over any world, also one in space."
+tags = ["card", "cards", "card game", "deck", "hand", "fan", "ccg", "tcg", "deckbuilder", "flip", "draw", "shuffle", "discard", "drag", "minion", "spell", "rarity"]
+world = "any"
+needs = ["flat/icons"]
+made = "Put together, straightened and coloured by art/cards.py, which also draws the glow, the shadow and the ground behind the pictures."
+use = """
+# In a scene file: the piles. A hand is a fan. What is `open` shows the faces, and `size` is the width of a card.
+[entities.deck]
+at = [-6.5, -3]
+pile = {}
+[entities.hand]
+at = [0, -3]
+pile = { form = "Fan", open = true, size = 1.7, wide = 9, grows = 1.5, rises = 0.5, layer = 40 }
+[entities.used]                               # The table can be a pile too: form = "Row".
+at = [6.5, -3]
+pile = { open = true }
+
+# In the code of the game:
+use crate::kit::cards::{self, Card};
+
+// Once, in `new`. A picture is any image below `assets`, and a frame of it. These are from `flat/icons`.
+let [deck, hand] = ["deck", "hand"].map(|name| world.find(name).expect("it is in the scene"));
+for (name, frame, body, cost) in [("Strike", "sword", "red", 1), ("Guard", "shield", "blue", 1), ("Study", "book", "violet", 0)] {
+    let card = Card { name: name.into(), text: "What it does".into(), kind: "Spell".into(), cost: Some(cost),
+        picture: "sprites/icons.webp".into(), frame: frame.into(), body: body.into(), gem: "ruby".into(), ..Card::default() };
+    let card = cards::make(&mut world, card, Vec2::ZERO);
+    cards::give(&mut world, card, deck);      // No card is lost: it is in one pile, or in none after `take`.
+}
+cards::shuffle(&mut world, &mut random, deck);
+cards::settle(&mut world);
+for _ in 0..3 { cards::draw(&mut world, deck, hand); }
+
+// Each tick. The answer tells which cards have left their place or lie now, for sounds.
+for event in cards::step(&mut self.world, step) {
+    if let cards::Event::Slides(_) = event { step.sound("cards/slide", ()); }
+}
+// The card under the pointer comes up, and a click plays it. `at` is `input.pointer2()`, sent as a command.
+let over = cards::at(&self.world, at).filter(|card| cards::pile_of(&self.world, *card) == self.world.find("hand"));
+self.world.each::<&mut cards::Hold>(|_, hold| hold.over = over);
+if let (true, Some(card), Some(used)) = (clicked, over, self.world.find("used")) {
+    cards::give(&mut self.world, card, used);
+}
+// `hold.held = over` with `hold.pointer = at` lets it follow the pointer. `cards::nudge` pushes a card that strikes.
+// The demo is a whole game with these cards: `demo/demo.rs`.
+
+// --- The same cards on the interface, over any world, also one in space. They need no pile and no entity. In `ui`:
+let window = ui.size();
+let fan = cards::Fan { at: Vec2::new(window.x * 0.5, window.y - 95.), ..cards::Fan::default() };
+let picked = cards::hand(ui, "hand", &self.hand, &fan, self.up);           // `hand: Vec<Card>`, `up: Option<usize>`.
+if picked.over != self.up { send.push(Command::Up(picked.over)); }         // Which one comes up, kept in the state.
+send.extend(picked.clicked.map(Command::Play));                            // For agents and tests: `hand-0`, `hand-1` ..
+ui.panel(|ui| cards::one(ui, &self.hand[0], 146.));                        // One card in a row, a panel, a page.
+// By yourself, on any canvas, also in `draw`: the middle, the width and the degrees. `cards::paint_back` is the back.
+cards::paint(canvas, &card, Vec2::new(300., 400.), 180., -6.);
+// `fan.spots(count, up)` are the places alone, `spot.rect()` is for a hotspot, and `spot.glide(&to, 0.2)` moves there.
+"""
+
+[picture]
+script = "step 116; input pointer 640 600; step 60"
+
+[[from]]
+files = ["assets/sprites/cards"]
+title = "Mechanized Magic: 2D Vector Fantasy Robot Cards Pack"
+author = "dumivid"
+licence = "CC0-1.0"
+source = "https://dumivid.itch.io/mechanized-magic-2d-vector-fantasy-robot-cards-pack"
+date = "2026-12-24"
+changed = "chosen parts made small and packed, the ribbon straightened, two more colours"
+
+[[from]]
+files = ["assets/sounds/cards"]
+title = "Boardgame Pack"
+author = "Kenney"
+licence = "CC0-1.0"
+source = "https://opengameart.org/content/boardgame-pack"
+date = "2026-12-24"

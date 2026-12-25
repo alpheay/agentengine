@@ -1,0 +1,36 @@
+about = "A change from one scene to another: fade, wipe, a circle that closes around the player, or diamonds. For levels, menus and the first picture of a game."
+tags = ["transition", "fade", "wipe", "iris", "scene", "level", "menu", "screen", "loading", "title"]
+world = "any"
+use = """
+// In src/state.rs, at the top:
+use crate::kit::transition::{Cover, Transition};
+
+// In the state, and in `new`:
+pub transition: Transition,
+transition: Transition::new(Cover::Circle),      // Or Fade, Wipe { angle: 0. }, Diamonds { across: 12 }.
+
+// Where the level ends:
+self.transition.title = "The cellar".into();    // Only if there is something to read.
+self.transition.start();
+
+// Once in each `step`. `true` comes when nobody can see what changes:
+if self.transition.step(step.seconds) {
+    let mut world = step.start(0, None).world();
+    if step.load_scene(&mut world, "cellar") {    // assets/scenes/cellar.toml, or whatever has to change.
+        (self.world, self.physics) = (world, Physics::new());
+    }
+}
+
+// At the end of `draw`. A circle closes around the player, and without a place around the middle:
+let at = self.world.find("player").and_then(|player| frame.at(frame.place(player).origin + Vec3::UP));
+self.transition.draw_around(frame, at);         // Flat: frame.at(frame.place2(player).position).
+
+// Or at the end of `ui` instead, if the widgets have to disappear too:
+self.transition.cover(ui);
+
+// `transition.reveal()` in `new` opens the first picture. `is_running()` tells when to ignore the player.
+// Colours and times are fields: color, accent, close, hold, open.
+"""
+
+[picture]
+script = "until transition/time < 0; send go 2; until transition/time >= 0.2"

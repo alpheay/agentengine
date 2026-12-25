@@ -1,0 +1,27 @@
+# The pages with their buttons, as a player clicks them. The names of these come from `agentengine ui`.
+step 60
+expect menus/page == title
+act title/entries/play click
+until menus/page == game --max 300
+expect menus/playing == meadow
+step 30
+press pause
+step 20
+expect menus/page == pause
+act pause/entries/settings click
+step 20
+expect menus/page == settings
+press escape
+step 20
+act pause/entries/resume click
+step 30
+expect menus/page == game
+# Over the goal, and on to the next island.
+set world/hero/transform/position [19, 9.2, -97.6]
+until menus/page == end --max 300
+expect menus/outcome/end == won
+step 200
+act end/buttons/next click
+step 60
+until menus/page == game --max 300
+expect menus/playing == dunes

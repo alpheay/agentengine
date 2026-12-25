@@ -1,0 +1,10 @@
+# What the dead will strike at the end of the round.
+spawned = true
+
+[decal]
+picture = "textures/mark/stripes.png"
+color = "#ff2f24d0"
+size = [1.9, 1.9]
+depth = 0.35
+glow = 0.85
+priority = 3

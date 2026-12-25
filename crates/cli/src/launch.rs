@@ -20,7 +20,8 @@ const KEEP: Duration = Duration::from_secs(15 * 60);
 /// A person can play in a window without anybody talking to it.
 const KEEP_WINDOW: Duration = Duration::from_secs(2 * 60 * 60);
 /// Seconds after which a game for a moment ends when this process could not end it.
-const ASIDE: u64 = 60;
+/// Several of them can work side by side, and the first waits for the last one, on a busy computer for minutes.
+const ASIDE: u64 = 5 * 60;
 /// How long a game may take to hear that it has to end.
 const HEARING: Duration = Duration::from_secs(3);
 /// And how long to do it.
@@ -56,10 +57,14 @@ impl Start {
         if args.flag("--hold") {
             words.push("--hold".into());
         }
-        for option in ["--seed", "--scene", "--state", "--speed"] {
+        for option in ["--seed", "--scene", "--state", "--speed", "--player"] {
             words.extend(args.text(option)?.into_iter().flat_map(|value| [option.to_owned(), value]));
         }
         Ok(Self { build, args: words, window, keep, beside })
+    }
+    /// In a window, as somebody wants it who plays.
+    pub fn for_a_person() -> Self {
+        Self { args: vec!["--window".into()], window: true, keep: KEEP_WINDOW.as_secs(), ..Self::default() }
     }
 }
 
@@ -68,8 +73,8 @@ pub fn stamp() -> u128 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_millis())
 }
 
-/// Build, start in place of the old game, wait until it answers, and play the script.
-pub fn run(context: &mut Context, start: &Start, script: &[Step]) -> Result<()> {
+/// Build, start in place of the old game, wait until it answers, and play the script. Returns the game that runs now.
+pub fn run(context: &mut Context, start: &Start, script: &[Step]) -> Result<Game> {
     let began = Instant::now();
     let folder = context.folder.clone();
     let stays = |mut problem: Problem| {
@@ -79,6 +84,7 @@ pub fn run(context: &mut Context, start: &Start, script: &[Step]) -> Result<()> 
         problem
     };
     let built = compile::build(context, &start.build).map_err(stays)?;
+    context.is_built();
     let time = took(began);
     let old = if start.beside { Vec::new() } else { same(&built) };
     let mut start = start.clone();
@@ -102,7 +108,10 @@ pub fn run(context: &mut Context, start: &Start, script: &[Step]) -> Result<()> 
         );
     }
     greet(context, &mut game, &start, &built, "runs", &time, &note)?;
-    if script.is_empty() { Ok(()) } else { crate::play::run(&mut game, context, script) }
+    if !script.is_empty() {
+        crate::play::run(&mut game, context, script)?;
+    }
+    Ok(game)
 }
 
 /// Games of the same program in the same folder.
@@ -121,10 +130,12 @@ fn copied(exe: &Path, built: &Built) -> bool {
 
 /// The game has another working folder than whoever typed the path.
 fn absolute(args: &mut [String], folder: &Path) {
-    if let Some(at) = args.iter().position(|arg| arg == "--state")
-        && let Some(file) = args.get_mut(at + 1)
-    {
-        *file = folder.join(&*file).to_string_lossy().into_owned();
+    for option in ["--state", "--player"] {
+        if let Some(at) = args.iter().position(|arg| arg == option)
+            && let Some(file) = args.get_mut(at + 1)
+        {
+            *file = folder.join(&*file).to_string_lossy().into_owned();
+        }
     }
 }
 
@@ -311,7 +322,8 @@ fn advice(output: &[String]) -> &'static str {
 }
 
 /// Build again and go on from the present state. The old game goes on when anything fails.
-pub fn restart(context: &mut Context, script: &[Step]) -> Result<()> {
+/// With `window` it goes on in one, for a person, and is not held.
+pub fn restart(context: &mut Context, script: &[Step], window: bool) -> Result<Game> {
     let began = Instant::now();
     let mut old = crate::play::find(context)?;
     let Some(record) = old.record.clone() else {
@@ -324,6 +336,7 @@ pub fn restart(context: &mut Context, script: &[Step]) -> Result<()> {
     };
     context.folder = old.root.clone();
     let built = compile::build(context, &record.build).map_err(goes_on)?;
+    context.is_built();
     let time = took(began);
     let file = folder(&old.root, "saves")?.join(format!("restart-{}.state", record.pid));
     let was_held = old.client.held;
@@ -331,6 +344,11 @@ pub fn restart(context: &mut Context, script: &[Step]) -> Result<()> {
     let saved = old.call(context, "save", json!({"file": file}));
     let mut start =
         Start { build: record.build, args: record.start, window: record.window, keep: record.keep, beside: false };
+    if window && !start.window {
+        start.args.retain(|arg| arg != "--headless" && arg != "--hold");
+        start.args.insert(0, "--window".into());
+        (start.window, start.keep) = (true, KEEP_WINDOW.as_secs());
+    }
     // The state brings its own scene and its own random numbers.
     for option in ["--state", "--scene", "--seed"] {
         if let Some(at) = start.args.iter().position(|arg| arg == option) {
@@ -340,7 +358,7 @@ pub fn restart(context: &mut Context, script: &[Step]) -> Result<()> {
     let args = start.args.clone();
     start.args.extend(["--state".into(), file.to_string_lossy().into_owned()]);
     // Without a window it is always held at first.
-    if was_held && start.window && !start.args.iter().any(|arg| arg == "--hold") {
+    if was_held && !window && start.window && !start.args.iter().any(|arg| arg == "--hold") {
         start.args.push("--hold".into());
     }
     let new = saved.and_then(|_| launch(context, &built, &start));
@@ -363,7 +381,10 @@ pub fn restart(context: &mut Context, script: &[Step]) -> Result<()> {
     let _ = std::fs::remove_file(&file);
     let note = notes(&game);
     greet(context, &mut game, &start, &built, "goes on", &time, &note)?;
-    if script.is_empty() { Ok(()) } else { crate::play::run(&mut game, context, script) }
+    if !script.is_empty() {
+        crate::play::run(&mut game, context, script)?;
+    }
+    Ok(game)
 }
 
 /// What a game says about an old state that it had to adapt.
@@ -421,15 +442,19 @@ fn end_unanswered(root: &Path, record: &Record) {
     let _ = std::fs::remove_file(Record::file(root, record.pid));
 }
 
+fn told(context: &mut Context, name: &str, pid: u32, how: &str) {
+    let value = json!({"name": name, "pid": pid, "how": how});
+    context.answer(vec![format!("{name} (process {pid}) {how}")], &value, "");
+}
+
+/// End this one game and no other, and say so.
+pub fn finish(context: &mut Context, game: Game) -> Result<()> {
+    let (name, pid) = (game.title().to_owned(), game.entry.pid);
+    end(game).map(|how| told(context, &name, pid, how))
+}
+
 /// `quit`, for one game or for all.
 pub fn quit(context: &mut Context, all: bool) -> Result<()> {
-    let told = |context: &mut Context, name: &str, pid: u32, how: &str| {
-        context.answer(
-            vec![format!("{name} (process {pid}) {how}")],
-            &json!({"name": name, "pid": pid, "how": how}),
-            "",
-        );
-    };
     let (mut problems, mut forced) = (Vec::new(), false);
     let wanted = context.game.clone();
     let meant = |name: &str, pid: u32| wanted.as_ref().is_none_or(|game| name == game || pid.to_string() == *game);
@@ -478,10 +503,7 @@ pub fn quit(context: &mut Context, all: bool) -> Result<()> {
             );
             continue;
         }
-        match end(game) {
-            Ok(how) => told(context, &name, pid, how),
-            Err(problem) => problems.push(problem),
-        }
+        problems.extend(finish(context, game).err());
     }
     problems.into_iter().next().map_or(Ok(()), Err)
 }

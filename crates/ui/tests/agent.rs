@@ -200,6 +200,22 @@ fn problems_tell_what_a_picture_would_show() {
         });
     });
     one(list, ProblemKind::Overlap, "over");
+    // A click anywhere on a text goes on, and one on the button does not.
+    let glass = |ui: &mut Ui, below: &mut dyn FnMut(&mut Ui)| {
+        ui.panel(|ui| {
+            ui.stack(|ui| {
+                below(ui);
+                let _ = ui.width(200).height(40).hotspot("next");
+            });
+        });
+    };
+    assert_eq!(tell(&mut |ui| glass(ui, &mut |ui| ui.label("Words"))).len(), 0);
+    let list = tell(&mut |ui| {
+        glass(ui, &mut |ui| {
+            let _ = ui.button("Under");
+        });
+    });
+    assert!(list.iter().any(|p| p.kind == ProblemKind::Overlap && p.path == "next"), "{list:?}");
     let list = tell(&mut |ui| {
         let _ = ui.anchor(Anchor::Right).offset(-100, 0).button("Away");
     });
@@ -363,4 +379,56 @@ fn acts_on_rows_far_away_come_one_after_the_other() {
     let refused: Vec<String> = stage.ui.take_refused().iter().map(|fault| fault.cause.clone()).collect();
     assert_eq!((bought, weapon, taken), (vec![500, 9000, 3], 2, 1));
     assert!(refused.len() == 1 && refused[0].contains("items/7/sell"), "{refused:?}");
+}
+
+/// Whoever says how wide a dialog is has a reason, and the colour of a row is meant for what is in it.
+#[test]
+fn a_place_of_the_window_is_not_moved_by_the_margin() {
+    let mut stage = stage();
+    for _ in 0..3 {
+        stage.frame(|ui| {
+            let _ = ui.at(100., 60.).width(64).height(64).hotspot("cell");
+            let _ = ui.at(4., 2.).width(20).height(20).hotspot("edge");
+        });
+    }
+    let at = |id: &str| stage.ui.get(id).unwrap().rect.position;
+    assert_eq!((at("cell"), at("edge")), (Vec2::new(100., 60.), Vec2::new(4., 2.)));
+}
+
+#[test]
+fn a_width_wins_and_a_row_hands_its_colour_on() {
+    let mut stage = stage();
+    let mut dialog = |ask: &dyn Fn(&mut Ui)| {
+        for _ in 0..40 {
+            stage.frame(|ui| {
+                ask(ui);
+                ui.modal("Shop", &mut true, |ui| {
+                    let _ = ui.width(Length::Part(1.)).button("Buy");
+                });
+            });
+        }
+        stage.ui.get("shop/buy").unwrap().rect.size.x
+    };
+    let usual = dialog(&|_| {});
+    let large = dialog(&|ui| _ = ui.width(1100));
+    let small = dialog(&|ui| _ = ui.width(260));
+    let limited = dialog(&|ui| _ = ui.width(1100).max_width(700));
+    let told = format!("{usual} {large} {small} {limited}");
+    assert!(usual < 560. && large > 1000. && small < 260. && (600. ..700.).contains(&limited), "{told}");
+
+    let dark = Color::hex(0x333a40ff);
+    for _ in 0..40 {
+        stage.frame(|ui| {
+            ui.panel(|ui| {
+                ui.color(dark).row(|ui| {
+                    ui.label("Faint");
+                    ui.color(Tone::Good).label("Own");
+                    let _ = ui.button("Button");
+                });
+                ui.label("Not in it");
+            });
+        });
+    }
+    let faint: Vec<String> = kinds(&stage).into_iter().map(|(_, path)| path).collect();
+    assert_eq!(faint, ["faint"]);
 }

@@ -1,0 +1,17 @@
+# The hour before sunset.
+spawned = true              # Without it there is a warning as long as no scene uses this one.
+
+[sky]
+picture = "skies/golden.jpg"
+sun = [16, 246]             # Degrees above the horizon, and around from the north by the east.
+sun_energy = 2.8            # How strong it is, compared to the one in the picture.
+sun_color = "#ffb872"
+ambient = 1.3               # The light from all sides, compared to the picture.
+fog = 340                   # Where things vanish, in metres. Less is thicker.
+exposure = 0.12             # Brighter above 0.
+glow = 0.45
+contrast = 1.06
+vignette = 0.15
+tint_dark = "#9aa0c8"       # What shadows turn towards.
+occlusion = 1
+smoothing = "best"

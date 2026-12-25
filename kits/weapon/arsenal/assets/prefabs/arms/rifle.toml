@@ -1,0 +1,19 @@
+# A rifle that shoots for as long as the trigger is held. `mode.Burst = 3` for three at a time.
+spawned = true
+extends = "guns/rifle"
+
+[gun]
+graph = "gunner"
+sound = "rifle"
+muzzle = [0, 0.07, -0.54]
+mode = "Automatic"
+harm = 10
+every = 6
+range = 90
+full = 35
+spread = 0.6
+recoil = 0.5
+worst = 4
+kick = [0.4, 0.3]
+magazine = 30
+shots = 30

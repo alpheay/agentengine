@@ -1,0 +1,15 @@
+about = "Small dots around a coin that somebody takes. They leave him free."
+duration = 0.05
+loop = false
+flat = true
+[emitters.dots]
+burst = 7
+shape = { disc = { radius = 0.35, outwards = true } }
+direction = [0, 0, 1]
+lifetime = [0.18, 0.36]
+speed = [1.4, 3]
+drag = 4
+size = { value = [0.08, 0.15], over_life = [[0, 0.6], [0.3, 1], [1, 0]] }
+color = { any = ["#fff3b0", "#ffd84d", "#ffffff"] }
+alpha = 1
+texture = "disc"

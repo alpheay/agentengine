@@ -1,0 +1,14 @@
+name = "The Bone King"
+about = "Strikes three cells for 3. Nobody can push him, and he gets up again once."
+letter = "k"
+prefab = ["skeleton-champion"]
+side = "them"
+body = { health = 7, steps = 4, armour = 1, heavy = true, again = 1 }
+strike = { aim = "beside", area = "wide", harm = 3, push = 1 }
+
+[show]
+icon = "crown"
+clip = "heavy"
+sound = "swing-heavy"
+voice = "brute"
+height = 2.8

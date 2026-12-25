@@ -1,0 +1,8 @@
+# A bell that hangs from its origin.
+spawned = true
+[parts]
+crown = { mesh.torus = { radius = 0.06, thickness = 0.02 }, transform.rotation = [90, 0, 0], material = "gold" }
+dome = { at = [0, -0.24, 0], mesh.ball.radius = 0.17, material = "gold" }
+skirt = { at = [0, -0.27, 0], mesh.cone = { radius = 0.29, height = 0.52 }, material = "gold" }
+rim = { at = [0, -0.52, 0], mesh.torus = { radius = 0.265, thickness = 0.036 }, material = "gold" }
+tongue = { at = [0, -0.57, 0], mesh.ball.radius = 0.065, material.color = "#4a3a2c" }

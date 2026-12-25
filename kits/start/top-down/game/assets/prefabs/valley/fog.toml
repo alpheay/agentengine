@@ -1,0 +1,4 @@
+# Fog. `weather.fog` is how far one sees, in metres.
+spawned = true
+sound = { file = "wind", volume = 0.35, range = 0 }
+weather = { fog = 40 }

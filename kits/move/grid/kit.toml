@@ -1,0 +1,109 @@
+about = "Steps from cell to cell, for turn-based games and puzzles, flat or in space: what can be reached and what it costs, the way there, boxes to push, pictures that slide or hop after the rules, and turns that can be taken back."
+tags = ["grid", "turn-based", "tactics", "puzzle", "sokoban", "roguelike", "board", "undo", "pathfinding", "tiles", "movement", "controller"]
+world = "any"
+use = '''
+# One map makes the board of the rules and what stands on it. A flat scene, `assets/scenes/puzzle.toml`:
+[values]
+map = """
+########
+#...o..#
+#.@.b..#
+#..b.o.#
+########
+"""
+[entities.camera]
+at = [4, 2.5]
+camera2 = { height = 6, background = "#e9d8a6" }
+[entities.board]
+at = [0, 0]
+grid = { rows = "$map" }                     # `#` lets nobody in, all else costs 1. Or: letters = { w.cost = 2 }
+[entities.wall]
+at = { letter = "#", rows = "$map" }
+shape2 = { form.rect.size = [1, 1], fill = "#46a267" }
+[entities.goal]
+at = { letter = "o", rows = "$map" }
+shape2 = { form.circle.radius = 0.3, fill = "#e8574a" }
+[entities.crate]
+at = { letter = "b", rows = "$map" }
+on_grid = { pushable = true, hop = 0 }
+shape2 = { form.rect.size = [0.85, 0.85], fill = "#c98b52", layer = 1 }
+[entities.hero]
+at = { letter = "@", rows = "$map" }
+on_grid = { player = true, pushes = 1 }
+[entities.hero.parts.body]                   # What is called `body` hops, and a shadow would stay below.
+shape2 = { form.capsule = { radius = 0.3, height = 0.8 }, fill = "#4dbb8a", layer = 2 }
+
+// In src/state.rs, at the top:
+use crate::kit::grid::{self, History, OnGrid, Went, Wish};
+
+// In `State`, and in `Command`:
+pub history: History<()>,                    // With `History<u32>` each turn also remembers a number, such as points.
+Move(Wish), Undo,
+
+// In `types` and `settings`:
+crate::kit::types(types);
+grid::keys(&mut settings.bindings);          // WASD, arrows and sticks walk, Z and Backspace take a turn back.
+
+// In `new`, before `Ok(..)`:
+let mut world = start.load("puzzle")?;
+grid::settle(&mut world);
+let history = History::new(&world, ());
+
+// In `controls`:
+send.extend(Wish::read(&self.world, input).map(Command::Move));
+send.extend(input.pressed("undo").then_some(Command::Undo));
+
+// In `step`, with the other commands, and then once:
+Command::Move(wish) => wish.give(&mut self.world),
+Command::Undo => {
+    self.history.undo(&mut self.world);
+}
+for event in grid::step(&mut self.world, step) {
+    match event.went {
+        Went::Moved { .. } => self.history.turn(&self.world, ()),
+        Went::Blocked { by: Some(who) } => step.log(self.world.label(who)),    // An enemy there could be struck.
+        Went::Blocked { by: None } => {}
+    }
+}
+let is_on_goal = |one: &OnGrid| one.cell.and_then(|cell| grid::letter(&self.world, cell)) == Some('o');
+let is_won = self.world.all::<OnGrid>().filter(|(_, one)| one.pushable).all(|(_, one)| is_on_goal(one));
+
+# --- In space the board has a place with three numbers, and so has everything on it:
+[entities.board]
+at = [0, 0, 0]
+grid = { rows = "$map", cell = 1.5, letters = { h = { cost = 2, height = 0.5 } } }    # `climb = 0.5`: no higher step
+[entities.hero]                              # The grid moves it, so what walks by itself has to go.
+prefab = "knight"
+at = { letter = "@", rows = "$map", step = 1.5, corner = [0, 0, 0] }
+remove = ["character", "collider", "turns"]
+on_grid = { player = true, seconds = 0.5, hop = 0 }
+[entities.near]                              # Marks for `grid::mark`, as many as there can be.
+at = { line = 40, from = [0, -5, 0], step = [0.2, 0, 0] }
+mesh.rounded_box = { size = [1.24, 0.03, 1.24], radius = 0.012 }
+material = { color = "#a8dcff78", finish = "glass", shadow = false }
+
+// --- With points for a turn, instead of the keys. The rules are done at once, and the picture follows:
+let reach = grid::reach(&self.world, hero, 5);                          // Everything solid is in the way.
+grid::mark(&mut self.world, "near", reach.cells().map(|(cell, _)| cell));
+let cell = input.ground(0.).and_then(|at| grid::cell_at(&self.world, at));    // In `controls`. Flat: input.pointer2()
+if let Some(path) = reach.path(cell) {
+    let paid = grid::walk(&mut self.world, hero, &path);
+}
+if let Some(path) = grid::path(&self.world, foe, hero_cell) {            // Up to beside the hero.
+    grid::walk(&mut self.world, foe, &path[..path.len().min(3)]);
+}
+Reach::over(from, 5, false, |_, to| cost_of(to))                         // The same without a world, for thinking ahead.
+
+// --- With rules of your own, in place of `grid::step`. The keys keep their timing, and you say what comes of them:
+for (who, way) in grid::wishes(&mut self.world, step) {
+    match self.rules(who, way) {
+        Some(path) => grid::send(&mut self.world, who, &path, false),     // `true` for what is pushed, slides or falls.
+        None => grid::bump(&mut self.world, who, way),
+    }
+}
+grid::show(&mut self.world, step);
+grid::is_moving(&self.world)                 // Whether pictures are still on their way.
+'''
+
+[picture]
+script = """step 30; send {"Over": [6, 2]}; step 3"""

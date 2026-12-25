@@ -1,8 +1,9 @@
 //! A mesh as state. It is saved as what it was built from, and built again when it is read. That gives the same
 //! mesh, because a mesh depends on nothing else.
+use super::piece::Grid;
 use super::{Link, NavMesh, NavSettings, Piece, plan};
 use agentengine_core::{Color, Vec3};
-use agentengine_reflect::{Kind, Map, Part, Reader, Reflect, Shape, Shapes, StateHash, Value};
+use agentengine_reflect::{Kind, Map, Part, Reader, Reflect, Shape, Shapes, StateHash, Value, lend, lent};
 use std::collections::BTreeMap;
 
 mod file {
@@ -14,6 +15,9 @@ mod file {
         pub settings: NavSettings,
         #[reflect(default, memory)]
         pub pieces: BTreeMap<String, Piece>,
+        /// Of the pieces that are ground from heights.
+        #[reflect(default, memory)]
+        pub grounds: BTreeMap<String, Grid>,
         #[reflect(default)]
         pub links: BTreeMap<String, Link>,
         #[reflect(default, memory)]
@@ -70,7 +74,10 @@ impl NavMesh {
         }
     }
 
-    fn from_file(file: file::NavMesh, reader: &mut Reader) -> Option<Self> {
+    fn from_file(mut file: file::NavMesh, reader: &mut Reader) -> Option<Self> {
+        for (name, grid) in file.grounds {
+            file.pieces.entry(name).or_default().grid = Some(grid);
+        }
         let made = plan(&file.settings).and_then(|plan| {
             let mut mesh = Self { plan, settings: file.settings, ..Self::default() };
             mesh.put_all(file.pieces.into_iter().map(|(name, piece)| (name, Some(piece))))?;
@@ -89,12 +96,21 @@ impl Reflect for NavMesh {
         Kind::Object
     }
     fn to_save(&self) -> Value {
-        let parts: [(&str, Value); 4] = [
+        if let Some(value) = lend(self) {
+            return value;
+        }
+        let mut parts: Vec<(&str, Value)> = vec![
             ("settings", self.settings.to_save()),
             ("pieces", self.pieces.to_save()),
             ("links", self.links.to_save()),
             ("version", self.version.into()),
         ];
+        let grounds =
+            self.pieces.iter().filter_map(|(name, piece)| Some((name.clone(), piece.grid.as_ref()?.to_save())));
+        let grounds: Map<_, _> = grounds.collect();
+        if !grounds.is_empty() {
+            parts.push(("grounds", grounds.into()));
+        }
         Value::Object(parts.into_iter().map(|(name, value)| (name.to_owned(), value)).collect::<Map<_, _>>())
     }
     /// Computed once after each change, so it costs nothing to ask for it in every tick.
@@ -146,6 +162,9 @@ impl Reflect for NavMesh {
         }
     }
     fn from_value(value: &Value, reader: &mut Reader) -> Option<Self> {
+        if let Some(mesh) = lent(value) {
+            return Some(mesh);
+        }
         let file = file::NavMesh::from_value(value, reader)?;
         Self::from_file(file, reader)
     }

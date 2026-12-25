@@ -1,5 +1,6 @@
 //! Bones that reach for something: arms, legs, chains and eyes.
-use crate::animator::{Goal, GoalKind};
+use crate::animator::{Goal, GoalKind, Grip};
+use crate::retarget::limb_of;
 use crate::skeleton::{Pose, Skeleton, plain};
 use crate::space::By;
 use crate::space::{self, between, direction, dot, length, mix, turn, turn_to};
@@ -24,7 +25,11 @@ pub(crate) fn pursue(skeleton: &Skeleton, bone: usize, goal: &Goal, place: &Tran
     let heading = pose.heading(skeleton, Some(bone));
     let bend = goal.bend.map(|bend| turn(space::conjugate(whole), bend));
     let goal_heading = goal.rotation.map(|rotation| space::conjugate(whole) * space::unit(rotation));
-    if goal.bones <= 2 {
+    if goal.bones == 0 {
+        if let Some((upper, lower)) = limb_of(skeleton, bone) {
+            joints(skeleton, [upper, lower, bone], target, bend, weight, pose);
+        }
+    } else if goal.bones <= 2 {
         limb(skeleton, bone, target, bend, weight, pose);
     } else {
         chain(skeleton, bone, goal.bones as usize, target, weight, pose);
@@ -43,6 +48,18 @@ pub(crate) fn limb(skeleton: &Skeleton, end: usize, target: Vec3, bend: Option<V
     let parent = |bone: usize| skeleton.bones[bone].parent;
     let Some(lower) = parent(end) else { return };
     let Some(upper) = parent(lower) else { return };
+    joints(skeleton, [upper, lower, end], target, bend, weight, pose);
+}
+
+/// The same for two bones that are not right above the end, such as those above a wrist.
+pub(crate) fn joints(
+    skeleton: &Skeleton,
+    [upper, lower, end]: [usize; 3],
+    target: Vec3,
+    bend: Option<Vec3>,
+    weight: f32,
+    pose: &mut Pose,
+) {
     let [a, b, c] = [upper, lower, end].map(|bone| pose.position(skeleton, bone));
     let target = mix(c, target, weight);
     let (first, second) = (length(b - a), length(c - b));
@@ -73,6 +90,20 @@ pub(crate) fn limb(skeleton: &Skeleton, end: usize, target: Vec3, bend: Option<V
     pose.turn_bone(skeleton, upper, turn_to(b - a, joint - a));
     let (joint, c) = (pose.position(skeleton, lower), pose.position(skeleton, end));
     pose.turn_bone(skeleton, lower, turn_to(c - joint, a + new.by(reach) - joint));
+}
+
+/// Let a hand hold on to something that another bone carries, such as the shaft of an axe.
+pub(crate) fn grip(skeleton: &Skeleton, bone: usize, grip: &Grip, pose: &mut Pose) {
+    let (Some(on), Some((upper, lower))) = (skeleton.find(&grip.on), limb_of(skeleton, bone)) else { return };
+    let now = grip.now.clamp(0.0, 1.0);
+    let weight = (now * now * (3.0 - 2.0 * now)) as f32;
+    let heading = pose.heading(skeleton, Some(on));
+    let target = pose.position(skeleton, on) + turn(heading, grip.at);
+    let old = pose.heading(skeleton, Some(bone));
+    joints(skeleton, [upper, lower, bone], target, None, weight, pose);
+    let wanted = grip.rotation.map_or(old, |rotation| between(old, space::unit(heading * rotation), weight));
+    let now = pose.heading(skeleton, Some(bone));
+    pose.turn_bone(skeleton, bone, wanted * space::conjugate(now));
 }
 
 /// Bend a chain of bones so that its end comes to `target`, by reaching from both ends in turn.

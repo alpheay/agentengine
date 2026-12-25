@@ -7,6 +7,7 @@ use crate::problem::{Kind, Problem, Result};
 use crate::step::{self, Step};
 use crate::words::{self, Word};
 use serde_json::{Value, json};
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
 use std::sync::Mutex;
@@ -17,6 +18,8 @@ use std::time::{Duration, Instant};
 struct Case {
     name: String,
     failure: Option<String>,
+    /// How the game stands at the end of a recording, if it says so.
+    end: Option<String>,
 }
 
 pub fn run(context: &mut Context, start: &Start, filter: Option<&str>, jobs: Option<usize>) -> Result<()> {
@@ -26,11 +29,14 @@ pub fn run(context: &mut Context, start: &Start, filter: Option<&str>, jobs: Opt
     // Building comes first: cargo would let two builds wait for each other anyway.
     let unit = unit_tests(context, &start.build, filter)?;
     parts.push(many(unit.passed, "test") + " of cargo");
+    let said = unit.said;
     let unit_count = unit.passed + unit.failures.len();
     failures.extend(unit.failures);
     let files = files(&context.folder, filter);
+    let mut ends = Vec::new();
     if !files.is_empty() {
         let built = compile::build(context, &start.build)?;
+        context.is_built();
         let cases = all(context, &built, start, &files, jobs);
         for (ending, what) in [("play", "script"), ("replay", "recording")] {
             let count = cases.iter().filter(|c| c.failure.is_none() && c.name.ends_with(&format!(".{ending}"))).count();
@@ -38,15 +44,16 @@ pub fn run(context: &mut Context, start: &Start, filter: Option<&str>, jobs: Opt
                 parts.push(many(count, what));
             }
         }
+        ends.extend(cases.iter().filter_map(|case| Some(format!("{}: {}", case.name, case.end.as_ref()?))));
         failures.extend(cases.into_iter().filter_map(|case| Some(format!("FAILED {}: {}", case.name, case.failure?))));
     }
     if let Some(name) = filter.filter(|_| unit_count == 0 && files.is_empty()) {
         return Err(Problem::no(format!("no test, script or recording has `{name}` in its name")));
     }
     let good = format!("{} passed in {}", parts.join(", "), took(began));
-    let value = json!({"passed": good, "failures": failures});
+    let value = json!({"passed": good, "ends": ends, "failures": failures});
     if failures.is_empty() {
-        context.answer(vec![format!("ok: {good}")], &value, "");
+        context.answer([vec![format!("ok: {good}")], ends, said].concat(), &value, "`--lines N` or `--all`");
         return Ok(());
     }
     context.answer(
@@ -68,9 +75,14 @@ pub fn accept(file: &str) -> String {
     format!("if that is wanted, `agentengine record --again {file}` tells what is different and accepts it")
 }
 
+/// So many lines that a test has printed before it failed are shown. The last ones tell most.
+const PRINTED: usize = 6;
+
 struct Unit {
     passed: usize,
     failures: Vec<String>,
+    /// What the tests have printed that passed, if somebody has named them.
+    said: Vec<String>,
 }
 
 fn unit_tests(context: &Context, target: &[String], filter: Option<&str>) -> Result<Unit> {
@@ -78,38 +90,61 @@ fn unit_tests(context: &Context, target: &[String], filter: Option<&str>) -> Res
     let mut args = vec!["test", "--no-fail-fast"];
     args.extend(target.iter().map(String::as_str));
     args.extend(["--", "--test-threads", "8"]);
+    // Whoever names a test wants to read what it prints.
+    args.extend(filter.map(|_| "--show-output"));
     args.extend(filter);
     let output = compile::cargo(context, &args)?;
     let found = compile::diagnostics(&output.messages);
-    let (passed, failures) = results(&output.text);
+    let (passed, failures, said) = results(&output.text, filter.is_some());
     if !output.success && failures.is_empty() {
         return Err(compile::failed(&output, &found));
     }
-    Ok(Unit { passed, failures })
+    Ok(Unit { passed, failures, said })
 }
 
-/// How many tests passed, and what the failed ones said.
-fn results(text: &str) -> (usize, Vec<String>) {
+/// How many tests passed, what the failed ones said, and what the others did.
+fn results(text: &str, all: bool) -> (usize, Vec<String>, Vec<String>) {
     let count = |line: &str| {
         line.split("ok. ").nth(1).or(line.split("FAILED. ").nth(1))?.split(' ').next()?.parse::<usize>().ok()
     };
     let passed = text.lines().filter(|line| line.starts_with("test result: ")).filter_map(count).sum();
-    let mut failures = Vec::new();
+    let (mut failures, mut told, mut good) = (Vec::new(), Vec::new(), false);
     let mut lines = text.lines().peekable();
     while let Some(line) = lines.next() {
+        good = line == "successes:" || good && line != "failures:";
         let Some(name) = line.strip_prefix("---- ").and_then(|line| line.strip_suffix(" stdout ----")) else {
             continue;
         };
         let mut said = Vec::new();
-        while let Some(line) = lines.next_if(|line| !line.starts_with("---- ") && *line != "failures:") {
-            let noise = line.trim().is_empty() || line.starts_with("note: run with `RUST_BACKTRACE");
-            if !noise && said.len() < 14 {
-                said.push(format!("  {}", shortened(line)));
+        // Its last words are at the end, after all that it has printed.
+        let mut panicked = None;
+        let ends = |line: &str| line.starts_with("---- ") || line == "failures:" || line == "successes:";
+        while let Some(line) = lines.next_if(|line| !ends(line)) {
+            if line.trim().is_empty() || line.starts_with("note: run with `RUST_BACKTRACE") {
+                continue;
+            }
+            if shortened(line) != line {
+                panicked = Some(said.len());
+            }
+            said.push(format!("  {}", shortened(line)));
+        }
+        if good {
+            told.push(format!("{name} says:"));
+            told.append(&mut said);
+            continue;
+        }
+        if !all {
+            let words = panicked.unwrap_or(0);
+            said.truncate(words + 14);
+            let hidden = words.saturating_sub(PRINTED);
+            if hidden > 0 {
+                let more = format!("  .. {} before, `agentengine test {name}` shows all", many(hidden, "line"));
+                said.splice(..hidden, [more]);
             }
         }
         failures.push(format!("FAILED {name}\n{}", said.join("\n")).trim_end().to_owned());
     }
-    (passed, failures)
+    (passed, failures, told)
 }
 
 /// `thread 'a' (123) panicked at` tells nothing new.
@@ -140,13 +175,17 @@ pub fn files(folder: &Path, filter: Option<&str>) -> Vec<PathBuf> {
 fn all(context: &Context, built: &Built, start: &Start, files: &[PathBuf], jobs: Option<usize>) -> Vec<Case> {
     each(files, jobs, |file| {
         let result = if file.extension().is_some_and(|e| e == "play") {
-            script(context, built, start, file)
+            script(context, built, start, file).map(|()| None)
         } else {
-            recording(context, built, file).and_then(|(same, text)| if same { Ok(()) } else { Err(Problem::no(text)) })
+            recording(context, built, file)
+                .and_then(|told| if told.agrees { Ok(told.end) } else { Err(Problem::no(told.text)) })
         };
         let name = file.strip_prefix(&context.folder).unwrap_or(file).display().to_string();
-        let failure = result.err().map(|problem| problem.to_string().trim_start_matches("error: ").to_owned());
-        Case { name, failure }
+        let (end, failure) = match result {
+            Ok(end) => (end, None),
+            Err(problem) => (None, Some(problem.to_string().trim_start_matches("error: ").to_owned())),
+        };
+        Case { name, failure, end }
     })
 }
 
@@ -205,17 +244,32 @@ fn script(context: &Context, built: &Built, start: &Start, file: &Path) -> Resul
     })
 }
 
-/// Let the game play a recording and compare the hashes. Returns whether they agree, and what it said.
-pub fn recording(context: &Context, built: &Built, file: &Path) -> Result<(bool, String)> {
+/// What became of a recording.
+pub struct Told {
+    /// The hashes are the same, and what was won is won.
+    pub agrees: bool,
+    pub text: String,
+    /// `won at tick 812`, if the game says such things.
+    pub end: Option<String>,
+}
+
+/// Let the game play a recording and compare the hashes.
+pub fn recording(context: &Context, built: &Built, file: &Path) -> Result<Told> {
+    if !file.is_file() {
+        let cause = format!("there is no recording {}", file.display());
+        return Err(Problem::no(cause).fix("`record FILE \"send jump; step 60\"` makes one"));
+    }
     let edited = std::fs::read_to_string(play::edited(file)).map_or_else(
         |_| String::new(),
         |how| format!(" (it is only true up to `{}`, which was no command)", how.trim()),
     );
     let (status, out, errors) = played(context, built, file, None)?;
-    let said = said(&out).map_or_else(|| out.trim().to_owned(), |answer| outcome(&answer));
+    let answer = said(&out);
+    let end = answer.as_ref().and_then(|answer| end(answer, answer["until"].as_u64()?));
+    let text = answer.map_or_else(|| out.trim().to_owned(), |answer| outcome(&answer));
     match status.code() {
-        Some(0) => Ok((true, said)),
-        Some(1) => Ok((false, format!("{said}{edited}"))),
+        Some(0) => Ok(Told { agrees: true, text, end }),
+        Some(1) => Ok(Told { agrees: false, text: format!("{text}{edited}"), end }),
         _ => Err(ended(status, &errors)),
     }
 }
@@ -233,7 +287,27 @@ fn outcome(answer: &Value) -> String {
     });
     let good = || format!("{ticks} ticks in {seconds:.2} s");
     let first = text("fault").or(differs).unwrap_or_else(good);
-    [Some(first), text("note"), text("fix")].into_iter().flatten().collect::<Vec<_>>().join("; ")
+    let end = end(answer, until);
+    let end = if answer["was_won"] == true && answer["end"] != "won" {
+        Some(format!(
+            "this was a game that is won, and now it is {}",
+            end.unwrap_or_else(|| "none that says so".into())
+        ))
+    } else {
+        end
+    };
+    [Some(first), end, text("note"), text("fix")].into_iter().flatten().collect::<Vec<_>>().join("; ")
+}
+
+/// How it stands in the game when a recording ends: `won at tick 812`. A loss is loud, for who has recorded a way
+/// through a level does not expect it.
+pub fn end(answer: &Value, until: u64) -> Option<String> {
+    let since = answer["end_since"].as_u64().unwrap_or(until);
+    Some(match answer["end"].as_str()? {
+        "running" => format!("neither won nor lost at its end, tick {until}"),
+        "lost" => format!("LOST at tick {since}"),
+        end => format!("{end} at tick {since}"),
+    })
 }
 
 /// The JSON in the output of a game.
@@ -255,11 +329,20 @@ pub fn played(
     file: &Path,
     again: Option<&Path>,
 ) -> Result<(ExitStatus, String, String)> {
+    let mut args = vec![OsStr::new("--headless"), OsStr::new("--replay"), file.as_os_str()];
+    args.extend(again.into_iter().flat_map(|new| [OsStr::new("--again"), new.as_os_str()]));
+    program(context, built, &args, &file.display().to_string())
+}
+
+/// The game with these arguments, until it ends by itself. `what` still plays when the time is over.
+pub fn program(
+    context: &Context,
+    built: &Built,
+    args: &[impl AsRef<OsStr>],
+    what: &str,
+) -> Result<(ExitStatus, String, String)> {
     let mut command = Command::new(&built.exe);
-    command.args(["--headless", "--replay"]).arg(file).arg("--root").arg(&built.root).current_dir(&built.root);
-    if let Some(new) = again {
-        command.arg("--again").arg(new);
-    }
+    command.args(args).arg("--root").arg(&built.root).current_dir(&built.root);
     let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -275,7 +358,7 @@ pub fn played(
         if context.left().is_zero() || context.go_on().is_err() {
             let _ = child.kill();
             let _ = child.wait();
-            let cause = format!("the time is over, and {} still plays", file.display());
+            let cause = format!("the time is over, and {what} still plays");
             return Err(Problem::new(Kind::Late, cause).fix("`--timeout 600` waits longer"));
         }
         std::thread::sleep(Duration::from_millis(3));
@@ -304,6 +387,15 @@ mod tests {
         let mut bad = good.clone();
         (bad["same_until"], bad["differs_at"], bad["fix"]) = (10.into(), 70.into(), "it has changed".into());
         assert_eq!(outcome(&bad), "the state differs at tick 70 of 70, and not at tick 10; it has changed");
+        (bad["end"], bad["end_since"]) = ("lost".into(), 41.into());
+        let state = "the state differs at tick 70 of 70, and not at tick 10";
+        assert_eq!(outcome(&bad), format!("{state}; LOST at tick 41; it has changed"));
+        bad["was_won"] = true.into();
+        assert_eq!(
+            outcome(&bad),
+            format!("{state}; this was a game that is won, and now it is LOST at tick 41; it has changed")
+        );
+        (bad["end"], bad["was_won"]) = (Value::Null, Value::Null);
         bad["fault"] = "it panics".into();
         assert_eq!(outcome(&bad), "it panics; it has changed");
         assert_eq!(outcome(&json!({"compared": 3})), "compared = 3");
@@ -315,12 +407,27 @@ mod tests {
 thread 'b' (12) panicked at src/a.rs:5:9:\nassertion `left == right` failed\n  left: 1\n right: 2
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    b\n
 test result: FAILED. 1 passed; 1 failed; 0 ignored\n\nrunning 3 tests\ntest result: ok. 3 passed; 0 failed\n";
-        let (passed, failures) = results(text);
-        assert_eq!(passed, 4);
+        let (passed, failures, said) = results(text, false);
+        assert_eq!((passed, said.len()), (4, 0));
         assert_eq!(
             failures,
             ["FAILED b\n  src/a.rs:5:9:\n  assertion `left == right` failed\n    left: 1\n   right: 2"]
         );
+    }
+
+    #[test]
+    fn what_a_test_prints_does_not_hide_why_it_failed() {
+        let printed: String = (0..20).map(|i| format!("line {i}\n")).collect();
+        let text = format!(
+            "\nsuccesses:\n\n---- a stdout ----\nhello\n\n\nsuccesses:\n    a\n\nfailures:\n\n---- b stdout ----\n{printed}\n\
+             thread 'b' (7) panicked at src/a.rs:5:9:\nno\n\n\nfailures:\n    b\n\n\
+             test result: FAILED. 1 passed; 1 failed; 0 ignored\n"
+        );
+        let (passed, failures, said) = results(&text, false);
+        assert_eq!((passed, said), (1, vec!["a says:".to_owned(), "  hello".to_owned()]));
+        assert!(failures[0].starts_with("FAILED b\n  .. 14 lines before, `agentengine test b` shows all\n  line 14\n"));
+        assert!(failures[0].ends_with("  line 19\n  src/a.rs:5:9:\n  no"), "{failures:?}");
+        assert_eq!(results(&text, true).1[0].lines().count(), 23);
     }
 
     #[test]

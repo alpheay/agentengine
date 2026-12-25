@@ -1,0 +1,6 @@
+# A snail. Clips: idle walk hide peek hurt die. After `hide` it is only a shell.
+spawned = true
+sprite = { image = "sprites/platformer/snail.webp", layer = 4 }
+sprite_animation = { clip = "idle" }
+character2 = { gravity = 40 }
+collider2 = { shape.box.size = [0.8, 0.7], offset = [0, 0.35], friction = 0 }

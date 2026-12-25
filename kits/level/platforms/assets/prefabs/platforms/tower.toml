@@ -1,0 +1,5 @@
+# A tower for the end of a level, 11 metres high. It is solid.
+spawned = true
+mesh.model.file = "models/platforms/tower.glb"
+surface = "stone"
+collider = { shape.cylinder = { radius = 2.6, height = 9 }, offset = [0, 4.5, 0] }

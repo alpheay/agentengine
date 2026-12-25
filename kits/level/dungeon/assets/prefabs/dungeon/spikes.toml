@@ -1,0 +1,11 @@
+# Spikes that come out of the floor again and again, and hurt whoever stands there: `hurts` and `opens` of `level/doors`.
+spawned = true
+mesh.model.file = "models/dungeon/spike-trap.glb"
+surface = "metal"
+collider = { shape.box.size = [3, 0.3, 3], offset = [0, -0.15, 0] }
+
+[parts.spikes]
+at = [0, -1.45, 0]
+mesh.model.file = "models/dungeon/spikes.glb"
+opens = { by.beat = [1.2, 2, 0], shift = [0, 1.45, 0], seconds = 0.12, sounds = ["thud-metal", ""] }
+hurts = { harm = 25, size = [1.8, 1.1, 1.8], offset = [0, 0.8, 0], every = 1.5 }

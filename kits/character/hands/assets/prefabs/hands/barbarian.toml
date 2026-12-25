@@ -1,0 +1,6 @@
+# The arms of a barbarian alone, as somebody sees his own. Bare, with bracers and fur.
+spawned = true
+animator = { model = "models/hands/barbarian-hands.glb", graph = "brute" }
+
+[transform]
+position = [0, -1.2, -0.25]                     # Seen from the eye: a little too high, so that one sees what they do.

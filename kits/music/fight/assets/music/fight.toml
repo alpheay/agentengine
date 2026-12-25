@@ -1,0 +1,22 @@
+# A fight, 27 seconds, three layers. Each is a whole arrangement and goes over into the next.
+tempo = 140
+beats = 4
+fade = 1.0
+duck = 0.35
+
+[layers.steady]  # They have not seen you yet
+file = "fight-steady.ogg"
+heat = [0, 0, 0.3, 0.42]
+
+[layers.aim]  # It begins
+file = "fight-aim.ogg"
+heat = [0.3, 0.42, 0.65, 0.77]
+
+[layers.fire]  # In the middle of it
+file = "fight-fire.ogg"
+heat = [0.65, 0.77]
+
+[stingers]
+found = "fight-found.ogg"
+won = "fight-won.ogg"
+lost = "fight-lost.ogg"

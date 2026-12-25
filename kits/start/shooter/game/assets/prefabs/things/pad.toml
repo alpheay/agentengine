@@ -1,0 +1,21 @@
+# Where a ship lands. Its lamps are lit by a cue.
+spawned = true
+[parts.disc]
+at = [0, 0.02, 0]
+mesh.cylinder = { radius = 5.6, height = 0.05 }
+material = { like = "metal-tread", color = "#3c4756" }
+[parts.ring]
+at = [0, 0.05, 0]
+mesh.torus = { radius = 5.4, thickness = 0.09 }
+material = { color = "#ffb32e", emission = "#ff8a1e", energy = 0.6 }
+[parts.mark]
+at = [[-1, 0.055, 0], [1, 0.055, 0], [0, 0.055, 0]]
+mesh.box.size = [0.36, 0.02, 3]
+material = { color = "#ffb32e", roughness = 0.6 }
+[parts.mark-3]
+transform.scale = [5.4, 1, 0.12]
+[parts.lamp]
+at = [[4.6, 0.12, 0], [-4.6, 0.12, 0], [0, 0.12, 4.6], [0, 0.12, -4.6]]
+mesh.ball.radius = 0.12
+material = { color = "#101418", emission = "#ff8a2e", energy = 3 }
+light = { color = "#ff9a3c", energy = 1.5, range = 5 }

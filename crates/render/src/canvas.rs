@@ -4,7 +4,7 @@ use agentengine_canvas::{ATLAS_SIDE, Fonts, Geometry, Image, Texture as Material
 use agentengine_core::{Fault, Rect2, Result, Vec2};
 use agentengine_gpu::{Gpu, Pipeline, Pipelines, texture};
 use bytemuck::{Pod, Zeroable, cast_slice};
-use std::{collections::HashMap, ops::Range, path::Path};
+use std::{collections::HashMap, ops::Range};
 use wgpu::*;
 
 pub struct Layer<'a> {
@@ -160,7 +160,7 @@ impl CanvasPass {
         let mut pipelines = Pipelines::default();
         pipelines.declare_embedded(
             "canvas",
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("shaders/canvas.wgsl"),
+            agentengine_gpu::crate_folder(file!()).unwrap_or_default().join("shaders/canvas.wgsl"),
             include_str!("../shaders/canvas.wgsl"),
             move |d, module, cache| {
                 Pipeline::Render(d.create_render_pipeline(&RenderPipelineDescriptor {

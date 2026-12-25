@@ -1,0 +1,21 @@
+about = "Around a part of the ship: it glitters."
+duration = 1
+warm_up = 1
+flat = true
+[emitters.glitter]
+rate = 7
+shape = { box = { size = [1.8, 1.8, 0] } }
+direction = [0, 1, 0]
+spread = 10
+lifetime = [0.6, 1.1]
+speed = [0.1, 0.4]
+size = { value = [0.16, 0.34], over_life = [[0, 0], [0.4, 1], [1, 0]] }
+color = { any = ["#fff3b8", "#ffffff"] }
+texture = "spark"
+[emitters.light]
+rate = 2
+lifetime = 1.4
+size = { value = 2.6, over_life = [0.8, 1.1] }
+alpha = { value = 0.4, over_life = [[0, 0], [0.5, 1], [1, 0]] }
+color = "#fff6c8"
+texture = "soft"

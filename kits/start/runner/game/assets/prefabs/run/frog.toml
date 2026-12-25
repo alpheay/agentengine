@@ -1,0 +1,5 @@
+# It hops on the spot.
+spawned = true
+sprite = { image = "sprites/pixel/frog.webp", layer = 4, lighting = "unlit" }
+sprite_animation = { clip = "idle" }
+foe = { does = "hops", height = 1.8, seconds = 1.3, size = [0.45, 0.8] }

@@ -1,0 +1,110 @@
+# Everything that the pages around the game say, and how they look. A running game takes changes over at once.
+
+# calm, playful (large buttons that stand on something) or dark.
+style = "playful"
+title = "Turbo Cup"
+subtitle = ""
+# Behind the title the others race on this track. `src/view.rs` has the camera for it.
+scene = "meadow"
+turn = 0
+music = "menu"
+
+places = 3
+autosave = true
+all_open = true
+pauses = true
+settings = ["volume", "music", "sounds", "interface", "shake", "rumble", "smoothing", "full"]
+# One of them is shown while a track loads. Names of actions in braces become the keys of the player.
+tips = [
+    "Give gas when the 1 is there, not sooner, for a perfect start.",
+    "Hold {drift} in a curve. The longer the drift, the longer the boost: blue, orange, pink.",
+    "Close behind another car the wind is weaker, and you are faster.",
+    "Ten coins make the car faster. A hit costs three of them.",
+    "Whoever leads the cup starts last in the next race.",
+    "Press {look_back} to see who is behind you.",
+]
+
+# What the title leaves out. The three entries below take the place of "play".
+hidden = ["play", "load"]
+
+[[levels]]
+scene = "garage"
+name = "Garage"
+
+# All of them begin in the garage. `State::arrive` in src/state.rs makes a `Mode` of the name.
+[[entries]]
+name = "cup"
+label = "Cup"
+level = "garage"
+[[entries]]
+name = "trial"
+label = "Time trial"
+level = "garage"
+[[entries]]
+name = "practice"
+label = "Practice"
+level = "garage"
+
+# Who made it. Below them stand those of CREDITS.md, who made the pieces.
+[[credits]]
+what = "Made by"
+who = ["You"]
+
+[words]
+play = "Play"
+fresh = "New game"
+resume = "Continue"
+levels = "Levels"
+load = "Load game"
+save = "Save game"
+settings = "Settings"
+credits = "Credits"
+quit = "Quit"
+back = "Back"
+
+pause = "Paused"
+again = "Restart the race"
+leave = "Back to the title"
+
+won = "You did it"
+lost = "Not this time"
+done = "That was it"
+next = "Next level"
+retry = "Try again"
+time = "Time"
+score = "Score"
+best = "New best"
+star = "{n} of 3 stars"
+
+game = "Game"
+keys = "Keys"
+volume = "Volume"
+music = "Music"
+sounds = "Sounds"
+speech = "Speech"
+interface = "Size of texts"
+rumble = "Rumble"
+shake = "Camera shake"
+smoothing = "Smooth edges"
+full = "Full screen"
+
+locked = "Locked"
+pieces = "With works by"
+
+# Questions before something is lost.
+again_title = "Begin again?"
+again_text = "The race starts from the grid."
+leave_title = "Leave the game?"
+leave_text = "The last {time} are not saved and will be lost."
+leave_level = "What you have done in this race will be lost."
+quit_title = "Quit the game?"
+yes = "Yes"
+no = "No"
+broken_title = "It cannot be loaded"
+broken_text = "The file is damaged, or it is from another version of the game. Nothing has changed."
+okay = "All right"
+
+# The page with the saved games has texts of its own, such as `saves.empty`. `agentengine describe Words` lists them.
+[words.saves]
+auto = "Autosave"
+place = "Place {n}"

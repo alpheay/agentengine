@@ -1,0 +1,46 @@
+# A light, fast ship with a long nose and one large engine. It stands still like scenery until `move/flight` flies it.
+spawned = true
+body = { kind = "fixed", mass = 2600 }
+collider = { friction = 0.1, restitution = 0.3, shape.hull.points = [
+  [0.14, 0.15, -4.3], [-0.14, 0.15, -4.3], [0.14, 0.35, -4.3], [-0.14, 0.35, -4.3], [3.05, 0.15, -0.1], [-3.05, 0.15, -0.1],
+  [3.05, 0.6, -0.1], [-3.05, 0.6, -0.1], [2.9, 0.2, 2], [-2.9, 0.2, 2], [2.7, 0.9, 2.45], [-2.7, 0.9, 2.45],
+  [0.55, -0.25, 2.5], [-0.55, -0.25, 2.5], [0.5, 0.95, 2.5], [-0.5, 0.95, 2.5], [0.6, -0.2, -1], [-0.6, -0.2, -1],
+  [0, 1.2, 2.2],
+] }
+
+[parts.body]
+mesh.model.file = "models/ship/fighter.glb"
+look.colors = { "#bd5c20" = "#ee7330" }
+
+[parts.body.parts.engine]
+at = [0, 0.34, 2.3]
+mesh.rounded_box = { size = [0.98, 0.94, 0.1], radius = 0.02 }
+material = { color = "#15181d", emission = "#59c8ff", energy = 1.2, shadow = false }
+[parts.body.parts.engine.parts.core]
+at = [0, 0, 0.03]
+mesh.rounded_box = { size = [0.66, 0.62, 0.1], radius = 0.02 }
+material = { color = "#15181d", emission = "#c4ebff", energy = 1.5, shadow = false }
+
+[parts.body.parts.engine-side-left]
+at = [-0.77, 0.25, 2.24]
+mesh.rounded_box = { size = [0.32, 0.4, 0.06], radius = 0.02 }
+material = { color = "#15181d", emission = "#59c8ff", energy = 1.2, shadow = false }
+[parts.body.parts.engine-side-left.parts.core]
+at = [0, 0, 0.02]
+mesh.rounded_box = { size = [0.21, 0.29, 0.06], radius = 0.02 }
+material = { color = "#15181d", emission = "#c4ebff", energy = 1.5, shadow = false }
+
+[parts.body.parts.engine-side-right]
+at = [0.77, 0.25, 2.24]
+mesh.rounded_box = { size = [0.32, 0.4, 0.06], radius = 0.02 }
+material = { color = "#15181d", emission = "#59c8ff", energy = 1.2, shadow = false }
+[parts.body.parts.engine-side-right.parts.core]
+at = [0, 0, 0.02]
+mesh.rounded_box = { size = [0.21, 0.29, 0.06], radius = 0.02 }
+material = { color = "#15181d", emission = "#c4ebff", energy = 1.5, shadow = false }
+
+[parts.body.parts.tip-left]
+at = [-2.66, 0.88, 2.48]
+
+[parts.body.parts.tip-right]
+at = [2.66, 0.88, 2.48]

@@ -18,6 +18,7 @@ reflect = ["dep:agentengine-reflect"]
 world = ["reflect", "dep:agentengine-world"]
 physics = ["world", "dep:agentengine-physics", "agentengine-game?/physics", "agentengine-game?/physics-flat"]
 nav = ["world", "dep:agentengine-nav"]
+land = ["world", "dep:agentengine-land"]
 animation = ["world", "dep:agentengine-animation"]
 scene = ["world", "dep:agentengine-scene"]
 ui = ["canvas", "dep:agentengine-ui"]
@@ -43,6 +44,7 @@ agentengine-reflect = { workspace = true, optional = true }
 agentengine-world = { workspace = true, optional = true }
 agentengine-physics = { workspace = true, optional = true }
 agentengine-nav = { workspace = true, optional = true }
+agentengine-land = { workspace = true, optional = true }
 agentengine-animation = { workspace = true, optional = true }
 agentengine-scene = { workspace = true, optional = true }
 agentengine-ui = { workspace = true, optional = true }
@@ -59,6 +61,6 @@ agentengine-remote = { workspace = true, optional = true }
 agentengine-testkit = { workspace = true, optional = true }
 
 [dev-dependencies]
-agentengine = { path = ".", features = ["remote", "testkit", "scene", "physics", "nav", "animation", "particles", "sprite", "ui"] }
+agentengine = { path = ".", features = ["remote", "testkit", "scene", "physics", "nav", "land", "animation", "particles", "sprite", "ui"] }
 serde_json.workspace = true
 tempfile.workspace = true

@@ -1,0 +1,4 @@
+# A small round bush. Not solid: people walk through it.
+spawned = true
+mesh.model.file = "models/nature/bush-small.glb"
+sway = { amount = 0.03 }

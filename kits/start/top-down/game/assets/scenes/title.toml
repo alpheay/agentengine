@@ -1,0 +1,27 @@
+# Behind the title: the camp in the blue hour. The ranger and his dog hear something. The camera goes around slowly.
+include = "valley"
+
+[entities.sky.clock]
+hour = 20.7
+[entities.player]
+at = [-1.5, 0, 0.9]
+transform.rotation = [0, 205, 0]
+[entities.friend]
+prefab = "valley/dog"
+at = [-2.9, 0, 0.1]
+transform.rotation = [0, 215, 0]
+on_ground = {}
+remove = ["usable"]
+# It would stand between the eye and the fire.
+[entities.cabin]
+at = [-3.4, 0, -40]
+[entities.horse]
+at = [6.4, 0, 1.6]
+[entities.camera]
+rig = { distance = 6.2, height = 1.5, yaw = 172, pitch = -11 }
+
+# Who waits in the dark.
+[entities.pack]
+prefab = "valley/wolf"
+at = [[-3.7, 0, 13.6], [-6.6, 0, 13.4], [0.6, 0, 14.2], [-9.2, 0, 12]]
+on_ground = {}

@@ -1,0 +1,21 @@
+about = "White smoke of a tyre that slides over a road. For an emitter behind the wheel that is on as long as it slides."
+duration = 1
+
+[emitters.smoke]
+per_metre = 2.2
+rate = 14
+shape = { disc = { radius = 0.12 } }
+direction = [0, 0.5, 1]
+spread = 25
+lifetime = [0.55, 1.15]
+speed = [0.6, 1.6]
+inherit = 0.18
+drag = 2.2
+gravity = -0.5
+size = { value = [0.7, 1.15], over_life = [[0, 0.35], [0.4, 1], [1, 1.7]] }
+color = ["#f1f0ee", "#d9d7d4"]
+alpha = { value = 0.34, over_life = [[0, 0], [0.12, 1], [0.5, 0.55], [1, 0]] }
+angle = [0, 360]
+spin = [-60, 60]
+texture = "smoke"
+lit = true

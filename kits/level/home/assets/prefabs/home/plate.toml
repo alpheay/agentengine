@@ -1,0 +1,6 @@
+# A plate.
+spawned = true
+mesh.model.file = "models/home/plate.glb"
+surface = "stone"
+collider = { shape.box.size = [0.43, 0.04, 0.43], offset = [0, 0.02, 0] }
+body = { mass = 0.4 }

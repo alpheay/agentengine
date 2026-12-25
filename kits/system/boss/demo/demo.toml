@@ -1,0 +1,41 @@
+# The hall of the Bone King.
+[values]
+map = """
+##T#F##T##F#T##
+#c...........b#
+#.............#
+T..o.......o..T
+#......K......#
+F.............F
+#..o.......o..#
+#.............#
+T......@......T
+#b...........c#
+##T##F###F##T##
+"""
+[entities.sky]
+prefab = "light-dungeon"
+sky = { shadows = false, sun_energy = 0, ambient = 2.2 }
+music = { name = "fight-dark", heat = 0 }
+[entities.level]
+prefab = "dungeon/set"
+plan.rows = "$map"
+plan.legend = { K = "foes/bone-king" }
+[entities.shaft]
+at = [22.5, 10, -18]
+light = { color = "#ffdcb0", energy = 3, range = 19, shadow = true }
+[entities.camera]
+camera = { fov = 52 }
+rig = { kind = "behind", target = "hero", distance = 7.5, height = 1.7, side = 0, pitch = -24, damping = 0.12, hide = 0, mouse = 0, stick = 0 }
+[entities.battle]
+battle = {}
+
+[entities.hero]
+prefab = "knight"
+at = { letter = "@", rows = "$map", step = 3 }
+sounds.events.swing = "swing"
+health = { most = 120, team = "us", mercy = 20 }
+guard = {}
+fighter = { player = true, harm = 15 }
+voice = "man"
+bar = {}

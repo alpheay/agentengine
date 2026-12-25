@@ -1,0 +1,28 @@
+# A lever on a stand. A cue with `by_hand = true` beside it says what it does.
+spawned = true
+usable = { text = "Throw", name = "the lever", at = [0, 1.1, 0], reach = 2.2 }
+mesh.rounded_box = { size = [0.5, 1, 0.4], radius = 0.05 }
+collider.shape.box.size = [0.5, 1, 0.4]
+material = { like = "metal-worn", color = "#5b6472" }
+transform.position = [0, 0.5, 0]
+[parts.plate]
+at = [0, 0.53, 0]
+mesh.rounded_box = { size = [0.42, 0.06, 0.34], radius = 0.02 }
+material = { color = "#12161d", roughness = 0.3 }
+[parts.lamp]
+at = [0, 0.2, 0.21]
+mesh.box.size = [0.3, 0.12, 0.03]
+material = { color = "#101418", emission = "#ff9a3c", energy = 4 }
+light = { color = "#ff9a3c", energy = 1.4, range = 4 }
+[parts.lever]
+at = [0, 0.55, 0]
+transform.rotation = [-38, 0, 0]
+opens = { by = "hand", turn = [76, 0, 0], seconds = 0.25, stays = true, sounds = ["lever", ""] }
+[parts.lever.parts.rod]
+at = [0, 0.2, 0]
+mesh.cylinder = { radius = 0.028, height = 0.4 }
+material = { color = "#c3c9e0", metallic = 0.8, roughness = 0.3 }
+[parts.lever.parts.knob]
+at = [0, 0.42, 0]
+mesh.ball.radius = 0.07
+material = { color = "#ff7a2e", roughness = 0.35 }

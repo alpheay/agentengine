@@ -1,0 +1,5 @@
+# A tower that hops with `board::go`. Another colour: `parts.body.sprite.tint`.
+spawned = true
+piece = { spot = [0, -0.2] }
+parts.shadow = { at = [0.02, 0], sprite = { image = "sprites/board/pieces.webp", frame = "shadow", layer = 1, order = 1, size = [0.62, 0.3] } }
+parts.body = { sprite = { image = "sprites/board/pieces.webp", frame = "tower", layer = 2, by_y = true, tint = "#9a6ad6" } }

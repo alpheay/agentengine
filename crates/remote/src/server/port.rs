@@ -13,7 +13,7 @@ const PATHS: usize = 256;
 const PATH_STEPS: usize = 64;
 const PATH_BYTES: usize = 4096;
 
-fn short(path: &str) -> Result<()> {
+pub fn short(path: &str) -> Result<()> {
     if path.len() > PATH_BYTES || path.split('/').count() > PATH_STEPS {
         return Err(Fault::new(format!("a path has at most {PATH_STEPS} steps and {PATH_BYTES} bytes")));
     }

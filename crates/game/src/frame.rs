@@ -1,9 +1,15 @@
 //! What a game draws by itself: the canvas over the scene, and marks in space.
+use crate::cursor::Cursors;
+use crate::game::Spot;
+use crate::grip::Grip;
 use crate::look::{Camera, Sky};
 use crate::places::Places;
+use crate::player::{Kept, Preferences};
+use crate::tuning::Tuning;
 use crate::view::{Eye, View};
 use agentengine_canvas::{Align, Canvas, Font, Fonts, Image, StyleBox};
-use agentengine_core::{Color, Rect2, Tick, Transform3D, Vec2, Vec3};
+use agentengine_core::{Color, Fault, Rect2, Tick, Transform3D, Vec2, Vec3};
+use agentengine_reflect::Reflect;
 use agentengine_world::{Entity, Transform2, World};
 use std::any::Any;
 use std::cell::RefCell;
@@ -111,6 +117,10 @@ pub struct Frame<'a> {
     /// Of the canvas. The upper left corner is zero, x goes right and y down. It is 1600 x 900 for a window
     /// of this shape, whatever its pixels, and one side is longer in another window.
     pub size: Vec2,
+    /// One unit of the interface in those of the canvas. Something drawn here that is so many times this large has the
+    /// size of a widget beside it, in a small window too, and for a player who likes the interface larger:
+    /// `frame.text("3 / 10", at, 20. * frame.unit, Color::WHITE)`.
+    pub unit: f32,
     pub tick: Tick,
     /// The moment of the picture in seconds. In a window it lies between two ticks.
     pub time: f64,
@@ -123,12 +133,23 @@ pub struct Frame<'a> {
     /// [`Controls::motion`](crate::Controls::motion). For what follows the mouse and is no [`View`], such as a map that is
     /// dragged. Always zero for `shot`, and while the game stands still.
     pub motion: Vec2,
+    /// Where the pointer is on the canvas, for [`ray`](Self::ray) and [`ground`](Self::ground).
+    pub(crate) pointer: Vec2,
     /// Where the scene is seen from: the [`Camera`](crate::Camera) of the world, or what you put here.
     pub eye: Option<Eye>,
     /// The [`Sky`] of the world, or what you put here.
     pub sky: Sky,
     /// Behind a game without a scene.
     pub background: Color,
+    /// How the player wants it, with what the game says itself: `frame.preferences.shake` for a shake of your own.
+    pub preferences: Preferences,
+    pub(crate) kept: &'a Kept,
+    pub(crate) grip: Grip,
+    /// Those of the [`settings`](crate::Settings::cursors), or others for this picture, such as larger ones for a player
+    /// who wants them. Only a game with cursors in its settings hides the pointer of the system.
+    pub cursors: Option<&'static Tuning<Cursors>>,
+    pub(crate) cursor: Option<String>,
+    pub(crate) faults: Vec<Fault>,
     pub(crate) marks: Marks,
     pub(crate) overlays: &'a [String],
     pub(crate) world: Option<&'a World>,
@@ -148,6 +169,22 @@ impl Frame<'_> {
     pub fn previous<G: 'static>(&self) -> Option<&G> {
         self.before?.downcast_ref()
     }
+    /// What [`Step::keep`](crate::Step::keep) has kept for the player.
+    pub fn kept<T: Reflect>(&mut self, name: &str) -> Option<T> {
+        self.kept.read(name).unwrap_or_else(|fault| {
+            self.faults.push(fault);
+            None
+        })
+    }
+    /// What the player holds and which keys they have, for a sign in the scene that shows the right ones.
+    pub fn grip(&self) -> Grip {
+        self.grip.clone()
+    }
+    /// Show this one of the [`Cursors`](crate::Cursors) in this picture, for example a sword over an enemy. Over the
+    /// interface it is that of the interface.
+    pub fn cursor(&mut self, name: &str) {
+        self.cursor = Some(name.into());
+    }
     /// Where an entity is at the moment of the picture, with its parents.
     pub fn place(&self, entity: Entity) -> Transform3D {
         self.world.map_or(Transform3D::IDENTITY, |world| self.places.global(world, entity, self.weight))
@@ -155,6 +192,23 @@ impl Frame<'_> {
     /// The same for an entity of a flat world, without its parents.
     pub fn place2(&self, entity: Entity) -> Transform2 {
         self.world.map_or_else(Transform2::default, |world| self.places.flat(world, entity, self.weight))
+    }
+
+    /// From the eye of this picture through the pointer into the scene: a point and a direction of length 1.
+    pub fn ray(&self) -> Option<(Vec3, Vec3)> {
+        self.eye.as_ref().map(|eye| eye.ray(self.pointer, self.size))
+    }
+    /// The place on level ground of this height that is under the pointer in this picture, to show it there. What the
+    /// player does with it is asked in [`Controls::ground`](crate::Controls::ground).
+    pub fn ground(&self, height: f64) -> Option<Vec3> {
+        self.eye.as_ref()?.ground(self.pointer, self.size, height)
+    }
+
+    /// The place of a flat world that is under the pointer in this picture, for a mark there or for
+    /// [`cursor`](Self::cursor). In [`Game::controls`](crate::Game::controls) it is
+    /// [`input.pointer2()`](crate::Controls::pointer2).
+    pub fn pointer2(&self) -> Option<Vec2> {
+        Some(self.flat?.to_world(self.pointer))
     }
 
     /// See the scene from here: the eye, what it looks at, and how much it sees from top to bottom in degrees.
@@ -165,6 +219,15 @@ impl Frame<'_> {
     /// See the scene from here, the way that a [`View`] looks: `frame.look_along(frame.view.eye(head), frame.view, 70.)`.
     pub fn look_along(&mut self, from: Vec3, view: View, fov: f32) {
         self.eye = Some(Eye::along(from, &view, Camera::fov(fov)));
+    }
+
+    /// Where a place of the scene is on the canvas, for example to draw the name of somebody over their head. `None`
+    /// behind the camera, and without one.
+    pub fn at(&self, place: impl Into<Spot>) -> Option<Vec2> {
+        match place.into() {
+            Spot::Space(place) => self.eye?.project(place, self.size),
+            Spot::Flat(place) => Some(self.flat?.to_canvas(place)),
+        }
     }
 
     /// Whether somebody wants to see this: `shot` with `overlays: ["paths"]`. A game or a library asks before
@@ -199,8 +262,12 @@ impl Frame<'_> {
     }
     /// How wide a text of this size is on the canvas.
     pub fn text_width(&self, text: &str, size: f32) -> f32 {
+        self.width_of(fonts::TEXT, text, size)
+    }
+    /// The same for any font, such as `fonts::TITLE`.
+    pub fn width_of(&self, font: Font, text: &str, size: f32) -> f32 {
         let size = size.round().clamp(1., 512.) as u16;
-        let measured = self.fonts.borrow_mut().get_string_size(fonts::TEXT, text, Align::Left, -1., size);
+        let measured = self.fonts.borrow_mut().get_string_size(font, text, Align::Left, -1., size);
         measured.map_or(0., |size| size.x)
     }
     /// Large letters in the middle of the canvas, with a smaller line below.
@@ -210,6 +277,8 @@ impl Frame<'_> {
         let soft = Color::WHITE.with_alpha(0.75);
         self.write(fonts::TEXT, below, middle + Vec2::new(0., 24.), 30., soft, Align::Center);
     }
+    /// A text of one line. `at` is on its upper edge, not on the line on which the letters stand: the left end, the
+    /// middle or the right end, as `align` says. So a text of size 30 at the height 100 reaches from 100 to about 136.
     pub fn write(&mut self, font: Font, text: &str, at: Vec2, size: f32, color: Color, align: Align) {
         write(&mut self.canvas, font, text, at, size, color, align);
     }

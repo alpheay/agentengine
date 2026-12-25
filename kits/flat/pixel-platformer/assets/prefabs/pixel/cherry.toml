@@ -1,0 +1,5 @@
+# A cherry that turns. When somebody takes it, `restart("spark")` plays a flash that ends in nothing. It has its own colours in the dark too.
+spawned = true
+sprite = { image = "sprites/pixel/things.webp", layer = 3, lighting = "unlit" }
+sprite_animation = { clip = "cherry" }
+collider2 = { shape.ball = { radius = 0.45 }, sensor = true }

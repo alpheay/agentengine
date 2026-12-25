@@ -9,6 +9,8 @@ use std::time::Duration;
 
 /// How many ticks `until` waits when nobody says it: a minute of the game.
 const PATIENCE: u64 = 3600;
+/// After a mistake in one of several lines.
+const NOTHING: &str = ". Nothing of the script has run";
 /// So many rows a table over time has when nobody says how often to look.
 const ROWS: u64 = 20;
 
@@ -24,6 +26,7 @@ pub const NAMES: &[&str] = &[
     "repeat",
     "shot",
     "sheet",
+    "motion",
     "press",
     "hold",
     "release",
@@ -35,6 +38,8 @@ pub const NAMES: &[&str] = &[
     "ui",
     "inspect",
     "controls",
+    "player",
+    "tune",
     "scene",
     "scenes",
     "scenario",
@@ -59,6 +64,8 @@ pub struct Step {
     pub line: usize,
     pub text: String,
     pub action: Action,
+    /// So many lines of its answer are shown, if it says so itself.
+    pub most: Option<usize>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -74,6 +81,8 @@ pub enum Action {
         path: String,
         compare: Compare,
         value: String,
+        /// If one of them comes first it was in vain.
+        unless: Vec<Condition>,
         max: u64,
         watch: Watch,
     },
@@ -116,6 +125,15 @@ pub enum Action {
         file: Option<String>,
         views: Vec<String>,
     },
+    /// Watch how everything moves while these steps run.
+    Motion {
+        steps: Vec<Step>,
+        /// Also as a picture, empty for one without a name.
+        plot: Option<String>,
+        rate: Option<u64>,
+        /// Fail when something is bad.
+        check: bool,
+    },
     /// Hold a key for some ticks.
     Press {
         name: String,
@@ -136,6 +154,8 @@ pub enum Action {
         start: bool,
         file: Option<String>,
         replace: bool,
+        /// Only a game that is won is kept.
+        won: bool,
     },
     Log {
         since: Option<u64>,
@@ -180,7 +200,15 @@ pub fn script(text: &str, first: usize) -> Result<Vec<Step>> {
 }
 
 pub fn all(lines: Vec<Line>) -> Result<Vec<Step>> {
-    let steps: Vec<Step> = lines.into_iter().map(read).collect::<Result<_>>()?;
+    let alone = lines.len() < 2;
+    let steps: Result<Vec<Step>> = lines.into_iter().map(read).collect();
+    let steps = steps.map_err(|mut problem| {
+        // Or somebody looks at an old picture and takes it for the new one.
+        if !alone && !problem.cause.ends_with(NOTHING) {
+            problem.cause += NOTHING;
+        }
+        problem
+    })?;
     match steps.iter().rev().skip(1).find(|step| step.quits()) {
         Some(step) => Err(Problem {
             place: format!("line {}, `{}`", step.line, step.text),
@@ -198,14 +226,26 @@ impl Step {
 
 /// The meaning of one line. All of a script is read before the first step runs.
 pub fn read(line: Line) -> Result<Step> {
-    let mut words = line.words.into_iter();
+    let mut own = line.words;
+    let most = most(&mut own)
+        .map_err(|problem| Problem { place: format!("line {}, `{}`", line.number, line.text), ..problem })?;
+    let mut words = own.into_iter();
     let name = words.next().map(|word| word.text).unwrap_or_default();
     let action = action(&name, words.collect(), line.number);
     let action = action.map_err(|problem| Problem {
         place: if problem.place.is_empty() { format!("line {}, `{}`", line.number, line.text) } else { problem.place },
         ..problem
     })?;
-    Ok(Step { line: line.number, text: line.text, action })
+    Ok(Step { line: line.number, text: line.text, action, most })
+}
+
+/// `--lines N` and `--all` of one step. Those of the whole command are taken before.
+fn most(words: &mut Vec<Word>) -> Result<Option<usize>> {
+    let mut args = Args::new("step", std::mem::take(words));
+    let lines = args.number("--lines")?;
+    let most = if args.flag("--all") { Some(usize::MAX) } else { lines };
+    *words = args.left();
+    Ok(most)
 }
 
 pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
@@ -220,6 +260,12 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
         }
         "until" => {
             let (max, watch) = (args.number("--max")?, Watch::read(args)?);
+            let mut unless = Vec::new();
+            while let Some(words) = args.words("--unless")? {
+                let mut own = Args::new(name, words);
+                unless.push(condition(&mut own)?);
+                own.end()?;
+            }
             let (path, compare, value) = condition(args)?;
             // `max 60` without the dashes is what many would write.
             let max = match (max, args.maybe()?) {
@@ -227,7 +273,7 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
                 (max, None) => max,
                 (_, Some(word)) => return Err(args.wrong(format!("`until` does not know `{}`", word.text))),
             };
-            Action::Until { path, compare, value, max: max.unwrap_or(PATIENCE), watch }
+            Action::Until { path, compare, value, unless, max: max.unwrap_or(PATIENCE), watch }
         }
         "state" => {
             let depth = args.number("--depth")?;
@@ -268,13 +314,19 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
         "repeat" => {
             let count = args.count("how often")?.ok_or_else(|| args.wrong("`repeat` needs a number".into()))?;
             let block = args.need("steps in { }")?.text;
-            let inner = block.strip_prefix('{').and_then(|block| block.strip_suffix('}'));
+            let inner = inside(&block);
             let inner = inner.ok_or_else(|| args.wrong(format!("`repeat` needs steps in {{ }}, not `{block}`")))?;
-            let steps = script(inner, line)?;
-            if steps.last().is_some_and(Step::quits) {
-                return Err(args.wrong("a game ends only once".into()).fix("put `quit` last, after the `}`"));
-            }
-            Action::Repeat { count, steps }
+            Action::Repeat { count, steps: block_of(args, inner, line)? }
+        }
+        "motion" => {
+            let (plot, rate) = (optional_path(args, "--plot")?, args.number("--rate")?);
+            let check = args.flag("--check");
+            // As a command of its own it has a script in quotes.
+            let text = joined(args)?.ok_or_else(|| {
+                args.wrong("`motion` needs steps to play".into()).fix("such as `motion { hold right; step 60 }`")
+            })?;
+            let steps = block_of(args, inside(&text.text).unwrap_or(&text.text), line)?;
+            Action::Motion { steps, plot, rate, check }
         }
         "shot" => {
             let (overlays, size) = (args.list("--overlay")?, args.text("--size")?);
@@ -336,6 +388,16 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
             plain(name, json!({"view": args.text("--view")?, "at": at}))
         }
         "controls" | "scenes" | "scenarios" | "hash" | "pause" | "resume" => plain(name, Value::Null),
+        "player" => match args.maybe()? {
+            None => plain(name, Value::Null),
+            Some(path) => {
+                let value = joined(args)?.ok_or_else(|| {
+                    args.wrong(format!("`player {}` needs a value", path.text)).fix("`player` alone shows all of it")
+                })?;
+                plain(name, json!({"path": path.text, "value": words::json(&value)?}))
+            }
+        },
+        "tune" => plain(name, tune(args)?),
         "describe" => plain(name, json!({"about": args.maybe()?.map(|word| word.text).unwrap_or_default()})),
         "scene" | "scenario" => plain(name, json!({"name": args.need("a name")?.text})),
         "reload" => Action::Reload,
@@ -349,13 +411,16 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
             if name == "save" { Action::Save { name: file } } else { Action::Load { name: file } }
         }
         "record" => {
-            let replace = args.flag("--replace");
+            let (replace, won) = (args.flag("--replace"), args.flag("--won"));
             let start = match args.need("start or stop")?.text.as_str() {
                 "start" => true,
                 "stop" => false,
                 other => return Err(args.wrong(format!("`record` needs start or stop, not `{other}`"))),
             };
-            Action::Record { start, file: args.maybe()?.map(|word| word.text), replace }
+            if won && start {
+                return Err(args.wrong("`--won` belongs to `record stop`, when it is known".into()));
+            }
+            Action::Record { start, file: args.maybe()?.map(|word| word.text), replace, won }
         }
         "log" => Action::Log { since: args.number("--since")?, level: args.text("--level")? },
         "wait" => Action::Wait(duration(&args.need("a time, such as 0.5s")?.text)?),
@@ -393,7 +458,53 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
     Ok(action)
 }
 
-/// `--diff` may stand alone or have a path.
+/// `tune` alone and with a path opens the panel, and with a value it changes one. The options do the rest.
+fn tune(args: &mut Args) -> Result<Value> {
+    let every = match (args.flag("--every"), args.flag("--only")) {
+        (true, true) => return Err(args.wrong("`--every` and `--only` exclude each other".into())),
+        (false, false) => Value::Null,
+        (every, _) => every.into(),
+    };
+    let mut asked = Vec::new();
+    for option in ["--list", "--changes", "--save", "--undo", "--redo", "--compare", "--close", "--forget"] {
+        asked.extend(args.flag(option).then_some(option));
+    }
+    if let [one, other, ..] = asked[..] {
+        return Err(args.wrong(format!("`{one}` and `{other}` do not go together")));
+    }
+    let path = args.maybe()?.map(|word| word.text);
+    let value = joined(args)?;
+    let what = match (asked.first(), &path, &value) {
+        (Some(option), Some(_), None) if ["--list", "--undo"].contains(option) => &option[2..],
+        (Some(option), None, None) => &option[2..],
+        (Some(option), ..) => {
+            let word = value.or(path.map(|path| path.as_str().into())).map(|word| word.text).unwrap_or_default();
+            return Err(args.wrong(format!("`tune {option}` does not know what to do with `{word}`")));
+        }
+        (None, Some(_), Some(_)) => "set",
+        (None, Some(_), None) if !every.is_null() => "choose",
+        (None, ..) => "open",
+    };
+    // A colour such as #ffaa00 is a text without quotes.
+    let value = value.map(|word| words::json(&word).unwrap_or(word.text.into()));
+    Ok(json!({"do": what, "path": path, "value": value, "every": every}))
+}
+
+/// What stands in `{ }`.
+fn inside(block: &str) -> Option<&str> {
+    block.trim().strip_prefix('{').and_then(|block| block.strip_suffix('}'))
+}
+
+/// The steps in another one.
+fn block_of(args: &Args, text: &str, line: usize) -> Result<Vec<Step>> {
+    let steps = script(text, line)?;
+    if steps.last().is_some_and(Step::quits) {
+        return Err(args.wrong("a game ends only once".into()).fix("put `quit` last, after the `}`"));
+    }
+    Ok(steps)
+}
+
+/// `--diff` and `--plot` may stand alone or have a path.
 pub fn optional_path(args: &mut Args, name: &'static str) -> Result<Option<String>> {
     match args.text(name) {
         Err(_) => Ok(Some(String::new())),
@@ -411,8 +522,11 @@ fn key(args: &mut Args) -> Result<String> {
     Ok(joined(args)?.ok_or_else(|| args.wrong("the name of a key is missing".into()))?.text)
 }
 
+/// A path, how to compare what is there, and with what.
+pub type Condition = (String, Compare, String);
+
 /// `PATH`, `PATH gone`, or `PATH OP VALUE`. A path alone means that it is true.
-fn condition(args: &mut Args) -> Result<(String, Compare, String)> {
+fn condition(args: &mut Args) -> Result<Condition> {
     let path = args.need("a path")?.text;
     let Some(word) = args.maybe()? else { return Ok((path, Compare::Equal, "true".into())) };
     let compare = Compare::read(&word.text).ok_or_else(|| {
@@ -460,6 +574,12 @@ fn command(words: Vec<Word>) -> Result<Value> {
             .fix("such as `send jump`, `send move x=1 y=0` or `send {move: {x: 1}}`")
     };
     let (first, rest) = words.split_first().ok_or_else(usage)?;
+    // `{back}` is what somebody writes who has seen `{move: {x: 1}}`.
+    let only = first.text.strip_prefix('{').and_then(|text| text.strip_suffix('}')).map(str::trim);
+    let is_name = |text: &&str| !text.is_empty() && text.chars().all(|c| c.is_alphanumeric() || c == '_');
+    if let (Some(name), false, true) = (only.filter(is_name), first.quoted, rest.is_empty()) {
+        return Ok(name.into());
+    }
     if first.quoted || first.text.starts_with(['{', '[']) {
         return words::json(&Word { quoted: false, ..together(&words) });
     }
@@ -492,7 +612,7 @@ fn side(text: &str) -> Result<Value> {
 
 /// `key NAME down`, `button NAME up`, `pointer X Y`, `wheel X Y` or `text TEXT`.
 fn input(args: &mut Args) -> Result<Value> {
-    let kind = args.need("key, button, pointer, wheel or text")?.text;
+    let kind = args.need("key, button, pointer, motion, wheel or text")?.text;
     let number = |args: &mut Args| {
         let word = args.need("two numbers")?.text;
         word.parse::<f64>().map_err(|_| args.wrong(format!("`{word}` is no number")))
@@ -513,11 +633,11 @@ fn input(args: &mut Args) -> Result<Value> {
             }
             json!({"kind": kind, "name": together(&words).text, "down": down})
         }
-        "pointer" | "wheel" => json!({"kind": kind, "x": number(args)?, "y": number(args)?}),
+        "pointer" | "motion" | "wheel" => json!({"kind": kind, "x": number(args)?, "y": number(args)?}),
         "text" => json!({"kind": kind, "text": args.need("a text")?.text}),
         other => {
             let problem = args.wrong(format!("there is no input `{other}`"));
-            return Err(problem.fix("use key, button, pointer, wheel or text"));
+            return Err(problem.fix("use key, button, pointer, motion, wheel or text"));
         }
     })
 }
@@ -551,6 +671,8 @@ mod tests {
             assert_eq!(one(text), Ok(Action::Send { command, count: None }), "{text}");
         }
         assert!(matches!(one("send walk x=1 --for 60"), Ok(Action::Send { count: Some(60), .. })));
+        // As it is written for a command with values.
+        assert_eq!(one("send {back}"), one("send back"));
         assert!(one("send").is_err() && one("send {a: }").is_err());
         let call = |args| Ok(Action::Call { verb: "find".into(), args });
         assert_eq!(one("call find name=x n=2"), call(json!({"name": "x", "n": 2})));
@@ -574,10 +696,51 @@ mod tests {
     }
 
     #[test]
+    fn a_step_says_itself_how_much_it_shows() {
+        let most = |text: &str| script(text, 1).map(|steps| steps.iter().map(|step| step.most).collect::<Vec<_>>());
+        assert_eq!(most("state a --lines 5; tick; log --all"), Ok(vec![Some(5), None, Some(usize::MAX)]));
+        assert_eq!(one("state a --lines 5"), one("state a"));
+    }
+
+    #[test]
+    fn a_mistake_in_a_script_says_that_nothing_has_run() {
+        assert!(script("step; shott", 1).unwrap_err().cause.ends_with(NOTHING));
+        assert!(!one("shott").unwrap_err().cause.contains(NOTHING));
+    }
+
+    #[test]
     fn widgets_are_shown_all_or_below_a_path() {
         let call = |args| Ok(Action::Call { verb: "ui".into(), args });
         assert_eq!((one("ui"), one("ui menu/sound")), (call(Value::Null), call(json!({"path": "menu/sound"}))));
         assert!(one("ui menu sound").is_err());
+    }
+
+    #[test]
+    fn the_player_is_shown_or_changed() {
+        let call = |args| Ok(Action::Call { verb: "player".into(), args });
+        assert_eq!(one("player"), call(Value::Null));
+        assert_eq!(one("player keys/jump [j]"), call(json!({"path": "keys/jump", "value": ["j"]})));
+        assert_eq!(one("player kept/level null"), call(json!({"path": "kept/level", "value": null})));
+        assert!(one("player kept/level").unwrap_err().cause.contains("needs a value"));
+    }
+
+    #[test]
+    fn values_are_tuned() {
+        let call = |what: &str, path: Value, value: Value, every: Value| {
+            let args = json!({"do": what, "path": path, "value": value, "every": every});
+            Ok(Action::Call { verb: "tune".into(), args })
+        };
+        let none = Value::Null;
+        assert_eq!(one("tune"), call("open", none.clone(), none.clone(), none.clone()));
+        assert_eq!(one("tune hero/legs"), call("open", "hero/legs".into(), none.clone(), none.clone()));
+        assert_eq!(one("tune a/b 2.5 --every"), call("set", "a/b".into(), json!(2.5), true.into()));
+        assert_eq!(one("tune a/b #ffaa00"), call("set", "a/b".into(), "#ffaa00".into(), none.clone()));
+        assert_eq!(one("tune a/b --only"), call("choose", "a/b".into(), none.clone(), false.into()));
+        assert_eq!(one("tune --list tune.toml"), call("list", "tune.toml".into(), none.clone(), none.clone()));
+        assert_eq!(one("tune --save --every"), call("save", none.clone(), none, true.into()));
+        for bad in ["tune --save --undo", "tune --save a/b", "tune a/b 1 --every --only", "tune --sve"] {
+            assert!(one(bad).is_err(), "{bad}");
+        }
     }
 
     #[test]
@@ -597,6 +760,18 @@ mod tests {
         assert!(until("until a/b => 3").unwrap_err().contains("no comparison"));
         assert!(until("until a/b < 3 4").unwrap_err().contains("does not know `4`"));
         assert!(until("until").unwrap_err().contains("needs a path"));
+        let unless = |text: &str| match one(text) {
+            Ok(Action::Until { path, unless, max, .. }) => Ok((path, unless, max)),
+            Ok(other) => panic!("{other:?}"),
+            Err(problem) => Err(problem.to_string()),
+        };
+        let lost = || ("hero/health".to_owned(), Compare::AtMost, "0".to_owned());
+        let dead = || ("dead".to_owned(), Compare::Equal, "true".to_owned());
+        let all = Ok(("won".to_owned(), vec![lost(), dead()], 9));
+        assert_eq!(unless("until won --unless hero/health <= 0 --max 9 --unless dead"), all);
+        assert_eq!(unless("until won --max 9 --unless=hero/health <= 0 --unless dead"), all);
+        assert!(unless("until won --unless").unwrap_err().contains("needs a value"));
+        assert!(unless("until won --unless dead 3").unwrap_err().contains("no comparison"));
     }
 
     #[test]
@@ -614,6 +789,23 @@ mod tests {
         assert!(one("step 5 --every 3").is_err());
         let full = |text: &str| matches!(one(text), Ok(Action::State { full: true, .. }));
         assert!(full("state a --full") && full("state --defaults a") && !full("state a"));
+    }
+
+    #[test]
+    fn a_motion_has_steps_in_it() {
+        let read = |text: &str| match one(text) {
+            Ok(Action::Motion { steps, plot, rate, check }) => (steps.len(), plot, rate, check),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(read("motion { hold right; step 60 }"), (2, None, None, false));
+        assert_eq!(read("motion --plot a.png --rate 120 { step }"), (1, Some("a.png".into()), Some(120), false));
+        assert_eq!(read("motion { press jump; step 9 } --check --plot"), (2, Some(String::new()), None, true));
+        // As a command of its own.
+        let words = vec!["--plot".into(), "hold right; step 60".into()];
+        let steps = |action| if let Ok(Action::Motion { steps, .. }) = action { steps.len() } else { 0 };
+        assert_eq!((steps(action("motion", words, 1)), steps(one("motion step 60"))), (2, 1));
+        assert!(one("motion").unwrap_err().fix.contains("motion {"));
+        assert!(one("motion { step; quit }").is_err() && one("motion { stpe }").is_err());
     }
 
     #[test]

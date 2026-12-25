@@ -1,0 +1,6 @@
+# The arms of a mage alone, as somebody sees his own. Wide violet sleeves.
+spawned = true
+animator = { model = "models/hands/mage-hands.glb", graph = "caster" }
+
+[transform]
+position = [0, -1.2, -0.25]                     # Seen from the eye: a little too high, so that one sees what they do.

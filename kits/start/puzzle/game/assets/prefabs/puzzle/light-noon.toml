@@ -1,0 +1,16 @@
+# Clear light of a day in summer.
+spawned = true
+[sky]
+mood = "studio"
+picture = "skies/studio.jpg"
+fog = 0
+sun = [60, 160]                  # Degrees above the horizon, and around from the north by the east.
+sun_color = "#fff4dc"
+sun_energy = 1.2
+ambient = 1.1
+exposure = 0
+glow = 0.3
+contrast = 1.05
+vignette = 0.22
+occlusion = 1
+smoothing = "best"

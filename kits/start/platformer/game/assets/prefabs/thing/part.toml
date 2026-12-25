@@ -1,0 +1,6 @@
+# A part of the ship: the end of the level. Each level says which: window, door, fin-left, fin-right, nose, antenna or tank.
+spawned = true
+gift = "Part"
+float = { height = 0.16, turn = 5 }
+sprite = { image = "sprites/home/ship.webp", frame = "window", pivot = [0.5, 0.5], layer = 3 }
+parts.sparks = { emitter = { effect = "part-shines", layer = 2 } }

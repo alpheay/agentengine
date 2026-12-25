@@ -1,5 +1,5 @@
 //! What differs between space and the plane. `space/dim.rs` has the same names.
-use super::parts::{Axis2, Body2, Collider2, JointKind2, Piece2, Shape2};
+use super::parts::{Axis2, Body2, Character2, Collider2, JointKind2, Piece2, Shape2};
 use crate::common::{Refusal, positive, refuse};
 use agentengine_core::math::real;
 use agentengine_core::{Transform2D, Vec2, Vec3};
@@ -19,6 +19,10 @@ pub const UP: Point = Vec2::new(0., 1.);
 pub fn in_space(p: Point) -> Vec3 {
     Vec3::new(p.x, p.y, 0.)
 }
+pub fn from_space(p: Vec3) -> Point {
+    Vec2::new(p.x, p.y)
+}
+pub const FLAT: bool = true;
 pub fn inward(p: Point) -> Vector {
     Vector::new(p.x, p.y)
 }
@@ -128,6 +132,19 @@ pub fn across(scale: Vector) -> f32 {
 pub fn crease(_: Vector, _: Vector, _: Vector) -> Vector {
     Vector::ZERO
 }
+/// How far a character slips past an edge in the air, and from how far it feels a wall.
+pub fn help(character: &Character2) -> [f32; 2] {
+    [character.corner, character.reach]
+}
+/// Whether it is seen from above, so that nothing is up.
+pub fn from_above(character: &Character2) -> bool {
+    character.top_down
+}
+/// Only in space a character is told of ground that is too steep for it, and can crouch.
+pub fn slides(_: &mut Character2, _: Option<Vector>) {}
+impl super::Physics {
+    pub(super) fn duck(&self, _: &mut agentengine_world::World) {}
+}
 /// Turns X to an axis. A joint is about its X.
 pub fn facing(axis: Vector) -> Rotation {
     Rotation::from_cos_sin_unchecked(axis.x, axis.y)
@@ -157,6 +174,11 @@ pub fn held_axes(kind: &JointKind2) -> JointAxesMask {
 /// The mass of a disc that behaves like something with this radius.
 pub fn like_a_ball(mass: f32, radius: f32) -> MassProperties {
     MassProperties::new(Vector::ZERO, mass, 0.5 * mass * radius * radius)
+}
+
+/// Space has models that are ground.
+pub fn ground(_: &crate::common::Model<Point>, _: Vector) -> Option<Result<SharedShape, Refusal>> {
+    None
 }
 
 /// The shapes that space does not have.

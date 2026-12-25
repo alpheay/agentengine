@@ -1,0 +1,8 @@
+# Smaller, in rust, with a broken shield. `agentengine describe models/skeleton-warrior.glb` lists its colours.
+extends = "skeleton-warrior"
+spawned = true
+remove = ["parts.helmet", "parts.axe", "parts.shield"]
+look.colors = { "#717272" = "#7d5a41", "#979d9e" = "#a07a58", "#66233b" = "#4b5a3a" }
+build = { height = 0.94, width = 0.95 }
+parts.axe.prefab = "blades/bone-sword"
+parts.shield.prefab = "shields/worn"

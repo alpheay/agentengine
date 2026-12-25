@@ -1,0 +1,5 @@
+name = "Brick"
+order = 2
+prefab = "ship/gunship"
+color = "#8fdc4a"
+skill = 0.0

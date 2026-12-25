@@ -1,0 +1,5 @@
+# A mouth that grows out of the ground and snaps upwards. Clips: idle strike hurt die.
+spawned = true
+sprite = { image = "sprites/platformer/barnacle.webp", layer = 4 }
+sprite_animation = { clip = "idle" }
+collider2 = { shape.box.size = [0.7, 0.7], offset = [0, 0.35], sensor = true }

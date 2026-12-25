@@ -90,9 +90,10 @@ impl Ui {
             Event::Key { key, down: true, mods, .. } => {
                 let editing = self.edited().is_some();
                 match key {
-                    _ if modal => true,
+                    _ if modal || !editing && self.asks_keys.contains(key) => true,
                     Key::Escape => self.asks_back || self.carry.is_some(),
                     Key::Up | Key::Down | Key::Left | Key::Right | Key::Tab | Key::Enter | Key::Space => menu(),
+                    Key::Backspace | Key::Delete if self.focused_binding().is_some() => true,
                     Key::Backspace | Key::Delete | Key::Home | Key::End => editing || self.focused_list().is_some(),
                     Key::PageUp | Key::PageDown => self.focused_scroll().is_some(),
                     Key::Char(_) => {
@@ -108,7 +109,7 @@ impl Ui {
                 _ if modal => true,
                 Pad::A | Pad::Up | Pad::Down | Pad::Left | Pad::Right => menu(),
                 Pad::B => self.asks_back || self.carry.is_some(),
-                Pad::X => self.focused(is::MENU).is_some(),
+                Pad::X => self.focused(is::MENU).or(self.focused_binding()).is_some(),
                 Pad::LeftShoulder | Pad::RightShoulder => self.tabs_around().is_some(),
                 _ => false,
             },
@@ -231,6 +232,14 @@ impl Ui {
                 self.right_stick = Vec2::ZERO;
                 self.carry = self.carry.filter(|carry| !carry.pointer);
             }
+        }
+    }
+
+    /// The player has taken this into the hands, and nothing here was meant with it: a key that only the game knows. A
+    /// mouse that has moved since stays what is used.
+    pub fn holds(&mut self, device: Device) {
+        if (self.device == Device::Gamepad) != (device == Device::Gamepad) {
+            self.use_device(device);
         }
     }
 
@@ -438,6 +447,11 @@ impl Ui {
 
     fn slide(&mut self, id: u64, at: Vec2) {
         let Some(i) = self.scene.find(id) else { return };
+        if matches!(self.scene.nodes[i].look, Look::Canvas(_)) {
+            let rect = self.scene.nodes[i].rect();
+            let at = at - rect.position;
+            return self.tell(id, Told::Place([at.x / rect.size.x.max(1.), at.y / rect.size.y.max(1.)]));
+        }
         let track = self.scene.below(i).find(|k| matches!(self.scene.nodes[*k].look, Look::Track { .. }));
         let Some(track) = track.map(|k| self.scene.nodes[k].rect()) else { return };
         // The knob is as wide as this, and its middle is what counts.
@@ -550,6 +564,10 @@ impl Ui {
         if repeat {
             return;
         }
+        if editing.is_none() && self.popup.is_none() && self.asks_keys.contains(&key) {
+            // To no widget: 0 is `back`, 1 the page.
+            return self.tell(2, Told::Key(key));
+        }
         if let Some(dir) = Dir::of_key(key) {
             self.use_device(Device::Keyboard);
             self.hold_dir(dir, Source::Key(key));
@@ -573,8 +591,17 @@ impl Ui {
             Key::Escape => self.go_back(),
             Key::PageUp | Key::PageDown => self.page(key == Key::PageDown),
             Key::Home | Key::End => self.far_row(key == Key::End),
+            Key::Backspace | Key::Delete => {
+                if let Some(i) = self.focused_binding() {
+                    self.tell(self.scene.nodes[i].id, Told::Bind(Binding::None));
+                }
+            }
             _ => {}
         }
+    }
+    /// The field for a key that has the focus.
+    fn focused_binding(&self) -> Option<usize> {
+        self.focused(is::ACTIVE).filter(|i| self.scene.nodes[*i].role == Role::Binding)
     }
 
     fn pad(&mut self, button: Pad, down: bool) {
@@ -599,7 +626,7 @@ impl Ui {
                 self.go_back();
             }
             Pad::X => {
-                if let Some(i) = self.focused(is::MENU) {
+                if let Some(i) = self.focused(is::MENU).or(self.focused_binding()) {
                     self.use_device(Device::Gamepad);
                     self.tell(self.scene.nodes[i].id, Told::Menu);
                 }
@@ -639,7 +666,10 @@ impl Ui {
         }
         if let Some(carry) = self.carry {
             self.carry = None;
-            if node.is(is::DROP) && id != carry.id {
+            if id == carry.id {
+                // Twice on the same thing is what two clicks are.
+                self.tell(id, Told::Click(2));
+            } else if node.is(is::DROP) {
                 self.tell(id, Told::Drop(carry.number));
             }
             return;

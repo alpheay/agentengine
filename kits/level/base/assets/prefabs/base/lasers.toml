@@ -1,0 +1,36 @@
+# A gate with beams that go out and come back, and hurt whoever walks into them: `opens` and `hurts` of `level/doors`.
+# With `opens = { group = "power" }` for `parts.beams` they burn until a switch with that name turns them off.
+spawned = true
+mesh.model.file = "models/base/gate.glb"
+surface = "metal"
+[collider.shape.compound]
+parts = [
+    { shape.box.size = [0.66, 3, 1.05], offset = [-1.17, 1.5, 0] },
+    { shape.box.size = [0.66, 3, 1.05], offset = [1.17, 1.5, 0] },
+    { shape.box.size = [1.68, 0.6, 1.05], offset = [0, 2.7, 0] },
+]
+
+[parts.beams]
+opens = { by.beat = [1.6, 2, 0], shift = [0, -2.9, 0], seconds = 0.1, sounds = ["power", ""] }
+hurts = { harm = 30, kind = "fire", size = [1.7, 2.2, 0.3], offset = [0, 1.2, 0], every = 0.5 }
+light = { color = "#ff3b2e", energy = 1.2, range = 4 }
+[parts.beams.parts.beam-1]
+at = [0, 0.35, 0]
+mesh.box.size = [1.72, 0.035, 0.035]
+material = { color = "#200000", emission = "#ff3b2e", energy = 5, shadow = false }
+[parts.beams.parts.beam-2]
+at = [0, 0.80, 0]
+mesh.box.size = [1.72, 0.035, 0.035]
+material = { color = "#200000", emission = "#ff3b2e", energy = 5, shadow = false }
+[parts.beams.parts.beam-3]
+at = [0, 1.25, 0]
+mesh.box.size = [1.72, 0.035, 0.035]
+material = { color = "#200000", emission = "#ff3b2e", energy = 5, shadow = false }
+[parts.beams.parts.beam-4]
+at = [0, 1.70, 0]
+mesh.box.size = [1.72, 0.035, 0.035]
+material = { color = "#200000", emission = "#ff3b2e", energy = 5, shadow = false }
+[parts.beams.parts.beam-5]
+at = [0, 2.15, 0]
+mesh.box.size = [1.72, 0.035, 0.035]
+material = { color = "#200000", emission = "#ff3b2e", energy = 5, shadow = false }

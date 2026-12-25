@@ -1,0 +1,3 @@
+# Leaves and a flower on water. Its origin is at the surface of the water.
+spawned = true
+mesh.model.file = "models/nature/lily-pads.glb"

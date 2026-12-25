@@ -42,9 +42,18 @@ assert!(world.has::<Frozen>(player));
 - `Transform` for space, `Transform2` for flat games. `Random` for random numbers that a replay repeats.
 - `Types` are the components that scene files, saves and agents can name. What the program inserts is added
   by itself, but a scene can be the first to use a type, so a game lists its types at the start.
+  A component that the engine gets later is added with `offer`: a game that has one of this name keeps its own.
 - `AnyComponent` holds a component of a type that is only known by name: `Types::read`, `World::put`,
   `copy_component`, `component_names`. With `Later` in the `Reader`, files can name entities that do not exist
   yet. [`agentengine-scene`](../scene) is made of these.
+- `Maker` is a component that brings parts: `types.add_maker::<Plan>()`. Where a file or `spawn` puts one, its parts
+  are made too, as if the file had them below `parts`. A game gets the trait as `agentengine_game::world::Maker`.
+
+- `types.files::<Cake>("cakes")` makes every `assets/cakes/*.toml` a `Cake`, and `world.files::<Cake>().get("lemon")` has
+  it: for things, talks and tasks. A game reads them before it begins and again when one changes. They are no part of the
+  state. `Types::take_files` gives them to a world without a game, as in a test. `types.texts::<Poem>("poems", "txt",
+  "how one is written", read)` is the same for texts that are no TOML, and `check_files` looks for what is wrong between
+  files, such as a name that no other file has. With `scenes_in("levels")` a game can begin with each file of a folder.
 
 ## Rules
 

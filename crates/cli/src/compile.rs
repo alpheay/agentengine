@@ -1,6 +1,7 @@
 //! Calls cargo, and makes its errors short enough to read.
 use crate::args::Args;
 use crate::games::prune_older;
+use crate::kept::Kept;
 use crate::out::Context;
 use crate::problem::{Kind, Problem, Result};
 use serde_json::Value;
@@ -10,8 +11,10 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
-/// So many errors are shown. The others are often consequences.
+/// So many errors are shown with all that helps. The others are often consequences.
 const ERRORS: usize = 8;
+/// So many more get one line each.
+const SHORT: usize = 40;
 
 /// The program of a game, ready to start.
 #[derive(Debug)]
@@ -60,6 +63,9 @@ pub fn build(context: &Context, target: &[String]) -> Result<Built> {
     if !output.success {
         return Err(failed(&output, &found));
     }
+    if let Some(kept) = Kept::here() {
+        kept.keep(&context.folder, &args, &output.messages);
+    }
     let programs: Vec<Built> = output.messages.iter().filter_map(program).collect();
     let names: Vec<String> = programs.iter().map(|program| program.name.clone()).collect();
     let warnings = found.iter().filter(|d| !d.is_error).count();
@@ -97,12 +103,18 @@ pub fn failed(output: &Output, found: &[Diagnostic]) -> Problem {
             problem
         };
     }
-    let mut text = format!("{} in the build\n", many(errors.len(), "error"));
-    text += &errors.iter().take(ERRORS).map(|d| d.text.as_str()).collect::<Vec<_>>().join("\n");
-    if errors.len() > ERRORS {
-        text += &format!("\n... {} more", many(errors.len() - ERRORS, "error"));
+    Problem::new(Kind::Build, format!("{} in the build\n{}", many(errors.len(), "error"), listed(&errors)))
+}
+
+/// The first ones with all that helps, and the others in short, so that all of one kind are repaired at once.
+fn listed(errors: &[&Diagnostic]) -> String {
+    let (whole, short) = errors.split_at(errors.len().min(ERRORS));
+    let mut lines: Vec<String> = whole.iter().map(|error| error.text.clone()).collect();
+    lines.extend(short.iter().take(SHORT).map(|error| error.text.lines().next().unwrap_or_default().to_owned()));
+    if short.len() > SHORT {
+        lines.push(format!("... {} more", many(short.len() - SHORT, "error")));
     }
-    Problem::new(Kind::Build, text)
+    lines.join("\n")
 }
 
 pub fn many(count: usize, what: &str) -> String {
@@ -128,12 +140,17 @@ pub fn cargo(context: &Context, args: &[&str]) -> Result<Output> {
     fs::create_dir_all(&folder).map_err(|e| Problem::file(&folder, &e))?;
     // Every agent on this computer builds through this folder, and a build can wait long for another one.
     prune_older(&folder, SAID, Duration::from_hours(24));
+    if let Some(kept) = Kept::here() {
+        kept.plant(&context.folder, args);
+    }
     let base = format!("{}-{}", std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed));
     let files = ["out", "err"].map(|end| folder.join(format!("{base}-{end}.{SAID}")));
     let open = |path: &PathBuf| File::create(path).map_err(|e| Problem::file(path, &e));
     let mut command = Command::new(program_of("cargo"));
     let at = args.iter().position(|arg| *arg == "--").unwrap_or(args.len());
-    command.args(&args[..at]).arg("--message-format=json").args(&args[at..]);
+    // `metadata` says all that it has to say in JSON anyway.
+    let form = args.first().filter(|what| **what != "metadata").map(|_| "--message-format=json");
+    command.args(&args[..at]).args(form).args(&args[at..]);
     command.current_dir(&context.folder).stdin(Stdio::null()).stdout(open(&files[0])?).stderr(open(&files[1])?);
     // The numbers of the progress bar tell how far a long build is.
     let settings = [("COLOR", "never"), ("PROGRESS_WHEN", "always"), ("PROGRESS_WIDTH", "100")];
@@ -364,6 +381,15 @@ mod tests {
   src/main.rs:3:12: expected due to this
   help: write a number: `\"a\"` -> `1` at 3:18"
         );
+    }
+
+    #[test]
+    fn many_errors_are_listed_in_short() {
+        let found: Vec<Diagnostic> =
+            (0..60).map(|i| Diagnostic { is_error: true, text: format!("error {i}\n  | here") }).collect();
+        let text = listed(&found.iter().collect::<Vec<_>>());
+        assert_eq!(text.matches("| here").count(), ERRORS);
+        assert!(text.contains("\nerror 8\nerror 9\n") && text.ends_with("\nerror 47\n... 12 errors more"), "{text}");
     }
 
     #[test]

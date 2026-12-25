@@ -1,0 +1,119 @@
+# A stage with a track around it. What they do there is in demo.rs.
+[entities.sky]
+sky = { mood = "studio", sun = [48, 140], color = "#f1dcb4", occlusion = 1.4, smoothing = "best" }
+[entities.camera]
+camera = { fov = 21.5 }
+at = [0, 8.2, 15.9]
+transform.rotation = [-24.7, 0, 0]
+
+[entities.floor]
+at = [0, -0.5, 0]
+mesh.box.size = [80, 1, 80]
+material = { color = "#f0d9ae", roughness = 1 }
+solid = {}
+[entities.track]
+at = [0, -0.095, -0.35]
+transform.scale = [1.56, 1, 1]
+mesh.cylinder = { radius = 4.9, height = 0.2 }
+material = { color = "#e2835a", roughness = 1 }
+[entities.lawn]
+at = [0, -0.09, -0.35]
+transform.scale = [1.7, 1, 1]
+mesh.cylinder = { radius = 3.15, height = 0.2 }
+material = { color = "#f6e4bf", roughness = 1 }
+
+# --- The stage, in two steps
+[entities.step]
+at = [0, 0.15, -0.35]
+mesh.rounded_box = { size = [8.6, 0.3, 3.1], radius = 0.06 }
+material = { color = "#fbeed2", roughness = 0.9 }
+solid = {}
+[entities.stage]
+at = [0, 0.45, -1.35]
+mesh.rounded_box = { size = [8.6, 0.9, 1.5], radius = 0.06 }
+material = { color = "#f7e3bd", roughness = 0.9 }
+solid = {}
+[entities.tower]
+at = [3.7, 1.425, -0.15]
+mesh.rounded_box = { size = [1.2, 2.25, 1.3], radius = 0.05 }
+material = { color = "#4f9a8f", roughness = 0.9 }
+[entities.rung]
+at = { line = 6, from = [3.03, 0.6, -0.15], step = [0, 0.3, 0] }
+mesh.box.size = [0.1, 0.05, 0.9]
+material = { color = "#fbeed2", roughness = 0.8 }
+[entities.hurdle]
+at = [0.15, 0.42, 3.05]
+mesh.rounded_box = { size = [0.09, 0.09, 1.1], radius = 0.03 }
+material = { color = "#fbeed2", roughness = 0.8 }
+[entities.foot]
+at = [[0.15, 0.2, 2.55], [0.15, 0.2, 3.55]]
+mesh.rounded_box = { size = [0.09, 0.4, 0.09], radius = 0.03 }
+material = { color = "#4f9a8f", roughness = 0.9 }
+[entities.chair]
+at = [-3.75, 0.525, 0.3]
+mesh.rounded_box = { size = [0.62, 0.45, 0.5], radius = 0.05 }
+material = { color = "#4f9a8f", roughness = 0.9 }
+
+# --- Those with a place of their own
+[entities.left]
+at = [-2.5, 0.3, 0.4]
+transform.rotation = [0, -90, 0]
+animator = { model = "dummy.glb", graph = "fighter" }
+[entities.right]
+at = [-0.85, 0.3, 0.4]
+transform.rotation = [0, 90, 0]
+animator = { model = "dummy.glb", graph = "fighter" }
+[entities.brute]
+at = [1.55, 0.3, 0.3]
+transform.rotation = [0, 150, 0]
+animator = { model = "dummy.glb", graph = "brute" }
+[entities.climber]
+at = [2.7, 0.3, -0.15]
+transform.rotation = [0, -90, 0]
+animator = { model = "dummy.glb", graph = "adventurer" }
+[entities.resting]
+at = [-3.75, 0.3, 0.62]
+transform.rotation = [0, 160, 0]
+animator = { model = "dummy.glb", graph = "adventurer" }
+[entities.archer]
+at = [-3.4, 0.9, -1.35]
+transform.rotation = [0, -110, 0]
+animator = { model = "dummy.glb", graph = "archer" }
+[entities.caster]
+at = [-1.6, 0.9, -1.4]
+transform.rotation = [0, 180, 0]
+animator = { model = "dummy.glb", graph = "caster" }
+[entities.dancer]
+at = [0.1, 0.9, -1.4]
+transform.rotation = [0, 180, 0]
+animator = { model = "dummy.glb", graph = "adventurer" }
+[entities.miner]
+at = [1.75, 0.9, -1.4]
+transform.rotation = [0, 200, 0]
+animator = { model = "dummy.glb", graph = "adventurer" }
+
+# --- Those on the track
+[entities.walker]
+at = [2.0, 0, 3.6]
+character = {}
+animator = { model = "dummy.glb", graph = "adventurer" }
+turns = {}
+feet = { stay = true }
+[entities.gunner]
+at = [-0.9, 0, -3.98]
+character = {}
+animator = { model = "dummy.glb", graph = "gunner" }
+turns = {}
+feet = { stay = true }
+[entities.runner]
+at = [-5.84, 0, -1.21]
+character = {}
+animator = { model = "dummy.glb", graph = "adventurer" }
+turns = {}
+feet = { stay = true }
+[entities.roller]
+at = [-6.92, 0, -1.6]
+character = {}
+animator = { model = "dummy.glb", graph = "adventurer" }
+turns = {}
+feet = { stay = true }

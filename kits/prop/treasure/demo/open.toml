@@ -1,0 +1,59 @@
+# A chest opens and another one shuts. Things to pick up turn, a potion is drunk, and three persons wear a crown.
+[entities.sky]
+sky = { mood = "day", sun = [40, 150], occlusion = 1, smoothing = "best" }
+[entities.camera]
+at = [0, 2.3, 7.4]
+transform.rotation = [-14, 0, 0]
+camera.fov = 38
+[entities.floor]
+at = [0, -0.5, 0]
+mesh.box.size = [80, 1, 80]
+solid = {}
+material = { color = "#7f8a78", roughness = 0.95 }
+
+[entities.opens]
+prefab = "treasure/chest-gold"
+at = [-1.9, 0, 0.2]
+transform.rotation = [0, 160, 0]
+animator.state = "open"
+[entities.shuts]
+prefab = "treasure/chest"
+at = [-0.35, 0, -0.9]
+transform.rotation = [0, 175, 0]
+animator.state = "close"
+
+[entities.queen]
+prefab = "rogue"
+at = [0.95, 0, 0.5]
+transform.rotation = [0, 165, 0]
+remove = ["parts.dagger", "parts.second"]
+parts.crown.prefab = "treasure/crown"
+parts.potion.prefab = "treasure/potion"
+animator.state = "drink"
+[entities.king]
+prefab = "barbarian-red"
+at = [2.1, 0, -0.1]
+transform.rotation = [0, 190, 0]
+parts.crown.prefab = "treasure/crown"
+[entities.old-king]
+prefab = "skeleton"
+at = [3.4, 0, -0.9]
+transform.rotation = [0, 200, 0]
+parts.crown.prefab = "treasure/crown"
+
+[entities.sword]
+prefab = "treasure/pickup"
+at = [-3.1, 0, 2]
+parts.thing.prefab = "blades/greatsword"
+[entities.blaster]
+prefab = "treasure/pickup"
+at = [-0.75, 0, 2.6]
+parts.thing.prefab = "guns/pistol"
+[entities.coin]
+prefab = "treasure/pickup"
+at = [1.05, 0, 2.7]
+parts.thing.prefab = "treasure/coin"
+[entities.potion]
+prefab = "treasure/pickup"
+at = [2.75, 0, 2.2]
+parts.thing.prefab = "treasure/potion-tall"

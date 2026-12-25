@@ -1,0 +1,97 @@
+# A camp in a forest, beside a pond. All that grows comes from one part of the ground.
+[entities.sky]
+prefab = "light-golden"
+sky = { fog = 260 }
+
+[entities.ground]
+at = [0, 0, 0]
+terrain_look = { theme = "forest", path = { color = "#9a6f4c" } }
+parts.forest.prefab = "nature/forest"
+
+[entities.ground.terrain]
+size = [170, 170]
+height = 11
+width = 55
+flat = 17
+seed = 3
+stamps = [
+    { dig = { at = [9, -7.1], radius = 2.6, depth = 1.5, soft = 3.5 } },
+    { dig = { at = [17, -9], radius = 5, depth = 1.5, soft = 4 } },
+    { path = { points = [[-60, 34], [-26, 14], [-10, 6], [2, 1.5], [7, 0], [9, -3]], width = 2.2, soft = 1.5 } },
+    { path = { points = [[9, -11.2], [8, -16], [4, -24], [8, -44], [30, -70]], width = 2.2, soft = 1.5 } },
+    { paint = { at = [-2, -4], radius = 3.2, soft = 2.5 } },
+]
+
+[entities.pond]
+at = [13, 0, -8.5]
+on_ground = { offset = 1.15 }
+water = { size = [30, 22], round = true, color = "#1c5566", shallow = "#5fb0a0", clear = 0.8, foam = 0.12 }
+
+[entities.bridge]
+prefab = "nature/bridge"
+at = [9, 0, -7.1]
+on_ground = { offset = 1.44 }
+
+[entities.camp]
+at = [-2, 0, -4]
+clearing.radius = 6
+
+[entities.camp.parts]
+fire = { prefab = "nature/campfire", at = [0, 0, 0], on_ground = {} }
+tent = { prefab = "nature/tent", at = [-3.6, 0, -2.4], transform.rotation = [0, 235, 0], on_ground = {} }
+seat = { prefab = "nature/log-seat", at = [2.1, 0, -1.05], transform.rotation = [0, 112, 0], on_ground = {} }
+wood = { prefab = "nature/wood-pile", at = [-1.2, 0, -3.2], transform.rotation = [0, -14, 0], on_ground = {} }
+stump = { prefab = "nature/stump", at = [2.6, 0, -2.9], on_ground = {} }
+lantern = { prefab = "nature/lantern", at = [2.6, 0, -2.9], on_ground = { offset = 0.42 } }
+bedroll = { prefab = "nature/bedroll", at = [-2.4, 0, 0.9], transform.rotation = [0, 120, 0], on_ground = {} }
+
+[entities.signpost]
+prefab = "nature/signpost"
+at = [6.6, 0, 2.2]
+transform.rotation = [0, 24, 0]
+on_ground = {}
+
+[entities.reeds]
+prefab = "nature/reeds"
+at = [12.2, 0, -5.4]
+on_ground = {}
+[entities.reeds-2]
+prefab = "nature/reeds"
+at = [12.9, 0, -4.9]
+transform.rotation = [0, 70, 0]
+on_ground = {}
+[entities.reeds-3]
+prefab = "nature/reeds"
+at = [12.6, 0, -13.2]
+transform.rotation = [0, 140, 0]
+on_ground = {}
+[entities.lilies]
+prefab = "nature/lily-pads"
+at = [12.6, 0, -8]
+transform.rotation = [0, 130, 0]
+on_ground = { offset = 1.16 }
+
+[entities.ranger]
+prefab = "ranger"
+at = [9, 0, -5.5]
+on_ground = { offset = 2.2 }
+transform.rotation = [0, 160, 0]
+
+[entities.barbarian]
+prefab = "barbarian"
+at = [0, 0, -5]
+transform.rotation = [0, 112, 0]
+on_ground = { offset = -0.14 }
+animator.state = "sit"
+remove = ["character", "collider"]
+
+[entities.air]
+wind = { strength = 0.45 }
+[entities.air.parts]
+birds.prefab = "ambience-forest"
+
+[entities.eye]
+at = [-4.1, 0, 0.5]
+on_ground = { offset = 1.25 }
+transform.rotation = [4, -46, 0]
+camera = { fov = 54 }

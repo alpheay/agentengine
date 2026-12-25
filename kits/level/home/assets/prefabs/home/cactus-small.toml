@@ -1,0 +1,6 @@
+# A small cactus in a pot.
+spawned = true
+mesh.model.file = "models/home/cactus-small.glb"
+surface = "stone"
+collider = { shape.box.size = [0.38, 0.41, 0.38], offset = [0, 0.21, 0] }
+body = { mass = 1 }

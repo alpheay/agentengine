@@ -95,11 +95,14 @@ impl Reflect for Parameter {
     whole!(Self, Shape::Any);
 }
 
-/// How a parameter begins: a number, a switch, or `"trigger"` for something that happens once.
+/// How a parameter begins: a number, a switch, `"trigger"` for something that happens once, or `"told"` for something
+/// that the step of the game knows and writes.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Beginning {
     Value(Parameter),
     Trigger,
+    /// Begins with 0.
+    Told,
 }
 
 impl Reflect for Beginning {
@@ -107,20 +110,24 @@ impl Reflect for Beginning {
         match self {
             Self::Value(value) => value.to_value(),
             Self::Trigger => "trigger".into(),
+            Self::Told => "told".into(),
         }
     }
     fn hash_state(&self, hash: &mut StateHash) {
         match self {
             Self::Value(value) => value.hash_state(hash),
             Self::Trigger => hash.word(4),
+            Self::Told => hash.word(5),
         }
     }
     fn from_value(value: &Value, reader: &mut Reader) -> Option<Self> {
-        if value.as_str() == Some("trigger") {
-            return Some(Self::Trigger);
+        match value.as_str() {
+            Some("trigger") => return Some(Self::Trigger),
+            Some("told") => return Some(Self::Told),
+            _ => {}
         }
         if value.is_string() {
-            reader.expected("a number, true, false or \"trigger\"", value);
+            reader.expected("a number, true, false, \"trigger\" or \"told\"", value);
             return None;
         }
         Parameter::from_value(value, reader).map(Self::Value)

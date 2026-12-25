@@ -12,11 +12,19 @@ const LIMIT: Duration = Duration::from_secs(120);
 const LONG: Duration = Duration::from_secs(900);
 pub const CRATES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
 
+/// The real path, without the `\\?\` that Windows puts before it and that no manifest can say.
+pub fn real(path: impl AsRef<Path>) -> PathBuf {
+    let path = fs::canonicalize(path).unwrap();
+    path.to_str().and_then(|path| path.strip_prefix(r"\\?\")).map_or(path.clone(), PathBuf::from)
+}
+
 pub struct Project {
     _folder: TempDir,
     pub root: PathBuf,
     /// Where cargo builds its game. Whoever builds there keeps the others waiting.
     pub builds: &'static str,
+    /// For the environment of all its calls.
+    pub more: Vec<(&'static str, String)>,
 }
 
 impl Project {
@@ -24,7 +32,7 @@ impl Project {
     pub fn new() -> Self {
         let project = Self::empty();
         copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ball"), &project.root);
-        project.edit("Cargo.toml", "../../..", &fs::canonicalize(CRATES).unwrap().to_string_lossy().replace('\\', "/"));
+        project.edit("Cargo.toml", "../../..", &real(CRATES).to_string_lossy().replace('\\', "/"));
         // Cargo tells the programs of all copies apart only by the name of their package.
         let test = std::thread::current().name().unwrap_or_default().replace("::", "-");
         project.edit("Cargo.toml", "name = \"ball\"\nversion", &format!("name = \"ball-{test}\"\nversion"));
@@ -34,11 +42,11 @@ impl Project {
 
     pub fn empty() -> Self {
         let folder = tempfile::tempdir().unwrap();
-        let root = fs::canonicalize(folder.path()).unwrap().join("ball");
+        let root = real(folder.path()).join("ball");
         fs::create_dir(&root).unwrap();
         // The end of the project, so that nobody looks for games above it.
         fs::create_dir(root.join(".git")).unwrap();
-        Self { _folder: folder, root, builds: "games" }
+        Self { _folder: folder, root, builds: "games", more: Vec::new() }
     }
 
     /// The versions of the engine are on this computer already.
@@ -64,9 +72,14 @@ impl Project {
         let mut command = Command::new(program.file_name().unwrap());
         command.env("PATH", std::env::join_paths(paths).unwrap());
         command.args(words).current_dir(&self.root).stdin(Stdio::null());
+        // Nobody would wait for its end, and its folder goes away.
+        command.args((words.first() == Some(&"new")).then_some("--no-build"));
         // Each game has its own program, and what it is built from lies in one place.
         command.env_remove("CARGO_TARGET_DIR").env("CARGO_NET_OFFLINE", "true").env_remove("AGENTENGINE_GAME");
+        // Nothing of these tests belongs into the builds that the games on this computer share.
+        command.env("AGENTENGINE_CACHE", self.root.with_file_name("kept"));
         command.env("CARGO_BUILD_BUILD_DIR", Path::new(env!("CARGO_TARGET_TMPDIR")).join(self.builds));
+        command.envs(self.more.iter().cloned());
         command
     }
 
@@ -83,7 +96,12 @@ impl Project {
 
     #[track_caller]
     pub fn good(&self, words: &[&str]) -> String {
-        let (code, text) = self.call(words, "");
+        let began = Instant::now();
+        let (mut code, mut text) = self.call(words, "");
+        // Others build on this computer too. A build that goes on is no fault, and the same call waits for it again.
+        while code != 0 && text.contains("cargo still builds") && began.elapsed() < LONG {
+            (code, text) = self.call(words, "");
+        }
         assert_eq!(code, 0, "{words:?}\n{text}");
         text
     }

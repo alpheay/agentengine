@@ -1,5 +1,7 @@
 //! Cooking, loading and reloading with a few small sources.
-use agentengine_assets::{Assets, Change, Kind, Model, Report, Root, Sound, Text, Texture, Watcher, cook, write_pack};
+use agentengine_assets::{
+    Assets, Change, Format, Kind, Model, Report, Root, Sound, Text, Texture, Watcher, cook, write_pack,
+};
 use agentengine_core::{Reload, Table};
 use serde::Deserialize;
 use std::fs::File;
@@ -132,9 +134,9 @@ fn recipes_name_the_line_of_a_mistake() {
     assert_eq!(fault.line, 3, "{fault}");
 
     studio.write("assets.toml", "");
-    studio.write("notes.txt", "hello");
+    studio.write("notes.doc", "hello");
     let report = studio.cook();
-    assert!(texts(&report)[0].contains("notes.txt: no asset uses this file"));
+    assert!(texts(&report)[0].contains("notes.doc: no asset uses this file"));
 }
 
 #[test]
@@ -151,6 +153,40 @@ fn sheets_and_layers() {
     assert_eq!(icons.layers, 2);
     assert_eq!(icons.level(0, 0)[..4], [40, 50, 60, 255]);
     assert_eq!(icons.level(1, 0)[..4], [10, 20, 30, 255]);
+}
+
+#[test]
+fn a_folder_brings_its_own_recipe_and_pictures_can_be_compressed() {
+    let studio = Studio::new();
+    studio.image("walls/oak/color.png", [200, 100, 50, 255]);
+    studio.image("walls/oak/normal.png", [128, 128, 255, 255]);
+    studio.image("walls/oak/plain.png", [200, 100, 50, 255]);
+    studio.write("assets.toml", "[[texture]]\nfiles = [\"walls/*/*.png\"]\nmipmaps = false\ncompress = \"none\"\n");
+    let own = "[[texture]]\nfiles = [\"color.png\"]\ncompress = \"color\"\n\
+               [[texture]]\nfiles = [\"normal.png\"]\ncompress = \"normal\"\n";
+    studio.write("walls/oak/assets.toml", own);
+    let sky = image::RgbaImage::from_pixel(1024, 512, image::Rgba([90, 130, 200, 255]));
+    let mut png = std::io::Cursor::new(Vec::new());
+    sky.write_to(&mut png, image::ImageFormat::Png).unwrap();
+    studio.write("skies/day.png", png.into_inner());
+    studio.image("skies/small.png", [9, 9, 9, 255]);
+    let assets = studio.assets();
+    let get = |path: &str| assets.get::<Texture>(path).unwrap();
+
+    let color = get("walls/oak/color.png");
+    assert_eq!((color.format, color.levels, color.data().len()), (Format::Bc7, 1, 8 * 8));
+    let texel = &color.rgba(0, 0)[..4];
+    assert!(texel.iter().zip([200u8, 100, 50, 255]).all(|(a, b)| a.abs_diff(b) <= 1), "{texel:?}");
+    assert_eq!(get("walls/oak/normal.png").format, Format::Bc5);
+    assert_eq!(get("walls/oak/plain.png").format, Format::Rgba8);
+    assert_eq!(get("skies/day.png").format, Format::Bc7);
+    assert_eq!(get("skies/small.png").format, Format::Rgba8);
+
+    studio.image("odd.png", [1, 2, 3, 255]);
+    studio.write("odd.svg", "<svg xmlns='http://www.w3.org/2000/svg' width='6' height='6'/>");
+    studio.write("assets.toml", "[[texture]]\nfiles = [\"odd.*\"]\ncompress = \"color\"\n");
+    let faults = texts(&studio.cook());
+    assert!(faults.len() == 1 && faults[0].contains("6 x 6 texels cannot be compressed"), "{faults:?}");
 }
 
 #[test]
@@ -426,7 +462,7 @@ fn cleaning_up_touches_only_what_a_cook_made() {
     let blob = "0123456789abcdef0123456789abcdef";
     let ours = [format!("blobs/{blob}"), format!("blobs/{blob}.12-3.part"), "manifest.json.12-3.part".into()];
     let ours = ours.map(|name| put(&name));
-    let others = ["blobs/notes.txt", "blobs/mine.part", "blobs/0123", "notes.12-3.part"].map(put);
+    let others = ["blobs/notes.doc", "blobs/mine.part", "blobs/0123", "notes.12-3.part"].map(put);
     let used: Vec<PathBuf> =
         std::fs::read_dir(studio.out().join("blobs")).unwrap().map(|e| e.unwrap().path()).collect();
     assert_eq!(used.len(), 3 + 2 + 3);

@@ -1,0 +1,11 @@
+# A fridge whose door opens by hand.
+spawned = true
+mesh.model.file = "models/home/fridge.glb"
+surface = "metal"
+collider = { shape.box.size = [1.5, 1.88, 1.1], offset = [0, 0.94, 0.19] }
+[parts.door]
+at = [-0.64, 0.94, -0.37]
+mesh.model.file = "models/home/fridge-door.glb"
+body.kind = "kinematic"
+collider = { shape.box.size = [1.48, 1.86, 0.3], offset = [0.64, 0, -0.16] }
+opens = { by = "hand", turn = [0, 110, 0], reach = 1.7, sounds = ["door-open", "door-close"] }

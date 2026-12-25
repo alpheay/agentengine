@@ -1,0 +1,14 @@
+# A wolf. It looks to -Z, and its feet stand at y = 0. `agentengine describe models/wolf.glb` lists its movements.
+spawned = true
+animator = { model = "models/wolf.glb", graph = "wolf" }
+character = { acceleration = 16, step_height = 0.35, mass = 45 }   # The game says where it goes: `character.walk`.
+feet = {}                                       # All four stand on slopes, and the body tilts with them.
+turns = { speed = 260, ease = 0.14 }            # Looks where it walks, at most so many degrees in a second.
+sounds = { jump = "", volume = 0.4, events = { howl = "wolf-howl" } }
+
+# Its legs, and its body from the rump to the nose. So its head goes through no wall.
+[collider.shape.compound]
+parts = [
+    { shape.capsule = { radius = 0.27, height = 0.95 }, offset = [0, 0.475, 0] },
+    { shape.capsule = { radius = 0.16, height = 1.41 }, offset = [0, 0.625, -0.22], rotation = [-82, 0, 0] },
+]

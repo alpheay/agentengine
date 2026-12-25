@@ -36,6 +36,8 @@ pub struct FieldShape {
     pub max: Option<f64>,
     /// Can be seen, but does not belong to the saved state.
     pub transient: bool,
+    /// Neither hashed nor saved while it has its default, because it came later.
+    pub added: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -68,6 +70,8 @@ pub struct Shapes {
     types: Vec<(&'static str, TypeShape)>,
     /// Of the types that have any, by the same name.
     roles: Vec<(&'static str, Roles)>,
+    /// The field that a text alone stands for, of the types that have one.
+    short: Vec<(&'static str, &'static str)>,
 }
 
 /// The names of the fields of a type that are more, or less, than a setting.
@@ -75,6 +79,11 @@ pub struct Shapes {
 pub(crate) struct Roles {
     pub live: &'static [&'static str],
     pub memory: &'static [&'static str],
+}
+
+/// What stands in the description of a type for which a text alone is one field.
+fn short(key: &str) -> String {
+    format!("A text alone is its `{key}`.")
 }
 
 impl Shapes {
@@ -90,9 +99,22 @@ impl Shapes {
     pub fn roles(&mut self, full: &'static str, live: &'static [&'static str], memory: &'static [&'static str]) {
         self.roles.push((full, Roles { live, memory }));
     }
+    /// Say that a text alone stands for this field of a type. The derive does it, within [`named`](Self::named).
+    pub fn text_is(&mut self, full: &'static str, field: &'static str) {
+        self.short.push((full, field));
+    }
+    fn short_of(&self, name: &str) -> Option<&'static str> {
+        let (full, _) = self.types.iter().find(|(_, shape)| shape.name == name)?;
+        self.short.iter().find(|(of, _)| of == full).map(|(_, field)| *field)
+    }
     pub(crate) fn roles_of(&self, name: &str) -> Roles {
         let full = self.types.iter().find(|(_, shape)| shape.name == name).map(|(full, _)| *full);
         self.roles.iter().find(|(of, _)| Some(*of) == full).map(|(_, roles)| *roles).unwrap_or_default()
+    }
+
+    /// Whether the code only remembers this field of a type for itself, see `#[reflect(memory)]`.
+    pub fn remembers(&self, name: &str, field: &str) -> bool {
+        self.roles_of(name).memory.contains(&field)
     }
 
     /// Describe a type once. It can contain itself.
@@ -131,6 +153,7 @@ impl Shapes {
                 out.push('\n');
             }
             comment(&mut out, "", shape.doc);
+            comment(&mut out, "", &self.short_of(&shape.name).map(short).unwrap_or_default());
             match &shape.kind {
                 TypeKind::Struct { list: false, fields } => {
                     let _ = writeln!(out, "{} {{", shape.name);
@@ -198,6 +221,9 @@ impl Shapes {
                 json!({"oneOf": variants.iter().map(choice).collect::<Vec<_>>()})
             }
         };
+        if let Some(key) = self.short_of(&shape.name) {
+            schema = json!({"anyOf": [{"type": "string", "description": short(key)}, schema]});
+        }
         describe(&mut schema, shape.doc);
         schema
     }
@@ -298,6 +324,13 @@ fn listed(fields: &[FieldShape]) -> String {
 }
 
 /// The type in one line.
+impl Shape {
+    /// As it stands behind the name of a field.
+    pub fn text(&self) -> String {
+        name(self)
+    }
+}
+
 fn name(shape: &Shape) -> String {
     match shape {
         Shape::Any => "any".into(),

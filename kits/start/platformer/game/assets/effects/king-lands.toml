@@ -1,0 +1,27 @@
+about = "A heavy lump of slime comes down: drops to both sides and a flat ring of dust."
+duration = 0.8
+loop = false
+flat = true
+[emitters.drops]
+burst = 22
+shape = { box = { size = [2.6, 0.1, 0] } }
+direction = [0, 1, 0]
+spread = 75
+lifetime = [0.4, 0.8]
+speed = [3, 9]
+gravity = 20
+size = { value = [0.14, 0.4], over_life = [1, 0.4] }
+color = { any = ["#ba6be9", "#934bc9", "#d699fa"] }
+texture = "disc"
+[emitters.dust]
+burst = 16
+shape = { box = { size = [2.4, 0.1, 0] } }
+direction = [0, 0.4, 0]
+spread = 85
+lifetime = [0.35, 0.7]
+speed = [2, 6]
+drag = 3
+size = { value = [0.5, 1], over_life = [0.6, 1.5] }
+alpha = { value = 0.5, over_life = [1, 0] }
+color = "#e8dcff"
+texture = "smoke"

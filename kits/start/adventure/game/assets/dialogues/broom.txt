@@ -1,0 +1,8 @@
+== hello
+broom: So many of you. And so many lights. From below I only ever saw that they went out.
+if quest.answer.open:
+    broom: The mayor says that I should say something. I know only one word.
+    > It is a good word. Say it.
+        -> village/toast
+    > Have some cake first. [bye]
+        broom: I have. It was *very* good. It was very small.

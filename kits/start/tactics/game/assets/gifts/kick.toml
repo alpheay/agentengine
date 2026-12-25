@@ -1,0 +1,5 @@
+name = "A good kick"
+about = "Whoever Finn strikes is pushed 1 cell."
+icon = "move"
+who = "rogue"
+add = { "strike/push" = 1 }

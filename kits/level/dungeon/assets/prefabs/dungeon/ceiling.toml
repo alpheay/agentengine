@@ -1,0 +1,3 @@
+# A ceiling for a cell. Its origin is where the next floor begins.
+spawned = true
+mesh.model.file = "models/dungeon/ceiling.glb"

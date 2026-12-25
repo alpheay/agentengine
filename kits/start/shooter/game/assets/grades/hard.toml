@@ -1,0 +1,12 @@
+name = "Veteran"
+about = "They aim well, come together, and you count your shots."
+place = 3
+harm = 0.46
+tough = 1.1
+heals = 3
+ammo = 0.8
+drops = 0.7
+level = "hard"
+shooters = 2
+attackers = 3
+gap = 0.65

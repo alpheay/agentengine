@@ -1,0 +1,35 @@
+about = "A camera from above at an angle: follows softly, shows more of where somebody runs, sees through walls and roofs above them, and the wheel brings it nearer."
+tags = ["camera", "top-down", "above", "isometric", "follow", "twin-stick"]
+world = "space"
+use = """
+# In the scene, in place of its `[entities.camera]`:
+[entities.camera]
+prefab = "camera-top"
+rig.target = "player"                       # The name of whom it follows.
+
+# Any number can be changed beside it. The file of the prefab says what they do:
+rig.yaw = 45                                # Over the corner of the houses. The keys follow, with `View::of`.
+rig.also = ["friend"]                       # These stay in the picture too: it goes farther away for them.
+rig.limits = { from = [-20, 0, -20], to = [20, 5, 20] }    # It does not look beyond.
+rig.fades = 0                               # Walls and roofs between the camera and the player stay. 1.1 metres now.
+rig.mouse = 0                               # The pointer is there to aim and click, and turns nothing.
+
+# Every wall and slab fades for itself. A roof of many parts goes as one when they have one `parent`, or are the `parts`
+# of one entity, and then also for whoever stands below it and is not hidden:
+[entities.roof]
+fades = { to = 0, above = true }            # Storeys of `level/plan` do that with `plan.opens = true`.
+
+// In src/state.rs. A new game has these lines already. In `enum Command`:
+Look(Gaze),
+// In `controls`. It is the mouse, the right stick, and the axes `turn` and `tilt` if the game has them:
+send.extend(Gaze::read(&self.world, input).map(Command::Look));
+// In `step`, with the other commands:
+Command::Look(look) => look.turn(&mut self.world),
+// Toward the pointer or an enemy it leans with `rig.offset`, in metres along the axes of the world:
+self.world.each::<&mut Rig>(|_, rig| rig.offset = Vec3::new(1.5, 0., 0.));
+
+// `move/top-down` moves the player, aims with the pointer or the right stick, and leans the camera there.
+"""
+
+[picture]
+script = "step 1485"

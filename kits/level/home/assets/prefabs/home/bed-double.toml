@@ -1,0 +1,10 @@
+# A bed for two. Its head is at the back, +Z.
+spawned = true
+mesh.model.file = "models/home/bed-double.glb"
+surface = "carpet"
+seat = { lies = true, places = [[0.53, 0.46, -0.5], [-0.53, 0.46, -0.5]] }
+[collider.shape.compound]
+parts = [
+    { shape.box.size = [2.3, 0.42, 2.2], offset = [0, 0.21, 0] },
+    { shape.box.size = [2.3, 0.75, 0.12], offset = [0, 0.37, 1.06] },
+]

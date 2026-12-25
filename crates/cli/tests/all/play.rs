@@ -87,6 +87,9 @@ fn a_mistake_says_where_it_is() {
     let said = game.bad(1, &["do", "repeat 9 { step 2; expect ball/height > 0.9 }"]);
     says(&said, &["`repeat 9", "round 2 of 9, step 2 of 2 (line 1) `expect ball/height > 0.9`"]);
     says(&game.bad(1, &["until", "ball/at", ">", "5", "--max", "100"]), &["did not come true in 100 ticks: it is 0"]);
+    // Something else comes first, and the ball lies there for whoever wants to look.
+    let said = game.bad(1, &["until", "ball/at", ">", "5", "--unless", "ball/height", "<", "0.9", "--max", "100"]);
+    says(&said, &["`ball/height < 0.9` came first, at tick ", "`ball/at > 5` had not come true", "the game stands at"]);
     says(&game.bad(1, &["state", "bal"]), &["did you mean `ball`?"]);
     says(&game.bad(1, &["set", "ball/height", "-3"]), &["ball/height", "at least 0"]);
     says(&game.bad(1, &["send", "jmp"]), &["did you mean `jump`?"]);
@@ -98,6 +101,20 @@ fn a_mistake_says_where_it_is() {
     let said = game.bad(1, &["--json", "expect", "ball/at", "==", "3"]);
     let error: serde_json::Value = serde_json::from_str(&said).unwrap();
     assert_eq!((&error["error"]["code"], error["error"]["cause"].is_string()), (&1.into(), true));
+}
+
+#[test]
+fn names_are_compared_as_people_write_them() {
+    let game = Project::new();
+    game.good(&["run"]);
+    let said = game.good(&["do", "expect pushed_by == Nobody; send push 1; until pushed_by == You; expect pushed_by != TheWind; expect pushed_by in [YOU, theWind]"]);
+    says(&said, &["tick 1 after 1 step: pushed_by = you\n", "3 expectations hold"]);
+    // Nobody waits for what can never be.
+    says(&game.bad(1, &["until", "pushed_by", "==", "the_wnd"]), &["is never `the_wnd`", "did you mean `the_wind`?"]);
+    says(&game.bad(1, &["expect", "pushed_by", "==", "me"]), &["is never `me`", "nobody"]);
+    says(&game.good(&["hash"]), &["tick 1\n"]);
+    // A text is what it is.
+    says(&game.bad(1, &["expect", "ball/name", "==", "Red"]), &["expected", "it is red"]);
 }
 
 /// As in `agentengine do SCRIPT | head -1`.
@@ -190,7 +207,17 @@ fn recordings_and_scripts_are_tests() {
     let said = game.good(&["run", "until ball/on_floor"]);
     says(&said, &["tick 27"]);
     let said = game.good(&["record", "tests/jump.replay", "send jump; step 60"]);
-    says(&said, &["tick 87\n", "tests/jump.replay\n"]);
+    says(&said, &["tick 87\n", "tests/jump.replay: neither won nor lost at its end, tick 87\n"]);
+    // What is no win is not written, and the old file stays.
+    game.good(&["do", "save first"]);
+    let said = game.bad(1, &["record", "tests/jump.replay", "step 5", "--won", "--replace"]);
+    says(&said, &["the game is not won at tick 92, so nothing was recorded"]);
+    assert!(game.root.join("tests/jump.replay").is_file() && !game.root.join("tests/jump.replay.new").exists());
+    let said = game.good(&["record", "won.replay", "send push 9; step 60", "--won"]);
+    says(&said, &["won.replay: won at tick 152"]);
+    game.good(&["record", "won.replay", "step 5", "--won", "--replace"]);
+    assert!(!game.root.join("won.replay.new").exists());
+    game.good(&["do", "load first"]);
     says(&game.bad(1, &["record", "tests/jump.replay", "step"]), &["already exists", "`--replace`"]);
     says(&game.good(&["replay", "tests/jump.replay"]), &["the recording agrees", "61"]);
     game.good(&["step"]);

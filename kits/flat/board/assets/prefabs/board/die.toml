@@ -1,0 +1,6 @@
+# A die for `board::throw`. Its colours: `parts.body.sprite.tint` and `parts.pips.sprite.tint`.
+spawned = true
+die = {}
+parts.shadow = { at = [0.03, -0.09], sprite = { image = "sprites/board/pieces.webp", frame = "shadow", layer = 1, size = [0.95, 0.78] } }
+parts.body = { sprite = { image = "sprites/board/die.webp", frame = "roll-19", layer = 3, by_y = true } }
+parts.pips = { sprite = { image = "sprites/board/pips.webp", frame = "1-19", layer = 3, by_y = true, order = 0.01, tint = "#2c2a36" } }

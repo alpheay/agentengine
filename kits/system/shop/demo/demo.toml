@@ -1,0 +1,90 @@
+# A shop below a town. The merchant stands behind his table, and one can try what one has bought on the dummy.
+[values]
+map = """
+#LT#TL#
+#b...c#
+#.....#
+T.....T
+S.....S
+#..@..#
+##T#T##
+"""
+[entities.sky]
+prefab = "light-dungeon"
+sky = { lamps = 60, shadows = false, sun_energy = 0, ambient = 1.35 }
+[entities.fires]
+prefab = "ambience-dungeon"
+[entities.level]
+prefab = "dungeon/set"
+plan.rows = "$map"
+[entities.camera]
+prefab = "camera-behind"
+rig = { target = "hero", pitch = -25, distance = 4.8 }
+[entities.shaft]
+at = [9, 5, -10]
+light = { color = "#ffdcb0", energy = 3.4, range = 13, shadow = true }
+
+[entities.hero]
+prefab = "knight"
+at = [9, 0, -7]
+remove = ["parts.helmet", "parts.visor", "parts.sword", "parts.shield"]
+third_person = { player = true, legs = { dodge = 0 } }
+taker = {}
+health = { most = 100, lost = 35, team = "us", mercy = 20 }
+fighter = { player = true, harm = 6, dodge = 0 }
+voice = "man"
+bag = { player = true, most_weight = 60, purse = { coin = 260 }, things = [
+  "dagger", { item = "gem", count = 2 }, { item = "apple", count = 6 }, "goblet", "key", "journal", { item = "crystal", count = 3 },
+] }
+
+[entities.merchant]
+prefab = "ranger"
+at = [9, 0, -13.4]
+transform.rotation = [0, 180, 0]
+remove = ["parts.bow"]
+usable = { text = "Trade", name = "Bram's Wares", at = [0, 1.55, 0], reach = 2.9 }
+shop = { again = 120 }
+bag = { places = 30, purse = { coin = 400 }, things = [
+  "sword", "rapier", "mace", "bow", { item = "arrows", count = 60 },
+  "round-shield", "kite-shield", "helmet", "wizard-hat", "boots",
+  { item = "healing-potion", count = 5 }, { item = "antidote", count = 3 }, { item = "speed-potion", count = 2 }, { item = "bread", count = 8 }, { item = "ham", count = 2 },
+  "amulet", "emerald-ring", "backpack", { item = "torch", count = 5 }, "spellbook",
+] }
+
+[entities.table]
+prefab = "dungeon/table-long"
+at = [9, 0, -12.1]
+transform.rotation = [0, 90, 0]
+[entities.on-table]
+prefab = "treasure/potion"
+at = [8, 0.98, -12]
+[entities.on-table-2]
+prefab = "blades/dagger"
+at = [9.1, 1.03, -11.8]
+transform.rotation = [90, 0, 60]
+[entities.on-table-3]
+prefab = "treasure/crown"
+at = [10.1, 0.98, -12.1]
+[entities.on-table-4]
+prefab = "dungeon/candles"
+at = [8.6, 0.98, -12.4]
+
+[entities.dummy]
+at = [4.4, 0, -9]
+animator = { model = "dummy.glb", graph = "adventurer" }
+transform.rotation = [0, -90, 0]
+character = {}
+collider = { shape.capsule = { radius = 0.4, height = 1.7 }, offset = [0, 0.85, 0] }
+health = { most = 120, heals = 60, rest = 2, armour = 2 }
+bar = {}
+
+[entities.chest]
+prefab = "treasure/chest"
+at = [14, 0, -9]
+transform.rotation = [0, 90, 0]
+usable = { text = "Open", name = "Chest", at = [0, 0.7, 0], front = 90 }
+bag = { places = 10, things = [{ item = "coin", count = 80 }, "crown", { item = "emerald", count = 2 }] }
+[entities.coins]
+prefab = "pickup"
+at = [[7, 0, -5], [11, 0, -5], [12, 0, -6.2]]
+pickup = { what = "coin", count = 10 }

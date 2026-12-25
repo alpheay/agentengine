@@ -1,0 +1,9 @@
+# Who stands at a gate: broader, with shorter legs, in green, and a halberd in both hands.
+extends = "knight"
+spawned = true
+remove = ["parts.visor", "parts.shield", "parts.sword"]
+animator.graph = "brute"
+look.colors = { "#d93e43" = "#3f8a4a", "#747e82" = "#8d8a78", "#a5b2b8" = "#b9b49a" }
+build = { width = 1.12, legs = 0.92 }
+parts.helmet.look.colors = { "#7a8489" = "#8d8a78" }
+parts.sword.prefab = "blades/halberd"

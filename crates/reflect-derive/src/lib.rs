@@ -100,12 +100,18 @@ struct Options {
     live: bool,
     /// Only the code itself needs it.
     memory: bool,
+    /// It came later. While it has its default it is neither hashed nor saved.
+    added: bool,
     /// `Some(None)` is a bare `default`.
     default: Option<Option<Expr>>,
     min: Option<Expr>,
     max: Option<Expr>,
     was: Vec<String>,
     name: Option<String>,
+    /// The field that a text alone stands for.
+    text: Option<String>,
+    /// A function that looks at what was read.
+    check: Option<Expr>,
 }
 
 fn options(attributes: &[Attribute], allowed: &[&str]) -> Result<Options> {
@@ -122,6 +128,7 @@ fn options(attributes: &[Attribute], allowed: &[&str]) -> Result<Options> {
                 "transient" => found.transient = true,
                 "live" => found.live = true,
                 "memory" => found.memory = true,
+                "added" => found.added = true,
                 "default" => {
                     let given = meta.input.peek(syn::Token![=]);
                     found.default = Some(if given { Some(meta.value()?.parse()?) } else { None });
@@ -129,6 +136,8 @@ fn options(attributes: &[Attribute], allowed: &[&str]) -> Result<Options> {
                 "min" => found.min = Some(meta.value()?.parse()?),
                 "max" => found.max = Some(meta.value()?.parse()?),
                 "was" => found.was.push(text(&meta)?),
+                "text" => found.text = Some(text(&meta)?),
+                "check" => found.check = Some(meta.value()?.parse()?),
                 _ => found.name = Some(text(&meta)?),
             }
             Ok(())
@@ -151,7 +160,7 @@ struct Field {
 fn fields(fields: &Fields) -> Result<Vec<Field>> {
     let mut list = Vec::new();
     for (i, field) in fields.iter().enumerate() {
-        let known = ["skip", "transient", "live", "memory", "default", "min", "max", "was"];
+        let known = ["skip", "transient", "live", "memory", "added", "default", "min", "max", "was"];
         let options = options(&field.attrs, &known)?;
         let key =
             field.ident.as_ref().map_or_else(|| i.to_string(), |n| n.to_string().trim_start_matches("r#").to_owned());
@@ -186,6 +195,9 @@ impl Shape {
         if bare && fields[0].options.skip {
             return Err(Error::new_spanned(source, "the only field cannot be skipped"));
         }
+        if bare && fields[0].options.added {
+            return Err(Error::new_spanned(source, "the only field cannot have been `added`"));
+        }
         Ok(Self { fields, list, bare, whole_default })
     }
 
@@ -209,12 +221,24 @@ impl Shape {
 
     /// Statements that call `visit` for every field.
     fn each(&self, root: &TokenStream) -> TokenStream {
-        self.seen()
-            .map(|f| {
-                let (key, held, saved) = (&f.key, &f.held, !f.options.transient);
-                quote!(visit(#root::Part { key: #key, item: #held, saved: #saved });)
-            })
-            .collect()
+        let whole = self.whole_default.then(|| quote!(let whole = <Self as ::core::default::Default>::default();));
+        let whole = whole.filter(|_| self.seen().any(|f| f.options.added));
+        let parts = self.seen().map(|f| {
+            let (key, held, kind) = (&f.key, &f.held, &f.kind);
+            let saved = match (f.options.transient, f.options.added) {
+                (true, _) => quote!(false),
+                (false, false) => quote!(true),
+                (false, true) => {
+                    let missing = self.missing(root, f);
+                    quote!({
+                        let missing: Option<#kind> = #missing;
+                        #root::says_something(#held, missing.as_ref().map(|v| v as &dyn #root::Reflect))
+                    })
+                }
+            };
+            quote!(visit(#root::Part { key: #key, item: #held, saved: #saved });)
+        });
+        quote!(let strict = false; #whole #(#parts)*)
     }
 
     fn group(&self, root: &TokenStream) -> TokenStream {
@@ -309,6 +333,34 @@ impl Shape {
         })
     }
 
+    /// The whole method `hash_state`, if a field is `added`. The one of the trait does for all others.
+    fn hash(&self, root: &TokenStream) -> TokenStream {
+        if !self.seen().any(|f| f.options.added) {
+            return TokenStream::new();
+        }
+        let braces = self.braces();
+        let whole = self.whole_default.then(|| quote!(let whole = <Self as ::core::default::Default>::default();));
+        let parts = self.seen().filter(|f| !f.options.transient).map(|f| {
+            let held = &f.held;
+            if !f.options.added {
+                return quote!(#root::Reflect::hash_state(#held, hash););
+            }
+            let (kind, key, missing) = (&f.kind, &f.key, self.missing(root, f));
+            quote!({
+                let missing: Option<#kind> = #missing;
+                #root::hash_added(#key, #held, missing.as_ref().map(|v| v as &dyn #root::Reflect), hash);
+            })
+        });
+        quote! {
+            fn hash_state(&self, hash: &mut #root::StateHash) {
+                let Self #braces = self;
+                let strict = false;
+                #whole
+                #(#parts)*
+            }
+        }
+    }
+
     /// The keys of the fields that are `live`, and of those that are `memory`.
     fn roles(&self) -> [Vec<String>; 2] {
         let keys =
@@ -319,7 +371,8 @@ impl Shape {
     fn shape(&self, root: &TokenStream) -> TokenStream {
         let whole = self.whole_default.then(|| quote!(let whole = <Self as ::core::default::Default>::default();));
         let list = self.seen().map(|f| {
-            let (key, doc, kind, transient) = (&f.key, &f.doc, &f.kind, f.options.transient);
+            let (key, doc, kind) = (&f.key, &f.doc, &f.kind);
+            let (transient, added) = (f.options.transient, f.options.added);
             let missing = self.missing(root, f);
             let limit = |e: &Option<Expr>| match e {
                 Some(e) => quote!(Some((#e) as f64)),
@@ -329,7 +382,7 @@ impl Shape {
             quote!(#root::FieldShape {
                 name: #key, doc: #doc, shape: <#kind as #root::Reflect>::describe(shapes),
                 default: { let missing: Option<#kind> = #missing; missing.map(|v| #root::Reflect::to_value(&v)) },
-                min: #min, max: #max, transient: #transient,
+                min: #min, max: #max, transient: #transient, added: #added,
             })
         });
         quote!({
@@ -359,12 +412,15 @@ fn bounded(generics: &Generics, root: &TokenStream) -> Generics {
 
 fn expand(input: &DeriveInput) -> Result<TokenStream> {
     let root = root();
-    let own = options(&input.attrs, &["default", "name"])?;
+    let own = options(&input.attrs, &["default", "name", "text", "check"])?;
     let title = own.name.clone().unwrap_or_else(|| input.ident.to_string());
     let about = doc(&input.attrs);
     let whole_default = own.default.is_some();
     let body = match &input.data {
-        Data::Struct(data) => of_struct(&root, &title, &about, &Shape::new(&data.fields, whole_default)?),
+        Data::Struct(data) => of_struct(&root, &title, &about, &Shape::new(&data.fields, whole_default)?, &own)?,
+        Data::Enum(_) if own.text.is_some() || own.check.is_some() => {
+            return Err(Error::new_spanned(&input.ident, "only a struct has `text` and `check`"));
+        }
         Data::Enum(data) => of_enum(&root, &title, &about, data, whole_default)?,
         Data::Union(_) => return Err(Error::new(Span::call_site(), "a union cannot be reflected")),
     };
@@ -378,10 +434,43 @@ fn expand(input: &DeriveInput) -> Result<TokenStream> {
     })
 }
 
-fn of_struct(root: &TokenStream, title: &str, about: &str, shape: &Shape) -> TokenStream {
+fn of_struct(root: &TokenStream, title: &str, about: &str, shape: &Shape, own: &Options) -> Result<TokenStream> {
     let braces = shape.braces();
-    let set = shape.set(root, title);
-    let read = shape.read(root, title, &quote!(Self));
+    let mut set = shape.set(root, title);
+    let mut read = shape.read(root, title, &quote!(Self));
+    if let Some(check) = &own.check {
+        read = quote!({
+            let made: Option<Self> = #read;
+            made.inspect(|made| (#check)(made, value, reader))
+        });
+    }
+    let mut about_text = TokenStream::new();
+    if let Some(key) = &own.text {
+        if shape.bare || !shape.seen().any(|field| field.key == *key) {
+            return Err(Error::new(Span::call_site(), format!("there is no field `{key}` for `text`")));
+        }
+        read = quote!({
+            let whole = value.is_string().then(|| {
+                #root::Value::Object([(#key.to_owned(), value.clone())].into_iter().collect())
+            });
+            let value = whole.as_ref().unwrap_or(value);
+            #read
+        });
+        // It is the whole again, and not a change of one field.
+        set = quote!(
+            if path.is_empty() && value.is_string() {
+                if let Some(new) = <Self as #root::Reflect>::from_value(value, reader) {
+                    *self = new;
+                }
+                return;
+            }
+            let Self #braces = self;
+            #set
+        );
+        about_text = quote!(shapes.text_is(::core::any::type_name::<Self>(), #key););
+    } else {
+        set = quote!(let Self #braces = self; #set);
+    }
     let of_self = quote!(#[allow(unused_variables)] let Self #braces = self;);
     let absent = if shape.whole_default {
         quote!(Some(<Self as ::core::default::Default>::default()))
@@ -389,17 +478,20 @@ fn of_struct(root: &TokenStream, title: &str, about: &str, shape: &Shape) -> Tok
         quote!(Self::from_value(&#root::Value::Null, &mut #root::Reader::quiet(strict)))
     };
     let common = quote! {
-        fn set_at(&mut self, path: &[&str], value: &#root::Value, reader: &mut #root::Reader) { #of_self #set }
+        #[allow(unused_variables)]
+        fn set_at(&mut self, path: &[&str], value: &#root::Value, reader: &mut #root::Reader) { #set }
         fn from_value(value: &#root::Value, reader: &mut #root::Reader) -> Option<Self> { #read }
     };
     if shape.bare {
         let (held, kind) = (&shape.fields[0].held, &shape.fields[0].kind);
-        return quote! {
+        return Ok(quote! {
             #common
             fn part_kind(&self) -> #root::Kind { #of_self #root::Reflect::part_kind(#held) }
             fn to_value(&self) -> #root::Value { #of_self #root::Reflect::to_value(#held) }
             fn to_save(&self) -> #root::Value { #of_self #root::Reflect::to_save(#held) }
             fn hash_state(&self, hash: &mut #root::StateHash) { #of_self #root::Reflect::hash_state(#held, hash) }
+            fn variants(&self) -> &'static [&'static str] { Self::variant_names() }
+            fn variant_names() -> &'static [&'static str] { <#kind as #root::Reflect>::variant_names() }
             fn each_part(&self, visit: &mut dyn FnMut(#root::Part<'_>)) { #of_self #root::Reflect::each_part(#held, visit) }
             fn with_part(&self, key: &str, visit: &mut dyn FnMut(&dyn #root::Reflect)) -> bool {
                 #of_self #root::Reflect::with_part(#held, key, visit)
@@ -408,15 +500,17 @@ fn of_struct(root: &TokenStream, title: &str, about: &str, shape: &Shape) -> Tok
                 <#kind as #root::Reflect>::when_absent(strict).map(|v| Self { 0: v })
             }
             fn describe(shapes: &mut #root::Shapes) -> #root::Shape { <#kind as #root::Reflect>::describe(shapes) }
-        };
+        });
     }
     let (each, list, fields, roles) = (shape.each(root), shape.list, shape.shape(root), say_roles(shape.roles()));
+    let hash = shape.hash(root);
     let arms = shape.seen().map(|f| {
         let (key, held) = (&f.key, &f.held);
         quote!(#key => { visit(#held); true })
     });
-    quote! {
+    Ok(quote! {
         #common
+        #hash
         fn part_kind(&self) -> #root::Kind { if #list { #root::Kind::List } else { #root::Kind::Object } }
         fn each_part(&self, visit: &mut dyn FnMut(#root::Part<'_>)) { #of_self #each }
         fn with_part(&self, key: &str, visit: &mut dyn FnMut(&dyn #root::Reflect)) -> bool {
@@ -427,10 +521,11 @@ fn of_struct(root: &TokenStream, title: &str, about: &str, shape: &Shape) -> Tok
         fn describe(shapes: &mut #root::Shapes) -> #root::Shape {
             shapes.named(::core::any::type_name::<Self>(), #title, #about, |shapes| {
                 #roles
+                #about_text
                 #root::TypeKind::Struct { list: #list, fields: #fields }
             })
         }
-    }
+    })
 }
 
 fn of_enum(root: &TokenStream, title: &str, about: &str, data: &syn::DataEnum, whole: bool) -> Result<TokenStream> {
@@ -443,6 +538,9 @@ fn of_enum(root: &TokenStream, title: &str, about: &str, data: &syn::DataEnum, w
     for (i, variant) in data.variants.iter().enumerate() {
         let options = options(&variant.attrs, &["was"])?;
         let shape = Shape::new(&variant.fields, false)?;
+        if shape.fields.iter().any(|f| f.options.added) {
+            return Err(Error::new_spanned(variant, "only a field of a struct can be `added`"));
+        }
         roles.iter_mut().zip(shape.roles()).for_each(|(all, own)| all.extend(own));
         let (name, key, about) = (&variant.ident, snake(&variant.ident.to_string()), doc(&variant.attrs));
         let (braces, number) = (shape.braces(), i as u64);
@@ -501,6 +599,8 @@ fn of_enum(root: &TokenStream, title: &str, about: &str, data: &syn::DataEnum, w
             if unit { return #root::Value::from(match self { #(#names)* }); }
             #root::whole(self, true)
         }
+        fn variants(&self) -> &'static [&'static str] { Self::variant_names() }
+        fn variant_names() -> &'static [&'static str] { &[#(#keys),*] }
         fn hash_state(&self, hash: &mut #root::StateHash) {
             hash.word(match self { #(#numbers)* });
             self.each_part(&mut |part| part.item.hash_state(hash));
@@ -550,12 +650,15 @@ fn name_component(input: &DeriveInput) -> Result<TokenStream> {
             Ok(())
         })?;
     }
-    let name = &input.ident;
+    let (name, about) = (&input.ident, doc(&input.attrs));
     let generics = bounded(&input.generics, &root);
     let (with, names, filter) = generics.split_for_impl();
     Ok(quote! {
         #[automatically_derived]
-        impl #with #root::Component for #name #names #filter { const NAME: &'static str = #key; }
+        impl #with #root::Component for #name #names #filter {
+            const NAME: &'static str = #key;
+            const ABOUT: &'static str = #about;
+        }
     })
 }
 

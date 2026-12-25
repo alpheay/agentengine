@@ -1,0 +1,17 @@
+name = "Bone witch"
+about = "Lightning over everything: 1 to a cell and the four around it."
+letter = "w"
+prefab = ["skeleton-mage"]
+side = "them"
+body = { health = 2, steps = 2 }
+strike = { aim = "over", far = [2, 5], area = "cross", harm = 1 }
+
+[show]
+icon = "bolt"
+clip = "cast_long"
+after = 0.6
+sound = "spell"
+effect = "lightning"
+lands = "lightning"
+voice = "bones"
+height = 2.4

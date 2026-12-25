@@ -1,0 +1,121 @@
+# A camp in the forest in the evening, where stars have fallen between the trees.
+[entities.sky]
+prefab = "light-golden"
+music = { name = "explore", heat = 0.2 }
+
+[entities.ground]
+at = [0, 0, 0]
+terrain_look = { theme = "forest", path = { color = "#9a6f4c" } }
+parts.forest = { prefab = "nature/forest", parts.trees.scatter.density = 1.2 }
+[entities.ground.terrain]
+size = [130, 130]
+height = 10
+width = 50
+flat = 26
+rim = 9
+seed = 3
+stamps = [
+    { path = { points = [[-60, 34], [-26, 14], [-10, 6], [2, 1.5], [12, -4], [22, -16], [34, -50]], width = 2.4, soft = 1.5 } },
+    { paint = { at = [-2, -4], radius = 3.4, soft = 2.5 } },
+]
+
+[entities.camp]
+at = [-2, 0, -4]
+clearing.radius = 6
+[entities.camp.parts]
+fire = { prefab = "nature/campfire", at = [0, 0, 0], on_ground = {} }
+tent = { prefab = "nature/tent", at = [-3.6, 0, -2.4], transform.rotation = [0, 235, 0], on_ground = {} }
+seat = { prefab = "nature/log-seat", at = [2.1, 0, -1.05], transform.rotation = [0, 112, 0], on_ground = {} }
+wood = { prefab = "nature/wood-pile", at = [-1.2, 0, -3.2], transform.rotation = [0, -14, 0], on_ground = {} }
+stump = { prefab = "nature/stump", at = [2.6, 0, -2.9], on_ground = {} }
+lantern = { prefab = "nature/lantern", at = [2.6, 0, -2.9], on_ground = { offset = 0.42 } }
+bedroll = { prefab = "nature/bedroll", at = [-2.4, 0, 0.9], transform.rotation = [0, 120, 0], on_ground = {} }
+
+[entities.air]
+wind = { strength = 0.45 }
+parts.birds.prefab = "ambience-forest"
+
+[entities.player]
+prefab = "ranger"
+at = [0.4, 0, 0.6]
+transform.rotation = [0, 40, 0]
+on_ground = { offset = 0.1 }
+third_person = { player = true }
+
+[entities.start]
+at = [0.4, 0, 0.6]
+clearing.radius = 3
+
+[entities.camera]
+prefab = "camera-behind"
+rig = { target = "player", distance = 4.4 }
+
+[entities.star-1]
+prefab = "treasure/pickup"
+at = [5, 0, -1]
+on_ground = { offset = 0.25 }
+clearing.radius = 2
+parts.thing.prefab = "treasure/star"
+
+[entities.star-2]
+prefab = "treasure/pickup"
+at = [10.5, 0, -6.5]
+on_ground = { offset = 0.25 }
+clearing.radius = 2
+parts.thing.prefab = "treasure/star"
+
+[entities.star-3]
+prefab = "treasure/pickup"
+at = [17, 0, -12]
+on_ground = { offset = 0.25 }
+clearing.radius = 2
+parts.thing.prefab = "treasure/star"
+
+[entities.star-4]
+prefab = "treasure/pickup"
+at = [12, 0, -17]
+on_ground = { offset = 0.25 }
+clearing.radius = 2
+parts.thing.prefab = "treasure/star"
+
+[entities.star-5]
+prefab = "treasure/pickup"
+at = [3, 0, -15]
+on_ground = { offset = 0.25 }
+clearing.radius = 2
+parts.thing.prefab = "treasure/star"
+
+[entities.star-6]
+prefab = "treasure/pickup"
+at = [-9, 0, -13]
+on_ground = { offset = 0.25 }
+clearing.radius = 2
+parts.thing.prefab = "treasure/star"
+
+[entities.star-7]
+prefab = "treasure/pickup"
+at = [-14, 0, -4]
+on_ground = { offset = 0.25 }
+clearing.radius = 2
+parts.thing.prefab = "treasure/star"
+
+[entities.star-8]
+prefab = "treasure/pickup"
+at = [-10, 0, 7]
+on_ground = { offset = 0.25 }
+clearing.radius = 2
+parts.thing.prefab = "treasure/star"
+
+[entities.star-9]
+prefab = "treasure/pickup"
+at = [-1, 0, 10]
+on_ground = { offset = 0.25 }
+clearing.radius = 2
+parts.thing.prefab = "treasure/star"
+
+[entities.star-10]
+prefab = "treasure/pickup"
+at = [9, 0, 7]
+on_ground = { offset = 0.25 }
+clearing.radius = 2
+parts.thing.prefab = "treasure/star"

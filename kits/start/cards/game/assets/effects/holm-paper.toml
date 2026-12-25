@@ -1,0 +1,22 @@
+about = "Paper that rains on the table when the island is won."
+duration = 1.2
+loop = false
+
+[emitters.paper]
+rate = 110
+shape = { box = { size = [15, 0.2, 0.1] } }
+lifetime = [2.6, 3.8]
+speed = [0.5, 1.5]
+direction = [0, -1, 0]
+gravity = 2.4
+drag = 1.1
+size = { value = [0.1, 0.17], over_life = [[0, 1], [0.85, 1], [1, 0]] }
+aspect = 0.6
+color = { any = ["#ff5a5a", "#ffcf5a", "#5cc46a", "#5cb0ff", "#c08aff", "#fff3dc"] }
+alpha = 1
+angle = [0, 360]
+spin = [-420, 420]
+turbulence = { strength = 1.2, size = 1, change = 0.6 }
+texture = "square"
+blend = "alpha"
+layer = 65

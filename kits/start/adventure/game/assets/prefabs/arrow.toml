@@ -1,0 +1,5 @@
+# An arrow of the hero. It flies to the right, and the game turns it.
+spawned = true
+transform2 = {}
+sprite = { image = "sprites/stuff.webp", frame = "arrow", layer = 3, lighting = "shadowless" }
+arrow = {}

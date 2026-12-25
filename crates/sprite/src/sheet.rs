@@ -42,6 +42,8 @@ pub enum Filter {
 /// tags = { solid = "0-15, 20", ladder = [21] }
 /// moving = { 30 = "water" }        # Tile 30 shows the clip `water`.
 ///
+/// slopes = { 40 = [0, 1] }         # Tile 40 rises to the right, for whoever walks on it.
+///
 /// [terrains.grass]
 /// kind = "nine"
 /// tiles = "0-8"
@@ -74,6 +76,9 @@ pub struct Sheet {
     pub tags: BTreeMap<String, Frames>,
     /// Tiles that move: the number of the tile, and the clip that it shows.
     pub moving: BTreeMap<u32, String>,
+    /// Tiles whose ground is no whole block: how high it is at the left and at the right side, from 0 to 1. The collider
+    /// of a map that is `solid` gets these slopes. Such a tile does not need the tag `solid`. See `Tilemap::slopes`.
+    pub slopes: BTreeMap<u32, [f32; 2]>,
     /// Tiles that choose themselves by their neighbours.
     pub terrains: BTreeMap<String, Terrain>,
 }
@@ -131,6 +136,15 @@ pub struct Terrain {
     /// Tags of every tile of the terrain, such as `solid`.
     #[reflect(default)]
     pub tags: Vec<String>,
+    /// So that not all look the same: where tile 8 belongs, `{ 8 = [8, 8, 40, 41] }` puts one of these. The cell decides
+    /// which, so it is always the same one there. A tile with a name goes by it: `{ oak = ["oak", "oak-2"] }`.
+    #[reflect(default)]
+    pub vary: BTreeMap<String, Frames>,
+    /// What lies deeper in it, where ground is all around: `{ 1 = [50, 50, 51], 4 = [60] }` puts 50 or 51 where one to
+    /// three more are above it, and 60 from four on. So every level gets roots below its grass, and darker earth further
+    /// down. Up to 32.
+    #[reflect(default)]
+    pub deep: BTreeMap<String, Frames>,
 }
 
 /// Which tiles a terrain has, and in which order.
@@ -229,6 +243,12 @@ pub enum Frame {
 impl Default for Frame {
     fn default() -> Self {
         Self::Number(0)
+    }
+}
+impl Frame {
+    /// From the key of a table, which is always a text.
+    fn written(key: &str) -> Self {
+        key.parse().map_or_else(|_| Self::Name(key.into()), Self::Number)
     }
 }
 impl From<u32> for Frame {
@@ -410,7 +430,7 @@ impl Sheet {
     }
     pub fn terrain(mut self, name: &str, kind: TerrainKind, tiles: impl Into<Frames>, tags: &[&str]) -> Self {
         let tags = tags.iter().map(|&tag| tag.to_owned()).collect();
-        self.terrains.insert(name.to_owned(), Terrain { kind, tiles: tiles.into(), joins: Vec::new(), tags });
+        self.terrains.insert(name.to_owned(), Terrain { kind, tiles: tiles.into(), tags, ..Terrain::default() });
         self
     }
     /// With everything of another sheet that this one does not say itself.
@@ -429,6 +449,7 @@ impl Sheet {
         add(&mut self.clips, base.clips);
         add(&mut self.tags, base.tags);
         add(&mut self.moving, base.moving);
+        add(&mut self.slopes, base.slopes);
         self
     }
 }
@@ -468,6 +489,10 @@ impl Timeline {
     }
 }
 
+fn depth_of(text: &str) -> Option<u32> {
+    text.parse().ok().filter(|depth| (1..=DEEPEST).contains(depth))
+}
+
 /// The part of a [`Sheet`] that has been checked against its image.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Contents {
@@ -486,6 +511,32 @@ pub(crate) struct Ground {
     pub tiles: Vec<u32>,
     pub joins: Vec<String>,
     pub tags: Vec<String>,
+    pub vary: BTreeMap<u32, Vec<u32>>,
+    pub deep: BTreeMap<u32, Vec<u32>>,
+}
+
+/// So far up a terrain looks to know how deep a cell is. No more than a chunk has rows, because a chunk only sees its
+/// neighbours.
+pub(crate) const DEEPEST: u32 = crate::cells::SIDE as u32;
+
+impl Ground {
+    /// The tile for a cell, by its neighbours, by how deep it is, and then by its place. `is_above` says whether the
+    /// terrain is there too, so many cells further up.
+    pub fn tile(&self, around: u8, x: i32, y: i32, is_above: impl Fn(i32) -> bool) -> Option<u32> {
+        let tile = *self.tiles.get(self.kind.choose(around))?;
+        let mut others = self.vary.get(&tile);
+        if let Some((deepest, _)) = self.deep.last_key_value().filter(|_| around == u8::MAX) {
+            let depth = (1..=*deepest).take_while(|up| is_above(*up as i32)).count() as u32;
+            others = self.deep.range(..=depth).next_back().map(|(_, tiles)| tiles).or(others);
+        }
+        let Some(others) = others.filter(|others| !others.is_empty()) else { return Some(tile) };
+        // All bits of the place change all bits of the number, so neither rows nor diagonals can be seen.
+        let mut n = (x as u32).wrapping_mul(0x9e37_79b1) ^ (y as u32).wrapping_mul(0x85eb_ca77).rotate_left(16);
+        for factor in [0x7feb_352d, 0x846c_a68b] {
+            n = (n ^ n >> 15).wrapping_mul(factor);
+        }
+        Some(others[(n ^ n >> 16) as usize % others.len()])
+    }
 }
 
 impl Contents {
@@ -593,8 +644,18 @@ impl Contents {
         }
         for (name, terrain) in &sheet.terrains {
             let tiles = numbers(format!("terrains/{name}/tiles"), &terrain.tiles, &found);
-            let ground = Ground { kind: terrain.kind, tiles, joins: terrain.joins.clone(), tags: terrain.tags.clone() };
-            found.terrains.insert(name.clone(), ground);
+            let mut vary = BTreeMap::new();
+            for (tile, others) in &terrain.vary {
+                let others = numbers(format!("terrains/{name}/vary/{tile}"), others, &found);
+                vary.extend(found.number(&Frame::written(tile)).map(|tile| (tile, others)));
+            }
+            let mut deep = BTreeMap::new();
+            for (depth, others) in &terrain.deep {
+                let others = numbers(format!("terrains/{name}/deep/{depth}"), others, &found);
+                deep.extend(depth_of(depth).map(|depth| (depth, others)));
+            }
+            let (joins, tags) = (terrain.joins.clone(), terrain.tags.clone());
+            found.terrains.insert(name.clone(), Ground { kind: terrain.kind, tiles, joins, tags, vary, deep });
         }
         for (name, terrain) in &sheet.terrains {
             if !crate::cells::is_terrain_name(name) {
@@ -607,6 +668,18 @@ impl Contents {
                 let kind = kind.as_str().unwrap_or_default();
                 let cause = format!("a terrain of the kind `{kind}` needs {need} tiles, not {has}");
                 problem(format!("terrains/{name}/tiles"), cause, "list a tile twice where two are the same".into());
+            }
+            let has = |tile: &str| {
+                let number = found.number(&Frame::written(tile));
+                number.is_some_and(|number| found.terrains[name].tiles.contains(&number))
+            };
+            for tile in terrain.vary.keys().filter(|tile| !has(tile)) {
+                let fix = "write one of its `tiles` before the `=`".into();
+                problem(format!("terrains/{name}/vary/{tile}"), format!("the terrain has no tile {tile}"), fix);
+            }
+            for depth in terrain.deep.keys().filter(|depth| depth_of(depth).is_none()) {
+                let fix = format!("write how many cells are above it, from 1 to {DEEPEST}");
+                problem(format!("terrains/{name}/deep/{depth}"), format!("`{depth}` is no depth"), fix);
             }
             for other in terrain.joins.iter().filter(|other| !sheet.terrains.contains_key(*other)) {
                 let fix = closest(other, sheet.terrains.keys().map(String::as_str));
@@ -650,6 +723,15 @@ impl Contents {
             if !sheet.clips.contains_key(clip) {
                 let fix = closest(clip, sheet.clips.keys().map(String::as_str));
                 problem(format!("moving/{tile}"), format!("there is no clip `{clip}`"), fix);
+            }
+        }
+        for (tile, heights) in &sheet.slopes {
+            if *tile as usize >= count {
+                problem(format!("slopes/{tile}"), format!("there is no tile {tile}"), advice(&Frame::Number(*tile)));
+            }
+            if heights.iter().any(|height| !(0. ..=1.).contains(height)) || *heights == [0.; 2] {
+                let cause = format!("the ground cannot be at {} and {} of a tile", heights[0], heights[1]);
+                problem(format!("slopes/{tile}"), cause, "give the height at the left and at the right, 0 to 1".into());
             }
         }
         for (frame, pivot) in &sheet.pivots {
@@ -706,6 +788,37 @@ mod tests {
         assert_eq!(TerrainKind::Nine.choose(1 | 64), 8);
         assert_eq!(TerrainKind::Sides.choose(1 | 4 | 16 | 64), 15);
         assert_eq!([0, 4, 68, 64].map(|n| TerrainKind::Row.choose(n)), [0, 1, 2, 3]);
+    }
+
+    #[test]
+    fn a_tile_varies_by_its_cell() {
+        let mut sheet = Sheet::grid(8, 8).terrain("floor", TerrainKind::One, [2], &[]);
+        sheet.terrains.get_mut("floor").unwrap().vary.insert("2".into(), Frames::from("2, 2, 5"));
+        let contents = Contents::new(&sheet, [64, 8], Vec::new()).unwrap();
+        let floor = &contents.terrains["floor"];
+        let mut others = 0;
+        for (x, y) in (-50..50).flat_map(|x| (-50..50).map(move |y| (x, y))) {
+            let tile = floor.tile(0, x, y, |_| true).unwrap();
+            assert!(tile == 2 || tile == 5);
+            others += u32::from(tile == 5);
+        }
+        assert!((3100..3570).contains(&others), "a third of them: {others}");
+        sheet.terrains.get_mut("floor").unwrap().vary.insert("3".into(), Frames::from("9"));
+        let problems = Contents::new(&sheet, [64, 8], Vec::new()).unwrap_err();
+        assert_eq!(problems.len(), 2, "no tile 9 in the sheet, and no tile 3 in the terrain");
+    }
+
+    #[test]
+    fn deeper_in_a_terrain_other_tiles_lie() {
+        let mut sheet = Sheet::grid(8, 8).terrain("floor", TerrainKind::One, [2], &[]);
+        let deep = &mut sheet.terrains.get_mut("floor").unwrap().deep;
+        deep.extend([("2".into(), Frames::from("5")), ("4".into(), Frames::from("6"))]);
+        let contents = Contents::new(&sheet, [64, 8], Vec::new()).unwrap();
+        let tile = |around: u8, above: i32| contents.terrains["floor"].tile(around, 0, 0, |up| up <= above);
+        assert_eq!([1, 2, 3, 4, 40].map(|above| tile(255, above)), [2, 5, 5, 6, 6].map(Some));
+        assert_eq!(tile(254, 40), Some(2), "not at a side");
+        sheet.terrains.get_mut("floor").unwrap().deep.insert("40".into(), Frames::from("1"));
+        assert_eq!(Contents::new(&sheet, [64, 8], Vec::new()).unwrap_err().len(), 1);
     }
 
     #[test]

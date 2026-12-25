@@ -1,0 +1,4 @@
+# All black, and in a bad mood.
+extends = "cow"
+spawned = true
+look.colors = { fur = "#3b3335", patches = "#2c2628", muzzle = "#7a5a54", horns = "#f3e7c6" }

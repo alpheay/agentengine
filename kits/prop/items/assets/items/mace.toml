@@ -1,0 +1,13 @@
+name = "Mace"
+text = "Armour does not ask what it is. It only hopes that it stops."
+kind = "weapon"
+cell = [5, 0]
+rank = 1
+worth = 90
+weight = 5
+prefab = "blades/mace"
+lies = { position = [-0.161, -0.17, 0.0], rotation = [0, 0, -35], scale = 0.9 }
+place = "hand"
+graph = "fighter"
+harm = 22
+with.blade = { to = [0, 0.9, 0], thick = 0.18, push = 5 }

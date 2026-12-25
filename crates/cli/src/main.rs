@@ -1,24 +1,37 @@
 //! `agentengine`: make, run, inspect and test games. `agentengine help` explains everything.
+mod add;
 mod again;
 mod args;
 mod check;
+mod closest;
 mod compare;
 mod compile;
+mod critic;
 mod digest;
 mod doctor;
+mod engine;
 mod games;
 mod help;
+mod kept;
+mod kit;
+mod kits;
 mod launch;
 mod mcp;
 mod names;
 mod new;
 mod out;
+mod pictures;
 mod play;
+mod playtest;
 mod problem;
 mod process;
+mod recipe;
+mod recipes;
 mod show;
 mod step;
 mod suite;
+mod told;
+mod tune;
 mod words;
 
 use args::{Args, duration};
@@ -33,11 +46,12 @@ use words::Word;
 
 /// Every command that is not a step of a script.
 const COMMANDS: &[&str] = &[
-    "new", "run", "restart", "do", "try", "check", "test", "record", "replay", "compare", "list", "log", "quit",
-    "doctor", "mcp", "help",
+    "new", "run", "restart", "do", "try", "check", "critic", "test", "record", "replay", "compare", "playtest", "list",
+    "log", "quit", "kits", "add", "recipes", "doctor", "mcp", "help",
 ];
 
 fn main() -> ExitCode {
+    process::keep_pipes();
     let words: Vec<Word> = std::env::args_os().skip(1).map(|word| word.to_string_lossy().as_ref().into()).collect();
     let mut json = false;
     let result = settings(words).and_then(|(mut context, command, args)| {
@@ -68,6 +82,7 @@ fn settings(words: Vec<Word>) -> Result<(Context, String, Vec<Word>)> {
         return Err(Problem::usage(format!("there is no folder {}", folder.display())));
     }
     let mut context = Context::new(folder, timeout, out::PATIENCE);
+    context.waits = true;
     context.json = args.flag("--json");
     let lines = args.number("--lines")?;
     context.most = if args.flag("--all") { usize::MAX } else { lines.unwrap_or(context.most) };
@@ -104,31 +119,61 @@ pub fn execute(context: &mut Context, command: &str, words: Vec<Word>) -> Result
             Ok(())
         }
         "new" => {
-            let (flat, _) = (args.flag("--flat"), args.flag("--space"));
-            let engine = args.text("--engine")?;
+            let (flat, space) = (args.flag("--flat"), args.flag("--space"));
+            let flat = (flat || space).then_some(flat);
+            let waits = args.flag("--no-build");
+            let wish = new::Wish { flat, engine: args.text("--engine")?, start: args.text("--start")?, waits };
             let name = args.need("a name")?.text;
             args.end()?;
-            new::run(context, &name, flat, engine.as_deref())
+            new::run(context, &name, &wish)
+        }
+        "kits" => {
+            let sheet = args.flag("--sheet");
+            let mut words: Vec<String> = args.rest()?.into_iter().map(|word| word.text).collect();
+            if !sheet {
+                return kits::run(context, &words);
+            }
+            let file = words.pop_if(|word| word.to_lowercase().ends_with(".png"));
+            kits::sheet(context, &words, file.as_deref())
+        }
+        "recipes" => {
+            let words: Vec<String> = args.rest()?.into_iter().map(|word| word.text).collect();
+            recipes::run(context, &words)
+        }
+        "add" => {
+            let force = args.flag("--force");
+            let names: Vec<String> = args.rest()?.into_iter().map(|word| word.text).collect();
+            add::run(context, &names, force)
         }
         "run" => {
+            let sheet = step::optional_path(&mut args, "--sheet")?;
             let start = Start::read(&mut args)?;
             let steps = script(context, args.rest()?)?;
-            launch::run(context, &start, &steps)?;
-            last(context, &steps)
+            let game = launch::run(context, &start, &steps)?;
+            if let Some(file) = sheet {
+                play::sheet(context, &game.root, &file)?;
+            }
+            last(context, &steps, game)
         }
         "restart" => {
             let steps = script(context, args.rest()?)?;
-            launch::restart(context, &steps)?;
-            last(context, &steps)
+            let game = launch::restart(context, &steps, false)?;
+            last(context, &steps, game)
         }
         "do" => {
-            // Without quotes the options belong to the step.
+            let sheet = step::optional_path(&mut args, "--sheet")?;
+            // Without quotes the other options belong to the step.
             let steps = script(context, args.left())?;
             if steps.is_empty() {
                 return Err(Problem::usage("`do` needs steps").fix("such as `agentengine do \"step 60; state\"`"));
             }
-            play::run(&mut play::find(context)?, context, &steps)?;
-            last(context, &steps)
+            let mut game = play::find(context)?;
+            let played = play::run(&mut game, context, &steps);
+            if let Some(file) = sheet.filter(|_| played.is_ok() || !context.shots.is_empty()) {
+                play::sheet(context, &game.root, &file)?;
+            }
+            played?;
+            last(context, &steps, game)
         }
         "try" => {
             let diff = step::optional_path(&mut args, "--diff")?;
@@ -148,13 +193,15 @@ pub fn execute(context: &mut Context, command: &str, words: Vec<Word>) -> Result
             args.end()?;
             suite::run(context, &start, filter.as_deref(), jobs)
         }
+        "critic" => critic::run(context, args),
         "replay" => {
             let target = compile::target(&mut args)?;
             let file = context.folder.join(args.need("a recording")?.text);
             args.end()?;
             let built = compile::build(context, &target)?;
-            let (same, said) = suite::recording(context, &built, &file)?;
-            if same {
+            let told = suite::recording(context, &built, &file)?;
+            let said = told.text;
+            if told.agrees {
                 context.answer(
                     vec![format!("the recording agrees: {said}")],
                     &serde_json::json!({"same": true, "said": said}),
@@ -173,6 +220,7 @@ pub fn execute(context: &mut Context, command: &str, words: Vec<Word>) -> Result
             args.end()?;
             compare::run(context, &a, &b, out.as_deref())
         }
+        "playtest" => playtest::run(context, &mut args),
         "list" => args.end().and_then(|()| doctor::list(context)),
         "doctor" => args.end().and_then(|()| doctor::doctor(context)),
         "quit" => {
@@ -180,14 +228,16 @@ pub fn execute(context: &mut Context, command: &str, words: Vec<Word>) -> Result
             args.end()?;
             launch::quit(context, all)
         }
+        "tune" => tune::run(context, args.left()),
         name if step::NAMES.contains(&name) => one(context, name, args.left()),
         name => Err(unknown(name)),
     }
 }
 
-/// A script can end with `quit`. After a step that failed the game stays, so that somebody can look at it.
-fn last(context: &mut Context, steps: &[Step]) -> Result<()> {
-    if steps.last().is_some_and(Step::quits) { launch::quit(context, false) } else { Ok(()) }
+/// A script can end with `quit`, which means the game that it has played, whoever else runs one here. After a step that
+/// failed the game stays, so that somebody can look at it.
+fn last(context: &mut Context, steps: &[Step], game: games::Game) -> Result<()> {
+    if steps.last().is_some_and(Step::quits) { launch::finish(context, game) } else { Ok(()) }
 }
 
 /// There is no such command. The whole list is in `help`, so the advice has only what is near.
@@ -210,12 +260,35 @@ fn one(context: &mut Context, name: &str, words: Vec<Word>) -> Result<()> {
     let text = [name].into_iter().chain(words.iter().map(|word| word.text.as_str())).collect::<Vec<_>>().join(" ");
     let action = step::action(name, words, 1)?;
     match play::find(context) {
-        Ok(mut game) => play::run(&mut game, context, &[Step { line: 1, text, action }]),
+        Ok(mut game) => {
+            let asked = about(&action);
+            let done = play::run(&mut game, context, &[Step { line: 1, text, action, most: None }]);
+            // A game knows its own types and those that most games call, the source has all of them.
+            match (done, asked) {
+                (Err(problem), Some(name)) if problem.cause.contains("there is no type") => {
+                    told::beside(context, &name).map_err(|_| problem)
+                }
+                (done, _) => done,
+            }
+        }
         // Then its last words are what is left of the game.
         Err(problem) if matches!(action, step::Action::Log { .. }) && problem.kind == Kind::NoGame => {
             Err(games::epilogue(&context.folder, problem))
         }
+        // The source tells most of it. It is no answer to somebody who has several games.
+        Err(problem) if problem.kind == Kind::NoGame && context.game.is_none() => match about(&action) {
+            Some(name) if games::all(&context.folder).0.is_empty() => told::run(context, &name),
+            _ => Err(problem),
+        },
         Err(problem) => Err(problem),
+    }
+}
+
+/// The name that a `describe` asks for.
+fn about(action: &step::Action) -> Option<String> {
+    match action {
+        step::Action::Call { verb, args } if *verb == "describe" => args["about"].as_str().map(str::to_owned),
+        _ => None,
     }
 }
 
@@ -226,10 +299,11 @@ fn record(context: &mut Context, mut args: Args) -> Result<()> {
         let files: Vec<String> = args.rest()?.into_iter().map(|word| word.text).collect();
         return again::run(context, &target, &files);
     }
-    let replace = args.flag("--replace");
+    let (replace, won, scene) = (args.flag("--replace"), args.flag("--won"), args.text("--scene")?);
     let mut words = args.rest()?;
     if words.first().is_some_and(|word| word.text == "start" || word.text == "stop") {
         words.extend(replace.then(|| "--replace".into()));
+        words.extend(won.then(|| "--won".into()));
         return one(context, "record", words);
     }
     if words.len() < 2 {
@@ -240,11 +314,14 @@ fn record(context: &mut Context, mut args: Args) -> Result<()> {
     let file = words.remove(0);
     let start = ["start".into(), file].into_iter().chain(replace.then(|| "--replace".into()));
     let start = step::action("record", start.collect(), 1)?;
-    let stop = step::action("record", vec!["stop".into()], 1)?;
+    let stop = ["stop".into()].into_iter().chain(won.then(|| "--won".into()));
+    let stop = step::action("record", stop.collect(), 1)?;
     let steps = script(context, words)?;
-    let step = |text: &str, action| Step { line: 1, text: text.into(), action };
+    let scene = scene.map(|name| step::action("scene", vec![name.as_str().into()], 1)).transpose()?;
+    let step = |text: &str, action| Step { line: 1, text: text.into(), action, most: None };
     let (start, stop) = (step("record start", start), step("record stop", stop));
-    play::recorded(&mut play::find(context)?, context, start, &steps, stop)
+    let first = scene.map(|scene| step("scene", scene)).into_iter().chain([start]).collect::<Vec<_>>();
+    play::recorded(&mut play::find(context)?, context, &first, &steps, stop)
 }
 
 /// The steps in some words: a script, the name of a file with one, or `-` for stdin.

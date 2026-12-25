@@ -1,0 +1,11 @@
+# A well with a roof and a bucket.
+spawned = true
+mesh.model.file = "models/nature/well.glb"
+surface = "stone"
+[collider.shape.compound]
+parts = [
+    { shape.cylinder = { radius = 0.98, height = 0.86 }, offset = [0, 0.43, 0] },
+    { shape.box.size = [0.16, 2, 0.16], offset = [-0.92, 1, 0] },
+    { shape.box.size = [0.16, 2, 0.16], offset = [0.92, 1, 0] },
+    { shape.box.size = [2.5, 0.7, 1.7], offset = [0, 2.3, 0] },
+]

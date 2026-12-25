@@ -1,0 +1,7 @@
+# Fresh snow.
+texture = "textures/snow/color.webp"
+normal = "textures/snow/normal.jpg"
+tile = 2.5
+roughness = 0.75
+mapping = "world"
+vary = "turn"

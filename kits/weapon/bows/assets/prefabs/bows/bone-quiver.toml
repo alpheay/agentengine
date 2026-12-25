@@ -1,0 +1,8 @@
+# A quiver of the undead on the back.
+spawned = true
+mesh.model.file = "models/bows/bone-quiver.glb"
+
+[attached]
+bone = "chest"
+rotation = [0, 0, 20]
+position = [0, 0.1, -0.36]

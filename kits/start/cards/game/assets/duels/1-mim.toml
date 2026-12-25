@@ -1,0 +1,29 @@
+# A duel. A new one is a new file here, and the number says when it comes. The island is a map of letters, the uppermost
+# row first, and each second row lies half a cell further to the right:
+#   Y your home   F the home of the foe   g meadow   f forest   h hills: +1 for whoever comes there   d sand: see `tide`
+#   s snow: −1 for whoever comes there    w water: only for beings that swim    . nothing
+title = "The Meadow"
+name = "Mim"
+face = "mouse"                          # Whose picture it has: a card.
+about = "Many small ones make a crowd."
+rounds = 6
+rows = """
+..wwwww.
+.wgFfgw.
+.wfggghw
+wggfhfgw
+.whgggfw
+.wgfYgw.
+..wwwww.
+"""
+deck = { mouse = 6, slime = 4, bee = 2, ladybug = 2, courage = 1, ogre = 1 }
+gifts = ["ladybug", "snail", "bee", "spark", "spiky"]       # After a victory three of these lie on the table.
+tells = "Whoever holds more cells after the last round wins."
+mind = { errs = 5, care = 0.2 }         # `describe Mind`
+
+[says]
+hello = "Six rounds, one island. I begin!"
+takes = "Squeak! Mine now."
+loses = "Hey! That was my friend!"
+won = "So many of us, so little of you."
+lost = "Take a card. You have earned it."

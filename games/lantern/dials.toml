@@ -1,0 +1,71 @@
+# What the panel (F1 in the window, or `agentengine tune`) offers first. The values themselves are in their own files.
+ask = "Run, jump over the first gap and dash. Does the hero feel light and still exact?"
+
+[[dial]]
+group = "The hero"
+name = "Run speed"
+path = "tune.toml/run"
+min = 3
+max = 12
+unit = "tiles/s"
+hint = "How fast the hero runs. Watch whether you still stop where you want."
+
+[[dial]]
+group = "The hero"
+name = "Jump"
+path = "tune.toml/jump"
+min = 8
+max = 20
+unit = "tiles/s"
+hint = "The speed upwards when it leaves the ground. The gaps are made for 13.6."
+
+[[dial]]
+group = "The hero"
+name = "Gravity"
+path = "tune.toml/gravity"
+min = 15
+max = 60
+
+[[dial]]
+group = "The hero"
+name = "Short jumps"
+path = "tune.toml/cut"
+min = 0
+max = 1
+hint = "What is left of a jump when the button is let go at once. 1: every jump is a full one."
+
+[[dial]]
+group = "The hero"
+name = "Dash"
+path = "tune.toml/dash"
+min = 8
+max = 30
+
+[[dial]]
+group = "The light"
+name = "Reach"
+path = "hero.lantern/light2/radius"
+min = 2
+max = 14
+unit = "tiles"
+
+[[dial]]
+group = "The light"
+name = "Colour"
+path = "hero.lantern/light2/color"
+
+[[dial]]
+group = "The camera"
+name = "Height"
+path = "camera/camera2/height"
+min = 6
+max = 20
+unit = "tiles"
+
+[[dial]]
+group = "The camera"
+name = "Slowness"
+path = "camera/camera2/smoothing"
+min = 0
+max = 0.6
+hint = "Seconds in which half of the way to the hero is done."

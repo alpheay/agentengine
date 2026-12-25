@@ -1,0 +1,10 @@
+# A candle that burns.
+spawned = true
+mesh.model.file = "models/dungeon/candle.glb"
+
+[parts.flame]
+at = [0, 0.83, 0]
+transform.scale = [1, 1.9, 1]
+mesh.ball.radius = 0.035
+material = { color = "#000000", emission = "#ffa94a", energy = 3.5, shadow = false }
+light = { color = "#ffb45e", energy = 0.7, range = 3.5 }

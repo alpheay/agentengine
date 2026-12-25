@@ -1,0 +1,10 @@
+# A long carpet, along Z.
+spawned = true
+[parts.edge]
+at = [0, 0.015, 0]
+mesh.box.size = [3, 0.03, 21]
+material = { color = "#b98a2e", roughness = 0.9 }
+[parts.cloth]
+at = [0, 0.02, 0]
+mesh.box.size = [2.6, 0.034, 20.6]
+material = { color = "#7c1420", roughness = 1 }

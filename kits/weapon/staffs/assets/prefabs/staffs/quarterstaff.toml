@@ -1,0 +1,4 @@
+# A long wooden staff, for both hands.
+spawned = true
+mesh.model.file = "models/staffs/quarterstaff.glb"
+attached.bone = "handslot.r"

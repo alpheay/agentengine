@@ -1,0 +1,118 @@
+# A glade in which somebody has lost a lot. Coins and gems are taken by walking over them, the sword, the chest and the
+# door of the shed by hand, and the potions come again.
+[entities.sky]
+prefab = "light-golden"
+[entities.forest]
+prefab = "ambience-forest"
+[entities.camera]
+prefab = "camera-behind"
+rig = { target = "hero", pitch = -20, distance = 5.4 }
+
+[entities.ground]
+terrain = { size = [150, 150], kind = "flat", rough = 0, rim = 12, seed = 8, stamps = [
+  { path = { points = [[4, 40], [0, 14], [0, 4], [0, -4], [-6, -16], [-20, -40]], width = 1.8, soft = 1.5 } },
+  { paint = { at = [0, -1], radius = 3, soft = 2.5 } },
+] }
+terrain_look = { theme = "forest", path = { color = "#9a6f4c" } }
+parts.forest.prefab = "nature/forest"
+[entities.glade]
+at = [0, 0, -1]
+clearing.radius = 8.5
+
+[entities.hero]
+prefab = "ranger-hunter"
+at = [0, 0.3, 5]
+remove = ["parts.bow"]
+third_person = { player = true }
+taker = {}
+
+# People and things that somebody can use. What happens then, the game says.
+[entities.chest]
+prefab = "treasure/chest-gold"
+at = [-3.3, 0, -2.6]
+transform.rotation = [0, 215, 0]
+collider = { shape.box = { size = [1.1, 0.8, 0.8] }, offset = [0, 0.4, 0] }
+usable = { text = "Open", name = "Old chest", at = [0, 0.7, 0], front = 80 }
+[entities.mage]
+prefab = "mage"
+at = [3.4, 0.3, -2.8]
+transform.rotation = [0, 200, 0]
+usable = { text = "Talk to", name = "Orla", at = [0, 1.75, 0], reach = 2.2 }
+[entities.fire]
+prefab = "nature/campfire"
+at = [4.6, 0, -1.2]
+[entities.tent]
+prefab = "nature/tent"
+at = [6, 0, -4.2]
+transform.rotation = [0, -35, 0]
+[entities.stump]
+prefab = "nature/stump"
+at = [-4.6, 0, -1.1]
+
+# What lies around.
+[entities.coin-1]
+prefab = "pickup"
+at = [-2.25, 0, 1.3]
+pickup = { what = "coin", spin = 150, sound = "coin", again = 20, look = "treasure/coin", lies = { rotation = [90, 0, 0], scale = [1.35, 1.35, 1.35] } }
+parts.shine.emitter.tint = "#ffd97a"
+[entities.coin-2]
+prefab = "pickup"
+at = [-1.67, 0, 0.61]
+pickup = { what = "coin", spin = 150, sound = "coin", again = 20, look = "treasure/coin", lies = { rotation = [90, 0, 0], scale = [1.35, 1.35, 1.35] } }
+parts.shine.emitter.tint = "#ffd97a"
+[entities.coin-3]
+prefab = "pickup"
+at = [-0.89, 0, 0.16]
+pickup = { what = "coin", spin = 150, sound = "coin", again = 20, look = "treasure/coin", lies = { rotation = [90, 0, 0], scale = [1.35, 1.35, 1.35] } }
+parts.shine.emitter.tint = "#ffd97a"
+[entities.coin-4]
+prefab = "pickup"
+at = [0.0, 0, 0.0]
+pickup = { what = "coin", spin = 150, sound = "coin", again = 20, look = "treasure/coin", lies = { rotation = [90, 0, 0], scale = [1.35, 1.35, 1.35] } }
+parts.shine.emitter.tint = "#ffd97a"
+[entities.coin-5]
+prefab = "pickup"
+at = [0.89, 0, 0.16]
+pickup = { what = "coin", spin = 150, sound = "coin", again = 20, look = "treasure/coin", lies = { rotation = [90, 0, 0], scale = [1.35, 1.35, 1.35] } }
+parts.shine.emitter.tint = "#ffd97a"
+[entities.coin-6]
+prefab = "pickup"
+at = [1.67, 0, 0.61]
+pickup = { what = "coin", spin = 150, sound = "coin", again = 20, look = "treasure/coin", lies = { rotation = [90, 0, 0], scale = [1.35, 1.35, 1.35] } }
+parts.shine.emitter.tint = "#ffd97a"
+[entities.coin-7]
+prefab = "pickup"
+at = [2.25, 0, 1.3]
+pickup = { what = "coin", spin = 150, sound = "coin", again = 20, look = "treasure/coin", lies = { rotation = [90, 0, 0], scale = [1.35, 1.35, 1.35] } }
+parts.shine.emitter.tint = "#ffd97a"
+[entities.ruby]
+prefab = "pickup"
+at = [0, 0, -3.2]
+pickup = { what = "gem", sound = "gem", look = "treasure/gem", lies = { position = [0, 0.05, 0], scale = [1.4, 1.4, 1.4] } }
+parts.shine.emitter.tint = "#ff8a9a"
+[entities.emerald]
+prefab = "pickup"
+at = [-1.4, 0, -3.6]
+pickup = { what = "emerald", sound = "gem", look = "treasure/emerald", lies = { rotation = [80, 0, 0], scale = [1.4, 1.4, 1.4] } }
+parts.shine.emitter.tint = "#8affb0"
+[entities.potion]
+prefab = "pickup"
+at = [2.1, 0, 1.9]
+pickup = { what = "healing-potion", again = 6, look = "treasure/potion", lies = { position = [0, -0.2, 0], scale = [1.4, 1.4, 1.4] } }
+parts.shine.emitter.tint = "#ff9aa0"
+[entities.potion-2]
+prefab = "pickup"
+at = [3.1, 0, 1.2]
+pickup = { what = "speed-potion", again = 6, look = "treasure/potion-tall", lies = { position = [0, -0.2, 0], scale = [1.3, 1.3, 1.3] } }
+parts.shine.emitter.tint = "#9ad8ff"
+[entities.sword]
+prefab = "pickup"
+at = [1.5, 0, -4.4]
+pickup = { what = "sword", by = "hand", spin = 50, look = "blades/longsword", lies = { position = [-0.17, -0.25, 0], rotation = [0, 0, -35], scale = [0.8, 0.8, 0.8] } }
+parts.shine.emitter.tint = "#a9c4ff"
+usable = { text = "Take", name = "Longsword", reach = 1.6 }
+[entities.shield]
+prefab = "pickup"
+at = [-2.7, 0, 0.9]
+pickup = { what = "shield", spin = 50, look = "shields/heater", lies = { scale = [0.85, 0.85, 0.85] } }
+parts.shine.emitter.tint = "#a9c4ff"

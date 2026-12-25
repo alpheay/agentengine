@@ -1,0 +1,5 @@
+# One of the guard.
+extends = "drone"
+spawned = true
+look.colors = { paint = "#8d2c37", shell = "#343945", glow = "#ffb02a" }
+parts.light.light.color = "#ffb02a"

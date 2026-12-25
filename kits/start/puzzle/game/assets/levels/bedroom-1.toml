@@ -1,0 +1,10 @@
+title = "Good morning, twin"
+best = 6
+tells = "Your twin does what you do, but as in a mirror: left is right."
+rows = """
+###########
+#2..N#.11.#
+#&n.6#.11.#
+#@...#....#
+###########
+"""

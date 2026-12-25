@@ -1,0 +1,38 @@
+# A small range without any art, for the tests.
+[entities.sky]
+sky = { mood = "day" }
+[entities.camera]
+camera = { fov = 40 }
+at = [6, 3, -3]
+rig = { kind = "orbit", target = "hero", also = ["bones"], distance = 6, pitch = -14, yaw = 60 }
+[entities.floor]
+at = [0, -0.5, 0]
+mesh.box.size = [40, 1, 40]
+material = { color = "#8d8a80", roughness = 0.95 }
+solid = {}
+surface = "dirt"
+[entities.wall]
+at = [0, 1.5, -12]
+mesh.box.size = [12, 3, 0.5]
+material = { color = "#a59c8c", roughness = 0.9 }
+solid = {}
+surface = "stone"
+[entities.hero]
+animator = { model = "dummy.glb", graph = "gunner" }
+character = {}
+turns = {}
+feet = { stay = true }
+health = { most = 100, team = "us" }
+[entities.hero.parts.gun]
+attached = { bone = "handslot.r", rotation = [0, -90, 0], position = [0.18, 0.1, 0] }
+mesh.box.size = [0.06, 0.12, 0.8]
+material = { color = "#30363d", roughness = 0.4, metallic = 0.8 }
+gun = { player = true, spread = 0, recoil = 0, shots = 6, magazine = 6, spare = 6, muzzle = [0, 0, -0.42] }
+[entities.bones]
+animator = { model = "dummy.glb", graph = "skeleton" }
+character = {}
+collider = { shape.capsule = { radius = 0.35, height = 1.7 }, offset = [0, 0.85, 0] }
+at = [0, 0, -8]
+transform.rotation = [0, 180, 0]
+health = { most = 200, team = "bones" }
+surface = "bone"

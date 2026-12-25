@@ -8,9 +8,14 @@ const SAME: &[(&str, &[&str])] = &[
     ("do", &["exec", "eval", "play", "script"]),
     ("list", &["status", "ps", "ls", "games"]),
     ("new", &["init", "create"]),
+    ("kits", &["kit", "pieces", "piece", "catalog", "library", "store", "templates"]),
+    ("add", &["install", "import"]),
+    ("recipes", &["recipe", "how", "howto", "cookbook", "examples", "example", "tutorial", "docs", "guide"]),
     ("check", &["lint", "validate"]),
+    ("critic", &["criticise", "criticize", "critique", "judge", "review", "rate"]),
     ("test", &["tests"]),
     ("compare", &["diff"]),
+    ("playtest", &["bots", "bot", "fuzz", "explore", "balance", "monkey", "autoplay"]),
     ("log", &["logs", "events", "output"]),
     ("step", &["tick", "ticks", "steps", "advance"]),
     ("state", &["get", "show", "print", "read", "query"]),
@@ -20,9 +25,12 @@ const SAME: &[(&str, &[&str])] = &[
     ("wait", &["sleep"]),
     ("resume", &["continue", "unpause"]),
     ("shot", &["screenshot", "picture", "snap", "capture"]),
+    ("motion", &["smooth", "smoothness", "jitter", "stutter", "judder", "feel"]),
     ("press", &["tap", "key"]),
     ("ui", &["widgets"]),
     ("controls", &["keys", "bindings"]),
+    ("tune", &["tweak", "adjust", "slider", "sliders", "dials", "panel"]),
+    ("player", &["preferences", "settings"]),
     ("describe", &["types", "schema", "components"]),
     ("stats", &["perf", "fps", "profile", "timings"]),
 ];
@@ -30,7 +38,7 @@ const SAME: &[(&str, &[&str])] = &[
 /// What is no command here, and what to do instead.
 const OTHERWISE: &[(&[&str], &str)] = &[
     (
-        &["spawn", "add"],
+        &["spawn"],
         "`set world/NAME {transform: {position: [0, 1, 0]}, mesh: {ball: {}}}` makes an entity, in a flat game with \
          `transform2` and `shape2`; `describe` lists the components",
     ),
@@ -43,11 +51,15 @@ const OTHERWISE: &[(&[&str], &str)] = &[
     (&["export", "package", "dist"], "`cargo run -- --export dist` builds the game for players"),
     (&["entities", "world", "tree"], "`state world --depth 1` lists the entities"),
     (&["find", "search", "grep"], "`state \"world/*crate*\"`: a * stands for any part of a name"),
-    (&["mouse", "pointer", "move"], "`click X Y`, or `input pointer X Y` without a click"),
+    (
+        &["mouse", "pointer", "move", "turn", "rotate"],
+        "`click X Y`, `input pointer X Y` without a click, or `input motion 40 0` to turn a view that has captured the \
+         mouse",
+    ),
     (&["look", "view"], "`shot` takes a picture, `inspect` tells what is in it, `state` shows values"),
     (
         &["effect", "effects", "assets", "prefabs", "models"],
-        "`describe assets` lists them; `sheet effect:NAME` shows one",
+        "`describe assets` lists those of the game; `sheet effect:NAME` shows one; `kits` lists finished ones",
     ),
     (&["commands"], "`describe commands` lists what `send` can give"),
 ];

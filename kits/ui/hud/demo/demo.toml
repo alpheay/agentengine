@@ -1,0 +1,43 @@
+# A dark cellar with a chest behind it, and a map in the corner.
+[values]
+map = """
+##T##T###T##
+#b..#..#..?#
+#@..'..+...T
+#...#..#N.c#
+##T##..##T##
+ #.....o.#
+ T..!....+.#
+ #o......#T#
+ ####'####
+    #.#
+    #X#
+    ###
+"""
+
+[entities.sky]
+prefab = "light-dungeon"
+sky = { lamps = 40, shadows = false, sun_energy = 0 }
+music = { name = "explore", heat = 0.2 }
+
+[entities.level]
+prefab = "dungeon/set"
+plan.ceiling = true
+plan.rows = "$map"
+plan.legend."!" = { prefab = "treasure/coins" }
+plan.legend.N = {}
+
+[entities.player]
+at = { letter = "@", rows = "$map", step = 3 }
+prefab = "knight"
+third_person = { player = true }
+transform.rotation = [0, -90, 0]
+
+[entities.friend]
+at = { letter = "N", rows = "$map", step = 3 }
+prefab = "mage"
+usable = { text = "Talk to", name = "Oskar", at = [0, 1.6, 0], reach = 2.2 }
+
+[entities.camera]
+prefab = "camera-behind"
+rig = { target = "player", distance = 3.6, yaw = -90 }

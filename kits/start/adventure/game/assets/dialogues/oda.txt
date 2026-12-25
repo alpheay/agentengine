@@ -1,0 +1,45 @@
+== hello
+if party:
+    oda: He asked whether I had grown. [wait 0.4] I said, a little.
+    oda: Talk to him, dear. He would like to say something, and does not know how one does that.
+else if quest.answer.open and not quest.answer.oda:
+    -> answer
+else if quest.answer.open:
+    oda: Tell the mayor about the cake. I have to find my good shoes.
+else if quest.below.open and not seen.letter:
+    -> letter
+else:
+    -> lake
+
+== lake
+if not seen.lake:
+    oda: Good evening. [wait 0.6] Oh! Not you, dear. But you can have one too.
+    you: Whom did you say it to?
+    oda: Nobody in particular. One says it to the other side of the lake, and then one waits a little.
+    oda: You are from the post! Is there something for me?
+    you: ... No. I am sorry.
+    oda: Never mind. It is only sixty years.
+> Sixty years?
+    oda: I invited somebody to my birthday once. The post said it takes three days.
+    you: ... We are *working* on that.
+> Who does not answer for sixty years?
+    oda: Somebody shy, I think.
+> Good evening, then. [bye]
+    oda: You see? It is not hard at all.
+
+== letter
+oda: You have one letter left. May I see the stamp? [wait 0.5] They were so *green*, then.
+oda: Take good care of that one, dear.
+
+== answer
+you: Grandma Oda? There is a letter for you.
+oda: For me?
+[take answer] [sound ui/tick]
+oda: It is all wet. [wait 0.4] "Dear Oda. *Yes.* Broom."
+oda: ... [wait 0.8]
+oda: I was right, then. It *is* his name.
+you: He thought that he was late.
+oda: I was going to be seven. There was cake, and a chair for him. I did not know yet how large he is.
+oda: I have baked one every year. Just in case.
+[quest answer oda]
+oda: Would you tell the mayor that we need a larger one?

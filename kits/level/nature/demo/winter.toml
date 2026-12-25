@@ -1,0 +1,34 @@
+# Pines in the snow, and the last way home before the night.
+[entities.sky]
+prefab = "light-sunset"
+
+[entities.ground]
+terrain = { size = [170, 170], height = 14, width = 50, flat = 7, seed = 8, stamps = [{ path = { points = [[-6, 60], [-1, 22], [2, 4], [-2, -10], [4, -26], [-10, -60]], width = 2.4, soft = 2 } }] }
+terrain_look = { theme = "snow", path = { color = "#c9c3c4" } }
+parts.forest.prefab = "nature/pines-winter"
+
+[entities.way]
+at = [1, 0, 0]
+[entities.way.parts]
+lantern = { prefab = "nature/lantern-post", at = [2.6, 0, 1], on_ground = {}, transform.rotation = [0, 90, 0] }
+lantern-2 = { prefab = "nature/lantern-post", at = [-4.6, 0, -9.5], on_ground = {}, transform.rotation = [0, -90, 0] }
+sign = { prefab = "nature/signpost", at = [3.4, 0, -2.4], on_ground = {}, look.texture = "textures/nature/winter.webp" }
+fence = { prefab = "nature/fence", at = [4.6, 0, 2.6], on_ground = {}, transform.rotation = [0, 78, 0], look.texture = "textures/nature/winter.webp" }
+fence-2 = { prefab = "nature/fence-broken", at = [4.9, 0, 5.6], on_ground = {}, transform.rotation = [0, 92, 0], look.texture = "textures/nature/winter.webp" }
+
+[entities.barbarian]
+prefab = "barbarian"
+at = [0.6, 0, -1.5]
+transform.rotation = [0, 160, 0]
+on_ground = {}
+animator.state = "wave"
+
+[entities.air]
+wind = { strength = 0.5 }
+parts.cold.prefab = "ambience-wind"
+
+[entities.eye]
+at = [1.4, 0, 6.6]
+on_ground = { offset = 1.9 }
+transform.rotation = [0, 6, 0]
+camera = { fov = 58 }

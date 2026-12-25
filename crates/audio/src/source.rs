@@ -409,6 +409,29 @@ impl Cursor {
         }
     }
 
+    /// Output frames until the moment of the source at `seconds` is read: 0 when that has just been, or
+    /// never comes. A loop comes back to it.
+    pub(crate) fn until(&self, source: &Source, seconds: f64, step: u64) -> usize {
+        let span = match &source.data {
+            Data::Samples(c) if c.mode == LoopMode::Forward => Some((c.begin as i64, c.end as i64)),
+            Data::Vorbis(s) if s.looping => Some((0, i64::from(s.length))),
+            _ => None,
+        };
+        let mut target = (seconds * f64::from(source.rate)).round() as i64;
+        if let Some((begin, end)) = span {
+            if target >= end {
+                target = begin + (target - end) % (end - begin);
+            }
+            // A little late is now. More is meant for the next round.
+            if target < self.index - i64::from(source.rate / 2).min((end - begin) / 4) {
+                target += end - begin;
+            }
+        }
+        let read = if self.started { self.fraction } else { ONE };
+        let left = (target + 1 - self.index).max(0) as u64 * ONE;
+        left.saturating_sub(read).div_ceil(step) as usize
+    }
+
     /// 16.16 phase and four-point cubic interpolation with two frames of latency.
     pub fn sample(&mut self, source: &mut Source, step: u64) -> Option<Frame> {
         while !self.started || self.fraction >= ONE {

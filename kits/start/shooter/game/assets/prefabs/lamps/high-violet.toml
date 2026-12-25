@@ -1,0 +1,7 @@
+# For the hall in which one holds out.
+spawned = true
+extends = "lamps/high"
+parts.panel.material.emission = "#fff0e0"
+parts.light.light.color = "#ffd8c8"
+parts.fill.light.color = "#8a6aff"
+parts.shade.material.color = "#ff4f8b"

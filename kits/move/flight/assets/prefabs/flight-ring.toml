@@ -1,0 +1,12 @@
+# A ring to fly through, for `move/flight`. It looks through the hole along -Z.
+spawned = true
+flight_ring = { radius = 7 }
+
+[parts.rim]
+transform.rotation = [90, 0, 0]
+mesh.torus = { radius = 7.6, thickness = 0.42 }
+material = { color = "#ffb62e", emission = "#ff9a1c", energy = 0.7, roughness = 0.5 }
+[parts.inner]
+transform.rotation = [90, 0, 0]
+mesh.torus = { radius = 7.05, thickness = 0.14 }
+material = { color = "#fff3cf", emission = "#fff0c0", energy = 1.4 }

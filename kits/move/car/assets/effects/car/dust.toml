@@ -1,0 +1,36 @@
+about = "Dust and crumbs of earth behind a wheel beside the road. For an emitter that is on as long as the wheel is there."
+duration = 1
+
+[emitters.dust]
+per_metre = 2.6
+shape = { disc = { radius = 0.15 } }
+direction = [0, 0.6, 1]
+spread = 25
+lifetime = [0.6, 1.2]
+speed = [0.8, 2]
+inherit = 0.15
+drag = 2
+gravity = -0.2
+size = { value = [0.9, 1.6], over_life = [[0, 0.35], [0.4, 1], [1, 1.7]] }
+color = ["#e0c79a", "#c4a675"]
+alpha = { value = 0.5, over_life = [[0, 0], [0.12, 1], [0.5, 0.55], [1, 0]] }
+angle = [0, 360]
+spin = [-60, 60]
+texture = "smoke"
+lit = true
+
+[emitters.crumbs]
+per_metre = 2.6
+shape = { disc = { radius = 0.12 } }
+direction = [0, 1, 0.8]
+spread = 28
+lifetime = [0.35, 0.7]
+speed = [2, 5]
+inherit = 0.35
+gravity = 14
+size = [0.04, 0.1]
+color = ["#6d5233", "#93734a"]
+alpha = [[0, 1], [0.8, 1], [1, 0]]
+angle = [0, 360]
+texture = "square"
+lit = true

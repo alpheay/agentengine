@@ -1,0 +1,42 @@
+# Light and quiet, for a game with much sky: paper, ink and one green.
+[colors]
+background = "#f1f3ec"
+surface = "#fbfaf4f7"
+raised = "#e4eae1"
+sunken = "#dbe3d9"
+line = "#24473d2e"
+text = "#1d332d"
+muted = "#4d655d"
+accent = "#28705f"
+on_accent = "#ffffff"
+good = "#28704a"
+warn = "#8c5410"
+bad = "#ab3a34"
+focus = "#28705f"
+scrim = "#e8ede4c4"
+shadow = "#1d332d40"
+
+[text]
+caption = 14
+body = 17
+large = 21
+heading = 30
+title = 76
+
+[space]
+gap = 10
+padding = 28
+margin = 36
+control = 44
+
+[radius]
+control = 22
+panel = 26
+
+[states]
+hover = 0.1
+press = 0.08
+
+[motion]
+change = 0.16
+enter = 0.24

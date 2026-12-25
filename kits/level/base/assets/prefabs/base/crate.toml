@@ -1,0 +1,7 @@
+# A crate. A blow that takes its `health` breaks it.
+spawned = true
+mesh.model.file = "models/base/crate.glb"
+surface = "metal"
+collider = { shape.box.size = [1.1, 1.05, 1.1], offset = [0, 0.525, 0] }
+health = { most = 30 }
+breaks = { effect = "scraps", sound = "thud-metal" }

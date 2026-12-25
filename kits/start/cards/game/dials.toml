@@ -1,0 +1,83 @@
+# What the panel (F1 in the window, or `agentengine tune`) offers first. The values themselves are in their own files.
+ask = "Play the first duel. Can you read every card of the foe, and do you never wait for the table?"
+
+[[dial]]
+group = "Time"
+name = "A card of the foe"
+path = "tune.toml/seconds/foe_card"
+min = 0.4
+max = 3
+unit = "s"
+hint = "It lies open so long before it flies to its cell. A click skips it."
+
+[[dial]]
+group = "Time"
+name = "A being lands"
+path = "tune.toml/seconds/lands"
+min = 0.1
+max = 1
+unit = "s"
+
+[[dial]]
+group = "Time"
+name = "It takes another one"
+path = "tune.toml/seconds/takes"
+min = 0.05
+max = 1
+unit = "s"
+hint = "One after the other, so a large strike takes longer."
+
+[[dial]]
+group = "Time"
+name = "The round is named"
+path = "tune.toml/seconds/round"
+min = 0
+max = 2
+unit = "s"
+
+[[dial]]
+group = "How hard it is"
+name = "Errors in the friendly game"
+path = "tune.toml/ease/0/errs"
+min = 0
+max = 20
+hint = "How far off the foes judge a move. 10 is worth a whole cell."
+
+[[dial]]
+group = "How hard it is"
+name = "Energy in the merciless game"
+path = "tune.toml/ease/2/more"
+min = 0
+max = 3
+hint = "So much more than you in each round. With any they draw a card more too."
+
+[[dial]]
+group = "How hard it is"
+name = "The long evening climbs"
+path = "tune.toml/climb"
+min = 0
+max = 2
+hint = "Energy that each foe has on top of the one before."
+
+[[dial]]
+group = "The table"
+name = "The hand"
+path = "table/hand/pile/size"
+min = 0.8
+max = 2.4
+hint = "How wide a card in it is. One you look at is larger."
+
+[[dial]]
+group = "The table"
+name = "The card you look at"
+path = "table/hand/pile/grows"
+min = 1
+max = 2.4
+
+[[dial]]
+group = "The table"
+name = "The lamp"
+path = "table/lamp/light2/energy"
+min = 0
+max = 1.5
+hint = "Lower is more candle and more evening."

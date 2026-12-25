@@ -1,0 +1,66 @@
+about = "Rock, cliffs, cobblestones, the blocks of a castle and a wall of fitted stones, painted to fit plain figures."
+tags = ["rock", "cliff", "cobblestone", "street", "castle", "dungeon", "wall", "texture", "material"]
+world = "space"
+made = "The script and its numbers are in `../ground/art/paint.py`."
+use = """
+# In a scene. The names: castle, cliff, cobblestone, rock and stone-wall.
+[entities.tower]
+at = [0, 2, -6]
+mesh.cylinder = { radius = 2, height = 4 }
+material = "castle"
+
+# With a change, `like` brings the rest. Moss between the stones, and a colder color:
+material = { like = "cobblestone", over = { by = "low", color = "#5d7a35", amount = 0.4 } }
+material = { like = "castle", color = "#a9b4c8" }
+
+# As the layers of a terrain:
+terrain_look = { cliff = "cliff", peak = "rock" }
+"""
+
+[picture]
+script = "step 60"
+
+[[from]]
+files = ["assets/textures/castle/"]
+title = "Medieval Blocks 03"
+author = "Rob Tuytel"
+licence = "CC0-1.0"
+source = "https://polyhaven.com/a/medieval_blocks_03"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/cliff/"]
+title = "Rocks011"
+author = "ambientCG"
+licence = "CC0-1.0"
+source = "https://ambientcg.com/a/Rocks011"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/cobblestone/"]
+title = "Cobblestone Floor 08"
+author = "Rob Tuytel"
+licence = "CC0-1.0"
+source = "https://polyhaven.com/a/cobblestone_floor_08"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/rock/"]
+title = "Rock030"
+author = "ambientCG"
+licence = "CC0-1.0"
+source = "https://ambientcg.com/a/Rock030"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/stone-wall/"]
+title = "Japanese Stone Wall"
+author = "Rico Cilliers, Charlotte Baglioni, Dario Barresi"
+licence = "CC0-1.0"
+source = "https://polyhaven.com/a/japanese_stone_wall"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"

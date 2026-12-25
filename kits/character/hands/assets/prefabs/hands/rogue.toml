@@ -1,0 +1,6 @@
+# The arms of a rogue alone, as somebody sees his own. Dark sleeves and gloves.
+spawned = true
+animator = { model = "models/hands/rogue-hands.glb", graph = "rogue" }
+
+[transform]
+position = [0, -1.2, -0.25]                     # Seen from the eye: a little too high, so that one sees what they do.

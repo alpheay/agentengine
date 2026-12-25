@@ -1,0 +1,7 @@
+# The same with a blue sign, and higher.
+extends = "race/tower"
+collider = { shape.box.size = [14, 42, 14], offset = [0, 21, 0] }
+parts.block = { at = [0, 22, 0], mesh.box.size = [14, 40, 14], material.color = "#566a9a" }
+parts.sign.material.emission = "#36c6ff"
+parts.top.at = [0, 42.3, 0]
+parts.house-on-top.at = [-2, 44, 0]

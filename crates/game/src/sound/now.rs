@@ -1,13 +1,15 @@
 //! What can be heard at the moment, for the loudspeaker and for somebody who has none.
-use super::SoundSource;
-use super::ear::Ear;
-use super::speaker::find;
+use super::names::{Turns, find, lasting};
+use super::score::{Score, Tune, VOLUME};
+use super::space::{Around, Whose};
+use super::{Music, SoundSource};
 use crate::game::{Place, Sound};
 use crate::inspect::round;
 use crate::library::Library;
 use agentengine_core::{Fault, Tick, Vec2};
 use agentengine_reflect::{Value, json};
 use agentengine_world::{Entity, Transform, Transform2, World};
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 /// So many ticks after its beginning a short sound still counts as one of the moment.
@@ -50,13 +52,40 @@ pub fn source(world: &World, entity: Entity, source: &SoundSource) -> Sound {
     }
 }
 
+/// A short sound that begins, for the loudspeaker.
+#[derive(Clone, Debug)]
+pub struct Cue {
+    pub sound: Sound,
+    /// Which of its files it is this time, or its name.
+    pub file: String,
+}
+impl Cue {
+    /// One of the interface.
+    pub fn plain(sound: Sound, library: &Library) -> Self {
+        let file = lasting(&sound.name, None, library);
+        Self { sound, file }
+    }
+}
+
+/// What a tick has asked of the music.
+#[derive(Clone, Copy, Default)]
+pub struct Asked<'a> {
+    pub music: Option<&'a Option<String>>,
+    pub heat: Option<f32>,
+    pub stingers: &'a [String],
+}
+
 /// Not a part of the state: it only looks at that.
 #[derive(Default)]
 pub struct Now {
     /// The entities whose [`SoundSource`] plays, with its file.
     playing: BTreeMap<Entity, String>,
-    recent: VecDeque<(Tick, String, Sound)>,
-    music: Option<String>,
+    recent: VecDeque<(Tick, String, Cue)>,
+    turns: Turns,
+    /// What the scene wants to be played, or else the code.
+    pub tune: Option<Tune>,
+    asked: Option<String>,
+    heat: f32,
     /// Files that are known to exist, or not.
     looked: BTreeSet<String>,
     library: u32,
@@ -66,25 +95,34 @@ impl Now {
     /// After a jump to another moment: what plays there is not new.
     pub fn jump(&mut self, world: Option<&World>) {
         self.recent.clear();
+        self.turns = Turns::default();
         self.playing = world.map(playing).unwrap_or_default();
     }
 
-    /// After each tick. Adds the sounds of entities that are new to those that the tick has told, and returns what the
-    /// log should tell.
+    /// After each tick. Returns what begins, with the sounds of entities that are new, and what the log should tell.
     pub fn hear(
         &mut self,
         world: Option<&World>,
         tick: Tick,
-        sounds: &mut Vec<Sound>,
-        music: Option<&Option<String>>,
-    ) -> Vec<Value> {
+        mut sounds: Vec<Sound>,
+        asked: Asked,
+        library: &Library,
+    ) -> (Vec<Cue>, Vec<Value>) {
         let mut told = Vec::new();
-        if let Some(music) = music
-            && *music != self.music
-        {
-            self.music.clone_from(music);
-            told.push(json!({"level": "debug", "music": music}));
+        if let Some(music) = asked.music {
+            self.asked.clone_from(music);
         }
+        self.heat = asked.heat.map_or(self.heat, |heat| if heat.is_finite() { heat.clamp(0., 1.) } else { 0. });
+        let tune = match world.and_then(|world| world.first::<Music>()) {
+            Some((_, music)) => Tune::of(music),
+            None => self.asked.clone().map(|name| Tune { heat: self.heat, ..Tune::new(name) }),
+        };
+        let name = |tune: &Option<Tune>| tune.as_ref().map(|tune| tune.name.clone());
+        if name(&tune) != name(&self.tune) {
+            told.push(json!({"level": "debug", "music": name(&tune)}));
+        }
+        self.tune = tune;
+        told.extend(asked.stingers.iter().map(|name| json!({"level": "debug", "stinger": name})));
         if let Some(world) = world
             && !self.is_same(world)
         {
@@ -110,13 +148,20 @@ impl Now {
         while self.recent.front().is_some_and(|(at, ..)| at.0 + RECENT <= tick.0) {
             self.recent.pop_front();
         }
+        let mut cues = Vec::with_capacity(sounds.len());
         for sound in sounds {
             let by = sound.by.zip(world).filter(|(entity, world)| world.contains(*entity));
             let by = by.map(|(entity, world)| world.label(entity)).unwrap_or_default();
-            told.push(event(sound, &by));
-            self.recent.push_back((tick, by, sound.clone()));
+            let cue = Cue { file: self.turns.next(&sound.name, library), sound };
+            let mut event = event(&cue.sound, &by);
+            if cue.file != cue.sound.name {
+                event["file"] = cue.file.as_str().into();
+            }
+            told.push(event);
+            self.recent.push_back((tick, by, cue.clone()));
+            cues.push(cue);
         }
-        told
+        (cues, told)
     }
 
     /// Whether nothing has begun or ended, as in most ticks.
@@ -129,15 +174,48 @@ impl Now {
     }
 
     /// Files that are named and do not exist or cannot be read, each once.
-    pub fn problems(&mut self, world: Option<&World>, sounds: &[Sound], library: &Library) -> Vec<Fault> {
+    pub fn problems(
+        &mut self,
+        world: Option<&World>,
+        sounds: &[Cue],
+        stingers: &[String],
+        library: &Library,
+    ) -> Vec<Fault> {
         if self.library != library.version() {
             self.library = library.version();
             self.looked.clear();
         }
-        let short = sounds.iter().map(|sound| (&sound.name, sound.by));
+        let short = sounds.iter().map(|cue| (&cue.sound.name, cue.sound.by));
         let long = self.playing.iter().map(|(entity, file)| (file, Some(*entity)));
         let mut faults = Vec::new();
-        for (file, by) in short.chain(long).chain(self.music.iter().map(|file| (file, None))) {
+        if let Some(tune) = &self.tune {
+            let score = |looked: &mut BTreeSet<String>, faults: &mut Vec<Fault>| {
+                // Another key than the sound of this name.
+                let new = looked.insert(format!("music {}", tune.name));
+                let score = if new || !stingers.is_empty() { Score::read(&tune.name, library) } else { return None };
+                score
+                    .map_err(|all| {
+                        if new {
+                            faults.extend(all)
+                        }
+                    })
+                    .ok()
+                    .map(|score| score.piece())
+            };
+            let piece = score(&mut self.looked, &mut faults);
+            for name in stingers {
+                let known = piece.as_ref().is_some_and(|piece| piece.stingers.contains_key(name));
+                if !known && self.looked.insert(format!("stinger {name}")) && find(name, library).is_err() {
+                    let known = piece.iter().flat_map(|piece| piece.stingers.keys()).map(String::as_str);
+                    let advice = agentengine_reflect::closest(name, known);
+                    let fix =
+                        format!("write it below `[stingers]` of `assets/music/{}.toml`, or name a file", tune.name);
+                    let fix = if advice.is_empty() { fix } else { format!("{advice}; or {fix}") };
+                    faults.push(Fault::new(format!("the music `{}` has no stinger `{name}`", tune.name)).fix(fix));
+                }
+            }
+        }
+        for (file, by) in short.chain(long) {
             if self.looked.contains(file) {
                 continue;
             }
@@ -150,25 +228,45 @@ impl Now {
         faults
     }
 
-    /// What somebody at this place hears, the loudest first. The player has chosen how loud everything and the music is.
+    /// What somebody at this place hears, the loudest first. The player has chosen how loud everything, the music, the
+    /// sounds and the speech are.
     pub fn list(
         &self,
-        world: Option<&World>,
+        around: &Around,
         tick: Tick,
-        ear: &Ear,
-        [all_of_it, music]: [f32; 2],
+        library: &Library,
+        [all_of_it, music, sounds, speech]: [f32; 4],
         most: usize,
     ) -> Vec<Value> {
-        let all_of_it = f64::from(all_of_it);
+        let (world, all_of_it) = (around.world, f64::from(all_of_it));
         let mut all: Vec<(f64, Value)> = Vec::new();
-        if let Some(file) = &self.music {
-            let loud = f64::from(super::speaker::MUSIC_VOLUME * music) * all_of_it;
-            all.push((loud, json!({"music": file, "loud": round(loud, 2)})));
+        if let Some(tune) = &self.tune {
+            let whole = f64::from(VOLUME * music * tune.volume) * all_of_it;
+            match Score::read(&tune.name, library) {
+                Ok(Score::Piece(piece)) => {
+                    let layers: Vec<_> = piece.levels(tune.heat).map(|(name, own)| (name, f64::from(own))).collect();
+                    let loud = layers.iter().map(|(_, own)| own * own).sum::<f64>().sqrt() * whole;
+                    let layers: serde_json::Map<String, Value> =
+                        layers.into_iter().map(|(name, own)| (name.into(), round(own, 2).into())).collect();
+                    let heat = round(tune.heat.into(), 2);
+                    all.push((
+                        loud,
+                        json!({"music": tune.name, "loud": round(loud, 2), "heat": heat, "layers": layers}),
+                    ));
+                }
+                _ => all.push((whole, json!({"music": tune.name, "loud": round(whole, 2)}))),
+            }
         }
+        let hearing = around.hearing().filter(|hearing| hearing.walls);
         let mut add = |sound: &Sound, by: &str, when: (&str, Value)| {
-            let heard = ear.hears(sound);
-            let loud = heard.loud * all_of_it;
+            let heard = around.ear.hears(sound);
+            let mut loud = heard.loud * all_of_it * f64::from(if sound.speech { speech } else { sounds });
+            let wall = if hearing.is_some() && loud > 0. { around.wall(sound.place, &Cell::new(0)) } else { 0. };
+            loud *= f64::from(agentengine_audio::db_to_linear(-14. * wall));
             let mut entry = json!({"sound": sound.name, "loud": round(loud, 3)});
+            if wall > 0.02 {
+                entry["muffled"] = json!(round(wall.into(), 2));
+            }
             if !by.is_empty() {
                 entry["by"] = by.into();
             }
@@ -188,12 +286,32 @@ impl Now {
                 add(&source(world, entity, own), &world.label(entity), ("goes_on", true.into()));
             }
         }
-        for (at, by, sound) in &self.recent {
-            add(sound, by, ("ticks_ago", tick.0.saturating_sub(at.0).into()));
+        for (at, by, cue) in &self.recent {
+            add(&cue.sound, by, ("ticks_ago", tick.0.saturating_sub(at.0).into()));
         }
         // Equal ones stay in their order.
         all.sort_by(|a, b| b.0.total_cmp(&a.0));
         all.into_iter().map(|(_, entry)| entry).take(most).collect()
+    }
+
+    /// The rooms that the ear is in, the one that is heard most first.
+    pub fn echo(around: &Around) -> Vec<Value> {
+        let measures = around.hearing().is_some_and(|hearing| hearing.measure);
+        let measured = if measures { around.measure(&Cell::new(0)) } else { None };
+        let answers = around.answers(&around.rooms(), measured.map(|measured| (0, measured)));
+        let told = answers.into_iter().map(|answer| {
+            let name = match answer.whose {
+                Whose::Room(entity) => around.world.map(|world| world.label(entity)).unwrap_or_default(),
+                Whose::Measured(_) => "measured".into(),
+            };
+            json!({
+                "room": name,
+                "part": round(answer.part.into(), 2),
+                "seconds": round(answer.reverb.decay[1].into(), 2),
+                "size": answer.reverb.size.map(|side| round(side.into(), 1)),
+            })
+        });
+        told.collect()
     }
 }
 

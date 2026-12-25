@@ -1,0 +1,3 @@
+# What swims at the end of a fishing line.
+spawned = true
+mesh.model.file = "models/tools/float.glb"

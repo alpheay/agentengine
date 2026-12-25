@@ -1,0 +1,4 @@
+# A red heart.
+spawned = true
+mesh.model.file = "models/treasure/heart.glb"
+attached.bone = "handslot.r"

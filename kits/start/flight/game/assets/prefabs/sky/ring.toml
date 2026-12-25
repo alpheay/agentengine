@@ -1,0 +1,22 @@
+# A ring to fly through, along -Z. `src/view.rs` paints its `light`, bright for the next one. The `heart` is only seen
+# then: through there it is worth more. How large the hole is for the rules says `ring` of the course.
+spawned = true
+flight_ring = { radius = 8 }
+
+[parts.hoop]
+transform.rotation = [90, 0, 0]
+mesh.torus = { radius = 9.6, thickness = 0.55 }
+material = { color = "#e9edf4", metallic = 0.3, roughness = 0.35 }
+[parts.clamp]
+at = [[0, 9.6, 0], [9.6, 0, 0], [0, -9.6, 0], [-9.6, 0, 0]]
+mesh.rounded_box = { size = [2.6, 2.6, 2.2], radius = 0.4 }
+material = { color = "#2b3340", metallic = 0.4, roughness = 0.4 }
+[parts.light]
+transform.rotation = [90, 0, 0]
+mesh.torus = { radius = 8.95, thickness = 0.3 }
+material = { color = "#cfe6ff", emission = "#cfe6ff", energy = 0.3, shadow = false }
+[parts.heart]
+transform.rotation = [90, 0, 0]
+transform.scale = [0.001, 0.001, 0.001]
+mesh.torus = { radius = 3.4, thickness = 0.13 }
+material = { color = "#ffffff", emission = "#fff1c4", energy = 1.6, shadow = false }

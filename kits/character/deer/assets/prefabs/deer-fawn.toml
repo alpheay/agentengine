@@ -1,0 +1,13 @@
+# Its young: half as high, with a large head and long legs.
+extends = "deer"
+spawned = true
+look.colors = { fur = "#d08a50", light = "#fff0d8" }
+build = { height = 0.55, width = 1.0, head = 1.3, legs = 1.08 }
+character.mass = 15
+
+# Its legs, and its body from the rump to the nose. So its head goes through no wall.
+[collider.shape.compound]
+parts = [
+    { shape.capsule = { radius = 0.18, height = 0.7 }, offset = [0, 0.35, 0] },
+    { shape.capsule = { radius = 0.094, height = 0.975 }, offset = [0, 0.591, -0.154], rotation = [-72, 0, 0] },
+]

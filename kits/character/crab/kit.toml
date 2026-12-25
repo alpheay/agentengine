@@ -1,0 +1,46 @@
+about = "A crab as large as a dog, for a platform game or a beach. It walks on six legs to all sides, jumps, snaps with each claw, strikes with both, hides behind them, threatens, dances, sleeps like a stone, gets hurt, falls on its back, and is flat when somebody jumps on it. Also a blue one and a golden one."
+tags = ["crab", "monster", "enemy", "platformer", "beach", "sea", "cute", "claws"]
+world = "space"
+made = "The model by art/crab.py from the file of the artist, with art/figure.py of `character/robot`, and then by `tidy`."
+use = """
+# In a scene. It walks up to 3 metres per second. It has 3,900 triangles.
+[entities.crab]
+prefab = "crab"                               # Or `crab-blue` or `crab-gold`.
+at = [0, 0, 0]
+turns.at = { entity = "player" }              # It always looks at the player, and so it walks to the side. Without this
+character.walk = [1.2, 0, 0]                  # it looks where it walks. A `walker` finds its own way.
+
+// In code, for an enemy: it snaps at whoever is near, first with the right claw and then with the left one.
+if let (Some(crab), Some(player)) = (self.world.find("crab"), self.world.find("player")) {
+    let way = self.world.global(player).origin - self.world.global(crab).origin;
+    let animator = self.world.get_mut::<Animator>(crab).unwrap();
+    if way.length() < 1.6 && step.tick.0.is_multiple_of(60) {
+        let blow = if step.tick.0.is_multiple_of(120) { "strike" } else { "strike_2" };
+        animator.play(blow, 0.1);             // `animator.is_in("hit")` tells when it hurts.
+    }
+    // Somebody jumps on it.
+    let falls = self.world.get::<Character>(player).unwrap().velocity.y < -1.;
+    if falls && way.y > 0.4 && Vec2::new(way.x, way.z).length() < 0.7 && self.world.has::<Character>(crab) {
+        self.world.get_mut::<Animator>(crab).unwrap().play("squash", 0.);
+        self.world.remove::<Character>(crab);                               // Nobody stands on it now.
+        self.world.remove::<Collider>(crab);
+        self.world.get_mut::<Character>(player).unwrap().velocity.y = 5.;
+    }
+}
+
+// Whatever else it does, once when something happens: `heavy`, `block` until something else, `blocked`, `taunt`, `look`,
+// `dance`, `sleep` and `rise`, `hurt`, `die`.
+"""
+
+[picture]
+scene = "demo"
+script = "step 36"
+
+[[from]]
+files = ["assets/models/crab.glb"]
+title = "Platformer Game Kit"
+author = "Quaternius"
+licence = "CC0-1.0"
+source = "https://quaternius.com/packs/ultimateplatformer.html"
+date = "2026-12-24"
+changed = "claws that open, legs that walk, light in the eyes, a mouth that shuts, new colors, a skeleton of its own, and new clips"

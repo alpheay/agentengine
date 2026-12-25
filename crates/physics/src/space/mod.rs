@@ -1,9 +1,11 @@
 //! Physics in space.
 #[path = "../shared/ask.rs"]
 mod ask;
+mod crouch;
 mod dim;
 #[path = "../shared/events.rs"]
 mod events;
+mod heights;
 #[path = "../shared/joints.rs"]
 mod joints;
 #[path = "../shared/look.rs"]
@@ -28,6 +30,7 @@ mod walk;
 pub use ask::{Filter, Hit};
 pub use dim::Place;
 pub use events::{Event, Touch};
+pub use heights::Heights;
 pub use overlay::{Line, Show};
 pub use parts::{Axis, Body, Character, Collider, Joint, JointKind, Piece, Shape};
 pub use physics::Physics;

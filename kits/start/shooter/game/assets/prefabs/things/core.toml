@@ -1,0 +1,54 @@
+# The heart of the reactor, 6 metres high. A cue gives it another colour: `sets."core.glow"` and `sets."core.light"`.
+spawned = true
+surface = "metal"
+collider = { shape.cylinder = { radius = 1.75, height = 6 }, offset = [0, 3, 0] }
+[parts.foot]
+at = [[0, 0.35, 0], [0, 5.65, 0]]
+mesh.cylinder = { radius = 1.8, height = 0.7 }
+material = { like = "metal-worn", color = "#3c4650" }
+[parts.ring]
+at = [[0, 0.78, 0], [0, 2.95, 0], [0, 5.22, 0]]
+mesh.torus = { radius = 1.45, thickness = 0.13 }
+material = { color = "#c9a23c", metallic = 0.8, roughness = 0.35 }
+[parts.plate]
+at = [0, 0.02, 0]
+mesh.cylinder = { radius = 3.1, height = 0.05 }
+material = { like = "metal-tread", color = "#39434a" }
+[parts.edge]
+at = [0, 0.05, 0]
+mesh.torus = { radius = 3.05, thickness = 0.06 }
+material = { color = "#c9a23c", metallic = 0.6, roughness = 0.4 }
+[parts.pipe]
+at = [[-9, 5.05, 0], [9, 5.05, 0]]
+transform.rotation = [0, 0, 90]
+mesh.cylinder = { radius = 0.38, height = 14.6 }
+material = { like = "metal-worn", color = "#7d5a3a" }
+[parts.pipe-long]
+at = [[0, 4.4, -10.5], [0, 4.4, 10.5]]
+transform.rotation = [90, 0, 0]
+mesh.cylinder = { radius = 0.3, height = 17.5 }
+material = { like = "metal-worn", color = "#4f6a72" }
+[parts.riser]
+at = [[-16, 5.65, 0], [16, 5.65, 0], [0, 5.3, -19], [0, 5.3, 19]]
+mesh.cylinder = { radius = 0.42, height = 1.8 }
+material = { like = "metal-worn", color = "#7d5a3a" }
+[parts.joint]
+at = [[-5, 5.05, 0], [-11, 5.05, 0], [5, 5.05, 0], [11, 5.05, 0]]
+transform.rotation = [0, 0, 90]
+mesh.cylinder = { radius = 0.5, height = 0.3 }
+material = { color = "#c9a23c", metallic = 0.7, roughness = 0.4 }
+[parts.glow]
+at = [0, 3, 0]
+mesh.cylinder = { radius = 0.75, height = 4.6 }
+material = { color = "#140400", emission = "#ff5a2a", energy = 4, shadow = false }
+[parts.glass]
+at = [0, 3, 0]
+mesh.cylinder = { radius = 1.36, height = 4.6 }
+material = { color = "#ffd8c81c", finish = "glass", roughness = 0.05, shadow = false }
+[parts.light]
+at = [[2.4, 3, 0], [-2.4, 3, 0], [0, 3, 2.4], [0, 3, -2.4]]
+light = { color = "#ff6a3a", energy = 5, range = 14 }
+[parts.sparks]
+at = [0, 1, 0]
+emitter.effect = "core"
+sound = { file = "machine-room", volume = 0.9, pitch = 0.6, range = 26 }

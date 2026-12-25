@@ -1,0 +1,63 @@
+# A monster, one unit high. Its clips are there for three sides, such as `walk-down`, `walk-up` and `walk-side`, which is to
+# the right, and `walks = { faces = "four", clips = ["idle", "walk", "hurt", "die"] }` of `move/flat-top-down` chooses them.
+pixels_per_unit = 16
+
+clips.idle-down = { frames = ["step-down-0", "step-down-1", "step-down-2", "step-down-3"], fps = 4, mode = "loop" }
+clips.walk-down = { frames = ["step-down-0", "step-down-1", "step-down-2", "step-down-3"], fps = 8, mode = "loop" }
+clips.hurt-down = { frames = ["white-down", "step-down-1", "step-down-1"], fps = 12, mode = "once" }
+clips.die-down = { frames = ["white-down", "smoke-0", "smoke-1", "smoke-2", "smoke-3", "smoke-4", "smoke-5", "none"], fps = 14, mode = "once" }
+clips.idle-up = { frames = ["step-up-0", "step-up-1", "step-up-2", "step-up-3"], fps = 4, mode = "loop" }
+clips.walk-up = { frames = ["step-up-0", "step-up-1", "step-up-2", "step-up-3"], fps = 8, mode = "loop" }
+clips.hurt-up = { frames = ["white-up", "step-up-1", "step-up-1"], fps = 12, mode = "once" }
+clips.die-up = { frames = ["white-up", "smoke-0", "smoke-1", "smoke-2", "smoke-3", "smoke-4", "smoke-5", "none"], fps = 14, mode = "once" }
+clips.idle-side = { frames = ["step-side-0", "step-side-1", "step-side-2", "step-side-3"], fps = 4, mode = "loop" }
+clips.walk-side = { frames = ["step-side-0", "step-side-1", "step-side-2", "step-side-3"], fps = 8, mode = "loop" }
+clips.hurt-side = { frames = ["white-side", "step-side-1", "step-side-1"], fps = 12, mode = "once" }
+clips.die-side = { frames = ["white-side", "smoke-0", "smoke-1", "smoke-2", "smoke-3", "smoke-4", "smoke-5", "none"], fps = 14, mode = "once" }
+
+[frames]
+none = [57, 42, 1, 1]
+smoke-0 = [46, 42, 11, 11]
+smoke-1 = [103, 0, 17, 16]
+smoke-2 = [82, 0, 21, 20]
+smoke-3 = [56, 0, 26, 23]
+smoke-4 = [29, 0, 27, 25]
+smoke-5 = [0, 0, 29, 27]
+step-down-0 = [94, 27, 16, 13]
+step-down-1 = [0, 27, 16, 15]
+step-down-2 = [94, 27, 16, 13]
+step-down-3 = [16, 27, 16, 15]
+step-side-0 = [110, 27, 14, 13]
+step-side-1 = [64, 27, 15, 14]
+step-side-2 = [110, 27, 14, 13]
+step-side-3 = [79, 27, 15, 14]
+step-up-0 = [0, 42, 16, 13]
+step-up-1 = [32, 27, 16, 15]
+step-up-2 = [0, 42, 16, 13]
+step-up-3 = [48, 27, 16, 15]
+white-down = [16, 42, 16, 13]
+white-side = [32, 42, 14, 13]
+white-up = [16, 42, 16, 13]
+
+[pivots]
+smoke-0 = [0.454545, 0.181818]
+smoke-1 = [0.529412, 0.125000]
+smoke-2 = [0.523810, 0.200000]
+smoke-3 = [0.500000, 0.130435]
+smoke-4 = [0.518519, 0.160000]
+smoke-5 = [0.517241, 0.185185]
+step-down-0 = [0.500000, -0.076923]
+step-down-1 = [0.500000, 0.000000]
+step-down-2 = [0.500000, -0.076923]
+step-down-3 = [0.500000, 0.000000]
+step-side-0 = [0.500000, -0.076923]
+step-side-1 = [0.466667, -0.071429]
+step-side-2 = [0.500000, -0.076923]
+step-side-3 = [0.533333, -0.071429]
+step-up-0 = [0.500000, -0.076923]
+step-up-1 = [0.500000, 0.000000]
+step-up-2 = [0.500000, -0.076923]
+step-up-3 = [0.500000, 0.000000]
+white-down = [0.500000, -0.076923]
+white-side = [0.500000, -0.076923]
+white-up = [0.500000, -0.076923]

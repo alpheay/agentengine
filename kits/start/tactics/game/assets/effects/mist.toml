@@ -1,0 +1,18 @@
+about = "A few clouds that drift over the sea, below a board."
+duration = 60
+warm_up = 50
+
+[emitters.high]
+rate = 0.5
+shape = { box = { size = [150, 5, 150] } }
+direction = [1, 0, 0.3]
+spread = 6
+lifetime = [38, 50]
+speed = [0.7, 1.2]
+size = [12, 26]
+color = "#ffffff"
+alpha = { value = 0.34, over_life = [[0, 0], [0.15, 1], [0.85, 1], [1, 0]] }
+angle = [0, 360]
+texture = "smoke"
+lit = true
+soft = 3

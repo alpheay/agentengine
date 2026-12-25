@@ -1,0 +1,3 @@
+# A small pile of coins.
+spawned = true
+mesh.model.file = "models/treasure/coins.glb"

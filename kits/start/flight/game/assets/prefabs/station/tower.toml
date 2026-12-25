@@ -1,0 +1,18 @@
+# A house on the wall, with lights and a mast.
+spawned = true
+[parts.block]
+at = [0, 15, 4]
+mesh.rounded_box = { size = [16, 30, 14], radius = 0.8 }
+material = { color = "#ffffff", texture = "textures/sky/windows.png", emission_texture = "textures/sky/windows-lit.png", emission = "#ffd9a0", energy = 1.2, roughness = 0.4, tile = 16, mapping = "own" }
+[parts.cap]
+at = [0, 31, 4]
+mesh.rounded_box = { size = [18, 2.6, 16], radius = 0.6 }
+material = { color = "#e0762f", roughness = 0.5 }
+[parts.mast]
+at = [3, 41, 4]
+mesh.cylinder = { radius = 0.35, height = 18 }
+material = { color = "#39424f", metallic = 0.5, roughness = 0.45 }
+[parts.lamp]
+at = [3, 50.4, 4]
+mesh.ball.radius = 0.9
+material = { color = "#201010", emission = "#ff5a4a", energy = 3, shadow = false }

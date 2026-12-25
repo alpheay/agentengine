@@ -1,0 +1,16 @@
+# A bolt of a crossbow: short, fast and nearly straight. For `gun.flies`.
+spawned = true
+mesh.model.file = "models/shot-arrow.glb"
+transform.scale = [0.75, 0.75, 0.75]
+
+[shot]
+speed = 55
+falls = 9.8
+thick = 0.03
+seconds = 4
+sticks = 12
+sound = "arrow-hit"
+
+[parts.air]
+at = [0, 0, 0.7]
+emitter.effect = "shot-trail"

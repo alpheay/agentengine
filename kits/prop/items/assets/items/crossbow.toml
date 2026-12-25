@@ -1,0 +1,15 @@
+name = "Crossbow"
+text = "Slow to load, and quick to say no."
+kind = "weapon"
+cell = [2, 1]
+rank = 1
+worth = 160
+weight = 4
+prefab = "bows/crossbow"
+held = "arms/crossbow"
+lies = { position = [0.001, -0.147, 0.22], rotation = [35, 0, 0] }
+place = "hand"
+both = true
+graph = "pistol"
+harm = 42
+ammo = "bolts"

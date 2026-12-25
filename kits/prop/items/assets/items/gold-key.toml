@@ -1,0 +1,11 @@
+name = "Golden Key"
+text = "Nobody makes a key like this for a broom cupboard."
+kind = "key"
+cell = [3, 5]
+rank = 3
+stack = 5
+worth = 0
+weight = 0.1
+prefab = "treasure/gold-key"
+lies = { position = [-0.08, -0.135, 0.0], rotation = [0, 0, 60] }
+opens = "gold"

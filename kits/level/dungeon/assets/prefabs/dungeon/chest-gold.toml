@@ -1,0 +1,11 @@
+# A chest full of gold that opens when somebody uses it.
+spawned = true
+mesh.model.file = "models/dungeon/chest-gold.glb"
+surface = "wood"
+collider = { shape.box.size = [1.2, 0.45, 0.93], offset = [0, 0.22, -0.02] }
+
+# Its origin is at the hinge.
+[parts.lid]
+at = [0, 0.38, 0.42]
+mesh.model.file = "models/dungeon/chest-gold-lid.glb"
+opens = { by = "hand", reach = 2.2, turn = [70, 0, 0], seconds = 0.5, sounds = ["chest-open", "chest-close"] }

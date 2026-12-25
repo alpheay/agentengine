@@ -1,0 +1,5 @@
+# Where two hedges meet. Its origin is in the corner, and its arms go to +X and to +Z.
+spawned = true
+mesh.model.file = "models/nature/hedge-corner.glb"
+surface = "leaves"
+solid = {}

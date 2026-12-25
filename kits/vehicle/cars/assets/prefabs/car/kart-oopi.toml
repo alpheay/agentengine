@@ -1,0 +1,10 @@
+# The kart with another driver, and in the same colour.
+spawned = true
+extends = "car/kart"
+
+[parts.body]
+look.colors = { "#9587e4" = "#499c8c" }
+
+[parts.body.parts.driver]
+look.colors = { "#dddde9" = "#43a896" }
+mesh.model.part = "oopi"

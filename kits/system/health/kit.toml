@@ -1,0 +1,32 @@
+about = "Health, teams and damage for anybody and anything: who can take how much, who is a friend, what a blow does. Armour, shields, healing, revival, fire and poison that go on, safe moments after a blow, and weakness to fire or ice."
+tags = ["health", "damage", "hit points", "life", "hp", "team", "heal", "die", "resistance", "armour", "shield", "poison", "burn", "revive", "combat"]
+world = "any"
+use = """
+# In a scene or prefab, beside what the entity has already:
+health = { most = 100, team = "us", mercy = 40 }      # `mercy`: ticks after a blow in which nothing else hurts.
+health = { most = 30, team = "bones", takes = { fire = 2, arrow = 0.5 }, armour = 3 }   # 3 points off each blow.
+guard = { up = true, most = 40 }                      # A shield for what comes from the front, until it breaks.
+
+// In src/state.rs, at the top:
+use crate::kit::health::{self, Ailment, Blow, Health};
+
+// Once in each `step`. What fire and poison take comes back like any other hit:
+let mut hits = health::step(&mut self.world);
+
+// To hurt somebody. Friends, somebody safe and somebody down are not hurt:
+let hit = health::hurt(&mut self.world, Blow { to: Some(enemy), by: Some(player), harm: 12., ..Blow::default() });
+if hit.is_death() {
+    self.score += 1;
+}
+// It burns on, 5 points in a second for 3 seconds:
+health::ail(&mut self.world, &hit, Some(&Ailment { kind: "fire".into(), harm: 5., seconds: 3., by: None }));
+hits.push(hit);
+
+// To ask: `health.left()`, `health.share()` from 0 to 1, `health.is_down()`. To heal: `health.heal(20.)`,
+// `health.cure("poison")`, and back from the dead with half of it: `health.revive(0.5)`,
+// with `moves::rise(..)` of `system/moves` for a figure.
+// `system/fight` and `system/shoot` make the blows, `feel/hit` and `feel/numbers` show them.
+"""
+
+[picture]
+script = "step 170"

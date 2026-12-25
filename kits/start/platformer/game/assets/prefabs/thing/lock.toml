@@ -1,0 +1,6 @@
+# Opens for a key, with all that touch it.
+spawned = true
+lock = {}
+solid = {}
+collider2 = { shape.box.size = [1, 1], friction = 0 }
+sprite = { image = "sprites/platformer/things.webp", frame = "lock-yellow", layer = 1 }

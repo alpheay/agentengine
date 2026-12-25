@@ -36,6 +36,7 @@ dependencies = [
  "agentengine-core",
  "agentengine-game",
  "agentengine-gpu",
+ "agentengine-land",
  "agentengine-nav",
  "agentengine-particles",
  "agentengine-physics",
@@ -62,7 +63,9 @@ dependencies = [
  "agentengine-reflect",
  "agentengine-testkit",
  "agentengine-world",
+ "image",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -121,6 +124,8 @@ dependencies = [
  "serde_json",
  "tempfile",
  "toml",
+ "windows-sys 0.61.2",
+ "zune-jpeg",
 ]
 
 [[package]]
@@ -148,6 +153,7 @@ dependencies = [
  "agentengine-core",
  "agentengine-game",
  "agentengine-gpu",
+ "agentengine-land",
  "agentengine-nav",
  "agentengine-particles",
  "agentengine-physics",
@@ -179,6 +185,16 @@ dependencies = [
  "objc2 0.6.5",
  "pollster",
  "wgpu",
+]
+
+[[package]]
+name = "agentengine-land"
+version = "0.1.0"
+dependencies = [
+ "agentengine-core",
+ "agentengine-reflect",
+ "agentengine-testkit",
+ "agentengine-world",
 ]
 
 [[package]]
@@ -1474,6 +1490,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kits"
+version = "0.1.0"
+dependencies = [
+ "agentengine-game",
+ "image",
+ "toml",
+]
+
+[[package]]
 name = "kqueue"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2717,6 +2742,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "recipes"
+version = "0.1.0"
+dependencies = [
+ "agentengine-game",
+ "agentengine-reflect",
+ "agentengine-remote",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
 name = "redox_syscall"
 version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3401,6 +3437,13 @@ checksum = "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64"
 dependencies = [
  "js-sys",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "valley"
+version = "0.1.0"
+dependencies = [
+ "agentengine-game",
 ]
 
 [[package]]

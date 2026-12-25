@@ -1,0 +1,7 @@
+# The other robot, which does everything as in a mirror.
+spawned = true
+on_grid = {}
+[parts.body.parts.figure]
+prefab = "robot-white"
+remove = ["character", "collider", "feet", "turns"]
+transform.scale = [0.82, 0.82, 0.82]

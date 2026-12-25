@@ -96,7 +96,8 @@ pub struct Collider {
     pub restitution: f32,
     /// Notices others without stopping them.
     pub sensor: bool,
-    /// Stops only what comes from above, along its own Y. For platforms to jump up through.
+    /// Stops only what comes from above, along its own Y. For platforms to jump up through. Whoever walks onto it from the
+    /// side falls through where it is higher than their floor, so a lift that is entered on foot goes without this.
     pub one_way: bool,
     /// From the origin of the entity.
     pub offset: Vec3,
@@ -335,7 +336,7 @@ pub enum JointKind {
 
 /// Somebody who walks: up slopes and steps, along walls, on moving platforms. It moves the entity
 /// by itself in every step. Give it a [`Collider`], or it gets a capsule 1.8 metres high, and no
-/// [`Body`].
+/// [`Body`]. Somebody through whom all may walk keeps the collider, with `hits` empty: without one it would get its own.
 #[derive(Clone, Debug, PartialEq, Reflect, Component)]
 #[reflect(default)]
 pub struct Character {
@@ -348,6 +349,10 @@ pub struct Character {
     pub jump: f32,
     /// Fall through the one-way platform that it stands on. It is false again afterwards.
     pub drop: bool,
+    /// Make itself so high, in metres, with its feet where they are: 1.1 goes under a table. `null` stands up again, as
+    /// soon as there is room for it.
+    #[reflect(added, min = 0)]
+    pub crouch: Option<f32>,
     /// Its own velocity. On something that moves, compared to that. Change it for a blow or a
     /// jump in the air.
     #[reflect(live)]
@@ -361,6 +366,12 @@ pub struct Character {
     /// Away from the wall that stopped it in the last step. Set by the physics.
     #[reflect(live)]
     pub wall: Option<Vec3>,
+    /// Away from the ground on which it slides down, because that is too steep to stand on. Set by the physics.
+    #[reflect(live, added)]
+    pub steep: Option<Vec3>,
+    /// How high its collider is when it stands, and where, while it crouches. Set by the physics.
+    #[reflect(memory, added)]
+    pub tall: Option<[f32; 2]>,
     /// The steepest ground that it can stand on, in degrees.
     #[reflect(min = 0, max = 89)]
     pub max_slope: f32,
@@ -378,6 +389,10 @@ pub struct Character {
     pub air_acceleration: f32,
     /// 0 flies: `walk` then counts in every direction, and there is no ground.
     pub gravity_scale: f32,
+    /// How hard it is pulled down, in metres per second per second, in place of the gravity of the world. So a jump is as
+    /// high and as long as the game wants it, whatever pulls the crates.
+    #[reflect(added, min = 0)]
+    pub gravity: Option<f32>,
     /// The force on the bodies that it walks into, in newtons.
     #[reflect(min = 0)]
     pub push: f32,
@@ -394,16 +409,20 @@ impl Default for Character {
             walk: Vec3::ZERO,
             jump: 0.,
             drop: false,
+            crouch: None,
             velocity: Vec3::ZERO,
             on_ground: false,
             ground: None,
             wall: None,
+            steep: None,
+            tall: None,
             max_slope: 50.,
             step_height: 0.3,
             snap: 0.2,
             acceleration: 60.,
             air_acceleration: 15.,
             gravity_scale: 1.,
+            gravity: None,
             push: 300.,
             mass: 80.,
             up: Vec3::UP,

@@ -1,0 +1,3 @@
+# A green banner on a wall. Its origin is at the foot of the wall.
+spawned = true
+mesh.model.file = "models/dungeon/banner-green.glb"

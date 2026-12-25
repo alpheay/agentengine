@@ -1,0 +1,19 @@
+name = "Stew"
+text = "Everything that was left on Friday. It helps for a while."
+kind = "food"
+cell = [3, 6]
+rank = 1
+stack = 3
+worth = 20
+weight = 1.2
+prefab = "food/stew"
+lies = { position = [0.0, -0.067, -0.032], rotation = [20, 0, 0] }
+
+[used]
+play = "drink"
+sound = "eat"
+effect = "item-heal"
+seconds = 0.8
+heal = 25
+lasts = 30
+adds = { heals = 2 }

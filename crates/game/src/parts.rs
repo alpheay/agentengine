@@ -6,8 +6,12 @@ use crate::session::{Session, State};
 use crate::view::Sight;
 use std::path::Path;
 
+mod fight;
+mod land;
 mod layers;
 mod leaves;
+mod materials;
+mod player;
 mod sounds;
 mod ways;
 
@@ -23,6 +27,9 @@ struct Parts {
 impl Game for Parts {
     const NAME: &str = "parts";
     type Command = ();
+    fn types(types: &mut Types) {
+        types.files::<Cake>("cakes").scenes_in("cakes");
+    }
     fn new(start: &mut Start) -> Result<Self> {
         Ok(Self {
             world: start.load("main")?,
@@ -44,6 +51,14 @@ impl Game for Parts {
     fn world_mut(&mut self) -> Option<&mut World> {
         Some(&mut self.world)
     }
+}
+
+/// A kind of files that only this game has.
+#[derive(Clone, Default, Reflect)]
+#[reflect(default)]
+struct Cake {
+    /// How many can eat of it.
+    slices: u32,
 }
 
 fn write(root: &Path, file: &str, text: impl AsRef<[u8]>) {
@@ -294,6 +309,83 @@ fn files_of_sprites_effects_and_graphs_are_found_and_read_again() {
     assert!(wrong.len() == 1 && wrong[0].line == 5 && wrong[0].fix.contains("color"), "{told:?}");
 }
 
+/// After a saved game is loaded the model is known, so a game that asks in the tick of the spawn must hear the same.
+#[test]
+fn what_somebody_can_do_is_known_in_the_tick_in_which_they_come() {
+    let folder = tempfile::tempdir().unwrap();
+    write(folder.path(), "scenes/main.toml", "[entities.table]\nat = [0, 0, 0]");
+    let host = host(folder.path());
+    let base = host.session.base();
+    let mut world = World::new();
+    let who = world.spawn("somebody");
+    world.insert(who, Animator { model: "mannequin".into(), graph: "person".into(), ..Animator::default() });
+    let can =
+        |library: &agentengine_animation::Library| library.movement(world.get(who)?, "jump").is_some().then_some(());
+    assert_eq!(can(&base.library.figures()), None);
+    assert_eq!(can(&base.library.figures_of(&world)), Some(()));
+}
+
+#[test]
+fn a_game_has_kinds_of_files_of_its_own() {
+    let folder = tempfile::tempdir().unwrap();
+    let root = folder.path();
+    write(root, "scenes/main.toml", "[entities.table]\nat = [0, 0, 0]");
+    write(root, "cakes/lemon.toml", "slices = 8");
+    write(root, "cakes/small/plum.toml", "slice = 6");
+    let mut host = host(root);
+    let slices =
+        |host: &Host<Parts>| host.session.world().unwrap().files::<Cake>().get("lemon").map(|cake| cake.slices);
+    assert_eq!(slices(&host), Some(8));
+    let told = faults(&host).join("\n");
+    assert!(told.contains("assets/cakes/small/plum.toml:1") && told.contains("`slices`"), "{told}");
+    let text = crate::describe::describe::<Parts>(host.session.base(), "cakes").unwrap();
+    assert!(text.contains("How many can eat") && text.contains("lemon, small/plum"), "{text}");
+
+    // Each of them is something to begin with, as `start.scene`.
+    assert_eq!(host.session.base().names::<Parts>(), ["lemon", "small/plum", "main"]);
+    assert!(crate::session::first::<Parts>(1, Some("lemon"), host.session.base(), &Default::default()).is_ok());
+
+    // A change counts in the running game, also with `reload`, and a mistake keeps the last good one.
+    write(root, "cakes/lemon.toml", "slices = 12");
+    let began = std::time::Instant::now();
+    while slices(&host) != Some(12) {
+        assert!(began.elapsed().as_secs() < 5, "the file was not read again");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        step(&mut host, 1);
+    }
+    write(root, "cakes/lemon.toml", "slices = -1");
+    assert!(host.reload().iter().any(|fault| fault.file == "assets/cakes/lemon.toml"));
+    assert_eq!(slices(&host), Some(12));
+}
+
+#[test]
+fn figures_play_the_clips_of_a_file_that_their_graph_names() {
+    let folder = tempfile::tempdir().unwrap();
+    let root = folder.path();
+    // The mannequin as a file, under another name: a body, and a library of clips.
+    write(root, "hero.glb", agentengine_animation::MANNEQUIN);
+    write(root, "animations/person.glb", agentengine_animation::MANNEQUIN);
+    let graph = |file: &str| format!("clips_from = [\"mannequin\", \"{file}\"]\n[states.go]\nclip = \"walk\"\n");
+    write(root, "animations/shared.toml", graph("animations/preson.glb"));
+    write(
+        root,
+        "scenes/main.toml",
+        "[entities.hero]\nat = [0, 0, 0]\nanimator = { model = \"hero.glb\", graph = \"shared\" }",
+    );
+    let mut host = host(root);
+    step(&mut host, 1);
+    host.take(&with(&[])).unwrap();
+    let told = faults(&host).join("\n");
+    assert!(told.contains("shared.toml:1") && told.contains("person.glb"), "{told}");
+
+    // The file is read once it is named right, while the game runs.
+    write(root, "animations/shared.toml", graph("animations/person.glb"));
+    assert_eq!(host.reload(), []);
+    step(&mut host, 2);
+    let library = &host.session.state.base.library;
+    assert!(library.figures().has_clips("animations/person.glb"));
+}
+
 #[test]
 fn describe_tells_how_files_are_written_and_the_component_first() {
     let (_folder, host) = game(&FLAT.replace("[entities.ground]", "[entities.ground2]"));
@@ -307,6 +399,11 @@ fn describe_tells_how_files_are_written_and_the_component_first() {
             .map(|line| format!("{line}\n"))
             .collect()
     };
+    // One that is only a text, and a field of the code.
+    assert!(
+        about("surface").starts_with("// What something is made of") && about("surface").ends_with("\nsurface: text\n")
+    );
+    assert!(about("quick_effects").contains("of `Settings`"));
     let (sheets, effects) = (about("sheets"), about("effects"));
     let sheet = &sheets[..sheets.find("Sheet {").unwrap()];
     let value: Value = agentengine_core::table::parse("hero.toml", &example(sheet)).unwrap();
@@ -316,9 +413,18 @@ fn describe_tells_how_files_are_written_and_the_component_first() {
     let effect = &effects[..effects.find("Effect {").unwrap()];
     agentengine_particles::read("effects/dust.toml", &example(effect)).unwrap();
     assert!(effects.contains("lifetime"), "{effects}");
+    let graphs = about("graphs");
+    let mut library = agentengine_animation::Library::new();
+    let graph = &graphs[..graphs.find("\nWhat the step tells").unwrap()];
+    library.add_graph("fighter", "fighter.toml", &example(graph)).unwrap();
+    assert!(crate::figures::TOLD.iter().all(|name| graphs.contains(name)), "{graphs}");
     // Both the physics and the pictures have a `Shape2`. Who asks for a component wants that one first.
     let shape = about("shape2");
     assert!(shape.find("by_y").unwrap() < shape.find("hull").unwrap(), "{shape}");
+    // What a rig remembers for itself is a line, and not three types.
+    let rig = about("rig");
+    assert!(rig.contains("RigKind = one of") && !rig.contains("glide") && !rig.contains("Blend {"), "{rig}");
+    assert!(about("Motion").contains("glide"));
 }
 
 #[test]
@@ -437,6 +543,52 @@ fn a_walker_finds_its_way_around_the_scenery_by_itself() {
     assert!(host.session.state.game.navigation.mesh.version() > version);
 }
 
+/// A level at the origin holds its floor, its walker and its goal. The door shuts nobody out: it is told to be no ground.
+const HALL: &str = r##"
+[entities.camera]
+at = [0, 6, 6]
+camera = {}
+[entities.level]
+transform = {}
+[entities.level.parts.floor]
+at = [0, -0.1, 0]
+collider = { shape.box.size = [12, 0.2, 6] }
+[entities.level.parts.left]
+at = [0, 1, -2]
+collider = { shape.box.size = [0.3, 2, 2] }
+[entities.level.parts.right]
+at = [0, 1, 2]
+collider = { shape.box.size = [0.3, 2, 2] }
+[entities.level.parts.door]
+at = [0, 1, 0]
+body.kind = "kinematic"
+collider = { shape.box.size = [0.3, 2, 2] }
+obstacle = { radius = 0, height = 0 }
+[entities.level.parts.guard]
+at = [-3, 0.9, 0]
+character = {}
+walker = { goal.point = [3, 0, 0], speed = 3 }
+"##;
+
+#[cfg(feature = "physics")]
+#[test]
+fn a_walker_that_is_part_of_a_level_walks_and_plans_through_a_door() {
+    let (_folder, mut host) = game(HALL);
+    step(&mut host, 60);
+    let world = &host.session.state.game.world;
+    let guard = world.find("level.guard").unwrap();
+    let walker = world.get::<Walker>(guard).unwrap();
+    let x = world.global(guard).origin.x;
+    assert!((-0.8..-0.3).contains(&x), "it stands at the door: {x}");
+    assert!(walker.path().last().unwrap().x > 2.9, "and knows a way through it");
+    // Its own body is not in its way.
+    let door = world.find("level.door").unwrap();
+    host.session.state.game.world.despawn(door);
+    step(&mut host, 120);
+    assert!(host.session.state.game.world.global(guard).origin.x > 2.5);
+    assert_eq!(faults(&host), Vec::<String>::new());
+}
+
 const MAZE: &str = r##"
 [entities.camera]
 at = [6, 4]
@@ -488,6 +640,43 @@ fn a_tile_map_is_ground_and_wall_without_code() {
     assert!((place("rat") - Vec2::new(10.5, 5.5)).length() < 0.3, "{:?}", place("rat"));
     // The ball fell onto the lowest row.
     assert!((place("ball").y - 1.3).abs() < 0.05, "{:?}", place("ball"));
+}
+
+const HILL: &str = r##"
+[entities.camera]
+at = [4, 2]
+camera2 = { height = 5 }
+[entities.level]
+at = [0, 0]
+solid = {}
+[entities.level.tilemap]
+sets = ["hill.png"]
+[[entities.level.tilemap.layers]]
+cells.legend = { X = "0", S = "1" }
+cells.rows = [
+    "XS......",
+    "XXS....X",
+    "XXXXXXXX",
+]
+[entities.ball]
+at = [1.2, 3.3]
+body2 = {}
+collider2 = { shape.ball.radius = 0.3, friction = 1 }
+"##;
+
+#[test]
+fn a_ball_rolls_down_the_slopes_of_a_map() {
+    let folder = tempfile::tempdir().unwrap();
+    let root = folder.path();
+    write(root, "scenes/main.toml", HILL);
+    write(root, "hill.png", sheet());
+    write(root, "hill.toml", "grid = { size = [16, 16] }\ntags.solid = [0]\nslopes = { 1 = [1, 0] }");
+    let mut host = host(root);
+    step(&mut host, 240);
+    assert_eq!(faults(&host), Vec::<String>::new());
+    let world = &host.session.state.game.world;
+    let ball = world.get::<Transform2>(world.find("ball").unwrap()).unwrap().position;
+    assert!(ball.x > 3.5 && (ball.y - 1.3).abs() < 0.05, "{ball:?}");
 }
 
 #[test]
@@ -570,7 +759,7 @@ impl<const SHOWS: bool> Game for Forgetful<SHOWS> {
     }
 }
 
-/// Moves its body until a menu opens.
+/// Moves its body between a title and a menu that opens later.
 #[derive(Clone, Reflect)]
 struct Waits {
     world: World,
@@ -587,8 +776,10 @@ impl Game for Waits {
         Ok(Self { world, physics: Physics2::new() })
     }
     fn step(&mut self, step: &mut Step<()>) {
-        if step.tick.0 < 100 {
-            step.physics2(&mut self.world, &mut self.physics);
+        match step.tick.0 {
+            0..10 => step.waits(),
+            10..100 => step.physics2(&mut self.world, &mut self.physics),
+            _ => {}
         }
     }
     fn world(&self) -> Option<&World> {

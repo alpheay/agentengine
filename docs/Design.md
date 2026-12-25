@@ -19,7 +19,7 @@ make that loop short, and to make its answers few and exact.
 
 | Layer | Crates | Rule |
 |---|---|---|
-| State | `core`, `sim`, `reflect`, `world`, `physics`, `nav`, `animation`, `scene` | No graphics card, window or clock. Deterministic |
+| State | `core`, `sim`, `reflect`, `world`, `physics`, `nav`, `land`, `animation`, `scene` | No graphics card, window or clock. Deterministic |
 | Picture and sound | `gpu`, `render`, `canvas`, `ui`, `sprite`, `particles`, `audio` | Reads the state and never changes it |
 | Program | `platform`, `assets`, `remote`, `game` | The loop, input, files and the socket |
 | Tools | `cli`, `testkit` | Work with every game that is built on `game` |
@@ -46,6 +46,19 @@ picture: a click becomes a command, and only the command changes the state.
 - Lengths are metres, Y is up, -Z is forward. In flat games Y is up too. Angles in files are degrees.
 - Reading is strict: see `Reader` in `reflect`. Problems are `Fault`s with file and line.
 - A changed file is taken over while the game runs. With a mistake in it, the last good version stays.
+
+## Pieces
+
+What many games need but not all, such as a knight, a camera or a way to change the level, is no crate. It is a piece in
+[kits](../kits): text, code and small files that `agentengine add` copies into a game, where they can be read and
+changed like all the rest. So the engine stays small, a game pays only for what it took, and an agent changes a piece
+instead of working around it. The pieces come with the engine that the game has, and a hash of each file tells later
+what is still as it was copied, so only that is brought up to date. No crate knows the pieces; one program in `kits`
+plays and tests them all.
+
+What is too short for a piece, or shows how pieces and code go together, is a recipe in [docs/recipes](recipes): one
+question with the lines to copy and their places. `agentengine recipes` finds them in the engine that a game has, by our
+words and by those of other engines. A test puts each into a new game and plays what it promises.
 
 ## Pictures
 

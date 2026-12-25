@@ -1,0 +1,4 @@
+# A loaf of bread with three cuts.
+spawned = true
+mesh.model.file = "models/food/bread.glb"
+attached = { bone = "handslot.r", position = [0, 0.02, 0.02], rotation = [90, 0, 0] }

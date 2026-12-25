@@ -1,0 +1,16 @@
+name = "Cheese"
+text = "The holes are free."
+kind = "food"
+cell = [6, 5]
+stack = 10
+worth = 8
+weight = 0.6
+prefab = "food/cheese"
+lies = { position = [-0.061, -0.1, -0.001] }
+
+[used]
+play = "drink"
+sound = "eat"
+effect = "item-crumbs"
+seconds = 0.8
+heal = 18

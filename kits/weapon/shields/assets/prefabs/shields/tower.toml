@@ -1,0 +1,7 @@
+# A high shield with straight edges.
+spawned = true
+mesh.model.file = "models/shields/tower.glb"
+
+[attached]
+bone = "handslot.l"
+position = [0, 0, 0.15]

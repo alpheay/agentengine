@@ -1,0 +1,10 @@
+# It throws up whoever steps on it, as high as `springs.height` says.
+spawned = true
+mesh.model.file = "models/platforms/spring.glb"
+surface = "metal"
+collider = { shape.cylinder = { radius = 0.7, height = 0.28 }, offset = [0, 0.14, 0] }
+springs = {}
+
+[parts.top]
+mesh.model.file = "models/platforms/spring-top.glb"
+at = [0, 0.2, 0]

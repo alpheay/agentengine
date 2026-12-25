@@ -1,0 +1,175 @@
+# A level with everything that somebody who runs and jumps meets. `plan` is all of it, and each letter says what stands there.
+[values]
+plan = '''
+#.........................................#..................................#
+#.........................................#..................................#
+#.........................................#..................................#
+#.........................................#..................................#
+#.........................................#..................................#
+#.........................................#.o................................#
+#.........................................#..................................#
+#.........................................#....g...............oo............#
+#.........................................#.o.####..o...............g.rs..DE.#
+#.........................................#...####....oo..........############
+#.........................................#...####................############
+#..........................ooo..............o.####................############
+#..........................===................####.........f......############
+#.........ooo.....oooo........T..F.g.s..u.....####........####....############
+#.................====........H###################........####....############
+#.........g.m.................H###################........####....############
+#u.@.>g../###\.g........mp..n.H###################^^^^^^^^####^^^^############
+#########(###)###~~~~~~#######################################################
+#################%%%%c%#######################################################
+#################%cc%%%#######################################################
+##############################################################################
+'''
+
+[entities.camera]
+at = [9, 5]
+watch = {}                            # It looks ahead, and does not go up and down with every jump.
+camera2 = { height = 10, follow = "hero", smoothing = 0.1, background = "#c3e3ff", limits = { position = [0, 0], size = [78, 20] } }
+[entities.behind]
+prefab = "platformer/behind-trees"
+at = [0, 4]
+
+# --- What it stands on
+[entities.level]
+at = [0, 0]
+solid = {}
+[entities.level.tilemap]
+sets = ["sprites/platformer/grass.webp", "sprites/platformer/things.webp"]
+[[entities.level.tilemap.layers]]
+cells.at = [0, 0]
+cells.rows = "$plan"
+[entities.level.tilemap.layers.cells.legend]
+"*" = "."
+"#" = "ground"
+"/" = "up"
+"(" = "up-foot"
+"\\" = "down"
+")" = "down-foot"
+"~" = "1:water-top"
+"%" = "1:water"
+c = "1:water"                         # A coin is there too.
+"^" = "1:spikes"
+H = "1:ladder"
+T = "1:ladder-top"
+u = "1:bush"
+g = "1:grass"
+m = "1:mushroom"
+n = "1:mushroom-red"
+r = "1:rock"
+">" = "1:sign-right"
+E = "1:sign-exit"
+[entities.ledges]
+at = [0, 0]
+solid = {}
+collider2.one_way = true              # It jumps up through them, and down and jump falls through.
+[entities.ledges.tilemap]
+sets = ["sprites/platformer/grass.webp"]
+[[entities.ledges.tilemap.layers]]
+cells = { at = [0, 0], rows = "$plan", legend = { "=" = "ledge", "*" = "." } }
+
+# --- What it swims in, climbs, is hurt and thrown by. `transform2` says that the letters are meant in a flat world
+[entities.water]
+at = { letter = "~", rows = "$plan", corner = [0, -0.1] }
+transform2 = {}
+pool = {}
+[entities.deep]
+at = { letter = "%", rows = "$plan" }
+transform2 = {}
+pool = {}
+[entities.deep-coin]
+at = { letter = "c", rows = "$plan" }
+transform2 = {}
+pool = {}
+[entities.wet]                        # In front of whoever swims.
+at = [20, 2.42]
+shape2 = { form.rect.size = [5.94, 2.84], fill = "#7ccbff58", layer = 8 }
+[entities.ladder]
+at = { letter = "H", rows = "$plan" }
+transform2 = {}
+ladder = {}
+[entities.spikes]
+at = { letter = "^", rows = "$plan" }
+transform2 = {}
+spikes = {}
+[entities.spring]
+prefab = "platformer/spring"
+at = { letter = "p", rows = "$plan", corner = [0, -0.5] }
+sprite_animation = { clip = "spring" }
+spring = { size = [0.8, 0.5], offset = [0, 0.35], height = 6.4 }
+[entities.lift]
+at = [64, 7]
+solid = {}
+collider2.one_way = true
+lift = { by = [0, 4], seconds = 2.2, wait = 0.7 }
+tilemap.sets = ["sprites/platformer/grass.webp"]
+tilemap.layers = [{ cells = { at = [-1, 0], rows = "==", legend = { "=" = "ledge" } } }]
+
+# --- Where it comes back
+[entities.flag]
+prefab = "platformer/flag"
+at = { letter = "F", rows = "$plan", corner = [0, -0.5] }
+respawn = { offset = [0, 1] }
+[entities.flag-late]
+prefab = "platformer/flag"
+at = { letter = "f", rows = "$plan", corner = [0, -0.5] }
+respawn = { offset = [0, 1] }
+
+[entities.coin]
+prefab = "platformer/coin"
+at = { letter = "o", rows = "$plan" }
+[entities.coin-deep]
+prefab = "platformer/coin"
+at = { letter = "c", rows = "$plan" }
+[entities.door]
+prefab = "platformer/door"
+at = { letter = "D", rows = "$plan", corner = [0, -0.5] }
+
+# --- Who runs and jumps. A slime is the same, and the game writes what it wants.
+[entities.slime]
+prefab = "platformer/slime"
+at = { letter = "s", rows = "$plan", corner = [0, -0.5] }
+collider2 = { layers = "slime", hits = "!hero" }      # They do not stop each other.
+platformer = { speed = 1.2, wish.walk = [-1, 0] }
+looks = { walk = 1.2, soft = 0.5, clips = ["idle", "walk", "jump", "hurt", "die"] }
+health = { most = 10 }
+[entities.hero]
+prefab = "hero"
+at = { letter = "@", rows = "$plan", corner = [0, -0.5] }
+collider2.layers = "hero"
+platformer = { player = true, air_jumps = 1, walls = true, dash = true, setback = 25 }     # Spikes cost a heart, and it stands where it was before.
+looks = {}
+health = { most = 100, mercy = 70 }
+
+# --- What it has, at its place in the picture
+[entities.life]
+at = { line = 4, from = [-8, 4.2], step = [0.8, 0] }
+sprite = { image = "sprites/platformer/things.webp", frame = "hud-heart", layer = 50 }
+parallax.factor = [0, 0]
+[entities.purse]
+at = [6.8, 4.2]
+sprite = { image = "sprites/platformer/things.webp", frame = "hud-coin", layer = 50 }
+parallax.factor = [0, 0]
+parts.count = { at = [0.9, 0], text2 = { text = "0", size = 0.7, color = "#353541", outline = "#ffffff", outline_width = 0.08, layer = 50 }, parallax.factor = [0, 0] }
+
+# --- What the keys do, where they are needed
+[entities.hint-run]
+at = [5.4, 7.2]
+text2 = { text = "A  D", size = 0.5, color = "#4d6f8f", layer = -50 }
+[entities.hint-jump]
+at = [11.5, 8.6]
+text2 = { text = "Space", size = 0.5, color = "#4d6f8f", layer = -50 }
+[entities.hint-swim]
+at = [20, 5]
+text2 = { text = "W  S", size = 0.5, color = "#4d6f8f", layer = -50 }
+[entities.hint-climb]
+at = [29, 7.4]
+text2 = { text = "W", size = 0.5, color = "#4d6f8f", layer = -50 }
+[entities.hint-wall]
+at = [40, 9.4]
+text2 = { text = "Space at the walls", size = 0.5, color = "#4d6f8f", layer = -50 }
+[entities.hint-dash]
+at = [52.5, 14]
+text2 = { text = "Shift", size = 0.5, color = "#4d6f8f", layer = -50 }

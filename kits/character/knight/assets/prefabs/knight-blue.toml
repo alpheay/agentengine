@@ -1,0 +1,8 @@
+# The same knight in another colour, without a helmet. `agentengine describe models/knight.glb` lists the colours that
+# `look` can change, and each one takes its shades along.
+extends = "knight"
+spawned = true
+remove = ["parts.helmet", "parts.visor", "parts.sword", "parts.shield"]
+look.colors = { "#d93e43" = "#2f62b8" }
+parts.sword.prefab = "blades/longsword"
+parts.shield = { prefab = "shields/kite" }

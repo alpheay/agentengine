@@ -1,0 +1,21 @@
+# A raised bed with what the station eats.
+spawned = true
+surface = "wood"
+mesh.rounded_box = { size = [2.5, 0.42, 2.5], radius = 0.06 }
+collider.shape.box.size = [2.5, 0.42, 2.5]
+material = { like = "metal-worn", color = "#c98a3c" }
+transform.position = [0, 0.21, 0]
+[parts.soil]
+at = [0, 0.2, 0]
+mesh.box.size = [2.3, 0.06, 2.3]
+material = { like = "dirt", color = "#6b4a3a" }
+[parts.pumpkin]
+at = [[-0.7, 0.2, -0.6], [0.1, 0.2, -0.75], [0.8, 0.2, -0.5]]
+prefab = "nature/pumpkin"
+[parts.sunflowers]
+at = [[-0.7, 0.2, 0.2], [0, 0.2, 0.1], [0.7, 0.2, 0.2]]
+prefab = "nature/sunflowers"
+transform.scale = [1.6, 1.9, 1.6]
+[parts.tulips]
+at = [[-0.7, 0.2, 0.85], [0, 0.2, 0.85], [0.7, 0.2, 0.85]]
+prefab = "nature/tulips"

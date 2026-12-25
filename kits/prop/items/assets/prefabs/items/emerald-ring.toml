@@ -1,0 +1,4 @@
+# A gold ring with a green stone.
+extends = "treasure/ring"
+spawned = true
+parts.stone.material = { color = "#1fae62", emission = "#12a050" }

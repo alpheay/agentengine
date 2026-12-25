@@ -1,0 +1,13 @@
+name = "Rapier"
+text = "It was made for duels at dawn, and still rises early."
+kind = "weapon"
+cell = [3, 0]
+rank = 1
+worth = 110
+weight = 2
+prefab = "blades/rapier"
+lies = { position = [-0.204, -0.292, 0.0], rotation = [0, 0, -35], scale = 0.66 }
+place = "hand"
+graph = "fighter"
+harm = 20
+with.blade = { to = [0, 1.2, 0], thick = 0.1, push = 2 }

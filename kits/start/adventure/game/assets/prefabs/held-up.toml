@@ -1,0 +1,6 @@
+# What the hero has found, over his head.
+spawned = true
+transform2 = {}
+sprite = { image = "sprites/items.webp", frame = "letter", size = [0.85, 0.85], layer = 4, lighting = "unlit" }
+brief = { ticks = 62, velocity = [0, 0.12] }
+light2 = { color = "#ffe9b0", radius = 2.4, energy = 0.7, shadows = false }

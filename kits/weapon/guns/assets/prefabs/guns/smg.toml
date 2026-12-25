@@ -1,0 +1,8 @@
+# A small fast gun, for one hand or both. The barrel looks to -Z.
+spawned = true
+mesh.model.file = "models/guns/smg.glb"
+
+[attached]
+bone = "handslot.r"
+rotation = [0, -90, 0]
+position = [0.26, 0.07, 0]

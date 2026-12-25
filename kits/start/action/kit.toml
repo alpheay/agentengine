@@ -1,0 +1,25 @@
+about = "A whole action adventure in third person: a knight, a barbarian or a mage goes down through a buried keep to end the Bone King. Chains, hard blows, blocks, dodges, a foe to lock on, four floors with keys, chests, traps, graves and fires where one rests, a champion on a bridge and a boss with phases. Each floor is a map of letters. About a quarter of an hour."
+tags = ["start", "action", "adventure", "third-person", "sword", "dungeon", "knight", "souls", "rpg", "boss", "fantasy"]
+world = "space"
+needs = [
+    "move/third-person", "system/fight", "system/shoot", "system/enemy", "system/boss", "system/pickup", "system/menus", "system/saves",
+    "character/knight", "character/barbarian", "character/mage", "foe/undead", "foe/bone-king",
+    "level/dungeon", "level/nature", "light/dungeon", "light/sunset", "prop/treasure",
+    "weapon/blades", "weapon/shields", "weapon/arsenal", "ui/hud", "ui/prompts",
+    "feel/hit", "feel/numbers", "feel/transition", "music/horror", "music/fight", "music/menu", "music/victory",
+    "sound/combat", "sound/steps", "sound/world", "sound/ui", "sound/ambience",
+]
+made = "The code, the maps, the texts, the heroes, the Warden, the loot, and the things that are put together from the pieces."
+use = """
+agentengine new barrow --start action
+
+Then read AGENTS.md of the new game. A floor is one file in assets/scenes: a map of letters, who stands where, and what is
+said there. Heroes, foes, bosses, loot, what a fire sells and the three grades of difficulty are files too.
+"""
+
+[picture]
+script = """
+scene throne; step 5; set world/hero/transform/position [34.5, 0, -52]; step 60; press lock; step 60
+axis ahead 1; step 40; axis ahead 0; press strike; step 24; press strike; step 84
+"""
+view = "game"

@@ -1,0 +1,31 @@
+# An eagle. `strike` is a dive with folded wings. It looks to the right, and its origin is its middle.
+pixels_per_unit = 16
+
+clips.idle = { frames = ["fly-0", "fly-1", "fly-2", "fly-3"], fps = 8, mode = "loop" }
+clips.walk = { frames = ["fly-0", "fly-1", "fly-2", "fly-3"], fps = 10, mode = "loop" }
+clips.strike = { frames = ["fly-2"], fps = 8, mode = "once", events = { 0 = "hit" } }
+clips.hurt = { frames = ["fly-3", "fly-3"], fps = 8, mode = "once" }
+clips.die = { frames = ["puff-0", "puff-1", "puff-2", "puff-3", "puff-4", "none"], fps = 14, mode = "once" }
+
+[frames]
+fly-0 = [0, 0, 34, 40]
+fly-1 = [141, 0, 37, 33]
+fly-2 = [61, 40, 30, 26]
+fly-3 = [91, 40, 33, 25]
+none = [124, 40, 1, 1]
+puff-0 = [0, 40, 31, 31]
+puff-1 = [31, 40, 30, 28]
+puff-2 = [107, 0, 34, 34]
+puff-3 = [70, 0, 37, 36]
+puff-4 = [34, 0, 36, 39]
+
+[pivots]
+fly-0 = [0.470588, 0.475000]
+fly-1 = [0.513514, 0.545455]
+fly-2 = [0.366667, 0.730769]
+fly-3 = [0.424242, 0.760000]
+puff-0 = [0.516129, 0.548387]
+puff-1 = [0.533333, 0.535714]
+puff-2 = [0.529412, 0.558824]
+puff-3 = [0.513514, 0.555556]
+puff-4 = [0.500000, 0.538462]

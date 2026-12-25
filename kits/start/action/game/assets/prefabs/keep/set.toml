@@ -1,0 +1,49 @@
+# The parts of all levels: those of `level/dungeon` with what this game adds. A map is made of letters, and a cell is 3
+# metres wide. `# . ^ v < > + ' G = H R T I F L S o t r B x , _ ~ : %` are explained in `dungeon/set`.
+extends = "dungeon/set"
+spawned = true
+
+[plan.legend]
+# In the walls and on them.
+"'" = { wall = "keep/doorway", open = true }
+"+" = { wall = "keep/door", open = true }
+"G" = { wall = "keep/gate", open = true }
+"E" = { wall = "keep/entrance" }
+"D" = { wall = "keep/locked-door", open = true }
+"T" = { hang = { prefab = "keep/torch", shift = [0, 1.5, 0] } }
+"U" = { hang = { prefab = "keep/torch-dead", shift = [0, 1.5, 0] } }
+"Y" = { hang = { prefab = "dungeon/banner-yellow", shift = [0, 0, 0.37] } }
+"W" = { hang = { prefab = "dungeon/trophy", shift = [0, 1.8, 0] } }
+"S" = { hang = [
+    { prefab = "keep/books", shift = [0, 0, 0.37], share = 2 },
+    { prefab = "keep/books-few", shift = [0, 0, 0.37] },
+    { prefab = "dungeon/shelf-candles", shift = [0, 1.5, 0], share = 0.7 },
+] }
+# On the floor.
+"b" = { prefab = ["keep/barrel", "keep/crate"], at = "loose" }
+"c" = { prefab = ["dungeon/crates", "dungeon/boxes"], at = "loose" }
+"?" = "keep/chest"
+"$" = "keep/chest-gold"
+"X" = "keep/exit"
+"t" = "keep/mess-table"
+"r" = "keep/desk"
+"g" = "keep/headstone"
+"n" = "keep/tomb"
+"h" = { prefab = "keep/hoard", at = "loose" }
+"u" = "keep/brazier"
+"j" = { prefab = { prefab = "keep/chandelier", shift = [0, 6, 0] } }
+
+# Mere places. A scene puts somebody there: `at = { letter = "s", rows = "$map", step = 3 }`.
+"O" = {}            # A fire.
+"s" = {}            # A skeleton with a sword,
+"w" = {}            # one with a shield and an axe,
+"a" = {}            # an archer,
+"m" = {}            # a mage,
+"p" = {}            # one with a bomb,
+"C" = {}            # a champion,
+"z" = {}            # and one that waits in the ground.
+"K" = {}            # A boss.
+"1" = {}            # Something of its own.
+"2" = {}
+"3" = {}
+"4" = {}

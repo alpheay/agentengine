@@ -1,0 +1,12 @@
+# Oopi with two feelers on the helmet.
+extends = "car/kart-oopi"
+
+[parts.body.parts.driver.parts.feeler]
+at = [[-0.26, 2.02, 0.16], [0.26, 2.02, 0.16]]
+transform.rotation = [14, 0, 0]
+mesh.capsule = { radius = 0.03, height = 0.42 }
+material = { color = "#24303f", roughness = 0.5 }
+[parts.body.parts.driver.parts.ball]
+at = [[-0.26, 2.24, 0.21], [0.26, 2.24, 0.21]]
+mesh.ball.radius = 0.1
+material = { color = "#ffc93d", emission = "#ffb020", energy = 0.6 }

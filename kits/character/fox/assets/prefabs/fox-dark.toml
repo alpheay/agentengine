@@ -1,0 +1,4 @@
+# A silver fox, for the night.
+extends = "fox"
+spawned = true
+look.colors = { fur = "#3b3c48", light = "#9a9da8", socks = "#23222a" }

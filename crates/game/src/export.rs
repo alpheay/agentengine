@@ -77,13 +77,8 @@ pub fn export<G: Game>(folder: &Path, out: &Path) -> Result<String> {
     let files = out.to_owned();
 
     let pack = pack(folder, &files)?;
-    let (own, keys) = (folder.join("input.toml"), files.join("input.toml"));
-    if own.is_file() {
-        std::fs::copy(&own, &keys)?;
-    } else {
-        // One of an earlier export would still be read.
-        let _ = std::fs::remove_file(&keys);
-    }
+    beside(folder, &files, "input.toml")?;
+    let credits = beside(folder, &files, CREDITS)?;
     let program = build(folder, &plan)?;
     let (notices, packages) = notices::of(folder, &PACKAGED)?;
     std::fs::write(files.join("NOTICES.txt"), notices)?;
@@ -104,7 +99,25 @@ pub fn export<G: Game>(folder: &Path, out: &Path) -> Result<String> {
         line += &format!(", its files {:.1} MB", size(&pack));
     }
     line += &format!(". NOTICES.txt names the {packages} packages of others in it, and what is built into the engine");
+    if credits {
+        line += &format!("; {CREDITS} names who made its files");
+    }
     Ok(line)
+}
+
+/// Who made the files of the game. `agentengine add` writes it, and people can.
+const CREDITS: &str = "CREDITS.md";
+
+/// Copy a file that players get as it is, if the game has it.
+fn beside(folder: &Path, files: &Path, name: &str) -> Result<bool> {
+    let (own, copy) = (folder.join(name), files.join(name));
+    if own.is_file() {
+        std::fs::copy(&own, &copy)?;
+        return Ok(true);
+    }
+    // One of an earlier export would still be there.
+    let _ = std::fs::remove_file(&copy);
+    Ok(false)
 }
 
 /// Copy a program to a new file. A Mac remembers the signature of an old one and ends what does not fit to it.
@@ -146,6 +159,11 @@ fn build(folder: &Path, plan: &Plan) -> Result<PathBuf> {
         command.args(["rustc", "--release"]).args(PACKAGED).arg("--bin").arg(exe.file_stem().unwrap_or_default());
     }
     command.arg("--message-format=json-render-diagnostics").current_dir(folder);
+    if cfg!(all(windows, target_env = "msvc")) {
+        // Else it needs the runtime of Visual C++, which many computers of players do not have.
+        const WHOLE: &str = "target.'cfg(target_env = \"msvc\")'.rustflags=['-Ctarget-feature=+crt-static']";
+        command.args(["--config", WHOLE]);
+    }
     if !linked.is_empty() {
         command.arg("--").args(linked.iter().flat_map(|argument| ["-C".into(), format!("link-arg={argument}")]));
     }
@@ -195,6 +213,11 @@ fn a_pack_has_the_files_and_a_mistake_ends_it() {
     assert_eq!(packed.list(agentengine_assets::Kind::Text, ""), ["scenes/main.toml"]);
     std::fs::write(root.join("assets/broken.png"), "no picture").unwrap();
     assert!(pack(root, &out).unwrap_err().file.contains("broken.png"));
+
+    std::fs::write(root.join(CREDITS), "thanks").unwrap();
+    assert!(beside(root, &out, CREDITS).unwrap() && out.join(CREDITS).is_file());
+    std::fs::remove_file(root.join(CREDITS)).unwrap();
+    assert!(!beside(root, &out, CREDITS).unwrap() && !out.join(CREDITS).exists());
 
     let messages = "{\"executable\":null}\n{\"executable\":\"/a/hop\"}\nnoise";
     assert_eq!(programs(messages), [PathBuf::from("/a/hop")]);

@@ -1,0 +1,4 @@
+# A lantern on its post, which somebody lights in the evening.
+extends = "nature/lantern-post"
+spawned = true
+parts.bulb.at_night = { light = 2.2 }

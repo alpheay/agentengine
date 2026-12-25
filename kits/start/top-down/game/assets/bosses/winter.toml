@@ -1,0 +1,85 @@
+# Old Winter, the White Stag. Every attack is painted on the ground before it comes.
+name = "Old Winter"
+
+[[phases]]
+until = 0.66
+attacks = ["charge", "horns", "stamp"]
+rest = [1.6, 2.4]
+
+[[phases]]
+until = 0.33
+says = "The wind turns"
+begins = "ice"
+attacks = ["charge", "ice", "leap", "horns", "pack"]
+rest = [1.3, 2]
+
+[[phases]]
+says = "Now it gets cold"
+begins = "rings"
+speed = 1.15
+shuffled = true
+attacks = ["leap", "rings", "charge", "ice", "horns"]
+rest = [0.9, 1.5]
+
+# He runs where he looks. To the side!
+[attacks.charge]
+warns = 1
+moves = ["call"]
+far = [4, 18]
+rests = 1.4
+sound = "mystery"
+areas = [{ shape.line = { length = 13, width = 2.4 }, goes = true, harm = 24, push = 10, sound = "swing-heavy", effect = "", shake = 0.35 }]
+
+# His antlers, before him.
+[attacks.horns]
+warns = 0.8
+moves = ["strike"]
+far = [0, 5.5]
+rests = 0.8
+areas = [{ shape.cone = { radius = 4.6, angle = 150 }, harm = 20, push = 9, sound = "swing-heavy", effect = "", shake = 0.2 }]
+
+# The hooves: away from him, and then back to him.
+[attacks.stamp]
+warns = 1
+moves = ["kick"]
+far = [0, 7]
+rests = 1.1
+areas = [
+    { shape.circle.radius = 3.4, harm = 22, sound = "thud-stone", shake = 0.5 },
+    { shape.ring = { inner = 3.4, radius = 6.6 }, after = 0.6, harm = 15, effect = "boss-wave", sound = "ice", shake = 0.3 },
+]
+
+[attacks.leap]
+warns = 1.1
+moves = ["jump", "strike"]
+far = [3, 14]
+rests = 1
+areas = [{ shape.circle.radius = 3, at = "foe", goes = true, harm = 24, sound = "thud-stone", shake = 0.7 }]
+
+# Ice breaks out of the ground where one stands. Do not stop.
+[attacks.ice]
+warns = 0.8
+moves = ["call"]
+rests = 0.8
+sound = "mystery"
+areas = [
+    { shape.circle.radius = 1.6, at = "foe", count = 6, every = 0.36, harm = 14, push = 4, effect = "hit-ice", sound = "ice", shake = 0.15 },
+    { shape.circle.radius = 1.6, at = "foe", spread = 6, count = 7, every = 0.3, harm = 14, push = 4, effect = "hit-ice", sound = "ice", shake = 0 },
+]
+
+[attacks.rings]
+warns = 1.2
+moves = ["kick"]
+rests = 1.3
+areas = [
+    { shape.circle.radius = 3, harm = 22, sound = "thud-stone", shake = 0.5 },
+    { shape.ring = { inner = 3, radius = 6 }, after = 0.65, harm = 18, effect = "boss-wave", sound = "ice", shake = 0.3 },
+    { shape.ring = { inner = 6, radius = 9 }, after = 1.3, harm = 18, effect = "boss-wave", sound = "ice", shake = 0.3 },
+]
+
+[attacks.pack]
+warns = 1.2
+moves = ["call"]
+rests = 0.5
+sound = "mystery"
+calls = [{ prefab = "valley/white-wolf", count = 2, most = 4 }]

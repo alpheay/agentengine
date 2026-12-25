@@ -1,0 +1,4 @@
+# A piece of cheese.
+spawned = true
+mesh.model.file = "models/food/cheese.glb"
+attached = { bone = "handslot.r", position = [0, 0.02, 0.02] }

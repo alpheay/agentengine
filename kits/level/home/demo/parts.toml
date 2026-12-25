@@ -1,0 +1,303 @@
+# Everything of `level/home` in rows, with a person for scale: `agentengine run --scene level/home-parts`.
+[entities.sky]
+prefab = "light-day"
+sky = { sun = [48, 30] }
+[entities.ground]
+mesh.plane.size = [200, 200]
+material = { color = "#b9b2a4" }
+solid = {}
+[entities.camera]
+camera = { fov = 40 }
+at = [0, 14, -34]
+transform.rotation = [-24, 180, 0]
+
+[entities.wardrobe]
+prefab = "home/wardrobe"
+at = [8.65, 0, 15]
+[entities.bookcase]
+prefab = "home/bookcase"
+at = [6.25, 0, 15]
+[entities.cabinet]
+prefab = "home/cabinet"
+at = [4.1, 0, 15]
+[entities.cabinet-small]
+prefab = "home/cabinet-small"
+at = [2.2, 0, 15]
+[entities.television]
+prefab = "home/television"
+at = [0.3, 0, 15]
+[entities.television-set]
+prefab = "home/television-set"
+at = [-2.15, 0, 15]
+[entities.fireplace]
+prefab = "home/fireplace"
+at = [-5.15, 0, 15]
+[entities.fireside]
+prefab = "home/fireside"
+at = [-8.25, 0, 15]
+[entities.person-0]
+prefab = "mage"
+remove = ["parts.staff", "parts.hat"]
+at = [-10.85, 0, 15]
+[entities.armchair]
+prefab = "home/armchair"
+at = [11.35, 0, 10]
+[entities.sofa]
+prefab = "home/sofa"
+at = [8.9, 0, 10]
+[entities.sitting]
+prefab = "home/sitting"
+at = [5.2, 0, 10]
+[entities.chair]
+prefab = "home/chair"
+at = [2.05, 0, 10]
+[entities.chair-wood]
+prefab = "home/chair-wood"
+at = [0.15, 0, 10]
+[entities.stool]
+prefab = "home/stool"
+at = [-1.75, 0, 10]
+[entities.stool-round]
+prefab = "home/stool-round"
+at = [-3.65, 0, 10]
+[entities.desk]
+prefab = "home/desk"
+at = [-6.1, 0, 10]
+[entities.lamp]
+prefab = "home/lamp"
+at = [-8.55, 0, 10]
+[entities.lamp-small]
+prefab = "home/lamp-small"
+at = [-9.95, 0, 10]
+[entities.pendant]
+prefab = "home/pendant"
+at = [-11.35, 2.6, 10]
+[entities.bed]
+prefab = "home/bed"
+at = [11.6, 0, 5]
+[entities.bed-double]
+prefab = "home/bed-double"
+at = [9.15, 0, 5]
+[entities.bed-set]
+prefab = "home/bed-set"
+at = [5.15, 0, 5]
+[entities.bedside]
+prefab = "home/bedside"
+at = [1.7, 0, 5]
+[entities.rug]
+prefab = "home/rug"
+at = [-0.85, 0, 5]
+[entities.rug-oval]
+prefab = "home/rug-oval"
+at = [-3.75, 0, 5]
+[entities.mat]
+prefab = "home/mat"
+at = [-6, 0, 5]
+[entities.plant]
+prefab = "home/plant"
+at = [-7.9, 0, 5]
+[entities.cactus]
+prefab = "home/cactus"
+at = [-9.8, 0, 5]
+[entities.cactus-small]
+prefab = "home/cactus-small"
+at = [-11.2, 0, 5]
+[entities.pillow]
+prefab = "home/pillow"
+at = [-12.1, 0, 5]
+[entities.person-2]
+prefab = "mage"
+remove = ["parts.staff", "parts.hat"]
+at = [-13.55, 0, 5]
+[entities.counter]
+prefab = "home/counter"
+at = [11.95, 0, 0]
+[entities.counter-corner]
+prefab = "home/counter-corner"
+at = [10.05, 0, 0]
+[entities.sink]
+prefab = "home/sink"
+at = [8.15, 0, 0]
+[entities.stove]
+prefab = "home/stove"
+at = [6.25, 0, 0]
+[entities.oven]
+prefab = "home/oven"
+at = [4.35, 0, 0]
+[entities.hood]
+prefab = "home/hood"
+at = [2.45, 1.9, 0]
+[entities.fridge]
+prefab = "home/fridge"
+at = [0.55, 0, 0]
+[entities.cupboard]
+prefab = "home/cupboard"
+at = [-1.35, 1.6, 0]
+[entities.kitchen-sink]
+prefab = "home/kitchen-sink"
+at = [-4.3, 0, 0]
+[entities.kitchen-stove]
+prefab = "home/kitchen-stove"
+at = [-8.3, 0, 0]
+[entities.kitchen-fridge]
+prefab = "home/kitchen-fridge"
+at = [-11.6, 0, 0]
+[entities.tub]
+prefab = "home/tub"
+at = [7.7, 0, -5]
+[entities.basin]
+prefab = "home/basin"
+at = [5.8, 0, -5]
+[entities.toilet]
+prefab = "home/toilet"
+at = [3.9, 0, -5]
+[entities.mirror]
+prefab = "home/mirror"
+at = [2, 1.6, -5]
+[entities.towels]
+prefab = "home/towels"
+at = [0.1, 1.6, -5]
+[entities.washstand]
+prefab = "home/washstand"
+at = [-2.05, 0, -5]
+[entities.bath]
+prefab = "home/bath"
+at = [-5.95, 0, -5]
+[entities.person-4]
+prefab = "mage"
+remove = ["parts.staff", "parts.hat"]
+at = [-9.65, 0, -5]
+[entities.table]
+prefab = "home/table"
+at = [7.6, 0, -10]
+[entities.table-long]
+prefab = "home/table-long"
+at = [5.7, 0, -10]
+[entities.table-low]
+prefab = "home/table-low"
+at = [3.8, 0, -10]
+[entities.table-round]
+prefab = "home/table-round"
+at = [1.9, 0, -10]
+[entities.table-small]
+prefab = "home/table-small"
+at = [0, 0, -10]
+[entities.table-set]
+prefab = "home/table-set"
+at = [-2.65, 0, -10]
+[entities.dining]
+prefab = "home/dining"
+at = [-6.45, 0, -10]
+[entities.clock]
+prefab = "home/clock"
+at = [6.1, 1.6, -15]
+[entities.picture]
+prefab = "home/picture"
+at = [4.2, 1.6, -15]
+[entities.picture-high]
+prefab = "home/picture-high"
+at = [2.3, 1.6, -15]
+[entities.picture-small]
+prefab = "home/picture-small"
+at = [0.4, 1.6, -15]
+[entities.photo]
+prefab = "home/photo"
+at = [-1, 0, -15]
+[entities.shelf]
+prefab = "home/shelf"
+at = [-2.4, 1.6, -15]
+[entities.shelf-small]
+prefab = "home/shelf-small"
+at = [-4.3, 1.6, -15]
+[entities.book]
+prefab = "home/book"
+at = [-5.7, 0, -15]
+[entities.books]
+prefab = "home/books"
+at = [-6.6, 0, -15]
+[entities.person-6]
+prefab = "mage"
+remove = ["parts.staff", "parts.hat"]
+at = [-8.05, 0, -15]
+[entities.board]
+prefab = "home/board"
+at = [6.3, 0, -20]
+[entities.bowl]
+prefab = "home/bowl"
+at = [5.4, 0, -20]
+[entities.bun]
+prefab = "home/bun"
+at = [4.5, 0, -20]
+[entities.burger]
+prefab = "home/burger"
+at = [3.6, 0, -20]
+[entities.carrot]
+prefab = "home/carrot"
+at = [2.7, 0, -20]
+[entities.cheese]
+prefab = "home/cheese"
+at = [1.8, 0, -20]
+[entities.dinner]
+prefab = "home/dinner"
+at = [0.9, 0, -20]
+[entities.dishes]
+prefab = "home/dishes"
+at = [0, 0, -20]
+[entities.jars]
+prefab = "home/jars"
+at = [-0.9, 0, -20]
+[entities.pan]
+prefab = "home/pan"
+at = [-1.8, 0, -20]
+[entities.plate]
+prefab = "home/plate"
+at = [-2.7, 0, -20]
+[entities.pot]
+prefab = "home/pot"
+at = [-3.6, 0, -20]
+[entities.sauces]
+prefab = "home/sauces"
+at = [-4.5, 0, -20]
+[entities.stew]
+prefab = "home/stew"
+at = [-5.4, 0, -20]
+[entities.tomato]
+prefab = "home/tomato"
+at = [-6.3, 0, -20]
+[entities.crate]
+prefab = "home/crate"
+at = [14.75, 0, 20]
+[entities.crate-buns]
+prefab = "home/crate-buns"
+at = [12.85, 0, 20]
+[entities.crate-carrots]
+prefab = "home/crate-carrots"
+at = [10.95, 0, 20]
+[entities.crate-tomatoes]
+prefab = "home/crate-tomatoes"
+at = [9.05, 0, 20]
+[entities.window]
+prefab = "home/window"
+at = [6.4, 0, 20]
+[entities.door]
+prefab = "home/door"
+at = [3, 0, 20]
+[entities.door-front]
+prefab = "home/door-front"
+at = [-0.4, 0, 20]
+[entities.doorway]
+prefab = "home/doorway"
+at = [-3.8, 0, 20]
+[entities.archway]
+prefab = "home/archway"
+at = [-7.2, 0, 20]
+[entities.rail]
+prefab = "home/rail"
+at = [-10.6, 0, 20]
+[entities.stairs]
+prefab = "home/stairs"
+at = [-14, 0, 20]
+[entities.person-8]
+prefab = "mage"
+remove = ["parts.staff", "parts.hat"]
+at = [-16.7, 0, 20]

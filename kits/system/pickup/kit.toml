@@ -1,0 +1,55 @@
+about = "Things that lie around, turn and shine, fly to whoever takes them and come again after a time. And one answer to: what is it that I would use now? For doors, chests, people and things alike."
+tags = ["pickup", "item", "loot", "coin", "take", "interact", "use", "open", "talk", "prompt", "chest", "drop", "magnet"]
+world = "any"
+needs = ["sound/world"]
+use = """
+# In a scene. `look` is the prefab that is seen, here of `agentengine add prop/treasure`:
+[entities.gem]
+prefab = "pickup"
+at = [2, 0, 0]
+pickup = { what = "gem", look = "treasure/gem", again = 20 }    # It is there again after 20 seconds.
+parts.shine.emitter.tint = "#ff8a9a"
+[entities.key]
+prefab = "pickup"
+at = [-2, 0, 0]
+pickup = { what = "key", look = "treasure/gold-key", by = "hand" }      # With a key, not by walking over it.
+usable = { text = "Take", name = "Golden key" }                 # Without this line it only says `Take`.
+[entities.friend]                                               # Everything else that somebody can use:
+usable = { text = "Talk to", name = "Ada", at = [0, 1.7, 0], reach = 2.2 }
+[entities.player]
+taker = {}                                                      # Takes what it walks over.
+
+// In src/state.rs, at the top:
+use crate::kit::pickup;
+// In `settings`. It adds E and the left button of a gamepad, except if the game has an action `use` already:
+pickup::keys(&mut settings.bindings);
+// In `enum Command`:
+Use,
+// In `controls`:
+if input.pressed("use") {
+    send.push(Command::Use);
+}
+// In `step`, with the other commands. `touch` uses what is nearest and in front, and tells what it is:
+Command::Use => {
+    let who = self.world.find("player");
+    let it = who.and_then(|who| pickup::touch(&mut self.world, who));
+    if it.is_some() && it == self.world.find("friend") {
+        self.menu = true;                                       // What happens then is for the game.
+    }
+}
+// After `step.physics(..)`. Things are taken here, by foot or by hand:
+for taken in pickup::step(&mut self.world, step) {
+    self.taken += taken.count;                                  // `taken.what` is "gem", `taken.who` the player.
+}
+// In `ui`, while no menu is open. It shows the key and the text above whatever is nearest:
+if let Some(player) = self.world.find("player") {
+    pickup::prompt(&self.world, player, ui);
+}
+
+// No room? `pickup::refuse(&mut self.world, &taken, 3)` puts 3 of them back. Something falls out of a hand or a chest:
+// `pickup::throw(..)` for one thing, `pickup::scatter(..)` for all that a chest had. `pickup::nearest(&world, who)` only
+// looks. In a flat world the prefab is `pickup-flat`, with `parts.thing.sprite` for the picture.
+"""
+
+[picture]
+script = "set world/camera/rig/distance 3.6; set world/camera/rig/pitch -26; set world/camera/rig/yaw 25; set world/hero/transform/position [0.6, 0.1, 3.2]; step 160"

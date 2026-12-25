@@ -24,6 +24,11 @@ png.workspace = true
 serde_json.workspace = true
 # Only to find mistakes in the syntax of files. What they mean, only the game knows.
 toml = { version = "1", default-features = false, features = ["std", "parse", "serde"] }
+# The pictures of the kits.
+zune-jpeg = "0.5"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation"] }
 
 [dev-dependencies]
 agentengine-core.workspace = true

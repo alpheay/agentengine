@@ -1,0 +1,13 @@
+# What is behind a level with great mushrooms: rows of hills and clouds that move slower the farther they are. Put it where the
+# ground of the level is, and give the camera the `background` "#c3e3ff". `flash` is the haze over the nearest hills.
+spawned = true
+parts.near = { at = [0, -4.8], sprite = { image = "sprites/platformer/mushrooms.webp", frame = "near", layer = -60, flash = "#c3e3ff48", lighting = "unlit" }, parallax = { factor = [0.5, 0.6], repeat_x = true } }
+parts.near-below = { at = [0, -4.78], sprite = { image = "sprites/platformer/mushrooms.webp", region = [16, 636, 8, 8], size = [16, 30], pivot = [0.5, 1], layer = -60, flash = "#c3e3ff48", lighting = "unlit" }, parallax = { factor = [0.5, 0.6], repeat_x = true } }
+parts.middle = { at = [2.6, -4.4], sprite = { image = "sprites/platformer/mushrooms.webp", frame = "middle", layer = -70, lighting = "unlit" }, parallax = { factor = [0.3, 0.4], repeat_x = true } }
+parts.middle-below = { at = [2.6, -4.38], sprite = { image = "sprites/platformer/mushrooms.webp", region = [16, 1268, 8, 8], size = [16, 30], pivot = [0.5, 1], layer = -70, lighting = "unlit" }, parallax = { factor = [0.3, 0.4], repeat_x = true } }
+parts.far = { at = [1, -4], sprite = { image = "sprites/platformer/mushrooms.webp", frame = "far", layer = -80, lighting = "unlit" }, parallax = { factor = [0.17, 0.25], repeat_x = true } }
+parts.far-below = { at = [1, -3.98], sprite = { image = "sprites/platformer/mushrooms.webp", region = [16, 1864, 8, 8], size = [16, 30], pivot = [0.5, 1], layer = -80, lighting = "unlit" }, parallax = { factor = [0.17, 0.25], repeat_x = true } }
+parts.clouds = { at = [-2, 1.5], sprite = { image = "sprites/platformer/clouds.webp", frame = "near", layer = -90, lighting = "unlit" }, parallax = { factor = [0.09, 0.15], repeat_x = true, drift = [-0.12, 0] } }
+parts.clouds-below = { at = [-2, 1.52], sprite = { image = "sprites/platformer/clouds.webp", region = [16, 328, 8, 8], size = [16, 30], pivot = [0.5, 1], layer = -90, lighting = "unlit" }, parallax = { factor = [0.09, 0.15], repeat_x = true, drift = [-0.12, 0] } }
+parts.clouds-far = { at = [3, 0.5], sprite = { image = "sprites/platformer/clouds.webp", frame = "far", layer = -95, lighting = "unlit" }, parallax = { factor = [0.05, 0.1], repeat_x = true, drift = [-0.05, 0] } }
+parts.clouds-far-below = { at = [3, 0.52], sprite = { image = "sprites/platformer/clouds.webp", region = [16, 836, 8, 8], size = [16, 30], pivot = [0.5, 1], layer = -95, lighting = "unlit" }, parallax = { factor = [0.05, 0.1], repeat_x = true, drift = [-0.05, 0] } }

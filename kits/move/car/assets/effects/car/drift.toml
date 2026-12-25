@@ -1,0 +1,31 @@
+about = "Sparks behind a wheel in a good drift. White here, so that the tint of the emitter gives the colour."
+duration = 1
+
+[emitters.sparks]
+rate = 130
+shape = { disc = { radius = 0.08 } }
+direction = [0, 0.75, 1]
+spread = 26
+lifetime = [0.18, 0.42]
+speed = [2.5, 6.5]
+inherit = 0.55
+gravity = 14
+size = { value = [0.07, 0.14], over_life = [1, 0.8, 0.2] }
+color = [[0, "#ffffff"], [1, "#c8c8c8"]]
+brightness = 2.2
+alpha = [[0, 1], [0.7, 1], [1, 0]]
+draw = { stretched = { by_speed = 0.05 } }
+texture = "spark"
+blend = "add"
+
+[emitters.glow]
+rate = 26
+lifetime = [0.08, 0.14]
+speed = 0
+local = true
+size = [0.8, 1.2]
+color = "#ffffff"
+alpha = { value = 0.55, over_life = [[0, 0], [0.3, 1], [1, 0]] }
+angle = [0, 360]
+texture = "flare"
+blend = "add"

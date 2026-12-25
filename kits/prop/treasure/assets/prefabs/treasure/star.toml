@@ -1,0 +1,4 @@
+# A yellow star.
+spawned = true
+mesh.model.file = "models/treasure/star.glb"
+attached.bone = "handslot.r"

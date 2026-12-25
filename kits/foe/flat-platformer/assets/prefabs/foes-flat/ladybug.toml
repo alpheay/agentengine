@@ -1,0 +1,6 @@
+# A ladybug. It walks fast.
+extends = "platformer/ladybug"
+spawned = true
+collider2 = { layers = "foe", hits = "!hero" }
+health = { most = 10, team = "foes" }
+enemy_flat = { does = "walks", speed = 2.4, clips = ["idle", "walk", "fly", "hurt", "die"] }

@@ -1,0 +1,5 @@
+# A cupboard with a pillow on it.
+spawned = true
+[parts]
+case = { prefab = "home/cabinet-small" }
+pillow = { prefab = "home/pillow", at = [0, 0.8, 0] }

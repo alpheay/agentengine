@@ -1,0 +1,7 @@
+# A grenade in a can, such as one with smoke.
+spawned = true
+mesh.model.file = "models/guns/canister.glb"
+
+[attached]
+bone = "handslot.r"
+position = [0, -0.13, 0]

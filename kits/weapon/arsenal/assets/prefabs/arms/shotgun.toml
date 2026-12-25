@@ -1,0 +1,21 @@
+# Nine pieces of shot at once: terrible from near, and nearly nothing from afar.
+spawned = true
+extends = "guns/shotgun"
+
+[gun]
+graph = "gunner"
+sound = "shotgun"
+muzzle = [0, 0.09, -0.38]
+harm = 7
+pellets = 9
+every = 42
+push = 1.4
+range = 25
+full = 6
+least = 0.2
+spread = 4
+recoil = 2
+kick = [2.5, 0.6]
+magazine = 6
+shots = 6
+loads = 110

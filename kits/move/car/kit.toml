@@ -1,0 +1,58 @@
+about = "An arcade car that is fun at once: it holds the road, drifts with the handbrake and gets a boost for that, jumps, bumps into others, gets slow on grass and finds back when it lies on its roof. With springs, turning wheels, dust, skid marks, engine sound and a camera."
+tags = ["car", "drive", "racing", "kart", "vehicle", "drift", "boost", "arcade", "wheels", "camera"]
+world = "space"
+use = """
+# In a scene. The cars of `vehicle/cars` are ready for it; any other needs a `body`, a `collider` and parts with the
+# names of WHEELS and `body`. Everything solid is a road. `surface = "grass"`, "sand", "mud", "snow" or "ice" on it slow it down.
+[entities.player]
+prefab = "car/racer"
+at = [0, 0, 6]
+car = { player = true }               # `describe car` has all numbers: top, pull, grip, drift_angle, slow, ..
+
+[entities.camera]
+prefab = "car-camera"
+rig.target = "player"
+
+[entities.push]
+prefab = "boost-pad"                  # A strip on the road. In code: `car.boost(1.)`.
+at = [0, 0, -40]
+
+// In src/state.rs, at the top:
+use crate::kit::car;
+
+// In `enum Command`:
+Move(car::Wish),
+
+// In `settings`. W and S or the triggers, A and D or the left stick, space or A for the handbrake and drift, R for back:
+car::keys(&mut settings.bindings);
+
+// In `controls`. It sends nothing without a car that has `player = true`:
+send.extend(car::Wish::read(&self.world, input).map(Command::Move));
+
+// In `step`, with the other commands:
+Command::Move(wish) => wish.give(&mut self.world),
+
+// In `step`, before `step.physics(..)`. What happened comes back: landings, bumps, drifts, boosts, back on the road.
+for event in car::step(&mut self.world, step, &self.physics) {
+    if let car::Event::Bumped { car, speed, .. } = event {
+        step.log(json!({"bump": self.world.label(car), "speed": speed}));
+    }
+}
+
+// To ask: `car.kmh()`, `car.level()` of the drift, `car.now` for the rest. Anybody drives a car with `car.wish`:
+// `move/driver` does it for the computer, and counts laps.
+"""
+needs = ["vehicle/cars"]
+
+[picture]
+script = "axis gas 1; step 219"
+view = "side"
+
+[[from]]
+files = ["assets/sounds/car"]
+title = "Starter Kit Racing"
+author = "Kenney"
+licence = "CC0-1.0"
+source = "https://github.com/KenneyNL/Starter-Kit-Racing"
+date = "2026-12-24"
+changed = "nothing: engine, skid (by Landeplage) and impact"

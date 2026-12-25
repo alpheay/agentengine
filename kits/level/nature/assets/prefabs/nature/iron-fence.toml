@@ -1,0 +1,5 @@
+# An iron fence with points, 3 metres long and 1.5 high, along X.
+spawned = true
+mesh.model.file = "models/nature/iron-fence.glb"
+surface = "metal"
+collider = { shape.box.size = [3, 1.5, 0.12], offset = [0, 0.75, 0] }

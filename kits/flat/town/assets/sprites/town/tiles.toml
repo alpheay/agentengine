@@ -1,0 +1,45 @@
+# Tiles of 16 pixels, seen from above at a slant. Four lands with ways that find their edges: `grass` with `path`, `meadow`
+# (dark grass) with `path-meadow`, `sand` with `path-sand` and `snow` with `path-snow`. `water` lies in grass and `sea` in sand.
+# `dock` is made of planks. `fence`, `palisade` and `wall` join their neighbours. Plants and stones are for a second layer.
+pixels_per_unit = 16
+grid = { size = [16, 16] }
+terrains.grass = { kind = "one", tiles = [0], vary = { 0 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4] } }
+terrains.path = { kind = "blob", tiles = "5-51", tags = ["path"], vary = { 51 = [51, 51, 51, 51, 51, 51, 51, 51, 51, 52, 53] } }
+terrains.meadow = { kind = "one", tiles = [54], vary = { 54 = [54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 55, 56, 57, 58] } }
+terrains.path-meadow = { kind = "blob", tiles = "59-105", tags = ["path"], vary = { 105 = [105, 105, 105, 105, 105, 105, 105, 105, 105, 106, 107] } }
+terrains.sand = { kind = "one", tiles = [108], vary = { 108 = [108, 108, 108, 108, 108, 108, 108, 108, 108, 108, 108, 108, 108, 108, 109, 110, 111, 112] } }
+terrains.path-sand = { kind = "blob", tiles = "113-159", tags = ["path"], vary = { 159 = [159, 159, 159, 159, 159, 159, 159, 159, 159, 160, 161] } }
+terrains.snow = { kind = "one", tiles = [162], vary = { 162 = [162, 162, 162, 162, 162, 162, 162, 162, 162, 162, 162, 162, 162, 162, 163, 164, 165, 166] } }
+terrains.path-snow = { kind = "blob", tiles = "167-213", tags = ["path"], vary = { 213 = [213, 213, 213, 213, 213, 213, 213, 213, 213, 214, 215] } }
+terrains.water = { kind = "blob", tiles = "216-262", tags = ["water", "solid"], joins = ["dock"], vary = { 262 = [262, 262, 262, 262, 262, 262, 262, 262, 262, 262, 262, 262, 263, 264, 265, 266, 267] } }
+terrains.sea = { kind = "blob", tiles = "274-320", tags = ["water", "solid"], joins = ["dock"], vary = { 320 = [320, 320, 320, 320, 320, 320, 320, 320, 320, 320, 320, 320, 321, 322, 323, 324, 325] } }
+terrains.dock = { kind = "blob", tiles = "332-378", tags = ["dock"] }
+terrains.fence = { kind = "sides", tiles = "379-394", tags = ["solid"] }
+terrains.palisade = { kind = "sides", tiles = "395-410", tags = ["solid"] }
+terrains.wall = { kind = "sides", tiles = "411-426", tags = ["solid"] }
+terrains.tuft = { kind = "one", tiles = [427] }
+terrains.tuft-2 = { kind = "one", tiles = [428] }
+terrains.fern = { kind = "one", tiles = [429] }
+terrains.bush = { kind = "one", tiles = [430] }
+terrains.bush-2 = { kind = "one", tiles = [431] }
+terrains.sunflower = { kind = "one", tiles = [432] }
+terrains.clover = { kind = "one", tiles = [433] }
+terrains.poppy = { kind = "one", tiles = [434] }
+terrains.reed = { kind = "one", tiles = [435] }
+terrains.stones = { kind = "one", tiles = [436] }
+terrains.stones-2 = { kind = "one", tiles = [437] }
+terrains.stones-3 = { kind = "one", tiles = [438] }
+terrains.daisy = { kind = "one", tiles = [439] }
+
+clips.water-ripples = { frames = [263, 268, 269, 270], fps = 5 }
+clips.water-ripples-b = { frames = [264, 271, 272, 273], fps = 4 }
+clips.sea-ripples = { frames = [321, 326, 327, 328], fps = 5 }
+clips.sea-ripples-b = { frames = [322, 329, 330, 331], fps = 4 }
+clips.daisy = { frames = [439, 440, 441, 442], fps = 4 }
+
+[moving]
+263 = "water-ripples"
+264 = "water-ripples-b"
+321 = "sea-ripples"
+322 = "sea-ripples-b"
+439 = "daisy"

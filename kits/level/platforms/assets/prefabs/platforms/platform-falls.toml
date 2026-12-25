@@ -1,0 +1,7 @@
+# 2 x 2 metres. It trembles and falls when somebody stands on it, and is back after a while.
+spawned = true
+surface = "metal"
+collider = { shape.box.size = [2, 0.5, 2], offset = [0, -0.25, 0] }
+body.kind = "kinematic"
+falls = {}
+parts.figure.mesh.model.file = "models/platforms/platform-red.glb"

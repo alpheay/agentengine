@@ -1,0 +1,26 @@
+about = "Below a ship that starts: fire, and much smoke to both sides."
+duration = 1
+flat = true
+[emitters.fire]
+rate = 90
+shape = { box = { size = [0.7, 0.1, 0] } }
+direction = [0, -1, 0]
+spread = 9
+lifetime = [0.25, 0.5]
+speed = [6, 10]
+size = { value = [0.5, 0.9], over_life = [1, 0.2] }
+color = { over_life = ["#fff6c0", "#ffb03d", "#ff5a2a"] }
+blend = "add"
+texture = "soft"
+[emitters.smoke]
+rate = 60
+shape = { box = { size = [1, 0.1, 0] } }
+direction = [0, -0.25, 0]
+spread = 88
+lifetime = [0.8, 1.6]
+speed = [2, 6]
+drag = 1.6
+size = { value = [0.7, 1.4], over_life = [0.6, 1.8] }
+alpha = { value = 0.7, over_life = [1, 0] }
+color = "#ffffff"
+texture = "smoke"

@@ -1,0 +1,99 @@
+# The inn. Whoever sleeps here wakes up in the morning, and well.
+# In `plan` `#` is a wall and `,` the floor. `D` is the way out, and all other letters mark places for what is below.
+[values]
+plan = '''
+##################
+#,,,,,,,#,,,,,,,,#
+#,,,,,,,#,,,,,,,,#
+#,,,,,,,#,,,,,,,,#
+#,,,,,,,,,,,,,,,,#
+#,,,,,,,,,,,,,,,,#
+#,,,,,,,#,,,,,,,,#
+#,,,,,,,#,,,,,,,,#
+#,,,,,,,#,,,,,,,,#
+####D#############
+'''
+
+[entities.place]
+place = { name = "The Snoring Carp", text = "A bed is ten coins. Snoring is free", music = "explore", heat = 0.55 }
+ambient2 = { color = "#ffdcb8", energy = 0.8 }
+[entities.air]
+prefab = "ambience-tavern"
+sound.volume = 0.35
+[entities.fire-sound]
+at = [7, 8]
+sound = { file = "fire", volume = 0.5, range = 9 }
+[entities.camera]
+at = [9.0, 5.0]
+camera2 = { height = 11.25, background = "#1c1512", pixel_perfect = "snap", limits = { position = [-1.0, -0.625], size = [20, 11.25] } }
+
+[entities.land]
+solid = {}
+[entities.land.tilemap]
+sets = ["sprites/rooms.webp"]
+[[entities.land.tilemap.layers]]
+cells = { at = [0, 0], rows = "$plan", legend = { "#" = ".", "." = ".", "*" = "parquet" } }
+[[entities.land.tilemap.layers]]
+layer = 1
+order = 0.1
+cells = { at = [0, 0], rows = "$plan", legend = { "#" = "wall-wood", "*" = "." } }
+
+[entities.out]
+prefab = "door"
+at = [4.5, 0.35]
+door = { to = "village/inn-door", way = [0, -1], sound = "world/door-close" }
+[entities.counter]
+at = [4.4, 6.3]
+sprite = { image = "sprites/stuff.webp", frame = "counter", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [2.8, 0.7], offset = [0, 0.35] }
+[entities.barrel]
+at = [1.9, 7.2]
+sprite = { image = "sprites/stuff.webp", frame = "keg", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [1.5, 1.2], offset = [0, 0.6] }
+[entities.shelf]
+at = [5.4, 8.6]
+sprite = { image = "sprites/stuff.webp", frame = "shelf-wide", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [1.9, 0.6], offset = [0, 0.3] }
+[entities.stove]
+at = [7, 8.4]
+sprite = { image = "sprites/stuff.webp", frame = "fireplace", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [1.5, 0.8], offset = [0, 0.4] }
+[entities.table]
+at = [[2.4, 2.6], [6.2, 2.4]]
+sprite = { image = "sprites/stuff.webp", frame = "log-table", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [1.5, 0.8], offset = [0, 0.4] }
+[entities.stool]
+at = [[1.2, 2.8], [3.7, 2.8], [7.4, 2.6]]
+sprite = { image = "sprites/stuff.webp", frame = "stool", layer = 2, by_y = true, lighting = "shadowless" }
+[entities.bed]
+at = [[10.4, 7.1], [13, 7.1], [15.6, 7.1]]
+sprite = { image = "sprites/stuff.webp", frame = "bed-red", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [1.8, 2.4], offset = [0, 1.2] }
+usable = { text = "Lie down", at = [0, 0.2, 0], reach = 1.7 }
+speaker = { name = "A bed", talk = "small/bed", voice = "", portrait = "" }
+[entities.rug]
+at = [13, 1.7]
+sprite = { image = "sprites/stuff.webp", frame = "rug-straw", layer = 1, order = 0.3, lighting = "shadowless" }
+[entities.dresser]
+at = [10.4, 2.4]
+sprite = { image = "sprites/stuff.webp", frame = "dresser", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [1.9, 0.6], offset = [0, 0.3] }
+[entities.plant]
+at = [[16.4, 1.5], [1.6, 1.5]]
+sprite = { image = "sprites/stuff.webp", frame = "plant", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [0.6, 0.4], offset = [0, 0.2] }
+[entities.fire]
+at = [7, 8]
+light2 = { color = "#ffc070", radius = 5, energy = 0.53, shadows = false }
+[entities.candle]
+at = [[2.4, 3.4], [13, 4.6], [6.2, 3.2]]
+light2 = { color = "#ffc070", radius = 4.4, energy = 0.3, shadows = false }
+[entities.hilda]
+prefab = "folk/hilda"
+at = [4.4, 7.1]
+usable = { reach = 2.8 }   # Over the counter.
+stroll = { far = 0.6 }
+only = { when = "not party" }
+[entities.pot]
+prefab = "pot"
+at = [[9.6, 1.4], [16.4, 8.3]]

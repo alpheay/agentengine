@@ -1,0 +1,5 @@
+# A wide barrel.
+spawned = true
+mesh.model.file = "models/base/barrel-wide.glb"
+surface = "metal"
+collider = { shape.cylinder = { radius = 0.58, height = 1.4 }, offset = [0, 0.7, 0] }

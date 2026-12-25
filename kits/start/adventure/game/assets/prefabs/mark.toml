@@ -1,0 +1,5 @@
+# Where the guardian comes down.
+spawned = true
+transform2 = {}
+sprite = { image = "sprites/broom.webp", frame = "mark", layer = 1, order = 0.5, lighting = "unlit", tint = "#ffffffc0" }
+brief = { ticks = 60 }

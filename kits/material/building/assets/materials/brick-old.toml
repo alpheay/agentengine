@@ -1,0 +1,7 @@
+# Old bricks, some of them painted once.
+texture = "textures/brick-old/color.webp"
+normal = "textures/brick-old/normal.jpg"
+tile = 3.0
+roughness = 0.9
+mapping = "world"
+vary = "tone"

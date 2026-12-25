@@ -1,0 +1,6 @@
+# A snail. Jump on it, and it hides. Touch the shell, and it slides away and knocks over all that it meets.
+extends = "platformer/snail"
+spawned = true
+collider2 = { layers = "foe", hits = "!hero" }
+health = { most = 10, team = "foes" }
+enemy_flat = { does = "walks", speed = 0.7, shell = true, clips = ["idle", "walk", "hide", "peek", "hurt", "die"] }

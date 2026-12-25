@@ -1,0 +1,5 @@
+# A piece of wall, 3 metres long and high. In a plan the set puts these, and others at corners, by itself.
+spawned = true
+mesh.model.file = "models/dungeon/wall.glb"
+surface = "stone"
+collider = { shape.box.size = [3, 3, 0.75], offset = [0, 1.5, 0] }

@@ -1,0 +1,70 @@
+# Four of them on a moon, beside the ship that brought them.
+[entities.sky]
+sky = { mood = "space", smoothing = "best", sun = [24, 148], sun_energy = 1.1, ambient = 5, occlusion = 1 }
+[entities.eye]
+at = [0, 0, 6.4]
+on_ground = { offset = 1.6 }
+transform.rotation = [-3, 0, 0]
+camera.fov = 42
+
+[entities.land]
+terrain = { size = [240, 240], cell = 1, kind = "hills", height = 16, width = 70, seed = 11, flat = 22, stamps = [
+  { dig = { at = [-9, -13], radius = 5, depth = 1.6, soft = 4 } },
+  { dig = { at = [10, -26], radius = 7, depth = 2.2, soft = 5 } },
+  { dig = { at = [-24, -34], radius = 10, depth = 3, soft = 7 } },
+  { dig = { at = [4, 1.6], radius = 0.8, depth = 0.25, soft = 0.7 } },
+] }
+terrain_look = { ground = "gravel", path = "gravel", shore = "gravel", cliff = "rock" }
+[entities.stones]
+parent = "land"
+scatter = { plant = "rock", density = 1.6, spacing = 2, seed = 3, size = [0.2, 1.1] }
+
+[entities.camp]
+at = [0, 0, 0]
+clearing = { radius = 6, of = ["stones"] }
+
+[entities.home]
+prefab = "space/planet-green"
+at = [-100, 66, -300]
+transform.rotation = [10, 200, 14]
+[entities.ship]
+prefab = "ship/shuttle"
+at = [4.4, 0, -13]
+on_ground = {}
+transform.rotation = [0, 238, 0]
+
+[entities.pole]
+at = [-0.72, 0, 0.3]
+on_ground = {}
+mesh.cylinder = { radius = 0.025, height = 2.2 }
+material = "steel"
+[entities.flag]
+at = [-0.24, 0, 0.3]
+on_ground = { offset = 1.58 }
+mesh.box.size = [0.96, 0.56, 0.02]
+material = { color = "#ee7d33", roughness = 0.8 }
+
+[entities.white]
+prefab = "astronaut"
+at = [-1.55, 0, 1.6]
+on_ground = {}
+transform.rotation = [0, 190, 0]
+animator.state = "wave"
+[entities.blue]
+prefab = "astronaut-blue"
+at = [0.35, 0, 1.1]
+on_ground = {}
+transform.rotation = [0, 172, 0]
+[entities.orange]
+prefab = "astronaut-orange"
+at = [2.75, 0, 1.2]
+on_ground = {}
+transform.rotation = [0, 140, 0]
+animator.state = "dig"
+[entities.orange.parts.shovel]
+prefab = "tools/shovel"
+[entities.dark]
+prefab = "astronaut-dark"
+at = [1.55, 0, -2.4]
+on_ground = {}
+transform.rotation = [0, 188, 0]

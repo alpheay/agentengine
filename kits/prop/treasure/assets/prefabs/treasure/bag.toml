@@ -1,0 +1,4 @@
+# A bag of money.
+spawned = true
+mesh.model.file = "models/treasure/bag.glb"
+attached = { bone = "handslot.r", position = [0, -0.3, 0] }

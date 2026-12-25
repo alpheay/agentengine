@@ -4,8 +4,8 @@
 mod picture;
 
 use agentengine_core::{Fault, Result, Tick};
-use agentengine_reflect::{Reflect, Shapes, Value, find, json, load, outline, parse, save, state_hash, write};
-use agentengine_remote::{Flow, Options, Server, SimSide};
+use agentengine_reflect::{Reflect, Shapes, Value, find, json, load, meant, outline, parse, save, state_hash, write};
+use agentengine_remote::{Compare, Flow, Meant, Options, Server, SimSide};
 use agentengine_sim::{Clock, Driver, Recorder, Replay, Simulation, check, first_difference};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -25,6 +25,15 @@ pub struct State {
     /// How often somebody clicked on the button.
     pub clicks: i64,
     pub seed: u64,
+    pub pushed_by: By,
+}
+
+#[derive(Reflect, Clone, Default)]
+pub enum By {
+    #[default]
+    Nobody,
+    You,
+    TheWind,
 }
 
 #[derive(Reflect, Clone)]
@@ -48,7 +57,7 @@ pub struct Coin {
 impl Default for State {
     fn default() -> Self {
         let coins = [("near", 0.5), ("far", 3.0)].map(|(name, at)| (name.to_owned(), Coin { at }));
-        Self { ball: Ball::default(), coins: coins.into(), clicks: 0, seed: 0 }
+        Self { ball: Ball::default(), coins: coins.into(), pushed_by: By::Nobody, clicks: 0, seed: 0 }
     }
 }
 
@@ -95,7 +104,10 @@ impl Simulation for State {
             match command {
                 Command::Jump if ball.on_floor => ball.rise = JUMP,
                 Command::Jump => {}
-                Command::Push(speed) => ball.speed += speed,
+                Command::Push(speed) => {
+                    ball.speed += speed;
+                    self.pushed_by = By::You;
+                }
                 Command::Move { x, y } => (ball.at, ball.height) = (ball.at + x, ball.height + y),
                 Command::Burst => burst(&ball.name),
                 Command::Hang => search_without_end(),
@@ -209,6 +221,10 @@ impl SimSide for Game {
     fn state(&self, path: &str) -> Result<Vec<(String, Value)>> {
         find(self.driver.sim(), path)
     }
+    fn meant(&self, path: &str, compare: Compare, text: &str) -> Result<Meant> {
+        let name = meant(self.driver.sim(), path, text, compare == Compare::In)?;
+        Ok(Meant { variant: name.is_some(), text: name.unwrap_or_else(|| text.to_owned()) })
+    }
     fn outline(&self, path: &str, depth: usize) -> Result<Vec<(String, Value)>> {
         outline(self.driver.sim(), path, depth)
     }
@@ -244,6 +260,11 @@ impl SimSide for Game {
     fn record(&mut self) -> Result<()> {
         self.driver.record(self.driver.sim().seed, 1);
         Ok(())
+    }
+    fn standing(&self) -> Value {
+        // Whoever has all coins has won.
+        let end = if self.driver.sim().coins.is_empty() { "won" } else { "running" };
+        json!({"end": end, "end_since": self.driver.tick().0})
     }
     fn finish(&mut self) -> Result<Vec<u8>> {
         self.driver.finish().map(|replay| replay.to_bytes()).ok_or_else(|| Fault::new("nothing is recorded"))

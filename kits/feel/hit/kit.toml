@@ -1,0 +1,23 @@
+about = "What a hit looks, sounds and feels like: a short stop, a flash, the body gives way and flies back, sparks or splinters, a shake and a rumble. Small for a scratch, large for the last blow, and a clang for a shield."
+tags = ["hit", "impact", "juice", "shake", "flash", "knockback", "sparks", "hit stop", "combat", "feedback"]
+world = "any"
+needs = ["system/health", "system/moves", "sound/combat"]
+features = []
+use = """
+// In src/state.rs, at the top:
+use crate::kit::hit;
+
+// At the end of each `step`, with the hits of `system/fight`, `system/shoot` or your own, also when there are none:
+hit::show(&mut self.world, step, &hits);
+
+# In a scene, if the numbers should be others. Each has a comment: `agentengine describe hit_feel`.
+[entities.camera]
+hit_feel = { shakes = false, flashes = false }
+# What somebody is made of chooses sparks or splinters: bone, wood, stone, metal. And whose voice is heard:
+[entities.bones]
+surface = "bone"
+voice = "bones"                          # man, woman, brute, bones
+"""
+
+[picture]
+script = "step 283"

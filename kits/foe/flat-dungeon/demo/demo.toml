@@ -1,0 +1,72 @@
+# All nine, in a cellar.
+[values]
+plan = '''
+################
+################
+#t##b##r##b##t##
+#,,,,,,,,,,,,,##
+#,,z,,n,,h,,,,##
+#,,,,,,,,,,,o,##
+#,g,,s,,k,,,,,##
+#,,,,,,,,,,,,,##
+#,,,u,,,,,,c,,##
+################
+'''
+[entities.camera]
+at = [7.5, 4.9]
+camera2 = { height = 7.6, background = "#222222" }
+[entities.dark]
+ambient2 = { color = "#b4aeea", energy = 0.8 }
+[entities.floor.tilemap]
+sets = ["sprites/dungeon/tiles.webp"]
+[[entities.floor.tilemap.layers]]
+cells.at = [0, 0]
+cells.rows = "$plan"
+cells.legend = { "*" = "floor", "#" = "floor-under", t = "floor-under", b = "floor-under", r = "floor-under" }
+[entities.walls.tilemap]
+sets = ["sprites/dungeon/tiles.webp"]
+[[entities.walls.tilemap.layers]]
+layer = 2
+by_y = true
+cells = { at = [0, 0], rows = "$plan", legend = { "#" = "wall", t = "wall", b = "wall", r = "wall", "*" = "." } }
+[[entities.walls.tilemap.layers]]
+layer = 2
+by_y = true
+order = 1
+cells = { at = [0, 1], rows = "$plan", legend = { "#" = "wall-top", t = "wall-top", b = "wall-top", r = "wall-top", "*" = "." } }
+[[entities.walls.tilemap.layers]]
+layer = 2
+by_y = true
+order = 0.1
+cells = { at = [0, 0], rows = "$plan", legend = { b = "banner-red", r = "banner-blue", "*" = "." } }
+[entities.torch]
+prefab = "flat-dungeon/torch"
+at = { letter = "t", rows = "$plan", corner = [0, 0.25] }
+
+[entities.goblin]
+prefab = "foes-flat/goblin"
+at = { letter = "g", rows = "$plan", corner = [0, -0.5] }
+[entities.skeleton]
+prefab = "foes-flat/skeleton"
+at = { letter = "s", rows = "$plan", corner = [0, -0.5] }
+[entities.orc]
+prefab = "foes-flat/orc"
+at = { letter = "k", rows = "$plan", corner = [0, -0.5] }
+[entities.ogre]
+prefab = "foes-flat/ogre"
+at = { letter = "o", rows = "$plan", corner = [0, -0.5] }
+[entities.zombie]
+prefab = "foes-flat/zombie"
+at = { letter = "z", rows = "$plan", corner = [0, -0.5] }
+[entities.shaman]
+prefab = "foes-flat/shaman"
+at = { letter = "h", rows = "$plan", corner = [0, -0.5] }
+[entities.necromancer]
+prefab = "foes-flat/necromancer"
+at = { letter = "n", rows = "$plan", corner = [0, -0.5] }
+[entities.chort]
+prefab = "foes-flat/chort"
+at = { letter = "c", rows = "$plan", corner = [0, -0.5] }
+[entities.slug]
+prefab = "foes-flat/slug"
+at = { letter = "u", rows = "$plan", corner = [0, -0.5] }

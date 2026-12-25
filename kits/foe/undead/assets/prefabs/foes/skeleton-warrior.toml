@@ -1,0 +1,10 @@
+# A skeleton in armour. It hides behind its shield, and its axe comes down hard.
+extends = "skeleton-warrior"
+spawned = true
+sounds.events.swing = "swing"
+health = { most = 70, team = "foes", armour = 1 }
+guard = { most = 34 }
+fighter = { harm = 11, lunge = 3 }
+enemy = { blocks = 0.9, dodges = 0, heavy = 0.3, walk = 1.4, run = 3.4 }
+surface = "bone"
+voice = "bones"

@@ -1,0 +1,61 @@
+# Six who take a blow in six different ways.
+[entities.sky]
+prefab = "light-dungeon"
+[entities.hall]
+prefab = "dungeon/set"
+plan.rows = """
+#F#T#T#F#
+#.......#
+#.......#
+#.......#
+#.......#
+"""
+[entities.camera]
+camera.fov = 31
+at = [12, 3.0, 0.4]
+transform.rotation = [-14, 0, 0]
+numbers = { size = 40 }
+[entities.lamp]
+at = [12, 5.2, -5.6]
+light = { color = "#ffdfb8", energy = 5, range = 12, shadow = true }
+
+[entities.armour]
+prefab = "knight"
+at = [8.1, 0, -8.6]
+transform.rotation = [0, 180, 0]
+health = { most = 100, team = "us", armour = 8, heals = 12, rest = 2 }
+voice = "man"
+surface = "metal"
+[entities.fire]
+prefab = "barbarian"
+at = [9.65, 0, -8.6]
+transform.rotation = [0, 180, 0]
+health = { most = 100, team = "us", takes = { fire = 2 }, heals = 20, rest = 2 }
+voice = "brute"
+[entities.poison]
+prefab = "rogue"
+at = [11.2, 0, -8.6]
+transform.rotation = [0, 180, 0]
+health = { most = 100, team = "us", heals = 15, rest = 2 }
+voice = "woman"
+[entities.guard]
+prefab = "skeleton-warrior"
+at = [12.8, 0, -8.6]
+transform.rotation = [0, 180, 0]
+health = { most = 80, team = "bones", heals = 12, rest = 2 }
+guard = { most = 40, parry = 0 }
+voice = "bones"
+surface = "bone"
+[entities.healing]
+prefab = "mage"
+at = [14.35, 0, -8.6]
+transform.rotation = [0, 180, 0]
+health = { most = 100, team = "us", mercy = 40 }
+voice = "woman"
+[entities.death]
+prefab = "skeleton"
+at = [15.9, 0, -8.6]
+transform.rotation = [0, 180, 0]
+health = { most = 60, team = "bones" }
+voice = "bones"
+surface = "bone"

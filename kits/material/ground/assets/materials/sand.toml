@@ -1,0 +1,8 @@
+# Sand with small waves.
+texture = "textures/sand/color.webp"
+normal = "textures/sand/normal.jpg"
+height = "textures/sand/height.webp"           # For `wet`, and for a layer `over` it.
+tile = 2.0
+roughness = 0.9
+mapping = "world"
+vary = "tone"

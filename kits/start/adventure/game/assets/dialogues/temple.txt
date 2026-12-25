@@ -1,0 +1,47 @@
+# What is said below the temple.
+
+== hall [start]
+you: Hello? Silent Post!
+broom: ...
+you: *(You will not hear us ring. You will not hear us ring.)*
+you: Personal delivery! Somebody has to sign!
+[shake 0.4] [wait 0.5]
+broom: Another one. With a sword. They *all* have a sword.
+you: This? No, that is for grass ...
+broom: ^BROOOOOOM!^
+[send fight]
+
+== again [start]
+you: It is me again. It is about the letter.
+broom: ^BROOOOOOM!^
+[send fight]
+
+== beaten [start]
+[set beaten = true] [music off]
+broom: Enough. [wait 0.4] Enough. You are stronger. Do it quickly. The others always made a speech first.
+you: Sign here, please.
+broom: ... What?
+you: It is a letter. For you. That is what I have been *saying*.
+broom: Nobody writes to me.
+you: Somebody did.
+[take late-letter] [sound ui/tick] [wait 0.4]
+broom: "Dear Guardian. You call every evening. My grandpa says it is a curse. I think it is your name."
+broom: "Mine is Oda. I will be seven on Saturday. There are lanterns and cake. Please come. You do not have to be shy."
+broom: "P.S. I will keep a chair for you."
+broom: ... [wait 0.8]
+broom: On Saturday. Which Saturday?
+you: ... One of the earlier ones. The letter lay behind a drawer. For sixty years.
+broom: Then I am late.
+you: No. *We* were late. The Silent Post is very, very sorry.
+broom: I say it every evening. Broom. One says who one is, and waits for somebody to say it back.
+broom: [wait 0.3] Is there still cake?
+you: I could ask. If you write an answer, I am the post.
+[sound world/thud] [shake 0.4] [quest below letter] [give answer]
+: He signs with his whole hand. It takes up the whole page.
+you: Personal delivery. *Today.*
+broom: It is far, for short legs. Climb on.
+: Two leaps. One apology to a tree.
+[quest answer] [send go village/wood]
+
+== after [start]
+broom: Broom. [wait 0.4] I am practising. Quietly.

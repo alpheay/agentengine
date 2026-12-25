@@ -1,0 +1,26 @@
+# How hard it is. The player chooses it in the settings, as "Pace".
+#
+# So often bots come home, by `agentengine playtest --scene meadow --games 10`, ten games each, beginner/average/good:
+#             Calm          Brisk         Wild
+#   meadow    90 100 100    50  80 100     0  30  90 %
+#   hill      25  75 100    10 100 100     0  30 100 %
+#   stones    20  70  90     0  60 100     0  40  80 %
+#   endless   570 880 1570  250 1130 2030  220 530 2180 metres, and the good ones still run after five minutes
+[calm]
+name = "Calm"
+speed = 0.84                              # All speeds times this.
+cherries = 3                              # So many the fox has at the beginning. Each saves it once.
+gems = 20                                 # So many gems are another cherry.
+rest = 0.85                               # Seconds of even ground between two pieces of the way.
+[brisk]
+name = "Brisk"
+speed = 1
+cherries = 2
+gems = 30
+rest = 0.65
+[wild]
+name = "Wild"
+speed = 1.12
+cherries = 1
+gems = 50
+rest = 0.55

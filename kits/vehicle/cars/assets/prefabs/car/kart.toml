@@ -1,0 +1,35 @@
+# A kart, and who drives it. It stands still like scenery until `move/car` drives it.
+spawned = true
+body = { kind = "fixed", mass = 500 }
+# Upright sides around the middle of its height: walls do not turn it over, and cars do not climb over each other.
+collider = { friction = 0.1, offset = [0, 0.5, -0.15], shape.hull.points = [
+  [-0.57, -0.35, -0.77], [-0.57, -0.35, 0.77], [0.57, -0.35, -0.77], [0.57, -0.35, 0.77],
+  [-0.57, 0.35, -0.77], [-0.57, 0.35, 0.77], [0.57, 0.35, -0.77], [0.57, 0.35, 0.77],
+  [-0.72, -0.18, -0.82], [-0.72, -0.18, 0.82], [0.72, -0.18, -0.82], [0.72, -0.18, 0.82],
+  [-0.72, 0.25, -0.82], [-0.72, 0.25, 0.82], [0.72, 0.25, -0.82], [0.72, 0.25, 0.82],
+  [-0.47, -0.08, -1.07], [-0.47, -0.08, 1.07], [0.47, -0.08, -1.07], [0.47, -0.08, 1.07],
+  [-0.47, 0.25, -1.07], [-0.47, 0.25, 1.07], [0.47, 0.25, -1.07], [0.47, 0.25, 1.07],
+] }
+
+[parts.body]
+mesh.model = { file = "models/car/kart.glb", part = "body" }
+
+[parts.body.parts.driver]
+look.colors = { "#dddde9" = "#8f80ea" }
+mesh.model = { file = "models/car/kart.glb", part = "oobi" }
+
+[parts.wheel-front-left]
+at = [-0.416, 0.315, -0.486]
+mesh.model = { file = "models/car/kart.glb", part = "wheel-front-left" }
+
+[parts.wheel-front-right]
+at = [0.416, 0.315, -0.486]
+mesh.model = { file = "models/car/kart.glb", part = "wheel-front-right" }
+
+[parts.wheel-back-left]
+at = [-0.416, 0.315, 0.541]
+mesh.model = { file = "models/car/kart.glb", part = "wheel-back-left" }
+
+[parts.wheel-back-right]
+at = [0.416, 0.315, 0.541]
+mesh.model = { file = "models/car/kart.glb", part = "wheel-back-right" }

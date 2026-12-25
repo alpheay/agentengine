@@ -1,0 +1,33 @@
+about = "A shot on metal: a flash and sparks that fly away from the wall (-Z)."
+duration = 0.1
+loop = false
+
+[emitters.star]
+burst = 1
+speed = 0
+lifetime = 0.08
+size = { value = 0.42, over_life = [[0, 1], [1, 0.5]] }
+color = "#ffe6b8"
+alpha = [[0, 1], [1, 0]]
+angle = [0, 360]
+texture = "flare"
+blend = "add"
+soft = 0
+layer = 3
+
+[emitters.sparks]
+burst = 18
+shape = { cone = { angle = 48 } }
+direction = [0, 0.15, -1]
+lifetime = [0.15, 0.45]
+speed = [2, 8]
+gravity = 9.8
+drag = 1.5
+size = { value = [0.012, 0.026], over_life = [1, 0.8, 0.2] }
+color = [[0, "#fff6da"], [0.3, "#ffd070"], [0.7, "#ff8a26"], [1, "#c83200"]]
+brightness = 2
+alpha = [[0, 1], [0.7, 1], [1, 0]]
+draw = { stretched = { by_speed = 0.04 } }
+texture = "spark"
+blend = "add"
+layer = 2

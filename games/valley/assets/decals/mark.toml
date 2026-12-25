@@ -1,0 +1,8 @@
+# What the left mouse button paints. It fades after a while.
+shape = { ring = { width = 0.08, fill = 0.25 } }
+color = "#ffd34d"
+glow = 0.8
+depth = 0.6
+life = 8
+fade = 1.5
+priority = 10

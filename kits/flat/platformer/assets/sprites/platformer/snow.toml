@@ -1,0 +1,21 @@
+# Snow for platformers, 128 pixels for each tile. `ground` finds its edges and corners, `ledge` its ends.
+# Slopes: `up` and `down` rise and fall by a tile, and `up-foot` or `down-foot` is the tile below. `up-long-a`, `up-long-b`
+# and `down-long-a`, `down-long-b` need two tiles for that, from left to right, with `up-long-foot` or
+# `down-long-foot` below the lower one.
+pixels_per_unit = 128
+filter = "smooth"
+grid = { size = [128, 128] }
+
+terrains.ground = { kind = "blob", tiles = "0-46", tags = ["solid"], joins = ["down", "down-foot", "down-long-a", "down-long-b", "down-long-foot", "up", "up-foot", "up-long-a", "up-long-b", "up-long-foot"] }
+terrains.ledge = { kind = "row", tiles = "47-50", tags = ["solid"] }
+terrains.down = { kind = "one", tiles = [51] }
+terrains.down-foot = { kind = "one", tiles = [52], tags = ["solid"] }
+terrains.down-long-a = { kind = "one", tiles = [53] }
+terrains.down-long-b = { kind = "one", tiles = [54] }
+terrains.down-long-foot = { kind = "one", tiles = [55], tags = ["solid"] }
+terrains.up = { kind = "one", tiles = [56] }
+terrains.up-foot = { kind = "one", tiles = [57], tags = ["solid"] }
+terrains.up-long-a = { kind = "one", tiles = [58] }
+terrains.up-long-b = { kind = "one", tiles = [59] }
+terrains.up-long-foot = { kind = "one", tiles = [60], tags = ["solid"] }
+slopes = { 51 = [1, 0], 53 = [1, 0.5], 54 = [0.5, 0], 56 = [0, 1], 58 = [0, 0.5], 59 = [0.5, 1] }

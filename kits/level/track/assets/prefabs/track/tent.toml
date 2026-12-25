@@ -1,0 +1,12 @@
+# A red tent to stand under, 5 metres wide.
+spawned = true
+mesh.model.file = "models/track/tent.glb"
+surface = "wood"
+[collider.shape.compound]
+parts = [
+    { shape.box.size = [0.15, 2.4, 0.15], offset = [2.4, 1.2, 2.4] },
+    { shape.box.size = [0.15, 2.4, 0.15], offset = [-2.4, 1.2, 2.4] },
+    { shape.box.size = [0.15, 2.4, 0.15], offset = [2.4, 1.2, -2.4] },
+    { shape.box.size = [0.15, 2.4, 0.15], offset = [-2.4, 1.2, -2.4] },
+    { shape.box.size = [5, 0.6, 5], offset = [0, 2.8, 0] },
+]

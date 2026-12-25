@@ -1,0 +1,8 @@
+# Steel plate that nobody slips on.
+texture = "textures/metal-tread/color.webp"
+normal = "textures/metal-tread/normal.jpg"
+tile = 2.0
+roughness = 0.45
+metallic = 0.8
+normal_strength = 0.8
+mapping = "world"

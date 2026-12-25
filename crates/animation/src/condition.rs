@@ -39,6 +39,8 @@ pub(crate) struct Situation<'a> {
     pub parameters: &'a BTreeMap<String, Parameter>,
     pub time: f64,
     pub finished: bool,
+    /// The windows that are open.
+    pub open: &'a [String],
 }
 
 impl Condition {
@@ -100,7 +102,10 @@ impl Term {
     fn number(&self, now: &Situation) -> f64 {
         match self {
             Self::Number(number) => *number,
-            Self::Parameter(name) => now.parameters.get(name).map_or(0.0, |value| value.number()),
+            Self::Parameter(name) => match now.parameters.get(name) {
+                Some(value) => value.number(),
+                None => f64::from(u8::from(now.open.contains(name))),
+            },
             Self::Time => now.time,
             Self::Finished => f64::from(u8::from(now.finished)),
         }
@@ -218,12 +223,18 @@ fn conditions_read_like_sentences() {
     let parameters = [("speed", 2.0.into()), ("grounded", true.into()), ("tired", false.into())];
     let parameters = parameters.map(|(name, value)| (name.to_owned(), value)).into();
     let holds = |text: &str| {
-        let now = Situation { parameters: &parameters, time: 1.0, finished: false };
+        let now = Situation { parameters: &parameters, time: 1.0, finished: false, open: &["cancel".to_owned()] };
         Condition::parse(text).unwrap().holds(&now)
     };
-    for yes in
-        ["", "speed > 0.1 and grounded", "not tired", "tired or time>=1", "!(tired || speed < -1) && true", "speed==2"]
-    {
+    for yes in [
+        "",
+        "speed > 0.1 and grounded",
+        "not tired",
+        "tired or time>=1",
+        "grounded and cancel",
+        "!(tired || speed < -1) && true",
+        "speed==2",
+    ] {
         assert!(holds(yes), "{yes}");
     }
     for no in ["finished", "speed < 2 or tired", "not grounded", "grounded and (tired or time > 1)", "missing"] {

@@ -1,0 +1,32 @@
+# The fifth night: strong men with axes. They cut their way through the fence.
+pause = 1
+most = 12
+every = 1.2
+shows = ""
+stays = 5
+safe = 0
+changes.enemy.hunts = "player"
+places = ["north", "east"]
+
+[[waves]]
+name = "Axes"
+foes = [{ prefab = "valley/breaker", count = 4, every = 2 }]
+
+[[waves]]
+name = "Through the gap"
+pause = 4
+foes = [
+    { prefab = "valley/breaker", count = 3, every = 2 },
+    { prefab = "valley/wolf", count = 8, after = 5, every = 0.8, places = ["west"] },
+]
+
+[[waves]]
+name = "The chief"
+pause = 4
+special = true
+foes = [
+    { prefab = "valley/chief" },
+    { prefab = "valley/breaker", count = 3, after = 2, places = ["south"] },
+    { prefab = "valley/archer", count = 5, after = 6, every = 1.8 },
+    { prefab = "valley/wolf", count = 6, after = 14, every = 0.8, places = ["west"] },
+]

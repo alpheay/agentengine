@@ -1,0 +1,39 @@
+about = "The time of day. Morning, day, evening and night become each other, and lamps and windows shine when it is dark."
+tags = ["light", "day", "night", "time", "clock", "cycle", "sky", "sun", "moon", "lamp"]
+world = "space"
+needs = ["light/day", "light/golden", "light/sunset", "light/night"]
+use = """
+# In a scene, beside its light:
+[entities.sky]
+prefab = "light-day"
+clock = { hour = 9, minutes = 12 }      # It begins at nine, and a day takes twelve real minutes.
+
+# Anything with a `light` or an `emission` can shine only when it is dark:
+[entities.lantern]
+at = [2, 2.4, 0]
+mesh.box.size = [0.3, 0.4, 0.3]
+material = { color = "#40240c", emission = "#ffb95e" }
+light = { color = "#ffb060", range = 9 }
+at_night = { light = 5, glow = 3 }      # How much its light and its material shine at night.
+
+// In src/state.rs, at the top:
+use crate::kit::clock::{self, Clock};
+
+// Once in each `step`:
+clock::step(&mut self.world, step);
+// It returns the name of a light that begins, such as `light-night`: if let Some(light) = clock::step(..) { .. }
+
+// To another hour, such as after sleeping, and what the clock says:
+self.world.each::<&mut Clock>(|_, clock| clock.hour = 6.5);
+let time = self.world.first::<Clock>().map(|(_, clock)| clock.text());          // "06:30"
+
+# `minutes = 0` stops the time. `dark` of the clock is 0 by day and 1 at night. Other lights at other hours, in the scene.
+# Each takes 1.5 hours to come, see `fade`. Change a light in its prefab, because the clock writes the `sky`:
+clock.lights = [
+  { at = 7, light = "light-overcast" },
+  { at = 20, light = "light-night", dark = 1 },
+]
+"""
+
+[picture]
+script = "send minutes 0; send hour 20.6; step 90"

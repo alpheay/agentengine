@@ -30,10 +30,19 @@ const PULSE: Duration = Duration::from_millis(100);
 /// How long a client may leave an answer unread.
 const PATIENCE: Duration = Duration::from_secs(10);
 const CONNECTIONS: usize = 32;
+/// Rises with every part of a long answer, see [`works`].
+static WORK: AtomicU64 = AtomicU64::new(0);
+
+/// Say that this game gets on with something that takes long, such as judging itself. Whoever waits for the answer asks
+/// `alive` meanwhile, and gives it more time.
+pub fn works() {
+    WORK.fetch_add(1, Ordering::Relaxed);
+}
+
 /// How long `alive` watches whether the simulation gets on.
 const GLANCE: Duration = Duration::from_millis(150);
-/// Whoever starts a game for a while sets this variable to a number of seconds. When nobody has asked
-/// for anything for so long, the game ends. It is no field of `Options`, since the tool decides it.
+/// Whoever starts a game for a while sets this variable to a number of seconds. When nobody has been
+/// connected for so long, the game ends. It is no field of `Options`, since the tool decides it.
 pub const KEEP: &str = "AGENTENGINE_KEEP";
 
 pub struct Options {
@@ -198,7 +207,11 @@ impl Connection {
             let (id, request) = match lines.next(PULSE).ok()? {
                 Next::Line(line) => read(&line),
                 Next::Later if self.closing() => return None,
-                Next::Later => continue,
+                // Whoever stays connected is still there, and has more to ask when something else is done.
+                Next::Later => {
+                    self.heard();
+                    continue;
+                }
                 Next::TooLong => {
                     (Value::Null, Err(Fault::new(format!("a line can have at most {REQUEST_LIMIT} bytes"))))
                 }
@@ -239,16 +252,18 @@ impl Connection {
     /// Whether the simulation gets on. It is answered here, so also when the simulation is stuck.
     fn alive(&self) -> Value {
         let status = &self.0.status;
-        let before = status.beat.load(Ordering::Acquire);
+        let beat = || status.beat.load(Ordering::Acquire).wrapping_add(WORK.load(Ordering::Relaxed));
+        let before = beat();
         let until = Instant::now() + GLANCE;
-        while status.beat.load(Ordering::Acquire) == before && Instant::now() < until {
+        while beat() == before && Instant::now() < until {
             thread::sleep(Duration::from_millis(1));
         }
-        let moves = status.beat.load(Ordering::Acquire) != before;
+        let now = beat();
+        let moves = now != before;
         // What it does since then is the reason if it does not move.
         let requests: Vec<String> =
             self.0.requests.lock().map(|list| list.iter().cloned().collect()).unwrap_or_default();
-        json!({"tick": status.tick.load(Ordering::Acquire), "moves": moves, "requests": requests})
+        json!({"tick": status.tick.load(Ordering::Acquire), "moves": moves, "beat": now, "requests": requests})
     }
 
     /// The answer to a first line with the right token.

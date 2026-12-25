@@ -1,0 +1,18 @@
+== hello
+if party:
+    tilly: He is *Broom*! I knew that it was a name! ^I KNEW IT!^
+    tilly: He said that my mask is very good.
+    -> end
+if quest.answer.open:
+    tilly: You met him! Is he green? *Say that he is green.*
+    you: He is very green.
+    tilly: ^YES!^
+    -> end
+in turn:
+    - tilly: Ribbit.
+      you: Are you a frog?
+      tilly: I am Tilly. The *mask* is a frog.
+    - tilly: When it goes BROOM in the evening, I shout TILLY! As loud as I can.
+      you: And then?
+      tilly: Then it is quiet. As if somebody was listening.
+    - tilly: Everybody else puts a pillow over the head. That is not polite.

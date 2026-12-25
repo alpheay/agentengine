@@ -1,0 +1,5 @@
+# It goes along the ground where the Slime King has landed. Jump over it.
+spawned = true
+enemy_shot = { velocity = [6.5, 0], radius = 0.34, harm = 20, push = 7, left = 1.5 }
+sprite = { image = "sprites/home/wave.webp", layer = 6, pivot = [0.5, 0.33] }
+sprite_animation = { clip = "run" }

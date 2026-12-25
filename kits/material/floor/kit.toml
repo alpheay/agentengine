@@ -1,0 +1,81 @@
+about = "Floors of rooms: boards, parquet, marble, checkered tiles, concrete and two carpets, painted to fit plain figures."
+tags = ["wood", "parquet", "marble", "tiles", "checker", "concrete", "carpet", "room", "indoors", "texture", "material"]
+world = "space"
+made = "The script and its numbers are in `../ground/art/paint.py`."
+use = """
+# In a scene. The names: carpet, carpet-light, checker, concrete-floor, marble, parquet and wood-floor.
+[entities.room]
+at = [0, 0.05, 0]
+mesh.box.size = [6, 0.1, 6]
+material = "parquet"
+
+# With a change, `like` brings the rest. Larger tiles, and a red carpet:
+material = { like = "checker", tile = 4 }
+material = { like = "carpet-light", color = "#c2524a" }
+"""
+
+[picture]
+script = "step 60"
+
+[[from]]
+files = ["assets/textures/carpet/"]
+title = "Carpet012"
+author = "ambientCG"
+licence = "CC0-1.0"
+source = "https://ambientcg.com/a/Carpet012"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/carpet-light/"]
+title = "Carpet016"
+author = "ambientCG"
+licence = "CC0-1.0"
+source = "https://ambientcg.com/a/Carpet016"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/checker/"]
+title = "Tiles074"
+author = "ambientCG"
+licence = "CC0-1.0"
+source = "https://ambientcg.com/a/Tiles074"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/concrete-floor/"]
+title = "Concrete Floor Worn 001"
+author = "Dimitrios Savva, Rico Cilliers"
+licence = "CC0-1.0"
+source = "https://polyhaven.com/a/concrete_floor_worn_001"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/marble/"]
+title = "Floor Tiles 06"
+author = "Rob Tuytel"
+licence = "CC0-1.0"
+source = "https://polyhaven.com/a/floor_tiles_06"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/parquet/"]
+title = "Herringbone Parquet"
+author = "Jenelle van Heerden, Sergej Majboroda"
+licence = "CC0-1.0"
+source = "https://polyhaven.com/a/herringbone_parquet"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/wood-floor/"]
+title = "Laminate Floor 03"
+author = "Dario Barresi, Charlotte Baglioni"
+licence = "CC0-1.0"
+source = "https://polyhaven.com/a/laminate_floor_03"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"

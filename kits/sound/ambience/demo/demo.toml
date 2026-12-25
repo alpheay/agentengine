@@ -1,0 +1,2084 @@
+# Fifteen places beside each other, each with its loop, its echo and what is heard there now and then. Whoever walks
+# there hears them: the ear is the figure, not the camera.
+[entities.sky]
+sky = { mood = "day", occlusion = 1, smoothing = "best", fog = 170, sun = [46, 215] }
+hearing = { ear = "walker", walls = false, measure = false }
+
+[entities.camera]
+camera = { fov = 30 }
+rig = { kind = "orbit", target = "middle", distance = 35, height = 0, pitch = -46, yaw = 0, solid = false }
+
+[entities.middle]
+at = [2.9, 0.4, 0.1]
+
+[entities.ground]
+at = [0, -0.3, 0]
+mesh.cylinder = { radius = 70, height = 0.5 }
+material = { color = "#b9d3dc", roughness = 0.95 }
+solid = {}
+
+[entities.walker]
+prefab = "ranger"
+at = [0, 0.02, 6.4]
+sounds = { volume = 0.5 }
+
+[entities.storm]
+at = [-9, -0.16, 0]
+mesh.rounded_box = { size = [4.1, 0.36, 4.1], radius = 0.12 }
+material = { color = "#5f6b72", roughness = 0.5 }
+bed = { sound = "rain", size = [4, 9, 4], edge = 1.4, volume = 0.8 }
+
+[entities.storm.parts.now-1]
+at = [0, 0.2, 0]
+now_and_then = { sound = "thunder", every = [6, 16], away = [1, 6], volume = 0.9 }
+
+[entities.storm.parts.now-2]
+at = [0, 0.2, 0]
+now_and_then = { sound = "gust", every = [5, 12], away = [1, 6] }
+
+[entities.storm.parts.cloud-1]
+at = [-0.7, 3.08, 0]
+mesh.ball.radius = 0.62
+material = { color = "#59626f", roughness = 1 }
+
+[entities.storm.parts.cloud-2]
+at = [0, 3.28, -0.1]
+mesh.ball.radius = 0.8
+material = { color = "#59626f", roughness = 1 }
+
+[entities.storm.parts.cloud-3]
+at = [0.8, 3.13, 0.1]
+mesh.ball.radius = 0.6
+material = { color = "#59626f", roughness = 1 }
+
+[entities.storm.parts.cloud-4]
+at = [0.3, 2.98, 0.4]
+mesh.ball.radius = 0.55
+material = { color = "#59626f", roughness = 1 }
+
+[entities.storm.parts.cloud-5]
+at = [-0.3, 2.98, 0.35]
+mesh.ball.radius = 0.55
+material = { color = "#59626f", roughness = 1 }
+
+[entities.storm.parts.rain]
+at = [0, 2.78, 0.1]
+mesh.ball.radius = 0.02
+material = { color = "#59626f", roughness = 1 }
+emitter = { effect = "rain", scale = 0.16 }
+
+[entities.storm.parts.bolt-1]
+at = [0.35, 2.23, 0.5]
+transform.rotation = [0, 0, 156.801]
+mesh.rounded_box = { size = [0.1, 0.822, 0.05], radius = 0.01 }
+material = { color = "#fff3a0", roughness = 0.4, emission = "#ffdf4a", energy = 2 }
+
+[entities.storm.parts.bolt-2]
+at = [0.4, 1.805, 0.5]
+transform.rotation = [0, 0, -110.556]
+mesh.rounded_box = { size = [0.1, 0.487, 0.05], radius = 0.01 }
+material = { color = "#fff3a0", roughness = 0.4, emission = "#ffdf4a", energy = 2 }
+
+[entities.storm.parts.bolt-3]
+at = [0.425, 1.305, 0.5]
+transform.rotation = [0, 0, 157.62]
+mesh.rounded_box = { size = [0.1, 0.979, 0.05], radius = 0.01 }
+material = { color = "#fff3a0", roughness = 0.4, emission = "#ffdf4a", energy = 2 }
+
+[entities.storm.parts.puddle-1]
+at = [-0.9, 0.184, 0.8]
+mesh.cylinder = { radius = 0.55, height = 0.012 }
+material = { color = "#7f9db0", roughness = 0.05 }
+
+[entities.storm.parts.puddle-2]
+at = [0.9, 0.184, 1.1]
+mesh.cylinder = { radius = 0.4, height = 0.012 }
+material = { color = "#7f9db0", roughness = 0.05 }
+
+[entities.storm.parts.puddle-3]
+at = [1, 0.184, -0.9]
+mesh.cylinder = { radius = 0.5, height = 0.012 }
+material = { color = "#7f9db0", roughness = 0.05 }
+
+[entities.storm.parts.trunk-1]
+at = [-1.3, 0.43, -1]
+mesh.cylinder = { radius = 0.09, height = 0.5 }
+material = { color = "#7d5636", roughness = 0.9 }
+
+[entities.storm.parts.low-1]
+at = [-1.3, 0.98, -1]
+mesh.cone = { radius = 0.5, height = 0.9 }
+material = { color = "#3f6f5a", roughness = 0.95 }
+
+[entities.storm.parts.high-1]
+at = [-1.3, 1.48, -1]
+mesh.cone = { radius = 0.36, height = 0.8 }
+material = { color = "#4b7f68", roughness = 0.95 }
+
+[entities.night]
+at = [-4.5, -0.16, -5.1]
+mesh.rounded_box = { size = [4.1, 0.36, 4.1], radius = 0.12 }
+material = { color = "#2f4a55", roughness = 0.95 }
+bed = { sound = "forest-night", size = [4, 9, 4], edge = 1.4 }
+room = { kind = "forest", level = 0.8, size = [4.2, 9, 4.2], edge = 1 }
+
+[entities.night.parts.now-1]
+at = [0, 0.2, 0]
+now_and_then = { sound = "owl", every = [6, 15], away = [1, 6], up = [2, 5] }
+
+[entities.night.parts.now-2]
+at = [0, 0.2, 0]
+now_and_then = { sound = "howl", every = [14, 30], away = [6, 14], volume = 0.6 }
+
+[entities.night.parts.trunk-1]
+at = [-1.3, 0.518, -1.2]
+mesh.cylinder = { radius = 0.121, height = 0.675 }
+material = { color = "#7d5636", roughness = 0.9 }
+
+[entities.night.parts.low-1]
+at = [-1.3, 1.26, -1.2]
+mesh.cone = { radius = 0.675, height = 1.215 }
+material = { color = "#27505a", roughness = 0.95 }
+
+[entities.night.parts.high-1]
+at = [-1.3, 1.935, -1.2]
+mesh.cone = { radius = 0.486, height = 1.08 }
+material = { color = "#2f606a", roughness = 0.95 }
+
+[entities.night.parts.trunk-2]
+at = [-0.2, 0.455, -1.4]
+mesh.cylinder = { radius = 0.099, height = 0.55 }
+material = { color = "#7d5636", roughness = 0.9 }
+
+[entities.night.parts.low-2]
+at = [-0.2, 1.06, -1.4]
+mesh.cone = { radius = 0.55, height = 0.99 }
+material = { color = "#27505a", roughness = 0.95 }
+
+[entities.night.parts.high-2]
+at = [-0.2, 1.61, -1.4]
+mesh.cone = { radius = 0.396, height = 0.88 }
+material = { color = "#2f606a", roughness = 0.95 }
+
+[entities.night.parts.trunk-3]
+at = [1.3, 0.542, -0.9]
+mesh.cylinder = { radius = 0.131, height = 0.725 }
+material = { color = "#7d5636", roughness = 0.9 }
+
+[entities.night.parts.low-3]
+at = [1.3, 1.34, -0.9]
+mesh.cone = { radius = 0.725, height = 1.305 }
+material = { color = "#27505a", roughness = 0.95 }
+
+[entities.night.parts.high-3]
+at = [1.3, 2.065, -0.9]
+mesh.cone = { radius = 0.522, height = 1.16 }
+material = { color = "#2f606a", roughness = 0.95 }
+
+[entities.night.parts.trunk-4]
+at = [-1.4, 0.405, 0.5]
+mesh.cylinder = { radius = 0.081, height = 0.45 }
+material = { color = "#7d5636", roughness = 0.9 }
+
+[entities.night.parts.low-4]
+at = [-1.4, 0.9, 0.5]
+mesh.cone = { radius = 0.45, height = 0.81 }
+material = { color = "#27505a", roughness = 0.95 }
+
+[entities.night.parts.high-4]
+at = [-1.4, 1.35, 0.5]
+mesh.cone = { radius = 0.324, height = 0.72 }
+material = { color = "#2f606a", roughness = 0.95 }
+
+[entities.night.parts.moon]
+at = [0.45, 3.18, -0.8]
+mesh.ball.radius = 0.42
+material = { color = "#fff6d8", roughness = 0.9, emission = "#ffeeb8", energy = 0.75 }
+
+[entities.night.parts.moon-light]
+at = [0.4, 2.18, 0.4]
+mesh.ball.radius = 0.02
+material = { color = "#2f4a55", roughness = 1 }
+light = { color = "#9fc4ff", energy = 3, range = 5 }
+
+[entities.night.parts.branch]
+at = [0.6, 0.93, 0.6]
+mesh.cylinder = { radius = 0.05, height = 1.5 }
+material = { color = "#5a4636", roughness = 0.9 }
+
+[entities.night.parts.arm]
+at = [0.85, 1.53, 0.6]
+transform.rotation = [0, 0, 80]
+mesh.cylinder = { radius = 0.04, height = 0.7 }
+material = { color = "#5a4636", roughness = 0.9 }
+
+[entities.night.parts.owl]
+at = [0.95, 1.78, 0.6]
+mesh.capsule = { radius = 0.14, height = 0.4 }
+material = { color = "#a8825a", roughness = 0.9 }
+
+[entities.night.parts.eye]
+at = [0.89, 1.86, 0.72]
+mesh.ball.radius = 0.045
+material = { color = "#ffd23e", roughness = 0.4, emission = "#ffd23e", energy = 1 }
+
+[entities.night.parts.eye-2]
+at = [1.01, 1.86, 0.72]
+mesh.ball.radius = 0.045
+material = { color = "#ffd23e", roughness = 0.4, emission = "#ffd23e", energy = 1 }
+
+[entities.forest]
+at = [0, -0.16, -5.1]
+mesh.rounded_box = { size = [4.1, 0.36, 4.1], radius = 0.12 }
+material = { color = "#6fa457", roughness = 0.95 }
+bed = { sound = "forest", size = [4, 9, 4], edge = 1.4 }
+room = { kind = "forest", level = 0.7, size = [4.2, 9, 4.2], edge = 1 }
+
+[entities.forest.parts.now-1]
+at = [0, 0.2, 0]
+now_and_then = { sound = "bird", every = [2, 6], away = [1, 6], up = [2, 6] }
+
+[entities.forest.parts.now-2]
+at = [0, 0.2, 0]
+now_and_then = { sound = "creak", every = [9, 20], away = [1, 6], volume = 0.5 }
+
+[entities.forest.parts.trunk-1]
+at = [-1.4, 0.505, -1.2]
+mesh.cylinder = { radius = 0.117, height = 0.65 }
+material = { color = "#7d5636", roughness = 0.9 }
+
+[entities.forest.parts.low-1]
+at = [-1.4, 1.22, -1.2]
+mesh.cone = { radius = 0.65, height = 1.17 }
+material = { color = "#4f9160", roughness = 0.95 }
+
+[entities.forest.parts.high-1]
+at = [-1.4, 1.87, -1.2]
+mesh.cone = { radius = 0.468, height = 1.04 }
+material = { color = "#5fa670", roughness = 0.95 }
+
+[entities.forest.parts.trunk-2]
+at = [-0.4, 0.58, -1.4]
+mesh.cylinder = { radius = 0.144, height = 0.8 }
+material = { color = "#7d5636", roughness = 0.9 }
+
+[entities.forest.parts.low-2]
+at = [-0.4, 1.46, -1.4]
+mesh.cone = { radius = 0.8, height = 1.44 }
+material = { color = "#4f9160", roughness = 0.95 }
+
+[entities.forest.parts.high-2]
+at = [-0.4, 2.26, -1.4]
+mesh.cone = { radius = 0.576, height = 1.28 }
+material = { color = "#5fa670", roughness = 0.95 }
+
+[entities.forest.parts.trunk-3]
+at = [0.8, 0.492, -1.3]
+mesh.cylinder = { radius = 0.112, height = 0.625 }
+material = { color = "#7d5636", roughness = 0.9 }
+
+[entities.forest.parts.low-3]
+at = [0.8, 1.18, -1.3]
+mesh.cone = { radius = 0.625, height = 1.125 }
+material = { color = "#4f9160", roughness = 0.95 }
+
+[entities.forest.parts.high-3]
+at = [0.8, 1.805, -1.3]
+mesh.cone = { radius = 0.45, height = 1 }
+material = { color = "#5fa670", roughness = 0.95 }
+
+[entities.forest.parts.trunk-4]
+at = [1.45, 0.43, -0.5]
+mesh.cylinder = { radius = 0.09, height = 0.5 }
+material = { color = "#7d5636", roughness = 0.9 }
+
+[entities.forest.parts.low-4]
+at = [1.45, 0.98, -0.5]
+mesh.cone = { radius = 0.5, height = 0.9 }
+material = { color = "#4f9160", roughness = 0.95 }
+
+[entities.forest.parts.high-4]
+at = [1.45, 1.48, -0.5]
+mesh.cone = { radius = 0.36, height = 0.8 }
+material = { color = "#5fa670", roughness = 0.95 }
+
+[entities.forest.parts.trunk-5]
+at = [-1.5, 0.417, 0.1]
+mesh.cylinder = { radius = 0.085, height = 0.475 }
+material = { color = "#7d5636", roughness = 0.9 }
+
+[entities.forest.parts.low-5]
+at = [-1.5, 0.94, 0.1]
+mesh.cone = { radius = 0.475, height = 0.855 }
+material = { color = "#4f9160", roughness = 0.95 }
+
+[entities.forest.parts.high-5]
+at = [-1.5, 1.415, 0.1]
+mesh.cone = { radius = 0.342, height = 0.76 }
+material = { color = "#5fa670", roughness = 0.95 }
+
+[entities.forest.parts.log]
+at = [0.5, 0.33, 0.9]
+transform.rotation = [0, 0, 90]
+mesh.cylinder = { radius = 0.15, height = 1.2 }
+material = { color = "#8a5e3a", roughness = 0.9 }
+
+[entities.forest.parts.stem-1]
+at = [-0.8, 0.26, 0.9]
+mesh.cylinder = { radius = 0.045, height = 0.16 }
+material = { color = "#f3ead9", roughness = 0.9 }
+
+[entities.forest.parts.cap-1]
+at = [-0.8, 0.36, 0.9]
+mesh.ball.radius = 0.11
+material = { color = "#d6493f", roughness = 0.6 }
+
+[entities.forest.parts.stem-2]
+at = [-0.55, 0.26, 1.15]
+mesh.cylinder = { radius = 0.045, height = 0.16 }
+material = { color = "#f3ead9", roughness = 0.9 }
+
+[entities.forest.parts.cap-2]
+at = [-0.55, 0.36, 1.15]
+mesh.ball.radius = 0.11
+material = { color = "#d6493f", roughness = 0.6 }
+
+[entities.forest.parts.stem-3]
+at = [1.4, 0.26, 1.2]
+mesh.cylinder = { radius = 0.045, height = 0.16 }
+material = { color = "#f3ead9", roughness = 0.9 }
+
+[entities.forest.parts.cap-3]
+at = [1.4, 0.36, 1.2]
+mesh.ball.radius = 0.11
+material = { color = "#d6493f", roughness = 0.6 }
+
+[entities.forest.parts.bird]
+at = [0.35, 0.6, 0.9]
+mesh.ball.radius = 0.12
+material = { color = "#3d8fd0", roughness = 0.7 }
+
+[entities.forest.parts.head]
+at = [0.24, 0.71, 0.9]
+mesh.ball.radius = 0.08
+material = { color = "#3d8fd0", roughness = 0.7 }
+
+[entities.forest.parts.beak]
+at = [0.14, 0.71, 0.9]
+transform.rotation = [0, 0, 90]
+mesh.cone = { radius = 0.03, height = 0.08 }
+material = { color = "#f2a53c", roughness = 0.6 }
+
+[entities.brook]
+at = [4.5, -0.16, -5.1]
+mesh.rounded_box = { size = [4.1, 0.36, 4.1], radius = 0.12 }
+material = { color = "#7fae5f", roughness = 0.95 }
+bed = { sound = "meadow", size = [4, 9, 4], edge = 1.4, volume = 0.6 }
+
+[entities.brook.parts.cliff]
+at = [0, 1.13, -1.45]
+mesh.rounded_box = { size = [3.6, 1.9, 0.9], radius = 0.18 }
+material = { color = "#8d939c", roughness = 0.95 }
+
+[entities.brook.parts.cliff-2]
+at = [-1.3, 0.78, -0.95]
+mesh.rounded_box = { size = [1, 1.2, 0.6], radius = 0.16 }
+material = { color = "#7f858e", roughness = 0.95 }
+
+[entities.brook.parts.cliff-3]
+at = [1.35, 0.68, -0.95]
+mesh.rounded_box = { size = [0.9, 1, 0.6], radius = 0.16 }
+material = { color = "#9ba0a8", roughness = 0.95 }
+
+[entities.brook.parts.top]
+at = [0, 2.11, -1.45]
+mesh.rounded_box = { size = [3.5, 0.1, 0.85], radius = 0.04 }
+material = { color = "#7fae5f", roughness = 0.95 }
+
+[entities.brook.parts.fall]
+at = [0.05, 1.13, -0.97]
+mesh.rounded_box = { size = [0.85, 1.95, 0.06], radius = 0.02 }
+material = { color = "#d9f1fa", roughness = 0.2 }
+sound = { file = "waterfall", range = 7, volume = 0.9 }
+
+[entities.brook.parts.fall-2]
+at = [-0.1, 1.13, -0.93]
+mesh.rounded_box = { size = [0.2, 1.9, 0.05], radius = 0.02 }
+material = { color = "#a8daee", roughness = 0.2 }
+
+[entities.brook.parts.fall-3]
+at = [0.25, 1.13, -0.93]
+mesh.rounded_box = { size = [0.14, 1.9, 0.05], radius = 0.02 }
+material = { color = "#a8daee", roughness = 0.2 }
+
+[entities.brook.parts.mist]
+at = [0.05, 0.33, -0.8]
+mesh.ball.radius = 0.02
+material = { color = "#d9f1fa", roughness = 1 }
+emitter = { effect = "waterfall_mist", scale = 0.22 }
+
+[entities.brook.parts.pool]
+at = [0.05, 0.185, -0.35]
+mesh.cylinder = { radius = 0.8, height = 0.02 }
+material = { color = "#4fb0d0", roughness = 0.05 }
+
+[entities.brook.parts.brook]
+at = [0.15, 0.186, 1]
+mesh.rounded_box = { size = [0.6, 0.02, 2], radius = 0.01 }
+material = { color = "#4fb0d0", roughness = 0.05 }
+sound = { file = "water", range = 4, volume = 0.7 }
+
+[entities.brook.parts.rock-1]
+at = [-0.75, 0.27, 0.1]
+transform.rotation = [6, 25.907, 5]
+mesh.rounded_box = { size = [0.3, 0.225, 0.255], radius = 0.066 }
+material = { color = "#8d939c", roughness = 0.95 }
+
+[entities.brook.parts.rock-2]
+at = [0.8, 0.288, 0.15]
+transform.rotation = [6, 12.068, 5]
+mesh.rounded_box = { size = [0.36, 0.27, 0.306], radius = 0.079 }
+material = { color = "#8d939c", roughness = 0.95 }
+
+[entities.brook.parts.rock-3]
+at = [-0.4, 0.246, 1]
+transform.rotation = [6, 52.075, 5]
+mesh.rounded_box = { size = [0.22, 0.165, 0.187], radius = 0.048 }
+material = { color = "#8d939c", roughness = 0.95 }
+
+[entities.brook.parts.rock-4]
+at = [0.65, 0.258, 1.3]
+transform.rotation = [6, 5.795, 5]
+mesh.rounded_box = { size = [0.26, 0.195, 0.221], radius = 0.057 }
+material = { color = "#8d939c", roughness = 0.95 }
+
+[entities.brook.parts.rock-5]
+at = [-0.45, 0.264, 1.7]
+transform.rotation = [6, 42.871, 5]
+mesh.rounded_box = { size = [0.28, 0.21, 0.238], radius = 0.062 }
+material = { color = "#8d939c", roughness = 0.95 }
+
+[entities.garden]
+at = [4.5, -0.16, 5.1]
+mesh.rounded_box = { size = [4.1, 0.36, 4.1], radius = 0.12 }
+material = { color = "#6d9a68", roughness = 0.7 }
+bed = { sound = "rain-soft", size = [4, 9, 4], edge = 1.4, volume = 0.8 }
+
+[entities.garden.parts.now-1]
+at = [0, 0.2, 0]
+now_and_then = { sound = "drip", every = [2, 7], away = [1, 6] }
+
+[entities.garden.parts.pond]
+at = [-0.4, 0.186, 0.4]
+mesh.cylinder = { radius = 0.95, height = 0.02 }
+material = { color = "#4a94ad", roughness = 0.05 }
+
+[entities.garden.parts.edge]
+at = [-0.4, 0.2, 0.4]
+mesh.torus = { radius = 0.97, thickness = 0.07 }
+material = { color = "#a7a294", roughness = 0.9 }
+
+[entities.garden.parts.lily-1]
+at = [-0.7, 0.205, 0.2]
+mesh.cylinder = { radius = 0.2, height = 0.014 }
+material = { color = "#5fb36b", roughness = 0.8 }
+
+[entities.garden.parts.lily-2]
+at = [-0.1, 0.205, 0.7]
+mesh.cylinder = { radius = 0.24, height = 0.014 }
+material = { color = "#5fb36b", roughness = 0.8 }
+
+[entities.garden.parts.lily-3]
+at = [-0.65, 0.205, 0.8]
+mesh.cylinder = { radius = 0.15, height = 0.014 }
+material = { color = "#5fb36b", roughness = 0.8 }
+
+[entities.garden.parts.flower]
+at = [-0.1, 0.27, 0.7]
+mesh.ball.radius = 0.08
+material = { color = "#f7b2d0", roughness = 0.7 }
+
+[entities.garden.parts.stand]
+at = [1.1, 0.83, -0.7]
+mesh.cylinder = { radius = 0.05, height = 1.3 }
+material = { color = "#7d5636", roughness = 0.8 }
+
+[entities.garden.parts.roof]
+at = [1.1, 1.6, -0.7]
+mesh.cone = { radius = 0.95, height = 0.5 }
+material = { color = "#d6493f", roughness = 0.7 }
+
+[entities.garden.parts.seat]
+at = [1.1, 0.43, -0.7]
+mesh.cylinder = { radius = 0.32, height = 0.5 }
+material = { color = "#a8713f", roughness = 0.8 }
+
+[entities.garden.parts.bush-1]
+at = [-1.4, 0.45, -1.2]
+mesh.ball.radius = 0.45
+material = { color = "#4f9160", roughness = 0.95 }
+
+[entities.garden.parts.bush-2]
+at = [-0.75, 0.396, -1.45]
+mesh.ball.radius = 0.36
+material = { color = "#5fa670", roughness = 0.95 }
+
+[entities.garden.parts.bush-3]
+at = [1.4, 0.42, 1.3]
+mesh.ball.radius = 0.4
+material = { color = "#4f9160", roughness = 0.95 }
+
+[entities.garden.parts.bush-4]
+at = [-1.55, 0.36, -0.5]
+mesh.ball.radius = 0.3
+material = { color = "#5fa670", roughness = 0.95 }
+
+[entities.garden.parts.rain]
+at = [0, 2.58, 0]
+mesh.ball.radius = 0.02
+material = { color = "#59626f", roughness = 1 }
+emitter = { effect = "rain", scale = 0.12 }
+
+[entities.sea]
+at = [-9, -0.16, 5.1]
+mesh.rounded_box = { size = [4.1, 0.36, 4.1], radius = 0.12 }
+material = { color = "#ecd7a2", roughness = 0.95 }
+bed = { sound = "sea", size = [4, 9, 4], edge = 1.4, volume = 0.9 }
+
+[entities.sea.parts.water]
+at = [0, 0.21, -0.9]
+mesh.rounded_box = { size = [3.95, 0.09, 2.2], radius = 0.04 }
+material = { color = "#3f9fc4", roughness = 0.05 }
+
+[entities.sea.parts.foam-1]
+at = [-0.1, 0.25, 0.22]
+transform.rotation = [0, -3, 0]
+mesh.rounded_box = { size = [3.6, 0.05, 0.09], radius = 0.02 }
+material = { color = "#f4fbff", roughness = 0.6 }
+
+[entities.sea.parts.foam-2]
+at = [0.15, 0.25, -0.3]
+transform.rotation = [0, 4, 0]
+mesh.rounded_box = { size = [3.1, 0.05, 0.09], radius = 0.02 }
+material = { color = "#f4fbff", roughness = 0.6 }
+
+[entities.sea.parts.foam-3]
+at = [-0.1, 0.25, -0.95]
+transform.rotation = [0, -2, 0]
+mesh.rounded_box = { size = [2.6, 0.05, 0.09], radius = 0.02 }
+material = { color = "#f4fbff", roughness = 0.6 }
+
+[entities.sea.parts.foam-4]
+at = [0.15, 0.25, -1.5]
+transform.rotation = [0, 3, 0]
+mesh.rounded_box = { size = [3.6, 0.05, 0.09], radius = 0.02 }
+material = { color = "#f4fbff", roughness = 0.6 }
+
+[entities.sea.parts.hull]
+at = [0.7, 0.38, -1]
+mesh.rounded_box = { size = [0.95, 0.24, 0.42], radius = 0.1 }
+material = { color = "#d6493f", roughness = 0.5 }
+
+[entities.sea.parts.mast]
+at = [0.7, 0.98, -1]
+mesh.cylinder = { radius = 0.03, height = 1.1 }
+material = { color = "#7d5636", roughness = 0.8 }
+
+[entities.sea.parts.sail]
+at = [0.95, 1.03, -1]
+mesh.rounded_box = { size = [0.5, 0.75, 0.03], radius = 0.01 }
+material = { color = "#fbf7ea", roughness = 0.9 }
+
+[entities.sea.parts.pole]
+at = [-1.1, 0.73, 1.1]
+transform.rotation = [0, 0, 8]
+mesh.cylinder = { radius = 0.03, height = 1.1 }
+material = { color = "#fbf7ea", roughness = 0.7 }
+
+[entities.sea.parts.shade]
+at = [-1.18, 1.28, 1.1]
+transform.rotation = [0, 0, 8]
+mesh.cone = { radius = 0.75, height = 0.35 }
+material = { color = "#f2a53c", roughness = 0.8 }
+
+[entities.sea.parts.towel]
+at = [-0.4, 0.19, 1.2]
+transform.rotation = [0, 14, 0]
+mesh.rounded_box = { size = [0.5, 0.02, 1], radius = 0.005 }
+material = { color = "#5b9ff0", roughness = 0.95 }
+
+[entities.sea.parts.ball]
+at = [0.8, 0.34, 1]
+mesh.ball.radius = 0.17
+material = { color = "#f3f1ea", roughness = 0.5 }
+
+[entities.sea.parts.ball-band]
+at = [0.8, 0.34, 1]
+transform.rotation = [30, 0, 20]
+mesh.torus = { radius = 0.155, thickness = 0.03 }
+material = { color = "#d6493f", roughness = 0.5 }
+
+[entities.meadow]
+at = [-4.5, -0.16, 5.1]
+mesh.rounded_box = { size = [4.1, 0.36, 4.1], radius = 0.12 }
+material = { color = "#86c05c", roughness = 0.95 }
+bed = { sound = "meadow", size = [4, 9, 4], edge = 1.4, volume = 0.9 }
+
+[entities.meadow.parts.now-1]
+at = [0, 0.2, 0]
+now_and_then = { sound = "crow", every = [6, 15], away = [1, 6], up = [2, 5] }
+
+[entities.meadow.parts.stem-1]
+at = [-0.484, 0.29, -1.591]
+mesh.cylinder = { radius = 0.012, height = 0.22 }
+material = { color = "#5f9a45", roughness = 0.9 }
+
+[entities.meadow.parts.flower-1]
+at = [-0.484, 0.42, -1.591]
+mesh.ball.radius = 0.06
+material = { color = "#ffffff", roughness = 0.8 }
+
+[entities.meadow.parts.stem-2]
+at = [0.027, 0.29, -1.665]
+mesh.cylinder = { radius = 0.012, height = 0.22 }
+material = { color = "#5f9a45", roughness = 0.9 }
+
+[entities.meadow.parts.flower-2]
+at = [0.027, 0.42, -1.665]
+mesh.ball.radius = 0.06
+material = { color = "#ffd23e", roughness = 0.8 }
+
+[entities.meadow.parts.stem-3]
+at = [-0.239, 0.29, -1.549]
+mesh.cylinder = { radius = 0.012, height = 0.22 }
+material = { color = "#5f9a45", roughness = 0.9 }
+
+[entities.meadow.parts.flower-3]
+at = [-0.239, 0.42, -1.549]
+mesh.ball.radius = 0.06
+material = { color = "#f2645a", roughness = 0.8 }
+
+[entities.meadow.parts.stem-4]
+at = [-1.473, 0.29, -0.272]
+mesh.cylinder = { radius = 0.012, height = 0.22 }
+material = { color = "#5f9a45", roughness = 0.9 }
+
+[entities.meadow.parts.flower-4]
+at = [-1.473, 0.42, -0.272]
+mesh.ball.radius = 0.06
+material = { color = "#b98cff", roughness = 0.8 }
+
+[entities.meadow.parts.stem-5]
+at = [1.177, 0.29, -1.354]
+mesh.cylinder = { radius = 0.012, height = 0.22 }
+material = { color = "#5f9a45", roughness = 0.9 }
+
+[entities.meadow.parts.flower-5]
+at = [1.177, 0.42, -1.354]
+mesh.ball.radius = 0.06
+material = { color = "#ffffff", roughness = 0.8 }
+
+[entities.meadow.parts.stem-6]
+at = [-0.996, 0.29, 0.459]
+mesh.cylinder = { radius = 0.012, height = 0.22 }
+material = { color = "#5f9a45", roughness = 0.9 }
+
+[entities.meadow.parts.flower-6]
+at = [-0.996, 0.42, 0.459]
+mesh.ball.radius = 0.06
+material = { color = "#ffd23e", roughness = 0.8 }
+
+[entities.meadow.parts.stem-7]
+at = [1.612, 0.29, 0.278]
+mesh.cylinder = { radius = 0.012, height = 0.22 }
+material = { color = "#5f9a45", roughness = 0.9 }
+
+[entities.meadow.parts.flower-7]
+at = [1.612, 0.42, 0.278]
+mesh.ball.radius = 0.06
+material = { color = "#f2645a", roughness = 0.8 }
+
+[entities.meadow.parts.stem-8]
+at = [-0.372, 0.29, 1.715]
+mesh.cylinder = { radius = 0.012, height = 0.22 }
+material = { color = "#5f9a45", roughness = 0.9 }
+
+[entities.meadow.parts.flower-8]
+at = [-0.372, 0.42, 1.715]
+mesh.ball.radius = 0.06
+material = { color = "#b98cff", roughness = 0.8 }
+
+[entities.meadow.parts.stem-9]
+at = [-1.632, 0.29, 1.29]
+mesh.cylinder = { radius = 0.012, height = 0.22 }
+material = { color = "#5f9a45", roughness = 0.9 }
+
+[entities.meadow.parts.flower-9]
+at = [-1.632, 0.42, 1.29]
+mesh.ball.radius = 0.06
+material = { color = "#ffffff", roughness = 0.8 }
+
+[entities.meadow.parts.stem-10]
+at = [-0.757, 0.29, -1.281]
+mesh.cylinder = { radius = 0.012, height = 0.22 }
+material = { color = "#5f9a45", roughness = 0.9 }
+
+[entities.meadow.parts.flower-10]
+at = [-0.757, 0.42, -1.281]
+mesh.ball.radius = 0.06
+material = { color = "#ffd23e", roughness = 0.8 }
+
+[entities.meadow.parts.stem-11]
+at = [-1.376, 0.29, -0.689]
+mesh.cylinder = { radius = 0.012, height = 0.22 }
+material = { color = "#5f9a45", roughness = 0.9 }
+
+[entities.meadow.parts.flower-11]
+at = [-1.376, 0.42, -0.689]
+mesh.ball.radius = 0.06
+material = { color = "#f2645a", roughness = 0.8 }
+
+[entities.meadow.parts.stem-12]
+at = [1.138, 0.29, -1.149]
+mesh.cylinder = { radius = 0.012, height = 0.22 }
+material = { color = "#5f9a45", roughness = 0.9 }
+
+[entities.meadow.parts.flower-12]
+at = [1.138, 0.42, -1.149]
+mesh.ball.radius = 0.06
+material = { color = "#b98cff", roughness = 0.8 }
+
+[entities.meadow.parts.stem-13]
+at = [0.294, 0.29, 0.5]
+mesh.cylinder = { radius = 0.012, height = 0.22 }
+material = { color = "#5f9a45", roughness = 0.9 }
+
+[entities.meadow.parts.flower-13]
+at = [0.294, 0.42, 0.5]
+mesh.ball.radius = 0.06
+material = { color = "#ffffff", roughness = 0.8 }
+
+[entities.meadow.parts.stem-14]
+at = [-0.459, 0.29, 0.172]
+mesh.cylinder = { radius = 0.012, height = 0.22 }
+material = { color = "#5f9a45", roughness = 0.9 }
+
+[entities.meadow.parts.flower-14]
+at = [-0.459, 0.42, 0.172]
+mesh.ball.radius = 0.06
+material = { color = "#ffd23e", roughness = 0.8 }
+
+[entities.meadow.parts.stem-15]
+at = [-1.574, 0.29, -1.585]
+mesh.cylinder = { radius = 0.012, height = 0.22 }
+material = { color = "#5f9a45", roughness = 0.9 }
+
+[entities.meadow.parts.flower-15]
+at = [-1.574, 0.42, -1.585]
+mesh.ball.radius = 0.06
+material = { color = "#f2645a", roughness = 0.8 }
+
+[entities.meadow.parts.stem-16]
+at = [-1.059, 0.29, 0.649]
+mesh.cylinder = { radius = 0.012, height = 0.22 }
+material = { color = "#5f9a45", roughness = 0.9 }
+
+[entities.meadow.parts.flower-16]
+at = [-1.059, 0.42, 0.649]
+mesh.ball.radius = 0.06
+material = { color = "#b98cff", roughness = 0.8 }
+
+[entities.meadow.parts.stem-17]
+at = [-0.261, 0.29, -0.669]
+mesh.cylinder = { radius = 0.012, height = 0.22 }
+material = { color = "#5f9a45", roughness = 0.9 }
+
+[entities.meadow.parts.flower-17]
+at = [-0.261, 0.42, -0.669]
+mesh.ball.radius = 0.06
+material = { color = "#ffffff", roughness = 0.8 }
+
+[entities.meadow.parts.stem-18]
+at = [0.308, 0.29, -0.169]
+mesh.cylinder = { radius = 0.012, height = 0.22 }
+material = { color = "#5f9a45", roughness = 0.9 }
+
+[entities.meadow.parts.flower-18]
+at = [0.308, 0.42, -0.169]
+mesh.ball.radius = 0.06
+material = { color = "#ffd23e", roughness = 0.8 }
+
+[entities.meadow.parts.stem-19]
+at = [-0.721, 0.29, 1.06]
+mesh.cylinder = { radius = 0.012, height = 0.22 }
+material = { color = "#5f9a45", roughness = 0.9 }
+
+[entities.meadow.parts.flower-19]
+at = [-0.721, 0.42, 1.06]
+mesh.ball.radius = 0.06
+material = { color = "#f2645a", roughness = 0.8 }
+
+[entities.meadow.parts.stem-20]
+at = [0.716, 0.29, -0.921]
+mesh.cylinder = { radius = 0.012, height = 0.22 }
+material = { color = "#5f9a45", roughness = 0.9 }
+
+[entities.meadow.parts.flower-20]
+at = [0.716, 0.42, -0.921]
+mesh.ball.radius = 0.06
+material = { color = "#b98cff", roughness = 0.8 }
+
+[entities.meadow.parts.stem-21]
+at = [0.268, 0.29, 0.091]
+mesh.cylinder = { radius = 0.012, height = 0.22 }
+material = { color = "#5f9a45", roughness = 0.9 }
+
+[entities.meadow.parts.flower-21]
+at = [0.268, 0.42, 0.091]
+mesh.ball.radius = 0.06
+material = { color = "#ffffff", roughness = 0.8 }
+
+[entities.meadow.parts.stem-22]
+at = [1.35, 0.29, 0.826]
+mesh.cylinder = { radius = 0.012, height = 0.22 }
+material = { color = "#5f9a45", roughness = 0.9 }
+
+[entities.meadow.parts.flower-22]
+at = [1.35, 0.42, 0.826]
+mesh.ball.radius = 0.06
+material = { color = "#ffd23e", roughness = 0.8 }
+
+[entities.meadow.parts.post-1]
+at = [-1.3, 0.53, -1.6]
+mesh.rounded_box = { size = [0.1, 0.7, 0.1], radius = 0.02 }
+material = { color = "#c79a68", roughness = 0.9 }
+
+[entities.meadow.parts.post-2]
+at = [-0.45, 0.53, -1.6]
+mesh.rounded_box = { size = [0.1, 0.7, 0.1], radius = 0.02 }
+material = { color = "#c79a68", roughness = 0.9 }
+
+[entities.meadow.parts.post-3]
+at = [0.4, 0.53, -1.6]
+mesh.rounded_box = { size = [0.1, 0.7, 0.1], radius = 0.02 }
+material = { color = "#c79a68", roughness = 0.9 }
+
+[entities.meadow.parts.post-4]
+at = [1.25, 0.53, -1.6]
+mesh.rounded_box = { size = [0.1, 0.7, 0.1], radius = 0.02 }
+material = { color = "#c79a68", roughness = 0.9 }
+
+[entities.meadow.parts.rail]
+at = [0, 0.73, -1.6]
+mesh.rounded_box = { size = [3.4, 0.09, 0.05], radius = 0.01 }
+material = { color = "#c79a68", roughness = 0.9 }
+
+[entities.meadow.parts.rail-2]
+at = [0, 0.48, -1.6]
+mesh.rounded_box = { size = [3.4, 0.09, 0.05], radius = 0.01 }
+material = { color = "#c79a68", roughness = 0.9 }
+
+[entities.meadow.parts.crow]
+at = [0.6, 0.93, -1.6]
+mesh.ball.radius = 0.12
+material = { color = "#22262c", roughness = 0.7 }
+
+[entities.meadow.parts.crow-head]
+at = [0.5, 1.06, -1.6]
+mesh.ball.radius = 0.08
+material = { color = "#22262c", roughness = 0.7 }
+
+[entities.meadow.parts.crow-beak]
+at = [0.39, 1.05, -1.6]
+transform.rotation = [0, 0, 90]
+mesh.cone = { radius = 0.03, height = 0.1 }
+material = { color = "#f2a53c", roughness = 0.6 }
+
+[entities.meadow.parts.crow-tail]
+at = [0.75, 0.93, -1.6]
+transform.rotation = [0, 0, -20]
+mesh.rounded_box = { size = [0.18, 0.03, 0.08], radius = 0.01 }
+material = { color = "#22262c", roughness = 0.7 }
+
+[entities.camp]
+at = [0, -0.16, 5.1]
+mesh.rounded_box = { size = [4.1, 0.36, 4.1], radius = 0.12 }
+material = { color = "#8a7a5a", roughness = 0.95 }
+bed = { sound = "forest-night", size = [4, 9, 4], edge = 1.4, volume = 0.5 }
+room = { kind = "forest", level = 0.5, size = [4.2, 9, 4.2], edge = 1 }
+
+[entities.camp.parts.tent]
+at = [-1, 0.73, -1]
+mesh.cone = { radius = 0.95, height = 1.3 }
+material = { color = "#d98a3d", roughness = 0.9 }
+
+[entities.camp.parts.door]
+at = [-0.72, 0.53, -0.42]
+transform.rotation = [-28, 32, 0]
+mesh.rounded_box = { size = [0.36, 0.75, 0.05], radius = 0.02 }
+material = { color = "#4a3020", roughness = 0.95 }
+
+[entities.camp.parts.log-1]
+at = [0.5, 0.27, 0.2]
+transform.rotation = [90, 0, 0]
+mesh.cylinder = { radius = 0.07, height = 0.8 }
+material = { color = "#6b4526", roughness = 0.9 }
+
+[entities.camp.parts.log-2]
+at = [0.5, 0.27, 0.2]
+transform.rotation = [90, 45, 0]
+mesh.cylinder = { radius = 0.07, height = 0.8 }
+material = { color = "#6b4526", roughness = 0.9 }
+
+[entities.camp.parts.log-3]
+at = [0.5, 0.27, 0.2]
+transform.rotation = [90, 90, 0]
+mesh.cylinder = { radius = 0.07, height = 0.8 }
+material = { color = "#6b4526", roughness = 0.9 }
+
+[entities.camp.parts.log-4]
+at = [0.5, 0.27, 0.2]
+transform.rotation = [90, 135, 0]
+mesh.cylinder = { radius = 0.07, height = 0.8 }
+material = { color = "#6b4526", roughness = 0.9 }
+
+[entities.camp.parts.stone-1]
+at = [1.02, 0.24, 0.2]
+mesh.ball.radius = 0.11
+material = { color = "#8d939c", roughness = 0.95 }
+
+[entities.camp.parts.stone-2]
+at = [0.898, 0.24, 0.534]
+mesh.ball.radius = 0.11
+material = { color = "#8d939c", roughness = 0.95 }
+
+[entities.camp.parts.stone-3]
+at = [0.59, 0.24, 0.712]
+mesh.ball.radius = 0.11
+material = { color = "#8d939c", roughness = 0.95 }
+
+[entities.camp.parts.stone-4]
+at = [0.24, 0.24, 0.65]
+mesh.ball.radius = 0.11
+material = { color = "#8d939c", roughness = 0.95 }
+
+[entities.camp.parts.stone-5]
+at = [0.011, 0.24, 0.378]
+mesh.ball.radius = 0.11
+material = { color = "#8d939c", roughness = 0.95 }
+
+[entities.camp.parts.stone-6]
+at = [0.011, 0.24, 0.022]
+mesh.ball.radius = 0.11
+material = { color = "#8d939c", roughness = 0.95 }
+
+[entities.camp.parts.stone-7]
+at = [0.24, 0.24, -0.25]
+mesh.ball.radius = 0.11
+material = { color = "#8d939c", roughness = 0.95 }
+
+[entities.camp.parts.stone-8]
+at = [0.59, 0.24, -0.312]
+mesh.ball.radius = 0.11
+material = { color = "#8d939c", roughness = 0.95 }
+
+[entities.camp.parts.stone-9]
+at = [0.898, 0.24, -0.134]
+mesh.ball.radius = 0.11
+material = { color = "#8d939c", roughness = 0.95 }
+
+[entities.camp.parts.fire]
+at = [0.5, 0.3, 0.2]
+mesh.ball.radius = 0.06
+material = { color = "#ffb347", roughness = 0.6, emission = "#ff7a1a", energy = 1.5 }
+emitter = { effect = "fire", scale = 0.55 }
+light = { color = "#ff8a35", energy = 3, range = 4 }
+sound = { file = "fire", range = 7, volume = 0.9 }
+
+[entities.camp.parts.seat]
+at = [1.4, 0.32, 1.1]
+transform.rotation = [90, -40, 0]
+mesh.cylinder = { radius = 0.15, height = 1.1 }
+material = { color = "#8a5e3a", roughness = 0.9 }
+
+[entities.camp.parts.seat-2]
+at = [-0.4, 0.32, 1.3]
+transform.rotation = [90, 60, 0]
+mesh.cylinder = { radius = 0.15, height = 1.1 }
+material = { color = "#8a5e3a", roughness = 0.9 }
+
+[entities.cave]
+at = [9, -0.16, -5.1]
+mesh.rounded_box = { size = [4.1, 0.36, 4.1], radius = 0.12 }
+material = { color = "#6b6660", roughness = 0.95 }
+bed = { sound = "cave", size = [4, 9, 4], edge = 1.4 }
+room = { kind = "cave", size = [4.2, 9, 4.2], edge = 1 }
+
+[entities.cave.parts.now-1]
+at = [0, 0.2, 0]
+now_and_then = { sound = "drip", every = [1, 5], away = [1, 6] }
+
+[entities.cave.parts.now-2]
+at = [0, 0.2, 0]
+now_and_then = { sound = "pebbles", every = [8, 20], away = [1, 6] }
+
+[entities.cave.parts.back]
+at = [0, 1.23, -1.5]
+mesh.rounded_box = { size = [3.7, 2.3, 0.8], radius = 0.25 }
+material = { color = "#6f6a64", roughness = 0.95 }
+
+[entities.cave.parts.left]
+at = [-1.55, 1.13, -0.4]
+mesh.rounded_box = { size = [0.8, 2.1, 2], radius = 0.25 }
+material = { color = "#7a756e", roughness = 0.95 }
+
+[entities.cave.parts.right]
+at = [1.55, 1.03, -0.5]
+mesh.rounded_box = { size = [0.8, 1.9, 1.8], radius = 0.25 }
+material = { color = "#625d58", roughness = 0.95 }
+
+[entities.cave.parts.roof]
+at = [0, 2.23, -0.9]
+transform.rotation = [8, 0, 0]
+mesh.rounded_box = { size = [3.3, 0.5, 1.5], radius = 0.22 }
+material = { color = "#7a756e", roughness = 0.95 }
+
+[entities.cave.parts.dark]
+at = [0, 1.03, -1.08]
+mesh.rounded_box = { size = [2.2, 1.7, 0.06], radius = 0.02 }
+material = { color = "#1a1815", roughness = 1 }
+
+[entities.cave.parts.icicle-1]
+at = [-0.7, 1.73, -0.45]
+transform.rotation = [180, 0, 0]
+mesh.cone = { radius = 0.13, height = 0.6 }
+material = { color = "#8f8a82", roughness = 0.9 }
+
+[entities.cave.parts.icicle-2]
+at = [-0.25, 1.83, -0.45]
+transform.rotation = [180, 0, 0]
+mesh.cone = { radius = 0.09, height = 0.4 }
+material = { color = "#8f8a82", roughness = 0.9 }
+
+[entities.cave.parts.icicle-3]
+at = [0.3, 1.68, -0.45]
+transform.rotation = [180, 0, 0]
+mesh.cone = { radius = 0.14, height = 0.7 }
+material = { color = "#8f8a82", roughness = 0.9 }
+
+[entities.cave.parts.icicle-4]
+at = [0.8, 1.805, -0.45]
+transform.rotation = [180, 0, 0]
+mesh.cone = { radius = 0.1, height = 0.45 }
+material = { color = "#8f8a82", roughness = 0.9 }
+
+[entities.cave.parts.pool]
+at = [0.1, 0.186, 0.4]
+mesh.cylinder = { radius = 0.75, height = 0.02 }
+material = { color = "#3f8fa8", roughness = 0.05 }
+
+[entities.cave.parts.crystal-1]
+at = [-1, 0.53, 0.3]
+transform.rotation = [0, 0, 12]
+mesh.rounded_box = { size = [0.16, 0.7, 0.16], radius = 0.03 }
+material = { color = "#7fe3ff", roughness = 0.15, emission = "#7fe3ff", energy = 0.5 }
+
+[entities.cave.parts.crystal-2]
+at = [-0.85, 0.405, 0.5]
+transform.rotation = [0, 20, -2]
+mesh.rounded_box = { size = [0.16, 0.45, 0.16], radius = 0.03 }
+material = { color = "#7fe3ff", roughness = 0.15, emission = "#7fe3ff", energy = 0.5 }
+
+[entities.cave.parts.crystal-3]
+at = [1.05, 0.455, 0.75]
+transform.rotation = [0, 40, -16]
+mesh.rounded_box = { size = [0.16, 0.55, 0.16], radius = 0.03 }
+material = { color = "#b98cff", roughness = 0.15, emission = "#b98cff", energy = 0.5 }
+
+[entities.cave.parts.light]
+at = [0, 0.88, 0.2]
+mesh.ball.radius = 0.02
+material = { color = "#6b6660", roughness = 1 }
+light = { color = "#7fd8ff", energy = 2, range = 3 }
+
+[entities.heat]
+at = [9, -0.16, 5.1]
+mesh.rounded_box = { size = [4.1, 0.36, 4.1], radius = 0.12 }
+material = { color = "#e2b566", roughness = 0.95 }
+bed = { sound = "insects", size = [4, 9, 4], edge = 1.4, volume = 0.7 }
+
+[entities.heat.parts.cactus-1]
+at = [-0.9, 0.93, -0.8]
+mesh.capsule = { radius = 0.17, height = 1.5 }
+material = { color = "#5b9a5a", roughness = 0.9 }
+
+[entities.heat.parts.arm-1]
+at = [-0.6, 0.96, -0.8]
+transform.rotation = [0, 0, 90]
+mesh.capsule = { radius = 0.09, height = 0.42 }
+material = { color = "#5b9a5a", roughness = 0.9 }
+
+[entities.heat.parts.hand-1]
+at = [-0.46, 1.2, -0.8]
+mesh.capsule = { radius = 0.09, height = 0.5 }
+material = { color = "#5b9a5a", roughness = 0.9 }
+
+[entities.heat.parts.cactus-2]
+at = [1.1, 0.68, -1.1]
+mesh.capsule = { radius = 0.17, height = 1 }
+material = { color = "#5b9a5a", roughness = 0.9 }
+
+[entities.heat.parts.arm-2]
+at = [1.4, 0.7, -1.1]
+transform.rotation = [0, 0, 90]
+mesh.capsule = { radius = 0.09, height = 0.42 }
+material = { color = "#5b9a5a", roughness = 0.9 }
+
+[entities.heat.parts.hand-2]
+at = [1.54, 0.86, -1.1]
+mesh.capsule = { radius = 0.09, height = 0.5 }
+material = { color = "#5b9a5a", roughness = 0.9 }
+
+[entities.heat.parts.arm-3]
+at = [-1.17, 1.13, -0.8]
+transform.rotation = [0, 0, 90]
+mesh.capsule = { radius = 0.08, height = 0.36 }
+material = { color = "#5b9a5a", roughness = 0.9 }
+
+[entities.heat.parts.hand-3]
+at = [-1.3, 1.28, -0.8]
+mesh.capsule = { radius = 0.08, height = 0.42 }
+material = { color = "#5b9a5a", roughness = 0.9 }
+
+[entities.heat.parts.rock-1]
+at = [0.3, 0.33, 0.5]
+transform.rotation = [6, 23.035, 5]
+mesh.rounded_box = { size = [0.5, 0.375, 0.425], radius = 0.11 }
+material = { color = "#c98a5a", roughness = 0.95 }
+
+[entities.heat.parts.rock-2]
+at = [0.75, 0.27, 0.75]
+transform.rotation = [6, 78.414, 5]
+mesh.rounded_box = { size = [0.3, 0.225, 0.255], radius = 0.066 }
+material = { color = "#c98a5a", roughness = 0.95 }
+
+[entities.heat.parts.rock-3]
+at = [-1.3, 0.288, 1.1]
+transform.rotation = [6, 9.445, 5]
+mesh.rounded_box = { size = [0.36, 0.27, 0.306], radius = 0.079 }
+material = { color = "#c98a5a", roughness = 0.95 }
+
+[entities.heat.parts.dune]
+at = [0.4, -0.44, -1.2]
+mesh.ball.radius = 1
+material = { color = "#ecc67c", roughness = 1 }
+
+[entities.heat.parts.skull]
+at = [-0.5, 0.3, 1.2]
+mesh.ball.radius = 0.15
+material = { color = "#f6efdd", roughness = 0.8 }
+
+[entities.heat.parts.horn]
+at = [-0.7, 0.38, 1.2]
+transform.rotation = [0, 0, 60]
+mesh.cone = { radius = 0.05, height = 0.28 }
+material = { color = "#e9dcc0", roughness = 0.8 }
+
+[entities.heat.parts.horn-2]
+at = [-0.3, 0.38, 1.2]
+transform.rotation = [0, 0, -60]
+mesh.cone = { radius = 0.05, height = 0.28 }
+material = { color = "#e9dcc0", roughness = 0.8 }
+
+[entities.city]
+at = [-9, -0.16, -5.1]
+mesh.rounded_box = { size = [4.1, 0.36, 4.1], radius = 0.12 }
+material = { color = "#8a919b", roughness = 0.9 }
+bed = { sound = "city", size = [4, 9, 4], edge = 1.4 }
+room = { kind = "street", level = 0.7, size = [4.2, 9, 4.2], edge = 1 }
+
+[entities.city.parts.now-1]
+at = [0, 0.2, 0]
+now_and_then = { sound = "bell", every = [16, 32], away = [1, 6], volume = 0.5 }
+
+[entities.city.parts.road]
+at = [0, 0.184, 0.7]
+mesh.box.size = [4.05, 0.014, 1.3]
+material = { color = "#4a515c", roughness = 0.95 }
+
+[entities.city.parts.line-1]
+at = [-1.5, 0.194, 0.7]
+mesh.box.size = [0.5, 0.008, 0.07]
+material = { color = "#f3f1ea", roughness = 0.8 }
+
+[entities.city.parts.line-2]
+at = [-0.5, 0.194, 0.7]
+mesh.box.size = [0.5, 0.008, 0.07]
+material = { color = "#f3f1ea", roughness = 0.8 }
+
+[entities.city.parts.line-3]
+at = [0.5, 0.194, 0.7]
+mesh.box.size = [0.5, 0.008, 0.07]
+material = { color = "#f3f1ea", roughness = 0.8 }
+
+[entities.city.parts.line-4]
+at = [1.5, 0.194, 0.7]
+mesh.box.size = [0.5, 0.008, 0.07]
+material = { color = "#f3f1ea", roughness = 0.8 }
+
+[entities.city.parts.house-1]
+at = [-1.35, 1.03, -1.2]
+mesh.rounded_box = { size = [1.1, 1.7, 1.1], radius = 0.03 }
+material = { color = "#d98456", roughness = 0.85 }
+
+[entities.city.parts.roof-1]
+at = [-1.35, 1.91, -1.2]
+mesh.rounded_box = { size = [1.18, 0.08, 1.18], radius = 0.02 }
+material = { color = "#3a424f", roughness = 0.8 }
+
+[entities.city.parts.window-1-1-1]
+at = [-1.62, 0.56, -0.64]
+mesh.rounded_box = { size = [0.26, 0.3, 0.02], radius = 0.005 }
+material = { color = "#2a3442", roughness = 0.3 }
+
+[entities.city.parts.window-1-1-2]
+at = [-1.08, 0.56, -0.64]
+mesh.rounded_box = { size = [0.26, 0.3, 0.02], radius = 0.005 }
+material = { color = "#ffe9a8", roughness = 0.3, emission = "#ffd98a", energy = 0.5 }
+
+[entities.city.parts.window-1-2-1]
+at = [-1.62, 1.11, -0.64]
+mesh.rounded_box = { size = [0.26, 0.3, 0.02], radius = 0.005 }
+material = { color = "#ffe9a8", roughness = 0.3, emission = "#ffd98a", energy = 0.5 }
+
+[entities.city.parts.window-1-2-2]
+at = [-1.08, 1.11, -0.64]
+mesh.rounded_box = { size = [0.26, 0.3, 0.02], radius = 0.005 }
+material = { color = "#ffe9a8", roughness = 0.3, emission = "#ffd98a", energy = 0.5 }
+
+[entities.city.parts.window-1-3-1]
+at = [-1.62, 1.66, -0.64]
+mesh.rounded_box = { size = [0.26, 0.3, 0.02], radius = 0.005 }
+material = { color = "#ffe9a8", roughness = 0.3, emission = "#ffd98a", energy = 0.5 }
+
+[entities.city.parts.window-1-3-2]
+at = [-1.08, 1.66, -0.64]
+mesh.rounded_box = { size = [0.26, 0.3, 0.02], radius = 0.005 }
+material = { color = "#2a3442", roughness = 0.3 }
+
+[entities.city.parts.house-2]
+at = [-0.1, 1.38, -1.2]
+mesh.rounded_box = { size = [1.2, 2.4, 1.1], radius = 0.03 }
+material = { color = "#6f8fb5", roughness = 0.85 }
+
+[entities.city.parts.roof-2]
+at = [-0.1, 2.61, -1.2]
+mesh.rounded_box = { size = [1.28, 0.08, 1.18], radius = 0.02 }
+material = { color = "#3a424f", roughness = 0.8 }
+
+[entities.city.parts.window-2-1-1]
+at = [-0.37, 0.56, -0.64]
+mesh.rounded_box = { size = [0.26, 0.3, 0.02], radius = 0.005 }
+material = { color = "#ffe9a8", roughness = 0.3, emission = "#ffd98a", energy = 0.5 }
+
+[entities.city.parts.window-2-1-2]
+at = [0.17, 0.56, -0.64]
+mesh.rounded_box = { size = [0.26, 0.3, 0.02], radius = 0.005 }
+material = { color = "#ffe9a8", roughness = 0.3, emission = "#ffd98a", energy = 0.5 }
+
+[entities.city.parts.window-2-2-1]
+at = [-0.37, 1.11, -0.64]
+mesh.rounded_box = { size = [0.26, 0.3, 0.02], radius = 0.005 }
+material = { color = "#ffe9a8", roughness = 0.3, emission = "#ffd98a", energy = 0.5 }
+
+[entities.city.parts.window-2-2-2]
+at = [0.17, 1.11, -0.64]
+mesh.rounded_box = { size = [0.26, 0.3, 0.02], radius = 0.005 }
+material = { color = "#2a3442", roughness = 0.3 }
+
+[entities.city.parts.window-2-3-1]
+at = [-0.37, 1.66, -0.64]
+mesh.rounded_box = { size = [0.26, 0.3, 0.02], radius = 0.005 }
+material = { color = "#2a3442", roughness = 0.3 }
+
+[entities.city.parts.window-2-3-2]
+at = [0.17, 1.66, -0.64]
+mesh.rounded_box = { size = [0.26, 0.3, 0.02], radius = 0.005 }
+material = { color = "#ffe9a8", roughness = 0.3, emission = "#ffd98a", energy = 0.5 }
+
+[entities.city.parts.window-2-4-1]
+at = [-0.37, 2.21, -0.64]
+mesh.rounded_box = { size = [0.26, 0.3, 0.02], radius = 0.005 }
+material = { color = "#ffe9a8", roughness = 0.3, emission = "#ffd98a", energy = 0.5 }
+
+[entities.city.parts.window-2-4-2]
+at = [0.17, 2.21, -0.64]
+mesh.rounded_box = { size = [0.26, 0.3, 0.02], radius = 0.005 }
+material = { color = "#ffe9a8", roughness = 0.3, emission = "#ffd98a", energy = 0.5 }
+
+[entities.city.parts.house-3]
+at = [1.25, 0.88, -1.2]
+mesh.rounded_box = { size = [1.2, 1.4, 1.1], radius = 0.03 }
+material = { color = "#d9b866", roughness = 0.85 }
+
+[entities.city.parts.roof-3]
+at = [1.25, 1.61, -1.2]
+mesh.rounded_box = { size = [1.28, 0.08, 1.18], radius = 0.02 }
+material = { color = "#3a424f", roughness = 0.8 }
+
+[entities.city.parts.window-3-1-1]
+at = [0.98, 0.56, -0.64]
+mesh.rounded_box = { size = [0.26, 0.3, 0.02], radius = 0.005 }
+material = { color = "#ffe9a8", roughness = 0.3, emission = "#ffd98a", energy = 0.5 }
+
+[entities.city.parts.window-3-1-2]
+at = [1.52, 0.56, -0.64]
+mesh.rounded_box = { size = [0.26, 0.3, 0.02], radius = 0.005 }
+material = { color = "#2a3442", roughness = 0.3 }
+
+[entities.city.parts.window-3-2-1]
+at = [0.98, 1.11, -0.64]
+mesh.rounded_box = { size = [0.26, 0.3, 0.02], radius = 0.005 }
+material = { color = "#2a3442", roughness = 0.3 }
+
+[entities.city.parts.window-3-2-2]
+at = [1.52, 1.11, -0.64]
+mesh.rounded_box = { size = [0.26, 0.3, 0.02], radius = 0.005 }
+material = { color = "#ffe9a8", roughness = 0.3, emission = "#ffd98a", energy = 0.5 }
+
+[entities.city.parts.car]
+at = [-0.6, 0.38, 1]
+mesh.rounded_box = { size = [0.95, 0.2, 0.42], radius = 0.08 }
+material = { color = "#d6493f", roughness = 0.35 }
+
+[entities.city.parts.cabin]
+at = [-0.62, 0.54, 1]
+mesh.rounded_box = { size = [0.5, 0.18, 0.36], radius = 0.07 }
+material = { color = "#2a3442", roughness = 0.1 }
+
+[entities.city.parts.wheel-1]
+at = [-0.9, 0.28, 0.79]
+transform.rotation = [90, 0, 0]
+mesh.cylinder = { radius = 0.1, height = 0.07 }
+material = { color = "#22262c", roughness = 0.8 }
+
+[entities.city.parts.wheel-2]
+at = [-0.3, 0.28, 0.79]
+transform.rotation = [90, 0, 0]
+mesh.cylinder = { radius = 0.1, height = 0.07 }
+material = { color = "#22262c", roughness = 0.8 }
+
+[entities.city.parts.wheel-3]
+at = [-0.9, 0.28, 1.21]
+transform.rotation = [90, 0, 0]
+mesh.cylinder = { radius = 0.1, height = 0.07 }
+material = { color = "#22262c", roughness = 0.8 }
+
+[entities.city.parts.wheel-4]
+at = [-0.3, 0.28, 1.21]
+transform.rotation = [90, 0, 0]
+mesh.cylinder = { radius = 0.1, height = 0.07 }
+material = { color = "#22262c", roughness = 0.8 }
+
+[entities.city.parts.lamp]
+at = [1.5, 0.88, -0.1]
+mesh.cylinder = { radius = 0.03, height = 1.4 }
+material = { color = "#3a424f", roughness = 0.6 }
+
+[entities.city.parts.bulb]
+at = [1.5, 1.6, -0.1]
+mesh.ball.radius = 0.1
+material = { color = "#fff4cf", roughness = 0.4, emission = "#ffe9a8", energy = 1.2 }
+
+[entities.tavern]
+at = [-4.5, -0.16, 0]
+mesh.rounded_box = { size = [4.1, 0.36, 4.1], radius = 0.12 }
+material = { color = "#9a6b41", roughness = 0.85 }
+bed = { sound = "tavern", size = [4, 9, 4], edge = 1.4 }
+room = { kind = "small_room", size = [4.2, 9, 4.2], edge = 1 }
+
+[entities.tavern.parts.wall]
+at = [0, 1.13, -1.85]
+mesh.rounded_box = { size = [3.9, 1.9, 0.18], radius = 0.02 }
+material = { color = "#e2cfa8", roughness = 0.95 }
+
+[entities.tavern.parts.wall-2]
+at = [-1.87, 1.13, -0.3]
+mesh.rounded_box = { size = [0.18, 1.9, 3], radius = 0.02 }
+material = { color = "#d9c49a", roughness = 0.95 }
+
+[entities.tavern.parts.beam]
+at = [0, 2.03, -1.8]
+mesh.rounded_box = { size = [3.95, 0.16, 0.26], radius = 0.02 }
+material = { color = "#6b4526", roughness = 0.9 }
+
+[entities.tavern.parts.post-1]
+at = [-1.2, 1.13, -1.74]
+mesh.rounded_box = { size = [0.12, 1.9, 0.08], radius = 0.01 }
+material = { color = "#6b4526", roughness = 0.9 }
+
+[entities.tavern.parts.post-2]
+at = [0.05, 1.13, -1.74]
+mesh.rounded_box = { size = [0.12, 1.9, 0.08], radius = 0.01 }
+material = { color = "#6b4526", roughness = 0.9 }
+
+[entities.tavern.parts.post-3]
+at = [1.3, 1.13, -1.74]
+mesh.rounded_box = { size = [0.12, 1.9, 0.08], radius = 0.01 }
+material = { color = "#6b4526", roughness = 0.9 }
+
+[entities.tavern.parts.hearth]
+at = [0.7, 0.68, -1.6]
+mesh.rounded_box = { size = [0.9, 1, 0.4], radius = 0.05 }
+material = { color = "#8d939c", roughness = 0.95 }
+
+[entities.tavern.parts.hole]
+at = [0.7, 0.54, -1.39]
+mesh.rounded_box = { size = [0.56, 0.52, 0.03], radius = 0.01 }
+material = { color = "#1a1512", roughness = 1 }
+
+[entities.tavern.parts.fire]
+at = [0.7, 0.34, -1.3]
+mesh.ball.radius = 0.05
+material = { color = "#ffb347", roughness = 0.6, emission = "#ff7a1a", energy = 1.5 }
+emitter = { effect = "fire", scale = 0.3 }
+light = { color = "#ff9a45", energy = 3, range = 4 }
+sound = { file = "fire", range = 4, volume = 0.5 }
+
+[entities.tavern.parts.table-1]
+at = [-0.8, 0.63, -0.5]
+mesh.cylinder = { radius = 0.48, height = 0.07 }
+material = { color = "#a8713f", roughness = 0.8 }
+
+[entities.tavern.parts.leg-1]
+at = [-0.8, 0.4, -0.5]
+mesh.cylinder = { radius = 0.09, height = 0.44 }
+material = { color = "#6b4526", roughness = 0.9 }
+
+[entities.tavern.parts.mug-1-1]
+at = [-0.55, 0.74, -0.5]
+mesh.cylinder = { radius = 0.07, height = 0.15 }
+material = { color = "#d9a441", roughness = 0.4 }
+
+[entities.tavern.parts.foam-1-1]
+at = [-0.55, 0.825, -0.5]
+mesh.cylinder = { radius = 0.072, height = 0.03 }
+material = { color = "#fffaf0", roughness = 0.9 }
+
+[entities.tavern.parts.stool-1-1]
+at = [-0.243, 0.33, 0.074]
+mesh.cylinder = { radius = 0.17, height = 0.3 }
+material = { color = "#8a5e3a", roughness = 0.9 }
+
+[entities.tavern.parts.mug-1-2]
+at = [-0.926, 0.74, -0.284]
+mesh.cylinder = { radius = 0.07, height = 0.15 }
+material = { color = "#d9a441", roughness = 0.4 }
+
+[entities.tavern.parts.foam-1-2]
+at = [-0.926, 0.825, -0.284]
+mesh.cylinder = { radius = 0.072, height = 0.03 }
+material = { color = "#fffaf0", roughness = 0.9 }
+
+[entities.tavern.parts.stool-1-2]
+at = [-1.577, 0.33, -0.309]
+mesh.cylinder = { radius = 0.17, height = 0.3 }
+material = { color = "#8a5e3a", roughness = 0.9 }
+
+[entities.tavern.parts.mug-1-3]
+at = [-0.923, 0.74, -0.718]
+mesh.cylinder = { radius = 0.07, height = 0.15 }
+material = { color = "#d9a441", roughness = 0.4 }
+
+[entities.tavern.parts.foam-1-3]
+at = [-0.923, 0.825, -0.718]
+mesh.cylinder = { radius = 0.072, height = 0.03 }
+material = { color = "#fffaf0", roughness = 0.9 }
+
+[entities.tavern.parts.stool-1-3]
+at = [-0.573, 0.33, -1.267]
+mesh.cylinder = { radius = 0.17, height = 0.3 }
+material = { color = "#8a5e3a", roughness = 0.9 }
+
+[entities.tavern.parts.table-2]
+at = [0.8, 0.63, 0.7]
+mesh.cylinder = { radius = 0.48, height = 0.07 }
+material = { color = "#a8713f", roughness = 0.8 }
+
+[entities.tavern.parts.leg-2]
+at = [0.8, 0.4, 0.7]
+mesh.cylinder = { radius = 0.09, height = 0.44 }
+material = { color = "#6b4526", roughness = 0.9 }
+
+[entities.tavern.parts.mug-2-1]
+at = [0.935, 0.74, 0.91]
+mesh.cylinder = { radius = 0.07, height = 0.15 }
+material = { color = "#d9a441", roughness = 0.4 }
+
+[entities.tavern.parts.foam-2-1]
+at = [0.935, 0.825, 0.91]
+mesh.cylinder = { radius = 0.072, height = 0.03 }
+material = { color = "#fffaf0", roughness = 0.9 }
+
+[entities.tavern.parts.stool-2-1]
+at = [0.618, 0.33, 1.479]
+mesh.cylinder = { radius = 0.17, height = 0.3 }
+material = { color = "#8a5e3a", roughness = 0.9 }
+
+[entities.tavern.parts.mug-2-2]
+at = [0.55, 0.74, 0.71]
+mesh.cylinder = { radius = 0.07, height = 0.15 }
+material = { color = "#d9a441", roughness = 0.4 }
+
+[entities.tavern.parts.foam-2-2]
+at = [0.55, 0.825, 0.71]
+mesh.cylinder = { radius = 0.072, height = 0.03 }
+material = { color = "#fffaf0", roughness = 0.9 }
+
+[entities.tavern.parts.stool-2-2]
+at = [0.219, 0.33, 0.15]
+mesh.cylinder = { radius = 0.17, height = 0.3 }
+material = { color = "#8a5e3a", roughness = 0.9 }
+
+[entities.tavern.parts.mug-2-3]
+at = [0.917, 0.74, 0.479]
+mesh.cylinder = { radius = 0.07, height = 0.15 }
+material = { color = "#d9a441", roughness = 0.4 }
+
+[entities.tavern.parts.foam-2-3]
+at = [0.917, 0.825, 0.479]
+mesh.cylinder = { radius = 0.072, height = 0.03 }
+material = { color = "#fffaf0", roughness = 0.9 }
+
+[entities.tavern.parts.stool-2-3]
+at = [1.568, 0.33, 0.476]
+mesh.cylinder = { radius = 0.17, height = 0.3 }
+material = { color = "#8a5e3a", roughness = 0.9 }
+
+[entities.tavern.parts.barrel]
+at = [-1.4, 0.53, 1.3]
+mesh.cylinder = { radius = 0.32, height = 0.7 }
+material = { color = "#94602f", roughness = 0.8 }
+
+[entities.tavern.parts.hoop]
+at = [-1.4, 0.68, 1.3]
+mesh.torus = { radius = 0.32, thickness = 0.025 }
+material = { color = "#6d7684", roughness = 0.4, metallic = 0.8 }
+
+[entities.tavern.parts.hoop-2]
+at = [-1.4, 0.38, 1.3]
+mesh.torus = { radius = 0.32, thickness = 0.025 }
+material = { color = "#6d7684", roughness = 0.4, metallic = 0.8 }
+
+[entities.dungeon]
+at = [0, -0.16, 0]
+mesh.rounded_box = { size = [4.1, 0.36, 4.1], radius = 0.12 }
+material = { color = "#5f646d", roughness = 0.95 }
+bed = { sound = "dungeon", size = [4, 9, 4], edge = 1.4 }
+room = { kind = "hall", decay = 2.6, size = [4.2, 9, 4.2], edge = 1 }
+
+[entities.dungeon.parts.now-1]
+at = [0, 0.2, 0]
+now_and_then = { sound = "chain", every = [5, 13], away = [1, 6] }
+
+[entities.dungeon.parts.now-2]
+at = [0, 0.2, 0]
+now_and_then = { sound = "creak", every = [9, 20], away = [1, 6], volume = 0.6 }
+
+[entities.dungeon.parts.wall]
+at = [0, 1.18, -1.8]
+mesh.rounded_box = { size = [3.95, 2, 0.3], radius = 0.03 }
+material = { color = "#747a84", roughness = 0.95 }
+
+[entities.dungeon.parts.wall-2]
+at = [1.82, 1.18, -0.3]
+mesh.rounded_box = { size = [0.3, 2, 3.2], radius = 0.03 }
+material = { color = "#6a707a", roughness = 0.95 }
+
+[entities.dungeon.parts.brick-1-1]
+at = [-1.55, 0.48, -1.64]
+mesh.rounded_box = { size = [0.6, 0.36, 0.04], radius = 0.012 }
+material = { color = "#828893", roughness = 0.95 }
+
+[entities.dungeon.parts.brick-1-3]
+at = [-0.11, 0.48, -1.64]
+mesh.rounded_box = { size = [0.6, 0.36, 0.04], radius = 0.012 }
+material = { color = "#828893", roughness = 0.95 }
+
+[entities.dungeon.parts.brick-1-5]
+at = [1.33, 0.48, -1.64]
+mesh.rounded_box = { size = [0.6, 0.36, 0.04], radius = 0.012 }
+material = { color = "#828893", roughness = 0.95 }
+
+[entities.dungeon.parts.brick-2-2]
+at = [-0.83, 0.93, -1.64]
+mesh.rounded_box = { size = [0.6, 0.36, 0.04], radius = 0.012 }
+material = { color = "#828893", roughness = 0.95 }
+
+[entities.dungeon.parts.brick-2-4]
+at = [0.61, 0.93, -1.64]
+mesh.rounded_box = { size = [0.6, 0.36, 0.04], radius = 0.012 }
+material = { color = "#828893", roughness = 0.95 }
+
+[entities.dungeon.parts.brick-3-1]
+at = [-1.55, 1.38, -1.64]
+mesh.rounded_box = { size = [0.6, 0.36, 0.04], radius = 0.012 }
+material = { color = "#828893", roughness = 0.95 }
+
+[entities.dungeon.parts.brick-3-3]
+at = [-0.11, 1.38, -1.64]
+mesh.rounded_box = { size = [0.6, 0.36, 0.04], radius = 0.012 }
+material = { color = "#828893", roughness = 0.95 }
+
+[entities.dungeon.parts.brick-3-5]
+at = [1.33, 1.38, -1.64]
+mesh.rounded_box = { size = [0.6, 0.36, 0.04], radius = 0.012 }
+material = { color = "#828893", roughness = 0.95 }
+
+[entities.dungeon.parts.brick-4-2]
+at = [-0.83, 1.83, -1.64]
+mesh.rounded_box = { size = [0.6, 0.36, 0.04], radius = 0.012 }
+material = { color = "#828893", roughness = 0.95 }
+
+[entities.dungeon.parts.brick-4-4]
+at = [0.61, 1.83, -1.64]
+mesh.rounded_box = { size = [0.6, 0.36, 0.04], radius = 0.012 }
+material = { color = "#828893", roughness = 0.95 }
+
+[entities.dungeon.parts.bar-1]
+at = [-1.25, 0.93, -0.7]
+mesh.cylinder = { radius = 0.03, height = 1.5 }
+material = { color = "#6d7684", roughness = 0.4, metallic = 0.8 }
+
+[entities.dungeon.parts.bar-2]
+at = [-1.03, 0.93, -0.7]
+mesh.cylinder = { radius = 0.03, height = 1.5 }
+material = { color = "#6d7684", roughness = 0.4, metallic = 0.8 }
+
+[entities.dungeon.parts.bar-3]
+at = [-0.81, 0.93, -0.7]
+mesh.cylinder = { radius = 0.03, height = 1.5 }
+material = { color = "#6d7684", roughness = 0.4, metallic = 0.8 }
+
+[entities.dungeon.parts.bar-4]
+at = [-0.59, 0.93, -0.7]
+mesh.cylinder = { radius = 0.03, height = 1.5 }
+material = { color = "#6d7684", roughness = 0.4, metallic = 0.8 }
+
+[entities.dungeon.parts.bar-5]
+at = [-0.37, 0.93, -0.7]
+mesh.cylinder = { radius = 0.03, height = 1.5 }
+material = { color = "#6d7684", roughness = 0.4, metallic = 0.8 }
+
+[entities.dungeon.parts.cross]
+at = [-0.8, 1.63, -0.7]
+mesh.rounded_box = { size = [1.1, 0.07, 0.07], radius = 0.01 }
+material = { color = "#6d7684", roughness = 0.4, metallic = 0.8 }
+
+[entities.dungeon.parts.cross-2]
+at = [-0.8, 0.3, -0.7]
+mesh.rounded_box = { size = [1.1, 0.07, 0.07], radius = 0.01 }
+material = { color = "#6d7684", roughness = 0.4, metallic = 0.8 }
+
+[entities.dungeon.parts.torch]
+at = [0.75, 1.33, -1.55]
+transform.rotation = [16, 0, 0]
+mesh.cylinder = { radius = 0.045, height = 0.4 }
+material = { color = "#6b4526", roughness = 0.9 }
+
+[entities.dungeon.parts.flame]
+at = [0.75, 1.6, -1.48]
+mesh.ball.radius = 0.06
+material = { color = "#ffb347", roughness = 0.6, emission = "#ff7a1a", energy = 1.5 }
+emitter = { effect = "fire", scale = 0.25 }
+light = { color = "#ff9a45", energy = 3, range = 4 }
+
+[entities.dungeon.parts.link-1]
+at = [1.6, 1.78, 0.1]
+transform.rotation = [0, 90, 90]
+mesh.torus = { radius = 0.07, thickness = 0.02 }
+material = { color = "#6d7684", roughness = 0.4, metallic = 0.8 }
+
+[entities.dungeon.parts.link-2]
+at = [1.6, 1.61, 0.1]
+transform.rotation = [90, 90, 90]
+mesh.torus = { radius = 0.07, thickness = 0.02 }
+material = { color = "#6d7684", roughness = 0.4, metallic = 0.8 }
+
+[entities.dungeon.parts.link-3]
+at = [1.6, 1.44, 0.1]
+transform.rotation = [0, 90, 90]
+mesh.torus = { radius = 0.07, thickness = 0.02 }
+material = { color = "#6d7684", roughness = 0.4, metallic = 0.8 }
+
+[entities.dungeon.parts.link-4]
+at = [1.6, 1.27, 0.1]
+transform.rotation = [90, 90, 90]
+mesh.torus = { radius = 0.07, thickness = 0.02 }
+material = { color = "#6d7684", roughness = 0.4, metallic = 0.8 }
+
+[entities.dungeon.parts.link-5]
+at = [1.6, 1.1, 0.1]
+transform.rotation = [0, 90, 90]
+mesh.torus = { radius = 0.07, thickness = 0.02 }
+material = { color = "#6d7684", roughness = 0.4, metallic = 0.8 }
+
+[entities.dungeon.parts.link-6]
+at = [1.6, 0.93, 0.1]
+transform.rotation = [90, 90, 90]
+mesh.torus = { radius = 0.07, thickness = 0.02 }
+material = { color = "#6d7684", roughness = 0.4, metallic = 0.8 }
+
+[entities.dungeon.parts.cuff]
+at = [1.58, 0.74, 0.1]
+transform.rotation = [90, 60, 0]
+mesh.torus = { radius = 0.12, thickness = 0.03 }
+material = { color = "#6d7684", roughness = 0.4, metallic = 0.8 }
+
+[entities.dungeon.parts.skull]
+at = [0.3, 0.32, 0.8]
+mesh.ball.radius = 0.16
+material = { color = "#efe6d2", roughness = 0.8 }
+
+[entities.dungeon.parts.eye]
+at = [0.24, 0.33, 0.94]
+mesh.ball.radius = 0.045
+material = { color = "#1a1613", roughness = 0.9 }
+
+[entities.dungeon.parts.eye-2]
+at = [0.37, 0.33, 0.94]
+mesh.ball.radius = 0.045
+material = { color = "#1a1613", roughness = 0.9 }
+
+[entities.dungeon.parts.bone]
+at = [-0.2, 0.23, 1]
+transform.rotation = [90, 60, 0]
+mesh.capsule = { radius = 0.04, height = 0.5 }
+material = { color = "#efe6d2", roughness = 0.8 }
+
+[entities.dungeon.parts.bone-2]
+at = [-0.35, 0.23, 0.7]
+transform.rotation = [90, -20, 0]
+mesh.capsule = { radius = 0.04, height = 0.5 }
+material = { color = "#efe6d2", roughness = 0.8 }
+
+[entities.machines]
+at = [4.5, -0.16, 0]
+mesh.rounded_box = { size = [4.1, 0.36, 4.1], radius = 0.12 }
+material = { color = "#454f5d", roughness = 0.5 }
+bed = { sound = "machine-room", size = [4, 9, 4], edge = 1.4 }
+room = { kind = "metal_corridor", level = 0.8, size = [4.2, 9, 4.2], edge = 1 }
+
+[entities.machines.parts.now-1]
+at = [0, 0.2, 0]
+now_and_then = { sound = "beep", every = [3, 9], away = [1, 6], volume = 0.6 }
+
+[entities.machines.parts.now-2]
+at = [0, 0.2, 0]
+now_and_then = { sound = "steam", every = [5, 14], away = [1, 6], volume = 0.7 }
+
+[entities.machines.parts.wall]
+at = [0, 1.18, -1.8]
+mesh.rounded_box = { size = [3.95, 2, 0.3], radius = 0.05 }
+material = { color = "#5a6677", roughness = 0.45, metallic = 0.4 }
+
+[entities.machines.parts.line]
+at = [0, 0.6, -1.63]
+mesh.rounded_box = { size = [3.9, 0.12, 0.03], radius = 0.005 }
+material = { color = "#f2a53c", roughness = 0.5 }
+
+[entities.machines.parts.tank]
+at = [-1.15, 1.03, -1.05]
+mesh.cylinder = { radius = 0.5, height = 1.7 }
+material = { color = "#b9c4d2", roughness = 0.3, metallic = 0.6 }
+
+[entities.machines.parts.tank-top]
+at = [-1.15, 1.88, -1.05]
+mesh.ball.radius = 0.49
+material = { color = "#b9c4d2", roughness = 0.3, metallic = 0.6 }
+
+[entities.machines.parts.tank-band]
+at = [-1.15, 1.38, -1.05]
+mesh.torus = { radius = 0.5, thickness = 0.035 }
+material = { color = "#f2a53c", roughness = 0.5 }
+
+[entities.machines.parts.tank-band-2]
+at = [-1.15, 0.68, -1.05]
+mesh.torus = { radius = 0.5, thickness = 0.035 }
+material = { color = "#f2a53c", roughness = 0.5 }
+
+[entities.machines.parts.dial]
+at = [-1, 1.18, -0.56]
+transform.rotation = [80, 16, 0]
+mesh.cylinder = { radius = 0.13, height = 0.05 }
+material = { color = "#fbf7ea", roughness = 0.5 }
+
+[entities.machines.parts.pipe]
+at = [0, 1.68, -1.4]
+transform.rotation = [0, 0, 90]
+mesh.cylinder = { radius = 0.1, height = 1.6 }
+material = { color = "#7dbb8a", roughness = 0.4, metallic = 0.3 }
+
+[entities.machines.parts.pipe-2]
+at = [0.75, 1.03, -1.4]
+mesh.cylinder = { radius = 0.1, height = 1.4 }
+material = { color = "#7dbb8a", roughness = 0.4, metallic = 0.3 }
+
+[entities.machines.parts.knee]
+at = [0.75, 1.68, -1.4]
+mesh.ball.radius = 0.13
+material = { color = "#7dbb8a", roughness = 0.4, metallic = 0.3 }
+
+[entities.machines.parts.valve]
+at = [0.75, 1.08, -1.2]
+transform.rotation = [90, 0, 0]
+mesh.torus = { radius = 0.15, thickness = 0.028 }
+material = { color = "#d6493f", roughness = 0.5 }
+
+[entities.machines.parts.desk]
+at = [1.2, 0.53, -0.2]
+mesh.rounded_box = { size = [0.9, 0.7, 0.6], radius = 0.05 }
+material = { color = "#8995a6", roughness = 0.4, metallic = 0.3 }
+
+[entities.machines.parts.screen]
+at = [1.2, 1.16, -0.35]
+transform.rotation = [-14, 0, 0]
+mesh.rounded_box = { size = [0.8, 0.5, 0.06], radius = 0.02 }
+material = { color = "#1c2430", roughness = 0.3 }
+
+[entities.machines.parts.picture]
+at = [1.2, 1.16, -0.31]
+transform.rotation = [-14, 0, 0]
+mesh.rounded_box = { size = [0.7, 0.4, 0.03], radius = 0.005 }
+material = { color = "#7fe3ff", roughness = 0.4, emission = "#38c6ff", energy = 0.7 }
+
+[entities.machines.parts.lamp-1]
+at = [0.92, 0.895, 0]
+mesh.cylinder = { radius = 0.045, height = 0.03 }
+material = { color = "#7dff9a", roughness = 0.4, emission = "#35d46a", energy = 1.3 }
+
+[entities.machines.parts.lamp-2]
+at = [1.1, 0.895, 0]
+mesh.cylinder = { radius = 0.045, height = 0.03 }
+material = { color = "#ffd23e", roughness = 0.4, emission = "#ffb52a", energy = 1.3 }
+
+[entities.machines.parts.lamp-3]
+at = [1.28, 0.895, 0]
+mesh.cylinder = { radius = 0.045, height = 0.03 }
+material = { color = "#ff5a4a", roughness = 0.4, emission = "#ff2a1a", energy = 1.3 }
+
+[entities.machines.parts.lamp-4]
+at = [1.46, 0.895, 0]
+mesh.cylinder = { radius = 0.045, height = 0.03 }
+material = { color = "#7dff9a", roughness = 0.4, emission = "#35d46a", energy = 1.3 }
+
+[entities.machines.parts.plate-1]
+at = [-1.2, 0.184, 1.1]
+mesh.rounded_box = { size = [1.1, 0.02, 1.2], radius = 0.008 }
+material = { color = "#5a6677", roughness = 0.4, metallic = 0.5 }
+
+[entities.machines.parts.plate-2]
+at = [0, 0.184, 1.1]
+mesh.rounded_box = { size = [1.1, 0.02, 1.2], radius = 0.008 }
+material = { color = "#5a6677", roughness = 0.4, metallic = 0.5 }
+
+[entities.machines.parts.plate-3]
+at = [1.2, 0.184, 1.1]
+mesh.rounded_box = { size = [1.1, 0.02, 1.2], radius = 0.008 }
+material = { color = "#5a6677", roughness = 0.4, metallic = 0.5 }
+
+[entities.machines.parts.steam]
+at = [0.75, 1.8, -1.3]
+mesh.ball.radius = 0.02
+material = { color = "#7dbb8a", roughness = 1 }
+emitter = { effect = "smoke", scale = 0.22 }
+
+[entities.space]
+at = [9, -0.16, 0]
+mesh.rounded_box = { size = [4.1, 0.36, 4.1], radius = 0.12 }
+material = { color = "#1d2233", roughness = 0.9 }
+bed = { sound = "space", size = [4, 9, 4], edge = 1.4 }
+
+[entities.space.parts.moon]
+at = [-0.2, 0.48, 0.2]
+mesh.ball.radius = 0.01
+material = { color = "#1d2233", roughness = 1 }
+
+[entities.space.parts.star-1]
+at = [-0.311, 0.208, -1.322]
+mesh.ball.radius = 0.03
+material = { color = "#ffffff", roughness = 0.5, emission = "#dfe8ff", energy = 1.6 }
+
+[entities.space.parts.star-2]
+at = [-0.298, 0.21, -1.605]
+mesh.ball.radius = 0.04
+material = { color = "#ffffff", roughness = 0.5, emission = "#dfe8ff", energy = 1.6 }
+
+[entities.space.parts.star-3]
+at = [0.277, 0.209, -0.708]
+mesh.ball.radius = 0.04
+material = { color = "#ffffff", roughness = 0.5, emission = "#dfe8ff", energy = 1.6 }
+
+[entities.space.parts.star-4]
+at = [-0.569, 0.205, 1.128]
+mesh.ball.radius = 0.02
+material = { color = "#ffffff", roughness = 0.5, emission = "#dfe8ff", energy = 1.6 }
+
+[entities.space.parts.star-5]
+at = [1.292, 0.209, -0.098]
+mesh.ball.radius = 0.04
+material = { color = "#ffffff", roughness = 0.5, emission = "#dfe8ff", energy = 1.6 }
+
+[entities.space.parts.star-6]
+at = [-1.653, 0.207, -0.723]
+mesh.ball.radius = 0.04
+material = { color = "#ffffff", roughness = 0.5, emission = "#dfe8ff", energy = 1.6 }
+
+[entities.space.parts.star-7]
+at = [1.874, 0.208, -0.819]
+mesh.ball.radius = 0.03
+material = { color = "#ffffff", roughness = 0.5, emission = "#dfe8ff", energy = 1.6 }
+
+[entities.space.parts.star-8]
+at = [1.471, 0.203, 1.674]
+mesh.ball.radius = 0.03
+material = { color = "#ffffff", roughness = 0.5, emission = "#dfe8ff", energy = 1.6 }
+
+[entities.space.parts.star-9]
+at = [-1.261, 0.201, -1.676]
+mesh.ball.radius = 0.03
+material = { color = "#ffffff", roughness = 0.5, emission = "#dfe8ff", energy = 1.6 }
+
+[entities.space.parts.star-10]
+at = [-1.409, 0.202, -0.414]
+mesh.ball.radius = 0.03
+material = { color = "#ffffff", roughness = 0.5, emission = "#dfe8ff", energy = 1.6 }
+
+[entities.space.parts.star-11]
+at = [-1.594, 0.204, 0.188]
+mesh.ball.radius = 0.02
+material = { color = "#ffffff", roughness = 0.5, emission = "#dfe8ff", energy = 1.6 }
+
+[entities.space.parts.star-12]
+at = [1.213, 0.209, -0.842]
+mesh.ball.radius = 0.03
+material = { color = "#ffffff", roughness = 0.5, emission = "#dfe8ff", energy = 1.6 }
+
+[entities.space.parts.star-13]
+at = [1.849, 0.207, -0.454]
+mesh.ball.radius = 0.02
+material = { color = "#ffffff", roughness = 0.5, emission = "#dfe8ff", energy = 1.6 }
+
+[entities.space.parts.star-14]
+at = [-1.327, 0.202, -1.019]
+mesh.ball.radius = 0.02
+material = { color = "#ffffff", roughness = 0.5, emission = "#dfe8ff", energy = 1.6 }
+
+[entities.space.parts.star-15]
+at = [-1.854, 0.208, -1.207]
+mesh.ball.radius = 0.03
+material = { color = "#ffffff", roughness = 0.5, emission = "#dfe8ff", energy = 1.6 }
+
+[entities.space.parts.star-16]
+at = [-1.884, 0.204, -0.497]
+mesh.ball.radius = 0.04
+material = { color = "#ffffff", roughness = 0.5, emission = "#dfe8ff", energy = 1.6 }
+
+[entities.space.parts.star-17]
+at = [-0.689, 0.201, 1.365]
+mesh.ball.radius = 0.04
+material = { color = "#ffffff", roughness = 0.5, emission = "#dfe8ff", energy = 1.6 }
+
+[entities.space.parts.star-18]
+at = [0.589, 0.207, -0.165]
+mesh.ball.radius = 0.04
+material = { color = "#ffffff", roughness = 0.5, emission = "#dfe8ff", energy = 1.6 }
+
+[entities.space.parts.star-19]
+at = [1.132, 0.204, -0.384]
+mesh.ball.radius = 0.02
+material = { color = "#ffffff", roughness = 0.5, emission = "#dfe8ff", energy = 1.6 }
+
+[entities.space.parts.star-20]
+at = [-0.07, 0.204, -1.176]
+mesh.ball.radius = 0.02
+material = { color = "#ffffff", roughness = 0.5, emission = "#dfe8ff", energy = 1.6 }
+
+[entities.space.parts.star-21]
+at = [-0.226, 0.201, 0.383]
+mesh.ball.radius = 0.02
+material = { color = "#ffffff", roughness = 0.5, emission = "#dfe8ff", energy = 1.6 }
+
+[entities.space.parts.star-22]
+at = [-1.899, 0.202, -1.514]
+mesh.ball.radius = 0.03
+material = { color = "#ffffff", roughness = 0.5, emission = "#dfe8ff", energy = 1.6 }
+
+[entities.space.parts.star-23]
+at = [0.432, 0.201, -1.11]
+mesh.ball.radius = 0.03
+material = { color = "#ffffff", roughness = 0.5, emission = "#dfe8ff", energy = 1.6 }
+
+[entities.space.parts.star-24]
+at = [-1.336, 0.203, -0.58]
+mesh.ball.radius = 0.03
+material = { color = "#ffffff", roughness = 0.5, emission = "#dfe8ff", energy = 1.6 }
+
+[entities.space.parts.star-25]
+at = [-0.098, 0.201, -0.045]
+mesh.ball.radius = 0.03
+material = { color = "#ffffff", roughness = 0.5, emission = "#dfe8ff", energy = 1.6 }
+
+[entities.space.parts.star-26]
+at = [-0.074, 0.203, -1.352]
+mesh.ball.radius = 0.04
+material = { color = "#ffffff", roughness = 0.5, emission = "#dfe8ff", energy = 1.6 }
+
+[entities.space.parts.planet]
+at = [-0.7, 1.53, -0.6]
+mesh.ball.radius = 0.72
+material = { color = "#e08a5a", roughness = 0.8 }
+
+[entities.space.parts.band]
+at = [-0.7, 1.53, -0.6]
+transform.rotation = [14, 0, 18]
+mesh.torus = { radius = 0.7, thickness = 0.05 }
+material = { color = "#f2c08a", roughness = 0.8 }
+
+[entities.space.parts.ring]
+at = [-0.7, 1.53, -0.6]
+transform.rotation = [14, 0, 18]
+mesh.torus = { radius = 1.12, thickness = 0.05 }
+material = { color = "#f6e2b8", roughness = 0.7 }
+
+[entities.space.parts.small]
+at = [1.2, 1.18, -1.1]
+mesh.ball.radius = 0.26
+material = { color = "#8fb8e0", roughness = 0.8 }
+
+[entities.space.parts.small-2]
+at = [1.3, 0.63, 0.6]
+mesh.ball.radius = 0.18
+material = { color = "#c9ced6", roughness = 0.9 }
+
+[entities.space.parts.body]
+at = [0.5, 1.18, 0.7]
+transform.rotation = [0, 0, -55]
+mesh.capsule = { radius = 0.13, height = 0.62 }
+material = { color = "#f3f1ea", roughness = 0.4 }
+
+[entities.space.parts.wings]
+at = [0.47, 1.16, 0.7]
+transform.rotation = [0, 0, -55]
+mesh.rounded_box = { size = [0.12, 0.1, 0.75], radius = 0.03 }
+material = { color = "#d6493f", roughness = 0.5 }
+
+[entities.space.parts.flame]
+at = [0.19, 0.98, 0.7]
+mesh.ball.radius = 0.09
+material = { color = "#7fe3ff", roughness = 0.4, emission = "#38c6ff", energy = 2 }
+
+[entities.space.parts.pane]
+at = [0.62, 1.3, 0.78]
+mesh.ball.radius = 0.07
+material = { color = "#2a3442", roughness = 0.1 }

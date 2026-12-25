@@ -1,0 +1,8 @@
+# In the colours of the forest. `agentengine describe models/ranger.glb` lists its colours.
+extends = "ranger"
+spawned = true
+remove = ["parts.bow"]
+look.colors = { "#268dc9" = "#4f7a35", "#8d5a47" = "#6a4a34" }
+build = { height = 1.04, width = 0.95 }
+parts.quiver.look.colors = { "#268cc8" = "#c8a13a" }
+parts.bow.prefab = "bows/longbow"

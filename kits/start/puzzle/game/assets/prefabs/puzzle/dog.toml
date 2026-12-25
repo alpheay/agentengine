@@ -1,0 +1,15 @@
+# It sleeps in its basket, on a rug over the nine cells where nothing may bump down.
+spawned = true
+[parts.basket]
+at = [0, 0.12, 0]
+mesh.cylinder = { radius = 0.74, height = 0.2 }
+material = { like = "carpet-light", color = "#d9643f" }
+[parts.pillow]
+at = [0, 0.14, 0]
+mesh.cylinder = { radius = 0.62, height = 0.2 }
+material = { like = "carpet-light", color = "#ffe9c4" }
+[parts.body]
+prefab = "husky-red"
+at = [0, 0.23, 0]
+transform.rotation = [0, 215, 0]
+remove = ["character", "collider", "feet", "turns"]

@@ -1,0 +1,10 @@
+# A lamp for a ceiling. It hangs from its origin, so its height is 3 in a house of this set.
+spawned = true
+mesh.model.file = "models/home/pendant.glb"
+switch = {}
+[parts.shade]
+mesh.model.file = "models/home/pendant-shade.glb"
+material = { color = "#fbe6c2", emission = "#ffcf8c", energy = 0.3 }
+[parts.light]
+at = [0, -0.95, 0]
+light = { color = "#ffc98c", energy = 2, range = 8 }

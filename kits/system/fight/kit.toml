@@ -1,0 +1,47 @@
+about = "Strikes that hurt where the blade really passes, in chains, light and heavy; a shield that blocks, breaks and parries; dodges that nothing hits. For the player and for enemies, with a sparring partner to try it with. Real opponents are in system/enemy."
+tags = ["fight", "melee", "sword", "strike", "combo", "block", "parry", "dodge", "combat", "attack"]
+world = "space"
+needs = ["system/health", "system/moves", "animation/person", "sound/combat"]
+use = """
+# In a scene, beside what a figure with a graph such as `fighter` or `skeleton` has. What hangs on `handslot.r` strikes.
+[entities.hero]
+prefab = "knight"
+health = { most = 100, team = "us", mercy = 20 }
+fighter = { player = true, harm = 12 }
+voice = "man"
+[entities.bones]
+prefab = "skeleton-warrior"
+at = [0, 0, -4]
+health = { most = 50, team = "bones" }
+fighter = { harm = 8 }
+rival = {}                            # Walks up, strikes and blocks, to try things with. For a real one see the end.
+surface = "bone"
+voice = "bones"
+
+// In src/state.rs, at the top:
+use crate::kit::fight::{self, Wish};
+use crate::kit::health;
+
+// In `settings`. The left button of the mouse strikes, Q strikes hard, the right one blocks, Alt dodges.
+// With a gun of `system/shoot` in the hands the same keys shoot, and strike again when it is put away.
+Wish::keys(&mut settings.bindings);
+// In `enum Command`:
+Fight(Wish),
+// In `controls`:
+send.extend(Wish::read(&self.world, input).map(Command::Fight));
+// In `step`, with the other commands:
+Command::Fight(wish) => wish.give(&mut self.world),
+// And after `step.physics(..)`:
+let mut hits = fight::step(&mut self.world, step, &self.physics);
+hits.extend(health::step(&mut self.world));
+// `feel/hit` and `feel/numbers` show the hits. Whoever is dead: `health.is_down()`.
+// While the player fights, `camera/behind` shows the nearest opponent beside his back. `fighter.shows = false` ends that.
+// As long as `third_person.foe` of `move/third-person` is somebody, the camera is locked on that one and turns to him.
+
+// Opponents that see, hear, patrol, wait for their turn, dodge and flee: `agentengine add system/enemy foe/undead`, in
+// place of `rival`. Or your own code writes what somebody wants: `fighter.wish = Wish::Strike`. A weapon has its own numbers with
+// `blade = { harm = 18, kind = "fire" }` beside its `attached`.
+"""
+
+[picture]
+script = "send watch; set world/camera/rig/yaw 18; set world/camera/rig/distance 5.2; set world/camera/rig/pitch -14; set world/camera/rig/height 1.1; set world/camera/rig/damping 0; step 189"

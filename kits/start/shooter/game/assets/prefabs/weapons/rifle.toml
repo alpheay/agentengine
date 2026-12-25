@@ -1,0 +1,5 @@
+# Shoots for as long as the trigger is held. Short bursts hit, long ones climb.
+spawned = true
+extends = "arms/rifle"
+gun = { player = true, at = "Camera", harm = 11, spread = 0.35, recoil = 0.42, worst = 3.2, kick = [0.55, 0.35], spare = 60, loads = 78 }
+weapon = { name = "Rifle", place = 3, pack = 24, most = 180, shell = "case-small", port = [0.04, 0.08, -0.08] }

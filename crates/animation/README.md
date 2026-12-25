@@ -57,8 +57,9 @@ to = "jump"                                   # Without `from` from every state.
 when = "jump and grounded"                    # Also `time > 0.5` and `finished`.
 fade = 0.1
 [layers.aim]                                  # States name it with `layer = "aim"`.
-mask = ["chest", "!upper_arm.l"]
-additive = false
+mask = ["chest", "!upper_arm.l"]              # `additive = true` adds how the clip moves to what is below.
+steady = true                                 # Looks where its clip looks, however the legs below turn the hips.
+during = ["ground", "jump"]                   # Only while the whole body is in one of these states.
 [clips.walk]
 events = { footstep = [0.04, 0.54] }
 root = "lock"                                 # "move" moves the entity, "keep" shows the way.
@@ -72,7 +73,10 @@ turn = 180
 - `Feet` with `plant_feet(&mut world, &library, seconds, ground)` puts feet on slopes and stairs.
 - `attach_to_bone(&mut world, sword, player, "hand.r")?` lets a figure carry something. Without a dynamic
   `Body`: that would go on falling, faster and faster, while `animate` puts it back.
-- `library.add_clips("hero.glb", "run.glb", &model)?` takes clips from a file with other proportions.
+- [People that share their clips, walk everywhere and fight](Moving.md): `clips_from` for one file of clips for all,
+  `pace` with two names, `feet.stay`, windows in which a blow hits, pauses, death, aiming, both hands, `build`.
+- [tidy](Tidy.md) makes small files with few keys out of what artists and their tools leave.
+- `library.add_clips("hero.glb", "run.glb", &model)?` takes clips for one model alone.
 - `describe(&model)` is a model in words, with warnings. `overlay` draws bones as lines and names.
 - `mannequin()` is the figure of the engine: `idle`, `walk`, `run`, `jump`, `fall`, `wave`. Bones are `hips`,
   `spine`, `chest`, `neck`, `head`, and with `.l` or `.r` `shoulder`, `upper_arm`, `forearm`, `hand`, `thigh`,
@@ -87,7 +91,8 @@ An agent reads and writes the same by path: `player/animator/state` to `"run"`,
 - What fades keeps running below what is new. Clips on foot (`walk`, `run`, ...) share one phase.
 - A wrong name never stops a figure: `problem` says what is wrong, and the rest goes on.
 - Events come from the newest state alone, each exactly once, however long a step is.
-- Order in a pose: states, layers, `[figure]`, feet, looks, long chains, then hands and feet that reach.
+- Order in a pose: states, layers, `[figure]`, `build`, aim, blows, feet, looks, long chains, then what
+  reaches, and the second hand on a thing.
 - Call `animate`, then `plant_feet`, then `Poses::update`. A game adds the components with `types(&mut types)`.
 
 Apple M5 Pro, 1,000 mannequins that blend two clips: `animate` 0.14 ms, `Poses::update` 0.4 ms on all threads,

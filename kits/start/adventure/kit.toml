@@ -1,0 +1,43 @@
+about = "A whole adventure in pixels, seen from above: a village at a lake, a wood, and a temple below it with a sword, a bow, keys, a puzzle and a guardian. Tasks, talks, a bag and a shop. About twenty minutes."
+tags = ["start", "adventure", "rpg", "pixel", "story", "village", "dungeon"]
+world = "flat"
+needs = [
+    "flat/town", "flat/dungeon", "move/flat-top-down", "foe/flat-dungeon",
+    "system/story", "system/dialogue", "system/quest", "system/inventory", "system/shop", "system/menus", "system/saves",
+    "feel/hit", "feel/numbers", "feel/transition",
+    "ui/adventure", "ui/cursors", "ui/hud", "ui/prompts",
+    "music/explore", "music/fight", "music/horror", "music/menu",
+    "sound/ambience", "sound/steps", "sound/ui", "sound/world", "sound/combat", "sound/shots",
+]
+made = "The code, the maps, the texts and the small pictures that are not named below. `art/adventure.py` packs the sheets."
+use = """
+agentengine new letter --start adventure
+
+Then read AGENTS.md of the new game. All of the story is text: the maps are letters in assets/scenes, the talks are in
+assets/dialogues, the tasks in assets/quests, the things and their prices in assets/items, and the numbers of the fights
+in assets/effort.toml and assets/prefabs.
+"""
+
+[picture]
+script = """
+act title/entries/play click
+step 90
+set dialogue/now null
+set trip/names 0
+set trip/hour 17.6
+set world/player/transform2/position [31.6, 22.4]
+step 5
+set dialogue/now null
+set quests/notices []
+step 100
+"""
+view = "game"
+
+[[from]]
+files = ["game/assets/sprites"]
+title = "Ninja Adventure Asset Pack"
+author = "Pixel-Boy and AAA"
+licence = "CC0-1.0"
+source = "https://pixel-boy.itch.io/ninja-adventure-asset-pack"
+date = "2026-12-24"
+changed = "a chosen part, packed into a few sheets with clips, some pictures drawn over or added"

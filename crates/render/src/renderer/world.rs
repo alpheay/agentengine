@@ -64,6 +64,9 @@ pub struct Frame {
     pub lamp_grid: [u32; 4],
     /// `Grid::depth`, then one over the width of the atlas.
     pub lamp_depth: [f32; 4],
+    pub fog_east: [f32; 4],
+    pub fog_south: [f32; 4],
+    pub ambient_along: [[f32; 4]; 3],
 }
 
 #[derive(Clone, Copy, Pod, Zeroable, Default)]
@@ -288,6 +291,8 @@ pub struct World {
     /// Where something that casts a shadow has changed since the maps were drawn.
     disturbed: Vec<Bounds>,
     time: Option<f32>,
+    /// `Scene::again`.
+    pub again: Vec<(crate::NodeId, i32)>,
 }
 
 /// As many lamps as one picture can have.
@@ -723,6 +728,7 @@ impl World {
             tracks,
             disturbed: vec![],
             time: None,
+            again: Vec::new(),
         })
     }
 
@@ -1012,6 +1018,11 @@ impl World {
                     let call = Call { sort: (item.priority, distance), ..call };
                     transparent.push((item.priority, distance, item, call));
                 } else {
+                    // A shader with an early part would need the picture of that.
+                    let again = self.again.iter().find(|(id, _)| *id == node.id && !state.is_some_and(|s| s.early));
+                    if let Some((_, priority)) = again {
+                        transparent.push((*priority, 0., item, Call { sort: (*priority, 0.), ..call.clone() }));
+                    }
                     append(&mut plan.opaque, call);
                 }
             }

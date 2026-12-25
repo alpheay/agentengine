@@ -1,0 +1,100 @@
+# The fox, 1.6 units high. It looks to the right, and its origin is the ground between its feet. Its clips have the names
+# of those of `flat/hero`, so that the same movement plays them.
+pixels_per_unit = 16
+
+clips.idle = { frames = ["stand-0", "stand-1", "stand-2", "stand-3"], fps = 6, mode = "loop" }
+clips.walk = { frames = ["run-0", "run-1", "run-2", "run-3", "run-4", "run-5"], fps = 8, mode = "loop", events = { 1 = "footstep", 4 = "footstep" } }
+clips.run = { frames = ["run-0", "run-1", "run-2", "run-3", "run-4", "run-5"], fps = 14, mode = "loop", events = { 1 = "footstep", 4 = "footstep" } }
+clips.skid = { frames = ["brake-0"], fps = 6, mode = "once" }
+clips.push = { frames = ["run-0", "run-1", "run-2", "run-3", "run-4", "run-5"], fps = 6, mode = "loop" }
+clips.crouch = { frames = ["low-1", "low-2"], fps = 3, mode = "loop" }
+clips.jump = { frames = ["leap-0"], fps = 6, mode = "once" }
+clips.fall = { frames = ["leap-1"], fps = 6, mode = "loop" }
+clips.land = { frames = ["low-1", "low-1", "stand-0"], fps = 20, mode = "once" }
+clips.flip = { frames = ["ball-0", "ball-1", "ball-2", "ball-3"], fps = 18, mode = "loop" }
+clips.climb = { frames = ["climb-0", "climb-1", "climb-2", "climb-3"], fps = 8, mode = "loop" }
+clips.wall = { frames = ["hold-0", "hold-1"], fps = 5, mode = "loop" }
+clips.swim = { frames = ["leap-0", "leap-1"], fps = 4, mode = "loop" }
+clips.dash = { frames = ["ball-0", "ball-1", "ball-2", "ball-3"], fps = 26, mode = "loop" }
+clips.strike = { frames = ["ball-0", "ball-1", "ball-2", "ball-3", "ball-0", "ball-1", "ball-2", "ball-3"], fps = 24, mode = "once", events = { 1 = "swing", 2 = "hit", 6 = "cancel" } }
+clips.hurt = { frames = ["hurt-0", "hurt-1", "hurt-0", "hurt-1"], fps = 10, mode = "once" }
+clips.die = { frames = ["hurt-0", "hurt-1", "hurt-0", "hurt-1", "dizzy-0", "dizzy-1", "dizzy-2", "dizzy-3", "dizzy-4", "dizzy-5", "dizzy-0", "dizzy-1", "dizzy-2", "dizzy-3", "dizzy-4", "dizzy-5", "low-1"], fps = 12, mode = "once" }
+clips.dizzy = { frames = ["dizzy-0", "dizzy-1", "dizzy-2", "dizzy-3", "dizzy-4", "dizzy-5"], fps = 10, mode = "loop" }
+clips.cheer = { frames = ["win-0", "win-0", "stand-0"], fps = 5, mode = "loop" }
+clips.look = { frames = ["up-0"], fps = 6, mode = "loop" }
+
+[frames]
+ball-0 = [144, 51, 17, 18]
+ball-1 = [178, 51, 18, 17]
+ball-2 = [161, 51, 17, 18]
+ball-3 = [196, 51, 18, 17]
+brake-0 = [82, 51, 22, 19]
+climb-0 = [199, 0, 19, 23]
+climb-1 = [142, 0, 19, 24]
+climb-2 = [199, 0, 19, 23]
+climb-3 = [161, 0, 19, 24]
+dizzy-0 = [0, 0, 23, 28]
+dizzy-1 = [69, 0, 24, 25]
+dizzy-2 = [218, 0, 23, 23]
+dizzy-3 = [23, 0, 23, 28]
+dizzy-4 = [93, 0, 24, 25]
+dizzy-5 = [0, 28, 23, 23]
+hold-0 = [192, 28, 21, 21]
+hold-1 = [213, 28, 23, 21]
+hurt-0 = [46, 0, 23, 26]
+hurt-1 = [117, 0, 25, 25]
+leap-0 = [0, 51, 23, 21]
+leap-1 = [23, 28, 21, 22]
+low-0 = [44, 28, 18, 22]
+low-1 = [104, 51, 20, 19]
+low-2 = [124, 51, 20, 19]
+run-0 = [62, 28, 18, 22]
+run-1 = [80, 28, 20, 22]
+run-2 = [100, 28, 18, 22]
+run-3 = [118, 28, 18, 22]
+run-4 = [136, 28, 17, 22]
+run-5 = [153, 28, 18, 22]
+stand-0 = [44, 28, 18, 22]
+stand-1 = [23, 51, 19, 21]
+stand-2 = [61, 51, 21, 20]
+stand-3 = [42, 51, 19, 21]
+up-0 = [171, 28, 21, 22]
+win-0 = [180, 0, 19, 24]
+
+[pivots]
+ball-0 = [0.470588, 0.000000]
+ball-1 = [0.500000, -0.058824]
+ball-2 = [0.470588, 0.000000]
+ball-3 = [0.500000, -0.058824]
+brake-0 = [0.636364, -0.052632]
+climb-0 = [0.473684, -0.086957]
+climb-1 = [0.473684, -0.041667]
+climb-2 = [0.473684, -0.086957]
+climb-3 = [0.473684, -0.041667]
+dizzy-0 = [0.608696, 0.000000]
+dizzy-1 = [0.541667, 0.000000]
+dizzy-2 = [0.521739, 0.000000]
+dizzy-3 = [0.347826, 0.000000]
+dizzy-4 = [0.458333, 0.000000]
+dizzy-5 = [0.478261, 0.000000]
+hold-0 = [0.571429, -0.095238]
+hold-1 = [0.608696, -0.095238]
+hurt-0 = [0.478261, -0.038462]
+hurt-1 = [0.480000, -0.040000]
+leap-0 = [0.521739, -0.095238]
+leap-1 = [0.523810, -0.136364]
+low-0 = [0.555556, 0.000000]
+low-1 = [0.400000, 0.000000]
+low-2 = [0.400000, 0.000000]
+run-0 = [0.555556, 0.000000]
+run-1 = [0.550000, -0.045455]
+run-2 = [0.555556, 0.000000]
+run-3 = [0.500000, 0.000000]
+run-4 = [0.470588, -0.045455]
+run-5 = [0.500000, 0.000000]
+stand-0 = [0.555556, 0.000000]
+stand-1 = [0.578947, 0.000000]
+stand-2 = [0.619048, 0.000000]
+stand-3 = [0.578947, 0.000000]
+up-0 = [0.619048, 0.000000]
+win-0 = [0.578947, 0.000000]

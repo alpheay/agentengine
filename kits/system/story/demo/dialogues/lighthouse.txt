@@ -1,0 +1,56 @@
+# A small tale for one reader, with nobody on a stage. `demo.rs` shows it as a page.
+[set oil = 1]
+
+== night
+: The lamp of the lighthouse went out at nine. At ten, a seal came in and sat down.
+: The note on the table says: ~Keep the light burning. Do not play cards with the seal.~
+-> room
+
+== room
+in turn:
+    - : You have one job, and it has gone *dark*.
+    - : It is still dark. The seal has taken the good chair.
+    - : Darker, if anything. The seal has begun with your sandwich.
+> Read the back of the note. [once]
+    : It says: ~He cheats.~
+    -> room
+> Look into the cupboard. [once] [set oil += 1]
+    : A can of oil, and a moth that had hoped for more.
+    -> room
+> Say something to the seal.
+    -> seal
+> Climb up and light the lamp. [needs oil >= 3: it takes three cans of oil, and there {oil == 1: is one | are {oil}}]
+    -> lamp
+
+== seal
+once:
+    : "Good evening," says the seal. "You will be the new one. The old one was better at cards."
+else:
+    random:
+        - : "You are standing in my light," says the seal. There is no light.
+        - : The seal looks at you as a landlord looks at a stain.
+        - : "Fish," says the seal, to nobody in particular.
+> "One round. For a can of oil." [if oil < 3]
+    -> cards
+> "That is my sandwich."
+    : "Was," says the seal.
+    -> room
+> Leave it alone. [bye]
+    -> room
+
+== cards
+if seen.room/read-the-back-of-the-note:
+    : You keep an eye on its flippers. Four aces fall out, and then a fifth. ^"Well,"^ says the seal, and pushes a can
+        of oil over the table.
+    [set oil = 3]
+else:
+    : You lose the round, your socks, and the round after that. The seal is ~very~ good at this.
+-> room
+
+== lamp
+: One hundred and twelve steps. You counted them, because the seal counted them aloud behind you.
+: The lamp catches. Far out, a ship says *thank you* with its horn.
+if seen.cards > 1:
+    : "Another round?" says the seal. It is wearing your socks.
+else:
+    : "Beginner's luck," says the seal.

@@ -1,0 +1,40 @@
+# Four rogues from two models.
+[entities.sky]
+prefab = "light-dungeon"
+[entities.yard]
+prefab = "dungeon/set"
+at = [-13.5, 0, 8.5]
+plan.rows = """
+##T###T##
+#b.k...c#
+#.......#
+#.......#
+#.......#
+"""
+[entities.lamp-1]
+at = [-2.5, 3, 4]
+light = { color = "#ffd9a8", energy = 2.2, range = 9 }
+[entities.camera]
+at = [0, 1.5, 6.0]
+transform.rotation = [-8, 0, 0]
+camera.fov = 34
+
+[entities.rogue]
+prefab = "rogue"
+at = [-0.85, 0, 1.4]
+transform.rotation = [0, 200, 0]
+animator.state = "thrust"
+[entities.rogue-hooded]
+prefab = "rogue-hooded"
+at = [0.85, 0, 0.9]
+transform.rotation = [0, 165, 0]
+[entities.rogue-night]
+prefab = "rogue-night"
+at = [-2.6, 0, -0.9]
+transform.rotation = [0, 165, 0]
+animator.state = "taunt"
+[entities.rogue-duelist]
+prefab = "rogue-duelist"
+at = [2.6, 0, -0.8]
+transform.rotation = [0, 205, 0]
+animator.state = "thrust"

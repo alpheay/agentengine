@@ -1,0 +1,19 @@
+# `living.toml` explains each line.
+title = "The bedroom"
+order = 5
+light = "puzzle/light-night"
+walls = "textures/home/sea.webp"
+floor = { like = "carpet-light", color = "#e6b3bd" }
+rug = { like = "carpet-light", color = "#b9a3e0" }
+color = "#dba9b4"
+ground = { like = "snow", color = "#cfdcf5" }
+season = "winter"
+low = ["nature/bush-small", "nature/stone", "nature/rock", "nature/bush-flat"]
+high = ["nature/pine-small", "nature/pine", "nature/lantern-post", "nature/bush-big"]
+hang = ["home/window", "home/picture", "puzzle/clock"]
+[heavy]
+1 = { prefab = "home/bed-double", wide = 2, deep = 2, size = 1.15 }
+2 = { prefab = "home/bookcase", size = 0.85, tall = true }
+3 = { prefab = "home/cabinet", wide = 2, size = 1.3 }
+4 = { prefab = "home/armchair" }
+6 = { prefab = "puzzle/hocker", size = 1.5 }

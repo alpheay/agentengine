@@ -1,0 +1,330 @@
+# Blocks that are about to fit, for music to think with.
+[entities.sky]
+sky = { mood = "studio", color = "#e7dff2", sun = [50, 215], shadow_distance = 18, occlusion = 1, smoothing = "best" }
+music = { name = "puzzle", heat = 0 }
+
+[entities.camera]
+camera = { fov = 30 }
+rig = { kind = "orbit", target = "middle", distance = 12.6, height = 0, pitch = -34, yaw = -24, solid = false }
+
+[entities.middle]
+at = [0, -0.35, 0.75]
+
+[entities.floor]
+at = [0, -0.4, 0]
+mesh.box.size = [80, 0.2, 80]
+material = { color = "#ddd2ec", roughness = 0.95 }
+
+[entities.board]
+at = [0, -0.15, 0]
+mesh.rounded_box = { size = [5.4, 0.3, 5.4], radius = 0.12 }
+material = { color = "#6f5a94", roughness = 0.6 }
+
+[entities.inside]
+at = [0, 0, 0]
+mesh.rounded_box = { size = [5, 0.03, 5], radius = 0.01 }
+material = { color = "#584579", roughness = 0.8 }
+
+[entities.hop-1]
+at = [-1.75, 0.02, -0.75]
+
+[entities.hop-1.parts.cell-1]
+at = [-0.25, 0.28, -1.25]
+mesh.rounded_box = { size = [0.97, 0.52, 0.97], radius = 0.1 }
+material = { color = "#f2645a", roughness = 0.3 }
+
+[entities.hop-1.parts.stud-1]
+at = [-0.25, 0.56, -1.25]
+mesh.cylinder = { radius = 0.24, height = 0.08 }
+material = { color = "#f2645a", roughness = 0.3 }
+
+[entities.hop-1.parts.cell-2]
+at = [-0.25, 0.28, -0.25]
+mesh.rounded_box = { size = [0.97, 0.52, 0.97], radius = 0.1 }
+material = { color = "#f2645a", roughness = 0.3 }
+
+[entities.hop-1.parts.stud-2]
+at = [-0.25, 0.56, -0.25]
+mesh.cylinder = { radius = 0.24, height = 0.08 }
+material = { color = "#f2645a", roughness = 0.3 }
+
+[entities.hop-1.parts.cell-3]
+at = [-0.25, 0.28, 0.75]
+mesh.rounded_box = { size = [0.97, 0.52, 0.97], radius = 0.1 }
+material = { color = "#f2645a", roughness = 0.3 }
+
+[entities.hop-1.parts.stud-3]
+at = [-0.25, 0.56, 0.75]
+mesh.cylinder = { radius = 0.24, height = 0.08 }
+material = { color = "#f2645a", roughness = 0.3 }
+
+[entities.hop-1.parts.cell-4]
+at = [0.75, 0.28, 0.75]
+mesh.rounded_box = { size = [0.97, 0.52, 0.97], radius = 0.1 }
+material = { color = "#f2645a", roughness = 0.3 }
+
+[entities.hop-1.parts.stud-4]
+at = [0.75, 0.56, 0.75]
+mesh.cylinder = { radius = 0.24, height = 0.08 }
+material = { color = "#f2645a", roughness = 0.3 }
+
+[entities.hop-2]
+at = [0.5, 0.02, -2]
+
+[entities.hop-2.parts.cell-1]
+at = [-1.5, 0.28, 0]
+mesh.rounded_box = { size = [0.97, 0.52, 0.97], radius = 0.1 }
+material = { color = "#5b9ff0", roughness = 0.3 }
+
+[entities.hop-2.parts.stud-1]
+at = [-1.5, 0.56, 0]
+mesh.cylinder = { radius = 0.24, height = 0.08 }
+material = { color = "#5b9ff0", roughness = 0.3 }
+
+[entities.hop-2.parts.cell-2]
+at = [-0.5, 0.28, 0]
+mesh.rounded_box = { size = [0.97, 0.52, 0.97], radius = 0.1 }
+material = { color = "#5b9ff0", roughness = 0.3 }
+
+[entities.hop-2.parts.stud-2]
+at = [-0.5, 0.56, 0]
+mesh.cylinder = { radius = 0.24, height = 0.08 }
+material = { color = "#5b9ff0", roughness = 0.3 }
+
+[entities.hop-2.parts.cell-3]
+at = [0.5, 0.28, 0]
+mesh.rounded_box = { size = [0.97, 0.52, 0.97], radius = 0.1 }
+material = { color = "#5b9ff0", roughness = 0.3 }
+
+[entities.hop-2.parts.stud-3]
+at = [0.5, 0.56, 0]
+mesh.cylinder = { radius = 0.24, height = 0.08 }
+material = { color = "#5b9ff0", roughness = 0.3 }
+
+[entities.hop-2.parts.cell-4]
+at = [1.5, 0.28, 0]
+mesh.rounded_box = { size = [0.97, 0.52, 0.97], radius = 0.1 }
+material = { color = "#5b9ff0", roughness = 0.3 }
+
+[entities.hop-2.parts.stud-4]
+at = [1.5, 0.56, 0]
+mesh.cylinder = { radius = 0.24, height = 0.08 }
+material = { color = "#5b9ff0", roughness = 0.3 }
+
+[entities.hop-3]
+at = [0, 0.02, -0.5]
+
+[entities.hop-3.parts.cell-1]
+at = [-1, 0.28, -0.5]
+mesh.rounded_box = { size = [0.97, 0.52, 0.97], radius = 0.1 }
+material = { color = "#5fc98a", roughness = 0.3 }
+
+[entities.hop-3.parts.stud-1]
+at = [-1, 0.56, -0.5]
+mesh.cylinder = { radius = 0.24, height = 0.08 }
+material = { color = "#5fc98a", roughness = 0.3 }
+
+[entities.hop-3.parts.cell-2]
+at = [0, 0.28, -0.5]
+mesh.rounded_box = { size = [0.97, 0.52, 0.97], radius = 0.1 }
+material = { color = "#5fc98a", roughness = 0.3 }
+
+[entities.hop-3.parts.stud-2]
+at = [0, 0.56, -0.5]
+mesh.cylinder = { radius = 0.24, height = 0.08 }
+material = { color = "#5fc98a", roughness = 0.3 }
+
+[entities.hop-3.parts.cell-3]
+at = [0, 0.28, 0.5]
+mesh.rounded_box = { size = [0.97, 0.52, 0.97], radius = 0.1 }
+material = { color = "#5fc98a", roughness = 0.3 }
+
+[entities.hop-3.parts.stud-3]
+at = [0, 0.56, 0.5]
+mesh.cylinder = { radius = 0.24, height = 0.08 }
+material = { color = "#5fc98a", roughness = 0.3 }
+
+[entities.hop-3.parts.cell-4]
+at = [1, 0.28, 0.5]
+mesh.rounded_box = { size = [0.97, 0.52, 0.97], radius = 0.1 }
+material = { color = "#5fc98a", roughness = 0.3 }
+
+[entities.hop-3.parts.stud-4]
+at = [1, 0.56, 0.5]
+mesh.cylinder = { radius = 0.24, height = 0.08 }
+material = { color = "#5fc98a", roughness = 0.3 }
+
+[entities.hop-4]
+at = [1.5, 0.02, 1.5]
+
+[entities.hop-4.parts.cell-1]
+at = [-0.5, 0.28, -0.5]
+mesh.rounded_box = { size = [0.97, 0.52, 0.97], radius = 0.1 }
+material = { color = "#f4d35e", roughness = 0.3 }
+
+[entities.hop-4.parts.stud-1]
+at = [-0.5, 0.56, -0.5]
+mesh.cylinder = { radius = 0.24, height = 0.08 }
+material = { color = "#f4d35e", roughness = 0.3 }
+
+[entities.hop-4.parts.cell-2]
+at = [0.5, 0.28, -0.5]
+mesh.rounded_box = { size = [0.97, 0.52, 0.97], radius = 0.1 }
+material = { color = "#f4d35e", roughness = 0.3 }
+
+[entities.hop-4.parts.stud-2]
+at = [0.5, 0.56, -0.5]
+mesh.cylinder = { radius = 0.24, height = 0.08 }
+material = { color = "#f4d35e", roughness = 0.3 }
+
+[entities.hop-4.parts.cell-3]
+at = [-0.5, 0.28, 0.5]
+mesh.rounded_box = { size = [0.97, 0.52, 0.97], radius = 0.1 }
+material = { color = "#f4d35e", roughness = 0.3 }
+
+[entities.hop-4.parts.stud-3]
+at = [-0.5, 0.56, 0.5]
+mesh.cylinder = { radius = 0.24, height = 0.08 }
+material = { color = "#f4d35e", roughness = 0.3 }
+
+[entities.hop-4.parts.cell-4]
+at = [0.5, 0.28, 0.5]
+mesh.rounded_box = { size = [0.97, 0.52, 0.97], radius = 0.1 }
+material = { color = "#f4d35e", roughness = 0.3 }
+
+[entities.hop-4.parts.stud-4]
+at = [0.5, 0.56, 0.5]
+mesh.cylinder = { radius = 0.24, height = 0.08 }
+material = { color = "#f4d35e", roughness = 0.3 }
+
+[entities.hop-5]
+at = [-1.5, 0.02, 1.5]
+
+[entities.hop-5.parts.cell-1]
+at = [-0.5, 0.28, -0.5]
+mesh.rounded_box = { size = [0.97, 0.52, 0.97], radius = 0.1 }
+material = { color = "#f5a742", roughness = 0.3 }
+
+[entities.hop-5.parts.stud-1]
+at = [-0.5, 0.56, -0.5]
+mesh.cylinder = { radius = 0.24, height = 0.08 }
+material = { color = "#f5a742", roughness = 0.3 }
+
+[entities.hop-5.parts.cell-2]
+at = [-0.5, 0.28, 0.5]
+mesh.rounded_box = { size = [0.97, 0.52, 0.97], radius = 0.1 }
+material = { color = "#f5a742", roughness = 0.3 }
+
+[entities.hop-5.parts.stud-2]
+at = [-0.5, 0.56, 0.5]
+mesh.cylinder = { radius = 0.24, height = 0.08 }
+material = { color = "#f5a742", roughness = 0.3 }
+
+[entities.hop-5.parts.cell-3]
+at = [0.5, 0.28, 0.5]
+mesh.rounded_box = { size = [0.97, 0.52, 0.97], radius = 0.1 }
+material = { color = "#f5a742", roughness = 0.3 }
+
+[entities.hop-5.parts.stud-3]
+at = [0.5, 0.56, 0.5]
+mesh.cylinder = { radius = 0.24, height = 0.08 }
+material = { color = "#f5a742", roughness = 0.3 }
+
+[entities.hop-5.parts.cell-4]
+at = [0.5, 0.28, -0.5]
+mesh.rounded_box = { size = [0.97, 0.52, 0.97], radius = 0.1 }
+material = { color = "#f5a742", roughness = 0.3 }
+
+[entities.hop-5.parts.stud-4]
+at = [0.5, 0.56, -0.5]
+mesh.cylinder = { radius = 0.24, height = 0.08 }
+material = { color = "#f5a742", roughness = 0.3 }
+
+[entities.hop-6]
+at = [1.667, 1.37, -0.667]
+transform.rotation = [0, 14, 0]
+
+[entities.hop-6.parts.cell-1]
+at = [-0.667, 0.28, -0.333]
+mesh.rounded_box = { size = [0.97, 0.52, 0.97], radius = 0.1 }
+material = { color = "#b98cff", roughness = 0.3 }
+
+[entities.hop-6.parts.stud-1]
+at = [-0.667, 0.56, -0.333]
+mesh.cylinder = { radius = 0.24, height = 0.08 }
+material = { color = "#b98cff", roughness = 0.3 }
+
+[entities.hop-6.parts.cell-2]
+at = [0.333, 0.28, -0.333]
+mesh.rounded_box = { size = [0.97, 0.52, 0.97], radius = 0.1 }
+material = { color = "#b98cff", roughness = 0.3 }
+
+[entities.hop-6.parts.stud-2]
+at = [0.333, 0.56, -0.333]
+mesh.cylinder = { radius = 0.24, height = 0.08 }
+material = { color = "#b98cff", roughness = 0.3 }
+
+[entities.hop-6.parts.cell-3]
+at = [0.333, 0.28, 0.667]
+mesh.rounded_box = { size = [0.97, 0.52, 0.97], radius = 0.1 }
+material = { color = "#b98cff", roughness = 0.3 }
+
+[entities.hop-6.parts.stud-3]
+at = [0.333, 0.56, 0.667]
+mesh.cylinder = { radius = 0.24, height = 0.08 }
+material = { color = "#b98cff", roughness = 0.3 }
+
+[entities.hop-7]
+at = [-3.9, -0.3, 1.2]
+
+[entities.hop-7.parts.cube]
+at = [0, 0.4, 0]
+mesh.rounded_box = { size = [0.8, 0.8, 0.8], radius = 0.096 }
+material = { color = "#5b9ff0", roughness = 0.3 }
+
+[entities.hop-7.parts.stud]
+at = [0, 0.84, 0]
+mesh.cylinder = { radius = 0.2, height = 0.112 }
+material = { color = "#5b9ff0", roughness = 0.3 }
+
+[entities.hop-8]
+at = [-4.4, -0.3, -0.4]
+transform.rotation = [0, 20, 0]
+
+[entities.hop-8.parts.cube]
+at = [0, 0.275, 0]
+mesh.rounded_box = { size = [0.55, 0.55, 0.55], radius = 0.066 }
+material = { color = "#f4d35e", roughness = 0.3 }
+
+[entities.hop-8.parts.stud]
+at = [0, 0.578, 0]
+mesh.cylinder = { radius = 0.138, height = 0.077 }
+material = { color = "#f4d35e", roughness = 0.3 }
+
+[entities.hop-9]
+at = [4.1, -0.3, 2.2]
+transform.rotation = [0, 40, 0]
+
+[entities.hop-9.parts.cube]
+at = [0, 0.35, 0]
+mesh.rounded_box = { size = [0.7, 0.7, 0.7], radius = 0.084 }
+material = { color = "#f2645a", roughness = 0.3 }
+
+[entities.hop-9.parts.stud]
+at = [0, 0.735, 0]
+mesh.cylinder = { radius = 0.175, height = 0.098 }
+material = { color = "#f2645a", roughness = 0.3 }
+
+[entities.hop-10]
+at = [3.9, -0.3, -2.4]
+transform.rotation = [0, 60, 0]
+
+[entities.hop-10.parts.cube]
+at = [0, 0.3, 0]
+mesh.rounded_box = { size = [0.6, 0.6, 0.6], radius = 0.072 }
+material = { color = "#5fc98a", roughness = 0.3 }
+
+[entities.hop-10.parts.stud]
+at = [0, 0.63, 0]
+mesh.cylinder = { radius = 0.15, height = 0.084 }
+material = { color = "#5fc98a", roughness = 0.3 }

@@ -1,0 +1,9 @@
+# A fire between stones. `parts.fire.emitter.on = false` puts out the flames, and `parts.fire.light.energy = 0` its light.
+spawned = true
+mesh.model.file = "models/nature/campfire.glb"
+surface = "stone"
+collider = { shape.cylinder = { radius = 0.55, height = 0.30 }, offset = [0, 0.15, 0] }
+[parts.fire]
+at = [0, 0.14, 0]
+emitter = { effect = "fire", scale = 0.75 }
+light = { color = "#ff9a40", energy = 3.5, range = 11, shadow = true }

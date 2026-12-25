@@ -1,0 +1,45 @@
+about = "Lightning strikes a cell: a tall bolt, a flash on the ground and sparks that jump away."
+duration = 0.1
+loop = false
+
+[emitters.bolt]
+burst = 3
+shape = { box = { size = [0.12, 0, 0.12] } }
+offset = [0, 2.4, 0]
+speed = 0
+lifetime = [0.12, 0.26]
+size = { value = [4.6, 5.4], over_life = [1, 1.02] }
+color = { any = ["#e9e2ff", "#c9b4ff", "#ffffff"] }
+brightness = 2.6
+alpha = [[0, 1], [0.35, 0.3], [0.5, 1], [1, 0]]
+texture = "spark"
+draw = "vertical"
+blend = "add"
+soft = 0
+
+[emitters.flash]
+burst = 1
+speed = 0
+lifetime = 0.2
+size = { value = 2.6, over_life = [[0, 0.6], [0.3, 1], [1, 0.9]] }
+color = "#c4a6ff"
+alpha = [[0, 1], [1, 0]]
+texture = "flare"
+blend = "add"
+soft = 0
+
+[emitters.sparks]
+burst = 22
+shape = { sphere = { radius = 0.2 } }
+direction = [0, 1, 0]
+spread = 80
+lifetime = [0.25, 0.6]
+speed = [2, 6]
+gravity = 9
+size = { value = [0.03, 0.06], over_life = [1, 0.7, 0] }
+color = ["#ffffff", "#b48cff"]
+brightness = 2.4
+alpha = 1
+draw = { stretched = { by_speed = 0.05 } }
+texture = "spark"
+blend = "add"

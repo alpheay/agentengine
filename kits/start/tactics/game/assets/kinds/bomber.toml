@@ -1,0 +1,15 @@
+name = "Powder bones"
+about = "Bursts: 2 to all four beside it, and pushes them. Also when it is struck down."
+letter = "p"
+prefab = ["skeleton-burnt"]
+side = "them"
+body = { health = 1, steps = 4, bursts = true }
+strike = { aim = "around", area = "cross", harm = 2, push = 1 }
+
+[show]
+icon = "boom"
+clip = "taunt"
+effect = "explosion"
+lands = "explosion-small"
+voice = "bones"
+height = 2.0

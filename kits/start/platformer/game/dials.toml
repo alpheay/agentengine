@@ -1,0 +1,86 @@
+ask = "Play the first two levels. Does the hero feel light and still exact, and do you see early enough what comes?"
+
+[[dial]]
+name = "Run"
+path = "player/platformer/speed"
+min = 4
+max = 12
+unit = "cells/s"
+hint = "Faster than 9, some gaps are easy and the camera has to hurry."
+group = "The hero"
+
+[[dial]]
+name = "Height of a jump"
+path = "player/platformer/height"
+min = 2.4
+max = 4.5
+unit = "cells"
+hint = "Below 3.1 some stars are out of reach. The tests tell which."
+group = "The hero"
+
+[[dial]]
+name = "Fall"
+path = "player/platformer/fall"
+min = 0.2
+max = 0.6
+unit = "s"
+hint = "From the highest point to the ground. Short is exact, long is dreamy."
+group = "The hero"
+
+[[dial]]
+name = "Still a jump after the edge"
+path = "player/platformer/coyote"
+min = 0
+max = 0.2
+unit = "s"
+hint = "0 is strict. Nobody notices 0.1, but everybody misses it."
+group = "The hero"
+
+[[dial]]
+name = "Length of a dash"
+path = "player/platformer/dash_length"
+min = 2
+max = 6
+unit = "cells"
+group = "The hero"
+
+[[dial]]
+name = "How much one sees"
+path = "level.camera/camera2/height"
+min = 8
+max = 14
+unit = "cells"
+group = "Camera"
+
+[[dial]]
+name = "Looks ahead"
+path = "level.camera/watch/ahead"
+min = 0
+max = 5
+unit = "cells"
+group = "Camera"
+
+[[dial]]
+name = "Tries on Normal"
+path = "assets/modes.toml/normal/tries"
+min = 1
+max = 20
+hint = "Counts from the next level on."
+group = "Hard"
+
+[[dial]]
+name = "Speed of the avalanche"
+path = "level.avalanche-1/avalanche/speed"
+min = 3
+max = 8
+unit = "cells/s"
+group = "Hard"
+
+[[dial]]
+name = "How long the king is dizzy"
+path = "level.king-1/king/dizzy"
+min = 1
+max = 6
+unit = "s"
+hint = "The time to jump on his head."
+group = "Hard"

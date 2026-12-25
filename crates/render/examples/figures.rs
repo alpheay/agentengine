@@ -2,6 +2,8 @@
 //!
 //! `cargo run -p agentengine-render --example figures -- sheets <folder>` draws contact sheets to look at, and
 //! `cargo run --release -p agentengine-render --example figures -- measure` tells how long things take.
+//! `... -- library CLIPS.glb BODY.glb ...` tells what eight characters with these clips cost, each with a copy of them
+//! and all with one.
 use agentengine_animation::{
     Animator, Feet, Library, MANNEQUIN, Poses, Rig, animate, attach_to_bone, mannequin, overlay, plant_feet,
 };
@@ -36,7 +38,11 @@ fn main() -> Result<()> {
     match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["sheets", folder] => sheets(Path::new(folder)),
         ["measure"] => measure(),
-        _ => Err(Fault::new("Say what to do").fix("`sheets <folder>` or `measure`")),
+        ["library", clips, ref bodies @ ..] if !bodies.is_empty() => {
+            shelf("a copy for each", clips, bodies, false)?;
+            shelf("one for all", clips, bodies, true)
+        }
+        _ => Err(Fault::new("Say what to do").fix("`sheets <folder>`, `measure` or `library CLIPS.glb BODY.glb ..`")),
     }
 }
 
@@ -383,6 +389,41 @@ fn measure() -> Result<()> {
         median(200, || Ok(timed(|| drop(poses.figures(0.5)))))?
     );
     bend(500, 10_000)
+}
+
+/// Load the files of eight characters and let each of them play.
+fn shelf(what: &str, clips: &str, bodies: &[&str], shared: bool) -> Result<()> {
+    let read = |file: &str| read_gltf(file, &std::fs::read(file)?, |_| None).map(|read| read.model);
+    let build = || -> Result<Library> {
+        let mut library = Library::new();
+        for i in 0..8 {
+            let name = format!("body {i}");
+            library.add(&name, &read(bodies[i % bodies.len()])?);
+            if !shared {
+                library.add_clips(&name, clips, &read(clips)?)?;
+            }
+        }
+        let mut graph = String::new();
+        if shared {
+            library.share_clips("clips", &read(clips)?);
+            graph.push_str("clips_from = \"clips\"");
+        }
+        library.add_graph("all", "all.toml", &graph).map_err(|mut faults| faults.remove(0))?;
+        let mut world = World::new();
+        for i in 0..8 {
+            let entity = world.spawn("");
+            world
+                .with(entity, Transform::default())
+                .with(entity, Animator::with_graph(format!("body {i}"), if shared { "all" } else { "" }));
+        }
+        animate(&mut world, &library, STEP);
+        Ok(library)
+    };
+    let library = build()?;
+    let time = median(9, || Ok(timed(|| drop(build()))))?;
+    let keys = library.clip_memory() as f64 / 1e6;
+    println!("{what}: 8 characters are ready after {time:.1} ms, their clips take {keys:.2} MB");
+    Ok(())
 }
 
 /// Figures of a tube with many vertices, each bent anew for every picture.

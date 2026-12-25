@@ -1,0 +1,10 @@
+# A stove with its hood, and a counter below a cupboard, 3 metres wide. Its back is at the origin.
+spawned = true
+[parts]
+stove = { prefab = "home/stove", at = [0.75, 0, -0.81] }
+hood = { prefab = "home/hood", at = [0.75, 0, 0] }
+counter = { prefab = "home/counter", at = [-0.75, 0, -0.79] }
+cupboard = { prefab = "home/cupboard", at = [-0.75, 0, 0] }
+pot = { prefab = "home/pot", at = [1.05, 0.9, -1.05] }
+board = { prefab = "home/board", at = [-0.75, 0.75, -0.85] }
+carrot = { prefab = "home/tomato", at = [-1.2, 0.75, -0.6] }

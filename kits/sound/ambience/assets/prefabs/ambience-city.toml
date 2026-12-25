@@ -1,0 +1,4 @@
+# A street with cars and people farther away.
+spawned = true                    # Nobody has to use it.
+sound = { file = "city", volume = 0.8, range = 0 }
+room = { kind = "street", level = 0.7 }

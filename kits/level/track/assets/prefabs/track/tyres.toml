@@ -1,0 +1,5 @@
+# Four stacks of tyres, 2.6 metres wide. Cars bounce off softly.
+spawned = true
+mesh.model.file = "models/track/tyres.glb"
+surface = "grass"
+collider = { shape.box.size = [2.6, 0.92, 0.66], offset = [0, 0.46, 0] }

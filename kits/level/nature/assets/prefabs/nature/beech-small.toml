@@ -1,0 +1,7 @@
+# A beech, 4.2 metres high. Only its trunk is solid.
+spawned = true
+mesh.model.file = "models/nature/beech-small.glb"
+sway = { amount = 0.07 }
+fades = { crown = true }
+surface = "wood"
+collider = { shape.cylinder = { radius = 0.21, height = 2.19 }, offset = [-0, 1.1, 0] }

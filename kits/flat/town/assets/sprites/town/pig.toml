@@ -1,0 +1,14 @@
+# From the side. It looks to the right, and its origin is the ground.
+pixels_per_unit = 16
+
+clips.idle = { frames = ["step-0", "step-1"], fps = 1.5, mode = "loop" }
+clips.walk = { frames = ["step-0", "step-1"], fps = 6, mode = "loop" }
+clips.run = { frames = ["step-0", "step-1"], fps = 10, mode = "loop" }
+
+[frames]
+step-0 = [16, 0, 16, 13]
+step-1 = [0, 0, 16, 14]
+
+[pivots]
+step-0 = [0.500000, -0.076923]
+step-1 = [0.500000, -0.071429]

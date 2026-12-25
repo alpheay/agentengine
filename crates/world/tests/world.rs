@@ -156,6 +156,18 @@ fn agents_can_change_everything() {
 }
 
 #[test]
+fn what_cannot_be_set_is_told() {
+    let mut world = sample();
+    let (ship, rock) = (world.find("ship").unwrap(), world.spawn("rock"));
+    let mut reader = Reader::tolerant();
+    let zero = json!(0.);
+    let mut set = |who, path: &[&str]| world.set_component(who, "transform", path, &zero, &mut reader);
+    assert_eq!((set(ship, &["position", "x"]), set(rock, &["position", "x"])), (true, false));
+    let problems = reader.take_problems();
+    assert!(problems.len() == 1 && problems[0].cause.contains("does not have it"), "{problems:?}");
+}
+
+#[test]
 fn a_mistake_leaves_the_world_as_it_was() {
     let mut world = sample();
     let before = state_hash(&world);
@@ -218,6 +230,75 @@ fn a_component_cannot_be_called_like_a_part_of_every_entity() {
     #[derive(Clone, Reflect, Component)]
     struct Parent(u8);
     Types::new().add::<Parent>();
+}
+
+/// Whoever reads it has to know which two.
+#[test]
+#[should_panic(expected = "called `dead`: world::Dead and world::two_types_cannot_have_one_name::own::Dead")]
+fn two_types_cannot_have_one_name() {
+    mod own {
+        #[derive(Clone, super::Reflect, super::Component)]
+        pub struct Dead(pub u8);
+    }
+    types().add::<own::Dead>();
+}
+
+/// A game from before the library had one.
+#[test]
+fn a_type_that_is_offered_leaves_its_name_to_another() {
+    mod own {
+        #[derive(Clone, Debug, PartialEq, super::Reflect, super::Component)]
+        pub struct Dead(pub u8);
+    }
+    let (mut before, mut after, mut alone) = (Types::new(), Types::new(), Types::new());
+    before.add::<own::Dead>().offer::<Dead>();
+    after.offer::<Dead>().add::<own::Dead>();
+    alone.offer::<Dead>().offer::<Dead>();
+    assert!(before.agree(&after, "dead") && !before.agree(&alone, "dead") && !before.agree(&alone, "health"));
+    // Whoever did it by mistake is told which two they are.
+    let taken = |types: &Types| types.taken().collect::<Vec<_>>();
+    assert_eq!((taken(&before), taken(&alone)), (taken(&after), Vec::new()));
+    let (name, [offered, own]) = taken(&after)[0];
+    assert!(name == "dead" && own.ends_with("own::Dead") && !offered.contains("own"), "{offered} {own}");
+    let mut world = World::with_types(after);
+    let one = world.spawn("one");
+    write(&mut world, "one/dead", "3").unwrap();
+    assert_eq!(world.get(one), Some(&own::Dead(3)));
+    assert_eq!(world.get::<Dead>(one), None);
+}
+
+#[test]
+fn a_component_of_a_game_takes_the_name_of_one_that_came_later() {
+    #[derive(Clone, Reflect, Component)]
+    #[component(name = "wind")]
+    struct New(u8);
+    #[derive(Clone, Reflect, Component)]
+    struct Wind(String);
+    let made = |list: fn(&mut Types)| {
+        let mut types = Types::new();
+        list(&mut types);
+        let mut world = World::with_types(types);
+        let one = world.spawn("one");
+        (world, one)
+    };
+    let both: [fn(&mut Types); 2] = [
+        |types| {
+            types.offer::<New>().add::<Wind>();
+        },
+        |types| {
+            types.add::<Wind>().offer::<New>();
+        },
+    ];
+    for list in both {
+        let (mut world, one) = made(list);
+        write(&mut world, "one/wind", "\"north\"").unwrap();
+        assert_eq!(world.get::<Wind>(one).unwrap().0, "north");
+    }
+    let (mut world, one) = made(|types| {
+        types.offer::<New>();
+    });
+    write(&mut world, "one/wind", "3").unwrap();
+    assert_eq!(world.get::<New>(one).unwrap().0, 3);
 }
 
 #[test]

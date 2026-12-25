@@ -193,6 +193,9 @@ fn moving_ground_takes_it_along() {
     }
     near(scene.place(hero).x, 3., 0.02);
     near(scene.place(hero).y, 3.01, 0.02);
+    let (under, floor) = (scene.place(hero), scene.world.find("floor").unwrap());
+    near((scene.physics.velocity_at(lift, under) - Vec3::new(2., 1., 0.)).length() as f32, 0., 1e-3);
+    assert_eq!(scene.physics.velocity_at(floor, under), Vec3::ZERO);
     near(of(&mut scene, hero).velocity.length() as f32, 0., 1e-3);
     // Down faster than it falls.
     scene.body(lift).velocity = Vec3::new(0., -3., 0.);
@@ -258,6 +261,111 @@ fn it_pushes_and_weighs() {
     scene.physics.hit(hero, Vec3::new(400., 400., 0.));
     scene.run(2);
     assert!(!of(&mut scene, hero).on_ground && of(&mut scene, hero).velocity.y > 4.);
+}
+
+#[test]
+fn the_size_of_a_ground_or_a_wall_does_not_matter() {
+    let ground = |side: f32| {
+        let half = side / 2.;
+        let corners = [(-half, -half), (half, -half), (half, half), (-half, half)].map(|(x, z)| Vec3::new(x, 0., z));
+        let below = corners.map(|corner| corner - Vec3::UP);
+        let mesh = Shape::Mesh { points: corners.to_vec(), triangles: vec![[0, 2, 1], [0, 3, 2]] };
+        [
+            (Collider::cuboid(Vec3::new(side, 1., side)), -0.5),
+            (Collider::cuboid(Vec3::ONE * f64::from(side)), -half),
+            (Collider::hull(corners.into_iter().chain(below).collect()), 0.),
+            (mesh.into(), 0.),
+        ]
+    };
+    for (collider, y) in [20., 60., 200.].into_iter().flat_map(ground).chain([ground(4000.)[0].clone()]) {
+        for speed in [0.4, 1.7, 3.35, 5.] {
+            for (x, z) in [(1., 0.), (0.6, 0.8), (-0.28, 0.96)] {
+                let mut scene = Scene::new();
+                scene.add("ground", at(0., y, 0.), None, collider.clone());
+                let hero = character(&mut scene, 0., 0.92, 0.);
+                scene.run(5);
+                walk(&mut scene, hero, x * speed, z * speed);
+                for _ in 0..90 {
+                    scene.run(1);
+                    let place = scene.place(hero);
+                    assert!(
+                        of(&mut scene, hero).on_ground && (0.88..0.93).contains(&place.y),
+                        "{place:?} {:?} at {speed} on {collider:?}",
+                        of(&mut scene, hero)
+                    );
+                }
+                let gone = scene.place(hero).dot(Vec3::new(x, 0., z)) as f32;
+                assert!(gone > speed * 1.35, "{gone} at {speed} on {collider:?}");
+            }
+        }
+    }
+    // Along a wall, and down beside it.
+    for side in [20., 200., 1000.] {
+        for speed in [1.7, 3.35, 5.] {
+            let mut scene = Scene::with_floor();
+            scene.add("wall", at(0.9, 0., 0.), None, Collider::cuboid(Vec3::new(1., side, side)));
+            let hero = character(&mut scene, 0., 3., 0.);
+            walk(&mut scene, hero, speed, speed);
+            scene.run(120);
+            let place = scene.place(hero);
+            near(place.x, 0.04, 0.011);
+            near(place.y, 0.91, 0.02);
+            assert!(place.z > speed * 1.6, "{place:?} at {speed} beside {side}");
+        }
+    }
+}
+
+#[test]
+fn it_crouches_under_things_and_slides_down_what_is_steep() {
+    let mut scene = Scene::with_floor();
+    scene.add("beam", at(3., 1.8, 0.), None, Collider::cuboid(Vec3::new(2., 1., 4.)));
+    scene.add("board", at(7., 1.5, 0.), None, Collider::cuboid(Vec3::new(2., 0.1, 4.)).one_way());
+    let hero = character(&mut scene, 0., 0.92, 0.);
+    scene.run(5);
+    walk(&mut scene, hero, 3., 0.);
+    scene.run(60);
+    near(scene.place(hero).x, 1.64, 0.02);
+    let height = |scene: &Scene| match scene.world.get::<Collider>(hero).unwrap().shape {
+        Shape::Capsule { height, .. } => height,
+        _ => 0.,
+    };
+    // Its feet stay where they are, and below the beam it cannot get up.
+    of(&mut scene, hero).crouch = Some(1.1);
+    let feet = scene.place(hero).y;
+    scene.run(20);
+    assert_eq!((height(&scene), of(&mut scene, hero).on_ground), (1.1, true));
+    near(scene.place(hero).y, feet, 1e-3);
+    of(&mut scene, hero).crouch = None;
+    scene.run(10);
+    assert_eq!(height(&scene), 1.1);
+    for _ in 0..60 {
+        scene.run(1);
+        let (x, height) = (scene.place(hero).x, height(&scene));
+        assert!(height == 1.1 || x > 4.3, "it stands up inside the beam at {x}");
+        assert!(height == 1.8 || x < 4.45, "it does not stand up at {x}");
+    }
+    let hero_now = of(&mut scene, hero).clone();
+    assert_eq!((hero_now.tall, hero_now.on_ground), (None, true));
+    assert_eq!(scene.world.get::<Collider>(hero).unwrap().offset, Vec3::ZERO);
+    // A platform from below is no roof.
+    walk(&mut scene, hero, 0., 0.);
+    *scene.world.get_mut::<Transform>(hero).unwrap() = at(7., 0.91, 0.);
+    of(&mut scene, hero).crouch = Some(0.8);
+    scene.run(5);
+    of(&mut scene, hero).crouch = None;
+    scene.run(5);
+    assert_eq!(height(&scene), 1.8);
+
+    // Too steep: it slides, knows on what, and stands again below.
+    let mut scene = Scene::with_floor();
+    slope(&mut scene, 60.);
+    let hero = character(&mut scene, 2., 5., 0.);
+    scene.run(20);
+    let normal = of(&mut scene, hero).steep.unwrap();
+    near(normal.y, 0.5, 0.01);
+    assert!(normal.x < -0.8 && !of(&mut scene, hero).on_ground);
+    scene.run(130);
+    assert!(of(&mut scene, hero).on_ground && of(&mut scene, hero).steep.is_none());
 }
 
 #[test]

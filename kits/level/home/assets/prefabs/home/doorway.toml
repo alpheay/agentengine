@@ -1,0 +1,10 @@
+# A way through a wall, 1.4 metres wide.
+spawned = true
+mesh.model.file = "models/home/doorway.glb"
+surface = "wood"
+[collider.shape.compound]
+parts = [
+    { shape.box.size = [0.79, 3, 0.3], offset = [1.1, 1.5, 0] },
+    { shape.box.size = [0.79, 3, 0.3], offset = [-1.1, 1.5, 0] },
+    { shape.box.size = [1.5, 0.7, 0.3], offset = [0, 2.65, 0] },
+]

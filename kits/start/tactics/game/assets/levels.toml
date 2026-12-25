@@ -1,0 +1,29 @@
+# How hard it is. The player chooses one on the road, and can change it there at any time. Three are enough, but there
+# can be more.
+
+[[levels]]
+name = "Gentle"
+about = "The dead are slow of thought."
+ours = 1                    # More health for each hero, for each of the dead, and for each lantern.
+theirs = 0
+lanterns = 1
+clever = 0.25               # How often one of the dead does the best that it can think of, from 0 to 1.
+rewinds = 9                 # How often in a battle a round can be taken back after somebody has struck.
+
+[[levels]]
+name = "Fair"
+about = "As it is meant."
+ours = 0
+theirs = 0
+lanterns = 0
+clever = 0.75
+rewinds = 1
+
+[[levels]]
+name = "Grim"
+about = "They think of everything."
+ours = 0
+theirs = 1
+lanterns = 0
+clever = 1.0
+rewinds = 0

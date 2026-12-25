@@ -1,0 +1,13 @@
+# Twice as heavy as the others, for the end of a level.
+extends = "wolf"
+spawned = true
+look.colors = { fur = "#4a3f45", light = "#8d7b78" }
+build = { height = 1.5, width = 1.08, head = 1.05 }
+character.mass = 140
+
+# Its legs, and its body from the rump to the nose. So its head goes through no wall.
+[collider.shape.compound]
+parts = [
+    { shape.capsule = { radius = 0.42, height = 1.4 }, offset = [0, 0.7, 0] },
+    { shape.capsule = { radius = 0.24, height = 2.116 }, offset = [0, 0.938, -0.33], rotation = [-82, 0, 0] },
+]

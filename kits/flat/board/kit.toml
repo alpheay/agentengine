@@ -1,0 +1,165 @@
+about = "Everything for a board game: islands of hexagons or squares from a plan of letters, in thirteen lands, a chess board of wood, pieces that hop from cell to cell as far as their points reach, dice that really tumble, coins, chips, cubes and gems."
+tags = ["board", "board game", "hexagon", "hex", "squares", "dice", "die", "pawn", "meeple", "chess", "checkers", "strategy", "tactics", "turn-based", "coin", "chip", "token", "tiles", "map", "island"]
+world = "flat"
+made = "Tiles, dice, wood, coins, cubes and gems are drawn by the scripts in art."
+use = """
+# --- An island of hexagons, assets/scenes/island.toml, a flat scene:
+[values]
+land = '''
+.wwww.
+.wgfhw
+wgcmgw
+.wgdgw
+.wwww.
+'''
+[entities.camera]
+at = [3.5, 2.2]
+camera2 = { height = 6, background = "#2b6f66" }
+[entities.board]                          # Its entity is the lower left corner. Each second row lies half a cell to the right.
+at = [0, 0]
+board = { rows = "$land" }                # g grass f forest h hills m mountain w water c corn d desert s snow b bog e earth l lava p paving
+                                          # o plain. For squares: form = "squares". To change them: lands = { m.cost = 0 }
+[entities.hero]                           # Also pawn, robot, tower, house, boat, flag, coin, chess-king, chess-queen ..
+prefab = "board/meeple"
+piece.cell = [2, 1]
+parts.body.sprite.tint = "#e5484d"
+[entities.coin]
+prefab = "board/coin"
+piece.cell = [3, 3]
+[entities.die]
+prefab = "board/die"
+at = [7.6, 1.2]
+
+// --- In src/state.rs, at the top:
+use crate::kit::board::{self, Cell, Event};
+
+// In `State`:
+pub random: Random,
+pub points: u32,
+
+// In `Command`:
+Throw, Go(Cell),
+
+// In `types`:
+crate::kit::types(types);
+
+// In `new`, before `Ok(..)`, and `world`, `random` and `points: 0` into the state:
+let mut world = start.load("island")?;
+board::settle(&mut world);                // Lays the tiles.
+let random = start.random.clone();
+
+// In `controls`:
+if input.pressed("mouse left") {
+    let cell = board::cell_at(&self.world, input.pointer2()).filter(|_| self.points > 0);
+    send.push(cell.map_or(Command::Throw, Command::Go));
+}
+
+// In `step`, with the other commands:
+Command::Throw if !board::is_moving(&self.world) => {
+    let die = self.world.find("die").expect("it is in the scene");
+    let (from, to) = (Vec2::new(3., -2.), Vec2::new(7.6, 1. + self.random.unit() as f32));
+    self.points = board::throw(&mut self.world, &mut self.random, die, from, to);
+}
+Command::Go(cell) => {
+    let hero = self.world.find("hero").expect("it is in the scene");
+    if let Some(path) = board::reach(&self.world, hero, self.points).path(*cell) {
+        board::go(&mut self.world, hero, &path);      // There at once for the rules. Its picture hops after it.
+        self.points = 0;
+    }
+}
+_ => {}
+
+// and then once in each tick:
+for event in board::step(&mut self.world, step) {
+    match event {
+        Event::Rolled { value, .. } => {              // The die lies. Show how far the hero can go.
+            let hero = self.world.find("hero").expect("it is in the scene");
+            let near: Vec<Cell> = board::reach(&self.world, hero, value).cells().collect();
+            board::mark(&mut self.world, "near", "ring", Color::WHITE, near);
+        }
+        Event::Landed { cell, last, .. } => {
+            step.sound("step-wood", ());
+            for who in board::at(&self.world, cell) {
+                if self.world.label(who).starts_with("coin") {
+                    self.world.despawn(who);
+                    step.sound("coin", ());
+                }
+            }
+            if last {
+                board::mark(&mut self.world, "near", "ring", Color::WHITE, []);
+            }
+        }
+        Event::Knocked { force, .. } => step.sound("thud", ()).volume = force,
+    }
+}
+// Also board::around, distance, letter, change (another land), tile (the entity of a tile, to tint or lift it).
+
+# --- A chess board: the frame goes around it, and the men stand at their letters.
+[values]
+men = '''
+rnbqkbnr
+pppppppp
+........
+........
+........
+........
+PPPPPPPP
+RNBQKBNR
+'''
+[entities.wood]
+at = [-1, -1]
+tilemap.sets = ["sprites/board/chess.webp"]           # Also `pale` and `green` for `light` and `dark`, and `felt` for a table.
+[[entities.wood.tilemap.layers]]
+cells.at = [0, 0]
+cells.rows = '''
+1tttttttt2
+l.#.#.#.#r
+l#.#.#.#.r
+l.#.#.#.#r
+l#.#.#.#.r
+l.#.#.#.#r
+l#.#.#.#.r
+l.#.#.#.#r
+l#.#.#.#.r
+3bbbbbbbb4
+'''
+[entities.wood.tilemap.layers.cells.legend]
+"." = "light"
+"#" = "dark"
+1 = "corner-top-left"
+2 = "corner-top-right"
+3 = "corner-bottom-left"
+4 = "corner-bottom-right"
+t = "edge-top"
+b = "edge-bottom"
+l = "edge-left"
+r = "edge-right"
+[entities.white-knight]
+prefab = "board/chess-knight"
+at = { letter = "N", rows = "$men", corner = [0, -0.3] }
+[entities.black-knight]
+prefab = "board/chess-knight"
+at = { letter = "n", rows = "$men", corner = [0, -0.3] }
+parts.body.sprite.tint = "#564c5e"
+"""
+
+[picture]
+script = "step 40; key space; step 95"
+
+[[from]]
+files = ["assets/sprites/board/pieces.webp", "assets/sounds/board"]
+title = "Boardgame Pack"
+author = "Kenney"
+licence = "CC0-1.0"
+source = "https://opengameart.org/content/boardgame-pack"
+date = "2026-12-24"
+changed = "pieces and chips drawn anew from their outlines with a round body and a light; coins, cubes and gems are our own"
+
+[[from]]
+files = ["assets/sprites/board/pieces.webp"]
+title = "Board Game Icons"
+author = "Kenney"
+licence = "CC0-1.0"
+source = "https://kenney-assets.itch.io/board-game-icons"
+date = "2026-12-24"
+changed = "the six chess men, with a round body and a light"

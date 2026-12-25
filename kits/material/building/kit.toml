@@ -1,0 +1,90 @@
+about = "What houses and streets are made of: bricks, plaster, concrete, planks, two roofs, asphalt and glass, painted to fit plain figures."
+tags = ["house", "wall", "brick", "plaster", "concrete", "asphalt", "street", "planks", "wood", "roof", "glass", "window", "texture", "material"]
+world = "space"
+made = "The script and its numbers are in `../ground/art/paint.py`."
+use = """
+# In a scene. The names: asphalt, brick, brick-old, concrete, glass, planks, plaster, roof-clay and roof-slate.
+[entities.house]
+at = [0, 1.5, -6]
+mesh.box.size = [5, 3, 4]
+material = "brick"
+
+# With a change, `like` brings the rest. Plaster takes any color, and a street gets wet:
+material = { like = "plaster", color = "#e2b27c" }
+material = { like = "asphalt", wet = 0.6 }
+"""
+
+[picture]
+script = "step 60"
+
+[[from]]
+files = ["assets/textures/asphalt/"]
+title = "Asphalt031"
+author = "ambientCG"
+licence = "CC0-1.0"
+source = "https://ambientcg.com/a/Asphalt031"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/brick/"]
+title = "Red Brick 03"
+author = "Rob Tuytel"
+licence = "CC0-1.0"
+source = "https://polyhaven.com/a/red_brick_03"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/brick-old/"]
+title = "Brick Wall 006"
+author = "Jan Burghardt"
+licence = "CC0-1.0"
+source = "https://polyhaven.com/a/brick_wall_006"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/concrete/"]
+title = "Concrete Layers 02"
+author = "Rob Tuytel"
+licence = "CC0-1.0"
+source = "https://polyhaven.com/a/concrete_layers_02"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/planks/"]
+title = "Brown Planks 03"
+author = "Rob Tuytel"
+licence = "CC0-1.0"
+source = "https://polyhaven.com/a/brown_planks_03"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/plaster/"]
+title = "Plaster003"
+author = "ambientCG"
+licence = "CC0-1.0"
+source = "https://ambientcg.com/a/Plaster003"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/roof-clay/"]
+title = "Clay Roof Tiles 02"
+author = "Amal Kumar"
+licence = "CC0-1.0"
+source = "https://polyhaven.com/a/clay_roof_tiles_02"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/roof-slate/"]
+title = "RoofingTiles013A"
+author = "ambientCG"
+licence = "CC0-1.0"
+source = "https://ambientcg.com/a/RoofingTiles013A"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"

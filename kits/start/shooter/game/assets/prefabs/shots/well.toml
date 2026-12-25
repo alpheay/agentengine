@@ -1,0 +1,13 @@
+# The ball of the gravity well, for `gun.flies`: `well` draws, and `shot` bursts at the end.
+spawned = true
+shot = { speed = 17, thick = 0.16, seconds = 1.7, bounces = 0.3, blast = 4.4, shake = 0.7, effect = "well-burst", sound = "explosion", mark = "scorch" }
+well = { radius = 6.5, pull = 9, drag = 0.045 }
+sound = { file = "hum", volume = 0.7, pitch = 0.5, range = 25 }
+
+[parts.ball]
+emitter.effect = "well"
+[parts.core]
+mesh.ball.radius = 0.16
+material = { color = "#050208", emission = "#2a0a55", energy = 1 }
+[parts.light]
+light = { color = "#a97cff", energy = 5, range = 9 }

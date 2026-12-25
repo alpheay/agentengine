@@ -1,0 +1,4 @@
+# A heart. The game gives the health for it: `done.taken` of `platforms::step` tells of it.
+spawned = true
+mesh.model.file = "models/platforms/heart.glb"
+prize = { kind = "heart", worth = 1, sound = "pick-up", turns = 90, again = 20 }

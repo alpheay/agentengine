@@ -77,6 +77,11 @@ impl<const N: usize> From<[&str; N]> for Layers {
         Self::of(names.into_iter().map(str::to_owned).collect())
     }
 }
+impl From<Vec<String>> for Layers {
+    fn from(names: Vec<String>) -> Self {
+        Self::of(names)
+    }
+}
 
 impl Layers {
     fn of(names: Vec<String>) -> Self {

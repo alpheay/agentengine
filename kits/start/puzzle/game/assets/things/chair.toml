@@ -1,0 +1,6 @@
+# Something that a robot can push. The name of this file is only for you.
+letter = "c"                      # In the map of a level. Its capital is the place where it belongs.
+prefab = "home/chair"
+size = 1.45
+turn = 180
+color = "#4fa8e8"               # Of its place on the floor.

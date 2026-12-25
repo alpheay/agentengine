@@ -1,0 +1,60 @@
+about = "The small flame of a torch, a hand high, with a few sparks. Its origin is at the foot of the flame."
+duration = 2
+warm_up = 2
+
+[emitters.glow]
+rate = 5
+offset = [0, 0.1, 0]
+lifetime = [0.4, 0.8]
+speed = 0
+size = [0.85, 1.1]
+color = "#ff7a26"
+alpha = { value = 0.09, over_life = [0, 1, 0] }
+blend = "add"
+
+[emitters.flames]
+rate = 16
+shape = { disc = { radius = 0.045 } }
+offset = [0, 0.06, 0]
+spread = 6
+lifetime = [0.4, 0.7]
+speed = [0.35, 0.65]
+size = { value = [0.2, 0.3], over_life = [0.7, 1, 0.8, 0.35] }
+color = [[0, "#ffb04a"], [0.4, "#f57a1c"], [0.75, "#d0400c"], [1, "#7a1404"]]
+alpha = { value = 0.6, over_life = [[0, 0], [0.15, 1], [0.5, 0.85], [1, 0]] }
+angle = [-12, 12]
+turbulence = { strength = 0.2, size = 0.3, change = 1.2 }
+texture = "flame"
+layer = 1
+
+[emitters.core]
+rate = 14
+shape = { disc = { radius = 0.03 } }
+offset = [0, 0.05, 0]
+spread = 4
+lifetime = [0.3, 0.5]
+speed = [0.3, 0.55]
+size = { value = [0.14, 0.21], over_life = [0.8, 1, 0.75, 0.3] }
+color = [[0, "#ffe09a"], [0.4, "#ffae3c"], [0.8, "#e85a10"], [1, "#701000"]]
+alpha = { value = 0.7, over_life = [[0, 0], [0.15, 1], [0.55, 0.75], [1, 0]] }
+angle = [-10, 10]
+texture = "flame"
+blend = "add"
+layer = 2
+
+[emitters.sparks]
+rate = 1.5
+shape = { disc = { radius = 0.04 } }
+offset = [0, 0.15, 0]
+spread = 16
+lifetime = [0.5, 1.1]
+speed = [0.6, 1.2]
+drag = 0.6
+size = { value = [0.008, 0.016], over_life = [1, 1, 0.4] }
+color = [[0, "#ffd890"], [0.5, "#ff8a2a"], [1, "#ff3a08"]]
+brightness = 1.4
+turbulence = { strength = 0.8, size = 0.4, change = 0.8 }
+draw = { stretched = { by_speed = 0.02 } }
+texture = "spark"
+blend = "add"
+layer = 3

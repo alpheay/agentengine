@@ -1,0 +1,8 @@
+# A barbarian with an axe for two hands. He is slow, and hits hard.
+extends = "barbarian"
+spawned = true
+sounds.events.swing = "swing-heavy"
+health = { most = 95, team = "foes", poise = 9 }
+fighter = { harm = 15, reach = 1.4, push = 4.5 }
+enemy = { blocks = 0, dodges = 0.15, heavy = 0.4, windup = 0.62, run = 3.9 }
+voice = "brute"

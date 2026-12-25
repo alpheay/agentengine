@@ -1,0 +1,117 @@
+# Everything that the pages around the game say, and how they look. A running game takes changes over at once.
+
+# calm (light and quiet), playful (large buttons that stand on something) or dark. With "game" it is whatever
+# `settings.theme` has, such as `ui/adventure`.
+style = "game"
+
+title = "Small Lights"
+subtitle = ""
+
+# The scene behind the title. Empty is that of the first level. Its camera goes around slowly, in degrees per second.
+scene = ""
+turn = 3
+# A piece of music for the title, such as "menu" of the piece `music/menu`. Empty leaves it to the scene.
+music = "menu"
+
+# Places for saved games, beside the one that fills itself. 0 is a game without saved games.
+places = 4
+# At the start of each level. For more call `self.menus.saves.checkpoint(step)`.
+autosave = true
+# All levels can be chosen from the beginning. Otherwise one opens when the one before it is won.
+all_open = true
+# Whether "2 / 3" stands over the name while a level loads. These here do not follow on each other.
+counted = false
+# Open the page with the pause when the player looks at another window.
+pauses = true
+# The rows of the settings, from volume music sounds speech interface rumble shake smoothing full.
+settings = ["volume", "music", "sounds", "interface", "shake", "rumble", "smoothing", "full"]
+# One of them is shown while a level loads. Names of actions in braces become the keys of the player.
+tips = [
+    "Nothing is left to chance. What you see before a click is what happens.",
+    "The dead strike the cell, not the hero. Push one of them, and it strikes somewhere else.",
+    "Whoever is pushed into water is gone, however strong.",
+    "From a higher cell every blow takes 1 more.",
+    "Each lantern that still burns is one more gift to choose from.", # ROAD
+    "The numbers over the dead say in which order they strike.",
+    "Two who bump into each other lose 1 each.",
+]
+
+# What can be played. With the `name` of a file in `assets/battles` it is that battle. They have no `scene`, because the
+# game builds its boards itself.
+# ALONE [[levels]]
+# ALONE name = "The Ford"
+# ROAD {
+# The names of the last two are in `assets/road.toml` too.
+[[levels]]
+name = "The old road"
+tip = "The lanterns have gone out, one after the other. Somebody has to light them again."
+[[levels]]
+name = "Battle of the day"
+tip = "The same for everybody, and another one tomorrow."
+[[levels]]
+name = "Any battle"
+# ROAD }
+
+# Who made it. Below them stand those of CREDITS.md, who made the pieces.
+[[credits]]
+what = "Made by"
+who = ["You, from here on"]
+
+[words]
+play = "Play"
+fresh = "New game"
+resume = "Continue"
+levels = "More battles"
+load = "Load game"
+save = "Save game"
+settings = "Settings"
+credits = "Credits"
+quit = "Quit"
+back = "Back"
+
+pause = "Paused"
+again = "Start over"
+leave = "Back to the title"
+
+won = "You did it"
+lost = "Not this time"
+done = "That was it"
+next = "One more battle"
+retry = "Try this battle again"
+time = "Time"
+score = "Score"
+best = "New best"
+star = "{n} of 3 stars"
+
+game = "Game"
+keys = "Keys"
+volume = "Volume"
+music = "Music"
+sounds = "Sounds"
+speech = "Speech"
+interface = "Size of texts"
+rumble = "Rumble"
+shake = "Camera shake"
+smoothing = "Smooth edges"
+full = "Full screen"
+
+locked = "Locked"
+pieces = "With works by"
+
+# Questions before something is lost.
+again_title = "Begin again?"
+again_text = "This battle starts from its beginning."
+leave_title = "Leave the game?"
+leave_text = "The last {time} are not saved and will be lost."
+leave_level = "What you have done in this level will be lost."
+quit_title = "Quit the game?"
+yes = "Yes"
+no = "No"
+broken_title = "It cannot be loaded"
+broken_text = "The file is damaged, or it is from another version of the game. Nothing has changed."
+okay = "All right"
+
+# The page with the saved games has texts of its own, such as `saves.empty`. `agentengine describe Words` lists them.
+[words.saves]
+auto = "Autosave"
+place = "Place {n}"

@@ -1,0 +1,5 @@
+# A long counter, for a kitchen or a laboratory.
+spawned = true
+mesh.model.file = "models/base/counter.glb"
+surface = "metal"
+collider = { shape.box.size = [2.45, 0.8, 1.45], offset = [0, 0.4, 0] }

@@ -1,0 +1,40 @@
+# A gate whose halves come from above and below. Closed, there is still a slot of 10 m between them.
+spawned = true
+[parts.frame-side]
+at = [[-19, 0, 0], [19, 0, 0]]
+mesh.rounded_box = { size = [13, 40, 6], radius = 0.6 }
+material = { color = "#66748f", roughness = 0.5 }
+solid = {}
+[parts.edge]
+at = [[-12.3, 0, 3], [12.3, 0, 3], [-12.3, 0, -3], [12.3, 0, -3]]
+mesh.box.size = [0.7, 38, 0.6]
+material = { color = "#201808", emission = "#ff8a3a", energy = 1.8, shadow = false }
+[parts.frame-top]
+at = [0, 19, 0]
+mesh.rounded_box = { size = [30, 7, 7], radius = 0.6 }
+material = { color = "#e0762f", roughness = 0.5 }
+solid = {}
+[parts.high]
+at = [0, 21, 0]
+slides = { by = [0, -7, 0], seconds = 4.4 }
+body.kind = "kinematic"
+collider.shape.box.size = [25, 18, 2.4]
+[parts.high.parts.leaf]
+mesh.rounded_box = { size = [25, 18, 2.4], radius = 0.3 }
+material = { color = "#f0b63a", roughness = 0.5 }
+[parts.high.parts.lip]
+at = [0, -8.6, 0]
+mesh.box.size = [24.6, 0.8, 2.8]
+material = { color = "#201008", emission = "#ff5a3a", energy = 2, shadow = false }
+[parts.low]
+at = [0, -21, 0]
+slides = { by = [0, 7, 0], seconds = 4.4 }
+body.kind = "kinematic"
+collider.shape.box.size = [25, 18, 2.4]
+[parts.low.parts.leaf]
+mesh.rounded_box = { size = [25, 18, 2.4], radius = 0.3 }
+material = { color = "#f0b63a", roughness = 0.5 }
+[parts.low.parts.lip]
+at = [0, 8.6, 0]
+mesh.box.size = [24.6, 0.8, 2.8]
+material = { color = "#201008", emission = "#ff5a3a", energy = 2, shadow = false }

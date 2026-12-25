@@ -1,0 +1,25 @@
+about = "A camera around a figure or a thing: turns slowly by itself, the player turns it too, and the wheel brings it nearer."
+tags = ["camera", "orbit", "turntable", "viewer", "character-select", "inspect"]
+world = "space"
+use = """
+# In the scene, in place of its `[entities.camera]`:
+[entities.camera]
+prefab = "camera-orbit"
+rig.target = "player"                       # The name of what it looks at.
+
+# Any number can be changed beside it. The file of the prefab says what they do:
+rig.height = 0.3                            # The middle of a thing that is 0.6 metres high.
+rig.distance = 2
+rig.spin = 0                                # Only the player turns it.
+rig.mouse = 0                               # The pointer stays visible. The keys and the stick turn it.
+
+// In src/state.rs. A new game has these lines already. In `enum Command`:
+Look(Gaze),
+// In `controls`. It is the mouse, the right stick, and the axes `turn` and `tilt` if the game has them:
+send.extend(Gaze::read(&self.world, input).map(Command::Look));
+// In `step`, with the other commands:
+Command::Look(look) => look.turn(&mut self.world),
+"""
+
+[picture]
+script = "step 30"

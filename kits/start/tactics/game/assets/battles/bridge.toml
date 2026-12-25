@@ -1,0 +1,60 @@
+# A way across: planks burn, and water is deep. `agentengine describe Field` says all that can stand here, and `assets/battles/ford.toml` has the letters.
+name = "The Old Bridge"
+text = "Wood, rope and good luck. Three have to be over there before the dead find an axe."
+team = ["knight", "ranger", "mage"]
+light = "overcast"
+below = "sea"
+sounds = "sea"
+music = "fight"
+goal = { reach = 3 }
+rounds = 9
+# Said when it begins.
+says = [
+    { who = "ranger", text = "Who builds a bridge of dry wood?" },
+    { who = "mage", text = "Somebody who has never met me." },
+]
+
+ground = """
+..,:..--
+..,:,...
+..,,,..-
+~~_~~_~~
+~~_~~_~~
+..,,,,..
+,,,.....
+-..,..--
+"""
+heights = """
+22221100
+12211110
+11111110
+00000000
+00000000
+00000000
+01000000
+01100000
+"""
+things = """
+.txxxA--
+..xxx.b.
+...g.bl-
+........
+........
+.r....o.
+.1l2..t.
+-..34.--
+"""
+
+[[arrive]]
+round = 2
+at = "A"
+who = "bones"
+
+[[arrive]]
+round = 6
+at = "A"
+who = "archer"
+
+[[hints]]
+until = "end"
+text = "Three of you have to stand on the green rings.\nNobody has to be beaten for that. And planks burn."

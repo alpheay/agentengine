@@ -1,0 +1,17 @@
+about = "Sparks that rise in front of the whole picture, for a hot cave."
+duration = 4
+warm_up = 6
+flat = true
+[emitters.sparks]
+rate = 9
+shape = { box = { size = [24, 2, 0] } }
+offset = [0, -6, 0]
+direction = [0, 1, 0]
+spread = 24
+lifetime = [4, 8]
+speed = [0.8, 2]
+size = { value = [0.05, 0.12], over_life = [[0, 1], [0.8, 1], [1, 0]] }
+color = { any = ["#ffb45c", "#ff8a3c", "#ffd98a"] }
+alpha = { value = 0.9, over_life = [[0, 0], [0.1, 1], [0.7, 0.8], [1, 0]] }
+texture = "disc"
+blend = "add"

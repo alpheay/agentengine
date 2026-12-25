@@ -1,0 +1,5 @@
+# A barrel to break, and sometimes something is in it.
+extends = "dungeon/barrel-small"
+spawned = true
+holds = { loot = ["coin", "coin"], chance = 0.55 }
+obstacle = { radius = 0.45, height = 0.8 }      # Walkers go around it, and nobody has to look for new ways when it breaks.

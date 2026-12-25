@@ -38,6 +38,9 @@ pub fn build(shape: &Shape, scale: Vector, models: &Models<Point>) -> Result<Sha
                 let fix = agentengine_reflect::closest(name, known);
                 return refuse(format!("there is no model `{name}`"), format!("call `add_model` first; {fix}"));
             };
+            if let Some(made) = ground(model, scale) {
+                return made;
+            }
             if *hull { hull_of(&model.points, scale) } else { mesh(&model.points, &model.triangles, scale) }
         }
         Shape::Compound { parts } => {

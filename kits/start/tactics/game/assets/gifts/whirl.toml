@@ -1,0 +1,5 @@
+name = "Whirl"
+about = "Bjarn hits all eight cells around him."
+icon = "clockwise"
+who = "barbarian"
+add = { "strike/area" = "ring" }

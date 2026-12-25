@@ -1,0 +1,15 @@
+# A frame of metal, 2 m wide and high, to stand on or below.
+spawned = true
+mesh.model.file = "models/base/frame.glb"
+surface = "metal"
+[collider.shape.compound]
+parts = [
+    { shape.box.size = [0.24, 2, 0.24], offset = [-0.88, 1, -0.88] },
+    { shape.box.size = [0.24, 2, 0.24], offset = [-0.88, 1, 0.88] },
+    { shape.box.size = [0.24, 2, 0.24], offset = [0.88, 1, -0.88] },
+    { shape.box.size = [0.24, 2, 0.24], offset = [0.88, 1, 0.88] },
+    { shape.box.size = [2, 0.24, 0.24], offset = [0, 1.88, -0.88] },
+    { shape.box.size = [0.24, 0.24, 2], offset = [-0.88, 1.88, 0] },
+    { shape.box.size = [2, 0.24, 0.24], offset = [0, 1.88, 0.88] },
+    { shape.box.size = [0.24, 0.24, 2], offset = [0.88, 1.88, 0] },
+]

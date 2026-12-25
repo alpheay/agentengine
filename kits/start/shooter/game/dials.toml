@@ -1,0 +1,85 @@
+ask = "Play the dock and half of the laboratories. Does each weapon have a moment in which you want exactly that one?"
+
+[[dial]]
+name = "How fast you run"
+path = "prefabs/hero.toml/first_person/legs/run"
+min = 3
+max = 9
+unit = "m/s"
+group = "You"
+
+[[dial]]
+name = "How high you jump"
+path = "prefabs/hero.toml/first_person/legs/height"
+min = 0.5
+max = 3
+unit = "m"
+group = "You"
+
+[[dial]]
+name = "Pistol, harm"
+path = "prefabs/weapons/pistol.toml/gun/harm"
+min = 5
+max = 40
+hint = "It never runs out. If it is good enough for everything, nobody takes another one."
+group = "Weapons"
+
+[[dial]]
+name = "Shotgun, harm of a pellet"
+path = "prefabs/weapons/shotgun.toml/gun/harm"
+min = 3
+max = 20
+group = "Weapons"
+
+[[dial]]
+name = "Rifle, harm"
+path = "prefabs/weapons/rifle.toml/gun/harm"
+min = 4
+max = 30
+group = "Weapons"
+
+[[dial]]
+name = "Rifle, climbs"
+path = "prefabs/weapons/rifle.toml/gun/recoil"
+min = 0
+max = 2
+hint = "Degrees with each shot."
+group = "Weapons"
+
+[[dial]]
+name = "Well, how far it draws"
+path = "prefabs/shots/well.toml/well/radius"
+min = 2
+max = 10
+unit = "m"
+group = "Weapons"
+
+[[dial]]
+name = "Harm to you, as Engineer"
+path = "grades/normal.toml/harm"
+min = 0.3
+max = 2.5
+hint = "It counts from the next level on."
+group = "Hard"
+
+[[dial]]
+name = "How much machines take, as Engineer"
+path = "grades/normal.toml/tough"
+min = 0.4
+max = 2.5
+group = "Hard"
+
+[[dial]]
+name = "Who shoots at the same time"
+path = "grades/normal.toml/shooters"
+min = 1
+max = 6
+group = "Hard"
+
+[[dial]]
+name = "Bomber, how fast it runs"
+path = "prefabs/machines/bomber.toml/enemy/run"
+min = 2
+max = 9
+unit = "m/s"
+group = "Hard"

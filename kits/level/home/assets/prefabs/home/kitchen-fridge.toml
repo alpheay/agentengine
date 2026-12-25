@@ -1,0 +1,5 @@
+# A fridge and an oven, 3 metres wide. Its back is at the origin.
+spawned = true
+[parts]
+fridge = { prefab = "home/fridge", at = [0.75, 0, -0.79] }
+oven = { prefab = "home/oven", at = [-0.75, 0, -0.81] }

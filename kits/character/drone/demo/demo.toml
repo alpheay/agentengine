@@ -1,0 +1,49 @@
+# Three drones over the loading place of a base, in the last light.
+[entities.sky]
+prefab = "light-golden"
+sky.sun = [27, 235]
+[entities.land]
+at = [0, -0.56, 0]
+mesh.box.size = [400, 1, 400]
+material = "sand"
+[entities.floor]
+at = [0, -0.5, -4]
+mesh.rounded_box = { size = [26, 1, 22], radius = 0.1 }
+material = "cobblestone"
+solid = {}
+[entities.crag]
+at = [[-9, 0, -22], [7, 0, -26], [18, 0, -24]]
+prefab = "nature/crag-wide"
+transform.scale = [1.6, 1.6, 1.6]
+[entities.crates]
+prefab = "base/crates"
+at = [[-3, 0, -3.2]]
+transform.rotation = [0, 14, 0]
+[entities.skip]
+prefab = "base/skip-full"
+at = [3.9, 0, -4.4]
+transform.rotation = [0, -24, 0]
+[entities.barrel]
+prefab = "base/barrel"
+at = [[1.1, 0, -5], [1.8, 0, -5.4]]
+[entities.tank]
+prefab = "base/tank"
+at = [-6.8, 0, -8]
+[entities.drone]
+prefab = "drone"
+at = [-0.55, 0.75, 0.9]
+transform.rotation = [0, -158, 0]
+[entities.drone-blue]
+prefab = "drone-blue"
+at = [1.75, 1.35, -0.9]
+transform.rotation = [0, 150, 0]
+character.walk = [0.01, 0, 0.01]
+animator.parameters = { ahead = 4, side = -3 }
+[entities.drone-dark]
+prefab = "drone-dark"
+at = [-2.3, 1.95, -2.1]
+transform.rotation = [0, -160, 0]
+[entities.camera]
+at = [0, 1.65, 5.4]
+transform.rotation = [-3, 0, 0]
+camera.fov = 34

@@ -1,0 +1,128 @@
+# The first sector: a pistol, a card, a shotgun. The map has one letter for each 3 metres. What they mean is in
+# `assets/prefabs/station.toml` and in `plan.legend` below: digits are doors, and capitals are places for the cues.
+[values]
+map = """
+#########################===#==#####
+####################T##bA.....jx####
+##################p..V#..>>.....####
+##################.Xl.9.o..o.c.e#lB#
+##################y...#.zc....z.8.C#
+#######################A..czNNN.#j.#
+#####################m#bxx...NA.####
+##################.ww.u######'######
+##################dhlk.#####T.######
+###############..#j...S######Z######
+####################3########.######
+#################.......Ky###7######
+##======######EE5.c..nn...#U...Sq###
+#.c.....bb#######...o..o.K#.l....###
+#.c.....z.##T####.Hz....z.4..W..V###
+#..z......1..l.J2.H...c...#....l.###
+#....zY...####T##...oz.o..#jLLLLq###
+#...@...zx#######y...r...c##########
+#e......xp#########==M=#6###########
+########0###############FF##########
+#######.Q.##############FF##########
+#######jlf##########################
+####################################
+"""
+
+# The storey above: `-` is the open air of a high hall, and `.` a gallery.
+above = """
+                      ##=======##   
+                      #j......G.#   
+                      #--  .G...#   
+                      #---------#   
+                      #---------#   
+                      #---------#   
+                      #---------#   
+                      ###########   
+                                    
+                                    
+                ###########         
+                #---------#         
+##=======##     #---------#         
+#---------#     #---------#         
+#---------#     #---------#         
+#---------#     #---------#         
+#---------#     #---------#         
+#---------#     #---------#         
+#---------#     ###==#==###         
+###########                         
+                                    
+                                    
+                                    
+"""
+
+[entities.level]
+prefab = "station"
+plan.rows = "$map"
+plan.upper = ["$above"]
+plan.seed = 4
+plan.look.colors = { "#dedeea" = "#7f8da6", "#6972a0" = "#2c3a55", "#ffb449" = "#ff8a2e", "#555a73" = "#3a4354", "#4a4d5b" = "#242a36", "#a5adcf" = "#5a6884" }
+[entities.level.plan.legend]
+0 = { wall = "base/doorway", open = true }
+k = "pickups/card"
+W = "pickups/shotgun"
+J = "machines/drone"
+Y = { prefab = { prefab = "things/ship", shift = [0, 1.95, 0] } }
+
+[entities.player]
+prefab = "hero"
+at = { letter = "@", rows = "$map", step = 3 }
+
+[entities.eyes]
+prefab = "eyes"
+rig = { target = "player", yaw = -28 }
+
+[entities.sky]
+prefab = "light-base"
+sky = { ambient = 0.9, glow = 0.9, contrast = 1.12, vignette = 0.32, exposure = 0.3 }
+music = { name = "fight" }
+battle = { marks = false }
+hit_feel = { flash = "#ff7a3a30", flash_ticks = [2, 4] }
+
+[entities.outside]
+prefab = "things/moon"
+
+[entities.air]
+prefab = "ambience-machines"
+
+# --- The story. All that a cue can do: `agentengine describe Cue`.
+[entities.hello]
+cue = { waits = 1.5, says = ["Ada: Docked. This is Ada, on the ship. Nobody down there answers.", "Ada: Go and find the crew. And take the pistol with you."], task = "Look for the crew", goal = "H", teaches = { ahead = "Walk", sprint = "Run" }, shuts = { 4 = "Needs a key card", 5 = "Sealed", 6 = "Sealed", 8 = "Locked from inside", 9 = "No power" } }
+[entities.reception]
+cue = { on = "H", says = ["Ada: That drone shot at you! They are made to carry mail!"], seals = "2", teaches = { shoot = "Shoot", aim = "Aim" }, foes = [
+    # The first ones fall after one good shot and do not get out of its way.
+    { prefab = "machines/drone", at = "K", count = 2, every = 2, changes = { health.most = 12, foe.dodges = 0 } },
+    { prefab = "machines/drone", at = "K", after = 7, changes = { health.most = 12, foe.dodges = 0.3 } },
+] }
+[entities.search]
+cue = { after = ["reception"], says = ["Ada: The door to the east wants a card. Try the office."], task = "Find a key card", goal = "3", teaches = { reload = "Reload", jump = "Jump" }, saves = true }
+[entities.card]
+cue = { after = ["reception"], has = "card", says = ["Ada: Good. Wait. Something is moving in the walls."], task = "Get out of there", goal = "4", opens = "56", foes = [
+    { prefab = "machines/bomber", at = "EF", count = 4, after = 1, every = 1.6 },
+    { prefab = "machines/gunner", at = "F", after = 5 },
+    { prefab = "machines/gunner", at = "E", after = 8 },
+] }
+[entities.way]
+cue = { after = ["card"], says = ["Ada: Who has told them to do that?"], opens = "4", task = "Go to the cargo hall", goal = "7", saves = true }
+[entities.cargo]
+cue = { after = ["way"], on = "N", says = ["Ada: They have been waiting for you!"], seals = "9", task = "Survive", teaches = { last = "Last weapon" }, most = 5, foes = [
+    { prefab = "machines/gunner", at = "G", count = 2 },
+    { prefab = "machines/bomber", at = "A", count = 3, after = 6, every = 1.5 },
+    { prefab = "machines/loader", at = "A", after = 11 },
+    { prefab = "machines/drone", at = "A", count = 3, after = 18, every = 4 },
+] }
+[entities.loader]
+cue = { after = ["way"], on = "N", waits = 11, says = ["Ada: That is a loader. It is slow. You are not."] }
+[entities.exit]
+cue = { after = ["cargo"], says = ["Ada: Quiet again. There is somebody behind the door to the east!", "Ada: And the lift to the laboratories has power."], opens = "89", task = "Take the lift", goal = "X", saves = true }
+[entities.crew]
+prefab = "things/crew"
+at = { letter = "C", rows = "$map", step = 3 }
+cue = { by_hand = true, counts = "crew", says = ["Mirko: You are no machine. Thank you!", "Mirko: They got new orders in the night. From below, from the reactor."] }
+[entities.secret]
+cue = { on = "Q", counts = "secrets" }
+[entities.lift]
+cue = { on = "X", after = ["exit"], wins = "The dock is yours: The lift goes down to the laboratories." }

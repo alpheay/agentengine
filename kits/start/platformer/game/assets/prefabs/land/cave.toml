@@ -1,0 +1,13 @@
+# Under the ground, where only lanterns glow.
+extends = "land/any"
+spawned = true
+parts.camera.camera2 = { background = "#211d33" }
+parts.camera.ambient2 = { color = "#8f9bff", energy = 0.34 }
+parts.behind = { prefab = "platformer/behind-cave", at = [0, 5] }
+parts.place = { prefab = "ambience-cave" }
+music = { name = "cheeky" }
+[stage]
+ground = "purple"
+hero = "player-lantern"
+plants = ["things:mushroom", "things:mushroom-red", "things:grass-purple", "things:grass-purple"]
+wild = 0.2

@@ -1,0 +1,16 @@
+name = "Officer Blip"
+text = "Says that this is a chase and no race."
+order = 0
+prefab = "car/police"
+color = "#d6d8e7"
+motor = "car"
+
+top = 1.01
+pull = 1.0
+grip = 1.03
+drift = 1.0
+rough = 1.0
+mass = 1200
+
+skill = -0.01
+lane = -0.7

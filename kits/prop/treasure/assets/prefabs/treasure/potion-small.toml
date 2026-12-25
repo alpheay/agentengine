@@ -1,0 +1,11 @@
+# A thin bottle with a green drink, such as poison. Another colour: `parts.drink.material`.
+spawned = true
+mesh.model.file = "models/treasure/potion-small.glb"
+attached = { bone = "handslot.r", position = [0, -0.1, 0] }
+
+[parts.drink]
+mesh.model.file = "models/treasure/potion-small-drink.glb"
+material = { color = "#35b52e", emission = "#3ce02c", energy = 0.7, roughness = 0.3 }
+[parts.glass]
+mesh.model.file = "models/treasure/potion-small-glass.glb"
+material = { color = "#dff2ff40", finish = "glass", roughness = 0.05, shadow = false }

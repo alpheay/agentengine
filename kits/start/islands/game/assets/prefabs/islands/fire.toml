@@ -1,0 +1,6 @@
+# A ball of fire, for `islands/fire-bar` and wherever else it is hot.
+spawned = true
+mesh.ball.radius = 0.27
+material = { color = "#ff9a30", emission = "#ff7412", energy = 1.6, shadow = false }
+emitter.effect = "hot"
+hurts = { harm = 1, size = [0.6, 0.6, 0.6], every = 1 }

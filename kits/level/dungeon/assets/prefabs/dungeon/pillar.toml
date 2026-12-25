@@ -1,0 +1,5 @@
+# A round pillar up to the ceiling.
+spawned = true
+mesh.model.file = "models/dungeon/pillar.glb"
+surface = "stone"
+collider = { shape.cylinder = { radius = 0.45, height = 3 }, offset = [0, 1.5, 0] }

@@ -1,0 +1,8 @@
+# Grass and trees under the open sky.
+ground = "ground"
+inside = ["stones", "pebbles"]
+grows = ["grass", "grass", "grass-tall"]
+wild = 0.3
+steps = "grass"
+stands = ["tree", "pine", "bush", "bush", "rocks-green", "palm", "lamp"]
+apart = 9

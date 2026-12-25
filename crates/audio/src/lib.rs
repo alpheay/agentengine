@@ -2,8 +2,10 @@
 //!
 //! A simulation should not call this. Let it send events, and turn them into players elsewhere.
 
+mod air;
 mod clip;
 mod dsp;
+pub use air::Air;
 pub use clip::*;
 pub use dsp::*;
 pub type Frame = [f32; 2];
@@ -18,6 +20,8 @@ pub mod reference {
 }
 mod mixer;
 pub use mixer::*;
+mod reverb;
+pub use reverb::Reverb;
 mod output;
 pub use output::*;
 #[cfg(test)]

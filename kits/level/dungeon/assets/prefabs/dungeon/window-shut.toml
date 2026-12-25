@@ -1,0 +1,5 @@
+# A window with closed shutters.
+spawned = true
+mesh.model.file = "models/dungeon/window-shut.glb"
+surface = "stone"
+collider = { shape.box.size = [3, 3, 0.75], offset = [0, 1.5, 0] }

@@ -1,0 +1,15 @@
+about = "A few sparks when somebody flies through a ring."
+duration = 0.2
+loop = false
+
+[emitters.stars]
+burst = 16
+shape = { sphere = { radius = 1.5 } }
+lifetime = [0.3, 0.6]
+speed = [8, 20]
+drag = 1.4
+size = { value = [0.2, 0.4], over_life = [1, 0.7, 0] }
+color = [[0, "#ffffff"], [1, "#8fd8ff"]]
+brightness = 1.5
+texture = "spark"
+blend = "add"

@@ -1,0 +1,3 @@
+# A lantern that is out.
+spawned = true
+mesh.model.file = "models/nature/lantern-post.glb"

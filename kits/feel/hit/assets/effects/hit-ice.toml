@@ -1,0 +1,49 @@
+about = "A blow of ice: a cold flash, splinters of ice and frost in the air."
+duration = 0.1
+loop = false
+
+[emitters.star]
+burst = 1
+speed = 0
+lifetime = 0.14
+size = { value = 0.7, over_life = [[0, 0.5], [0.25, 1], [1, 0.7]] }
+color = "#bfeaff"
+alpha = [[0, 1], [0.45, 0.8], [1, 0]]
+angle = [0, 360]
+texture = "flare"
+blend = "add"
+soft = 0
+layer = 3
+
+[emitters.splinters]
+burst = 12
+shape = { cone = { angle = 50 } }
+direction = [0, 0.5, -1]
+lifetime = [0.5, 0.9]
+speed = [1.4, 3.8]
+gravity = 9.8
+size = { value = [0.04, 0.1], over_life = [[0, 1], [0.8, 1], [1, 0]] }
+color = { any = ["#c8f0ff", "#8fd4f5", "#eefaff"] }
+alpha = 1
+angle = [0, 360]
+spin = [-700, 700]
+collide = { planes = [{ point = [0, -0.95, 0] }], bounce = 0.3, friction = 0.3 }
+draw = { mesh = { name = "shard" } }
+texture = "square"
+lit = true
+soft = 0
+
+[emitters.frost]
+burst = 8
+shape = { sphere = { radius = 0.2 } }
+lifetime = [0.4, 0.8]
+speed = [0.3, 1.1]
+drag = 3
+gravity = 0.6
+size = { value = [0.2, 0.4], over_life = [0.6, 1.4] }
+color = "#d6f2ff"
+alpha = { value = 0.35, over_life = [[0, 1], [1, 0]] }
+angle = [0, 360]
+texture = "smoke"
+lit = true
+layer = -1

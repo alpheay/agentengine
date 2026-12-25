@@ -1,0 +1,16 @@
+name = "Oopi"
+text = "Goes sideways even when the road is straight."
+order = 3
+prefab = "race/oopi"
+color = "#43b39f"
+motor = "kart"
+
+top = 0.985
+pull = 1.05
+grip = 0.98
+drift = 1.4
+rough = 1.0
+mass = 460
+
+skill = -0.01
+lane = 0.5

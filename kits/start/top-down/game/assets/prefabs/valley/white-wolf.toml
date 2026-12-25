@@ -1,0 +1,5 @@
+# One of the wolves of Old Winter.
+extends = "valley/wolf"
+spawned = true
+look.colors = { fur = "#e9eef4", light = "#ffffff" }
+health.most = 50

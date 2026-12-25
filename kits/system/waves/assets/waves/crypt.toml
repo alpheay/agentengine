@@ -1,0 +1,80 @@
+# Who comes in the crypt. Eight waves, and then they never end.
+pause = 5
+most = 5
+every = 1.1
+places = ["gate"]
+effect = "wave-come"
+sound = "summon"
+# They know where the hero is, and do not wait at the door.
+changes.enemy.hunts = "hero"
+
+[[waves]]
+name = "Something stirs"
+foes = [{ prefab = "foes/skeleton", count = 3, every = 4 }]
+
+[[waves]]
+name = "Bones and arrows"
+foes = [{ prefab = "foes/skeleton", count = 3 }, { prefab = "foes/skeleton-archer", after = 4 }]
+
+[[waves]]
+name = "The shield"
+foes = [
+    { prefab = "foes/skeleton-warrior" },
+    { prefab = "foes/skeleton", count = 3, after = 4 },
+    { prefab = "foes/skeleton-archer", after = 8 },
+]
+
+[[waves]]
+name = "Run!"
+foes = [
+    { prefab = "foes/bomber", count = 3, every = 5 },
+    { prefab = "foes/skeleton", count = 2, after = 2 },
+]
+
+[[waves]]
+name = "The champion"
+special = true
+foes = [
+    { prefab = "foes/skeleton-champion" },
+    { prefab = "foes/skeleton", count = 2, after = 10, every = 8 },
+]
+
+[[waves]]
+name = "Violet light"
+foes = [
+    { prefab = "foes/skeleton-mage" },
+    { prefab = "foes/skeleton", count = 2, after = 1 },
+    { prefab = "foes/skeleton-warrior", after = 8 },
+]
+
+[[waves]]
+name = "All at once"
+most = 6
+foes = [
+    { prefab = "foes/skeleton", count = 4, every = 0.5 },
+    { prefab = "foes/skeleton-archer", after = 6 },
+    { prefab = "foes/bomber", count = 2, after = 12, every = 6 },
+]
+
+[[waves]]
+name = "Two champions"
+special = true
+foes = [
+    { prefab = "foes/skeleton-champion", count = 2, every = 16 },
+    { prefab = "foes/skeleton-archer", after = 8 },
+]
+
+[endless]
+begin = 9
+grow = 2
+more = 0.5
+limit = 9
+tougher = 1.05
+foes = [
+    { prefab = "foes/skeleton", weight = 4 },
+    { prefab = "foes/skeleton-warrior", costs = 2, weight = 2 },
+    { prefab = "foes/skeleton-archer", costs = 1.5, weight = 2, most = 3 },
+    { prefab = "foes/bomber", costs = 1.5, weight = 1.5, most = 4 },
+    { prefab = "foes/skeleton-mage", costs = 2.5, from = 2, most = 3 },
+]
+special = [{ every = 4, name = "A champion returns", foes = [{ prefab = "foes/skeleton-champion" }] }]

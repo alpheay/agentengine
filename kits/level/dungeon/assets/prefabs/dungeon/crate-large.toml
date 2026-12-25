@@ -1,0 +1,8 @@
+# A large crate. Blows that take its `health` break it, and `breaks.loot = ["NAME"]` is what it leaves. `crates` and
+# `boxes` are piles that do not break.
+spawned = true
+mesh.model.file = "models/dungeon/crate-large.glb"
+surface = "wood"
+collider = { shape.box.size = [1.13, 1.12, 1.13], offset = [0, 0.56, 0] }
+health = { most = 30 }
+breaks = {}

@@ -1,0 +1,4 @@
+# The last part of the ship. The king has it.
+extends = "thing/part"
+spawned = true
+sprite.frame = "engine"

@@ -1,0 +1,7 @@
+# It goes down into the floor when all buttons of its colour are pressed. It runs along X.
+spawned = true
+sinks = { deep = 1.24 }
+[parts.panel]
+at = [0, 0.6, 0]
+mesh.rounded_box = { size = [1.46, 1.2, 0.36], radius = 0.06 }
+material = { color = "#f2c037", roughness = 0.45 }

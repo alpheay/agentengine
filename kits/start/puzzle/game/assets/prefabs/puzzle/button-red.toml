@@ -1,0 +1,11 @@
+# A plate in the floor. While something stands on it, it is down, and its light is on.
+spawned = true
+sinks = { deep = 0.09 }
+[parts.plate]
+at = [0, 0.05, 0]
+mesh.cylinder = { radius = 0.5, height = 0.14 }
+material = { color = "#e9503f", roughness = 0.35 }
+[parts.ring]
+at = [0, 0.005, 0]
+mesh.cylinder = { radius = 0.64, height = 0.03 }
+material = { color = "#3a3440", roughness = 0.6 }

@@ -1,0 +1,5 @@
+# A cloud to stand on, 4 metres wide. One jumps up through it from below.
+spawned = true
+mesh.model.file = "models/platforms/cloud.glb"
+surface = "snow"
+collider = { shape.box.size = [3.4, 0.3, 1.7], offset = [0, 1.35, 0], one_way = true }

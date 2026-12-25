@@ -1,0 +1,5 @@
+# Lies there until the player walks over it, and is in the hands then.
+spawned = true
+extends = "pickup"
+pickup = { what = "weapons/rifle", look = "guns/rifle", lies = { scale = [1.5, 1.5, 1.5] }, height = 1, sound = "gun-cock" }
+parts.shine.emitter.tint = "#7fe0ff"

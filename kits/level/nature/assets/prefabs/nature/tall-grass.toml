@@ -1,0 +1,4 @@
+# A tuft of tall grass. For many of them write a `scatter` with the model.
+spawned = true
+mesh.model.file = "models/nature/tall-grass.glb"
+sway = { amount = 0.05, speed = 1.3 }

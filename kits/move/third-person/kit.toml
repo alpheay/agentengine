@@ -1,0 +1,50 @@
+about = "A player seen from behind who feels tight: walk, run, sprint, crouch, jump, slide and dodge, over stairs, slopes and lifts, with aiming and sideways steps around a foe. For keyboard, mouse and controller."
+tags = ["movement", "third-person", "character-controller", "player", "jump", "crouch", "dodge", "sprint", "aim", "adventure"]
+world = "space"
+needs = ["move/legs", "camera/behind"]
+use = """
+# In the scene. The player of a new game has what it needs, but steps only ahead. The figures of `character/*` have also
+# those to the side and back, and movements to slide and dodge: `prefab = "knight"` in place of `character`, `animator`,
+# `turns` and `sounds`:
+[entities.player]
+at = [0, 0, 6]
+third_person = { player = true }
+[entities.camera]
+prefab = "camera-behind"
+rig.target = "player"
+
+// In src/state.rs, at the top:
+use crate::kit::third_person::{self, Wish};
+// At the end of `settings`. It adds only what is missing: WASD or the left stick, Space, Shift sprints, C or Ctrl
+// crouches, X walks slowly, Alt dodges, and the right button of the mouse aims:
+third_person::keys(&mut settings.bindings);
+// In `enum Command`. In a new game it takes the place of `Walk` and `Jump`, here and below:
+Move(Wish),
+// In `controls`:
+send.extend(Wish::read(&self.world, input).map(Command::Move));
+// In `step`, with the other commands:
+Command::Move(wish) => wish.give(&mut self.world),
+// Before `step.physics(..)`, in place of what writes `character.walk` and `character.jump`. In a menu leave it out:
+let told = third_person::step(&mut self.world, step);
+// After `step.physics(..)`. Dust, and a short shake after a deep fall:
+third_person::show(&mut self.world, step, &told);
+
+# That is all. Every number stands beside `player`, and `agentengine describe Legs` and `ThirdPerson` have the others:
+third_person = { player = true, faces = true, legs = { run = 5, height = 1.8, air_jumps = 1, slide = 0, dodge = 0 } }
+# `faces` always looks where the camera looks, as with a gun. Grounds with `surface = "ice"` or `"mud"` are slippery or
+# slow, and `legs.grounds.tar = { speed = 0.4 }` adds one.
+
+// More, if you want it. Falls hurt whoever has `health = {}`, here from 4 metres on, and blows throw him back:
+let mut hits = third_person::hurt_by_falls(&mut self.world, &told, 15., 8.);
+hits.extend(crate::kit::health::step(&mut self.world));
+third_person::knock(&mut self.world, &hits);            // `feel/hit` does this too: only one of them.
+// He looks at a foe and circles around him until this is `None`, and shoots where he aims:
+let own = self.world.get_mut::<third_person::ThirdPerson>(player).unwrap();
+own.foe = Some(enemy);
+if own.aims { /* `system/shoot` */ }
+// With `system/fight` it is `fighter = { player = true, dodge = 0 }`, because the legs dodge already. Its right button
+// blocks, and he turns to the camera and steps sideways meanwhile: `aim_zoom = 1` leaves the picture as it is.
+"""
+
+[picture]
+script = "step 1545"

@@ -1,0 +1,17 @@
+about = "What stays behind where somebody has dashed away."
+duration = 0.17
+loop = false
+flat = true
+[emitters.puff]
+burst = 9
+offset = [0, 0.6, 0]
+shape = { box = { size = [0.3, 0.9, 0] } }
+spread = 180
+lifetime = [0.2, 0.42]
+speed = [0.3, 1.6]
+drag = 3
+size = { value = [0.14, 0.32], over_life = [[0, 0.7], [0.3, 1], [1, 0]] }
+color = "#ffffff"
+alpha = [[0, 0.95], [0.7, 0.8], [1, 0]]
+texture = "disc"
+lit = true

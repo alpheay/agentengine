@@ -1,0 +1,5 @@
+extends = "platformer/heart"
+spawned = true
+gift = "Heart"
+float = { height = 0.08 }
+sprite.lighting = "unlit"

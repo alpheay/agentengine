@@ -1,0 +1,11 @@
+# A grave: a stone, and the earth before it.
+spawned = true
+surface = "stone"
+collider = { shape.box.size = [0.7, 1.1, 0.35], offset = [0, 0.55, 0] }
+[parts.stone]
+mesh.model.file = "models/dungeon/column.glb"
+transform = { rotation = [3, 0, 2], scale = [1.45, 1.1, 0.5] }
+[parts.earth]
+at = [0, -0.12, 1.05]
+transform = { rotation = [0, 90, 0], scale = [0.32, 0.22, 0.26] }
+mesh.model.file = "models/dungeon/rubble.glb"

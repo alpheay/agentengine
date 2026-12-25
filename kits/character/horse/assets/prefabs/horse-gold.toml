@@ -1,0 +1,4 @@
+# A golden horse with a light mane.
+extends = "horse"
+spawned = true
+look.colors = { fur = "#d8994e", hair = "#f6e6c4", muzzle = "#a56f4d" }

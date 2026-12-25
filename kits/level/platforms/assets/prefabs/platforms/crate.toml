@@ -1,0 +1,7 @@
+# A crate that breaks at the first blow, with a coin in it: `health` of `system/health` and `breaks` of `level/doors`.
+spawned = true
+mesh.model.file = "models/platforms/crate.glb"
+surface = "wood"
+collider = { shape.box.size = [1.2, 1.2, 1.2], offset = [0, 0.6, 0] }
+health = { most = 1 }
+breaks = { loot = ["platforms/coin"] }

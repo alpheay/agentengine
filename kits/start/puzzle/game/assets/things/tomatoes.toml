@@ -1,0 +1,5 @@
+letter = "t"
+prefab = "home/crate-tomatoes"
+size = 1.35
+turn = 180
+color = "#e8503a"

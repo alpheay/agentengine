@@ -1,0 +1,5 @@
+# A blade that turns. Its origin is its middle.
+spawned = true
+sprite = { image = "sprites/platformer/saw.webp", layer = 4 }
+sprite_animation = { clip = "idle" }
+collider2 = { shape.ball = { radius = 0.4 }, sensor = true }

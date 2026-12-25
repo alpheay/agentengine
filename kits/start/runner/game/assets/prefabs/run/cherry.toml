@@ -1,0 +1,4 @@
+# It saves the runner once.
+spawned = true
+extends = "pixel/cherry"
+treat = "cherry"

@@ -1,0 +1,41 @@
+# A small garden in the evening.
+[entities.sky]
+prefab = "light-golden"
+
+[entities.eye]
+at = [0, 2.6, 7.4]
+transform.rotation = [-13, 0, 0]
+camera.fov = 38
+
+[entities.ground]
+at = [0, -0.5, 0]
+solid = {}
+mesh.box.size = [90, 1, 90]
+material = "lawn"
+
+[entities.round]
+at = [0, 0.1, 0]
+solid = {}
+mesh.cylinder = { radius = 2.6, height = 0.2 }
+material = { color = "#b9b2a4", roughness = 0.9 }
+
+[entities.player]
+prefab = "rogue"
+remove = ["character"]
+at = [0, 0.2, 0]
+transform.rotation = [0, 190, 0]
+
+[entities.lamp]
+at = [[-3, 1.4, 1.2], [3, 1.4, 1.2]]
+mesh.ball.radius = 0.16
+material = { color = "#000000", emission = "#ffb45a", energy = 1.6 }
+light = { color = "#ffb45a", energy = 1.2, range = 6 }
+
+[entities.post]
+at = [[-3, 0.65, 1.2], [3, 0.65, 1.2]]
+mesh.cylinder = { radius = 0.05, height = 1.3 }
+material.color = "#3a3f4a"
+
+[entities.trees]
+prefab = "nature/oak"
+at = [[-5, 0, -4], [5.4, 0, -5], [-9.5, 0, -8], [9.6, 0, -10], [-2.8, 0, -10], [3.2, 0, -12]]

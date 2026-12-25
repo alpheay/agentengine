@@ -1,0 +1,45 @@
+about = "How anybody walks, runs, jumps, crouches, slides and dodges: the numbers and the rules that the three ways to move a player share. For enemies and others that a player does not move."
+tags = ["movement", "walk", "run", "jump", "crouch", "slide", "dodge", "character-controller", "enemy", "helper"]
+world = "space"
+needs = ["system/health", "system/moves"]
+use = """
+// For a player take `move/third-person`, `move/first-person` or `move/top-down`: they bring this. For somebody whom your
+// own code moves, such as an enemy, keep `Legs` in a component. In src/state.rs:
+use crate::kit::legs::{self, Legs, Told, Want};
+
+#[derive(Clone, Debug, Default, Reflect, Component)]
+#[reflect(default)]
+pub struct Hunter {
+    pub legs: Legs,
+}
+// In `types`:
+types.add::<Hunter>();
+// In `step`, before `step.physics(..)`. Here it runs to the player and jumps over what is in its way:
+let mut told = Told::default();
+let goal = self.world.first::<Player>().map(|(player, _)| legs::feet(&self.world, player));
+if !step.is_frozen(&self.world) {
+    for who in self.world.having::<(&Hunter, &Character)>() {
+        let Some(mut own) = self.world.get::<Hunter>(who).cloned() else { continue };
+        let to = goal.map_or(Vec3::ZERO, |goal| goal - legs::feet(&self.world, who));
+        let far = to.length() > 1.5;
+        let stuck = self.world.get::<Character>(who).is_some_and(|body| body.velocity.length() < 1.);
+        let want = Want { way: if far { to.normalized() } else { Vec3::ZERO }, jump: far && stuck, ..Want::default() };
+        legs::go(&mut self.world, step, who, &mut own.legs, &want, &mut told);
+        self.world.insert(who, own);
+    }
+}
+// After `step.physics(..)`, for dust and the steps of whoever has no figure:
+legs::show(&mut self.world, step, &told);
+
+# In the scene. Speeds are in metres per second, jumps in metres and seconds: `agentengine describe Legs` has them all.
+[entities.wolf]
+prefab = "rogue"                            # Or `character`, `animator`, `turns` and `sounds`, as in a new game.
+at = [6, 0, -3]
+hunter = { legs.run = 3.4, legs.height = 1.6 }
+
+// What it does is `own.legs.doing`, such as `Doing::Jump`, and `told.events` says who has jumped, landed and dodged.
+// `Want::most` holds it back, and `legs::look(&mut self.world, who, Toward::Entity(player))` lets it look at somebody.
+"""
+
+[picture]
+script = "step 148"

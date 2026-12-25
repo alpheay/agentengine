@@ -1,0 +1,25 @@
+# A mast with two floodlights, for a place under the open sky.
+spawned = true
+surface = "metal"
+collider = { shape.cylinder = { radius = 0.2, height = 6 }, offset = [0, 3, 0] }
+[parts.mast]
+at = [0, 3, 0]
+mesh.cylinder = { radius = 0.11, height = 6 }
+material = { color = "#5b6472", metallic = 0.5, roughness = 0.4 }
+[parts.foot]
+at = [0, 0.15, 0]
+mesh.cylinder = { radius = 0.45, height = 0.3 }
+material = { color = "#ff8a2e", roughness = 0.5 }
+[parts.head]
+at = [[-0.6, 5.9, 0.1], [0.6, 5.9, 0.1]]
+transform.rotation = [28, 0, 0]
+mesh.rounded_box = { size = [0.9, 0.6, 0.3], radius = 0.05 }
+material = { color = "#242a36", roughness = 0.5 }
+[parts.head.parts.glass]
+at = [0, 0, 0.16]
+mesh.box.size = [0.76, 0.46, 0.02]
+material = { color = "#101418", emission = "#e8f0ff", energy = 7, shadow = false }
+[parts.light]
+at = [0, 5.8, 0.4]
+transform.rotation = [-52, 180, 0]
+light = { color = "#dce8ff", energy = 26, range = 26, spot = 48 }

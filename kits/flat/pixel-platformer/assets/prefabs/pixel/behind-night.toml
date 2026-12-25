@@ -1,0 +1,8 @@
+# The sea and the jungle of `pixel/behind` by night, with clouds, stars and a moon. Put it where the ground is. The camera gets
+# the `background` "#10183c", which is the colour of this sky, so that it has no end however high somebody climbs.
+spawned = true
+parts.jungle = { at = [0, -8.5], sprite = { image = "sprites/pixel/night.webp", frame = "jungle", layer = -60, lighting = "unlit" }, parallax = { factor = [0.45, 0.6], repeat_x = true } }
+parts.jungle-below = { at = [0, -8.5], sprite = { image = "sprites/pixel/night.webp", region = [16, 220, 8, 8], size = [16, 30], pivot = [0.5, 1], layer = -60, lighting = "unlit" }, parallax = { factor = [0.45, 0.6], repeat_x = true } }
+parts.moon = { at = [4.5, 2.4], sprite = { image = "sprites/pixel/night.webp", frame = "moon", layer = -78, lighting = "unlit" }, parallax.factor = [0.04, 0.12] }
+parts.sky = { at = [0, -3.6], sprite = { image = "sprites/pixel/night.webp", frame = "sky", layer = -80, lighting = "unlit" }, parallax = { factor = [0.12, 0.2], repeat_x = true } }
+parts.sky-below = { at = [0, -3.6], sprite = { image = "sprites/pixel/night.webp", region = [16, 425, 8, 8], size = [16, 30], pivot = [0.5, 1], layer = -80, lighting = "unlit" }, parallax = { factor = [0.12, 0.2], repeat_x = true } }

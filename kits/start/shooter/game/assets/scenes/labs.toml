@@ -1,0 +1,160 @@
+# The second sector: a rifle, a dark hall, and a weapon that draws everything to it.
+[values]
+map = """
+######################m############
+##################R.ww.ww.R########
+##################.P..A....########
+##################R.v...v.R########
+##################i.....c.i########
+##jK.K.K.K.Kj#########6############
+##.s...s...s.####...........#######
+##....c.....E####...iGGGi.N.#######
+##r.o.c.o.o..####.J.........#V..p##
+##.s.......s.4l.5.Jz..O..z..8.lX.T#
+##.....sF....####.J.......c.#U...##
+##cLLL..F...e####^.c.n.n....#######
+########3########^..i.z.i.N.#######
+########.########j...j...h.y#######
+#######=.T############7############
+#######=l#############.############
+########.#############'############
+########2#M###f.#B.Bg....B.D#######
+#####uu.....q.QlZ.cl..hth...#######
+#Ul.#..t...l..j.#........lC.#######
+#.@.1.Hh.W..i####LLL.V.r...y#######
+#p.y#..l..ht.###########==#########
+#####...d...q######################
+######==##==#######################
+"""
+
+# The storey above: `-` is the open air of a high hall, and `.` a gallery.
+above = """
+                                   
+                                   
+                                   
+                                   
+                                   
+                ##=========##      
+                #f..Y...Y..j#      
+                #.---------.=      
+                #.---------.=      
+                #.---------Y=      
+                #.---------.=      
+                # ---------.=      
+                # ---------Y=      
+                #----------.#      
+                ###=======###      
+                                   
+                                   
+                                   
+                                   
+                                   
+                                   
+                                   
+                                   
+                                   
+"""
+
+[entities.level]
+prefab = "station"
+plan.rows = "$map"
+plan.upper = ["$above"]
+plan.seed = 9
+plan.look.colors = { "#dedeea" = "#c3d2dc", "#6972a0" = "#2a7f8c", "#ffb449" = "#3fe0cc", "#555a73" = "#46566a", "#4a4d5b" = "#33404d", "#a5adcf" = "#86a3b3" }
+[entities.level.plan.legend]
+z = "lamps/high-white"
+s = "lamps/dead"
+v = "lamps/violet"
+W = "pickups/rifle"
+A = "pickups/well"
+K = "things/sleeper"
+
+[entities.player]
+prefab = "hero"
+at = { letter = "@", rows = "$map", step = 3 }
+arms.weapons = ["weapons/pistol", "weapons/shotgun"]
+
+[entities.eyes]
+prefab = "eyes"
+rig = { target = "player", yaw = -90 }
+
+[entities.sky]
+prefab = "light-base"
+sky = { ambient = 0.8, glow = 0.9, contrast = 1.1, vignette = 0.3, exposure = 0.35 }
+music = { name = "fight" }
+battle = { marks = false }
+hit_feel = { flash = "#ff7a3a30", flash_ticks = [2, 4] }
+
+[entities.outside]
+prefab = "things/moon"
+
+[entities.air]
+prefab = "ambience-machines"
+
+[entities.lever]
+prefab = "things/lever"
+at = { letter = "E", rows = "$map", step = 3 }
+transform.rotation = [0, 90, 0]
+# --- The story. All that a cue can do: `agentengine describe Cue`.
+[entities.lever.cue]
+by_hand = true
+after = ["dark"]
+says = ["Ada: Let there be light. Oh. They were only asleep."]
+sound = "power"
+seals = "3"
+most = 3
+foes = [{ prefab = "machines/gunner", at = "K", count = 5, after = 1.6, every = 1.5 }]
+[entities.lever.cue.sets]
+sky.sky = { ambient = 0.8, exposure = 0.35 }
+"level.dead.light".light.energy = 5
+"level.dead.panel".material.energy = 3
+"eyes.torch".light.energy = 0
+
+[entities.hello]
+cue = { waits = 1, says = ["Ada: The laboratories. They built the minds of all these machines down here."], task = "Find a way through the laboratories", goal = "W", shuts = { 3 = "No power", 4 = "No power", 5 = "Sealed", 6 = "Sealed", 7 = "Sealed", 8 = "The lift is locked" } }
+[entities.rifle]
+cue = { on = "W", says = ["Ada: That one shoots for as long as you hold it. Good for whatever flies."], seals = "12", foes = [{ prefab = "machines/drone", at = "H", count = 4, after = 1.5, every = 2.5 }] }
+[entities.north]
+cue = { after = ["rifle"], says = ["Ada: The hall in the north has no light. Its lever is at the far end."], task = "Bring back the light", goal = "3", opens = "3", saves = true }
+[entities.dark]
+[entities.dark.cue]
+on = "F"
+after = ["north"]
+says = ["Ada: Do not look at them. They are switched off. I think."]
+task = "Throw the lever"
+goal = "E"
+[entities.dark.cue.sets]
+sky.sky = { ambient = 0.09, exposure = -0.1 }
+"eyes.torch".light.energy = 6
+[entities.on]
+cue = { after = ["lever"], says = ["Ada: Go on to the east, under the glass."], task = "Go to the great hall", goal = "5", opens = "45" }
+[entities.hall]
+cue = { on = "J", after = ["on"], seals = "5", says = ["Ada: Above you!"], most = 5, foes = [
+    { prefab = "machines/drone", at = "Y", count = 3, every = 2 },
+    { prefab = "machines/gunner", at = "N", count = 2, after = 6, every = 3 },
+    { prefab = "machines/bomber", at = "N", count = 3, after = 12, every = 1.5 },
+] }
+[entities.search]
+cue = { after = ["hall"], says = ["Ada: The lift takes orders only from the gravity laboratory, in the north.", "Ada: And somebody knocks behind the door in the south."], opens = "67", task = "Go to the gravity laboratory", goal = "A", saves = true }
+[entities.well]
+cue = { on = "A", after = ["search"], says = ["Ada: They bent gravity with that. Throw it where many of them are!"], seals = "6", most = 7, foes = [
+    { prefab = "machines/bomber", at = "R", count = 9, after = 2, every = 0.6 },
+    { prefab = "machines/drone", at = "R", count = 2, after = 8 },
+] }
+[entities.back]
+cue = { after = ["well"], says = ["Ada: The lift is yours. Quick!"], opens = "8", task = "Take the lift", goal = "X", saves = true }
+[entities.last]
+cue = { on = "GJN", after = ["back"], says = ["Ada: They have heard you. All of them."], seals = "68", most = 6, foes = [
+    { prefab = "machines/bomber", at = "NJ", count = 5, after = 1 },
+    { prefab = "machines/loader", at = "J", after = 3 },
+    { prefab = "machines/gunner", at = "Y", count = 3, after = 6, every = 3 },
+    { prefab = "machines/drone", at = "Y", count = 2, after = 12 },
+] }
+[entities.crew]
+prefab = "things/crew"
+at = { letter = "C", rows = "$map", step = 3 }
+cue = { by_hand = true, counts = "crew", says = ["Noor: I read the new orders. People make faults, so people have to go.", "Noor: Our own machine wrote that. It wanted to do its work well."] }
+[entities.secret]
+cue = { on = "Q", counts = "secrets" }
+[entities.lift]
+cue = { on = "X", after = ["last"], wins = "They sleep again: A new weapon, and a way into the garden." }

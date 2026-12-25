@@ -1,0 +1,6 @@
+# A fire on legs, with its light, which throws shadows. The scene needs an `ambient2`, which says how bright it is elsewhere.
+spawned = true
+sprite = { image = "sprites/dungeon/things.webp", layer = 2, by_y = true, lighting = "unlit" }
+sprite_animation = { clip = "brazier" }
+collider2 = { shape.box.size = [0.7, 0.4], offset = [0, 0.2] }
+parts.light = { at = [0, 0.6], light2 = { color = "#ffa95c", radius = 7.5, energy = 1.2, size = 0.5 } }

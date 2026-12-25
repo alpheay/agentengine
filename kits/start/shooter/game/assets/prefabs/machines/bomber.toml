@@ -1,0 +1,17 @@
+# Small, rusty, on long legs and in a hurry. It runs to you, hisses, and bursts. Shoot it early, best beside its friends.
+# With shorter legs its feet would slide at this speed.
+spawned = true
+extends = "robot-rusty"
+build = { height = 0.74, width = 0.95, head = 1.35, legs = 1.25 }
+health = { most = 24, team = "machines" }
+collider = { shape.capsule = { radius = 0.34, height = 1.35 }, offset = [0, 0.68, 0] }
+enemy = { style = "burst", walk = 2.4, run = 4, sight = 24, bomb = { harm = 26, blast = 3, fuse = 0.7, push = 7 } }
+foe = { points = 75, lies = 0.15, sound = "explosion-small", drops = { "pickups/repair" = 0.2 } }
+surface = "metal"
+
+[parts.lamp]
+at = [0, 0, 0]
+attached = { bone = "chest", position = [0, 0.1, -0.3] }
+mesh.ball.radius = 0.1
+material = { color = "#200000", emission = "#ff3018", energy = 4 }
+light = { color = "#ff3a1c", energy = 1.6, range = 4 }

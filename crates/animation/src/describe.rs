@@ -2,8 +2,7 @@
 use crate::clip::Clip;
 use crate::rig::{Rig, Shown};
 use crate::skeleton::Skeleton;
-use crate::space;
-use crate::space::By;
+use crate::space::{self, By};
 use agentengine_assets::{Alpha, LightKind, Model};
 use agentengine_core::{Transform3D, Vec3};
 use std::fmt::Write;
@@ -36,7 +35,7 @@ fn write_all(text: &mut String, model: &Model, rig: &Rig, size: Vec3, warnings: 
     writeln!(
         text,
         "faces: {}",
-        facing(&rig.skeleton).map_or("unknown", |front| if front.z > 0.0 { "+Z" } else { "-Z" })
+        rig.skeleton.facing().map_or("unknown", |front| if front.z > 0.0 { "+Z" } else { "-Z" })
     )?;
     let triangles: u32 = model.meshes.iter().flat_map(|mesh| &mesh.surfaces).map(|surface| surface.indices / 3).sum();
     writeln!(text, "meshes: {}, with {} vertices and {triangles} triangles", model.meshes.len(), model.vertices)?;
@@ -101,7 +100,10 @@ fn write_all(text: &mut String, model: &Model, rig: &Rig, size: Vec3, warnings: 
             write!(text, ", events: {}", events.join(", "))?;
         }
         writeln!(text)?;
-        check_clip(rig, clip, size.y, warnings);
+        // A file with nothing but clips is as high as its bones.
+        let top = |bone: usize| rig.skeleton.rest.position(&rig.skeleton, bone).y;
+        let height = if size.y > 0.0 { size.y } else { (0..rig.skeleton.len()).map(top).fold(0.0, f32::max) };
+        check_clip(rig, clip, height, warnings);
     }
     Ok(())
 }
@@ -138,12 +140,6 @@ fn tree(text: &mut String, skeleton: &Skeleton) -> std::fmt::Result {
     Ok(())
 }
 
-/// The way a body looks, from its left and right side.
-fn facing(skeleton: &Skeleton) -> Option<Vec3> {
-    // Left, up and forward: with left at -X, forward is -Z.
-    crate::retarget::left(skeleton).map(|left| Vec3::UP.cross(left).by(-1.0))
-}
-
 fn general(model: &Model, rig: &Rig, low: Vec3, size: Vec3, warnings: &mut Vec<String>) {
     let height = size.y.max(size.x).max(size.z);
     if height > 20.0 || (height > 0.0 && height < 0.05) {
@@ -151,7 +147,7 @@ fn general(model: &Model, rig: &Rig, low: Vec3, size: Vec3, warnings: &mut Vec<S
         let scale = if height > 20.0 { 0.01 } else { 100.0 };
         warnings.push(format!("it is {height:.2} m large. {fix}write `scale = {scale}` below [figure] in its graph"));
     }
-    if facing(&rig.skeleton).is_some_and(|front| front.z > 0.5) {
+    if rig.skeleton.facing().is_some_and(|front| front.z > 0.5) {
         warnings.push("it faces +Z, but forward is -Z. Write `turn = 180` below [figure] in its graph".into());
     }
     for skin in &model.skins {
@@ -170,7 +166,7 @@ fn general(model: &Model, rig: &Rig, low: Vec3, size: Vec3, warnings: &mut Vec<S
     if rig.feet.is_some() && low.y < -0.03 * size.y {
         warnings.push(format!("it stands {:.2} m below the ground. Its feet should be at a height of 0", -low.y));
     }
-    if model.skins.is_empty() && !model.animations.is_empty() && rig.skeleton.len() > 12 {
+    if model.skins.is_empty() && !model.meshes.is_empty() && !model.animations.is_empty() && rig.skeleton.len() > 12 {
         warnings
             .push("nothing bends its meshes, only whole parts move. Export it with its skin if it is a body".into());
     }
@@ -200,12 +196,12 @@ fn check_clip(rig: &Rig, clip: &Clip, height: f32, warnings: &mut Vec<String>) {
             skeleton.bones[widest.1].name, widest.0
         ));
     }
-    if let Some(feet) = rig.feet {
+    if rig.feet.is_some() {
         let mut deepest = (0.0f32, 0.0f32);
         for i in 0..=48 {
             let time = clip.length * i as f32 / 48.0;
             let pose = rig.sample(clip, time);
-            for foot in feet {
+            for foot in rig.all_feet() {
                 let sunk = skeleton.rest.position(skeleton, foot.toe).y - pose.position(skeleton, foot.toe).y;
                 if sunk > deepest.0 {
                     deepest = (sunk, time);

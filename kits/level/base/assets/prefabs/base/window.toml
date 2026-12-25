@@ -1,0 +1,4 @@
+# A window that shows what is outside: the stars, with `light/base`. The glass is so clean that nobody sees it, but
+# shots and people do not get through.
+spawned = true
+mesh.model.file = "models/base/window.glb"

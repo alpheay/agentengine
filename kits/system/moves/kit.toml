@@ -1,0 +1,21 @@
+about = "Plays the movements of any figure by the names that all graphs share, and leaves out what a figure does not have. Other pieces use it, and a game can too."
+tags = ["animation", "movement", "gesture", "wave", "graph", "helper"]
+world = "space"
+use = """
+// In src/state.rs, in `step`, for whoever has an `animator`:
+use crate::kit::moves;
+
+// Once, then back to what it did before. The first name that the figure has counts; `None` if it has none of them:
+moves::play(&mut self.world, step, hero, &["cheer", "wave"], 0.15);
+// The same, but whoever walks goes on with the legs:
+moves::play_over(&mut self.world, step, hero, &["hurt"], 0.1);
+// For as long as it is wanted:
+moves::hold(&mut self.world, step, hero, "block", 0.1);
+moves::stop(&mut self.world, hero, "block", 0.15);
+// Whoever did `die` or `knocked` lies there until it stands up again:
+moves::rise(&mut self.world, step, hero, 0.2);
+// To ask: `moves::shows(&self.world, hero, "strike")`, `moves::time(..)`, `moves::find(..)` with the windows of a clip.
+"""
+
+[picture]
+script = "step 80"

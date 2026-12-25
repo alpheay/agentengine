@@ -1,0 +1,7 @@
+# Clips: idle walk run jump strike hurt die, each with -down, -up and -side, and cheer. Its origin is the ground, and one walks behind it or before it.
+spawned = true
+sprite = { image = "sprites/town/ninja-red.webp", layer = 2, by_y = true }
+sprite_animation = { clip = "idle-down" }
+character2 = { top_down = true, gravity_scale = 0 }
+collider2 = { shape.ball.radius = 0.3, offset = [0, 0.15], friction = 0 }
+parts.shadow = { at = [0, 0.05], sprite = { image = "sprites/town/things.webp", frame = "shadow", layer = 1, tint = "#ffffff60" } }

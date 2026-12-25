@@ -1,0 +1,61 @@
+# Station Nine: the canyon between the halls of a huge station, with gates that open and close.
+floor = -4000
+
+[entities.sky]
+sky = { mood = "space", picture = "skies/nebula.jpg", strength = 1, haze = 0, sun = [52, 215], sun_energy = 1.9, sun_color = "#fff0da", ambient = 30, ambient_color = "#b9c4e2", occlusion = 1, smoothing = "best", glow = 0.6, contrast = 1.05, tint_dark = "#b4bce0" }
+
+[entities.course]
+[entities.course.course]
+laps = 2
+ring = 8
+points = [
+    [0, 0, 0], [0, 0, -120], [0, 2, -240], [40, 6, -350], [140, 8, -410],
+    [260, 8, -410], [360, 2, -350], [400, -8, -240], [400, -14, -120], [370, -14, -10],
+    [400, -8, 100], [420, 0, 220], [380, 8, 330], [280, 12, 390], [160, 10, 390],
+    [50, 4, 340], [6, 0, 230], [0, 0, 115],
+]
+
+# The walls: two kinds in turn, so that they stand in each other where the canyon turns.
+[[entities.course.course.along]]
+put = ["station/wall", "station/wall-tanks"]
+every = 20
+side = [-25, 25]
+[[entities.course.course.along]]
+put = ["station/floor", "station/floor-pipes"]
+every = 20
+side = [0]
+high = -17
+# What stands on the walls.
+[[entities.course.course.along]]
+put = ["station/tower", "station/dish", "station/tower", "station/tower-low"]
+every = 74
+side = [-34, 34]
+high = 18
+[[entities.course.course.along]]
+put = ["station/bridge"]
+at = [330, 780, 1040, 1560]
+side = [0]
+high = 19
+# They leave a way free in the middle, always. `slides` in the prefab says how fast.
+[[entities.course.course.along]]
+put = ["station/gate", "station/gate-wide"]
+at = [185, 655, 900, 1230, 1640]
+side = [0]
+
+[entities.giant]
+prefab = "space/planet-giant"
+at = [500, 500, -2600]
+transform.rotation = [0, 0, 18]
+transform.scale = [12, 12, 12]
+[entities.violet]
+prefab = "space/planet-violet"
+at = [-1500, 700, 700]
+transform.rotation = [0, 40, 20]
+transform.scale = [3, 3, 3]
+
+[entities.place]
+prefab = "ambience-space"
+
+[entities.camera]
+prefab = "flight-camera"
+camera.far = 7000

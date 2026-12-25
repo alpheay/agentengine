@@ -1,0 +1,172 @@
+# Tiles of 16 pixels, seen from above at a slant. `wall` is two cells high: `wall-top` has the upper halves, for a second
+# layer one cell higher. Below a wall belongs `floor-under`. The floor has a shadow below a wall, and `water`, `lava` and `slime` find their sides and move.
+# On a wall: `banner-red`, -blue, -green, -yellow, `goo` above `goo-base`, `fountain-water` or -lava with `basin-water` below it.
+pixels_per_unit = 16
+grid = { size = [16, 16] }
+terrains.wall = { kind = "blob", tiles = "0-46", tags = ["solid"], vary = { 15 = [15, 15, 15, 15, 15, 15, 15, 15, 15, 47, 48] } }
+terrains.wall-top = { kind = "blob", tiles = "49-95" }
+terrains.floor = { kind = "sides", tiles = "96-111", joins = ["spikes", "hole", "ladder-down", "stairs", "basin-water", "basin-lava", "goo-base"], vary = { 111 = [111, 111, 111, 111, 111, 111, 111, 111, 111, 111, 111, 111, 111, 111, 111, 111, 111, 111, 111, 111, 111, 111, 111, 111, 111, 111, 111, 111, 111, 111, 112, 113, 114, 115, 116, 117, 118], 110 = [110, 110, 110, 119, 120, 121] } }
+terrains.floor-under = { kind = "one", tiles = [122] }
+terrains.hole = { kind = "one", tiles = [123], tags = ["hole"] }
+terrains.ladder-down = { kind = "one", tiles = [124] }
+terrains.stairs = { kind = "one", tiles = [125] }
+terrains.banner-red = { kind = "one", tiles = [126] }
+terrains.banner-blue = { kind = "one", tiles = [127] }
+terrains.banner-green = { kind = "one", tiles = [128] }
+terrains.banner-yellow = { kind = "one", tiles = [129] }
+terrains.spikes = { kind = "one", tiles = [130], tags = ["spikes"], joins = ["floor"] }
+terrains.fountain-water = { kind = "one", tiles = [134] }
+terrains.basin-water = { kind = "one", tiles = [137] }
+terrains.fountain-lava = { kind = "one", tiles = [140] }
+terrains.basin-lava = { kind = "one", tiles = [143] }
+terrains.fountain-top = { kind = "one", tiles = [146] }
+terrains.goo = { kind = "one", tiles = [147] }
+terrains.goo-base = { kind = "one", tiles = [148] }
+terrains.water = { kind = "sides", tiles = "149-164", tags = ["water"], vary = { 164 = [164, 165, 166], 163 = [163, 167, 168], 160 = [160, 169, 170] } }
+terrains.lava = { kind = "sides", tiles = "281-296", tags = ["lava"], vary = { 296 = [296, 297, 298], 295 = [295, 299, 300], 292 = [292, 301, 302] } }
+terrains.slime = { kind = "sides", tiles = "413-428", tags = ["slime"], vary = { 428 = [428, 429, 430], 427 = [427, 431, 432], 424 = [424, 433, 434] } }
+
+clips.spikes = { frames = [130, 131, 132, 133, 132, 131], seconds = [1.2, 0.4, 0.05, 0.9, 0.06, 0.06] }
+clips.fountain-water = { frames = "134-136", fps = 8 }
+clips.basin-water = { frames = "137-139", fps = 8 }
+clips.fountain-lava = { frames = "140-142", fps = 8 }
+clips.basin-lava = { frames = "143-145", fps = 8 }
+clips.water-0 = { frames = [149, 171, 172, 173, 174, 175], fps = 6 }
+clips.water-1 = { frames = [150, 176, 177, 178, 179, 180], fps = 6 }
+clips.water-2 = { frames = [151, 181, 182, 183, 184, 185], fps = 6 }
+clips.water-3 = { frames = [152, 186, 187, 188, 189, 190], fps = 6 }
+clips.water-4 = { frames = [153, 191, 192, 193, 194, 195], fps = 6 }
+clips.water-5 = { frames = [154, 196, 197, 198, 199, 200], fps = 6 }
+clips.water-6 = { frames = [155, 201, 202, 203, 204, 205], fps = 6 }
+clips.water-7 = { frames = [156, 206, 207, 208, 209, 210], fps = 6 }
+clips.water-8 = { frames = [157, 211, 212, 213, 214, 215], fps = 6 }
+clips.water-9 = { frames = [158, 216, 217, 218, 219, 220], fps = 6 }
+clips.water-10 = { frames = [159, 221, 222, 223, 224, 225], fps = 6 }
+clips.water-11 = { frames = [160, 226, 227, 228, 229, 230], fps = 6 }
+clips.water-12 = { frames = [161, 231, 232, 233, 234, 235], fps = 6 }
+clips.water-13 = { frames = [162, 236, 237, 238, 239, 240], fps = 6 }
+clips.water-14 = { frames = [163, 241, 242, 243, 244, 245], fps = 6 }
+clips.water-15 = { frames = [164, 246, 247, 248, 249, 250], fps = 6 }
+clips.water-16 = { frames = [165, 251, 252, 253, 254, 255], fps = 6 }
+clips.water-17 = { frames = [166, 256, 257, 258, 259, 260], fps = 6 }
+clips.water-18 = { frames = [167, 261, 262, 263, 264, 265], fps = 6 }
+clips.water-19 = { frames = [168, 266, 267, 268, 269, 270], fps = 6 }
+clips.water-20 = { frames = [169, 271, 272, 273, 274, 275], fps = 6 }
+clips.water-21 = { frames = [170, 276, 277, 278, 279, 280], fps = 6 }
+clips.lava-0 = { frames = [281, 303, 304, 305, 306, 307], fps = 6 }
+clips.lava-1 = { frames = [282, 308, 309, 310, 311, 312], fps = 6 }
+clips.lava-2 = { frames = [283, 313, 314, 315, 316, 317], fps = 6 }
+clips.lava-3 = { frames = [284, 318, 319, 320, 321, 322], fps = 6 }
+clips.lava-4 = { frames = [285, 323, 324, 325, 326, 327], fps = 6 }
+clips.lava-5 = { frames = [286, 328, 329, 330, 331, 332], fps = 6 }
+clips.lava-6 = { frames = [287, 333, 334, 335, 336, 337], fps = 6 }
+clips.lava-7 = { frames = [288, 338, 339, 340, 341, 342], fps = 6 }
+clips.lava-8 = { frames = [289, 343, 344, 345, 346, 347], fps = 6 }
+clips.lava-9 = { frames = [290, 348, 349, 350, 351, 352], fps = 6 }
+clips.lava-10 = { frames = [291, 353, 354, 355, 356, 357], fps = 6 }
+clips.lava-11 = { frames = [292, 358, 359, 360, 361, 362], fps = 6 }
+clips.lava-12 = { frames = [293, 363, 364, 365, 366, 367], fps = 6 }
+clips.lava-13 = { frames = [294, 368, 369, 370, 371, 372], fps = 6 }
+clips.lava-14 = { frames = [295, 373, 374, 375, 376, 377], fps = 6 }
+clips.lava-15 = { frames = [296, 378, 379, 380, 381, 382], fps = 6 }
+clips.lava-16 = { frames = [297, 383, 384, 385, 386, 387], fps = 6 }
+clips.lava-17 = { frames = [298, 388, 389, 390, 391, 392], fps = 6 }
+clips.lava-18 = { frames = [299, 393, 394, 395, 396, 397], fps = 6 }
+clips.lava-19 = { frames = [300, 398, 399, 400, 401, 402], fps = 6 }
+clips.lava-20 = { frames = [301, 403, 404, 405, 406, 407], fps = 6 }
+clips.lava-21 = { frames = [302, 408, 409, 410, 411, 412], fps = 6 }
+clips.slime-0 = { frames = [413, 435, 436, 437, 438, 439], fps = 6 }
+clips.slime-1 = { frames = [414, 440, 441, 442, 443, 444], fps = 6 }
+clips.slime-2 = { frames = [415, 445, 446, 447, 448, 449], fps = 6 }
+clips.slime-3 = { frames = [416, 450, 451, 452, 453, 454], fps = 6 }
+clips.slime-4 = { frames = [417, 455, 456, 457, 458, 459], fps = 6 }
+clips.slime-5 = { frames = [418, 460, 461, 462, 463, 464], fps = 6 }
+clips.slime-6 = { frames = [419, 465, 466, 467, 468, 469], fps = 6 }
+clips.slime-7 = { frames = [420, 470, 471, 472, 473, 474], fps = 6 }
+clips.slime-8 = { frames = [421, 475, 476, 477, 478, 479], fps = 6 }
+clips.slime-9 = { frames = [422, 480, 481, 482, 483, 484], fps = 6 }
+clips.slime-10 = { frames = [423, 485, 486, 487, 488, 489], fps = 6 }
+clips.slime-11 = { frames = [424, 490, 491, 492, 493, 494], fps = 6 }
+clips.slime-12 = { frames = [425, 495, 496, 497, 498, 499], fps = 6 }
+clips.slime-13 = { frames = [426, 500, 501, 502, 503, 504], fps = 6 }
+clips.slime-14 = { frames = [427, 505, 506, 507, 508, 509], fps = 6 }
+clips.slime-15 = { frames = [428, 510, 511, 512, 513, 514], fps = 6 }
+clips.slime-16 = { frames = [429, 515, 516, 517, 518, 519], fps = 6 }
+clips.slime-17 = { frames = [430, 520, 521, 522, 523, 524], fps = 6 }
+clips.slime-18 = { frames = [431, 525, 526, 527, 528, 529], fps = 6 }
+clips.slime-19 = { frames = [432, 530, 531, 532, 533, 534], fps = 6 }
+clips.slime-20 = { frames = [433, 535, 536, 537, 538, 539], fps = 6 }
+clips.slime-21 = { frames = [434, 540, 541, 542, 543, 544], fps = 6 }
+
+[moving]
+130 = "spikes"
+134 = "fountain-water"
+137 = "basin-water"
+140 = "fountain-lava"
+143 = "basin-lava"
+149 = "water-0"
+150 = "water-1"
+151 = "water-2"
+152 = "water-3"
+153 = "water-4"
+154 = "water-5"
+155 = "water-6"
+156 = "water-7"
+157 = "water-8"
+158 = "water-9"
+159 = "water-10"
+160 = "water-11"
+161 = "water-12"
+162 = "water-13"
+163 = "water-14"
+164 = "water-15"
+165 = "water-16"
+166 = "water-17"
+167 = "water-18"
+168 = "water-19"
+169 = "water-20"
+170 = "water-21"
+281 = "lava-0"
+282 = "lava-1"
+283 = "lava-2"
+284 = "lava-3"
+285 = "lava-4"
+286 = "lava-5"
+287 = "lava-6"
+288 = "lava-7"
+289 = "lava-8"
+290 = "lava-9"
+291 = "lava-10"
+292 = "lava-11"
+293 = "lava-12"
+294 = "lava-13"
+295 = "lava-14"
+296 = "lava-15"
+297 = "lava-16"
+298 = "lava-17"
+299 = "lava-18"
+300 = "lava-19"
+301 = "lava-20"
+302 = "lava-21"
+413 = "slime-0"
+414 = "slime-1"
+415 = "slime-2"
+416 = "slime-3"
+417 = "slime-4"
+418 = "slime-5"
+419 = "slime-6"
+420 = "slime-7"
+421 = "slime-8"
+422 = "slime-9"
+423 = "slime-10"
+424 = "slime-11"
+425 = "slime-12"
+426 = "slime-13"
+427 = "slime-14"
+428 = "slime-15"
+429 = "slime-16"
+430 = "slime-17"
+431 = "slime-18"
+432 = "slime-19"
+433 = "slime-20"
+434 = "slime-21"

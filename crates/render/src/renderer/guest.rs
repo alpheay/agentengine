@@ -1,4 +1,5 @@
 //! A place in the scene for things that draw themselves, such as particles.
+use super::halves::{Merge, Part, Step, split};
 use super::world::World;
 use super::{Gpu, Graph, Plan, Result, ScenePass, View, materials};
 use crate::pose::*;
@@ -14,6 +15,10 @@ pub trait Guest {
     /// Draw one of the offers. Bind groups 0 (frame) and 2 (light) are those of the scene, and for an offer that
     /// `reads_scene` group 3 is the picture and the depth of the solid scene. Group 1 and the vertex buffers are free.
     fn draw(&self, pass: &mut RenderPass<'_>, offer: usize);
+    /// The same at half size: into a target of [`Renderer::GUEST_HALF`](super::Renderer::GUEST_HALF) with one sample and
+    /// no depth, blended as premultiplied colour. The depth in group 3 is still that of whole pixels. Only for offers
+    /// with [`Offer::half`].
+    fn draw_half(&self, _pass: &mut RenderPass<'_>, _offer: usize) {}
 }
 
 #[derive(Clone, Debug, Default)]
@@ -33,6 +38,51 @@ pub struct Offer {
     /// From [`Sight::distance`]. Farther ones are drawn first, and equal ones in the order of the list.
     pub distance: f64,
     pub reads_scene: bool,
+    /// What it covers at most, from [`Sight::area`]. `None` can be anywhere.
+    pub area: Option<Area>,
+    /// Where nearly all of it is. Two offers that do not touch there can change their places in the order.
+    pub body: Option<Area>,
+    /// It is soft enough for [`Guest::draw_half`], and all of it together covers the picture so many times. Where that is
+    /// often, the renderer draws it at half size. 0 is always drawn in full.
+    pub half: f32,
+}
+/// A part of the picture.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Area {
+    /// Left, bottom, right and top. The whole picture goes from -1 to 1.
+    pub sides: [f32; 4],
+    /// The depth of its nearest point. 1 is near and 0 far away.
+    pub near: f32,
+}
+impl Area {
+    pub const WHOLE: Self = Self { sides: [-1., -1., 1., 1.], near: 1. };
+    /// For what draws nothing.
+    pub const NONE: Self = Self { sides: [2., 2., -2., -2.], near: 0. };
+    /// The part of the picture, from 0 to 1.
+    pub fn size(&self) -> f32 {
+        let [left, bottom, right, top] = self.sides;
+        ((right - left) * (top - bottom) * 0.25).max(0.)
+    }
+    pub(super) fn touches(&self, other: &Self) -> bool {
+        let (a, b) = (self.sides, other.sides);
+        a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3]
+    }
+    pub(super) fn with(self, other: Self) -> Self {
+        let (a, b) = (self.sides, other.sides);
+        let sides = [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])];
+        Self { sides, near: self.near.max(other.near) }
+    }
+    /// Left, top, width and height in a picture of this size, with some pixels more on each side.
+    pub(super) fn pixels(&self, size: [u32; 2], more: u32) -> [u32; 4] {
+        let [w, h] = size.map(|v| v as f32);
+        let more = more as f32;
+        let along = |low: f32, high: f32, size: f32| {
+            let low = ((low * 0.5 + 0.5) * size - more).floor().clamp(0., size - 1.);
+            (low as u32, (((high * 0.5 + 0.5) * size + more).ceil().clamp(low + 1., size) - low) as u32)
+        };
+        let ((x, wide), (y, high)) = (along(self.sides[0], self.sides[2], w), along(-self.sides[3], -self.sides[1], h));
+        [x, y, wide, high]
+    }
 }
 
 /// One picture as a guest sees it. Positions are relative to `origin`.
@@ -50,6 +100,8 @@ pub struct Sight<'a> {
     /// The depth of the solid scene without multisampling. Before the picture is drawn it holds the last one that was
     /// kept, see [`Offers::keeps_depth`].
     pub depth: &'a TextureView,
+    /// Whether [`Offer::half`] counts, see [`Renderer::prepare_halves`](super::Renderer::prepare_halves).
+    pub halves: bool,
     parallel: bool,
     planes: [Plane; 6],
     world: &'a World,
@@ -69,6 +121,28 @@ impl Sight<'_> {
         let back = self.camera.axes[2];
         let half = scale(sub(max, min), 0.5);
         -(0..3).map(|i| back[i] * middle[i] + (back[i] * half[i]).abs()).sum::<f64>()
+    }
+    /// The part of the picture that a box covers.
+    pub fn area(&self, min: V3, max: V3) -> Area {
+        let into = self.camera.inverse();
+        let mut area: Option<Area> = None;
+        for corner in 0..8 {
+            let at = into.apply(std::array::from_fn(|i| if corner >> i & 1 == 0 { min[i] } else { max[i] }));
+            let clip =
+                |i: usize| (0..3).map(|c| f64::from(self.clip[c][i]) * at[c]).sum::<f64>() + f64::from(self.clip[3][i]);
+            let w = clip(3);
+            // Part of it is beside or behind the camera.
+            if w <= 1e-6 || clip(2) >= w {
+                return Area::WHOLE;
+            }
+            let [x, y, near] = [0, 1, 2].map(|i| (clip(i) / w) as f32);
+            let point = Area { sides: [x, y, x, y], near };
+            area = Some(area.map_or(point, |area| area.with(point)));
+        }
+        let mut area = area.unwrap_or(Area::WHOLE);
+        area.sides = area.sides.map(|v| v.clamp(-1., 1.));
+        area.near = area.near.clamp(0., 1.);
+        area
     }
     /// The lamps that reach a box, one bit for each entry of the lights in bind group 0.
     pub fn lamps(&self, min: V3, max: V3) -> u32 {
@@ -90,6 +164,8 @@ impl super::Renderer {
     }
     /// The formats that a scene can be drawn in: usually, and with a background that is transparent.
     pub const GUEST_FORMATS: [TextureFormat; 2] = [materials::SCREEN, materials::OUTPUT];
+    /// The format of what is drawn at half size.
+    pub const GUEST_HALF: TextureFormat = materials::HALF;
     /// How a depth buffer of a scene is stored.
     pub const GUEST_DEPTH: TextureFormat = materials::DEPTH;
 }
@@ -97,8 +173,9 @@ impl super::Renderer {
 /// A guest in one picture, with its offers from far to near. Without a guest nothing changes.
 #[derive(Default)]
 pub(super) struct Visit<'a> {
-    guest: Option<&'a dyn Guest>,
-    order: Vec<usize>,
+    pub guest: Option<&'a dyn Guest>,
+    /// What blends, from far to near.
+    pub steps: Vec<Step>,
     offers: Offers,
 }
 impl<'a> Visit<'a> {
@@ -109,6 +186,8 @@ impl<'a> Visit<'a> {
         graph: &mut Graph,
         view: &View,
         clip: [[f32; 4]; 4],
+        plan: &Plan,
+        halves: bool,
     ) -> Result<Self> {
         let Some(guest) = guest else { return Ok(Self::default()) };
         let sight = Sight {
@@ -120,6 +199,7 @@ impl<'a> Visit<'a> {
             samples: pass.quality.samples,
             near: view.near,
             depth: &pass.behind_depth,
+            halves,
             parallel: view.parallel,
             planes: view.frustum(view.near, view.far).planes,
             world: &pass.world,
@@ -128,8 +208,35 @@ impl<'a> Visit<'a> {
         let mut order: Vec<_> = (0..offers.list.len()).collect();
         let key = |i: usize| (offers.list[i].priority, offers.list[i].distance);
         order.sort_by(|&a, &b| before(key(a), key(b)));
-        Ok(Self { guest: Some(guest), order, offers })
+        // The transparent objects of the scene, with the offers where they belong between them.
+        let calls = &plan.transparent;
+        let (mut parts, mut done) = (Vec::with_capacity(order.len() + 1), 0);
+        let whole = |step| Part { step, area: Area::WHOLE, body: Area::WHOLE, half: 0. };
+        for &offer in &order {
+            let own = &offers.list[offer];
+            let count =
+                calls[done..].iter().take_while(|c| before(c.sort, (own.priority, own.distance)).is_le()).count();
+            if count > 0 {
+                parts.push(whole(Step::Calls(done..done + count)));
+                done += count;
+            }
+            let area = own.area.unwrap_or(Area::WHOLE);
+            // The layers need the depth of the scene, which there is for something that reads it.
+            let half = if halves && own.reads_scene { own.half } else { 0. };
+            let body = own.body.unwrap_or(area);
+            parts.push(Part { step: Step::Offer(offer), area, body, half });
+        }
+        if !order.is_empty() && done < calls.len() {
+            parts.push(whole(Step::Calls(done..calls.len())));
+        }
+        let steps = if parts.iter().any(|part| part.half > 0.) {
+            split(parts, pass.half_size())
+        } else {
+            parts.into_iter().map(|part| part.step).collect()
+        };
+        Ok(Self { guest: Some(guest), steps, offers })
     }
+
     /// Whether it needs a copy of the solid scene.
     pub fn apart(&self) -> bool {
         self.offers.keeps_depth || self.offers.list.iter().any(|o| o.reads_scene)
@@ -140,24 +247,25 @@ impl<'a> Visit<'a> {
             scene.shared(pass);
         }
     }
-    /// The transparent objects of the scene, with the offers where they belong between them.
-    pub fn blend(&self, scene: &ScenePass, pass: &mut RenderPass, plan: &Plan) {
+    /// Everything that blends, from far to near.
+    pub fn blend(&self, scene: &ScenePass, pass: &mut RenderPass, plan: &Plan, merge: Option<&Merge>) {
         let calls = &plan.transparent;
-        let Some(guest) = self.guest.filter(|_| !self.order.is_empty()) else {
+        let Some(guest) = self.guest.filter(|_| !self.steps.is_empty()) else {
             return scene.calls(pass, calls, false);
         };
         let half = scene.single_half(calls);
-        let mut done = 0;
-        for &offer in &self.order {
-            let own = &self.offers.list[offer];
-            let count =
-                calls[done..].iter().take_while(|c| before(c.sort, (own.priority, own.distance)).is_le()).count();
-            scene.calls_with(pass, &calls[done..done + count], false, half);
-            done += count;
-            guest.draw(pass, offer);
-            scene.shared(pass);
+        for step in &self.steps {
+            match step {
+                Step::Calls(range) => scene.calls_with(pass, &calls[range.clone()], false, half),
+                Step::Offer(offer) => {
+                    guest.draw(pass, *offer);
+                    scene.shared(pass);
+                }
+                Step::Layer { area, at, .. } => {
+                    merge.iter().for_each(|merge| scene.merge(pass, merge, area, *at));
+                }
+            }
         }
-        scene.calls_with(pass, &calls[done..], false, half);
     }
 }
 fn before(a: (i32, f64), b: (i32, f64)) -> std::cmp::Ordering {

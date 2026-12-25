@@ -1,0 +1,18 @@
+# Three balls of fire that go around a block. One jumps over them. Slower and the other way: `parts.arm.spins.by = [0, -50, 0]`.
+spawned = true
+[parts.block]
+mesh.model.file = "models/platforms/block.glb"
+transform.scale = [0.6, 0.6, 0.6]
+[parts.arm]
+at = [0, 0.45, 0]
+spins.by = [0, 75, 0]
+light = { color = "#ff9a4d", energy = 1.6, range = 8 }
+[parts.arm.parts.one]
+prefab = "islands/fire"
+at = [0.95, 0, 0]
+[parts.arm.parts.two]
+prefab = "islands/fire"
+at = [1.75, 0, 0]
+[parts.arm.parts.three]
+prefab = "islands/fire"
+at = [2.55, 0, 0]

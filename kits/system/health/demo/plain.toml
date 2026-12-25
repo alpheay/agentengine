@@ -1,0 +1,23 @@
+# Three blocks without any art, for the tests.
+[entities.sky]
+sky = { mood = "day", occlusion = 1, smoothing = "best" }
+[entities.camera]
+camera = { fov = 40 }
+at = [0, 3, 8]
+rig = { kind = "orbit", target = "friend", distance = 7 }
+[entities.floor]
+at = [0, -0.5, 0]
+mesh.box.size = [30, 1, 30]
+solid = {}
+[entities.us]
+at = [-2, 0.5, 0]
+mesh.box.size = [1, 1, 1]
+health = { most = 100, team = "us", mercy = 40, heals = 10, rest = 1, takes = { fire = 2, ice = 0 } }
+[entities.friend]
+at = [0, 0.5, 0]
+mesh.box.size = [1, 1, 1]
+health = { most = 100, lost = 40, team = "us" }
+[entities.them]
+at = [2, 0.5, 0]
+mesh.box.size = [1, 1, 1]
+health = { most = 60, team = "them" }

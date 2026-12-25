@@ -1,0 +1,4 @@
+# Polished silver. `roughness = 0.05` is a mirror.
+color = "#e9edf2"
+metallic = 1
+roughness = 0.18

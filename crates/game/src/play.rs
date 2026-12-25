@@ -1,15 +1,21 @@
 //! A game in a test: a player with exact fingers and good eyes.
+use crate::controls::Controls;
 use crate::game::{Game, Sound};
 use crate::host::Host;
 use crate::menu::act_of;
 use crate::picture::Shot;
-use crate::session::{Saves, Session, State};
+use crate::player::Preferences;
+use crate::recording::Standing;
+use crate::rumble::Rumble;
+use crate::saves::{Saves, shared};
+#[cfg(not(feature = "packaged"))]
+use crate::session::Moment;
+use crate::session::{Session, State};
 use crate::view::Sight;
-use agentengine_core::{Fault, Result, Tick, Vec2};
-use agentengine_reflect::{Value, find, write};
+use agentengine_core::{Fault, Result, Tick, Vec2, Vec3};
+use agentengine_reflect::{Reflect, Value, find, write};
 use agentengine_sim::check;
 use agentengine_ui::{Role, State as Seen, Widget};
-use std::collections::BTreeMap;
 use std::path::Path;
 
 /// Drives a game without a window. Only [`shot`](Self::shot) needs a graphics card.
@@ -39,30 +45,68 @@ use std::path::Path;
 /// # }
 /// ```
 ///
+/// A test cannot make a [`Start`](crate::Start). For a position of its own it begins in a [`scene`](Self::scene), or
+/// lays it out with [`set`](Self::set) and [`game_mut`](Self::game_mut), and a recording begins after that.
+///
 /// A panic of the game leaves the test with its own message.
 pub struct Play<G: Game> {
     host: Host<G>,
     sounds: Vec<(Tick, Sound)>,
+    rumbles: Vec<(Tick, Rumble)>,
 }
 
 impl<G: Game> Play<G> {
     pub fn new(seed: u64) -> Result<Self> {
-        Self::start(seed, None)
+        Self::start(seed, None, None)
     }
     /// One of [`Game::scenes`].
     pub fn scene(seed: u64, name: &str) -> Result<Self> {
-        Self::start(seed, Some(name))
+        Self::start(seed, Some(name), None)
     }
-    fn start(seed: u64, scene: Option<&str>) -> Result<Self> {
-        // Cargo starts tests in the folder of their crate.
-        let root = std::env::current_dir()?;
+    /// A game whose files are in this folder, see [`run_in`](crate::run_in).
+    pub fn in_folder(folder: impl AsRef<Path>, seed: u64, scene: Option<&str>) -> Result<Self> {
+        Self::start(seed, scene, Some(folder.as_ref()))
+    }
+    fn start(seed: u64, scene: Option<&str>, folder: Option<&Path>) -> Result<Self> {
+        let root = match folder {
+            Some(folder) => folder.to_owned(),
+            // Cargo starts tests in the folder of their crate. The folder `kits` of the engine has several games in one,
+            // the starting points, and lays the files of each together where only that one looks.
+            None => {
+                let here = std::env::current_dir()?;
+                let own = here.join(".x").join("start").join(G::NAME);
+                if own.join("assets").is_dir() { own } else { here }
+            }
+        };
+        Self::at(root, seed, scene)
+    }
+    pub(crate) fn at(root: std::path::PathBuf, seed: u64, scene: Option<&str>) -> Result<Self> {
+        crate::tuning::keep_apart();
         let mut session = Session::new(seed, scene, root)?;
         session.loud = true;
-        session.saves = Saves::Memory(BTreeMap::new());
-        Ok(Self { host: Host::new(session), sounds: Vec::new() })
+        session.saves = shared(Saves::memory());
+        Ok(Self { host: Host::new(session), sounds: Vec::new(), rumbles: Vec::new() })
     }
 
-    /// Tap an action or a key: the next tick sees it, and it is up again after that.
+    /// The game as it is now, to go [`back`](Self::back) to it. A search for a way through a level makes thousands.
+    #[cfg(not(feature = "packaged"))]
+    pub fn copy(&self) -> Moment<G> {
+        self.host.session.moment()
+    }
+    /// Go on from there, with its tick and its keys. What was heard until now is forgotten.
+    #[cfg(not(feature = "packaged"))]
+    pub fn back(&mut self, copy: &Moment<G>) -> &mut Self {
+        self.host.session.back_to(copy);
+        self.host.menu = crate::menu::Menu::default();
+        self.sounds.clear();
+        self.rumbles.clear();
+        self
+    }
+
+    /// Tap an action or a key: the next tick sees it, and it is up again after that. No tick passes here, that is what
+    /// [`step`](Self::step) is for. In a script of the tool `press jump` has its tick in it, so `press` and `step(20)`
+    /// here are `press jump; step 19` there. Nobody has to translate it: [`record`](Self::record) writes what was
+    /// played.
     ///
     /// Panics if there is none of this name, like all methods here that name one.
     #[track_caller]
@@ -83,9 +127,30 @@ impl<G: Game> Play<G> {
     pub fn axis(&mut self, name: &str, value: f64) -> &mut Self {
         self.expect(|c| c.push(name, Some(value)))
     }
-    /// Put the pointer to a place of the canvas, see [`Frame::size`](crate::Frame::size).
+    /// Put the pointer to a place of the canvas, see [`Frame::size`](crate::Frame::size): 1600 x 900 unless the game wants
+    /// another. It is the only pointer: over a widget the interface has it and the game does not hear of it, as in a
+    /// window. `press("mouse left")` is then a click there.
+    #[track_caller]
     pub fn point(&mut self, x: f32, y: f32) -> &mut Self {
-        self.host.session.controls.point(Vec2::new(x, y));
+        if let Err(fault) = self.host.aim(Vec2::new(x, y)) {
+            panic!("{fault}");
+        }
+        self
+    }
+    /// Put it on a place of the world, wherever that is in the picture: `play.point_at(board.place(cell))?`. In a flat world
+    /// only `x` and `y` count.
+    pub fn point_at(&mut self, place: impl Into<Vec3>) -> Result<&mut Self> {
+        let at = self.host.session.on_canvas(place.into())?;
+        self.host.aim(at)?;
+        Ok(self)
+    }
+    /// Move the mouse by so many points, to the right and down. While the game has captured it, see
+    /// [`Game::mouse`], that turns the view.
+    #[track_caller]
+    pub fn move_mouse(&mut self, x: f32, y: f32) -> &mut Self {
+        if let Err(fault) = self.host.turn(Vec2::new(x, y)) {
+            panic!("{fault}");
+        }
         self
     }
     #[track_caller]
@@ -125,9 +190,11 @@ impl<G: Game> Play<G> {
     }
     pub fn step(&mut self, ticks: u64) -> &mut Self {
         for _ in 0..ticks {
-            self.host.session.step();
+            self.host.step();
             let tick = self.host.session.tick;
-            self.sounds.extend(self.host.session.sounds.drain(..).map(|sound| (tick, sound)));
+            self.sounds.extend(self.host.session.sounds.drain(..).map(|cue| (tick, cue.sound)));
+            self.rumbles.extend(self.host.session.rumbles.drain(..).map(|rumble| (tick, rumble)));
+            self.host.session.stingers.clear();
         }
         self
     }
@@ -187,6 +254,11 @@ impl<G: Game> Play<G> {
         self.host.session.hash()
     }
 
+    /// All that is wrong in the scene files and prefabs, and everything that they name and nobody has, such as a model, a
+    /// graph, a material or a sound: what `agentengine check` tells. It makes each scene once, which takes a moment.
+    pub fn mistakes(&self) -> Vec<Fault> {
+        crate::absent::mistakes(self.host.session.base()).0
+    }
     /// What `step.log` has told, and the faults, as text.
     pub fn log(&self) -> Vec<String> {
         let events = self.host.session.log(Tick(0)).into_iter().map(|(_, event)| event);
@@ -204,6 +276,73 @@ impl<G: Game> Play<G> {
     /// The same with their moments, places and volumes.
     pub fn heard(&self) -> &[(Tick, Sound)] {
         &self.sounds
+    }
+
+    /// Play on, and measure how everything moves meanwhile: whether the camera or a figure trembles between the pictures
+    /// of a fast screen, whether feet slide, how a jump goes, and how soon a key is answered. See
+    /// [`Motion`](crate::motion::Motion).
+    pub fn motion(&mut self, act: impl FnOnce(&mut Self)) -> Result<crate::motion::Motion> {
+        self.host.watch(crate::motion::Watching::default())?;
+        act(self);
+        self.host.watched()
+    }
+    /// Play on, and then judge all of it: art, texts, sounds, animations, cameras, menus and times. See
+    /// [`Critique`](crate::critic::Critique).
+    pub fn critic(&mut self, act: impl FnOnce(&mut Self)) -> Result<crate::critic::Critique> {
+        self.critic_of(&crate::critic::Part::ALL, act)
+    }
+    pub(crate) fn critic_of(
+        &mut self,
+        parts: &[crate::critic::Part],
+        act: impl FnOnce(&mut Self),
+    ) -> Result<crate::critic::Critique> {
+        self.host.tape = Some(Box::new(crate::critic::Tape::new()));
+        act(self);
+        self.host.judge(parts)
+    }
+    /// Write a PNG with pictures of what was judged last, and a number at each place that has a flaw.
+    pub fn critic_sheet(
+        &mut self,
+        critique: &crate::critic::Critique,
+        file: impl AsRef<std::path::Path>,
+    ) -> Result<()> {
+        with_folder(&file)?;
+        self.host.critic_sheet(critique, file.as_ref())
+    }
+    /// Write the curves of it into a PNG, to look at them.
+    pub fn plot(&mut self, motion: &crate::motion::Motion, file: impl AsRef<std::path::Path>) -> Result<()> {
+        with_folder(&file)?;
+        self.host.plot(motion, file.as_ref())
+    }
+
+    /// All [`Step::rumble`](crate::Step::rumble) so far, with their moments.
+    pub fn rumbles(&self) -> &[(Tick, Rumble)] {
+        &self.rumbles
+    }
+
+    /// What [`Step::keep`](crate::Step::keep) has kept for the player: `play.kept::<u32>("levels")?`.
+    pub fn kept<T: Reflect>(&self, name: &str) -> Result<Option<T>> {
+        self.host.session.state.kept.read(name)
+    }
+    /// The same player ends the game and starts it again: with [`keep`](Self::keep) before it, one who has come far.
+    pub fn restart(&mut self) -> Result<&mut Self> {
+        self.host.session.restart(None)?;
+        Ok(self)
+    }
+    /// Let the player have kept this before.
+    pub fn keep(&mut self, name: &str, value: impl Into<Value>) -> &mut Self {
+        if let Err(fault) = self.host.session.change_player(&format!("kept/{name}"), &value.into()) {
+            panic!("{fault}");
+        }
+        self
+    }
+    /// How the player wants it, with what the game says itself.
+    pub fn preferences(&self) -> Preferences {
+        self.host.session.preferences()
+    }
+    /// The keys, as [`Game::controls`] sees them.
+    pub fn controls(&self) -> &Controls {
+        &self.host.session.controls
     }
 
     /// The picture of the player as data: which entity is where, what hides it, and all texts. See the README.
@@ -231,7 +370,46 @@ impl<G: Game> Play<G> {
     pub fn shot_of(&mut self, file: impl AsRef<Path>, view: &str) -> Result<()> {
         let sight = Sight::parse(&view.into(), self.host.session.world())?;
         let shot = Shot { sight, ..Shot::new(self.host.size) };
+        with_folder(&file)?;
         self.host.take(&shot)?.write_png(file)
+    }
+
+    /// Write what was played since the start as a recording. In `tests/` it is a test: `agentengine test` plays it, tells
+    /// how it ends and fails when the game does anything else. An older file is replaced.
+    ///
+    /// ```no_run
+    /// # fn way<G: agentengine_game::Game>() -> agentengine_core::Result<()> {
+    /// let mut play = agentengine_game::Play::<G>::scene(1, "temple")?;
+    /// play.hold("right").step(90).press("jump").step(40);
+    /// play.record_win("tests/temple.replay")?; // Or `record`, wherever it ends.
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// What [`set`](Self::set), [`game_mut`](Self::game_mut) and `back` do is no command, so a recording begins after the
+    /// last of them.
+    pub fn record(&self, file: impl AsRef<Path>) -> Result<()> {
+        let replay = self.host.session.recorded().filter(|replay| replay.until > replay.from);
+        let replay = replay.ok_or_else(|| {
+            Fault::new("nothing was played since the start or the last change of the state").fix("`step` first")
+        })?;
+        with_folder(&file)?;
+        Ok(std::fs::write(file, replay.to_bytes())?)
+    }
+    /// The same for a game that is won now, and a fault for any other. [`Game::playtest`] has to say what won is. From then
+    /// on `agentengine test` fails when this is not won any more.
+    pub fn record_win(&self, file: impl AsRef<Path>) -> Result<()> {
+        let now = self.tick().0;
+        match Standing::of(self.game()) {
+            Some(Standing::Won) => self.record(file),
+            Some(Standing::Lost) => Err(Fault::new(format!("the game is lost at tick {now}"))),
+            Some(Standing::Running) => {
+                Err(Fault::new(format!("the game is not won at tick {now}"))
+                    .fix("play on: `play.until(600, |game| ..)?`"))
+            }
+            None => Err(Fault::new("the game does not say when it is won")
+                .fix("say it in `Game::playtest`: `bot.won(self.won)`, and `bot.lost(..)`")),
+        }
     }
 
     /// Everything since the start gives the same result once more, and a saved state goes on in the same way.
@@ -249,9 +427,9 @@ impl<G: Game> Play<G> {
             .fix("look for what is not part of the state: a static, a clock, a HashMap, a skipped field"));
         }
         let mut copy = self.host.session.copy()?;
-        let mut same = self.host.session.copy()?;
         // One that was saved and loaded twice, and one that goes on.
-        copy = copy.copy()?;
+        let mut same = self.host.session.saved()?;
+        same = same.saved()?;
         for _ in 0..60 {
             copy.step();
             same.step();
@@ -262,4 +440,9 @@ impl<G: Game> Play<G> {
         }
         Ok(())
     }
+}
+
+/// The folder of a picture is made, as the command line does it.
+fn with_folder(file: &impl AsRef<Path>) -> Result<()> {
+    file.as_ref().parent().map_or(Ok(()), |folder| Ok(std::fs::create_dir_all(folder)?))
 }

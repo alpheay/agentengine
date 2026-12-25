@@ -1,0 +1,5 @@
+name = "Great fire"
+about = "Isolde burns a cell and the four around it."
+icon = "fire"
+who = "mage"
+add = { "strike/area" = "cross" }

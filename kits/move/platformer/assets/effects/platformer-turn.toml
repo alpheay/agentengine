@@ -1,0 +1,18 @@
+about = "Dust under the shoes of somebody who turns round while running."
+duration = 0.12
+loop = false
+flat = true
+[emitters.puff]
+rate = 70
+shape = { box = { size = [0.4, 0.04, 0] } }
+offset = [0, 0.05, 0]
+direction = [0, 1, 0]
+spread = 60
+lifetime = [0.2, 0.4]
+speed = [0.4, 1.4]
+drag = 3
+size = { value = [0.12, 0.24], over_life = [[0, 0.7], [0.3, 1], [1, 0]] }
+color = "#ffffff"
+alpha = [[0, 0.95], [0.7, 0.8], [1, 0]]
+texture = "disc"
+lit = true

@@ -1,0 +1,5 @@
+# A television for a cupboard.
+spawned = true
+mesh.model.file = "models/home/television.glb"
+surface = "metal"
+collider = { shape.box.size = [1.35, 0.96, 0.3], offset = [0, 0.48, 0] }

@@ -1,22 +1,22 @@
 //! The particles of a world: they follow its emitters, and draw themselves inside a scene or a flat game.
-use crate::bake::{Baked, BakedSource, Reach, Surroundings};
-use crate::draw::{FLAT_LIT, FlatTarget, Look, Pipelines, flat_name};
+use crate::bake::{Baked, BakedSource, Reach, Surroundings, Walls};
+use crate::draw::{FLAT_LIT, FlatTarget, HALF, Look, Pipelines, flat_name};
 use crate::emitters::{Emitters, Emitting};
 use crate::layout::{BLOCK, Eye, RIBBON, Seen, Show, Step, TRAIL};
 use crate::meshes::Models;
 use crate::simulate::{Behind, Simulation};
 use crate::stage::{Drawn, Item, Shape, Stages};
 use crate::store::{Store, Stream};
-use crate::textures::{self, Picture};
+use crate::textures::{self, Detail, Picture};
 use crate::timing::Moment;
 use crate::track::{Places, Track, blend};
-use crate::{Blend, Draw, Effect, Form, Sheet, library};
+use crate::{Amount, Blend, Draw, Effect, Form, Sheet, library};
 use agentengine_core::{Fault, Result, Vec2};
 use agentengine_gpu::{Gpu, Graph, wgpu::*};
 use agentengine_reflect::closest;
-use agentengine_render::{Guest, Mesh, Offer, Offers, Pose, Renderer, Sight};
+use agentengine_render::{Area, Guest, Mesh, Offer, Offers, Pose, Renderer, Sight};
 use agentengine_world::{Entity, World};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
 /// One emitter component and its particles, also after its entity is gone.
@@ -37,6 +37,9 @@ pub struct Particles {
     corners: Buffer,
     textures: BTreeMap<String, usize>,
     pictures: Vec<TextureView>,
+    details: Vec<Detail>,
+    /// See [`set_halves`](Self::set_halves).
+    halves: bool,
     sheets: BTreeMap<String, Option<Sheet>>,
     tables_changed: bool,
     pub(crate) store: Store,
@@ -47,12 +50,16 @@ pub struct Particles {
     pub(crate) runs: Vec<Run>,
     pub(crate) now: Option<i64>,
     weight: f32,
+    /// Emitters that a scene does not show.
+    hidden: BTreeSet<Entity>,
     /// The last picture of a scene and that of a flat game, which can be recorded one within the other.
     scene: Option<Drawn>,
     flat: Option<Drawn>,
     /// The camera of the last picture and where its zero was.
     pub(crate) eye: Option<View>,
 }
+/// The lowest and the highest corner of a box.
+pub(crate) type Corners = ([f64; 3], [f64; 3]);
 /// How the last picture was seen.
 #[derive(Clone)]
 pub(crate) struct View {
@@ -123,6 +130,8 @@ impl Particles {
             corners: agentengine_gpu::initialized(gpu, "particle meshes", &[0; 32], BufferUsages::VERTEX)?,
             textures: BTreeMap::new(),
             pictures: Vec::new(),
+            details: Vec::new(),
+            halves: false,
             sheets: BTreeMap::new(),
             tables_changed: true,
             store: Store::new(gpu)?,
@@ -133,6 +142,7 @@ impl Particles {
             runs: Vec::new(),
             now: None,
             weight: 1.,
+            hidden: BTreeSet::new(),
             scene: None,
             flat: None,
             eye: None,
@@ -150,7 +160,18 @@ impl Particles {
     /// Prepare the pipelines for scenes of a renderer with this number of samples for each pixel. Call it again for
     /// every other number that the player can choose.
     pub fn for_scene(&mut self, gpu: &Gpu, renderer: &Renderer, samples: u32) -> Result<()> {
-        self.pipelines.for_scene(gpu, renderer.guest_layouts(), samples)
+        self.pipelines.for_scene(gpu, renderer.guest_layouts(), samples)?;
+        if self.halves {
+            self.pipelines.for_half(gpu)?;
+            renderer.prepare_halves(gpu, samples)?;
+        }
+        Ok(())
+    }
+    /// Draw large soft particles with half the pixels in both ways where many of them cover each other, as in thick
+    /// smoke. That is a lot faster, and the picture is the same but for a few steps of brightness. It is off at first.
+    /// Say it before [`for_scene`](Self::for_scene).
+    pub fn set_halves(&mut self, on: bool) {
+        self.halves = on;
     }
     /// Prepare the pipelines for a flat game.
     pub fn for_flat(&mut self, gpu: &Gpu, target: FlatTarget) -> Result<()> {
@@ -213,14 +234,16 @@ impl Particles {
         }
         gpu.check()?;
         let view = texture.create_view(&Default::default());
+        let detail = Detail::of(&levels, &sheet);
         match self.textures.get(name) {
             Some(&i) => {
-                self.pictures[i] = view;
+                (self.pictures[i], self.details[i]) = (view, detail);
                 self.store.revision += 1;
             }
             None => {
                 self.textures.insert(name.into(), self.pictures.len());
                 self.pictures.push(view);
+                self.details.push(detail);
             }
         }
         let old = self.sheets.insert(name.into(), picture.sheet);
@@ -300,6 +323,10 @@ impl Particles {
             run.streams.into_iter().for_each(|stream| self.store.give(stream));
         }
         self.now = None;
+    }
+    /// Leave these emitters out of the next pictures of a scene. Their particles live on.
+    pub fn hide(&mut self, emitters: BTreeSet<Entity>) {
+        self.hidden = emitters;
     }
     /// Which moment the pictures show: 1 is the last tick, and 0 the one before.
     pub fn set_weight(&mut self, weight: f32) {
@@ -385,7 +412,10 @@ impl Particles {
         let mut items = Vec::new();
         for run in order.into_iter().map(|i| &self.runs[i]).filter(|r| !r.streams.is_empty()) {
             let Some(baked) = self.effects.get(&run.track.emitter.effect) else { continue };
-            let bounds = run.bounds(baked, now, self.tick);
+            let round = |s: &BakedSource| self.textures.get(&s.texture).is_some_and(|i| self.details[*i].round);
+            let walls = [Walls::All, Walls::Tight, Walls::Most];
+            let walls = if self.halves && !flat { &walls[..] } else { &walls[..1] };
+            let bounds = run.bounds(baked, now, self.tick, walls, &round);
             let pose = blend(&run.track.pose(now - 1), &run.track.pose(now), f64::from(self.weight));
             let step = run.track.step(now - 1);
             let mut own: Vec<_> = (0..baked.sources.len()).collect();
@@ -394,7 +424,7 @@ impl Particles {
                 let (source, stream) = (&baked.sources[s], &run.streams[s]);
                 let model = if source.source.local { pose.orthonormal() } else { at(run.anchor) };
                 let place = view.mul(&model.relative(origin)).rows();
-                let (min, max) = bounds[s];
+                let (min, max) = bounds[0][s];
                 let mut show = Show {
                     place,
                     world: model.rows(),
@@ -417,13 +447,14 @@ impl Particles {
                             if flat { (0., f64::from(source.source.lifetime.high)) } else { (near, far - near) };
                         (show.nearest, show.per_metre) = (near as f32, (1. / range) as f32);
                     }
+                    let soft = source.source.soft > 0. && blend != Blend::Solid && !flat;
                     let item = Item {
                         show,
                         table: source.table,
                         blocks: stream.blocks(),
                         sorted: sorts,
                         shape,
-                        soft: source.source.soft > 0. && blend != Blend::Solid && !flat,
+                        soft,
                         solid: blend == Blend::Solid,
                         texture: self.textures.get(&source.texture).copied().unwrap_or(0),
                         repeat: part == RIBBON,
@@ -432,7 +463,24 @@ impl Particles {
                     let lit = source.source.lit;
                     let layer = source.source.layer;
                     let (entity, over) = (run.track.entity, run.track.emitter.layer);
-                    items.push((item, Source { entity, over, min, max, depth, lit, layer, index: s }));
+                    // Where its size is not known, as in a tail, it is sharp.
+                    let known = shape == Shape::Quad && !matches!(source.source.draw, Draw::Ribbon { .. });
+                    let (count, size) = run.shown(baked, s, now);
+                    let size = if known && soft { size } else { 0. };
+                    let source = Source {
+                        entity,
+                        over,
+                        min,
+                        max,
+                        depth,
+                        lit,
+                        layer,
+                        index: s,
+                        count,
+                        size,
+                        closer: [1, 2].map(|i| bounds.get(i).map_or((min, max), |all| all[s])),
+                    };
+                    items.push((item, source));
                 };
                 let kind = &self.store.list[stream.kind as usize];
                 // For a report one item for each emitter is enough, whatever it draws.
@@ -561,6 +609,11 @@ pub(crate) struct Source {
     pub layer: i32,
     pub over: Option<i32>,
     pub index: usize,
+    /// About how many particles there are, and how large they are on average, or 0 where that is not known.
+    pub count: f64,
+    pub size: f64,
+    /// Smaller boxes around all of it and around nearly all of it.
+    pub closer: [Corners; 2],
 }
 fn matrix(pose: &Pose) -> [[f32; 4]; 4] {
     pose.matrix().map(|c| c.map(|v| v as f32))
@@ -739,8 +792,44 @@ impl Run {
         }
     }
 
-    /// Boxes in the world around everything that each emitter of the effect can show now.
-    pub fn bounds(&self, baked: &Baked, now: i64, tick: f64) -> Vec<([f64; 3], [f64; 3])> {
+    /// About how many particles of an emitter are alive, and the side of a square as large as their average. Without a
+    /// living one the number is 0.
+    fn shown(&self, baked: &Baked, index: usize, now: i64) -> (f64, f64) {
+        let source = &baked.sources[index];
+        let middle = |a: &Amount| f64::from(a.low + a.high) * 0.5;
+        // One that comes after others has as many for each of them as it gives.
+        let (mut root, mut each) = (source, 1.);
+        let own = middle(&source.source.lifetime);
+        let (mut since, mut longest) = (own, f64::from(source.source.lifetime.high) + source.linger);
+        while let Some(parent) = root.parent {
+            each *= f64::from(root.each()) * root.source.after.as_ref().map_or(1., |a| f64::from(a.chance));
+            root = &baked.sources[parent];
+            since += middle(&root.source.lifetime);
+            longest += f64::from(root.source.lifetime.high) + root.linger;
+        }
+        let born = |since: f64| {
+            let from = self.track.when(self.track.time(now) - since * 1.001, now) - 2;
+            root.timing.total(&self.track.moment(now)) - root.timing.total(&self.track.moment(from))
+        };
+        if born(longest) == 0 {
+            return (0., 0.);
+        }
+        let count = (born(since) as f64 * each * own / since.max(1e-9)).max(1.);
+        let life = &source.source.size.over_life;
+        let share: f64 = (0..8).map(|i| f64::from(life.at((i as f32 + 0.5) / 8.)).powi(2)).sum::<f64>() / 8.;
+        let size = middle(&source.source.size) * scale_of(&self.track.pose(now), self.track.flat);
+        (count, size * (share * f64::from(source.source.aspect)).sqrt())
+    }
+
+    /// Boxes in the world around everything that each emitter of the effect can show now, once for each kind of walls.
+    pub fn bounds(
+        &self,
+        baked: &Baked,
+        now: i64,
+        tick: f64,
+        walls: &[Walls],
+        round: &dyn Fn(&BakedSource) -> bool,
+    ) -> Vec<Vec<Corners>> {
         let oldest = self.oldest(baked, now);
         let places = self.track.places(oldest - 1, now);
         let last = self.track.places(now - 1, now);
@@ -752,28 +841,28 @@ impl Run {
             turned: places.turned,
             tick,
         };
-        let mut reaches: Vec<Reach> = Vec::with_capacity(baked.sources.len());
-        for source in &baked.sources {
-            let parent = source.parent.map(|p| reaches[p]);
-            reaches.push(source.reach(&around, parent.as_ref()));
-        }
-        reaches
-            .iter()
-            .zip(&baked.sources)
-            .map(|(reach, source)| {
-                // What moves with the entity is only around the place where that is now.
-                let own: &Places = if source.source.local { &last } else { &places };
-                let mut min: [f64; 3] = std::array::from_fn(|i| own.low[i] + reach.low[i] - reach.around);
-                let mut max: [f64; 3] = std::array::from_fn(|i| own.high[i] + reach.high[i] + reach.around);
-                if let (Some(height), Some(_)) = (self.track.emitter.floor, &source.source.collide) {
-                    // The ground may be where they appear, and then it lifts them.
-                    let height = f64::from(height);
-                    min[1] = min[1].min(height - reach.around);
-                    max[1] = max[1].max(height + reach.around);
-                }
-                (min, max)
-            })
-            .collect()
+        let corners = |(reach, source): (&Reach, &BakedSource)| {
+            // What moves with the entity is only around the place where that is now.
+            let own: &Places = if source.source.local { &last } else { &places };
+            let mut min: [f64; 3] = std::array::from_fn(|i| own.low[i] + reach.low[i] - reach.around);
+            let mut max: [f64; 3] = std::array::from_fn(|i| own.high[i] + reach.high[i] + reach.around);
+            if let (Some(height), Some(_)) = (self.track.emitter.floor, &source.source.collide) {
+                // The ground may be where they appear, and then it lifts them.
+                let height = f64::from(height);
+                min[1] = min[1].min(height - reach.around);
+                max[1] = max[1].max(height + reach.around);
+            }
+            (min, max)
+        };
+        let all = walls.iter().map(|&walls| {
+            let mut reaches: Vec<Reach> = Vec::with_capacity(baked.sources.len());
+            for source in &baked.sources {
+                let parent = source.parent.map(|p| reaches[p]);
+                reaches.push(source.reach(&around, parent.as_ref(), walls, round(source)));
+            }
+            reaches.iter().zip(&baked.sources).map(corners).collect()
+        });
+        all.collect()
     }
 }
 
@@ -813,7 +902,9 @@ impl Guest for Particles {
             nearest: sight.near as f32,
         };
         let (mut items, mut offers, mut distances) = (Vec::new(), Offers::default(), BTreeMap::new());
-        let all = self.items(&view, sight.origin, false, true);
+        let halves = self.halves && sight.halves && self.pipelines.has(HALF, 1);
+        let mut all = self.items(&view, sight.origin, false, true);
+        all.retain(|(_, source)| !self.hidden.contains(&source.entity));
         for (_, source) in &all {
             // All emitters of an entity are equally far away, so that their layers decide.
             let (min, max) = distances.entry(source.entity).or_insert((source.min, source.max));
@@ -832,10 +923,29 @@ impl Guest for Particles {
             }
             offers.solid |= item.solid;
             let (low, high) = distances[&source.entity];
+            let mut half = 0.;
+            if halves && source.size > 0. {
+                let middle = view.apply(std::array::from_fn(|i| (min[i] + max[i]) * 0.5));
+                let away = if parallel { 1. } else { (-middle[2]).max(sight.near) };
+                let pixels = source.size * f64::from(c[1][1]) * f64::from(sight.size[1]) * 0.5 / away;
+                if pixels >= f64::from(self.details[item.texture].enough) {
+                    half = source.count * pixels * pixels / (f64::from(sight.size[0]) * f64::from(sight.size[1]));
+                }
+            }
+            // Solid ones are there already.
+            let nothing = item.solid || source.count == 0.;
+            let area = |(min, max): Corners| match nothing {
+                true => Area::NONE,
+                false => sight.area(less(min, sight.origin), less(max, sight.origin)),
+            };
+            let [area, body] = source.closer.map(|walls| halves.then(|| area(walls)));
             offers.list.push(Offer {
                 priority: 0,
                 distance: sight.distance(less(low, sight.origin), less(high, sight.origin)),
                 reads_scene: item.soft,
+                area,
+                body,
+                half: half as f32,
             });
             items.push(item);
         }
@@ -860,5 +970,8 @@ impl Guest for Particles {
         if self.scene.as_ref().is_some_and(|d| d.stage.items.get(offer).is_some_and(|item| !item.solid)) {
             self.draw_item(&self.scene, None, pass, offer);
         }
+    }
+    fn draw_half(&self, pass: &mut RenderPass<'_>, offer: usize) {
+        self.draw_item(&self.scene, Some(HALF), pass, offer);
     }
 }

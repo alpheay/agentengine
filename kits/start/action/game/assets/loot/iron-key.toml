@@ -1,0 +1,7 @@
+# Something that can be found. `holds.loot` of a chest, a barrel or a foe has the name of this file.
+name = "Iron key"
+text = "An iron key. It fits the gate of the library"
+icon = "key"
+look = "treasure/key"
+sound = "keys"
+key = "iron"

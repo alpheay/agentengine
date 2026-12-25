@@ -1,0 +1,6 @@
+# A mouth in the ground. It bites whoever comes near, and has to rest after that.
+extends = "platformer/barnacle"
+spawned = true
+character2 = {}
+health = { most = 10, team = "foes" }
+enemy_flat = { does = "bites", reach = 1.2, windup = 0.35, rest = 1.6, stomp = 0, sight = 4, clips = ["idle", "strike", "hurt", "die"] }

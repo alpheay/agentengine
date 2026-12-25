@@ -1,0 +1,5 @@
+# A lever. A gate asks for it: `gate = { when = "lever/trigger/on" }`.
+spawned = true
+sprite = { image = "sprites/dungeon/things.webp", frame = "lever-left", layer = 2, by_y = true, lighting = "shadowless" }
+usable = { text = "Pull", at = [0, 0.4, 0], reach = 1.5 }
+trigger = { kind = "lever", stays = true, looks = ["lever-left", "lever-right"] }

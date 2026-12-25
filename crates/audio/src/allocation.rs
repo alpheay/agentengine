@@ -29,6 +29,8 @@ fn callback_neither_allocates_nor_frees() {
     let clip = Clip::generated(48000, vec![[0.25; 2]; 4096]).unwrap();
     let mut samples = [[0.; 2]; 480];
     let song = crate::tests::stem("low");
+    let places = [Some(Reverb::CAVE), None, Some(Reverb::HALL), Some(Reverb::METAL_CORRIDOR)];
+    let mut plays = Vec::new();
     for round in 0..300u32 {
         for id in 0..if round == 0 { 700 } else { 8 } {
             c.play(
@@ -56,7 +58,21 @@ fn callback_neither_allocates_nor_frees() {
         }
         c.stop(round % 8).unwrap();
         c.listener(Default::default()).unwrap();
-        c.bus(2, Bus { filter: Some(Default::default()), ..Default::default() }).unwrap();
+        let duck = Duck { by: 3, ..Duck::default() };
+        c.bus(2, Bus { filter: Some(Default::default()), duck: [Some(duck), None], ..Default::default() }).unwrap();
+        if round % 9 == 0 {
+            c.room((round / 9) as usize % 2, places[round as usize / 27 % 4]).unwrap();
+        }
+        if round % 10 == 5 {
+            let at = Some(Moment { id: 1000, seconds: f64::from(round) * 0.01 });
+            let air = Air { wall: 0.2, rooms: [1., 0.5] };
+            let player = Player { id: 2000 + round, at, air, glide: 0.1, bus: 3, ..Default::default() };
+            plays.push(c.play(player, clip.clone()).unwrap());
+            c.stop_at(&[2000 + round], at, 0.02).unwrap();
+        }
+        for play in &plays {
+            play.set_air(Air { wall: (round % 7) as f32 / 7., rooms: [0.5, 1.] });
+        }
         COUNT.set(Some((0, 0)));
         mixer.mix(&mut samples);
         assert_eq!(COUNT.replace(None), Some((0, 0)), "callback {round}");

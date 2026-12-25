@@ -1,0 +1,54 @@
+# How the game begins, on the dock, and the feast at its end. `agentengine describe dialogues` tells how talks are written.
+
+== begins [start]
+finn: Careful there. That dock is older than I am.
+you: Silent Post! I have letters for Lilybank.
+finn: The post? I did not hear you come.
+you: That is our motto. *"You will not hear us ring."*
+finn: And that bag? It looks heavy.
+> Light as a feather. *(I am here for the story)*
+    [send effort light]
+    finn: Then you will have time for the view. It is a good view.
+> Just right. *(As it is meant)*
+    [send effort usual]
+    finn: Spoken like a postman.
+> Full of stones. I like it that way. *(I am here for the fights)*
+    [send effort heavy]
+    finn: Young people.
+[quest round]
+
+== feast [start]
+: The Lantern Festival of Lilybank. For the first time in sixty years, the guest of honour has come.
+quill: He is ... larger than on the list.
+oda: Let him sit by the water. He likes that.
+
+== toast [start]
+quill: Ladies and gentlemen! Before the noodles! Our guest would like to say a few words.
+broom: I know only one.
+broom: I say it every evening. In the dark one says who one is, and then one waits for somebody to say it back.
+broom: Nobody ever did.
+oda: Then say it now, dear.
+broom: ... Broom.
+quill: He can do that louder.
+[send broom] [wait 0.3]
+broom: ^BROOOOOOOOM!^
+: The lanterns sway. They stay lit. The cake stays on the table. It is very quiet.
+tilly: ^TILLY!^
+finn: Finn!
+hilda: Hilda. *And I am doing very well!*
+master: ^GO!!!^
+moss: Moss.
+nils: Nils! [wait 0.3]
+nele: And Nele! I was first!
+yu: Yu! The noodles are getting cold!
+rost: Rost. *Sir* Rost. I was just about to say it.
+quill: Quill. Mayor. Of Lilybank.
+oda: Oda. I am Oda.
+broom: I know. It is on the letter.
+: Now they all look at the postman.
+you: ... pip.
+finn: What? We did not hear you.
+you: ^PIP!^
+[quest answer toast]
+: And that is how the Silent Post was heard for the first time.
+[send finish]

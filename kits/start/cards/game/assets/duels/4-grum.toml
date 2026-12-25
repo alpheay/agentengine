@@ -1,0 +1,25 @@
+title = "The White Pass"
+name = "Grum"
+face = "ogre"
+about = "Large, loud, and always cold."
+rounds = 6
+rows = """
+..wwwwww.
+.wgsFsgw.
+.wshssghw
+wgsshssgw
+.whgsshsw
+.wgsYsgw.
+..wwwwww.
+"""
+deck = { ogre = 3, golem = 2, rock = 2, mouse = 4, slime = 1, spiky = 1, snowfall = 1, frost = 1, ladybug = 1 }
+gifts = ["rock", "ogre", "snowfall", "golem", "frost"]
+tells = "Whoever comes to a cell of snow is 1 weaker, and on hills 1 stronger."
+mind = { errs = 3, care = 0.6 }
+
+[says]
+hello = "Brrr. Quick now, my soup gets cold."
+takes = "GRUM! Mine."
+loses = "Hey! He was only little."
+won = "Ha! Now I have soup."
+lost = "You win. Want some soup?"

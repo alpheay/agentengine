@@ -1,0 +1,5 @@
+# A block of bricks, 1.2 metres.
+spawned = true
+mesh.model.file = "models/platforms/bricks.glb"
+surface = "stone"
+collider = { shape.box.size = [1.2, 1.2, 1.2], offset = [0, 0.6, 0] }

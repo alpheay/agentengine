@@ -1,5 +1,5 @@
 //! Reading and changing state by path.
-use crate::{Kind, Map, Reader, Reflect, StateHash, Value};
+use crate::{Kind, Map, Reader, Reflect, StateHash, Value, exact};
 use agentengine_core::{Fault, Result};
 
 /// Everything at `path`, each with its own path. Keys are joined by `/`. `*` stands for any
@@ -28,6 +28,48 @@ fn shallow(item: &dyn Reflect, depth: usize) -> Value {
         (Kind::List, _) => parts.into_iter().map(|(_, value)| value).collect(),
         _ => Value::Object(parts.into_iter().collect::<Map<_, _>>()),
     }
+}
+
+/// What somebody has written to compare with the parts at `path`, as the state writes it: for an enum `You` is `you`.
+/// `None` if not all of these parts are enums, so that the text counts as it is. `several` says that it is a list.
+///
+/// A name that no variant has is a fault. The two could never be equal, and nobody should wait for that.
+pub fn meant(root: &dyn Reflect, path: &str, text: &str, several: bool) -> Result<Option<String>> {
+    let (mut known, mut only) = (Vec::new(), true);
+    visit(root, path, &mut |item| {
+        only &= !item.variants().is_empty();
+        known.extend(item.variants());
+        Value::Null
+    })?;
+    known.sort_unstable();
+    known.dedup();
+    if !only || known.is_empty() {
+        return Ok(None);
+    }
+    let name = |name: &str| {
+        let cause = || format!("`{path}` is never `{name}`: it has no such variant");
+        exact(&known, name).ok_or_else(|| Fault::new(cause()).fix(closest(name, known.iter().copied())))
+    };
+    let one = |value: Value| -> Result<Value> {
+        Ok(match value {
+            Value::String(text) => name(&text)?.into(),
+            // With its data.
+            Value::Object(map) if map.len() == 1 => {
+                let pairs = map.into_iter().map(|(key, data)| Ok((name(&key)?.to_owned(), data)));
+                Value::Object(pairs.collect::<Result<_>>()?)
+            }
+            Value::Null => Value::Null,
+            other => name(&other.to_string())?.into(),
+        })
+    };
+    let value = serde_json::from_str(text).unwrap_or_else(|_| Value::from(text));
+    Ok(Some(match value {
+        Value::Array(all) if several => all.into_iter().map(one).collect::<Result<Value>>()?.to_string(),
+        value => match one(value)? {
+            Value::String(name) => name,
+            other => other.to_string(),
+        },
+    }))
 }
 
 type Look<'a> = &'a mut dyn FnMut(&dyn Reflect) -> Value;
@@ -212,4 +254,22 @@ pub fn state_hash(root: &dyn Reflect) -> u64 {
     let mut hash = StateHash::new();
     root.hash_state(&mut hash);
     hash.finish()
+}
+
+/// Which one of its variants an enum is at the moment, by its name as in JSON. `None` for what is no enum.
+pub fn variant(item: &dyn Reflect) -> Option<String> {
+    if item.variants().is_empty() {
+        return None;
+    }
+    if item.part_kind() == Kind::Leaf {
+        return match item.to_value() {
+            Value::String(name) => Some(name),
+            _ => None,
+        };
+    }
+    let mut name = None;
+    item.each_part(&mut |part| {
+        name.get_or_insert_with(|| part.key.to_owned());
+    });
+    name
 }

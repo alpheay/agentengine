@@ -1,0 +1,251 @@
+# Every thing once, beside a person of 1.8 metres.
+[entities.sky]
+prefab = "light-day"
+
+[entities.ground]
+at = [0, 0, 0]
+mesh.plane.size = [160, 160]
+material = { color = "#7fa65a", roughness = 1 }
+solid = {}
+
+[entities.person]
+at = [-1.5, 0, 0]
+animator = { model = "dummy.glb", graph = "adventurer" }
+turns = {}
+
+[entities.lily-pads]
+prefab = "nature/lily-pads"
+at = [0.34, 0, -0.83]
+[entities.path-1]
+prefab = "nature/path-1"
+at = [2.60, 0, -0.75]
+[entities.path-2]
+prefab = "nature/path-2"
+at = [4.82, 0, -0.74]
+[entities.path-3]
+prefab = "nature/path-3"
+at = [7.01, 0, -0.74]
+[entities.path-4]
+prefab = "nature/path-4"
+at = [9.11, 0, -0.68]
+[entities.bedroll]
+prefab = "nature/bedroll"
+at = [10.88, 0, -0.95]
+[entities.mushrooms]
+prefab = "nature/mushrooms"
+at = [12.20, 0, -0.28]
+[entities.bush-small]
+prefab = "nature/bush-small"
+at = [13.48, 0, -0.27]
+[entities.fern]
+prefab = "nature/fern"
+at = [14.97, 0, -0.52]
+[entities.daisies]
+prefab = "nature/daisies"
+at = [16.42, 0, -0.28]
+[entities.sunflowers]
+prefab = "nature/sunflowers"
+at = [17.63, 0, -0.31]
+[entities.mushroom]
+prefab = "nature/mushroom"
+at = [18.76, 0, -0.17]
+[entities.log-seat]
+prefab = "nature/log-seat"
+at = [20.42, 0, -0.21]
+[entities.stump]
+prefab = "nature/stump"
+at = [22.60, 0, -0.59]
+[entities.campfire]
+prefab = "nature/campfire"
+at = [24.40, 0, -0.63]
+[entities.pumpkin]
+prefab = "nature/pumpkin"
+at = [25.99, 0, -0.30]
+[entities.bush-berries]
+prefab = "nature/bush-berries"
+at = [27.56, 0, -0.44]
+[entities.tulips]
+prefab = "nature/tulips"
+at = [28.98, 0, -0.20]
+[entities.bluebells]
+prefab = "nature/bluebells"
+at = [0.25, 0, -3.14]
+[entities.log]
+prefab = "nature/log"
+at = [2.51, 0, -3.15]
+[entities.lantern]
+prefab = "nature/lantern"
+at = [4.69, 0, -3.08]
+[entities.bush]
+prefab = "nature/bush"
+at = [6.15, 0, -3.40]
+[entities.bush-flat]
+prefab = "nature/bush-flat"
+at = [7.96, 0, -3.49]
+[entities.tall-grass]
+prefab = "nature/tall-grass"
+at = [9.54, 0, -3.12]
+[entities.stone]
+prefab = "nature/stone"
+at = [10.78, 0, -3.14]
+[entities.stump-big]
+prefab = "nature/stump-big"
+at = [12.91, 0, -3.93]
+[entities.bush-big]
+prefab = "nature/bush-big"
+at = [15.55, 0, -3.52]
+[entities.wood-pile]
+prefab = "nature/wood-pile"
+at = [17.97, 0, -3.33]
+[entities.picnic-table]
+prefab = "nature/picnic-table"
+at = [20.20, 0, -3.75]
+[entities.pumpkin-face]
+prefab = "nature/pumpkin-face"
+at = [22.20, 0, -3.32]
+[entities.gate]
+prefab = "nature/gate"
+at = [23.33, 0, -2.96]
+[entities.bench]
+prefab = "nature/bench"
+at = [26.13, 0, -3.37]
+[entities.hedge]
+prefab = "nature/hedge"
+at = [28.30, 0, -3.46]
+[entities.hedge-long]
+prefab = "nature/hedge-long"
+at = [1.50, 0, -6.53]
+[entities.hedge-corner]
+prefab = "nature/hedge-corner"
+at = [4.24, 0, -7.48]
+[entities.fence]
+prefab = "nature/fence"
+at = [8.05, 0, -6.06]
+[entities.fence-half]
+prefab = "nature/fence-half"
+at = [11.09, 0, -6.06]
+[entities.fence-broken]
+prefab = "nature/fence-broken"
+at = [14.13, 0.106571, -6.19]
+[entities.fence-post]
+prefab = "nature/fence-post"
+at = [16.42, 0, -6.06]
+[entities.fountain]
+prefab = "nature/fountain"
+at = [19.01, 0, -7.77]
+[entities.rock]
+prefab = "nature/rock"
+at = [22.23, 0, -6.60]
+[entities.iron-fence]
+prefab = "nature/iron-fence"
+at = [25.11, 0, -6.03]
+[entities.iron-fence-broken]
+prefab = "nature/iron-fence-broken"
+at = [1.50, 0, -10.63]
+[entities.bridge]
+prefab = "nature/bridge"
+at = [4.84, 0.22, -13.58]
+[entities.sign]
+prefab = "nature/sign"
+at = [7.26, 0, -10.69]
+[entities.reeds]
+prefab = "nature/reeds"
+at = [8.88, 0, -10.84]
+[entities.pillar]
+prefab = "nature/pillar"
+at = [10.02, 0, -10.75]
+[entities.rock-tall]
+prefab = "nature/rock-tall"
+at = [11.88, 0, -11.46]
+[entities.bridge-long]
+prefab = "nature/bridge-long"
+at = [14.81, 0.22, -16.58]
+[entities.tent]
+prefab = "nature/tent"
+at = [18.28, 0, -12.20]
+[entities.signpost]
+prefab = "nature/signpost"
+at = [21.43, 0, -10.86]
+[entities.lantern-post]
+prefab = "nature/lantern-post"
+at = [23.30, 0, -10.73]
+[entities.well]
+prefab = "nature/well"
+at = [25.49, 0, -11.58]
+[entities.mushroom-giant]
+prefab = "nature/mushroom-giant"
+at = [1.32, 0, -24.94]
+[entities.boulder]
+prefab = "nature/boulder"
+at = [4.53, 0, -24.69]
+[entities.dead-tree-small]
+prefab = "nature/dead-tree-small"
+at = [7.98, 0, -23.80]
+[entities.lamp]
+prefab = "nature/lamp"
+at = [9.23, 0, -23.93]
+[entities.crag]
+prefab = "nature/crag"
+at = [12.13, 0, -24.96]
+[entities.arch]
+prefab = "nature/arch"
+at = [15.87, 0, -23.88]
+[entities.boulder-big]
+prefab = "nature/boulder-big"
+at = [20.04, 0, -25.79]
+[entities.crag-wide]
+prefab = "nature/crag-wide"
+at = [25.45, 0, -24.80]
+[entities.poplar-small]
+prefab = "nature/poplar-small"
+at = [1.24, 0, -30.08]
+[entities.pine-small]
+prefab = "nature/pine-small"
+at = [4.37, 0, -29.90]
+[entities.oak-small]
+prefab = "nature/oak-small"
+at = [8.22, 0, -30.47]
+[entities.beech-small]
+prefab = "nature/beech-small"
+at = [11.59, 0, -30.20]
+[entities.dead-tree]
+prefab = "nature/dead-tree"
+at = [14.20, 0, -29.07]
+[entities.acacia]
+prefab = "nature/acacia"
+at = [18.24, 0, -30.85]
+[entities.acacia-small]
+prefab = "nature/acacia-small"
+at = [23.24, 0, -31.11]
+[entities.crag-tall]
+prefab = "nature/crag-tall"
+at = [27.29, 0, -29.95]
+[entities.dead-tree-big]
+prefab = "nature/dead-tree-big"
+at = [1.32, 0, -35.03]
+[entities.oak]
+prefab = "nature/oak"
+at = [4.88, 0, -36.19]
+[entities.pine]
+prefab = "nature/pine"
+at = [9.59, 0, -36.15]
+[entities.beech]
+prefab = "nature/beech"
+at = [13.59, 0, -36.00]
+[entities.poplar]
+prefab = "nature/poplar"
+at = [17.80, 0, -36.24]
+[entities.acacia-big]
+prefab = "nature/acacia-big"
+at = [24.25, 0, -37.68]
+[entities.oak-big]
+prefab = "nature/oak-big"
+at = [2.75, 0, -43.81]
+[entities.pine-big]
+prefab = "nature/pine-big"
+at = [9.87, 0, -43.12]
+
+[entities.eye]
+at = [15, 11, 13]
+transform.rotation = [-32, 0, 0]
+camera = { fov = 70 }

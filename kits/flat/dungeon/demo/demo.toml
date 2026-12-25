@@ -1,0 +1,168 @@
+# A dungeon out of one plan. Walls and floors are tiles, and everything else stands at its letter.
+[values]
+plan = '''
+####################################################
+####################################################
+######b###Grt#D,#trG###b############################
+######,,,,h,,,,,,,,h,,,,############################
+######x,,c,,,,,,,,,,c,,x####t###t##yb##by##t########
+######,,,,,,~~~~~~,,,,,,###,,s##x,,,,,,,,,,,x,######
+######w,,,,,~~~~~~,,,o,,###,,,##,,,C,,,,,C,,,,######
+######,,E,,,,,,,,,,,,,,,,,,^^^##,,C,,,,,,,C,,,######
+######,,,,,K,,,,,,z,,,m,###,,,,,,,,,,,B,,,,,,,######
+######,W,,,,,,,,,,,,u,,,###,,,##,,C,,,,,,,C,,,######
+######,,,,A,,,C,C,,k,,,p###l,,##,,,C,,,,,C,,k,######
+##############,,################,,,,,,,,,,,,,,######
+##############,,####################################
+##############,,####################################
+####################################################
+####################################################
+'''
+
+[entities.camera]
+at = [15, 9.2]
+camera2 = { height = 11.25, background = "#222222", pixel_perfect = "snap" }
+[entities.dark]
+ambient2 = { color = "#a9a2e6", energy = 0.62 }
+
+[entities.floor.tilemap]
+sets = ["sprites/dungeon/tiles.webp"]
+[[entities.floor.tilemap.layers]]
+cells.at = [0, 0]
+cells.rows = "$plan"
+[entities.floor.tilemap.layers.cells.legend]
+"*" = "floor"                         # Below all that stands somewhere, too.
+"#" = "floor-under"
+t = "floor-under"
+b = "floor-under"
+r = "floor-under"
+y = "floor-under"
+G = "floor-under"
+"~" = "floor-under"
+"^" = "spikes"
+s = "stairs"
+l = "ladder-down"
+h = "basin-lava"
+
+[[entities.floor.tilemap.layers]]     # It shines by itself, so no light and no shadow falls on it.
+lighting = "unlit"
+cells = { at = [0, 0], rows = "$plan", legend = { "~" = "lava", "*" = "." } }
+[entities.glow]
+at = [[13.4, 10], [16.6, 10]]
+light2 = { color = "#ff6a3c", radius = 4.6, energy = 0.7, shadows = false }
+
+[entities.walls]
+solid = {}                            # The collider comes from the tags of the tiles.
+[entities.walls.tilemap]
+sets = ["sprites/dungeon/tiles.webp"]
+[[entities.walls.tilemap.layers]]     # The lower halves. `by_y`: who stands lower is before them.
+layer = 2
+by_y = true
+cells = { at = [0, 0], rows = "$plan", legend = { "#" = "wall", t = "wall", b = "wall", r = "wall", y = "wall", G = "wall", "*" = "." } }
+[[entities.walls.tilemap.layers]]     # The upper halves lie one cell higher, and are as far in front as the lower ones.
+layer = 2
+by_y = true
+order = 1
+cells = { at = [0, 1], rows = "$plan", legend = { "#" = "wall-top", t = "wall-top", b = "wall-top", r = "wall-top", y = "wall-top", G = "wall-top", "*" = "." } }
+[[entities.walls.tilemap.layers]]     # What hangs on them.
+layer = 2
+by_y = true
+order = 0.1
+cells = { at = [0, 0], rows = "$plan", legend = { b = "banner-red", r = "banner-blue", y = "banner-yellow", G = "fountain-lava", "*" = "." } }
+
+[entities.torch]
+prefab = "flat-dungeon/torch"
+at = { letter = "t", rows = "$plan", corner = [0, 0.25] }
+[entities.brazier]
+prefab = "flat-dungeon/brazier"
+at = { letter = "x", rows = "$plan", corner = [0, -0.5] }
+[entities.door]
+prefab = "flat-dungeon/door"
+at = { letter = "D", rows = "$plan", corner = [0.5, -0.5] }
+[entities.column]
+prefab = "flat-dungeon/column"
+at = { letter = "c", rows = "$plan", corner = [0, -0.5] }
+[entities.chest]
+prefab = "flat-dungeon/chest"
+at = { letter = "B", rows = "$plan", corner = [0, -0.3] }
+sprite_animation.clip = "chest-full"
+[entities.coin]
+prefab = "flat-dungeon/coin"
+at = { letter = "C", rows = "$plan", corner = [0, 0] }
+[entities.coins]
+prefab = "flat-dungeon/coin"
+at = [[37.2, 7.4], [37.8, 6.7], [38.6, 6.4], [39.4, 6.7], [40, 7.4], [38.1, 7.6], [39.1, 7.6]]
+[entities.crate]
+prefab = "flat-dungeon/crate"
+at = { letter = "w", rows = "$plan", corner = [0, -0.3] }
+[entities.skull]
+at = { letter = "k", rows = "$plan", corner = [0, -0.5] }
+sprite = { image = "sprites/dungeon/things.webp", frame = "skull", layer = 2, by_y = true }
+[entities.knight]
+prefab = "flat-dungeon/knight"
+at = { letter = "K", rows = "$plan", corner = [0, -0.5] }
+sprite_animation = { clip = "run" }
+[entities.knight.parts.weapon]
+transform2 = { position = [0.42, 0.34], degrees = -28 }
+sprite = { image = "sprites/dungeon/things.webp", frame = "red-gem-sword", layer = 2, by_y = true, order = 0.4, lighting = "shadowless" }
+[entities.elf]
+prefab = "flat-dungeon/elf"
+at = { letter = "E", rows = "$plan", corner = [0, -0.5] }
+[entities.elf.parts.weapon]
+transform2 = { position = [0.45, 0.45], degrees = 0 }
+sprite = { image = "sprites/dungeon/things.webp", frame = "bow", layer = 2, by_y = true, order = 0.5, lighting = "shadowless" }
+[entities.wizard]
+prefab = "flat-dungeon/wizard"
+at = { letter = "W", rows = "$plan", corner = [0, -0.5] }
+[entities.wizard.parts.weapon]
+transform2 = { position = [0.45, 0.5], degrees = -6 }
+sprite = { image = "sprites/dungeon/things.webp", frame = "red-magic-staff", layer = 2, by_y = true, order = 0.6, lighting = "shadowless" }
+[entities.dwarf]
+prefab = "flat-dungeon/dwarf"
+at = { letter = "A", rows = "$plan", corner = [0, -0.5] }
+[entities.dwarf.parts.weapon]
+transform2 = { position = [0.45, 0.4], degrees = -20 }
+sprite = { image = "sprites/dungeon/things.webp", frame = "waraxe", layer = 2, by_y = true, order = 0.5, lighting = "shadowless" }
+[entities.ogre]
+prefab = "flat-dungeon/ogre"
+at = { letter = "o", rows = "$plan", corner = [0, -0.5] }
+sprite.flip_x = true
+[entities.ogre.parts.weapon]
+transform2 = { position = [-0.75, 0.6], degrees = 35 }
+sprite = { image = "sprites/dungeon/things.webp", frame = "club", layer = 2, by_y = true, order = 0.7, lighting = "shadowless" }
+[entities.masked-orc]
+prefab = "flat-dungeon/masked-orc"
+at = { letter = "m", rows = "$plan", corner = [0, -0.5] }
+sprite.flip_x = true
+[entities.masked-orc.parts.weapon]
+transform2 = { position = [-0.4, 0.4], degrees = 14 }
+sprite = { image = "sprites/dungeon/things.webp", frame = "spear", layer = 2, by_y = true, order = 0.5, lighting = "shadowless" }
+[entities.orc-shaman]
+prefab = "flat-dungeon/orc-shaman"
+at = { letter = "z", rows = "$plan", corner = [0, -0.5] }
+sprite.flip_x = true
+[entities.orc-shaman.parts.weapon]
+transform2 = { position = [-0.42, 0.5], degrees = 8 }
+sprite = { image = "sprites/dungeon/things.webp", frame = "green-magic-staff", layer = 2, by_y = true, order = 0.6, lighting = "shadowless" }
+[entities.chort]
+prefab = "flat-dungeon/chort"
+at = { letter = "u", rows = "$plan", corner = [0, -0.5] }
+sprite.flip_x = true
+[entities.swampy]
+prefab = "flat-dungeon/swampy"
+at = { letter = "p", rows = "$plan", corner = [0, -0.5] }
+sprite.flip_x = true
+
+# What stays in its place on the screen moves with the camera: `parallax.factor = [0, 0]`.
+[entities.heart]
+at = [[-9.3, -5], [-8.45, -5], [-7.6, -5]]
+sprite = { image = "sprites/dungeon/things.webp", frame = "heart-full", layer = 50, lighting = "unlit" }
+parallax.factor = [0, 0]
+[entities.heart-less]
+at = [-6.75, -5]
+sprite = { image = "sprites/dungeon/things.webp", frame = "heart-half", layer = 50, lighting = "unlit" }
+parallax.factor = [0, 0]
+[entities.heart-lost]
+at = [-5.9, -5]
+sprite = { image = "sprites/dungeon/things.webp", frame = "heart-empty", layer = 50, lighting = "unlit" }
+parallax.factor = [0, 0]

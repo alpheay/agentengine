@@ -1,0 +1,4 @@
+# A shovel, for both hands: `dig`.
+spawned = true
+mesh.model.file = "models/tools/shovel.glb"
+attached.bone = "handslot.r"

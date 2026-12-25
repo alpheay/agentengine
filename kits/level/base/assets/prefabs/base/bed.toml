@@ -1,0 +1,9 @@
+# A bed with a blanket.
+spawned = true
+mesh.model.file = "models/base/bed.glb"
+surface = "metal"
+collider = { shape.box.size = [1, 0.6, 2], offset = [0, 0.3, 0] }
+
+[parts.blanket]
+at = [0, 0.28, -0.35]
+mesh.model.file = "models/base/blanket.glb"

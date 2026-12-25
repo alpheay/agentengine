@@ -1,0 +1,19 @@
+name = "Mug of Ale"
+text = "Brave for a while, and then sleepy."
+kind = "food"
+cell = [4, 6]
+stack = 5
+worth = 4
+weight = 0.8
+prefab = "tools/mug"
+lies = { position = [-0.045, -0.023, 0.0], scale = 1.09 }
+
+[used]
+play = "drink"
+sound = "drink"
+effect = "item-crumbs"
+seconds = 0.9
+heal = 5
+lasts = 30
+adds = { harm = 2 }
+times = { speed = 0.95 }

@@ -1,0 +1,5 @@
+# A gate in a gap of two cells: `gate = { when = "lever/trigger/on" }`, or `gate = { lock = "key" }` with `usable`.
+extends = "flat-dungeon/door"
+spawned = true
+sprite.lighting = "shadowless"
+gate = {}

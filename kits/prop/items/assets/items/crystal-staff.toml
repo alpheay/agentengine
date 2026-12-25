@@ -1,0 +1,14 @@
+name = "Crystal Staff"
+text = "It hums when nobody listens. The crystal is older than the stick."
+kind = "weapon"
+cell = [3, 1]
+rank = 2
+worth = 320
+weight = 3
+prefab = "staffs/crystal-staff"
+held = "arms/crystal-staff"
+lies = { position = [-0.082, -0.11, 0.0], rotation = [0, 0, -35], scale = 0.59 }
+place = "hand"
+both = true
+graph = "caster"
+harm = 24

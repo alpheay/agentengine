@@ -1,4 +1,5 @@
 //! A graph made ready for one model: every name is an index.
+use crate::body::Parts;
 use crate::clip::{Event, Travel};
 use crate::condition::Condition;
 use crate::graph::{ClipRules, Figure, Graph, NONE, Root, State};
@@ -6,6 +7,7 @@ use crate::rig::Rig;
 use crate::skeleton::Mask;
 use crate::value::{Amount, Beginning, Parameter};
 use agentengine_core::table::Problems;
+use agentengine_core::{Quat, Vec3};
 use agentengine_reflect::closest;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -23,6 +25,7 @@ pub(crate) struct Machine {
     pub start: String,
     /// By clip.
     pub clips: Vec<ClipFacts>,
+    pub parts: Parts,
     names: BTreeMap<String, usize>,
 }
 
@@ -35,10 +38,21 @@ pub(crate) struct Ready {
     pub blend: Option<String>,
     pub blend_y: Option<String>,
     pub speed: f64,
-    pub pace: Option<String>,
+    pub pace: Vec<String>,
     pub once: bool,
     pub then: Option<String>,
     pub layer: String,
+    pub walk: f64,
+    pub pitch: Option<String>,
+    pub stays: bool,
+}
+
+/// How a figure moves over the ground, in metres per second and in the size of its model.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Pace {
+    Speed(f64),
+    /// To the right and to the front.
+    Way([f64; 2]),
 }
 
 #[derive(Debug)]
@@ -58,6 +72,10 @@ pub(crate) struct ReadyLayer {
     pub additive: bool,
     pub weight: Amount,
     pub start: String,
+    /// The bones where the part begins, if they keep the direction of the clip.
+    pub tops: Vec<usize>,
+    /// Only while the whole body is in one of these states.
+    pub during: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -71,6 +89,12 @@ pub(crate) struct ClipFacts {
     /// The bone that travels.
     pub carrier: Option<usize>,
     pub events: Vec<Event>,
+    /// Name, from and to.
+    pub windows: Vec<(String, f32, f32)>,
+    /// How it walks: metres per second to the right and to the front. Only known where a state asks for it.
+    pub way: Option<[f64; 2]>,
+    /// The part of the cycle at which the left foot carries the body, for clips that have to walk together in any mixture.
+    pub shift: f64,
 }
 
 impl Machine {
@@ -88,7 +112,7 @@ impl Machine {
         let rules: BTreeMap<usize, &ClipRules> =
             graph.clips.iter().filter_map(|(name, rules)| Some((rig.find_clip(name)?, rules))).collect();
         let scale = graph.figure.scale;
-        let clips: Vec<ClipFacts> =
+        let mut clips: Vec<ClipFacts> =
             (0..rig.clips.len()).map(|i| facts(&rig, i, rules.get(&i).copied(), scale)).collect();
 
         let mut states = Vec::new();
@@ -105,6 +129,9 @@ impl Machine {
                 }
             }
             own.sort_by(|a, b| a.1[0].total_cmp(&b.1[0]).then(a.1[1].total_cmp(&b.1[1])));
+            for (clip, _) in own.iter().filter(|_| state.pace.0.len() == 2) {
+                clips[*clip].walk(&rig, *clip, rules.get(clip).copied(), &graph.figure);
+            }
             states.push(ready(name, state, own));
         }
         let mut names: BTreeMap<String, usize> =
@@ -131,8 +158,11 @@ impl Machine {
                 problems.at(format!("layers.{layer}.mask"), cause, rig.skeleton.advice(bone));
             });
             let mask = mask.ok().filter(|_| !rules.mask.0.is_empty());
-            let weight = rules.weight.clone();
-            (layer.clone(), ReadyLayer { mask, additive: rules.additive, weight, start: name(&rules.start) })
+            let tops = mask.as_ref().filter(|_| rules.steady && !rules.additive);
+            let tops = tops.map_or(Vec::new(), |mask| rig.skeleton.tops(mask));
+            let (weight, start) = (rules.weight.clone(), name(&rules.start));
+            let during = rules.during.0.iter().map(|state| name(state)).collect();
+            (layer.clone(), ReadyLayer { mask, additive: rules.additive, weight, start, tops, during })
         });
         let layers = layers.collect();
         let first = graph.states.iter().find(|(_, state)| state.layer.is_empty()).map(|(name, _)| name.clone());
@@ -141,6 +171,7 @@ impl Machine {
             parameters: graph.parameters.clone(),
             ways,
             layers,
+            parts: Parts::of(&rig.skeleton),
             start: if graph.start.is_empty() { first.unwrap_or_default() } else { graph.start.clone() },
             states,
             clips,
@@ -170,6 +201,15 @@ impl Machine {
         }
     }
 
+    /// What a state is told about the ground. A figure whose steps are `size` times longer needs fewer of them.
+    pub fn pace(&self, state: &Ready, given: &BTreeMap<String, Parameter>, size: f64) -> Option<Pace> {
+        match &state.pace[..] {
+            [] => None,
+            [speed] => Some(Pace::Speed(self.parameter(speed, given) / size)),
+            [side, ahead, ..] => Some(Pace::Way([side, ahead].map(|name| self.parameter(name, given) / size))),
+        }
+    }
+
     pub fn parameter(&self, name: &str, given: &BTreeMap<String, Parameter>) -> f64 {
         let first = || match self.parameters.get(name) {
             Some(Beginning::Value(value)) => value.number(),
@@ -187,10 +227,28 @@ fn ready(name: &str, state: &State, clips: Vec<(usize, [f64; 2])>) -> Ready {
         blend: some(&state.blend),
         blend_y: some(&state.blend_y),
         speed: state.speed,
-        pace: some(&state.pace),
+        pace: state.pace.0.iter().filter(|name| !name.is_empty()).cloned().collect(),
         once: state.once,
         then: some(&state.then).map(|then| if then == NONE { String::new() } else { then }),
         layer: state.layer.clone(),
+        walk: state.walk,
+        pitch: some(&state.pitch),
+        stays: state.stays,
+    }
+}
+
+impl ClipFacts {
+    /// Learn in which direction it walks, and when.
+    fn walk(&mut self, rig: &Rig, clip: usize, rules: Option<&ClipRules>, figure: &Figure) {
+        let own = &rig.clips[clip];
+        let Some(way) = rig.way(own) else { return };
+        let turned = Quat::from_axis_angle(Vec3::UP, figure.turn.to_radians());
+        self.shift = rig.stance(own, way);
+        let way = crate::space::turn(turned, way);
+        let speed = rules.and_then(|rules| rules.pace).unwrap_or_else(|| way.length() * figure.scale);
+        let part = speed / way.length().max(1e-6);
+        self.way = Some([f64::from(way.x) * part, -f64::from(way.z) * part]);
+        self.gait = rules.and_then(|rules| rules.gait).unwrap_or(true);
     }
 }
 
@@ -201,6 +259,13 @@ fn facts(rig: &Rig, clip: usize, rules: Option<&ClipRules>, scale: f64) -> ClipF
     if let Some(rules) = rules.filter(|rules| !rules.events.is_empty()) {
         let times = rules.events.iter().flat_map(|(name, times)| times.0.iter().map(move |time| (name, time)));
         events = times.map(|(name, time)| Event { time: *time as f32, name: name.clone() }).collect();
+        events.sort_by(|a, b| a.time.total_cmp(&b.time));
+    }
+    let windows = rules.iter().flat_map(|rules| &rules.windows);
+    let windows: Vec<(String, f32, f32)> =
+        windows.map(|(name, [from, to])| (name.clone(), *from as f32, *to as f32)).collect();
+    if !windows.is_empty() {
+        events.extend(windows.iter().map(|(name, from, _)| Event { time: *from, name: name.clone() }));
         events.sort_by(|a, b| a.time.total_cmp(&b.time));
     }
     let root = match rules.map_or(Root::Auto, |rules| rules.root) {
@@ -218,6 +283,9 @@ fn facts(rig: &Rig, clip: usize, rules: Option<&ClipRules>, scale: f64) -> ClipF
         travel: known.travel,
         carrier: known.carrier,
         events,
+        windows,
+        way: None,
+        shift: 0.0,
     }
 }
 

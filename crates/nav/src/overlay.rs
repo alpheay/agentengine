@@ -96,6 +96,10 @@ impl Overlay {
                     text = Some(if *waiting { format!("waits: {name}") } else { name.clone() });
                     LINK
                 }
+                WalkerState::Approaching(why) => {
+                    text = Some(format!("only near: {why}"));
+                    Color::new(0.95, 0.75, 0.25, 1.)
+                }
                 WalkerState::Stuck(why) => {
                     text = Some(why.to_string());
                     WALL
@@ -131,6 +135,20 @@ impl Overlay {
 }
 
 impl NavMesh {
+    /// The ground that can be walked on, as polygons with their corners, for a map of a level: draw them, and the
+    /// [`edges`](Self::edges) over them.
+    pub fn shapes(&self) -> Vec<Vec<Vec3>> {
+        let mut all = Vec::new();
+        self.each_polygon(&mut |shape, _, _, _| all.push(shape.to_vec()));
+        all
+    }
+    /// Where the ground ends, at walls and ledges, as lines.
+    pub fn edges(&self) -> Vec<[Vec3; 2]> {
+        let mut all = Vec::new();
+        self.each_polygon(&mut |_, walls, _, _| all.extend(walls));
+        all
+    }
+
     /// The mesh as lines: walls and ledges in red, edges between polygons in teal, polygons with an area crossed in
     /// a colour of their own, and links in yellow with their names.
     pub fn overlay(&self) -> Overlay {

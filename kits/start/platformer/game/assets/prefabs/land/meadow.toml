@@ -1,0 +1,15 @@
+extends = "land/any"
+spawned = true
+parts.camera.camera2.background = "#6cc0fb"
+parts.behind = { prefab = "platformer/behind-hills", at = [0, 3.4] }
+parts.place = { prefab = "ambience-meadow" }
+music = { name = "platformer" }
+[stage]
+plants = ["things:grass", "things:grass", "things:bush", "things:mushroom"]
+wild = 0.3
+[stage.haze]                         # A clear morning.
+near = "#c9ee8f9c"
+middle = "#86d3e0d0"
+far = "#a5dcf5d8"
+clouds = "#cdecffd0"
+clouds-far = "#a3dbffe8"

@@ -1,0 +1,24 @@
+about = "Out of a ship that came down hard: slow clouds, and now and then a spark."
+duration = 1
+warm_up = 3
+flat = true
+[emitters.smoke]
+rate = 5
+direction = [0.15, 1, 0]
+spread = 12
+lifetime = [1.8, 3]
+speed = [0.7, 1.2]
+size = { value = [0.5, 0.8], over_life = [0.5, 2] }
+alpha = { value = 0.6, over_life = [[0, 0], [0.15, 1], [1, 0]] }
+color = "#7c8296"
+texture = "smoke"
+[emitters.sparks]
+rate = 2.5
+direction = [0, 1, 0]
+spread = 60
+lifetime = [0.4, 0.8]
+speed = [2, 4]
+gravity = 9
+size = { value = [0.08, 0.16], over_life = [1, 0] }
+color = "#ffcf4d"
+texture = "disc"

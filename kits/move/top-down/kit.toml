@@ -1,0 +1,51 @@
+about = "A player seen from above: runs as the camera looks, aims with the pointer or the right stick, jumps, crouches and dodges, the camera leans to where he aims, and if you like he walks to where one clicks."
+tags = ["movement", "top-down", "twin-stick", "click-to-move", "character-controller", "player", "aim", "dodge", "arpg"]
+world = "space"
+needs = ["move/legs", "camera/top"]
+use = """
+# In the scene. The player of a new game has what it needs, but steps only ahead. The figures of `character/*` have also
+# those to the side and back, and movements to slide and dodge: `prefab = "knight"` in place of `character`, `animator`,
+# `turns` and `sounds`:
+[entities.player]
+at = [0, 0, 6]
+top_down = { player = true }                # With `clicks = true` the right button of the mouse sends him somewhere.
+[entities.camera]
+prefab = "camera-top"
+rig.target = "player"
+rig.mouse = 0                               # The pointer aims.
+
+// In src/state.rs, at the top:
+use crate::kit::top_down::{self, Wish};
+// At the end of `settings`. It adds only what is missing: WASD or the left stick, Space, Shift sprints, C or Ctrl
+// crouches, X walks slowly, Alt dodges. Take the right stick, `pad right x` and `pad right y`, out of the axes `turn`
+// and `tilt` of a new game: it aims now.
+top_down::keys(&mut settings.bindings);
+// In `enum Command`. In a new game it takes the place of `Walk` and `Jump`, here and below:
+Move(Wish),
+// In `controls`:
+send.extend(Wish::read(&self.world, input).map(Command::Move));
+// In `fn mouse`, because the pointer has to be there always:
+Mouse::Visible
+// In `step`, with the other commands:
+Command::Move(wish) => wish.give(&mut self.world),
+// Before `step.physics(..)`, in place of what writes `character.walk` and `character.jump`. In a menu leave it out. For
+// `clicks` it comes after `step.navigate(..)`, which a new game has:
+let told = top_down::step(&mut self.world, step);
+// After `step.physics(..)`. Dust, and a short shake after a deep fall:
+top_down::show(&mut self.world, step, &told);
+
+# That is all. Every number stands beside `player`, and `agentengine describe Legs` and `TopDown` have the others:
+top_down = { player = true, aims = false, ahead = 0, legs = { run = 5, height = 0, slide = 0 } }
+
+// Where he aims, in the world, or `None`: a shot flies from his hand to there.
+let at = self.world.get::<top_down::TopDown>(player).and_then(|own| own.at);
+// Falls hurt whoever has `health = {}`, here from 4 metres on, and blows throw him back:
+let mut hits = top_down::hurt_by_falls(&mut self.world, &told, 15., 8.);
+hits.extend(crate::kit::health::step(&mut self.world));
+top_down::knock(&mut self.world, &hits);                // `feel/hit` does this too: only one of them.
+// With `system/fight` it is `fighter = { player = true, dodge = 0 }`, because the legs dodge already. Its right button
+// blocks, so take another one for `clicks`: `settings.bindings.action("go", ["mouse middle"])` before `top_down::keys`.
+"""
+
+[picture]
+script = "step 172"

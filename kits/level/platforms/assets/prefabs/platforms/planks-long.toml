@@ -1,0 +1,5 @@
+# A bridge of planks, 4.5 x 1.5 metres, with its top at the origin.
+spawned = true
+mesh.model.file = "models/platforms/planks-long.glb"
+surface = "wood"
+collider = { shape.box.size = [4.5, 0.38, 1.5], offset = [0, -0.19, 0] }

@@ -1,0 +1,70 @@
+# Seven persons at work, each with a tool in the hand.
+[entities.sky]
+sky = { mood = "dusk", occlusion = 1, smoothing = "best" }
+[entities.camera]
+at = [0.1, 1.6, 7.3]
+transform.rotation = [-7.5, 0, 0]
+camera.fov = 36
+[entities.floor]
+at = [0, -0.5, 0]
+mesh.box.size = [80, 1, 80]
+solid = {}
+material = { color = "#7d8a66", roughness = 0.95 }
+[entities.lamp]
+at = [-2, 3.5, 4]
+light = { color = "#ffd9a8", energy = 6, range = 11 }
+
+[entities.miner]
+prefab = "rogue"
+at = [-3.55, 0, 0.5]
+transform.rotation = [0, 235, 0]
+remove = ["parts.dagger", "parts.second"]
+parts.tool.prefab = "tools/pickaxe"
+animator.state = "mine"
+[entities.digger]
+prefab = "ranger"
+at = [-1.6, 0, 1.1]
+transform.rotation = [0, 205, 0]
+remove = ["parts.bow", "parts.quiver"]
+parts.tool.prefab = "tools/shovel"
+animator.state = "dig"
+[entities.carpenter]
+prefab = "barbarian-red"
+at = [0.1, 0, 0.7]
+transform.rotation = [0, 215, 0]
+remove = ["parts.axe"]
+parts.tool.prefab = "tools/saw"
+animator.state = "saw"
+[entities.smith]
+prefab = "barbarian"
+at = [1.75, 0, 0.9]
+transform.rotation = [0, 160, 0]
+remove = ["parts.axe"]
+parts.tool.prefab = "tools/hammer"
+animator.state = "hammer"
+[entities.fisher]
+prefab = "ranger-forest"
+at = [3.3, 0, 0.3]
+transform.rotation = [0, 130, 0]
+remove = ["parts.bow", "parts.quiver"]
+parts.tool.prefab = "tools/fishing-rod"
+animator.state = "fish"
+[entities.watch]
+prefab = "rogue-hooded"
+at = [-0.8, 0, -1.7]
+transform.rotation = [0, 175, 0]
+remove = ["parts.dagger", "parts.second"]
+parts.tool.prefab = "tools/torch"
+[entities.guest]
+prefab = "mage-elder"
+at = [1.0, 0, -1.6]
+transform.rotation = [0, 190, 0]
+remove = ["parts.staff", "parts.book"]
+parts.tool.prefab = "tools/mug"
+animator.state = "drink"
+[entities.lantern]
+prefab = "tools/lantern"
+at = [0.95, 0, 1.6]
+[entities.bucket]
+prefab = "tools/bucket"
+at = [2.6, 0, 1.3]

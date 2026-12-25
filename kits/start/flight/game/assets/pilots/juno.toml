@@ -1,0 +1,6 @@
+# Somebody who flies. One more file here is one more pilot. `order = 0` is the player.
+name = "Juno"
+order = 0
+prefab = "ship/fighter"       # Any of `agentengine kits vehicle/ships`.
+color = "#ff9a3d"             # On the map and over the ship.
+skill = 0                     # Added to the speed of the class: 0.02 is two in a hundred faster.

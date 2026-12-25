@@ -1,0 +1,13 @@
+# For whoever wants to see the story. All fields: `agentengine describe Grade`.
+name = "Visitor"
+about = "You take little harm, and there is more than enough of everything."
+place = 1
+harm = 0.27
+tough = 0.8
+heals = 8
+ammo = 1.5
+drops = 1.6
+level = "easy"
+shooters = 1
+attackers = 1
+gap = 1.3

@@ -1,0 +1,4 @@
+# A blanket and a pillow. The head is at -Z.
+spawned = true
+mesh.model.file = "models/nature/bedroll.glb"
+surface = "carpet"

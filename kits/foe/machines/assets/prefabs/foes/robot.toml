@@ -1,0 +1,7 @@
+# A robot. Its fists come slowly, and light blows do not stop it.
+extends = "robot"
+spawned = true
+health = { most = 120, team = "machines", armour = 2, poise = 16 }
+fighter = { harm = 14, chain = ["strike", "strike_2"], reach = 1.15, thick = 0.3, lunge = 1, push = 5, trail = "#00000000", swing_heavy = "swing-heavy" }
+enemy = { blocks = 0, dodges = 0, heavy = 0.4, windup = 0.7, walk = 1.1, run = 2.7 }
+surface = "metal"

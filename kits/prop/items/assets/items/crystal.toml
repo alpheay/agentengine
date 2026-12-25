@@ -1,0 +1,10 @@
+name = "Crystal"
+text = "Grown in the dark, where it had time."
+kind = "treasure"
+cell = [0, 5]
+rank = 1
+stack = 20
+worth = 60
+weight = 0.4
+prefab = "treasure/crystal"
+lies = { position = [-0.005, -0.166, 0.032], scale = 1.02 }

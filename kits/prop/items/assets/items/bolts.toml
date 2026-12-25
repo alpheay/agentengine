@@ -1,0 +1,9 @@
+name = "Bolts"
+text = "Short, thick and in a hurry."
+kind = "ammunition"
+cell = [5, 1]
+stack = 40
+worth = 2
+weight = 0.08
+prefab = "items/bolts"
+lies = { position = [0.0, -0.014, -0.034], rotation = [80, 0, 0] }

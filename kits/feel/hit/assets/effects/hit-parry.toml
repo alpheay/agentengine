@@ -1,0 +1,46 @@
+about = "A parry, or a guard that breaks: a bright cross, a ring that opens, and many sparks to all sides."
+duration = 0.1
+loop = false
+
+[emitters.star]
+burst = 2
+speed = 0
+lifetime = [0.16, 0.24]
+size = { value = [0.9, 1.3], over_life = [[0, 0.4], [0.2, 1], [1, 0.5]] }
+color = ["#ffffff", "#bfe4ff"]
+alpha = [[0, 1], [0.5, 0.9], [1, 0]]
+angle = [0, 360]
+texture = "flare"
+blend = "add"
+soft = 0
+layer = 3
+
+[emitters.ring]
+burst = 1
+speed = 0
+lifetime = 0.28
+size = { value = 1.5, over_life = [[0, 0.15], [0.4, 0.8], [1, 1]] }
+color = "#dff1ff"
+alpha = [[0, 0.9], [0.5, 0.5], [1, 0]]
+texture = "ring"
+blend = "add"
+soft = 0
+layer = 2
+
+[emitters.sparks]
+burst = 46
+direction = [0, 0.4, 1]
+spread = 110
+lifetime = [0.25, 0.7]
+speed = [2.5, 8]
+gravity = 9.8
+drag = 1.8
+size = { value = [0.022, 0.05], over_life = [1, 0.8, 0.2] }
+color = [[0, "#ffffff"], [0.3, "#ffe39a"], [0.7, "#ff9a30"], [1, "#c83200"]]
+brightness = 2.2
+alpha = [[0, 1], [0.7, 1], [1, 0]]
+collide = { planes = [{ point = [0, -1, 0] }], bounce = 0.4, friction = 0.25 }
+draw = { stretched = { by_speed = 0.05 } }
+texture = "spark"
+blend = "add"
+layer = 2

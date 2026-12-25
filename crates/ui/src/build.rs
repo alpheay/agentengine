@@ -21,6 +21,7 @@ impl Ui {
         self.next.name = Some(start..self.scene.text.len() as u32);
         self
     }
+    /// Whatever is usual for the widget: a [`modal`](Self::modal) is 340 to 560 wide only as long as nobody says more.
     pub fn width(&mut self, width: impl Into<Length>) -> &mut Self {
         self.next.size[0] = Some(width.into());
         self
@@ -40,6 +41,7 @@ impl Ui {
         self.next.size = [Some(Length::Grow(1.)); 2];
         self
     }
+    /// A field or a choice without a label is as wide as its text then, and at least this.
     pub fn min_width(&mut self, width: impl Into<f64>) -> &mut Self {
         self.next.min[0] = Some(plain(width));
         self
@@ -103,8 +105,24 @@ impl Ui {
         self.next.offset = Vec2::new(plain(x), plain(y));
         self
     }
+    /// Its upper left corner at this place of the window, in the units of [`size`](Self::size): for what stands over a
+    /// thing of the world. An [`anchor`](Self::anchor) with an [`offset`](Self::offset) counts from the edge that the
+    /// margin and the safe area of the screen leave, this counts from the corner of the window. Not in a container.
+    ///
+    /// ```
+    /// # fn over(ui: &mut agentengine_ui::Ui, middle: agentengine_core::Vec2) -> bool {
+    /// ui.at(middle.x() - 32., middle.y() - 32.).width(64).height(64);
+    /// ui.hotspot("cell").clicked()
+    /// # }
+    /// ```
+    pub fn at(&mut self, x: impl Into<f64>, y: impl Into<f64>) -> &mut Self {
+        let [left, top, ..] = self.area.inset.map(f64::from);
+        self.anchor(Anchor::TopLeft).offset(x.into() - left, y.into() - top)
+    }
 
-    /// The colour of a text, bar or button, by its meaning or as a [`Color`].
+    /// The colour of a text, bar or button, by its meaning or as a [`Color`]. A row, column, grid or panel hands it on to
+    /// all texts and symbols in it that have none of their own. For what is behind them there is
+    /// [`background`](Self::background).
     pub fn color(&mut self, tone: impl Into<Tone>) -> &mut Self {
         self.next.tone = tone.into();
         self
@@ -121,6 +139,12 @@ impl Ui {
     }
     pub fn text_size(&mut self, pixels: impl Into<f64>) -> &mut Self {
         self.next.text_size = Some(plain(pixels));
+        self
+    }
+    /// How many letters of the next `rich` text can be seen, for one that is being said. A part of a letter is on its
+    /// way. The room for all of them is there from the beginning.
+    pub fn letters(&mut self, count: impl Into<f64>) -> &mut Self {
+        self.next.letters = Some(count.into().max(0.) as f32);
         self
     }
     /// Text in the width of its widget.
@@ -173,6 +197,11 @@ impl Ui {
     pub fn enabled(&mut self, enabled: bool) -> &mut Self {
         self.disabled(!enabled)
     }
+    /// Only the pointer uses it. It never takes the focus, a key or the gamepad, and neither does anything in it.
+    pub fn no_focus(&mut self) -> &mut Self {
+        self.next.flags |= is::PASSIVE;
+        self
+    }
     /// It has the focus when its page or dialog appears.
     pub fn autofocus(&mut self) -> &mut Self {
         self.next.flags |= is::FIRST;
@@ -213,6 +242,11 @@ impl Ui {
         self.next.step = Some(step.into());
         self
     }
+    /// A line on the bar of the next slider, such as the value that it had before.
+    pub fn mark(&mut self, value: impl Into<f64>) -> &mut Self {
+        self.next.mark = Some(value.into());
+        self
+    }
     /// It can be dragged, and `number` tells the widget on which it is dropped what it was.
     /// On a gamepad A picks it up and A again puts it down.
     pub fn drag(&mut self, number: u64) -> &mut Self {
@@ -240,8 +274,7 @@ impl Ui {
         let mut look = look;
         if let Some(fill) = self.next.background {
             let radius = self.next.radius.unwrap_or(self.theme.radius.panel);
-            look =
-                Look::Surface(Surface { fill, border: Color::default(), width: 0., radius, shadow: 0., sheen: false });
+            look = Look::Surface(flat_surface(fill, radius));
         } else if let (Look::Surface(surface), Some(radius)) = (&mut look, self.next.radius) {
             surface.radius = radius;
         }
@@ -342,6 +375,9 @@ impl Ui {
     }
 }
 
+pub(crate) fn flat_surface(fill: Color, radius: f32) -> Surface {
+    Surface { fill, border: Color::default(), width: 0., radius, shadow: 0., sheen: false, kind: Kind::Plain }
+}
 pub(crate) fn panel_surface(theme: &Theme) -> Surface {
     Surface {
         fill: theme.colors.surface,
@@ -350,5 +386,6 @@ pub(crate) fn panel_surface(theme: &Theme) -> Surface {
         radius: theme.radius.panel,
         shadow: 26.,
         sheen: true,
+        kind: Kind::Panel,
     }
 }

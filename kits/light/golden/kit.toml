@@ -1,0 +1,27 @@
+about = "The hour before sunset: a low warm sun, long shadows and lit clouds. For a calm world, a farm or an end."
+tags = ["light", "sky", "sun", "lighting", "evening", "warm", "morning", "long shadows"]
+world = "space"
+made = "The picture by `../day/art/sky.py` from the panorama of its author."
+use = """
+# In a scene, in place of its `[entities.sky]`. One line, and the scene has its light, its sky and its colors:
+[entities.sky]
+prefab = "light-golden"
+
+# Any field can be changed beside it:
+sky.sun = [16, 120]             # Turn the picture by the same angle, so that its sun stands there too:
+sky.turn = -126
+
+# From one light to another, such as day to night, there is the piece `light/clock`.
+"""
+
+[picture]
+script = "step 90"
+
+[[from]]
+files = ["assets/skies/golden.jpg"]
+title = "Kloppenheim 06 (Pure Sky)"
+author = "Greg Zaal, Jarod Guest"
+licence = "CC0-1.0"
+source = "https://polyhaven.com/a/kloppenheim_06_puresky"
+date = "2026-12-24"
+changed = "brightness and colors, 2048 texels, JPEG"

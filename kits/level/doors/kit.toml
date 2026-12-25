@@ -1,0 +1,92 @@
+about = "What opens and closes in a level: doors that swing away from whoever comes, locks and keys, gates with a lever, lifts and platforms, lids of chests, spikes that come and go. Also crates that break and leave something, and places that hurt."
+tags = ["door", "gate", "lift", "elevator", "platform", "lever", "switch", "key", "lock", "chest", "trap", "spikes", "breakable", "crate", "loot", "level", "open"]
+world = "space"
+needs = ["system/health", "system/pickup", "sound/world"]
+use = """
+# `level/dungeon` and `level/base` have doors, gates, chests, levers and traps with all this. For your own, in a scene:
+
+# A door that opens for everybody who comes near, away from them. The entity is at the hinge.
+[entities.door]
+at = [-1, 0, 2]
+body.kind = "kinematic"
+collider = { shape.box.size = [1.4, 2.2, 0.1], offset = [0.7, 1.1, 0] }
+opens = { by = "near", turn = [0, 105, 0], away = true, sounds = ["door-open", "door-close"] }
+parts.leaf = { at = [0.7, 1.1, 0], mesh.box.size = [1.4, 2.2, 0.1], material.color = "#8a5a35" }
+
+# A gate that rises, and a handle for it. What has the same `group` opens together.
+[entities.gate]
+at = [3, 1.1, 2]
+mesh.box.size = [1.6, 2.2, 0.15]
+body.kind = "kinematic"
+collider.shape.box.size = [1.6, 2.2, 0.15]
+opens = { group = "vault", shift = [0, 2.1, 0], seconds = 1.5, sounds = ["gate-open", "gate-close"] }
+[entities.handle]
+at = [1.5, 1, 2]
+mesh.box.size = [0.1, 0.5, 0.1]
+opens = { by = "hand", group = "vault", turn = [60, 0, 0], sounds = ["lever", "lever"] }
+
+# A lift: four seconds up, four down. A lock: `opens = { by = "hand", key = "gold", .. }`.
+[entities.lift]
+at = [6, 0.1, 2]
+mesh.box.size = [2, 0.2, 2]
+body.kind = "kinematic"
+collider.shape.box.size = [2, 0.2, 2]
+opens = { by.beat = [4, 4, 0], shift = [0, 3, 0], seconds = 2 }
+
+# A crate that breaks after 30 points of harm, and a floor that burns.
+[entities.box]
+at = [-4, 0.5, 2]
+mesh.box.size = [1, 1, 1]
+solid = {}
+health = { most = 30 }
+breaks = { loot = ["coin"], chance = 0.5 }
+[entities.fire]
+at = [-7, 0, 2]
+hurts = { harm = 10, kind = "fire", size = [2, 1, 2], offset = [0, 0.5, 0], every = 0.5 }
+
+// In src/state.rs, at the top:
+use crate::kit::{doors, health, pickup};
+
+// In `step`, before `step.physics(..)`. It returns what was `opened`, `closed`, `broken` and who was hit:
+let done = doors::step(&mut self.world, step, &self.physics);
+health::step(&mut self.world);
+// What is locked opens only with the keys that somebody has, here one called `gold`:
+for (_, what) in done.locked {
+    if let doors::Touch::Locked(key) = doors::touch(&mut self.world, step, what, &["gold"]) {
+        step.log(format!("It wants the key {key}"));
+    }
+}
+
+// What opens by hand is `usable`, as all that `system/pickup` knows. In `enum Command`:
+Use,
+// In `settings`: E, and the left button of a gamepad.
+pickup::keys(&mut settings.bindings);
+// In `controls`:
+if input.pressed("use") {
+    send.push(Command::Use);
+}
+// In `step`, with the other commands. `player` is the name of the entity:
+Command::Use => {
+    if let Some(player) = self.world.find("player") {
+        pickup::touch(&mut self.world, player);
+    }
+}
+// In `ui`: the key and the word above whatever is nearest.
+if let Some(player) = self.world.find("player") {
+    pickup::prompt(&self.world, player, ui);
+}
+
+// Whoever has `health` is hurt and can be asked: `health = { most = 100, team = "us", mercy = 30 }`.
+// From code a door opens with `wish`: `self.world.get_mut::<doors::Opens>(gate).unwrap().wish = true`.
+"""
+
+[picture]
+script = '''
+set world/camera/rig/kind still
+set world/camera/transform {"position":[17.9,1.75,-4.9],"rotation":[-9,43,0]}
+step 20
+hold d
+step 104
+release d
+step 1
+'''

@@ -21,7 +21,7 @@ impl Stage {
         let gpu = Arc::new(Gpu::headless()?);
         let quality = Quality { size, samples, shadow_size: 1024, ..Default::default() };
         let renderer = Renderer::new(&gpu, "none: the engine has its own shaders", quality)?;
-        let graph = Graph::new(&gpu, 24)?;
+        let graph = Graph::new(&gpu, 64)?;
         let mut view = View::default();
         view.environment.background = Color::from([0.05, 0.06, 0.08, 1.]);
         view.projection = Projection::Perspective { fov_y: 45. };

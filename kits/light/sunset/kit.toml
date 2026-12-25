@@ -1,0 +1,27 @@
+about = "The sun touches the horizon: a red sky, violet shadows and rims of light. For drama, a title or a last fight."
+tags = ["light", "sky", "sun", "lighting", "evening", "dusk", "red", "pink", "violet"]
+world = "space"
+made = "The picture by `../day/art/sky.py` from the panorama of its author."
+use = """
+# In a scene, in place of its `[entities.sky]`. One line, and the scene has its light, its sky and its colors:
+[entities.sky]
+prefab = "light-sunset"
+
+# Any field can be changed beside it:
+sky.sun = [12, 200]             # Turn the picture by the same angle, so that its sun stands there too:
+sky.turn = -88
+
+# From one light to another, such as day to night, there is the piece `light/clock`.
+"""
+
+[picture]
+script = "step 90"
+
+[[from]]
+files = ["assets/skies/sunset.jpg"]
+title = "Belfast Sunset (Pure Sky)"
+author = "Greg Zaal, Dimitrios Savva, Jarod Guest"
+licence = "CC0-1.0"
+source = "https://polyhaven.com/a/belfast_sunset_puresky"
+date = "2026-12-24"
+changed = "brightness and colors, 2048 texels, JPEG"

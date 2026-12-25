@@ -1,0 +1,16 @@
+== hello
+if party:
+    yu: Sixty bowls for the village and sixty for him. He says that it is "a start".
+else if quest.noodles.ready == "yu":
+    yu: Three red caps! Now they are *noodles*. Before that they were strings.
+    -> end
+else if quest.noodles.open:
+    yu: The red caps grow in the wood, away from the path. Three are enough.
+else if quest.noodles.done:
+    yu: Tonight there will be noodles for everybody. Bring somebody!
+else:
+    yu: Noodles for sixty people tonight, and not one red cap in the house!
+    > Where do they grow?
+        [quest noodles]
+        yu: In the wood behind the north gate, away from the path. Three of them. I pay in soup.
+    > Good luck. [bye]

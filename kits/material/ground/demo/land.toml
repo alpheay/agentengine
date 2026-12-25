@@ -1,0 +1,37 @@
+# The layers of a terrain take the same names.
+[entities.sky]
+prefab = "light-noon"
+[entities.eye]
+at = [6, 0, 31]
+on_ground = { offset = 3.4 }
+transform.rotation = [-5, 20, 0]
+camera.fov = 50
+
+[entities.land]
+terrain = { size = [400, 400], cell = 1.5, kind = "mountains", height = 90, width = 170, seed = 8, flat = 18, stamps = [
+  { dig = { at = [-26, -12], radius = 14, depth = 5, soft = 12 } },
+  { path = { points = [[4, 60], [4, 26], [-2, 4], [14, -18], [30, -60]], width = 2, soft = 4 } },
+] }
+terrain_look = { ground = "meadow", path = "dirt", shore = "sand", cliff = "cliff", peak = "snow" }
+[entities.lake]
+prefab = "water-pond"
+at = [-26, 0, -12]
+on_ground = { offset = 3.6 }
+water.size = [60, 60]
+[entities.meadow]
+parent = "land"
+grass = { flowers = 1 }
+[entities.pines]
+parent = "land"
+scatter = { plant = "pine", density = 1.2, spacing = 3, seed = 5, limits = { clumps = 0.85, clump_width = 60, paths = 4 } }
+[entities.stones]
+parent = "land"
+scatter = { plant = "rock", density = 0.3, spacing = 3, seed = 3, size = [0.4, 1.8], limits = { slope = [0, 60], paths = 1 } }
+[entities.clear]
+at = [5, 0, 24]
+clearing = { radius = 9, of = ["pines", "stones"] }
+[entities.person]
+prefab = "ranger-forest"
+at = [3.2, 0, 21]
+transform.rotation = [0, 160, 0]
+on_ground = {}

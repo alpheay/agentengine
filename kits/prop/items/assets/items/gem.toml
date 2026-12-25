@@ -1,0 +1,10 @@
+name = "Ruby"
+text = "A small fire that never goes out."
+kind = "treasure"
+cell = [6, 4]
+rank = 2
+stack = 20
+worth = 100
+weight = 0.1
+prefab = "treasure/gem"
+lies = { position = [0.0, 0.045, 0.0], scale = 1.2 }

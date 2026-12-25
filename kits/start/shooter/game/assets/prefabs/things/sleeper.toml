@@ -1,0 +1,8 @@
+# A worker of the station that is switched off. When a cue lets a machine come from its place, it wakes up.
+spawned = true
+extends = "robot-white"
+remove = ["character", "turns"]
+look.colors = { paint = "#e8edf2", metal = "#5f6b7c", glow = "#1c3a4a" }
+animator.state = "sleep"
+sleeper = {}
+obstacle = {}

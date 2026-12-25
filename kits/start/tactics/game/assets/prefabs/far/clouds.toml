@@ -1,0 +1,11 @@
+# Far below is a sea of clouds, and here and there an island looks out of it.
+spawned = true
+[parts.floor]
+at = [0, -30, 0]
+mesh.plane.size = [900, 900]
+material = { texture = "textures/far/clouds.jpg", normal = "textures/far/clouds-normal.jpg", tile = 110, roughness = 1, shadow = false, flow = [0.5, 0.2], vary = "turn" }
+[parts.isles]
+prefab = "far/peaks"
+[parts.mist]
+at = [0, -20, 0]
+emitter = { effect = "mist" }

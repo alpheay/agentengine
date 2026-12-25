@@ -1,0 +1,58 @@
+about = "A whole game about thinking: a small robot puts a house in order, from cell to cell in rooms seen from above like a doll's house. 30 levels in six rooms, each with a new rule: ice, loose rugs, buttons and doors, a twin that walks the other way, a sleeping dog, a battery. A solver proves every level and gives the hints. Undo without end, stars, and a page with all levels as small pictures."
+tags = ["start", "game", "puzzle", "sokoban", "push", "grid", "logic", "cozy", "calm", "house", "home", "robot", "levels", "solver", "hints", "undo", "family"]
+world = "space"
+made = "The icon is a picture of this game, taken with `agentengine shot`."
+needs = [
+    "character/husky",
+    "character/robot",
+    "feel/queue",
+    "level/home",
+    "level/nature",
+    "light/studio",
+    "material/floor",
+    "material/ground",
+    "move/grid",
+    "music/menu",
+    "music/puzzle",
+    "sound/ui",
+    "sound/world",
+    "system/menus",
+    "system/saves",
+    "ui/hud",
+    "ui/prompts",
+]
+use = """
+agentengine new my-game --start puzzle      # Then read AGENTS.md of the new game: it has the map and the commands.
+
+// A level is a file, `assets/levels/kitchen-6.toml`: a title, the fewest steps, and a map with a letter for a cell.
+// `agentengine describe levels` has all letters.
+// `cargo test levels -- --nocapture` solves every level, tells its fewest steps and how hard it is, and fails for one
+// without a way to its end. `LEVEL=kitchen-6 cargo test --release dig -- --ignored --nocapture` looks for harder ones.
+// `assets/rooms/*.toml` say how a room looks, `assets/things/*.toml` what can be pushed, `assets/tune.toml` how fast
+// and how strict the game is.
+// `src/rules.rs` is the whole game without any picture. A new rule is a letter there, and solver, hints, undo and bots
+// follow by themselves.
+"""
+
+[picture]
+script = """
+step 60
+send {menu: {play: "Sleepwalkers"}}
+step 160
+send {go: left}
+step 16
+send {go: up}
+step 16
+send {go: left}
+step 16
+send {go: up}
+step 16
+send {go: right}
+step 16
+send {go: up}
+step 16
+send {go: right}
+step 16
+send {go: down}
+step 10
+"""

@@ -1,0 +1,7 @@
+# The hero. Run, jump and all other numbers of moving: `agentengine describe platformer`. Hearts come from modes.toml.
+extends = "hero"
+spawned = true
+collider2.layers = "hero"
+platformer = { player = true, lost = -3 }     # Whoever is so low has fallen out of the level.
+looks = {}
+health = { most = 100, mercy = 80, team = "us" }

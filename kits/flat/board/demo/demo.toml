@@ -1,0 +1,151 @@
+# A game for two on a table: an island of hexagons, a tray for the dice, and what lies around.
+[values]
+land = """
+..wwwwwww.
+.wwssmmww.
+.wssmfhgww
+wsfmhgfggw
+wwffgggccgw
+wdfggcchgw
+wddhgwggfw
+.wddgwwffw
+..wwwwwww.
+"""
+
+[entities.camera]
+at = [7.75, 4.0]
+camera2 = { height = 9.6, background = "#173d3a" }
+
+[entities.cloth]                              # The table, and the tray on it.
+at = [-4, -3]
+tilemap.sets = ["sprites/board/chess.webp"]
+[[entities.cloth.tilemap.layers]]
+layer = -5
+tint = "#2f7f74"
+cells.at = [0, 0]
+cells.rows = """
+########################
+########################
+########################
+########################
+########################
+########################
+########################
+########################
+########################
+########################
+########################
+########################
+########################
+########################
+"""
+cells.legend = { "#" = "felt" }
+
+[entities.tray]
+at = [11.7, 1.0]
+[entities.tray.tilemap]
+sets = ["sprites/board/chess.webp"]
+[[entities.tray.tilemap.layers]]
+layer = -4
+tint = "#a03a4a"
+cells = { at = [0, 0], rows = "###\n###\n###", legend = { "#" = "felt" } }
+[[entities.tray.tilemap.layers]]
+layer = -3
+cells.at = [-1, -1]
+cells.rows = """
+qttte
+l...r
+l...r
+l...r
+ybbbx
+"""
+[entities.tray.tilemap.layers.cells.legend]
+q = "corner-top-left"
+e = "corner-top-right"
+y = "corner-bottom-left"
+x = "corner-bottom-right"
+t = "edge-top"
+b = "edge-bottom"
+l = "edge-left"
+r = "edge-right"
+
+[entities.board]
+at = [0, 0.1]
+board = { rows = "$land" }
+
+[entities.blue]
+prefab = "board/meeple"
+piece.cell = [4, 2]
+[entities.red]
+prefab = "board/pawn"
+piece.cell = [6, 5]
+
+[entities.die-1]
+prefab = "board/die"
+at = [12.6, 2.1]
+die.value = 5
+[entities.die-2]
+prefab = "board/die"
+at = [13.7, 3.0]
+die.value = 2
+parts.body.sprite.tint = "#f0c04a"
+
+[entities.tower]
+prefab = "board/tower"
+piece.cell = [7, 4]
+parts.body.sprite.tint = "#f0543e"
+[entities.house]
+prefab = "board/house"
+piece.cell = [3, 3]
+parts.body.sprite.tint = "#3f8ef0"
+[entities.house-b]
+prefab = "board/house"
+piece.cell = [6, 3]
+[entities.flag]
+prefab = "board/flag"
+piece = { cell = [2, 5], solid = false }
+parts.body.sprite.tint = "#3f8ef0"
+[entities.boat]
+prefab = "board/boat"
+piece.cell = [8, 7]
+[entities.boat-b]
+prefab = "board/boat"
+piece.cell = [2, 0]
+parts.body.sprite.tint = "#f5b82e"
+
+[entities.coin-1]
+prefab = "board/coin"
+piece.cell = [3, 7]
+[entities.coin-2]
+prefab = "board/coin"
+piece.cell = [7, 6]
+[entities.coin-3]
+prefab = "board/coin"
+piece.cell = [2, 2]
+[entities.coin-4]
+prefab = "board/coin"
+piece.cell = [8, 1]
+[entities.coin-5]
+prefab = "board/coin"
+piece.cell = [8, 5]
+[entities.coin-6]
+prefab = "board/coin"
+piece.cell = [4, 4]
+[entities.coin-7]
+prefab = "board/coin"
+piece.cell = [3, 1]
+
+# A pile of chips beside the tray, and goods.
+[entities.pile]
+prefab = "board/chip"
+at = [[11.7, 5.9], [11.7, 5.99], [11.7, 6.08], [11.7, 6.17]]
+[entities.pile-b]
+prefab = "board/chip"
+at = [[12.6, 6.1], [12.6, 6.19]]
+sprite.tint = "#3f8ef0"
+[entities.goods]
+prefab = "board/cube"
+at = [[13.8, 5.9], [14.2, 6.1], [13.9, 6.3]]
+[entities.gems]
+prefab = "board/gem"
+at = [[13.2, 6.6], [14.6, 6.5], [13.35, 5.75]]

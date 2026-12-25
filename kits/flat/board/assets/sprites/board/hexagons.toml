@@ -1,0 +1,33 @@
+# Lands of a board as hexagons with a side below, 200 pixels wide. Their pivot is the middle of what is on top.
+# `mark` and `ring` are white and lie on a tile, for any `tint`. `shadow` lies below it.
+pixels_per_unit = 200
+filter = "smooth"
+pivot = [0.5, 0.5490]
+
+[frames]
+grass = [0, 0, 200, 255]
+grass-2 = [202, 0, 200, 255]
+grass-3 = [404, 0, 200, 255]
+forest = [606, 0, 200, 255]
+forest-2 = [808, 0, 200, 255]
+forest-3 = [1010, 0, 200, 255]
+hills = [0, 257, 200, 255]
+hills-2 = [202, 257, 200, 255]
+mountain = [404, 257, 200, 255]
+mountain-2 = [606, 257, 200, 255]
+water = [808, 257, 200, 255]
+water-2 = [1010, 257, 200, 255]
+field = [0, 514, 200, 255]
+field-2 = [202, 514, 200, 255]
+desert = [404, 514, 200, 255]
+desert-2 = [606, 514, 200, 255]
+snow = [808, 514, 200, 255]
+snow-2 = [1010, 514, 200, 255]
+swamp = [0, 771, 200, 255]
+dirt = [202, 771, 200, 255]
+lava = [404, 771, 200, 255]
+stone = [606, 771, 200, 255]
+plain = [808, 771, 200, 255]
+mark = [1010, 771, 200, 255]
+ring = [0, 1028, 200, 255]
+shadow = [202, 1028, 200, 255]

@@ -1,0 +1,9 @@
+# A bee as large as a dog. It looks to -Z, and the air below it is 0.2 m high: at y = 1 its middle is 1.6 m above the
+# ground. `agentengine describe models/bee.glb` lists its movements.
+spawned = true
+animator = { model = "models/bee.glb", graph = "bee" }
+character = { gravity_scale = 0, air_acceleration = 9, mass = 6 }      # `character.walk` counts in every direction.
+collider = { shape.capsule = { radius = 0.36, height = 0.95 }, offset = [0, 0.475, 0] }   # Down to y = 0, where it lies.
+turns = { speed = 300, ease = 0.15 }            # Looks where it flies. For an enemy: `turns.at = { entity = "player" }`.
+sounds = { jump = "", land = "", events = { swing = "whoosh" }, volume = 0.5 }
+sound = { file = "hum", volume = 0.10, pitch = 2.6, range = 10 }

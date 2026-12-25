@@ -1,0 +1,12 @@
+# Whom the company brings home in `assets/battles/pass.toml`. It walks, and does nothing else.
+name = "Berta"
+about = "Carries the oil for the lanterns. She has never bitten anybody."
+prefab = ["cow"]
+letter = "c"
+side = "us"
+body = { health = 4, steps = 3 }
+
+[show]
+icon = "leaf"
+height = 1.8
+look = { build = { height = 0.8, width = 0.8 } }

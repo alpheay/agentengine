@@ -50,11 +50,11 @@ beside it. A line is one JSON object:
 | Verb | Arguments | Answer |
 | --- | --- | --- |
 | `state` | `paths`; `*` matches within one key, `""` is everything. With `depth`, `{12}` stands for what is deeper | value by path, all of one tick. With `brief` it is `values` and `left_out`: `defaults`, a number, and `memory`, names |
+| `meant` | `path`, `compare`, `value` | `text`, the value as the state writes it, `you` for `You`, and `variant`. An error if it can never be there |
 | `describe` | `about`, or nothing | the types of commands and state as text |
 | `save`, `load` | `file` | the whole state, to go back to it or to go on after a rebuild |
 | `set` | `path`, `text` | the new value |
-| `hash` | | 16 hex digits |
-| `pause`, `resume` | | |
+| `hash`, `pause`, `resume` | | the hash: 16 hex digits |
 | `step` | `count`; after `ms` it answers with what is done | `steps`, and `unfinished` |
 | `until` | `path`, `compare` (`eq ne lt le gt ge there gone` or signs), `value`, `max`, `ms`; `soft` | `steps`, `path`, `value`; after `max` steps an error, or `unfinished` with `soft` |
 | `send` | `command`, as the game defines it | |
@@ -68,7 +68,7 @@ beside it. A line is one JSON object:
 | `sheet` | `file`, `views` | `file` |
 | `reload` | | `errors`: what failed and keeps its old contents |
 | `frame` | | list of `pass`, `ms` |
-| `input` | `kind`: `key`, `button` (`name`, `down`), `pointer`, `wheel` (`x`, `y`), `text` (`text`) | |
+| `input` | `kind`: `key`, `button` (`name`, `down`), `pointer`, `motion`, `wheel` (`x`, `y`), `text` (`text`) | |
 
 The verbs from `shot` on belong to the renderer, the others to the simulation. Every other verb goes to the
 game: first to its simulation, then to its renderer (`other` in the traits).
@@ -82,7 +82,7 @@ game: first to its simulation, then to its renderer (`other` in the traits).
   given up within 100 ms.
 - `step` and `until` hold the world and leave it held, also after the client is gone, until `resume`. They run in
   slices of 20 ms, so the loop of the game still sees its own orders and other clients are answered in between.
-- With the variable `AGENTENGINE_KEEP=<seconds>` a game that nobody asks for so long ends itself.
+- With the variable `AGENTENGINE_KEEP=<seconds>` a game to which nobody was connected for so long ends itself.
 - The hook for panics comes after the one of the game, never waits for a lock and ends nothing.
 - `set`, `load` and `scenario` are no commands. A replay recorded across one is true
   only up to there, so `record` writes `<file>.edited` beside it.

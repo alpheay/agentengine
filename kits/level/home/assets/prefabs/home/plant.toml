@@ -1,0 +1,5 @@
+# A plant in a pot, 1.6 metres high.
+spawned = true
+mesh.model.file = "models/home/plant.glb"
+surface = "stone"
+collider = { shape.cylinder = { radius = 0.27, height = 0.45 }, offset = [0, 0.22, 0] }

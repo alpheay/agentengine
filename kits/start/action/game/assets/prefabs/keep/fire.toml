@@ -1,0 +1,6 @@
+# A fire at which one rests: whole again, full flasks, a saved game, and something to buy.
+extends = "nature/campfire"
+spawned = true
+fire = {}
+usable = { text = "Rest", reach = 2.4, at = [0, 0.6, 0], rank = 1 }
+sound = { file = "fire", volume = 0.7, range = 12 }

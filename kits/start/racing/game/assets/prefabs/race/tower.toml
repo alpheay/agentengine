@@ -1,0 +1,27 @@
+# A block of flats at night, 14 metres wide and 30 high. The windows come from art/windows.py.
+spawned = true
+collider = { shape.box.size = [14, 30, 14], offset = [0, 15, 0] }
+[parts.block]
+at = [0, 16, 0]
+mesh.box.size = [14, 28, 14]
+material = { color = "#6d7896", texture = "textures/race/windows.png", emission_texture = "textures/race/windows-lit.png", emission = "#ffffff", energy = 1.6, tile = 24, roughness = 0.75 }
+[parts.shop]
+at = [0, 2, 0]
+mesh.box.size = [14.3, 4, 14.3]
+material = { color = "#2b2f3d", roughness = 0.6 }
+[parts.glass]
+at = [0, 1.9, -7.2]
+mesh.box.size = [11, 2.4, 0.12]
+material = { color = "#20242e", emission = "#d9923f", energy = 0.6, roughness = 0.2 }
+[parts.sign]
+at = [0, 4.1, -7.35]
+mesh.rounded_box = { size = [8, 0.8, 0.3], radius = 0.15 }
+material = { color = "#200a18", emission = "#ff3f8e", energy = 3.2 }
+[parts.top]
+at = [0, 30.3, 0]
+mesh.box.size = [14.8, 0.7, 14.8]
+material = { color = "#3a4052", roughness = 0.8 }
+[parts.house-on-top]
+at = [2.4, 32, 1.5]
+mesh.box.size = [4, 3, 5]
+material = { color = "#4a5066", roughness = 0.8 }

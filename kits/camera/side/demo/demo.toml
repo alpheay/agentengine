@@ -1,0 +1,109 @@
+# A path of blocks with steps and gaps in front of a wood, seen from the side. `demo.rs` lets somebody run and jump along.
+[entities.sky]
+prefab = "light-golden"
+[entities.camera]
+prefab = "camera-side"
+rig.target = "hero"
+[entities.hero]
+at = [-13, 0, 0]
+prefab = "ranger"
+third_person = { player = true, legs.run = 4.6 }
+
+[entities.block-1]
+at = [-10.8, -1.5, 0]
+mesh.box.size = [10.4, 3, 3]
+material = "stone-wall"
+solid = {}
+[entities.top-1]
+at = [-10.8, -0.06, 0]
+mesh.box.size = [10.5, 0.14, 3.1]
+material = "lawn"
+surface = "grass"
+[entities.block-2]
+at = [-4.8, -1.25, 0]
+mesh.box.size = [1.6, 3.5, 3]
+material = "stone-wall"
+solid = {}
+[entities.top-2]
+at = [-4.8, 0.44, 0]
+mesh.box.size = [1.7, 0.14, 3.1]
+material = "lawn"
+surface = "grass"
+[entities.block-3]
+at = [-3.2, -1, 0]
+mesh.box.size = [1.6, 4, 3]
+material = "stone-wall"
+solid = {}
+[entities.top-3]
+at = [-3.2, 0.94, 0]
+mesh.box.size = [1.7, 0.14, 3.1]
+material = "lawn"
+surface = "grass"
+[entities.block-4]
+at = [-0.2, -0.75, 0]
+mesh.box.size = [4.4, 4.5, 3]
+material = "stone-wall"
+solid = {}
+[entities.top-4]
+at = [-0.2, 1.44, 0]
+mesh.box.size = [4.5, 0.14, 3.1]
+material = "lawn"
+surface = "grass"
+[entities.block-5]
+at = [5.7, -0.35, 0]
+mesh.box.size = [2.6, 5.3, 3]
+material = "stone-wall"
+solid = {}
+[entities.top-5]
+at = [5.7, 2.24, 0]
+mesh.box.size = [2.7, 0.14, 3.1]
+material = "lawn"
+surface = "grass"
+[entities.block-6]
+at = [12.2, -0.9, 0]
+mesh.box.size = [5.6, 4.2, 3]
+material = "stone-wall"
+solid = {}
+[entities.top-6]
+at = [12.2, 1.14, 0]
+mesh.box.size = [5.7, 0.14, 3.1]
+material = "lawn"
+surface = "grass"
+[entities.block-7]
+at = [18.8, -0.5, 0]
+mesh.box.size = [2.4, 5, 3]
+material = "stone-wall"
+solid = {}
+[entities.top-7]
+at = [18.8, 1.94, 0]
+mesh.box.size = [2.5, 0.14, 3.1]
+material = "lawn"
+surface = "grass"
+[entities.block-8]
+at = [25, -1.2, 0]
+mesh.box.size = [10, 3.6, 3]
+material = "stone-wall"
+solid = {}
+[entities.top-8]
+at = [25, 0.54, 0]
+mesh.box.size = [10.1, 0.14, 3.1]
+material = "lawn"
+surface = "grass"
+
+# What lies behind.
+[entities.land]
+at = [6, -13.5, -41]
+terrain = { size = [180, 90], cell = 1, kind = "hills", height = 17, width = 60, seed = 4, rim = 6, stamps = [
+  { flatten = { at = [0, 40], size = [180, 24], height = 10.5, soft = 16 } },
+] }
+terrain_look = { ground = "lawn", path = "dirt", shore = "lawn", cliff = "cliff" }
+[entities.woods]
+parent = "land"
+scatter = { plant = "tree", density = 2.4, spacing = 4, seed = 2, limits = { clumps = 0.4, clump_width = 30 } }
+[entities.pines]
+parent = "land"
+scatter = { plant = "pine", density = 2.4, spacing = 3.2, seed = 5, limits = { clumps = 0.5, clump_width = 40 } }
+# No tree stands in front of the path.
+[entities.view]
+at = [6, -3, 5]
+clearing = { size = [180, 20], of = ["woods", "pines"] }

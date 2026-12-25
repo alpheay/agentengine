@@ -1,0 +1,4 @@
+# From here on the hero comes back here.
+extends = "platformer/flag"
+spawned = true
+respawn = { size = [1.2, 6], offset = [0, 2.6] }

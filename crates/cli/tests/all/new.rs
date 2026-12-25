@@ -20,14 +20,32 @@ fn a_new_game_runs_at_once(kind: &str, walk: &str) {
     says(&said, &parts);
     assert!(game.root.join("a.png").metadata().unwrap().len() > 10_000);
     says(&game.good(&["restart", "hash"]), &["goes on", "held at tick "]);
+    // It moves well, and the curves of that can be seen.
+    let script = format!("motion {{ {walk} --for 60; step 30 }} --check --plot b.png");
+    says(&game.good(&["do", &script]), &["camera   ok   it follows `player` evenly", "figures  ok", "b.png"]);
+    assert!(game.root.join("b.png").metadata().unwrap().len() > 10_000);
+    let said = game.bad(1, &["motion", "expect 1 == 2"]);
+    says(&said, &["expect 1 == 2"]);
+    // The critic knows what every new game has, and plays in games of its own.
+    let hash = game.good(&["hash"]);
+    let said = game.good(&["critic", &format!("{walk} --for 60; step 60"), "--timeout", "600"]);
+    let new = "still what `agentengine new` has written";
+    says(&said, &["nothing bad", new, "assets/scenes/main.toml", "critic.png"]);
+    assert_eq!(game.good(&["hash"]), hash);
     says(&game.good(&["test", "--timeout", "600"]), &["1 test of cargo, 1 script passed"]);
     says(&game.good(&["check", "--timeout", "600"]), &["ok: the code compiles"]);
+    // Also a scene that nobody has played.
+    game.write("assets/scenes/cave.toml", "[entities.wall]\nmesh = { box = {} }\nmaterial = \"roock\"\n");
+    let said = game.bad(1, &["check", "--timeout", "600"]);
+    says(&said, &["assets/scenes/cave.toml:3: ", "there is no material `roock`"]);
     game.good(&["quit"]);
 
     // The build for players has no server in it, and compiles.
     let builds = Path::new(env!("CARGO_TARGET_TMPDIR")).join(game.builds);
     let cargo = |what: &[&str], features: &[&str]| {
-        let mut cargo = std::process::Command::new(env!("CARGO"));
+        // Not the path of the one that built this test: without `rustup` in front, a package of another author chooses
+        // the version of Rust that lies beside it.
+        let mut cargo = std::process::Command::new("cargo");
         cargo.env_remove("CARGO_TARGET_DIR").env("CARGO_BUILD_BUILD_DIR", &builds).args(what).arg("--offline");
         let out = cargo.args(features).current_dir(&game.root).output().unwrap();
         assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
@@ -48,6 +66,35 @@ fn a_new_flat_game_runs_at_once() {
 #[test]
 fn a_new_game_in_space_runs_at_once() {
     a_new_game_runs_at_once("--space", "send walk x=0 y=1");
+}
+
+/// What `agentengine new --start` makes is a game of its own, that builds, runs and passes its tests.
+fn a_start_is_a_whole_game(place: &Project, start: &str) {
+    let name = format!("my-{start}");
+    let engine = Path::new(CRATES).join("..");
+    place.good(&["new", &name, "--engine", &engine.to_string_lossy(), "--start", start]);
+    let mut game = Project::empty();
+    game.root = place.root.join(&name);
+    game.lock();
+    game.builds = "new-games";
+    says(&game.good(&["run", "step 60", "--timeout", "600"]), &[&name, " runs without a window", "tick 60"]);
+    says(&game.good(&["test", "--timeout", "600"]), &["ok: "]);
+    says(&game.good(&["check", "--timeout", "600"]), &["ok: the code compiles"]);
+}
+
+/// The smallest of them. The tests of the package `kits` hold the code of all of them.
+#[test]
+fn a_new_game_from_a_starting_point_passes_its_own_tests() {
+    a_start_is_a_whole_game(&Project::empty(), "puzzle");
+}
+
+#[test]
+#[ignore = "builds a game from every starting point, for minutes: see `Before a commit` in AGENTS.md"]
+fn a_new_game_from_each_starting_point_passes_its_own_tests() {
+    let place = Project::empty();
+    for start in std::fs::read_dir(Path::new(CRATES).join("../kits/start")).unwrap().flatten() {
+        a_start_is_a_whole_game(&place, &start.file_name().to_string_lossy());
+    }
 }
 
 #[test]

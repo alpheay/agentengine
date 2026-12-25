@@ -1,0 +1,5 @@
+# Follows what flies and rolls with it, for `flight = { level = false }`: `flight_camera.target = "player"`. The game has
+# to catch the mouse itself: `Mouse::Captured` in `fn mouse`.
+spawned = true
+camera = { fov = 62 }
+flight_camera = {}

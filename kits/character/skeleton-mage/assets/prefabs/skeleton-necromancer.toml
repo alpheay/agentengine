@@ -1,0 +1,10 @@
+# In black, with violet eyes and a book. `agentengine describe models/skeleton-mage.glb` lists its colours.
+extends = "skeleton-mage"
+spawned = true
+look.colors = { "#78243e" = "#2c2a3c", "#6e6057" = "#3c3a44", "#565683" = "#7a5fc0" }
+build = { height = 1.1, width = 0.96 }
+parts.eyes.material.emission = "#b45cff"
+parts.glow.light.color = "#b45cff"
+parts.hat.look.colors = { "#582138" = "#2c2a3c", "#a6644b" = "#7a5fc0" }
+[parts.book]
+prefab = "staffs/open-book"

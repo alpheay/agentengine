@@ -1,0 +1,89 @@
+# The garage: a plate for each vehicle, and the camera goes to the one that is chosen.
+[entities.sky]
+sky = { mood = "studio", color = "#1c2030", ambient = 0.55, ambient_color = "#aab4d8", sun = [58, 150], sun_energy = 0.5, glow = 0.5, vignette = 0.22, occlusion = 1, contrast = 1.05, smoothing = "best" }
+
+[entities.floor]
+at = [12, -0.2, 2]
+mesh.box.size = [60, 0.02, 30]
+material = { like = "concrete", color = "#a7adbd", wet = 0.32 }
+[entities.wall]
+at = [12, 3.5, -5]
+mesh.box.size = [60, 7.4, 0.4]
+material = { like = "brick", color = "#a99aa2" }
+[entities.skirt]
+at = [12, 0.6, -4.7]
+mesh.box.size = [60, 1.5, 0.3]
+material = { color = "#c92f63", roughness = 0.5 }
+[entities.line]
+at = [12, 1.42, -4.66]
+mesh.box.size = [60, 0.12, 0.3]
+material = { color = "#fff3dc", emission = "#ffdca0", energy = 1.2 }
+
+# The gate to the track, with the day behind it.
+[entities.gate]
+at = [30, 2.6, -4.74]
+[entities.gate.parts.light]
+mesh.box.size = [6, 5.4, 0.3]
+material = { color = "#ffffff", emission = "#bfe2ff", energy = 1.4 }
+[entities.gate.parts.bar]
+at = [[0, -1.4, 0.1], [0, 0, 0.1], [0, 1.4, 0.1]]
+mesh.box.size = [6, 0.1, 0.3]
+material = { color = "#4a5164" }
+[entities.gate.parts.frame]
+at = [[-3.1, 0, 0.1], [3.1, 0, 0.1]]
+mesh.box.size = [0.35, 5.6, 0.5]
+material = { color = "#ffc93d" }
+
+[entities.things.parts]
+shelf = { prefab = "race/shelf", at = [2.4, -0.15, -4.2] }
+shelf-2 = { prefab = "race/shelf", at = [12.6, -0.15, -4.2] }
+shelf-3 = { prefab = "race/shelf", at = [22.4, -0.15, -4.2] }
+tyres = { prefab = "track/tyres", at = [-3.6, -0.15, -3.4] }
+tyres-2 = { prefab = "track/tyres", at = [7.4, -0.15, -3.9] }
+tyres-3 = { prefab = "track/tyres", at = [17.4, -0.15, -3.8], transform.rotation = [0, 40, 0] }
+box = { prefab = "track/box", at = [5.2, -0.15, -3.9], transform.rotation = [0, 14, 0] }
+box-2 = { prefab = "track/box", at = [15.3, -0.15, -4], transform.rotation = [0, -20, 0] }
+box-3 = { prefab = "track/box", at = [15.5, 0.65, -4], transform.rotation = [0, 10, 0] }
+cone = { prefab = "track/cone", at = [9.8, -0.15, -3.5] }
+cone-2 = { prefab = "track/cone", at = [20, -0.15, -3.2] }
+cone-3 = { prefab = "track/cone", at = [-1.6, -0.15, -3.2] }
+flag = { prefab = "track/flag", at = [10.4, -0.15, -4.4] }
+flag-2 = { prefab = "track/flag-red", at = [0.2, -0.15, -4.4] }
+flag-3 = { prefab = "track/flag-green", at = [20.4, -0.15, -4.4] }
+
+[entities.lamps.parts.tube]
+at = [[0, 5.2, -1], [5, 5.2, -1], [10, 5.2, -1], [15, 5.2, -1], [20, 5.2, -1], [25, 5.2, -1]]
+mesh.rounded_box = { size = [2.6, 0.14, 0.3], radius = 0.06 }
+material = { color = "#ffffff", emission = "#fff2d8", energy = 4 }
+[entities.lamps.parts.light]
+at = [[0, 4.8, 0.6], [5, 4.8, 0.6], [10, 4.8, 0.6], [15, 4.8, 0.6], [20, 4.8, 0.6], [25, 4.8, 0.6]]
+transform.rotation = [-90, 0, 0]
+light = { color = "#ffe6bd", energy = 9, range = 11, spot = 58, shadow = true }
+
+[entities.place-1]
+prefab = "race/plate"
+transform.rotation = [0, 215, 0]
+[entities.place-2]
+prefab = "race/plate"
+transform.rotation = [0, 215, 0]
+at = [5, 0, 0]
+[entities.place-3]
+prefab = "race/plate"
+transform.rotation = [0, 215, 0]
+at = [10, 0, 0]
+[entities.place-4]
+prefab = "race/plate"
+transform.rotation = [0, 215, 0]
+at = [15, 0, 0]
+[entities.place-5]
+prefab = "race/plate"
+transform.rotation = [0, 215, 0]
+at = [20, 0, 0]
+[entities.place-6]
+prefab = "race/plate"
+transform.rotation = [0, 215, 0]
+at = [25, 0, 0]
+
+[entities.camera]
+camera = { fov = 40 }
+rig = { kind = "orbit", target = "place-1", distance = 7.4, height = 0.85, pitch = -11, yaw = 14, mouse = 0, stick = 0, damping = 0.35, side = -1.5, solid = false }

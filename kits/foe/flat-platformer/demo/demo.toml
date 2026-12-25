@@ -1,0 +1,70 @@
+# All eleven, in a meadow, and somebody who can jump.
+[values]
+plan = '''
+################
+................
+.......c........
+................
+...b........w...
+................
+.f..........s...
+####........####
+................
+@.n..h.a.p.l..k.
+################
+################
+'''
+[entities.camera]
+at = [8, 5.6]
+camera2 = { height = 9, background = "#c3e3ff" }
+[entities.behind]
+prefab = "platformer/behind-hills"
+at = [0, 4]
+[entities.level]
+at = [0, 0]
+solid = {}
+[entities.level.tilemap]
+sets = ["sprites/platformer/grass.webp"]
+[[entities.level.tilemap.layers]]
+cells.at = [0, 0]
+cells.rows = "$plan"
+cells.legend = { "#" = "ground", "*" = "." }
+
+[entities.slime]
+prefab = "foes-flat/slime"
+at = { letter = "s", rows = "$plan", corner = [0, -0.5] }
+[entities.spiky]
+prefab = "foes-flat/spiky"
+at = { letter = "p", rows = "$plan", corner = [0, -0.5] }
+[entities.ladybug]
+prefab = "foes-flat/ladybug"
+at = { letter = "l", rows = "$plan", corner = [0, -0.5] }
+[entities.snail]
+prefab = "foes-flat/snail"
+at = { letter = "n", rows = "$plan", corner = [0, -0.5] }
+[entities.frog]
+prefab = "foes-flat/frog"
+at = { letter = "f", rows = "$plan", corner = [0, -0.5] }
+[entities.mouse]
+prefab = "foes-flat/mouse"
+at = { letter = "h", rows = "$plan", corner = [0, -0.5] }
+[entities.barnacle]
+prefab = "foes-flat/barnacle"
+at = { letter = "a", rows = "$plan", corner = [0, -0.5] }
+[entities.cannon]
+prefab = "foes-flat/cannon"
+at = { letter = "k", rows = "$plan", corner = [0, -0.5] }
+[entities.bee]
+prefab = "foes-flat/bee"
+at = { letter = "b", rows = "$plan" }
+[entities.wasp]
+prefab = "foes-flat/wasp"
+at = { letter = "w", rows = "$plan" }
+[entities.crusher]
+prefab = "foes-flat/crusher"
+at = { letter = "c", rows = "$plan" }
+
+[entities.hero]
+prefab = "hero"
+at = { letter = "@", rows = "$plan", corner = [0, -0.5] }
+collider2.layers = "hero"

@@ -1,0 +1,28 @@
+# The way back to lunch.
+title = "Noon is missing"
+about = "It has been five to seven since Tuesday. Without the bell there is no noon, and without noon there is no lunch. Edda has explained it twice."
+giver = "edda"
+reward = { lunch = 1 }
+
+[[steps]]
+talk = "bruno"
+text = "Ask Bruno, who hears everything"
+
+[[steps]]
+talk = "duchess"
+text = "Find out what says *ding* in the meadow"
+
+[[steps]]
+talk = "pip"
+text = "Find somebody who speaks cow"
+
+[[steps]]
+bring = "tulip"
+count = 3
+to = "duchess"
+text = "Bring three tulips to the Duchess"
+
+[[steps]]                               # Only the talk of the tower can finish this one: `[quest noon rung]`.
+name = "rung"
+text = "Hang up the bell, and *pull*"
+mark = "tower"

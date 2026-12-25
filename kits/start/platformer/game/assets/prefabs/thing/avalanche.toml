@@ -1,0 +1,8 @@
+# It waits until the hero is `starts` units to its right, and then it comes. Its front edge is its place.
+spawned = true
+avalanche = { speed = 5.7, length = 100 }
+parts.back = { at = [0.7, -5], sprite = { image = "sprites/home/avalanche.webp", frame = "back", layer = 19 }, float = { height = 0.3 } }
+parts.front = { at = [0, -5], sprite = { image = "sprites/home/avalanche.webp", frame = "front", layer = 21 }, float = { height = 0.2, turn = 1 } }
+parts.powder = { at = [0.6, -2], emitter = { effect = "avalanche", layer = 22, on = false } }
+# More of it, for when the front is far into the picture.
+parts.rest = { at = [-8, -5], sprite = { image = "sprites/home/avalanche.webp", frame = "front", layer = 18 } }

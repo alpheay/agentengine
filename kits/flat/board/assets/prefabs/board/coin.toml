@@ -1,0 +1,5 @@
+# A gold coin that turns, above its shadow.
+spawned = true
+piece = { solid = false, hop = 0, spot = [0, -0.08] }
+parts.shadow = { at = [0, -0.16], sprite = { image = "sprites/board/pieces.webp", frame = "shadow", layer = 1, order = 1, size = [0.42, 0.2] } }
+parts.body = { sprite = { image = "sprites/board/pieces.webp", frame = "coin-00", layer = 2, by_y = true, size = [0, 0.46] }, sprite_animation = { clip = "coin" } }

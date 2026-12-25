@@ -1,0 +1,33 @@
+== hello
+if party:
+    finn: The trout has come too. It sits over there and does as if it did not know me.
+    finn: Go on, talk to the large one. He does not bite. I have asked.
+else if quest.round.open and not quest.round.finn:
+    -> letter
+else if quest.answer.open:
+    finn: It has not said BROOM since you went down there. It is so quiet that I hear my knees.
+else if quest.below.open:
+    in turn:
+        - finn: You really go down there? Then roll. When something comes at you, roll. That is all I know about fighting.
+        - finn: That, and to stay on the dock.
+else if quest.round.open:
+    finn: Hilda has the inn, right beside the square. Master Go lives in the west. He shouts, but he does not mean you.
+else:
+    finn: Not a bite. It is Thursday, after all.
+
+== letter
+you: A letter for Old Finn.
+[take letter] [sound ui/tick]
+finn: For me? And how should I have known, if you do not ring?
+you: ... We are working on that.
+finn: Read it to me. My glasses are in the lake.
+you: "Dear Finn. Thursday does not suit us. Nor does any other day. With kind regards, the trout."
+finn: It always has an excuse.
+[quest round finn] [give coin 5]
+finn: Here, for your trouble.
+[send broom] [wait 0.5]
+finn: ^BROOOOOOM.^
+you: What was *that*?
+finn: That? That is half past one. It comes from below the old temple. For sixty years now.
+you: "Below the old temple" ... That is the address on my last letter.
+finn: Is it. [wait 0.6] I would begin with the others. Hilda has the inn beside the square, and Master Go is in the west. Follow the shouting.

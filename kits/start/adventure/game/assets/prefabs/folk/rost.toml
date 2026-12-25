@@ -1,0 +1,7 @@
+# Sir Rost. What they say is in assets/dialogues/rost.txt.
+extends = "town/knight"
+spawned = true
+collider2 = { layers = "folk" }
+walks = { faces = "four", clips = ["idle", "walk"], walk = 2 }
+usable = { text = "Talk", at = [0, 0.8, 0], reach = 2.1 }
+speaker = { name = "Sir Rost", talk = "rost", color = "#64708a", voice = "ui/letter-low", pitch = 0.85, portrait = "sprites/faces/rost.webp", head = 1.35 }

@@ -1,0 +1,20 @@
+# The sun touches the horizon.
+spawned = true              # Without it there is a warning as long as no scene uses this one.
+
+[sky]
+picture = "skies/sunset.jpg"
+sun = [12, 288]             # Degrees above the horizon, and around from the north by the east.
+sun_energy = 2.3            # How strong it is, compared to the one in the picture.
+sun_color = "#ffb070"
+ambient = 1.35              # The light from all sides, compared to the picture.
+ambient_color = "#8f9fd2"   # Blue, for with the light of the red sky alone everything is one pink.
+fog = 320                   # Where things vanish, in metres. Less is thicker.
+exposure = 0.12             # Brighter above 0.
+saturation = 0.95
+glow = 0.55
+contrast = 1.12
+vignette = 0.18
+tint_dark = "#7d92c8"       # What shadows turn towards.
+tint_bright = "#fff1d6"
+occlusion = 1
+smoothing = "best"

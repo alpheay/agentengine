@@ -1,0 +1,103 @@
+about = "A race track from a line of text: `straight, left, jump, up, .., down` becomes a road that closes, with a bridge over itself, kerbs, barriers, boards, stands full of people, a gate, item boxes, and the line for drivers of the computer. Land below it becomes level. With pits, tents, flags, lights, tyres and cones."
+tags = ["race", "racing", "track", "circuit", "road", "kart", "car", "curve", "jump", "bridge", "ramp", "start", "finish", "gate", "barrier", "stand", "cone", "item-box", "boost", "flag", "toy"]
+world = "space"
+made = "The road with its decks, pillars, barriers, boards, tyres and people: drawn by art/make.py."
+needs = ["move/driver", "sound/world"]
+use = """
+# In the scene. The lap starts at `at` and goes to -Z. All pieces, 20 m long if nothing else is said: straight, short
+# (10 m), left and right (radius 20 m), tight left (10 m), wide left (40 m), swerve left (40 m on, 10 m aside), up and
+# down (6 m high in 40 m), bump, jump (40 m). Straight ones with something on them: boost, boxes, cones, gate, stands,
+# stands left. A way that does not close is a mistake that says what to add.
+[entities.circuit]
+at = [0, 5, 0]
+[entities.circuit.track]
+way = \"\"\"
+straight, stands, left, jump, wide left, swerve right, tight left,
+up, 4 straight, down, wide right, right, boxes, 2 straight, right,
+boxes, 2 straight, short
+\"\"\"
+kind = "asphalt"                      # Or dirt, ice, toy. `surface = "sand"` and others make cars slow.
+rails = "curves"                      # Or none, all. A bridge always has them.
+
+# Land around it: it becomes level under the road by itself. Without land, a plane at the height of the track will do.
+[entities.land]
+terrain = { size = [460, 420], height = 10, rim = 16 }
+terrain_look = { theme = "meadow" }
+
+# Cars, from `vehicle/cars`: the grid is 6, 11, 16 .. metres behind the line. `track::Track::grid(0)` is the first place.
+[entities.player]
+prefab = "car/kart"
+at = [2.3, 5.2, 11]
+car = { player = true }
+racer = {}
+[entities.rival]
+prefab = "car/kart-oodi"
+at = [-2.3, 5.2, 6]
+car = {}
+driver = { skill = 0.95 }             # It finds the line of the track by itself.
+[entities.camera]
+prefab = "car-camera"
+rig.target = "player"
+
+# To stand beside it, with the front to -Z: track/pits, tent, tent-closed, stand, stand-covered, flag, flag-red,
+# flag-green, lights, fence, barrier, tyres, cone, box, arch, gate, item-box. `level/nature` has trees that fit.
+
+// In src/state.rs, at the top:
+use crate::kit::{car, driver, track};
+
+// What drives the player is in `agentengine kits move/car`: Command::Move, car::keys and `controls`.
+// In `step`, before `step.physics(..)`. What is in a box is up to you:
+for taken in track::step(&mut self.world, step) {
+    if let Some(car) = self.world.get_mut::<car::Car>(taken.car) {
+        car.boost(1.2);
+    }
+}
+for lap in driver::step(&mut self.world, step) {
+    step.log(json!({"car": self.world.label(lap.car), "lap": lap.lap, "seconds": lap.seconds}));
+}
+car::step(&mut self.world, step, &self.physics);
+"""
+
+[picture]
+script = "set world/player/driver {skill:0.93}; step 148"
+
+[[from]]
+files = [
+    "assets/models/track/arch.glb",
+    "assets/models/track/barrier.glb",
+    "assets/models/track/fence.glb",
+    "assets/models/track/flag.glb",
+    "assets/models/track/flag-green.glb",
+    "assets/models/track/flag-red.glb",
+    "assets/models/track/gate.glb",
+    "assets/models/track/lights.glb",
+    "assets/models/track/pits.glb",
+    "assets/models/track/stand.glb",
+    "assets/models/track/stand-covered.glb",
+    "assets/models/track/tent.glb",
+    "assets/models/track/tent-closed.glb",
+]
+title = "Racing Kit"
+author = "Kenney"
+licence = "CC0-1.0"
+source = "https://opengameart.org/content/racing-kit"
+date = "2026-12-24"
+changed = "each at its own origin, in metres, in the colours of this set. `art/make.py` does it"
+
+[[from]]
+files = ["assets/models/track/cone.glb", "assets/models/track/box.glb"]
+title = "Car Kit"
+author = "Kenney"
+licence = "CC0-1.0"
+source = "https://kenney-assets.itch.io/car-kit"
+date = "2026-12-24"
+changed = "in metres, in the colours of this set. `art/make.py` does it"
+
+[[from]]
+files = ["assets/models/track/item-box.glb"]
+title = "Toy Car Kit"
+author = "Kenney"
+licence = "CC0-1.0"
+source = "https://opengameart.org/content/toy-car-kit"
+date = "2026-12-24"
+changed = "in metres, in the colours of this set. `art/make.py` does it"

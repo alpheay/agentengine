@@ -1,0 +1,12 @@
+name = "Ring of the Meadow"
+text = "Grass grows a little faster around it. So do you."
+kind = "wear"
+cell = [0, 3]
+rank = 2
+worth = 260
+weight = 0.1
+prefab = "items/emerald-ring"
+lies = { position = [0.0, -0.152, 0.0], scale = 1.5 }
+place = "ring"
+shows = false
+adds = { health = 15, heals = 1 }

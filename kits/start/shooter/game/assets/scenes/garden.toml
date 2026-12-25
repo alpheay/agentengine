@@ -1,0 +1,202 @@
+# The third sector: a garden under lamps, and below it the reactor from which the new orders come.
+[values]
+map = """
+############################=#=#####
+###########################U...V####
+###########################..X..####
+###########################y..l.####
+#############################8######
+########################R.........R#
+########################...c.A.....#
+########################..o...%uo..#
+########################J..u.....e.#
+#########LLL.d#######s.5J......n..f#
+#########f..C.#######.p#J..%.....%.#
+#########..v..#######Z##..G..Y...F.#
+#########g...D######Ts##.e.....%...#
+###########2#########Z##...n.......#
+#####jg.g.....g.gy###s##.......u.c.#
+#S.v#..,t,.N.,P,..###4##^.ou%...o..#
+#.W.6.,b,,,.,,,b,.#xU..#^..f.K.c...#
+#S.g#.P,,a,.,a,,t.#...l#.j.G......R#
+#####H..z.....z.N.3E...T############
+#####.,,t,,.,,t,,.#.l.j#############
+#UlL#H,b,,,O,,,b,,#ew.V#############
+#.@.1H.Nz.....zN..##################
+#p.L#.t,,a,.,a,,P.##################
+#####.,,b,,.,,b,,.##################
+#####yggg..N..gggQ##################
+######===#===#===###################
+####################################
+"""
+
+# The storey above: `-` is the open air of a high hall, and `.` a gallery.
+above = """
+                                    
+                                    
+                                    
+                                    
+                       #############
+                       #...B.......#
+                       #.---------f#
+                       #.---------.=
+                       #.---------B=
+                       #.---------.=
+                       #.---------.=
+                       #.---------.=
+                       #.---------.=
+    ###############    #.---------B=
+    #-------------#    #.---------.=
+    =-------------#    # ---------.=
+    =-------------#    # ---------j#
+    =-------------#    #----------.#
+    =-------------#    #############
+    =-------------#                 
+    =-------------#                 
+    =-------------#                 
+    =-------------#                 
+    =-------------#                 
+    #-------------#                 
+    ##===========##                 
+                                    
+"""
+
+[entities.level]
+prefab = "station"
+plan.rows = "$map"
+plan.upper = ["$above"]
+plan.seed = 3
+plan.look.colors = { "#dedeea" = "#8ea596", "#6972a0" = "#2c5442", "#ffb449" = "#ffb32e", "#555a73" = "#35463c", "#4a4d5b" = "#25312b", "#a5adcf" = "#5f8070" }
+[entities.level.plan.legend]
+z = "lamps/high-green"
+u = "lamps/high-red"
+s = "lamps/red"
+v = "lamps/grow"
+o = "things/pillar"
+"," = { floor = "lawn" }
+t = { prefab = "garden/tree", floor = "lawn" }
+P = { prefab = "garden/palm", floor = "lawn" }
+b = { prefab = "garden/bushes", at = "loose", floor = "lawn" }
+a = { prefab = "garden/bed-crops", floor = "lawn" }
+O = "nature/fountain"
+"%" = { prefab = "base/cables", floor = "deck" }
+B = {}
+W = "pickups/minigun"
+Y = "things/core"
+
+[entities.player]
+prefab = "hero"
+at = { letter = "@", rows = "$map", step = 3 }
+arms.weapons = ["weapons/pistol", "weapons/shotgun", "weapons/rifle", "weapons/well"]
+
+[entities.eyes]
+prefab = "eyes"
+rig = { target = "player", yaw = -90 }
+
+[entities.sky]
+prefab = "light-base"
+sky = { ambient = 0.8, exposure = 0.2, glow = 1, contrast = 1.12, vignette = 0.34 }
+music = { name = "fight" }
+battle = { marks = false }
+hit_feel = { flash = "#ff7a3a30", flash_ticks = [2, 4] }
+
+[entities.outside]
+prefab = "things/moon"
+
+[entities.air]
+prefab = "ambience-meadow"
+
+# --- The story. All that a cue can do: `agentengine describe Cue`.
+[entities.hello]
+cue = { waits = 1, says = ["Ada: The gardens. All that grows here breathes for forty people."], task = "Go through the garden", goal = "H", shuts = { 2 = "Locked from inside", 3 = "Sealed", 5 = "Sealed", 6 = "The gardener has the key", 8 = "The lift is locked" } }
+[entities.green]
+cue = { on = "H", says = ["Ada: Something is running between the beds!"], seals = "1", most = 6, foes = [
+    { prefab = "machines/bomber", at = "N", count = 5, after = 2, every = 1.2 },
+    { prefab = "machines/drone", at = "N", count = 3, after = 8, every = 2 },
+    { prefab = "machines/gunner", at = "N", count = 3, after = 16, every = 4 },
+] }
+[entities.way]
+cue = { after = ["green"], says = ["Ada: Well done. Somebody waves behind the door in the north.", "Ada: The way to the reactor is in the east."], opens = "23", task = "Go to the reactor", goal = "E", saves = true }
+[entities.stores]
+cue = { on = "E", after = ["way"], says = ["Ada: Fill everything here. It will get loud in there."], opens = "5", task = "Go to the reactor. Mind the beams", goal = "J" }
+[entities.reactor]
+cue = { on = "J", after = ["stores"], says = ["Ada: That is where the orders come from. Three levers feed it. Throw them all!"], task = "Throw the lever", goal = "A", shuts = { 5 = "Not now" }, saves = true }
+
+[entities.lever-1]
+prefab = "things/lever"
+at = { letter = "A", rows = "$map", step = 3 }
+transform.rotation = [0, 180, 0]
+[entities.lever-1.cue]
+by_hand = true
+says = ["Ada: One."]
+task = "Throw the lever"
+goal = "F"
+sound = "power"
+most = 6
+foes = [{ prefab = "machines/drone", at = "B", count = 3, after = 1.5, every = 2 }, { prefab = "machines/bomber", at = "R", count = 4, after = 6, every = 1.5 }]
+[entities.lever-1.cue.sets]
+"level.core.glow".material.emission = "#ff8a2a"
+"level.core.light".light.color = "#ff9a3a"
+
+[entities.lever-2]
+prefab = "things/lever"
+at = { letter = "F", rows = "$map", step = 3 }
+transform.rotation = [0, 90, 0]
+[entities.lever-2.cue]
+by_hand = true
+says = ["Ada: Two. It does not like that."]
+task = "Throw the lever"
+goal = "K"
+sound = "power"
+most = 6
+saves = true
+foes = [{ prefab = "machines/gunner", at = "BG", count = 4, after = 1.5, every = 3 }, { prefab = "machines/loader", at = "J", after = 10 }]
+[entities.lever-2.cue.sets]
+"level.core.glow".material.emission = "#ffc84a"
+"level.core.light".light.color = "#ffd060"
+
+[entities.lever-3]
+prefab = "things/lever"
+at = { letter = "K", rows = "$map", step = 3 }
+[entities.lever-3.cue]
+by_hand = true
+says = ["Ada: Three! Now stay alive!"]
+task = ""
+sound = "power"
+most = 6
+foes = [
+    { prefab = "machines/bomber", at = "R", count = 5, after = 1, every = 1.2 },
+    { prefab = "machines/loader", at = "R", count = 2, after = 7, every = 9 },
+    { prefab = "machines/drone", at = "B", count = 3, after = 12, every = 3 },
+]
+
+[entities.quiet]
+[entities.quiet.cue]
+after = ["reactor", "lever-1", "lever-2", "lever-3"]
+says = ["Ada: Listen. They have all stopped.", "Ada: All but one. The foreman is up on the roof, and it still has the orders in its head."]
+task = "Take the lift to the roof"
+goal = "X"
+opens = "58"
+sound = "power"
+saves = true
+[entities.quiet.cue.sets]
+"level.core.glow".material.emission = "#3fd8ff"
+"level.core.light".light.color = "#5fd8ff"
+"level.red.panel".material.emission = "#bff0ff"
+"level.red.light".light.color = "#7fdcff"
+
+[entities.crew]
+prefab = "things/crew"
+at = { letter = "C", rows = "$map", step = 3 }
+cue = { by_hand = true, counts = "crew", says = ["Ilse: They never touched the plants. Only us.", "Ilse: Say hello to the gardener. Nobody has sent him new orders."] }
+[entities.gardener]
+prefab = "things/gardener"
+at = { letter = "Q", rows = "$map", step = 3 }
+[entities.gardener.cue]
+by_hand = true
+counts = "secrets"
+says = ["Gardener: Good day! Flowers are good. People are good.", "Gardener: The guards keep a loud thing in the shed. Please take it away."]
+opens = "6"
+sets.gardener.animator.state = "dance"
+[entities.lift]
+cue = { on = "X", after = ["quiet"], wins = "The reactor is off: Only the roof is left." }

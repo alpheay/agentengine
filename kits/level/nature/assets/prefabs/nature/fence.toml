@@ -1,0 +1,5 @@
+# A wooden fence, 3 metres long, along X. On the left it has a post, so that the next one goes on where it ends. The last needs a `nature/fence-post`.
+spawned = true
+mesh.model.file = "models/nature/fence.glb"
+surface = "wood"
+collider = { shape.box.size = [3, 1.1, 0.16], offset = [0, 0.55, 0.03] }

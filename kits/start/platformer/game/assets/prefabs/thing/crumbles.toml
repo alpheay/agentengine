@@ -1,0 +1,6 @@
+# Falls a moment after somebody has stepped on it, and comes back.
+spawned = true
+crumbles = {}
+solid = {}
+collider2 = { shape.box.size = [1, 1], friction = 0 }
+sprite = { image = "sprites/platformer/things.webp", frame = "box-planks", layer = 1 }

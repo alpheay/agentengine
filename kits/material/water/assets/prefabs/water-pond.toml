@@ -1,0 +1,4 @@
+# A pond or a lake. It lies still, is clear at the shore, and mirrors what stands beside it.
+spawned = true  # Without it there is a warning as long as no scene uses this one.
+
+water = { size = [12, 9], round = true, kind = "calm", color = "#1d5a5e", shallow = "#5fb3a1", clear = 1.6, waves = 0.03, foam = 0.06, mirror = true }

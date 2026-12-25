@@ -1,0 +1,14 @@
+name = "Shield bearer"
+about = "Nothing from the front hurts it. It pushes 1 cell."
+letter = "g"
+prefab = ["skeleton-warrior"]
+side = "them"
+body = { health = 3, steps = 2, shield = true }
+strike = { aim = "beside", harm = 1, push = 1 }
+
+[show]
+icon = "shield"
+clip = "strike"
+sound = "swing"
+voice = "bones"
+height = 2.2

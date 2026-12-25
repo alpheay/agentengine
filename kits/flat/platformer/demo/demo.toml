@@ -1,0 +1,141 @@
+# A level out of one plan. What stays as it is is a tile, and everything else stands at its letter.
+[values]
+plan = '''
+....................................................
+....................................................
+....................................................
+......................G.............................
+........ooo...........BbA...........................
+..o.....===...oo....................x!x.............
+.bBb.......e.o..o.........c.........................
+.............====j.T.n..F......................D.Eu.
+.......m.s.........H#####........q.Uy......../######
+u>.gf./####\.....p.H#####.....r12####45.ghK./(######
+######(####)#~~~~########^^^^##3######6#####(#######
+#############%i%%###################################
+#############%%%%###################################
+####################################################
+'''
+
+[entities.camera]
+at = [9.4, 5]
+camera2 = { height = 10, background = "#c3e3ff" }
+[entities.behind]
+prefab = "platformer/behind-trees"
+at = [0, 4]
+
+[entities.level]
+solid = {}                            # The collider comes from the tags and the slopes of the tiles.
+[entities.level.tilemap]
+sets = ["sprites/platformer/grass.webp", "sprites/platformer/things.webp"]
+[[entities.level.tilemap.layers]]
+cells.at = [0, 0]
+cells.rows = "$plan"
+[entities.level.tilemap.layers.cells.legend]
+"*" = "."                             # All other letters are for the entities below.
+"#" = "ground"
+"/" = "up"
+"(" = "up-foot"
+"\\" = "down"
+")" = "down-foot"
+1 = "up-long-a"
+2 = "up-long-b"
+3 = "up-long-foot"
+4 = "down-long-a"
+5 = "down-long-b"
+6 = "down-long-foot"
+"~" = "1:water-top"
+"%" = "1:water"
+i = "1:water"                         # The fish is there too.
+"^" = "1:spikes"
+H = "1:ladder"
+T = "1:ladder-top"
+B = "1:box-coin"
+b = "1:bricks"
+A = "1:box-alert"
+x = "1:block-yellow"
+"!" = "1:lock-yellow"
+u = "1:bush"
+g = "1:grass"
+n = "1:grass"
+m = "1:mushroom"
+U = "1:mushroom-red"
+r = "1:rock"
+h = "1:fence"
+">" = "1:sign-right"
+E = "1:sign-exit"
+
+[entities.ledges]                     # They stop only what comes from above, so they are a map of their own.
+solid = {}
+collider2.one_way = true
+[entities.ledges.tilemap]
+sets = ["sprites/platformer/grass.webp"]
+[[entities.ledges.tilemap.layers]]
+cells = { at = [0, 0], rows = "$plan", legend = { "=" = "ledge", "*" = "." } }
+
+[entities.coin]
+prefab = "platformer/coin"
+at = { letter = "o", rows = "$plan" }
+[entities.gem]
+prefab = "platformer/gem"
+at = { letter = "G", rows = "$plan" }
+sprite.frame = "gem-red"
+[entities.key]
+prefab = "platformer/key"
+at = { letter = "K", rows = "$plan" }
+[entities.flag]
+prefab = "platformer/flag"
+at = { letter = "F", rows = "$plan", corner = [-0.34, -0.5] }
+[entities.spring]
+prefab = "platformer/spring"
+at = { letter = "p", rows = "$plan", corner = [0, -0.5] }
+[entities.door]
+prefab = "platformer/door"
+at = { letter = "D", rows = "$plan", corner = [0, -0.5] }
+[entities.slime]
+prefab = "platformer/slime"
+at = { letter = "s", rows = "$plan", corner = [0, -0.5] }
+sprite_animation.clip = "walk"
+[entities.snail]
+prefab = "platformer/snail"
+at = { letter = "q", rows = "$plan", corner = [0, -0.5] }
+sprite_animation.clip = "walk"
+[entities.ladybug]
+prefab = "platformer/ladybug"
+at = { letter = "y", rows = "$plan", corner = [0, -0.5] }
+sprite_animation.clip = "walk"
+sprite.flip_x = true
+[entities.frog]
+prefab = "platformer/frog"
+at = { letter = "n", rows = "$plan", corner = [1.6, -0.5] }
+[entities.bee]
+prefab = "platformer/bee"
+at = { letter = "e", rows = "$plan" }
+sprite.flip_x = true
+[entities.fish]
+prefab = "platformer/fish"
+at = { letter = "i", rows = "$plan" }
+[entities.crusher]
+prefab = "platformer/crusher"
+at = { letter = "c", rows = "$plan", corner = [0.5, 0] }
+[entities.player]
+prefab = "hero"
+at = { letter = "f", rows = "$plan", corner = [0, -0.5] }
+sprite_animation.clip = "run"
+[entities.friend]
+prefab = "hero"
+at = { letter = "j", rows = "$plan", corner = [0, -0.5] }
+sprite.image = "sprites/hero/pink.webp"
+sprite_animation.clip = "jump"
+character2.gravity_scale = 0
+
+# What the player has, at its place in the picture.
+[entities.life]
+at = [[-7.9, 4.2], [-7.1, 4.2], [-6.3, 4.2]]
+sprite = { image = "sprites/platformer/things.webp", frame = "hud-heart", layer = 50 }
+parallax.factor = [0, 0]
+[entities.purse]
+at = [6.6, 4.2]
+sprite = { image = "sprites/platformer/things.webp", frame = "hud-coin", layer = 50 }
+parallax.factor = [0, 0]
+parts.count = { at = [1, 0], text2 = { text = "12", size = 0.7, color = "#353541", outline = "#ffffff", outline_width = 0.08, layer = 50 }, parallax.factor = [0, 0] }

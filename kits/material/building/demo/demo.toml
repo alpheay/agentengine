@@ -1,0 +1,220 @@
+# A corner in an old town: two houses, a garden wall and a wet street.
+[entities.sky]
+prefab = "light-day"
+[entities.eye]
+at = [1.6, 2.5, 10.6]
+transform.rotation = [-2.5, 4, 0]
+camera.fov = 46
+
+[entities.street]
+at = [0, -0.55, 8]
+solid = {}
+mesh.box.size = [60, 1, 9]
+material = { like = "asphalt", wet = 0.45 }
+[entities.park]
+at = [0, -0.4, -26]
+mesh.box.size = [140, 1, 26]
+material = "lawn"
+scatter = { plant = "tree", density = 3, spacing = 3.5, size = [0.8, 1.2], seed = 3 }
+[entities.pavement]
+at = [0, -0.5, -7]
+solid = {}
+mesh.box.size = [60, 1, 21]
+material = "concrete-floor"
+
+[entities.brick-house]
+at = [-3.9, 1.5, -3.4]
+mesh.box.size = [5.6, 3, 5]
+material = "brick"
+
+[entities.brick-house-gable-1]
+at = [-3.9, 4.1, -2.15]
+transform.rotation = [0, 0, 0]
+mesh.wedge.size = [5.6, 2.2, 2.5]
+material = "brick"
+
+[entities.brick-house-roof-1]
+at = [-3.9, 4.039, -1.96]
+transform.rotation = [41.348, 0, 0]
+mesh.box.size = [6.3, 0.16, 3.836]
+material = "roof-clay"
+
+[entities.brick-house-gable-2]
+at = [-3.9, 4.1, -4.65]
+transform.rotation = [0, 180, 0]
+mesh.wedge.size = [5.6, 2.2, 2.5]
+material = "brick"
+
+[entities.brick-house-roof-2]
+at = [-3.9, 4.039, -4.84]
+transform.rotation = [-41.348, 0, 0]
+mesh.box.size = [6.3, 0.16, 3.836]
+material = "roof-clay"
+
+[entities.brick-house-door]
+at = [-5.75, 1.02, -0.86]
+mesh.box.size = [0.95, 2.04, 0.12]
+material = { like = "planks", color = "#7fa08c" }
+
+[entities.brick-house-frame]
+at = [[-6.31, 1.1, -0.83], [-5.19, 1.1, -0.83]]
+mesh.box.size = [0.16, 2.2, 0.18]
+material = "planks"
+
+[entities.brick-house-lintel]
+at = [-5.75, 2.18, -0.83]
+mesh.box.size = [1.5, 0.18, 0.2]
+material = "planks"
+
+[entities.brick-house-window]
+at = [[-4.05, 1.55, -0.88], [-2.15, 1.55, -0.88]]
+mesh.box.size = [0.95, 1.05, 0.06]
+material = { color = "#2c4257", roughness = 0.08 }
+
+[entities.brick-house-cross]
+at = [[-4.05, 1.55, -0.83], [-2.15, 1.55, -0.83]]
+mesh.box.size = [0.07, 1.1, 0.07]
+material = "planks"
+
+[entities.brick-house-bar]
+at = [[-4.05, 1.55, -0.83], [-2.15, 1.55, -0.83]]
+mesh.box.size = [1, 0.07, 0.07]
+material = "planks"
+
+[entities.brick-house-sill]
+at = [[-4.05, 0.97, -0.81], [-4.05, 2.13, -0.81], [-2.15, 0.97, -0.81], [-2.15, 2.13, -0.81]]
+mesh.box.size = [1.2, 0.13, 0.2]
+material = "planks"
+
+[entities.plaster-house]
+at = [3, 2.3, -4.4]
+mesh.box.size = [5.6, 4.6, 5]
+material = { like = "plaster", color = "#f3cf92" }
+
+[entities.plaster-house-gable-1]
+at = [3, 5.6, -3.15]
+transform.rotation = [0, 0, 0]
+mesh.wedge.size = [5.6, 2, 2.5]
+material = { like = "plaster", color = "#f3cf92" }
+
+[entities.plaster-house-roof-1]
+at = [3, 5.55, -2.96]
+transform.rotation = [38.66, 0, 0]
+mesh.box.size = [6.3, 0.16, 3.688]
+material = "roof-slate"
+
+[entities.plaster-house-gable-2]
+at = [3, 5.6, -5.65]
+transform.rotation = [0, 180, 0]
+mesh.wedge.size = [5.6, 2, 2.5]
+material = { like = "plaster", color = "#f3cf92" }
+
+[entities.plaster-house-roof-2]
+at = [3, 5.55, -5.84]
+transform.rotation = [-38.66, 0, 0]
+mesh.box.size = [6.3, 0.16, 3.688]
+material = "roof-slate"
+
+[entities.plaster-house-door]
+at = [4.75, 1.02, -1.86]
+mesh.box.size = [0.95, 2.04, 0.12]
+material = { like = "planks", color = "#b8604a" }
+
+[entities.plaster-house-frame]
+at = [[4.19, 1.1, -1.83], [5.31, 1.1, -1.83]]
+mesh.box.size = [0.16, 2.2, 0.18]
+material = "planks"
+
+[entities.plaster-house-lintel]
+at = [4.75, 2.18, -1.83]
+mesh.box.size = [1.5, 0.18, 0.2]
+material = "planks"
+
+[entities.plaster-house-window]
+at = [[3.15, 1.55, -1.88], [1.25, 1.55, -1.88]]
+mesh.box.size = [0.95, 1.05, 0.06]
+material = { color = "#2c4257", roughness = 0.08 }
+
+[entities.plaster-house-cross]
+at = [[3.15, 1.55, -1.83], [1.25, 1.55, -1.83]]
+mesh.box.size = [0.07, 1.1, 0.07]
+material = "planks"
+
+[entities.plaster-house-bar]
+at = [[3.15, 1.55, -1.83], [1.25, 1.55, -1.83]]
+mesh.box.size = [1, 0.07, 0.07]
+material = "planks"
+
+[entities.plaster-house-sill]
+at = [[3.15, 0.97, -1.81], [3.15, 2.13, -1.81], [1.25, 0.97, -1.81], [1.25, 2.13, -1.81]]
+mesh.box.size = [1.2, 0.13, 0.2]
+material = "planks"
+
+[entities.upper-window]
+at = [[1.6, 3.75, -1.88], [4.35, 3.75, -1.88]]
+mesh.box.size = [0.95, 1.05, 0.06]
+material = { color = "#2c4257", roughness = 0.08 }
+
+[entities.upper-frame]
+at = [[1.6, 3.17, -1.81], [1.6, 4.33, -1.81], [4.35, 3.17, -1.81], [4.35, 4.33, -1.81]]
+mesh.box.size = [1.2, 0.13, 0.2]
+material = "planks"
+
+[entities.upper-cross]
+at = [[1.6, 3.75, -1.83], [4.35, 3.75, -1.83]]
+mesh.box.size = [0.07, 1.1, 0.07]
+material = "planks"
+
+[entities.garden-wall]
+at = [8.9, 0.95, -3.6]
+mesh.box.size = [6, 2, 0.4]
+material = "brick-old"
+
+[entities.coping]
+at = [8.9, 2.02, -3.6]
+mesh.box.size = [6.2, 0.14, 0.6]
+material = "concrete"
+
+[entities.chimney]
+at = [-2.4, 5.2, -4.4]
+mesh.box.size = [0.75, 1.8, 0.75]
+material = "brick-old"
+
+[entities.crate]
+at = [[-0.35, 0.4, -1.3], [-0.25, 1.15, -1.4]]
+transform.rotation = [0, 14, 0]
+mesh.box.size = [0.8, 0.75, 0.75]
+material = "planks"
+
+[entities.lamp-post]
+at = [0.35, 1.25, 1.2]
+mesh.cylinder = { radius = 0.05, height = 2.5 }
+material = "steel"
+[entities.lamp-foot]
+at = [0.35, 0.1, 1.2]
+mesh.cylinder = { radius = 0.13, height = 0.2 }
+material = "steel"
+[entities.lamp-glass]
+at = [0.35, 2.72, 1.2]
+mesh.cylinder = { radius = 0.17, height = 0.42 }
+material = "glass"
+[entities.lamp-light]
+at = [0.35, 2.68, 1.2]
+mesh.ball.radius = 0.08
+material = { color = "#40240c", emission = "#ffb95e", energy = 1.8 }
+[entities.lamp-hat]
+at = [0.35, 3.02, 1.2]
+mesh.cone = { radius = 0.27, height = 0.24 }
+material = "steel"
+[entities.person]
+prefab = "rogue"
+at = [-1.9, 0, 2.2]
+transform.rotation = [0, 205, 0]
+remove = ["parts.dagger", "parts.second"]
+animator.state = "talk"
+
+[entities.neighbour]
+prefab = "barbarian"
+at = [2.4, 0, 1.4]
+transform.rotation = [0, 150, 0]
+remove = ["parts.axe"]

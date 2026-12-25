@@ -1,0 +1,7 @@
+# A cone that a car knocks over.
+spawned = true
+mesh.model.file = "models/track/cone.glb"
+surface = "wood"
+collider = { shape.cylinder = { radius = 0.24, height = 0.74 }, offset = [0, 0.37, 0] }
+body = { mass = 2 }
+sounds = {}

@@ -1,0 +1,4 @@
+# A blue gem. The others are `platforms/gem-green` and `platforms/gem-pink`.
+spawned = true
+mesh.model.file = "models/platforms/gem-blue.glb"
+prize = { kind = "gem", worth = 1, sound = "gem" }

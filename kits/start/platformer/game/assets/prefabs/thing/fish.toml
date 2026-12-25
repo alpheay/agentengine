@@ -1,0 +1,6 @@
+# It swims to and fro and bites.
+extends = "platformer/fish"
+spawned = true
+collider2 = { layers = "foe", hits = "!hero" }
+health = { most = 10, team = "foes" }
+enemy_flat = { does = "waves", speed = 1.8, height = 0.5, range = 3.4, stomp = 0, clips = ["swim", "hurt", "die"] }

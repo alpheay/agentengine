@@ -1,0 +1,6 @@
+# A pan.
+spawned = true
+mesh.model.file = "models/home/pan.glb"
+surface = "stone"
+collider = { shape.box.size = [0.52, 0.13, 0.79], offset = [0, 0.07, -0.13] }
+body = { mass = 1 }

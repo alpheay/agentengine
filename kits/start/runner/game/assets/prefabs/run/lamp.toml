@@ -1,0 +1,5 @@
+# It is lit when it gets dark.
+spawned = true
+extends = "pixel/lamp"
+lamp = {}
+parts.light.glows = { energy = 1.15 }

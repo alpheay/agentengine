@@ -1,0 +1,9 @@
+name = "Goblet"
+text = "Somebody important drank from it, and somebody less important kept it."
+kind = "treasure"
+cell = [1, 5]
+rank = 1
+worth = 85
+weight = 1
+prefab = "treasure/goblet"
+lies = { position = [0.0, -0.18, 0.0], scale = 1.2 }

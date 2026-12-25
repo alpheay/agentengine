@@ -48,9 +48,12 @@ assert_eq!(grid.path(cell(0, 0), cell(4, 2)), Err(NoPath::Islands));
 - `Grid`: `block`, `open`, `set_cost`, `set_costs`, `path`, `distances`, `flow` for many with one goal,
   `line_of_sight`, `smooth`.
 - `NavMesh`: `put` and `remove` pieces while the game runs, `Piece::zone` for areas such as mud, `put_link` for
-  doors, ladders and jumps. `path`, `path_for`, `reachable`, `nearest`, `ray`, `random_point`, `explain`, `problems`.
+  doors, ladders and jumps. `path`, `path_near`, `path_for`, `reachable`, `nearest`, `ray`, `random_point`, `explain`,
+  `problems`.
 - `Walker` is somebody who walks to a point or an entity, `Obstacle` something else to go around. With
-  `moves: false` the game moves the walker with the velocity `wanted`, for example with a physics engine.
+  `moves: false` the game moves the walker with the velocity `wanted`, for example with a physics engine. With
+  `approach: true` it goes as near as it can when there is no way to its goal: its state is `Approaching`, there it
+  is `Stuck`, and it goes on when a way opens. Without it, it stops where it is.
 - `navigate` works with a `&NavMesh` or a `&Grid`. `navigate_with` takes the `work` for each tick, what is `passing` by,
   such as the bodies of a physics engine, and `only` for games with several meshes: people on one and giants on another.
   `explain` tells about all who are stuck.
@@ -61,7 +64,8 @@ assert_eq!(grid.path(cell(0, 0), cell(4, 2)), Err(NoPath::Islands));
 
 - Points are on the ground, in metres, with Y up. Cells of a grid go to the right and forward: `(x, y)` is at
   `(x, 0, -y)` in space, see `flat` and `ground`. Walkers with a `Transform2` use `(x, y)` as it is.
-- A position is at the feet. Set `lift` if the transform is somewhere else. A walker has no parent.
+- A position is at the feet. Set `lift` if the transform is somewhere else. A walker has no parent, or one at the
+  origin without a turn, such as a level that holds it.
 - The mesh is made for one radius and height. A walker may be slimmer, not wider.
 - A mesh follows only from its settings, pieces and links, not from the order of changes. That is also what is
   saved: loading builds it again. Only `version`, which the hash counts too, is the number of changes.

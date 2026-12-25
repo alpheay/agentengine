@@ -326,6 +326,16 @@ impl Game for State {
         }
     }
 
+    /// For the bots of `agentengine playtest`.
+    fn playtest(&self, bot: &mut Bot) {
+        bot.won(self.page == Page::Won);
+        bot.deaths(self.deaths);
+        // A key is half of the way through a level.
+        let has_key = self.world.first::<Hero>().is_some_and(|(_, hero)| hero.has_key);
+        bot.progress(f64::from(self.level) + if has_key { 0.5 } else { 0. });
+        bot.value("embers", self.embers);
+    }
+
     fn draw(&self, frame: &mut Frame) {
         // Dark at both ends of a level.
         let out = (self.leaving as f32 / LEAVING as f32 * 3. - 2.).max(0.);

@@ -1,0 +1,20 @@
+about = "Two animals to fight: a wolf that prowls around you, rushes in, bites and runs on, and howls for its pack, and a crab as large as a dog that goes sideways and hides behind its claws."
+tags = ["enemy", "wolf", "crab", "animal", "beast", "monster", "pack", "forest", "beach", "combat"]
+world = "space"
+needs = ["system/enemy", "character/wolf", "character/crab", "sound/combat"]
+use = """
+# In a scene, in a game that has the lines of `system/enemy`:
+[entities.wolf]
+prefab = "foes/wolf"
+at = [[-3, 0, -16], [0, 0, -18], [3, 0, -16]]   # Whoever notices you first howls, and the others come too.
+transform.rotation = [0, 180, 0]                # To the player of a new game. Without it they look to -Z.
+[entities.crab]
+prefab = "foes/crab"
+at = [10, 0, -6]
+
+# They are of the team "beasts", and fight the "foes" of the other pieces too. To send them against you alone:
+# health.team = "foes"
+"""
+
+[picture]
+script = "step 10"

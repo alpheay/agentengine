@@ -1,0 +1,7 @@
+# Somebody who stands on whatever terrain is below.
+on_ground = {}
+character = {}
+animator = { model = "mannequin", graph = "person" }
+turns = {}
+sounds = {}
+hiker = { speed = 5, jump = 5.5 }

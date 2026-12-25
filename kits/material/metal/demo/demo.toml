@@ -1,0 +1,96 @@
+# The store of a space ship.
+[entities.sky]
+prefab = "light-base"
+[entities.eye]
+at = [0, 1.95, 3.6]
+transform.rotation = [-7, 0, 0]
+camera.fov = 54
+
+[entities.floor]
+at = [0, -0.1, 0]
+solid = {}
+mesh.box.size = [12, 0.2, 16]
+material = "deck"
+
+[entities.side]
+at = [[-5.6, 1.9, 0], [5.6, 1.9, 0]]
+mesh.box.size = [0.3, 3.8, 16]
+material = "hull"
+
+[entities.back]
+at = [0, 1.9, -5]
+mesh.box.size = [12, 3.8, 0.3]
+material = "hull"
+
+[entities.stripe]
+at = [0, 2.75, -4.83]
+mesh.box.size = [11, 0.28, 0.04]
+material = { like = "hull", color = "#e8803a" }
+
+[entities.step]
+at = [0, 0.15, -3.6]
+solid = {}
+mesh.box.size = [8.6, 0.3, 2.6]
+material = "metal-tread"
+
+[entities.light]
+at = [[-3.4, 3.25, -4.8], [0, 3.25, -4.8], [3.4, 3.25, -4.8]]
+mesh.box.size = [2.2, 0.12, 0.08]
+material = { color = "#101418", emission = "#d6eeff", energy = 2.2 }
+
+[entities.stand]
+at = [[-3, 0.62, -3.4], [-1, 0.62, -3.4], [1, 0.62, -3.4], [3, 0.62, -3.4]]
+mesh.box.size = [0.95, 0.64, 0.95]
+material = { like = "hull", color = "#5d6b7d" }
+
+[entities.gold]
+at = [-3, 1.52, -3.4]
+mesh.ball.radius = 0.58
+material = "gold"
+
+[entities.silver]
+at = [-1, 1.52, -3.4]
+mesh.ball.radius = 0.58
+material = "silver"
+
+[entities.copper]
+at = [1, 1.52, -3.4]
+mesh.ball.radius = 0.58
+material = "copper"
+
+[entities.steel]
+at = [3, 1.52, -3.4]
+mesh.ball.radius = 0.58
+material = "steel"
+
+[entities.drum]
+at = [[-3.75, 0.6, -1.5], [-3.05, 0.6, -0.75]]
+mesh.cylinder = { radius = 0.45, height = 1.2 }
+material = "rust"
+
+[entities.drum-ring]
+at = [[-3.75, 0.95, -1.5], [-3.05, 0.95, -0.75], [-3.75, 0.3, -1.5], [-3.05, 0.3, -0.75]]
+mesh.cylinder = { radius = 0.475, height = 0.06 }
+material = "metal-worn"
+
+[entities.case]
+at = [3.4, 0.55, -1.1]
+transform.rotation = [0, -14, 0]
+mesh.box.size = [1.3, 1.1, 1.3]
+material = "metal-worn"
+
+[entities.case-top]
+at = [3.35, 1.45, -1.1]
+transform.rotation = [0, 12, 0]
+mesh.box.size = [0.9, 0.7, 0.9]
+material = "metal-tread"
+
+[entities.person]
+prefab = "astronaut"
+at = [0, 0.3, -2.9]
+transform.rotation = [0, 186, 0]
+
+[entities.friend]
+prefab = "robot-white"
+at = [1.75, 0, -0.9]
+transform.rotation = [0, 205, 0]

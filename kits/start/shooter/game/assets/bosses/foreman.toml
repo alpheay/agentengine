@@ -1,0 +1,101 @@
+# The foreman of all machines. Each attack paints the ground before it comes. What a phase, an attack and an area can
+# have: `agentengine describe Phase`, `Attack` and `Area`. Whoever is in the air is not hurt by a wave.
+name = "The foreman"
+
+# --- What it does, by how much of its health is left
+
+[[phases]]
+until = 0.68
+attacks = ["stamp", "rain", "charge"]
+rest = [2.2, 3.2]
+
+[[phases]]
+until = 0.34
+says = "ALL HANDS TO WORK"
+begins = "drones"
+attacks = ["waves", "charge", "rain", "leap", "stamp"]
+rest = [1.8, 2.6]
+
+[[phases]]
+says = "NO MORE FAULTS"
+begins = "waves"
+speed = 1.2
+shuffled = true
+attacks = ["leap", "waves", "storm", "charge", "small", "stamp"]
+rest = [1.2, 1.9]
+
+# --- How it does it
+
+# Away from it. The wave after that has to be jumped over.
+[attacks.stamp]
+warns = 1.1
+moves = ["heavy", "strike"]
+rests = 1.2
+sound = "brute-strike"
+areas = [
+    { shape.circle.radius = 5, harm = 24, sound = "thud-stone", effect = "stamp", shake = 0.6 },
+    { shape.ring = { inner = 5, radius = 9.5 }, after = 0.6, harm = 16, effect = "stamp-wave", sound = "rumble", shake = 0.35 },
+]
+
+# Three waves, one behind the other: three jumps, or a run into the place where the last one was.
+[attacks.waves]
+warns = 1.2
+moves = ["heavy", "strike"]
+rests = 1.6
+sound = "brute-strike"
+areas = [
+    { shape.circle.radius = 5, harm = 24, sound = "thud-stone", effect = "stamp", shake = 0.6 },
+    { shape.ring = { inner = 5, radius = 10 }, after = 0.7, harm = 18, effect = "stamp-wave", sound = "thud-stone", shake = 0.4 },
+    { shape.ring = { inner = 10, radius = 15 }, after = 1.4, harm = 18, effect = "stamp-wave", sound = "thud-stone", shake = 0.3 },
+    { shape.ring = { inner = 15, radius = 20 }, after = 2.1, harm = 18, effect = "stamp-wave", sound = "rumble", shake = 0.2 },
+]
+
+# It runs where it looks. To the side!
+[attacks.charge]
+warns = 1.15
+moves = ["strike_2", "strike"]
+far = [6, 26]
+rests = 1.8
+sound = "brute-strike"
+areas = [{ shape.line = { length = 17, width = 4 }, goes = true, harm = 25, push = 12, sound = "explosion-small", effect = "stamp", shake = 0.5 }]
+
+# It comes down where one stood when it set out.
+[attacks.leap]
+warns = 1.3
+moves = ["heavy", "strike"]
+far = [6, 24]
+rests = 1.6
+sound = "rocket"
+areas = [{ shape.circle.radius = 4.6, at = "foe", goes = true, harm = 26, sound = "explosion", effect = "stamp", shake = 0.7 }]
+
+# Shells from its shoulder, one after the other, each where one stands: do not stop.
+[attacks.rain]
+warns = 1
+moves = ["cheer"]
+rests = 0.9
+sound = "rocket"
+areas = [
+    { shape.circle.radius = 2.3, at = "foe", count = 5, every = 0.5, harm = 11, push = 5, effect = "explosion", sound = "explosion-small", shake = 0.25 },
+    { shape.circle.radius = 2.3, at = "foe", spread = 9, count = 6, every = 0.4, harm = 11, push = 5, effect = "explosion", sound = "explosion-small", shake = 0.1 },
+]
+[attacks.storm]
+warns = 1
+moves = ["cheer"]
+rests = 1.2
+sound = "rocket"
+areas = [
+    { shape.circle.radius = 2.3, at = "foe", count = 9, every = 0.36, harm = 11, push = 5, effect = "explosion", sound = "explosion-small", shake = 0.25 },
+    { shape.circle.radius = 2.6, at = "foe", spread = 12, count = 9, every = 0.36, harm = 11, push = 5, effect = "explosion", sound = "explosion-small", shake = 0.1 },
+]
+
+# Who comes to help.
+[attacks.drones]
+warns = 1
+moves = ["cheer"]
+sound = "mystery"
+calls = [{ prefab = "machines/drone", count = 3, most = 3, changes = { enemy.hunts = "player", foe.drops = { "pickups/repair" = 0.7, "pickups/ammo" = 0.6 } } }]
+[attacks.small]
+warns = 1
+moves = ["cheer"]
+sound = "mystery"
+calls = [{ prefab = "machines/bomber", count = 4, most = 4, changes.enemy.hunts = "player" }]

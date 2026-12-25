@@ -1,0 +1,3 @@
+# A mat for a door.
+spawned = true
+mesh.model.file = "models/home/mat.glb"

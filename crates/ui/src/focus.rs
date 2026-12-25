@@ -2,9 +2,12 @@
 use crate::{
     input::{Device, Dir},
     node::{Node, Role, is},
-    ui::{Came, Cue, Press, Seek, Source, Told, Ui},
+    ui::{Ask, Came, Cue, Press, Seek, Source, Told, Ui},
 };
-use agentengine_core::{Rect2, Vec2};
+use agentengine_core::{Fault, Rect2, Result, Vec2};
+
+/// So many seconds the focus waits for a widget that the program has asked for once.
+const PATIENCE: f64 = 1.;
 
 impl Ui {
     /// The topmost dialog or menu, or the page.
@@ -118,23 +121,74 @@ impl Ui {
             self.focus = None;
             return;
         };
-        let (cues, visible) = (self.cues.len(), self.device != Device::Mouse);
+        let (cues, visible) = (self.ringing.len(), self.device != Device::Mouse);
         self.set_focus(i, visible);
-        self.cues.truncate(cues); // The program changed the page, not the player.
+        self.ringing.truncate(cues); // The program changed the page, not the player.
         // Enter takes what a dialog proposes, also after the mouse has opened it.
         self.focus_known = visible || self.scene.nodes[i].is(is::FIRST);
         self.reveal = true;
     }
 
+    /// Put the focus where the program wants it, as soon as that is there. `true` if the description has to run again.
+    pub(crate) fn follow_ask(&mut self) -> bool {
+        let Some(ask) = self.ask.take() else { return false };
+        let i = match self.find_asked(&ask.path) {
+            Ok(Some(i)) => i,
+            // The list goes there first, or a dialog has to close.
+            Ok(None) => {
+                self.ask = Some(ask);
+                return self.seek.is_some();
+            }
+            Err(fault) => {
+                // Without a window a minute can lie between two frames, and nobody has had a chance to come.
+                let late = self.now - ask.since > PATIENCE && self.frame > ask.first + 3;
+                if !late || ask.frame + 1 >= self.frame {
+                    self.ask = Some(Ask { fault: late.then_some(fault), ..ask });
+                }
+                return false;
+            }
+        };
+        let (cues, before) = (self.ringing.len(), self.focus);
+        self.set_focus(i, self.device != Device::Mouse);
+        self.ringing.truncate(cues); // The program has moved it, not the player.
+        self.reveal = true;
+        // Whoever describes the page may want to know who has the focus.
+        self.focus != before
+    }
+
+    /// `None` as long as it cannot take the focus.
+    fn find_asked(&mut self, path: &str) -> Result<Option<usize>> {
+        let (path, i) = match self.resolve(path)? {
+            Ok(found) => found,
+            Err(row) => {
+                if self.seek.is_none() {
+                    self.seek = Some(Seek { list: row.list, row: row.row, act: None, tries: 0 });
+                }
+                return Ok(None);
+            }
+        };
+        let able = |i: &usize| self.scene.nodes[*i].takes_focus();
+        let first = |i: &usize| self.scene.nodes[*i].is(is::FIRST);
+        let inside = || self.scene.below(i).filter(able);
+        let Some(i) = Some(i).filter(able).or_else(|| inside().find(first)).or_else(|| inside().next()) else {
+            let cause =
+                format!("`{path}` cannot have the focus: it is disabled, only shows something, or is part of a HUD");
+            return Err(Fault::new(cause).fix("ask for a button, field or other control that can be used"));
+        };
+        Ok(Some(i).filter(|i| self.scope_nodes().contains(i)))
+    }
+
     /// Scroll so that the widget with the focus can be seen.
     pub(crate) fn reveal_focus(&mut self) {
         let Some(i) = self.focus.and_then(|id| self.scene.find(id)) else { return };
-        self.scroll_to(i, false);
+        self.scroll_to(i, 0., false);
     }
 
-    /// Move every scroll area around `i` so far that `i` is inside. `now` skips the animation.
-    pub(crate) fn scroll_to(&mut self, i: usize, now: bool) {
+    /// Move every scroll area around `i` so far that `i` is inside, and `room` pixels from its top
+    /// on. `now` skips the animation.
+    pub(crate) fn scroll_to(&mut self, i: usize, room: f32, now: bool) {
         let mut rect = self.scene.nodes[i].rect();
+        rect.size.y = rect.size.y.max(room);
         let mut k = i;
         while k > 0 && !self.scene.nodes[k].is(is::LAYER) {
             k = self.scene.nodes[k].parent as usize;
@@ -331,7 +385,7 @@ impl Ui {
             }
             return false;
         };
-        self.scroll_to(row, true);
+        self.scroll_to(row, 0., true);
         if let Some((path, act)) = seek.act {
             self.rearrange();
             // The program sees it in its next pass.
@@ -339,7 +393,10 @@ impl Ui {
             self.act_in_turn(&path, act);
             return true;
         }
-        if let Some(i) = self.scene.below(row).find(|i| self.scene.nodes[*i].takes_focus()) {
+        // What the program has asked for goes to the right widget of the row afterwards.
+        if self.ask.is_none()
+            && let Some(i) = self.scene.below(row).find(|i| self.scene.nodes[*i].takes_focus())
+        {
             self.set_focus(i, true);
         }
         true

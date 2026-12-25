@@ -50,7 +50,19 @@ loading. The first one uploads the mesh.
 | `KHR_lights_punctual` | points and spots. A sun belongs to the `Environment` |
 
 Change the look in the list of materials before the meshes are made, or give a node its own with
-`material_override`. A shader of the game works on a figure like on any mesh.
+`material_override`, or with `surface_overrides` for some of its surfaces: figures of one skin then share the mesh and
+differ in their materials. A shader of the game works on a figure like on any mesh.
+
+`agentengine-game` does so for its components:
+
+- `look = { colors = { skin = "#8d5524", "#da4045" = "#2b5da8" } }` gives a new color to a material by its name, or to a
+  color of the picture and its shades. `describe knight.glb` lists both. A gradient stays one: what was darker than the
+  color is as much darker than the new one. `texture` is another picture for the same mesh, and `tint` is multiplied
+  with all. Each different set of picture colors is one more picture on the card, and each look one more material for
+  each of the model, whoever wears it.
+- `Flash::new(Color::WHITE, 8)` turns the figure and what it holds into one color, less and less for 8 ticks.
+- `build = { head = 0.8, legs = 1.2 }` changes the bones, see [Moving](../animation/Moving.md).
+- `material` takes the place of everything, as before.
 
 ## How it works
 
@@ -75,4 +87,8 @@ Apple M5 Pro, `cargo run --release -p agentengine-render --example figures -- me
 | load them once | 16, and 300 the very first time, with the pipelines |
 | `models::skin` of the mannequin, 13,800 vertices | 0.2 |
 
+A game with 100 characters of KayKit in 8 looks, all walking with feet that stay, 1920 x 1080: 1.1 ms for a tick,
+0.13 ms to bend them and 4.5 ms for all solid surfaces on the card, 1.1 ms to record the picture.
+
+`... --example figures -- library CLIPS.glb BODY.glb ..` compares clips for each with clips for all.
 `... --example figures -- sheets <folder>` draws walks, blends, slopes and a crowd to look at.

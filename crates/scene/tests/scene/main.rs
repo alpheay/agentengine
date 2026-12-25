@@ -3,12 +3,15 @@ mod again;
 mod check;
 mod load;
 mod look;
+mod maker;
+mod put;
 mod random;
 mod reload;
 mod speed;
+mod text;
 mod write;
 
-use agentengine_core::{Color, Vec3};
+use agentengine_core::{Color, Fault, Vec3};
 use agentengine_reflect::*;
 use agentengine_scene::*;
 use agentengine_world::*;

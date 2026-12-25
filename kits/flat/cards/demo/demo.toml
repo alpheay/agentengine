@@ -1,0 +1,50 @@
+# A duel with cards: the hero on the left, two monsters on the right, and the hand below.
+[entities.camera]
+at = [0, 0]
+camera2 = { height = 8.6, background = "#c3e3ff" }
+[entities.behind]
+prefab = "platformer/behind-trees"
+at = [0, 1.35]
+
+[entities.ground]
+at = [-11, -6.7]
+tilemap.sets = ["sprites/platformer/grass.webp", "sprites/platformer/things.webp"]
+[[entities.ground.tilemap.layers]]
+cells.at = [0, 0]
+cells.rows = """
+..........................
+.gu.......g......g......u.
+##########################
+##########################
+##########################
+##########################
+##########################
+##########################
+"""
+cells.legend = { "#" = "ground", g = "1:grass", u = "1:bush" }
+[entities.gloom]                              # So that the cards stand out before the meadow.
+at = [0, -3.75]
+shape2 = { form.rect.size = [20, 5.0], fill = "#16202ee6", layer = 10 }
+
+[entities.hero]
+at = [-3.9, -0.7]
+sprite = { image = "sprites/hero/green.webp", layer = 4 }
+sprite_animation.clip = "idle"
+[entities.foe-1]
+at = [2.5, -0.7]
+sprite = { image = "sprites/platformer/slime.webp", layer = 4, flip_x = true, stretch = [1.35, 1.35] }
+sprite_animation.clip = "idle"
+[entities.foe-2]
+at = [4.8, -0.7]
+sprite = { image = "sprites/platformer/mouse.webp", layer = 4, flip_x = true, stretch = [1.35, 1.35] }
+sprite_animation.clip = "idle"
+
+[entities.deck]
+at = [-6.65, -3.2]
+pile = { size = 1.2 }
+[entities.used]
+at = [6.65, -3.2]
+pile = { size = 1.2, open = true }
+[entities.hand]
+at = [0, -3.0]
+pile = { form = "Fan", open = true, size = 1.75, wide = 9, grows = 1.45, rises = 0.42, layer = 40 }

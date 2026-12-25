@@ -1,0 +1,5 @@
+# A torch that burns green, where the dead are at home.
+extends = "dungeon/torch"
+spawned = true
+parts.flame.emitter.effect = "torch-dead"
+parts.flame.light = { color = "#86e6cc", energy = 1.6 }

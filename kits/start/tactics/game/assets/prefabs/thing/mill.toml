@@ -1,0 +1,51 @@
+# A windmill. `sails` turns them.
+spawned = true
+transform.rotation = [0, 25, 0]
+[parts.foot]
+at = [0, 0.14, 0]
+mesh.cylinder = { radius = 0.86, height = 0.28 }
+material = { like = "cobblestone", color = "#c9c0b4" }
+[parts.low]
+at = [0, 0.75, 0]
+mesh.cylinder = { radius = 0.72, height = 1.1 }
+material = { like = "plaster", color = "#fff0dc" }
+[parts.middle]
+at = [0, 1.75, 0]
+mesh.cylinder = { radius = 0.58, height = 0.9 }
+material = { like = "plaster", color = "#fff0dc" }
+[parts.ring]
+at = [0, 1.36, 0]
+mesh.cylinder = { radius = 0.66, height = 0.07 }
+material = { like = "planks", color = "#8a5c3a" }
+[parts.gallery]
+at = [0, 1.32, 0]
+mesh.cylinder = { radius = 0.84, height = 0.08 }
+material = { like = "planks", color = "#c08a58" }
+[parts.cap]
+at = [0, 2.66, 0]
+mesh.cone = { radius = 0.76, height = 0.9 }
+material = { like = "roof-clay", color = "#e88a62" }
+[parts.neck]
+at = [0, 2.2, 0]
+mesh.cylinder = { radius = 0.64, height = 0.07 }
+material = { like = "planks", color = "#8a5c3a" }
+[parts.door]
+at = [0, 0.62, 0.68]
+mesh.rounded_box = { size = [0.44, 0.8, 0.14], radius = 0.05 }
+material = { color = "#7a4a2b", roughness = 0.8 }
+[parts.window]
+at = [0, 1.75, 0.57]
+mesh.box.size = [0.24, 0.3, 0.08]
+material = { color = "#ffd98a", emission = "#ffb545", energy = 1.4 }
+[parts.axle]
+at = [0, 2.36, 0.62]
+mesh.ball.radius = 0.11
+material = { color = "#5a3a24" }
+[parts.sails]
+at = [0, 2.36, 0.72]
+sails.by = [0, 0, -38]
+[parts.sails.parts]
+a = { prefab = "thing/sail" }
+b = { prefab = "thing/sail", transform.rotation = [0, 0, 90] }
+c = { prefab = "thing/sail", transform.rotation = [0, 0, 180] }
+d = { prefab = "thing/sail", transform.rotation = [0, 0, 270] }

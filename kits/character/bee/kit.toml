@@ -1,0 +1,43 @@
+about = "A bee as large as a dog, for a platform game or a garden. It hovers, tilts when it flies, eats from flowers, dances, bites, stings, gets hurt, falls on its back, is flat when somebody jumps on it, and sleeps. Also a red one that is angry and a blue one."
+tags = ["bee", "insect", "monster", "enemy", "flying", "platformer", "cute", "garden"]
+world = "space"
+made = "The model by art/bee.py from the file of the artist, with art/figure.py of `character/robot`, and then by `tidy`."
+use = """
+# In a scene. It has 3,400 triangles.
+[entities.bee]
+prefab = "bee"                                # Or `bee-red` or `bee-blue`.
+at = [0, 1, 0]                                # The middle of its body is 0.6 metres above that.
+character.walk = [0, 0, -1]                   # Where it flies, also up and down, at best below 5 metres per second.
+# turns.at = { entity = "player" }            # Looks at somebody, wherever it flies.
+
+// In code, for an enemy: it comes to the player and stings.
+if let (Some(bee), Some(player)) = (self.world.find("bee"), self.world.find("player")) {
+    let way = self.world.global(player).origin + Vec3::UP * 0.4 - self.world.global(bee).origin;
+    let near = way.length() < 1.2;
+    self.world.get_mut::<Character>(bee).unwrap().walk = if near { Vec3::ZERO } else { way.limit_length(2.5) };
+    let animator = self.world.get_mut::<Animator>(bee).unwrap();
+    if near && step.tick.0.is_multiple_of(120) {
+        animator.play("thrust", 0.1);         // Or `strike`: it bites. `animator.is_in("hit")` tells when it hurts.
+    }
+}
+
+// Whatever else it does, once when something happens: `eat`, `look`, `cheer`, `sleep` and `rise`, `hurt`, `hurt_hard`,
+// `die`, and `squash` when somebody jumped on it. High up let it fall with `character.gravity_scale = 1`.
+if let Some(bee) = self.world.find("bee") {
+    self.world.get_mut::<Character>(bee).unwrap().gravity_scale = 1.;
+    self.world.get_mut::<Animator>(bee).unwrap().play("die", 0.05);
+}
+"""
+
+[picture]
+scene = "demo"
+script = "step 40"
+
+[[from]]
+files = ["assets/models/bee.glb"]
+title = "Platformer Game Kit"
+author = "Quaternius"
+licence = "CC0-1.0"
+source = "https://quaternius.com/packs/ultimateplatformer.html"
+date = "2026-12-24"
+changed = "a sting, larger wings on the back, light in the eyes, a mouth that shuts, new colors, a skeleton of its own, and new clips"

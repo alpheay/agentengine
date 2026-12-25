@@ -1,0 +1,5 @@
+# A tree without leaves.
+spawned = true
+[parts.tree]
+mesh.model.file = "models/nature/dead-tree-small.glb"
+transform.scale = [0.75, 0.75, 0.75]

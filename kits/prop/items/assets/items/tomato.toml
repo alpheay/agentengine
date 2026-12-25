@@ -1,0 +1,16 @@
+name = "Tomato"
+text = "A fruit, but do not tell the cook."
+kind = "food"
+cell = [2, 6]
+stack = 20
+worth = 2
+weight = 0.2
+prefab = "food/tomato"
+lies = { position = [0.0, -0.168, 0.0], scale = 1.2 }
+
+[used]
+play = "drink"
+sound = "eat"
+effect = "item-crumbs"
+seconds = 0.8
+heal = 6

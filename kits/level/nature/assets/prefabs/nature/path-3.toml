@@ -1,0 +1,4 @@
+# Stones of a path, 1.5 metres long, with gaps. Lay the four of them in turn.
+spawned = true
+mesh.model.file = "models/nature/path-3.glb"
+surface = "stone"

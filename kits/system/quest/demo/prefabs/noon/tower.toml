@@ -1,0 +1,23 @@
+# Two posts, a small roof, and a rope with nothing on it.
+spawned = true
+[collider.shape.compound]
+parts = [
+    { shape.box.size = [0.24, 3.4, 0.24], offset = [-0.8, 1.7, 0] },
+    { shape.box.size = [0.24, 3.4, 0.24], offset = [0.8, 1.7, 0] },
+    { shape.box.size = [2.3, 0.24, 1.3], offset = [0, 0.12, 0] },
+]
+[parts]
+foot = { at = [0, 0.1, 0], mesh.box.size = [2.3, 0.26, 1.3], material = "cobblestone" }
+left = { at = [-0.8, 1.75, 0], mesh.box.size = [0.2, 3.3, 0.2], material = { color = "#6b4a30", roughness = 0.85 } }
+right = { at = [0.8, 1.75, 0], mesh.box.size = [0.2, 3.3, 0.2], material = { color = "#6b4a30", roughness = 0.85 } }
+beam = { at = [0, 2.75, 0], mesh.box.size = [2.1, 0.2, 0.18], material = { color = "#5c3f29", roughness = 0.85 } }
+brace-l = { at = [-0.55, 2.45, 0], transform.rotation = [0, 0, -45], mesh.box.size = [0.1, 0.72, 0.12], material = { color = "#5c3f29", roughness = 0.85 } }
+brace-r = { at = [0.55, 2.45, 0], transform.rotation = [0, 0, 45], mesh.box.size = [0.1, 0.72, 0.12], material = { color = "#5c3f29", roughness = 0.85 } }
+roof-l = { at = [-0.62, 3.62, 0], transform.rotation = [0, 0, 38], mesh.box.size = [1.72, 0.1, 1.5], material = "roof-clay" }
+roof-r = { at = [0.62, 3.62, 0], transform.rotation = [0, 0, -38], mesh.box.size = [1.72, 0.1, 1.5], material = "roof-clay" }
+rope = { at = [0.16, 1.72, 0], mesh.cylinder = { radius = 0.018, height = 1.9 }, material = { color = "#c9b083", roughness = 1 } }
+bow = { at = [0.16, 0.86, 0], mesh.ball.radius = 0.05, material = { color = "#c8453c", roughness = 0.9 } }
+bow-l = { at = [0.08, 0.89, 0], transform.rotation = [0, 0, 25], mesh.rounded_box = { size = [0.14, 0.08, 0.04], radius = 0.02 }, material = { color = "#c8453c", roughness = 0.9 } }
+bow-r = { at = [0.24, 0.89, 0], transform.rotation = [0, 0, -25], mesh.rounded_box = { size = [0.14, 0.08, 0.04], radius = 0.02 }, material = { color = "#c8453c", roughness = 0.9 } }
+# Below the ground until somebody hangs it up.
+bell = { prefab = "noon/bell", at = [0, -9, 0] }

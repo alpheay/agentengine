@@ -236,6 +236,22 @@ impl Skeleton {
         Ok(mask)
     }
 
+    /// The bones of a mask that hang on one that is not in it.
+    pub(crate) fn tops(&self, mask: &Mask) -> Vec<usize> {
+        let counts = |bone: &usize| mask.0[*bone] > 0.0;
+        (0..self.len())
+            .filter(counts)
+            .filter(|bone| !self.bones[*bone].parent.is_some_and(|above| counts(&above)))
+            .collect()
+    }
+
+    /// The way along the ground that a body looks at rest, from its left and right side. `None` if the names of the
+    /// bones do not tell the sides.
+    pub fn facing(&self) -> Option<Vec3> {
+        // Left, up and forward: with left at -X, forward is -Z.
+        crate::retarget::left(self).map(|left| Vec3::UP.cross(left).by(-1.0))
+    }
+
     /// Each bone that has this one as parent.
     pub fn children(&self, bone: usize) -> impl Iterator<Item = usize> + '_ {
         (bone + 1..self.len()).filter(move |child| self.bones[*child].parent == Some(bone))

@@ -1,0 +1,18 @@
+name = "Potion of Haste"
+text = "Shake it, and it shakes back."
+kind = "potion"
+cell = [3, 4]
+rank = 2
+stack = 10
+worth = 40
+weight = 0.5
+prefab = "potions/speed"
+lies = { position = [0.0, -0.181, 0.0], scale = 1.13 }
+
+[used]
+play = "drink"
+sound = "drink"
+effect = "item-power"
+seconds = 0.9
+lasts = 20
+times = { speed = 1.35 }

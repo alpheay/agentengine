@@ -1,0 +1,50 @@
+# A few things in front of a plain ground.
+[entities.sky]
+prefab = "light-studio"
+[entities.eye]
+at = [0, 1.75, 6.2]
+transform.rotation = [-7, 0, 0]
+camera.fov = 40
+
+[entities.ground]
+at = [0, -0.5, 0]
+mesh.box.size = [200, 1, 200]
+material = { color = "#c2c4c8", roughness = 0.75 }
+
+[entities.stand]
+at = [0, 0.12, 0]
+solid = {}
+mesh.cylinder = { radius = 1.15, height = 0.24 }
+material = { color = "#e9eaec", roughness = 0.4 }
+
+[entities.person]
+prefab = "mage"
+at = [0, 0.24, 0]
+transform.rotation = [0, 190, 0]
+
+[entities.gold]
+at = [-2.1, 0.62, -0.3]
+mesh.ball.radius = 0.62
+material = "gold"
+
+[entities.silver]
+at = [-1.35, 0.24, 1]
+mesh.ball.radius = 0.24
+material = "silver"
+
+[entities.paint]
+at = [2.1, 0.5, -0.4]
+transform.rotation = [0, 28, 0]
+mesh.rounded_box = { size = [1, 1, 1], radius = 0.14 }
+material = { color = "#2f7fb8", roughness = 0.18 }
+
+[entities.copper]
+at = [2, 1.22, -0.4]
+transform.rotation = [72, 20, 0]
+mesh.torus = { radius = 0.3, thickness = 0.1 }
+material = "copper"
+
+[entities.cone]
+at = [1.35, 0.32, 1]
+mesh.cone = { radius = 0.3, height = 0.64 }
+material = { color = "#d8433a", roughness = 0.25 }

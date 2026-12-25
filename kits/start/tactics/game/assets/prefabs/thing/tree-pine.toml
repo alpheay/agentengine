@@ -1,0 +1,6 @@
+# A small tree. It stands on one cell and hides little.
+spawned = true
+[parts.tree]
+mesh.model.file = "models/nature/pine-small.glb"
+sway = { amount = 0.05 }
+transform.scale = [0.62, 0.62, 0.62]

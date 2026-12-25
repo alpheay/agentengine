@@ -1,0 +1,64 @@
+# Behind the title: the landing place on the roof, before anybody has gone in. The camera sways a little.
+[values]
+map = """
+################
+################
+################
+################
+################
+################
+################
+################
+################
+################
+"""
+above = """
+----------------
+----------------
+--.c........v.--
+--............--
+--........X...--
+--............--
+--...........b--
+--.b..........--
+----------------
+----------------
+"""
+
+[entities.level]
+prefab = "station"
+plan.rows = "$map"
+plan.upper = ["$above"]
+plan.ceiling = false
+plan.seed = 2
+plan.look.colors = { "#dedeea" = "#a8b2cc", "#6972a0" = "#3a4574", "#ffb449" = "#ff7a2e", "#555a73" = "#444c66", "#4a4d5b" = "#2c3142", "#a5adcf" = "#7484ac" }
+plan.legend = { X = "things/pad", v = "things/lights" }
+
+[entities.sky]
+sky = { mood = "space", sun = [22, 128], sun_color = "#ffd9b0", ambient = 5, ambient_color = "#8fa2ff", glow = 1, contrast = 1.06, vignette = 0.42, occlusion = 1, smoothing = "best", lamps = 100 }
+
+[entities.outside]
+prefab = "things/moon"
+parts.land.at = [30, -14, -30]
+parts.planet = { at = [190, 330, -1050], transform = { scale = [9.5, 9.5, 9.5], rotation = [20, 0, 16] } }
+
+[entities.ship]
+prefab = "things/ship"
+at = [31.5, 4.95, -16.5]
+[entities.antenna]
+prefab = "things/antenna"
+at = [51, 0, -34]
+[entities.pilot]
+prefab = "astronaut-orange"
+remove = ["character"]
+at = [24.4, 3, -12.6]
+transform.rotation = [0, -22, 0]
+
+[entities.camera]
+camera = { fov = 52, far = 4000 }
+at = [22.6, 4.3, -5.4]
+transform.rotation = [3.5, -7, 0]
+opens = { by.beat = [9, 9, 0], shift = [0.9, 0.2, -0.6], seconds = 9 }
+
+[entities.air]
+prefab = "ambience-space"

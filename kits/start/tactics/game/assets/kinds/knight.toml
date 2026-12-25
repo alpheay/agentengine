@@ -1,0 +1,14 @@
+# The knight pushes and guards. `agentengine describe kinds` says what can stand in such a file.
+name = "Hedda"
+about = "Pushes whoever she strikes. Armour takes 1 off every blow."
+prefab = ["knight"]
+side = "us"
+body = { health = 4, steps = 3, armour = 1 }
+strike = { aim = "beside", harm = 1, push = 1 }
+
+[show]
+icon = "shield"
+clip = "strike"
+sound = "swing"
+voice = "woman"
+height = 2.0

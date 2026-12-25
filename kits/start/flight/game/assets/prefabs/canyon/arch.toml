@@ -1,0 +1,8 @@
+# What a people of the desert has left: an arch over the way, 28 metres wide inside. It stands on the floor of a valley
+# that is 20 metres deep.
+spawned = true
+[parts.arch]
+prefab = "nature/arch"
+at = [0, -21.5, 0]
+transform.scale = [12, 12, 14]
+look.tint = "#ffb98a"

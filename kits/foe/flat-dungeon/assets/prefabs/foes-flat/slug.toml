@@ -1,0 +1,5 @@
+# A slug that hops.
+extends = "flat-dungeon/slug"
+spawned = true
+health = { most = 20, team = "foes" }
+enemy_flat = { does = "hops", fast = 4.5, harm = 10, rest = 0.9, sight = 6, clips = ["idle", "walk", "run", "strike", "hurt", "die"] }

@@ -1,0 +1,16 @@
+name = "Oodi"
+text = "Tiny, light, and first around every corner."
+order = 2
+prefab = "race/oodi"
+color = "#e17d98"
+motor = "kart"
+
+top = 0.965
+pull = 1.12
+grip = 1.04
+drift = 1.1
+rough = 0.95
+mass = 380
+
+skill = 0.0
+lane = -0.5

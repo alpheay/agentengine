@@ -1,0 +1,20 @@
+# `living.toml` explains each line.
+title = "The kitchen"
+order = 2
+light = "puzzle/light-noon"
+walls = "textures/home/sea.webp"
+floor = { color = "#d9b98c", roughness = 0.45 }
+rug = { like = "carpet-light", color = "#b9a3e0" }
+color = "#e3c79c"
+ground = { like = "lawn", color = "#d9e6b8" }
+season = "summer"
+low = ["nature/daisies", "nature/sunflowers", "nature/bush-small", "nature/bush-flat", "nature/stone"]
+high = ["nature/bush", "nature/bush-berries", "nature/poplar-small", "nature/beech-small"]
+hang = ["home/window", "puzzle/clock", "home/shelf"]
+[heavy]
+1 = { prefab = "home/counter", size = 0.95 }
+2 = { prefab = "home/fridge", size = 0.9, tall = true }
+3 = { prefab = "home/stove", size = 0.95 }
+4 = { prefab = "home/table-long", wide = 2 }
+5 = { prefab = "home/sink", size = 0.95 }
+6 = { prefab = "home/oven", size = 0.9 }

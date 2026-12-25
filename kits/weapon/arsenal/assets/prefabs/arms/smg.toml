@@ -1,0 +1,20 @@
+# A small fast gun for near by.
+spawned = true
+extends = "guns/smg"
+
+[gun]
+graph = "pistol"
+sound = "smg"
+muzzle = [0, 0.11, -0.37]
+mode = "Automatic"
+harm = 6
+every = 4
+push = 0.4
+range = 40
+full = 10
+spread = 1.4
+recoil = 0.55
+worst = 6
+kick = [0.3, 0.3]
+magazine = 36
+shots = 36

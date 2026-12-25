@@ -1,0 +1,10 @@
+# An old one with white hair, in green, smaller, with a book at the belt. Hats can change their heads: this one has none.
+extends = "mage"
+spawned = true
+remove = ["parts.hat", "parts.staff"]
+look.colors = { "#1f1c20" = "#dfe3e6", "#46426d" = "#3d6b52", "#aa1a5c" = "#7a5a2a" }
+build = { height = 0.94, head = 1.08, width = 1.05 }
+parts.staff.prefab = "staffs/staff"
+[parts.book]
+prefab = "staffs/book"
+attached = { bone = "hips", position = [0.3, 0.05, 0.02] }

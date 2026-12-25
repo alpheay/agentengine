@@ -1,0 +1,8 @@
+# Concrete with the lines of its boards.
+texture = "textures/concrete/color.webp"
+normal = "textures/concrete/normal.jpg"
+height = "textures/concrete/height.webp"           # For `wet`, and for a layer `over` it.
+tile = 2.0
+roughness = 0.8
+mapping = "world"
+vary = "tone"

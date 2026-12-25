@@ -1,0 +1,30 @@
+# The third night: rain. The fire needs twice the wood, and the grey one leads the pack.
+pause = 1
+most = 11
+every = 1.2
+shows = ""
+stays = 5
+safe = 0
+changes.enemy.hunts = "player"
+places = ["west", "south", "east"]
+
+[[waves]]
+name = "In the rain"
+foes = [{ prefab = "valley/wolf", count = 8, every = 1 }]
+
+[[waves]]
+name = "Wet boots"
+pause = 5
+foes = [
+    { prefab = "valley/thief", count = 6 },
+    { prefab = "valley/wolf", count = 6, after = 4 },
+]
+
+[[waves]]
+name = "The grey one"
+pause = 5
+special = true
+foes = [
+    { prefab = "valley/dire", places = ["west"] },
+    { prefab = "valley/wolf", count = 8, after = 4, every = 1.4 },
+]

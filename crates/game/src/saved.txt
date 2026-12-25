@@ -1,0 +1,89 @@
+Ambient2: color energy
+Animator: model graph state fade speed parameters layers goals playing fired moved
+Attached: bone position rotation
+Blend: rest speed past all through
+Body2: kind velocity spin mass density gravity_scale damping spin_damping lock continuous can_sleep
+Body: kind velocity spin mass density gravity_scale damping spin_damping lock continuous can_sleep
+Build: height width head arms legs
+Camera2: height zoom pixel_perfect pixels_per_unit limits background active follow offset dead_zone smoothing arrived trauma shake_size shake_degrees shake_seconds shaken
+Camera: fov ortho near far priority
+Cells: at rows legend
+Character2: walk jump drop velocity on_ground ground wall max_slope step_height snap acceleration air_acceleration gravity_scale push mass up
+Character: walk jump drop velocity on_ground ground wall max_slope step_height snap acceleration air_acceleration gravity_scale push mass up
+Clearing: radius size soft of
+Collider2: shape friction restitution sensor one_way offset degrees layers hits
+Collider: shape friction restitution sensor one_way offset rotation layers hits
+Decal: shape picture normal color size depth soft roughness glow angle life fade priority on since
+Edge: at from to strength
+Emitter: effect on seed speed scale tint since until floor layer bursts remove_at
+Extra: tick count before
+Fades: to above
+Feet: reach hips left right
+Flash: color ticks passed
+Freeze: ticks
+Goal: target kind rotation bend bones weight now fade
+Grass: height width density color tips dry dry_color flowers flower_colors radius area limits seed distance
+Grid: place size columns heights
+Grip: on at rotation now weight
+Hearing: walls measure ear rays
+Hidden:
+Joint2: to kind anchor to_anchor collide strength
+Joint: to kind anchor to_anchor collide strength
+Layer2: color second grain texture normal size roughness
+Layer: by color texture normal tile roughness amount soft size mask
+Light2: color energy radius falloff angle softness height shadows size depth visible
+Light: color energy range spot shadow
+Limits2: from to
+Limits: slope height paths clumps clump_width
+Link: from to both_ways area cost open wait
+Look: colors texture tint
+Material: color metallic roughness emission energy finish texture normal tile shadow
+Memory: stops next goal planned version queued ticks pace nearest stalled slim squeezes cramped door hold seen velocity cross flat
+Motion: active kind target flat aim seen was feet zone place speed lead lead_speed arm arm_speed side side_speed pivot glide glide_speed turns turns_speed blocked past reach zoom zoom_speed kick kick_speed punch punch_speed steps pace pace_speed turn_speed alone fly shaken blend
+Motor: speed target strength
+Music: name heat volume change
+NavMesh: settings pieces grounds links version
+NavSettings: radius height slope step cell smallest areas
+Obstacle: radius height lift seen
+Occluder2: form
+OnGround: offset lean done
+Origin: file name prefab group
+Parallax: factor repeat_x repeat_y drift
+Physics: gravity unit iterations
+Piece2: shape offset degrees
+Piece3: vertices triangles area solid two_sided zone
+Piece: shape offset rotation
+Planted: hash
+Played:
+Playing: state seconds fade time phase once then at weight
+Pose: pivot yaw pitch arm side lens shift tilt
+Rig: kind target also distance height side yaw pitch pitch_limits damping rise dead_zone ahead limits align spin speed bob mouse stick invert wheel solid layers radius out hide change zoom trauma shake_size shake_degrees shake_seconds shake_range now
+Room: size kind level decay edge
+Scatter: plant models prefabs density spacing size turn lean sink radius area limits seed color tops variety cover cover_color solid sway distance faceted shadow
+Shape2_2: form fill edge edge_width layer order by_y blend lighting visible
+Sky: mood sun sun_energy ambient color fog shadows shadow_distance exposure saturation glow
+Sole: lift normal
+Solid:
+SoundSource: file volume pitch range repeat on
+Sounds: footstep jump land hit touch events volume range vary
+Spans: bone at to during rest stretches
+Sprite: image frame region size pivot tint flip_x flip_y layer order by_y blend lighting visible flash outline outline_width dissolve dissolve_edge
+SpriteAnimation: clip speed time then finished started
+Stop: at link
+Sway2: amount speed toward paint
+Sway: lean speed
+Terrain: size cell kind picture height width rough steps seed flat rim stamps solid
+TerrainLook: theme ground path shore cliff peak steep peaks_from shore_to grain faceted
+Text2: text size color font align pivot wrap outline outline_width layer order by_y blend lighting visible
+TileLayer: name cells layer order tint lighting visible
+Tilemap: sets tile_size layers shadow_tag
+Track: state playing
+Trail: from to color seconds speed glow width on past carried ticks held
+Transform2: position degrees scale
+Transform: position rotation scale
+Turns: speed
+WalkArea: size name cost
+WalkLink: to both_ways area cost open wait
+Walker: goal speed acceleration radius height reach moves turn lift patience costs state wanted memory
+Water: size round kind color shallow clear waves flow foam bend mirror
+Wind: toward strength gusts

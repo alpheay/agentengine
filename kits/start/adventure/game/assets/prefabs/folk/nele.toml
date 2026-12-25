@@ -1,0 +1,8 @@
+# Nele. What they say is in assets/dialogues/nele.txt.
+extends = "town/girl"
+spawned = true
+collider2 = { layers = "folk", hits = "!hero" }
+walks = { faces = "four", clips = ["idle", "walk"], walk = 2 }
+usable = { text = "Talk", at = [0, 0.8, 0], reach = 2.1 }
+speaker = { name = "Nele", talk = "nele", color = "#b8507f", voice = "ui/letter-high", pitch = 1.35, portrait = "sprites/faces/nele.webp", head = 1.35 }
+stroll = { far = 1.2, speed = 1.1, rests = 5 }

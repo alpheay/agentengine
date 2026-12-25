@@ -1,0 +1,87 @@
+about = "What grows and stands outdoors: 16 trees that move in the wind, bushes, flowers, ferns, mushrooms, rocks and logs, fences, paths, bridges, a camp and a park, in four seasons. A whole forest is one part of the ground."
+tags = ["forest", "tree", "trees", "pine", "bush", "flowers", "grass", "rock", "stone", "mushroom", "log", "fence", "bridge", "path", "camp", "tent", "campfire", "park", "garden", "hedge", "lamp", "well", "autumn", "winter", "snow", "spring", "season", "outdoors"]
+world = "space"
+made = "Mushrooms, flowers, ferns, logs, wooden fences, bridges, the tent and the camp by `art/make.py`, which also gives everything one small picture and writes the prefabs."
+use = """
+# In a scene. A forest is a part of the ground. Others: pines, meadow, savanna and dead-forest. The first three have
+# seasons, such as `nature/pines-winter`, with `-autumn`, `-winter` and `-spring`.
+[entities.sky]
+prefab = "light-day"                    # Of `light/day`. Without it: sky = { mood = "day" }
+
+[entities.ground]
+terrain = { size = [160, 160], height = 9, width = 55, flat = 10 }
+terrain_look = { theme = "forest" }     # Of the seasons: autumn, snow, meadow
+parts.forest.prefab = "nature/forest"
+
+# This ground is a few metres high at 0, 0. So whoever begins at `at = [0, 0, 6]` needs a line more, to be put on it:
+# on_ground = {}
+
+# It comes in parts: trees, bushes, plants, stones, dead-wood and grass. Change one, or leave it out:
+# parts.forest = { prefab = "nature/forest", remove = ["parts.dead-wood"], parts.trees.scatter.density = 2 }
+
+# Room for a camp. `on_ground` finds the height. All single things are prefabs too, with colliders and surfaces:
+[entities.camp]
+at = [0, 0, 0]
+clearing.radius = 6
+[entities.camp.parts]
+fire = { prefab = "nature/campfire", at = [0, 0, 0], on_ground = {} }
+tent = { prefab = "nature/tent", at = [-3, 0, -2], transform.rotation = [0, 230, 0], on_ground = {} }
+
+# Trees: oak, beech, poplar, acacia, pine, dead-tree, each also with -small, most with -big.
+# Low: bush, bush-small, bush-big, bush-flat, bush-berries, hedge, hedge-long, hedge-corner, fern, tall-grass, reeds,
+#   lily-pads, daisies, sunflowers, tulips, bluebells, mushroom, mushrooms, mushroom-giant, pumpkin, pumpkin-face.
+# Stone and wood: stone, rock, rock-tall, boulder, boulder-big, crag, crag-tall, crag-wide, log, log-seat, stump,
+#   stump-big, wood-pile.
+# Ways: path-1 .. path-4, fence, fence-half, fence-broken, fence-post, gate, iron-fence, iron-fence-broken, pillar, arch,
+#   bridge (6 m), bridge-long (12 m), sign, signpost.
+# Places: tent, bedroll, campfire, bench, picnic-table, lamp, lantern-post, lantern, fountain, well.
+
+# Another season for one thing, and for the models of a `scatter`:
+[entities.tree]
+prefab = "nature/oak-big"
+at = [6, 0, -4]
+on_ground = {}
+look.texture = "textures/nature/autumn.webp"    # Or winter.webp, spring.webp. For all at once copy it over summer.webp.
+
+# Many trees far away: 500 in a `scatter` or as prefabs cost about half a millisecond of an Apple M5 Pro in 1920 x 1080.
+# In a `scatter` they are one entity, which is less to save and to step.
+"""
+
+[picture]
+script = "step 90"
+
+[[from]]
+files = ["assets/models/nature/oak.glb", "assets/models/nature/oak-small.glb", "assets/models/nature/oak-big.glb", "assets/models/nature/acacia.glb", "assets/models/nature/acacia-small.glb", "assets/models/nature/acacia-big.glb", "assets/models/nature/bush.glb", "assets/models/nature/bush-small.glb", "assets/models/nature/bush-big.glb", "assets/models/nature/bush-flat.glb", "assets/models/nature/bush-berries.glb", "assets/models/nature/stone.glb", "assets/models/nature/rock.glb", "assets/models/nature/rock-tall.glb", "assets/models/nature/boulder.glb", "assets/models/nature/boulder-big.glb", "assets/models/nature/crag.glb", "assets/models/nature/crag-tall.glb", "assets/models/nature/crag-wide.glb"]
+title = "KayKit Forest Nature Pack"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/kaykit-forest"
+date = "2026-12-24"
+changed = "other sizes and colours, one shared picture"
+
+[[from]]
+files = ["assets/models/nature/pine.glb", "assets/models/nature/pine-small.glb", "assets/models/nature/pine-big.glb", "assets/models/nature/dead-tree.glb", "assets/models/nature/dead-tree-small.glb", "assets/models/nature/dead-tree-big.glb", "assets/models/nature/path-1.glb", "assets/models/nature/path-2.glb", "assets/models/nature/path-3.glb", "assets/models/nature/path-4.glb", "assets/models/nature/iron-fence.glb", "assets/models/nature/iron-fence-broken.glb", "assets/models/nature/pillar.glb", "assets/models/nature/arch.glb", "assets/models/nature/lantern-post.glb", "assets/models/nature/lantern.glb", "assets/models/nature/pumpkin.glb", "assets/models/nature/pumpkin-face.glb"]
+title = "KayKit Halloween Bits"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/halloween-bits"
+date = "2026-12-24"
+changed = "other sizes and colours, one shared picture"
+
+[[from]]
+files = ["assets/models/nature/beech.glb", "assets/models/nature/beech-small.glb", "assets/models/nature/hedge.glb", "assets/models/nature/hedge-long.glb", "assets/models/nature/hedge-corner.glb", "assets/models/nature/bench.glb", "assets/models/nature/lamp.glb", "assets/models/nature/fountain.glb"]
+title = "Tiny Treats Pretty Park"
+author = "Isa Lousberg"
+licence = "CC0-1.0"
+source = "https://tinytreats.itch.io/pretty-park"
+date = "2026-12-24"
+changed = "other sizes and colours, one shared picture"
+
+[[from]]
+files = ["assets/models/nature/poplar.glb", "assets/models/nature/poplar-small.glb", "assets/models/nature/picnic-table.glb"]
+title = "Tiny Treats Fun Playground"
+author = "Isa Lousberg"
+licence = "CC0-1.0"
+source = "https://tinytreats.itch.io/fun-playground"
+date = "2026-12-24"
+changed = "other sizes and colours, one shared picture"

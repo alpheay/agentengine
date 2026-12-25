@@ -1,0 +1,100 @@
+# Six shooters and their targets in the yard of a fort.
+[entities.sky]
+prefab = "light-day"
+[entities.yard]
+prefab = "dungeon/set"
+plan.floor = "dirt"
+plan.rows = """
+##L#F##
+#b...c#
+#b....#
+F.....#
+#.....#
+#c...b#
+##L#F##
+"""
+[entities.camera]
+camera.fov = 50
+at = [17, 3, -5.8]
+transform.rotation = [-12, 80, 0]
+
+[entities.ranger]
+health = { team = "us" }
+prefab = "ranger"
+at = [2.4, 0, -6.40]
+remove = ["parts.bow", "parts.quiver"]
+parts.gun = { gun.at = { Entity = "to-ranger" }, prefab = "arms/pistol" }
+[entities.knight]
+health = { team = "us" }
+prefab = "knight"
+at = [4, 0, -5.65]
+remove = ["parts.sword", "parts.shield"]
+parts.gun = { gun.at = { Entity = "to-knight" }, prefab = "arms/shotgun" }
+[entities.mage]
+health = { team = "us" }
+prefab = "mage"
+at = [5.6, 0, -4.90]
+remove = ["parts.staff"]
+parts.gun = { gun.at = { Entity = "to-mage" }, prefab = "arms/crystal-staff" }
+[entities.rogue]
+health = { team = "us" }
+prefab = "rogue"
+at = [7.2, 0, -4.15]
+remove = ["parts.dagger", "parts.second"]
+parts.gun = { gun.at = { Entity = "to-rogue" }, prefab = "arms/heavy-crossbow" }
+[entities.archer]
+health = { team = "us" }
+prefab = "ranger-forest"
+at = [8.8, 0, -3.40]
+remove = ["parts.bow"]
+parts.gun = { gun.at = { Entity = "to-archer" }, prefab = "arms/longbow" }
+[entities.barbarian]
+health = { team = "us" }
+prefab = "barbarian"
+at = [10.4, 0, -2.65]
+remove = ["parts.axe"]
+parts.gun = { gun.at = { Entity = "to-barbarian" }, prefab = "arms/minigun" }
+
+# Whoever falls stands up again.
+[entities.to-ranger]
+prefab = "skeleton"
+at = [2.4, 0, -11.8]
+transform.rotation = [0, 180, 0]
+health = { most = 60, team = "bones" }
+surface = "bone"
+voice = "bones"
+[entities.to-knight]
+prefab = "skeleton-warrior"
+at = [4, 0, -11.8]
+transform.rotation = [0, 180, 0]
+health = { most = 60, team = "bones" }
+surface = "bone"
+voice = "bones"
+[entities.to-mage]
+prefab = "skeleton"
+at = [5.6, 0, -11.8]
+transform.rotation = [0, 180, 0]
+health = { most = 60, team = "bones" }
+surface = "bone"
+voice = "bones"
+[entities.to-rogue]
+prefab = "skeleton"
+at = [7.2, 0, -11.8]
+transform.rotation = [0, 180, 0]
+health = { most = 60, team = "bones" }
+surface = "bone"
+voice = "bones"
+[entities.to-archer]
+prefab = "skeleton-warrior"
+at = [8.8, 0, -11.8]
+transform.rotation = [0, 180, 0]
+health = { most = 60, team = "bones" }
+surface = "bone"
+voice = "bones"
+[entities.to-barbarian]
+prefab = "skeleton"
+at = [10.4, 0, -11.8]
+transform.rotation = [0, 180, 0]
+health = { most = 60, team = "bones" }
+surface = "bone"
+voice = "bones"

@@ -1,0 +1,6 @@
+# A toilet. Its back is at the origin.
+spawned = true
+mesh.model.file = "models/home/toilet.glb"
+surface = "stone"
+collider = { shape.box.size = [0.58, 0.92, 0.73], offset = [0, 0.46, -0.36] }
+seat = { places = [[0, 0, -0.78]] }

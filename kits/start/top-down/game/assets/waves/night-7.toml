@@ -1,0 +1,19 @@
+# The last night: Old Winter himself. The plan of his attacks is in assets/bosses/winter.toml.
+pause = 1
+most = 11
+every = 1.2
+shows = ""
+stays = 5
+safe = 0
+changes.enemy.hunts = "player"
+places = ["north"]
+
+[[waves]]
+name = "His wolves"
+foes = [{ prefab = "valley/white-wolf", count = 10, every = 0.8, places = ["west", "east"] }]
+
+[[waves]]
+name = "Old Winter"
+pause = 4
+special = true
+foes = [{ prefab = "valley/winter" }]

@@ -1,0 +1,80 @@
+# A small spaceport: a ship on each pad, and a drone.
+[entities.sky]
+prefab = "light-day"
+sky.sun = [30, 118]
+
+[entities.meadow]
+at = [0, -0.55, 0]
+mesh.box.size = [300, 1, 300]
+material = "lawn"
+solid = {}
+[entities.trees]
+parent = "meadow"
+scatter = { plant = "pine", density = 0.5, spacing = 6, size = [1.1, 2], seed = 3 }
+[entities.bushes]
+parent = "meadow"
+scatter = { plant = "bush", density = 0.3, spacing = 3, seed = 4, size = [0.8, 1.5] }
+[entities.port]
+clearing = { size = [54, 40] }
+
+[entities.concrete]
+at = [0, -0.4, 0]
+mesh.rounded_box = { size = [46, 1, 32], radius = 0.2 }
+material = "concrete"
+solid = {}
+
+# The pads: a dark disc, a ring in yellow, a stand below each ship.
+[entities.pad]
+at = [[-9.6, 0.1, 2.5], [-4.6, 0.1, -5], [4.6, 0.1, -5], [9.6, 0.1, 2.5]]
+mesh.cylinder = { radius = 3.8, height = 0.2 }
+material = { color = "#4a4f5a", roughness = 0.9 }
+solid = {}
+[entities.ring]
+at = [[-9.6, 0.2, 2.5], [-4.6, 0.2, -5], [4.6, 0.2, -5], [9.6, 0.2, 2.5]]
+mesh.torus = { radius = 3.5, thickness = 0.08 }
+material = { color = "#ffc23d", roughness = 0.6 }
+[entities.lamp]
+at = [[-4.4, 0.2, 6.6], [4.4, 0.2, 6.6], [-14.6, 0.2, 6.6], [14.6, 0.2, 6.6], [0, 0.2, -1.4], [0, 0.2, -9.4]]
+mesh.ball.radius = 0.22
+material = { color = "#ff5a4a", emission = "#ff5a4a", energy = 1.5 }
+[entities.stand]
+at = [[-9.6, 0.45, 2.5], [-4.6, 0.5, -5], [4.6, 0.5, -5], [9.6, 0.65, 2.5]]
+mesh.rounded_box = { size = [1.3, 0.9, 1.6], radius = 0.15 }
+material = { color = "#2f343d", roughness = 0.7 }
+solid = {}
+
+[entities.bee]
+prefab = "ship/bee"
+at = [-9.6, 2.65, 2.5]
+transform.rotation = [0, 182, 0]
+[entities.shuttle]
+prefab = "ship/shuttle"
+at = [-4.6, 1.65, -5]
+transform.rotation = [0, 212, 0]
+[entities.gunship]
+prefab = "ship/gunship"
+at = [4.6, 1.65, -5]
+transform.rotation = [0, 150, 0]
+[entities.fighter]
+prefab = "ship/fighter"
+at = [9.6, 1.35, 2.5]
+transform.rotation = [0, 160, 0]
+
+[entities.small-pad]
+at = [0, 0.2, 8]
+mesh.cylinder = { radius = 1.7, height = 0.4 }
+material = { color = "#4a4f5a", roughness = 0.9 }
+solid = {}
+[entities.small-ring]
+at = [0, 0.4, 8]
+mesh.torus = { radius = 1.5, thickness = 0.06 }
+material = { color = "#ffc23d", roughness = 0.6 }
+[entities.drone]
+prefab = "ship/drone"
+at = [0, 0.77, 8]
+transform.rotation = [0, 215, 0]
+
+[entities.camera]
+camera = { fov = 45 }
+at = [0, 5.6, 19.8]
+transform.rotation = [-11.5, 0, 0]

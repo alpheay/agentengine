@@ -1,0 +1,5 @@
+# A boat. Another colour: `parts.body.sprite.tint`.
+spawned = true
+piece = { spot = [0, -0.16] }
+parts.shadow = { at = [0.02, 0], sprite = { image = "sprites/board/pieces.webp", frame = "shadow", layer = 1, order = 1, size = [0.6, 0.24] } }
+parts.body = { sprite = { image = "sprites/board/pieces.webp", frame = "boat", layer = 2, by_y = true, tint = "#f4f1ea" } }

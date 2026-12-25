@@ -1,0 +1,21 @@
+# A heavy crossbow for both hands. One bolt that stops nearly everybody.
+spawned = true
+extends = "bows/heavy-crossbow"
+
+[gun]
+graph = "gunner"
+sound = "bow-shoot"
+flash = ""
+glow = "#00000000"
+flies = "shots/bolt"
+muzzle = [0, 0.05, -0.75]
+harm = 90
+every = 12
+push = 3.5
+spread = 0.05
+recoil = 0
+kick = [1.4, 0.2]
+magazine = 1
+shots = 1
+loads = 95
+alone = true

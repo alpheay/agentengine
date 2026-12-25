@@ -1,0 +1,11 @@
+name = "Old wall"
+about = "In the way of everybody. Falls after 2 harm."
+letter = "W"
+prefab = ["thing/wall"]
+body = { health = 2, heavy = true }
+
+[show]
+icon = "wall"
+effect = "rubble"
+lands = "thud-stone"
+height = 1.8

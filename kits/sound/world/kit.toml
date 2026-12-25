@@ -1,0 +1,73 @@
+about = "Sounds of things: doors, gates, chests, levers, coins, keys, food, books, crates and pots that break, tools, dice, cards and chips. 171 takes under 52 names."
+tags = ["door", "gate", "chest", "lever", "switch", "button", "coin", "gem", "pick up", "item", "loot", "key", "drink", "eat", "book", "break", "crate", "glass", "push", "splash", "tool", "hammer", "dice", "cards", "board game"]
+world = "any"
+made = "`power`, `gem`, `rumble` and parts of others are made of tones and noise by art/make.py."
+use = """
+// In a step, where it happens. Takes of a name take turns, and none comes twice in a row.
+step.sound("chest-open", chest);
+step.sound("coin", at).pitch = 1. + 0.06 * self.row as f32;    // Higher with each coin in a row.
+
+# Without code: things that fall are heard with `sounds`. It plays `thud`, and `thud-wood` on a `surface` of wood.
+[entities.box]
+body = {}
+sounds = {}
+
+# Doors       door-open (3)  door-close (3)  door-creak (3)  door-locked (3)  door-unlock (3)
+#             gate-open (3)  gate-close (3)  slide-open (3)  slide-close (3)      a sliding door of a ship
+# Things      chest-open (3)  chest-close (3)  lever (3)  switch (4)  button (3)  clock (2) one tick of it
+# To collect  coin (5)  coins (3)  gem (3)  power (3)  pick-up (5)  put-down (4)  keys (3)
+# To use      cork (3)  drink (3)  eat (3)  page (3)  map-open (2)  book-open (1)  book-close (2)
+# To fall     thud (5)  thud-wood (5)  thud-metal (4)  thud-stone (4)
+# To break    crate-break (4)  pot-break (3)  glass-break (4)
+# Heavy       stone-push (3)  wood-push (3)  rumble (1)  splash (4)
+# To work     chop (4)  dig (4)  mine (4)  hammer (4)  saw (4)
+# To play     dice (6)  dice-shake (3)  card (3)  cards (2)  chip (3)  chips (3)  piece (3)
+"""
+
+[picture]
+script = "step 60; send hear coins; step 10"
+
+[[from]]
+files = ["assets/sounds/world"]
+title = "400 Sounds Pack"
+author = "Chequered Ink"
+licence = "CC0-1.0"
+source = "https://ci.itch.io/400-sounds-pack"
+date = "2026-12-24"
+changed = "cut, cleaned, brought to one loudness, and some layered with others. `art/make.py` names the take behind each file"
+
+[[from]]
+files = ["assets/sounds/world"]
+title = "The Complete Designer's Choice SFX Collection"
+author = "Nicholas A. Judy"
+licence = "CC0-1.0"
+source = "https://archive.org/details/designers-choice-complete"
+date = "2026-12-24"
+changed = "cut, cleaned, brought to one loudness, and some layered with others. `art/make.py` names the take behind each file"
+
+[[from]]
+files = ["assets/sounds/world"]
+title = "SFX Pack - Rolling Dice"
+author = "Halfwits & Failed Crits"
+licence = "CC0-1.0"
+source = "https://halfwitsfailedcrits.itch.io/sfx-pack-rolling-dice"
+date = "2026-12-24"
+changed = "cut, cleaned, brought to one loudness, and some layered with others. `art/make.py` names the take behind each file"
+
+[[from]]
+files = ["assets/sounds/world"]
+title = "Essentials Series"
+author = "Nox_Sound_Design"
+licence = "CC0-1.0"
+source = "https://nox-sound-design.itch.io/essentials-series-sfx-nox-sound"
+date = "2026-12-24"
+changed = "cut, cleaned, brought to one loudness, and some layered with others. `art/make.py` names the take behind each file"
+
+[[from]]
+files = ["assets/sounds/world"]
+title = "Superpowers asset packs"
+author = "Pixel-boy, Sparklin Labs"
+licence = "CC0-1.0"
+source = "https://github.com/sparklinlabs/superpowers-asset-packs"
+date = "2026-12-24"
+changed = "cut, cleaned, brought to one loudness, and some layered with others. `art/make.py` names the take behind each file"

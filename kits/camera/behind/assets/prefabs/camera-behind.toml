@@ -1,0 +1,21 @@
+# Over the shoulder of somebody of 1.8 metres. The scene adds whom it follows: `rig.target = "player"`.
+spawned = true                  # Without it there is a warning as long as no scene uses this one.
+camera = { fov = 60 }
+
+[rig]
+kind = "behind"
+distance = 3.4                  # Metres from the eye to the shoulder. 5 for a large hall or a wide land.
+height = 1.65                   # Of what it looks past, over the feet.
+side = 0.62                     # To the right of the back, so that the figure is not in front of what comes.
+pitch = -11                     # Where it begins. The player looks up and down.
+pitch_limits = [-70, 55]
+damping = 0.08                  # So many seconds late: enough to feel the start and the stop of a run.
+rise = 0.18                     # The same up and down, so that stairs and jumps are soft.
+ahead = 0.06                    # Shows more of the side to which somebody runs. More of it hits walls in narrow places.
+radius = 0.2                    # Room around the eye. It comes nearer in front of a wall,
+out = 0.45                      # and goes out again in so many seconds.
+foresees = true                 # Is nearer already when the end of a wall comes between, and does not jump there.
+fades = 0.15                    # A post or a branch in the way fades, if it is nothing that the eye comes nearer for.
+over = 55                       # Where a wall leaves less room it looks down over the head, by at most so many degrees,
+thins = 1.7                     # and nearer than this the figure gets thinner, so that one looks through it.
+hide = 0.5                      # Nearer than this only its shadow is drawn.

@@ -1,0 +1,11 @@
+# Carried crates until yesterday. Its fists come slowly, and light shots do not stop it. Keep away, or be quick with the
+# shotgun.
+spawned = true
+extends = "robot-dark"
+build = { height = 1.22, width = 1.25, arms = 1.1 }
+collider = { shape.capsule = { radius = 0.5, height = 2.1 }, offset = [0, 1.05, 0] }
+health = { most = 210, team = "machines", armour = 1, poise = 26 }
+fighter = { harm = 24, chain = ["strike", "strike_2"], reach = 1.5, thick = 0.4, lunge = 1.4, push = 8, trail = "#00000000", swing_heavy = "swing-heavy" }
+enemy = { style = "duel", blocks = 0, dodges = 0, heavy = 0.5, windup = 0.7, walk = 2.2, run = 4.1, sight = 24, courage = 1 }
+foe = { points = 400, lies = 1.6, sound = "explosion", drops = { "pickups/ammo" = 1, "pickups/repair" = 0.7 } }
+surface = "metal"

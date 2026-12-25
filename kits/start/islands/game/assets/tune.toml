@@ -1,0 +1,23 @@
+# Numbers of the game that a person may want to change. A running game takes them over at once.
+# How the hero runs and jumps is in prefabs/islands/hero.toml.
+
+# Hearts, and how many more there are at most: one for each time that an island was lost, until one is won.
+hearts = 3
+help = 3
+
+# How high somebody is thrown who jumps on a bee or a crab, in metres, and with the button held.
+hop = 1.7
+high_hop = 3
+# So many coins are a new heart.
+coins = 25
+
+# The run over all islands against the clock, in seconds.
+[rush]
+begin = 45
+# What each further island gives.
+island = 30
+coin = 1
+star = 6
+foe = 2
+# What a wound or a fall takes.
+wound = 5

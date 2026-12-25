@@ -1,0 +1,18 @@
+# The third run: over the old stones, through the night until the sun comes up.
+include = ["common"]
+[entities.music]
+music = { name = "cheeky" }
+[entities.air]
+prefab = "ambience-night"
+
+[entities.course.course]
+long = 700
+speed = [7.2, 11.5]
+half = 400
+hour = 18.5
+day = 1500
+lands = ["ruins", "ruins", "cave", "ruins", "meadow"]
+each = 130
+dice = 8
+first = ["gap-wide", "eagle", "frog"]
+medals = [70]

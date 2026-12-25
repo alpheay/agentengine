@@ -1,0 +1,14 @@
+about = "A little dust where something stands still again."
+duration = 0.05
+loop = false
+[emitters.dust]
+burst = 12
+shape = { disc = { radius = 0.62, hole = 0.8, outwards = true } }
+lifetime = [0.3, 0.6]
+speed = [0.5, 1.2]
+drag = 1.5
+size = { value = [0.3, 0.5], over_life = [0.5, 1.4] }
+color = "#fff1dc"
+alpha = { value = 0.55, over_life = [0, 1, 0.4, 0] }
+angle = [0, 360]
+texture = "smoke"

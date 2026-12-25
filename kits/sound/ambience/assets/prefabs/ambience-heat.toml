@@ -1,0 +1,3 @@
+# Cicadas on a hot day. No echo.
+spawned = true                    # Nobody has to use it.
+sound = { file = "insects", volume = 0.6, range = 0 }

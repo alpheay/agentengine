@@ -1,0 +1,7 @@
+# A jar. One blow breaks it, and there may be something in it.
+spawned = true
+sprite = { image = "sprites/stuff.webp", frame = "jar", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.ball.radius = 0.36, offset = [0, 0.32] }
+health = { most = 1, team = "things" }
+bar = { on = false }
+breakable = { sound = "world/pot-break", looks = "shards" }

@@ -1,0 +1,21 @@
+# A rocket with a tail of smoke that explodes where it hits. For `gun.flies`.
+spawned = true
+mesh.model.file = "models/shot-rocket.glb"
+
+[shot]
+speed = 22
+thick = 0.05
+seconds = 4
+blast = 4
+shake = 0.6
+effect = "explosion"
+sound = "explosion"
+mark = "scorch"
+
+[parts.tail]
+at = [0, 0, 0.47]
+emitter.effect = "shot-smoke"
+
+[parts.light]
+at = [0, 0, 0.7]
+light = { color = "#ffb060", energy = 4, range = 5 }

@@ -1,0 +1,72 @@
+about = "A whole game with turns on a board in space: heroes push, shoot, burn and spin, the dead show what they will do before they do it, and no hit is a matter of chance. Seven battles on small floating dioramas, a road with a choice of the way, gifts, a battle of the day, three levels, saves, and bots that play it."
+tags = ["start", "game", "tactics", "strategy", "turns", "turn-based", "board", "grid", "chess", "puzzle", "fantasy", "undead", "party", "roguelite", "diorama"]
+world = "space"
+made = "The pictures of the marks by art/marks.py, the sea of clouds by art/clouds.py."
+needs = [
+    "camera/orbit",
+    "character/barbarian",
+    "character/cow",
+    "character/knight",
+    "character/mage",
+    "character/ranger",
+    "character/rogue",
+    "character/skeleton",
+    "character/skeleton-mage",
+    "character/skeleton-warrior",
+    "feel/hit",
+    "feel/numbers",
+    "feel/queue",
+    "feel/transition",
+    "flat/icons",
+    "level/dungeon",
+    "level/nature",
+    "light/day",
+    "light/golden",
+    "light/night",
+    "light/noon",
+    "light/overcast",
+    "light/sunset",
+    "material/building",
+    "material/ground",
+    "material/stone",
+    "material/water",
+    "move/grid",
+    "music/explore",
+    "music/fight",
+    "music/menu",
+    "music/victory",
+    "sound/ambience",
+    "sound/shots",
+    "sound/steps",
+    "sound/ui",
+    "sound/world",
+    "system/health",
+    "system/menus",
+    "system/moves",
+    "system/saves",
+    "ui/adventure",
+    "ui/cursors",
+    "ui/prompts",
+]
+use = """
+agentengine new my-game --start tactics     # Then read AGENTS.md of the new game: it has the map and the commands.
+
+// A battle is a file, `assets/battles/ford.toml`: three small maps of letters, a goal, a light, hints. One more file
+// and one more line in `assets/road.toml` are one more battle, without code.
+// `assets/kinds/*.toml` says who can stand on the board: hearts, steps, and what the blow does.
+// Another game on the same board, such as a duel or a single battle with cards: `sh without-road.sh` takes out the road
+// with its gifts, and AGENTS.md says what comes next.
+// `assets/gifts/*.toml` are the improvements, `assets/levels.toml` says how hard it is, `dials.toml` has ten values to
+// turn while it runs: `agentengine tune`.
+// `src/rules.rs` is the whole game without any picture. A test plays battles in it by the thousand.
+"""
+
+[picture]
+script = """
+step 60
+send {menu: {play: "The old road"}}
+step 30
+set team [knight, ranger, mage, rogue]
+set run/at E
+step 700
+"""

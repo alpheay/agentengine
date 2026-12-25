@@ -1,0 +1,19 @@
+# What is behind the windows of every sector: grey land with craters, and the planet with its rings above it.
+spawned = true
+[parts.land]
+at = [50, -13.6, -30]                                    # The level middle of these hills is 12.6 metres above their own place.
+terrain = { size = [900, 900], cell = 3.5, kind = "hills", height = 26, width = 150, rough = 0.3, flat = 75, rim = 40, solid = false, seed = 5, stamps = [
+    { raise = { at = [20, -150], radius = 46, height = 8 } }, { dig = { at = [20, -150], radius = 24, depth = 13, soft = 12 } },
+    { raise = { at = [-120, -110], radius = 34, height = 6 } }, { dig = { at = [-120, -110], radius = 17, depth = 9, soft = 9 } },
+    { raise = { at = [150, -60], radius = 40, height = 7 } }, { dig = { at = [150, -60], radius = 20, depth = 11, soft = 10 } },
+    { raise = { at = [90, 130], radius = 40, height = 7 } }, { dig = { at = [90, 130], radius = 20, depth = 11, soft = 10 } },
+] }
+terrain_look = { theme = "ash", faceted = true, ground = { color = "#8d8a99", second = "#74718a", grain = "plain" }, cliff = { color = "#5d5a70", grain = "plain" }, peak = { color = "#a7a3b2", grain = "plain" }, shore = { color = "#6b6880", grain = "plain" }, peaks_from = 30 }
+[parts.planet]
+prefab = "space/planet-ringed"
+at = [-420, 330, -1250]
+transform = { scale = [5, 5, 5], rotation = [22, 0, 14] }
+[parts.rock]
+at = [[-14, -1.2, -78], [34, -1, -82], [82, -1.2, -84], [128, -1.2, -70], [60, -1.2, 34], [10, -1.2, 32]]
+prefab = "space/asteroid-2"
+transform.scale = [0.9, 0.7, 0.9]

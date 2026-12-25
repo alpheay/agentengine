@@ -1,0 +1,5 @@
+extends = "platformer/key"
+spawned = true
+gift = "Key"
+float = { height = 0.1 }
+sprite.lighting = "unlit"

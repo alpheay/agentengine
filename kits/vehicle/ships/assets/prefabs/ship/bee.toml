@@ -1,0 +1,54 @@
+# A round ship like a bee, with a large window and four engines. It stands still like scenery until `move/flight` flies it.
+spawned = true
+body = { kind = "fixed", mass = 3800 }
+collider = { friction = 0.1, restitution = 0.3, shape.hull.points = [
+  [0.7, -0.5, -1.45], [-0.7, -0.5, -1.45], [0.7, 0.6, -1.4], [-0.7, 0.6, -1.4], [1.5, 0.5, -0.2], [-1.5, 0.5, -0.2],
+  [1.5, -0.5, -0.2], [-1.5, -0.5, -0.2], [0.6, 1.4, -0.3], [-0.6, 1.4, -0.3], [0.6, -1.4, -0.3], [-0.6, -1.4, -0.3],
+  [1.2, 1.25, 1.5], [-1.2, 1.25, 1.5], [1.15, -1.5, 1.75], [-1.15, -1.5, 1.75], [0.6, 0.7, 1.5], [-0.6, 0.7, 1.5],
+] }
+
+[parts.body]
+mesh.model.file = "models/ship/bee.glb"
+look.colors = { "#b8902b" = "#f0b02c", "#2493aa" = "#2fb4d0" }
+
+[parts.body.parts.engine-high-left]
+at = [-0.92, 0.98, 1.4]
+mesh.ball.radius = 0.24
+material = { color = "#15181d", emission = "#ffc04d", energy = 1.2, shadow = false }
+[parts.body.parts.engine-high-left.parts.core]
+at = [0, 0, 0.1]
+mesh.ball.radius = 0.17
+material = { color = "#15181d", emission = "#ffe8c0", energy = 1.5, shadow = false }
+
+[parts.body.parts.engine-high-right]
+at = [0.92, 0.98, 1.4]
+mesh.ball.radius = 0.24
+material = { color = "#15181d", emission = "#ffc04d", energy = 1.2, shadow = false }
+[parts.body.parts.engine-high-right.parts.core]
+at = [0, 0, 0.1]
+mesh.ball.radius = 0.17
+material = { color = "#15181d", emission = "#ffe8c0", energy = 1.5, shadow = false }
+
+[parts.body.parts.engine-low-left]
+at = [-0.83, -1.2, 1.62]
+mesh.ball.radius = 0.24
+material = { color = "#15181d", emission = "#ffc04d", energy = 1.2, shadow = false }
+[parts.body.parts.engine-low-left.parts.core]
+at = [0, 0, 0.1]
+mesh.ball.radius = 0.17
+material = { color = "#15181d", emission = "#ffe8c0", energy = 1.5, shadow = false }
+
+[parts.body.parts.engine-low-right]
+at = [0.83, -1.2, 1.62]
+mesh.ball.radius = 0.24
+material = { color = "#15181d", emission = "#ffc04d", energy = 1.2, shadow = false }
+[parts.body.parts.engine-low-right.parts.core]
+at = [0, 0, 0.1]
+mesh.ball.radius = 0.17
+material = { color = "#15181d", emission = "#ffe8c0", energy = 1.5, shadow = false }
+
+[parts.body.parts.tip-left]
+at = [-2.36, -1.7, 2.45]
+
+[parts.body.parts.tip-right]
+at = [2.36, -1.7, 2.45]

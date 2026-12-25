@@ -1,0 +1,61 @@
+about = "Walking in a flat world seen from above: free, in eight or in four directions, with a start and a stop that feel right, a dash that dodges, facing for sprites with two or four sides, crates to push, and blows that throw one back."
+tags = ["movement", "top-down", "walk", "dash", "dodge", "push", "knockback", "adventure", "shooter", "eight directions", "player", "controller"]
+world = "flat"
+needs = ["system/health"]
+use = """
+[entities.player]                            # In a flat scene. Its place is the ground between its feet.
+at = [0, 0]
+character2 = {}
+collider2 = { shape.ball.radius = 0.3, offset = [0, 0.15], friction = 0 }
+flat_top_down = { player = true, dash = true }
+[entities.player.parts.shadow]
+transform2 = { scale = [1, 0.35] }
+shape2 = { form.circle.radius = 0.45, fill = "#00000044", layer = -1 }
+[entities.player.parts.body]                 # Your picture, with its pivot at the feet. `walks` turns it, lets it hop.
+walks = {}
+shape2 = { form.capsule = { radius = 0.35, height = 1.1 }, fill = "#4dbb8a", layer = 5, by_y = true }
+
+[entities.crate]                             # To push.
+at = [3, 0]
+body2 = { mass = 40, damping = 9, spin_damping = 9 }
+collider2 = { shape.box.size = [1, 1] }
+shape2 = { form.rect.size = [1, 1], fill = "#c98b52", layer = 5, by_y = true }
+
+// In src/state.rs, at the top:
+use crate::kit::flat_top_down::{self, Wish};
+
+// In `Command`:
+Move(Wish),
+
+// In `types` and `settings`:
+crate::kit::types(types);
+flat_top_down::keys(&mut settings.bindings);     // WASD, arrows and sticks walk, Space and Shift dash.
+
+// In `new`, instead of `Physics2::new()`, because nothing falls down the picture:
+let mut physics = Physics2::new();
+physics.gravity = Vec2::ZERO;
+
+// In `controls`:
+send.extend(Wish::read(&self.world, input).map(Command::Move));
+
+// In `step`, with the other commands, and then once before `step.physics2(..)`:
+Command::Move(wish) => wish.give(&mut self.world),
+let told = flat_top_down::step(&mut self.world, step);
+flat_top_down::show(&mut self.world, step, &told);     // Dust and sounds. Leave it out to do that yourself.
+
+// A figure with clips is a `sprite` and a `sprite_animation` on the part with `walks`, and needs no hop. Say what it has:
+//   walks = { clips = ["idle", "walk"] }                        looks to the right, and is mirrored to the left
+//   walks = { clips = ["idle", "walk"], faces = "four" }        clips idle-down idle-up idle-side walk-down ..
+//   walks = { faces = "all" }                                   drawn exactly from above, looking to the right: it turns
+// `sprite.by_y = true` and `shape2.by_y = true` put what stands lower in front.
+
+// An enemy has `flat_top_down` without `player`. Write what it wants before `flat_top_down::step`, in each tick:
+self.world.get_mut::<FlatTopDown>(enemy).unwrap().wish.walk = (goal - at).normalized();
+
+// For a shooter: `wish.look = input.pointer2() - at;` in `controls` looks to the mouse. In rules `looks`, `side` and
+// `doing` say where it looks and what it does. `pace = 0.5` is for mud, and `ways = "eight"` or `"four"` for old times.
+// `flat_top_down::knock(&mut self.world, &hits)` throws back whoever was hurt by a blow with a `push`, such as 9.
+"""
+
+[picture]
+script = "step 20; hold d; step 17; hold w; press space; step 5"

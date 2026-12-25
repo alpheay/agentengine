@@ -1,0 +1,19 @@
+== hello
+if party:
+    moss: The hens like him. They sit on his head. I have never seen them sit *anywhere*.
+else if quest.hens.ready == "moss":
+    moss: One, two, three, four. *Four!* You are no postman, you are an artist.
+    -> end
+else if quest.hens.open:
+    moss: Catch one, carry it to the coop, put it down. When they are out of breath, that is your moment.
+else if quest.hens.done:
+    moss: They have asked about you. At least I think that is what they said.
+else:
+    moss: I had a hole in my fence, and four hens. I have mended the hole.
+    you: And the hens?
+    moss: Were on the other side of it.
+    > I will bring them home.
+        [quest hens]
+        moss: They run away, but then they have to breathe. The coop is behind the farm. It is *not* a race. They think it is one.
+    > Hens are not mail. [bye]
+        moss: That depends on the stamp.

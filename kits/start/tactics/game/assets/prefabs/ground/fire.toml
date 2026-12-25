@@ -1,0 +1,12 @@
+# A cell that burns.
+spawned = true
+[parts.flames]
+at = [0, 0.05, 0]
+emitter = { effect = "fire", scale = 0.8 }
+light = { color = "#ff9a40", energy = 2.2, range = 5 }
+[parts.more]
+at = [0.5, 0.05, 0.4]
+emitter = { effect = "fire", scale = 0.45, seed = 3 }
+[parts.less]
+at = [-0.55, 0.05, -0.35]
+emitter = { effect = "fire", scale = 0.5, seed = 7 }

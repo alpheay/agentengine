@@ -1,0 +1,5 @@
+# An empty tank on the floor.
+spawned = true
+mesh.model.file = "models/base/capsule-open.glb"
+surface = "metal"
+collider = { shape.box.size = [1.2, 1.15, 1.95], offset = [-0.06, 0.58, 0.09] }

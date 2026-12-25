@@ -1,0 +1,43 @@
+# Winter Night: over a frozen land, where the rings are the brightest light.
+floor = -300
+
+[entities.sky]
+prefab = "light-night"
+sky = { fog = 1300 }
+
+[entities.course]
+[entities.course.course]
+laps = 2
+ring = 8
+points = [
+    [0, 40, 0], [20, 34, -120], [90, 30, -220], [205, 34, -260], [310, 50, -200],
+    [350, 72, -90], [310, 88, 20], [210, 84, 85], [110, 66, 140], [70, 50, 245],
+    [120, 42, 350], [100, 40, 465], [-10, 44, 520], [-125, 52, 470], [-170, 60, 355], [-140, 58, 235], [-70, 50, 120],
+]
+valley = [18, 18, 60]
+
+# Lamps show the way.
+[[entities.course.course.along]]
+put = ["frost/lamp"]
+every = 48
+side = [-17, 17]
+high = -7
+
+[entities.land]
+at = [90, 0, 130]
+terrain = { kind = "mountains", size = [1500, 1500], cell = 5, height = 210, width = 260, rough = 0.6, seed = 21, rim = 60 }
+terrain_look = { theme = "snow" }
+[entities.land.parts.trees]
+look.texture = "textures/nature/winter.webp"
+scatter = { models = ["models/nature/pine.glb", "models/nature/pine-big.glb", "models/nature/pine-big.glb"], density = 0.36, spacing = 8, size = [1.3, 2.3], sink = 0.1, solid = false, limits = { slope = [0, 38], height = [17, 140], clumps = 0.5, clump_width = 60 } }
+
+[entities.lake]
+at = [90, 16, 130]
+water = { size = [1500, 1500], kind = "calm", clear = 1.5 }
+
+[entities.wind]
+prefab = "ambience-wind"
+
+[entities.camera]
+prefab = "flight-camera"
+camera.far = 4000

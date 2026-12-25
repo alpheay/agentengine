@@ -1,0 +1,4 @@
+# A torch on the wall, which lights up a cave.
+extends = "platformer/torch"
+spawned = true
+light2 = { color = "#ffb066", radius = 6.5, energy = 1.15, shadows = false }

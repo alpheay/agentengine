@@ -1,0 +1,8 @@
+# Ember. What they say is in assets/dialogues/ember.txt.
+extends = "town/hunter"
+spawned = true
+collider2 = { layers = "folk", hits = "!hero" }
+walks = { faces = "four", clips = ["idle", "walk"], walk = 2 }
+usable = { text = "Talk", at = [0, 0.8, 0], reach = 2.1 }
+speaker = { name = "Ember", talk = "ember", color = "#c2571f", voice = "ui/letter", pitch = 0.95, portrait = "sprites/faces/ember.webp", head = 1.35 }
+stroll = { far = 1.2, speed = 1.1, rests = 5 }

@@ -24,7 +24,7 @@ An entity:
     remove = ["health", "target.who", "parts.lid"]   # A component, an optional value or a part of the prefab.
     health = { now = 50 }            # A component. If the prefab has it, only these fields change.
     parts.lid = { prefab = "lid" }   # An entity inside of this one, called `crate.lid`.
-    parts.lid.health.now = 5         # The same changes one that the prefab brings.
+    parts.lid.health.now = 5         # The same changes one that the prefab brings, or all of its list: lid-1, lid-2.
 
 A prefab file has the lines of one entity at its top, without `prefab`, `parent` and `at`, and also:
     extends = "box"                  # Everything of this prefab, changed by this file.
@@ -46,8 +46,11 @@ pub fn describe(types: &Types) -> String {
     out += &patterns.text();
     out += "\nComponents:\n";
     let mut shapes = Shapes::default();
+    let makers: Vec<&str> = types.makers().collect();
     for (name, shape) in components(types, &mut shapes) {
-        let _ = writeln!(out, "{name}: {}", kind(&shape));
+        // Those can be changed as `parts.NAME`, like what a prefab brings.
+        let more = if makers.contains(&name) { ", which brings parts" } else { "" };
+        let _ = writeln!(out, "{name}: {}{more}", kind(&shape));
     }
     let _ = writeln!(out, "\n{}", shapes.text().trim_end());
     // As a comment in TOML, which has no null either.

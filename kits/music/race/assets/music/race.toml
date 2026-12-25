@@ -1,0 +1,22 @@
+# For a race, 21 seconds, three layers that go over into each other.
+tempo = 184
+beats = 4
+fade = 0.8
+duck = 0.35
+
+[layers.low]  # On the grid, or far behind
+file = "race-low.ogg"
+heat = [0, 0, 0.3, 0.42]
+
+[layers.middle]  # In the field
+file = "race-middle.ogg"
+heat = [0.3, 0.42, 0.65, 0.77]
+
+[layers.high]  # The last lap
+file = "race-high.ogg"
+heat = [0.65, 0.77]
+
+[stingers]
+found = "race-found.ogg"
+won = "race-won.ogg"
+lost = "race-lost.ogg"

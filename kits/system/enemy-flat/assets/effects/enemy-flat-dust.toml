@@ -1,0 +1,17 @@
+about = "Dust, when somebody runs against a wall or falls on the ground."
+duration = 0.05
+loop = false
+flat = true
+[emitters.dust]
+burst = 12
+shape.disc.radius = 0.3
+spread = 180
+lifetime = [0.25, 0.55]
+speed = [1.2, 3.4]
+drag = 5
+gravity = -0.6
+size = { value = [0.16, 0.34], over_life = [[0, 0.7], [0.3, 1], [1, 0]] }
+color = "#fff6e6"
+alpha = [[0, 0.9], [0.7, 0.75], [1, 0]]
+texture = "disc"
+lit = true

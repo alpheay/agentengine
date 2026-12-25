@@ -1,0 +1,6 @@
+# Follows what flies: `prefab = "flight-camera"` and `rig.target = "player"`. The mouse turns it, and the machine comes
+# after. For a drone `rig.distance = 5` and `rig.height = 0.9` are right.
+spawned = true
+camera = { fov = 62 }
+rig = { kind = "behind", distance = 11, height = 2.4, side = 0, pitch = -4, damping = 0.09, rise = 0.09, stick = 110, hide = 0, radius = 0.4, pitch_limits = [-80, 80], shake_degrees = 2, shake_range = 60 }
+flight_camera = {}

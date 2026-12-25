@@ -1,0 +1,5 @@
+# A high fence of wire, 5 metres wide.
+spawned = true
+mesh.model.file = "models/track/fence.glb"
+surface = "metal"
+collider = { shape.box.size = [5, 4, 0.3], offset = [0, 2, 0] }

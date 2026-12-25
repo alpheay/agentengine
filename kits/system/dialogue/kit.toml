@@ -1,0 +1,79 @@
+about = "Shows talks: a box with a name and a face that is alive, letters that come with a voice for each speaker and wait at commas, words that wave, shake or shine, choices for keys, mouse and gamepad, fast reading and a page with all that was said. In space the camera goes to who speaks, both turn to each other and the hands talk. Bubbles over the heads for flat games, and shouts of people who say something by themselves."
+tags = ["dialogue", "dialog", "talk", "npc", "conversation", "speech", "bubble", "bark", "portrait", "typewriter", "choices", "subtitles", "cutscene", "story", "rpg", "visual novel"]
+world = "any"
+needs = ["system/story", "sound/ui"]
+features = []
+use = """
+# assets/dialogues/fenn.txt. `agentengine describe dialogues` shows the whole language, `agentengine check` its mistakes.
+== hello
+once:
+    fenn (wave): Hello, *you*. [wait 0.4] Are you lost?
+else:
+    fenn: Still lost?
+> A little.
+    fenn (yes): That is the ~best~ way to see a forest.
+    -> hello
+> Not at all. [bye]
+    fenn: Then I am.
+
+== hums [start]
+random:
+    - fenn: Turnip. Hm.
+    - fenn: ~La la~
+
+# In a scene. The words before the `:` in a talk are names of entities; `me` is whose talk it is, `you` the player.
+[entities.fenn]
+prefab = "ranger"
+remove = ["parts.bow"]
+at = [0, 0, -2]
+speaker = { talk = "fenn", color = "#4f8a5b", pitch = 1.1, barks = "fenn/hums" }
+
+[entities.player]                      # The one whom the camera follows, or with this name.
+speaker = { name = "You" }
+
+// In the state: `use crate::kit::dialogue::{self, Dialogue};`
+dialogue: Dialogue,                    // In `new`: `Dialogue::new(start)`, with the reading habits of this player.
+dialogue::keys(&mut settings.bindings);         // In `settings`, after `pickup::keys` if there is one. E talks and goes on.
+Talk(dialogue::Wish),                  // A command.
+
+// In `controls`, first of all:
+send.extend(self.dialogue.read(&self.world, input).into_iter().map(Command::Talk));
+if self.dialogue.holds() {
+    return;                            // The keys mean the talk now. With `dialogue.goes_on = true` the world does not wait.
+}
+// In `step`:
+Command::Talk(wish) => self.dialogue.wish(wish),
+// In `step`, behind the physics. `system/quest` and a bag take what comes back:
+for told in self.dialogue.step(&mut self.world, step) {
+    match told {
+        Told::Give { item, count } if item == "coin" => self.coins += count,       // `use crate::kit::story::Told;`
+        // `[send open_gate]` in a talk is `Some(Ok(Command::OpenGate))` of `kit::story::command::<Command>(&told)`.
+        _ => {}
+    }
+}
+// In `ui` and in `draw`:
+send.extend(self.dialogue.ui(&self.world, ui).into_iter().map(Command::Talk));
+self.dialogue.draw(&self.world, frame);
+// In `mouse`, if the game has one of its own: `Mouse::Visible` while `self.dialogue.wants_mouse()`.
+
+// `self.dialogue.begin("intro")` starts a talk with nobody, `self.dialogue.shout(guard, "Halt!")` is a bubble, and
+// `self.dialogue.settings(ui)` are the lines for a page with settings: speed, size, and going on alone.
+// A flat game: `Dialogue { show: dialogue::Show::Bubble, ..Dialogue::new(start) }`, and `head` of a speaker is how high
+// its bubble stands. A picture as a face: `speaker = { portrait = "faces/fenn.webp" }`. 
+// With `system/pickup`, `usable = { text = "Talk to", name = "Fenn" }` beside the speaker makes him one of all things that
+// somebody can use: `pickup::touch` begins the talk, and one hint stands above whatever is nearest.
+"""
+
+[picture]
+script = """
+step 60
+press e
+step 100
+press e
+step 3
+press e
+step 60
+press e
+until dialogue/now/doing == asks
+step 40
+"""

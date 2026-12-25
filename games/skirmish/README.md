@@ -1,5 +1,7 @@
 # Skirmish
 
+![Skirmish](picture.jpg)
+
 Three pieces against three on a small board. Each turn you walk and play cards for energy. A game of rules, made by an
 agent with nothing but the documentation of the engine. Begin with [`src/rules.rs`](src/rules.rs), which knows nothing
 of pictures.

@@ -1,0 +1,11 @@
+# Far below is the sea, with rocks in it and some mist.
+spawned = true
+[parts.sea]
+at = [0, -26, 0]
+prefab = "water-sea"
+water.size = [700, 700]
+[parts.isles]
+prefab = "far/isles"
+[parts.mist]
+at = [0, -20, 0]
+emitter = { effect = "mist" }

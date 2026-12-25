@@ -7,18 +7,19 @@ one call, answers are short and exact, and an error says what to do about it.
 cargo install --path crates/cli      # or: cargo install --git <address of this repository> agentengine-cli
 agentengine new comet --flat && cd comet
 agentengine run "until player/on_floor; send jump; step 20; state player; shot"
-# change the code, then see the same situation again with the new code:
-agentengine restart "step 20; state player; shot"
+agentengine restart "step 20; state player; shot"   # after a change of the code: the same situation again
+agentengine motion "send walk 1 --for 60"       # what no picture shows: stutter, sliding feet, late answers
+agentengine critic                              # what players would criticise
 agentengine test
+agentengine playtest                            # bots play it: crashes, traps, dead ends, how hard it is
 ```
 
-`agentengine help` is the page to read: every command and step on one screen, and `help NAME` has the details.
-A step such as `step 60 --watch player/position` is also a command of its own.
+`agentengine help` is the page to read, and `help NAME` has the details. A step such as `step 60` is a command too.
 
 ## As tools of an agent
 
-`agentengine mcp` has the same abilities as six tools (`game`, `play`, `look`, `picture`, `check`, `test`).
-Pictures come back as pictures, and the commands of the game with its start. It ends the games that it started,
+`agentengine mcp` has the same abilities as eight tools (`game`, `play`, `look`, `picture`, `kits`, `recipes`, `check`,
+`test`). Pictures come back as pictures, and the commands of the game with its start. It ends the games that it started,
 except those in a window, when the client goes. Start it in the folder of the game, or name that in `folder`.
 
 | Client | Configuration |
@@ -38,8 +39,8 @@ A program that serves `agentengine-remote` and knows these options: `--headless`
 `--window`, `--hold`, `--seed N`, `--state FILE`, `--scene NAME`, `--speed X`, `--root FOLDER` for `.x/run`, and
 `--replay FILE`, which ends with 0 or 1 and a line of JSON, and with `--again NEW` writes what the same commands do
 now. `tests/ball` is a small one. Beyond the verbs of `remote` this program knows `ui`, `act`, `scenes`, `scene`,
-`reload_scenes`, `inspect`, `log` with `level`, `marks` and `controls`. `describe` with `about: commands` should return
-the commands alone. A game can lack any of them.
+`reload_scenes`, `inspect`, `log` with `level`, `marks`, `controls`, `motion` and `critic`. A game can lack any of
+them. `describe` with `about: commands` should return the commands alone.
 
 ## Invariants
 
@@ -52,25 +53,23 @@ the commands alone. A game can lack any of them.
 - What an answer leaves out is said in its last line, with the option that shows it. `--json` leaves out nothing.
 - A script is read as a whole before its first step runs, and stops at the first step that fails. It goes on when
   nobody reads its answers any more, as in `| head`.
-- `run` and `restart` end the old game only when the new one answers. `test` and `check` start games of their own
-  in `.x/aside` and never touch the one that is played.
+- `run` and `restart` end the old game only when the new one answers. `test`, `check` and `critic` start games of
+  their own in `.x/aside` and never touch the one that is played.
 - Nothing is written outside of `.x`, the build folder and files that somebody names, except the output of cargo
-  in the folder for temporary files. `.x` ignores itself in git.
+  in the folder for temporary files and the kept builds below. `.x` ignores itself in git.
 - `try` puts the state back also after a failed step, and after Ctrl-C with the next call. While a recording runs it
   refuses, because the recording would prove nothing any more.
-- A copy of the folder has no part in the game of the first one, although `.x` was copied too.
 - `mcp` writes nothing but messages to stdout, and refuses an argument that a tool does not know. The protocol, with
-  `initialize` (2024-11-05 to 2025-11-25) and without (2026-07-28), is written by hand in `src/mcp.rs`, because a
-  library for it would bring an async runtime.
+  `initialize` (2024-11-05 to 2025-11-25) and without (2026-07-28), is written by hand: a library is async.
 - Few dependencies: the program does not contain the engine. So `src/compare.rs` reads recordings by itself, and
   a test holds it to the format of `agentengine-sim`.
 
-## Templates
+## Templates and pieces
 
-`new` writes `templates/common`, then `templates/flat` or `templates/space` over it. A file put there is part of
-every new game, with nothing else to change. The ending `.template` is removed, and `{{name}}`, `{{title}}`,
-`{{engine}}`, `{{physics}}`, `{{freetype}}` and others are filled in, see `src/new.rs`. The game stands on
-`agentengine-game`, which brings the loop, the pictures and every verb above.
+`new` writes `templates/common`, then `templates/flat` or `templates/space` over it: a file put there is in every new
+game. The ending `.template` is removed, and `{{name}}`, `{{engine}}` and others are filled in, see `src/new.rs`.
+`kits`, `add`, `new --start` and `recipes` find their files beside the engine of the game, by `cargo metadata`.
+[kits](../../kits) and [docs/recipes](../../docs/recipes) have the rules, and share `src/kit.rs` and `src/recipe.rs`.
 
 ## Speed
 
@@ -82,15 +81,18 @@ Apple M5 Pro, release, against `tests/ball`, whole processes from outside; start
 | `hash`, `state ball`, `step 60`, each with its connection | 3.6 ms |
 | one more question in a script | 0.05 ms |
 | `restart` without a change, most of it cargo | 280 ms |
+| `kits` and `add` in a game, most of it cargo | 200 ms |
 | build of this program from nothing | 7.7 s |
+| first game on a computer, from `new` to a picture | 51 to 99 s |
+| the next ones, with the engine in a folder, from Git or as a submodule | 3.1 to 8.8 s |
 
-## Limits
+The last two are ranges, with 8 jobs beside other builds (load 8 to 38 on 18 cores). `src/kept.rs` copies what
+the first game has compiled to `~/Library/Caches/agentengine` (`%LOCALAPPDATA%`, `~/.cache`), and the next one begins
+with it, also when somebody types `cargo run`. `doctor` tells its size and place, `AGENTENGINE_CACHE` changes that.
 
-- On Windows it is only type checked. A game there inherits the pipes of the caller, so a harness that waits for
-  the end of the output, and not of the process, waits for the game.
-- Where a stuck game is busy is only told on macOS with the developer mode (`DevToolsSecurity -status`): without
-  it the system would ask for a password. Its last requests are always told.
+## Limits and tests
 
-## Test
-
-`cargo test -p agentengine-cli` starts real games, about 20 s. The first time it builds their dependencies.
+- As a submodule the engine has to say the same in both games, to the last letter. The first game in two dimensions
+  after one in three compiles most of its crates (42 s). The first `check` compiles in another way.
+- On Windows it is only type checked: [docs/Windows.md](../../docs/Windows.md) has the way to prove it.
+- Where a stuck game is busy is only told on macOS with the developer mode (`DevToolsSecurity -status`).

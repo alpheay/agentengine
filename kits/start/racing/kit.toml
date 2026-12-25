@@ -1,0 +1,51 @@
+about = "A whole racing game: karts and cars, one player against seven others who overtake, dream and throw tyres. A cup of four tracks (a stadium by day, a coast at sunset, a canyon with jumps and a short cut, a town in the rain at night) in three classes of speed, six drivers with cars that feel different, drifts that end in a boost, slipstream, coins, a start with lights, time trials against the ghost of the best lap, practice, and a podium. A track is one file."
+tags = ["start", "game", "racing", "race", "kart", "karts", "car", "drift", "boost", "cup", "track", "laps", "ghost", "time trial", "podium", "arcade", "fast", "vehicle", "items"]
+world = "space"
+made = "The code, the tracks, the drivers, the houses, the towers, the rocks beside the road and the texts. `art/windows.py` makes the windows of the towers. The icon is a picture of this game, taken with `agentengine shot`."
+needs = [
+    "flat/icons",
+    "level/nature",
+    "level/track",
+    "light/day",
+    "light/golden",
+    "light/night",
+    "light/overcast",
+    "light/sunset",
+    "material/building",
+    "material/ground",
+    "material/metal",
+    "material/stone",
+    "material/water",
+    "move/car",
+    "move/driver",
+    "music/menu",
+    "music/race",
+    "music/victory",
+    "sound/ambience",
+    "sound/engines",
+    "sound/ui",
+    "sound/world",
+    "system/menus",
+    "system/saves",
+    "ui/hud",
+    "ui/prompts",
+    "vehicle/cars",
+]
+use = """
+agentengine new my-game --start racing      # Then read AGENTS.md of the new game: it has the map and the commands.
+
+// A track is a file, `assets/scenes/canyon.toml`: the road in words, and what stands along it by the metres from the start.
+//   way = "2 straight, right, jump, right, tight left, boost, boxes, wide right, up, 4 straight, down, right"
+// Without any code: tracks, light and rain, drivers (`assets/pilots`), classes and points (`assets/rules.toml`), texts.
+// `dials.toml` has ten values to turn while it runs: `agentengine tune`.
+// `cargo test --release races -- --ignored --nocapture` drives 100 races and tells who won, by how much, and who got stuck.
+"""
+
+[picture]
+script = """
+scene coast
+send skip
+until race/clock > 0.1 --max 900
+set world/oobi/driver {skill: 1.1}
+step 920
+"""

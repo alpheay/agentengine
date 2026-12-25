@@ -1,0 +1,33 @@
+about = "The end of the king: he goes apart into drops, light and stars."
+duration = 1.6
+loop = false
+flat = true
+[emitters.drops]
+burst = 60
+shape = { sphere = { radius = 1.1 } }
+direction = [0, 1, 0]
+spread = 110
+lifetime = [0.7, 1.5]
+speed = [5, 15]
+gravity = 18
+size = { value = [0.18, 0.6], over_life = [1, 0.3] }
+color = { any = ["#ba6be9", "#934bc9", "#d699fa", "#d699fa"] }
+texture = "disc"
+[emitters.stars]
+burst = 18
+direction = [0, 1, 0]
+spread = 180
+lifetime = [0.8, 1.6]
+speed = [3, 9]
+drag = 1.5
+spin = [-200, 200]
+size = { value = [0.35, 0.7], over_life = [1, 0] }
+color = "#ffcf4d"
+texture = "flare"
+[emitters.light]
+burst = 1
+lifetime = 0.35
+size = { value = 9, over_life = [0.4, 1] }
+alpha = { value = 0.7, over_life = [1, 0] }
+color = "#fff0ff"
+texture = "soft"

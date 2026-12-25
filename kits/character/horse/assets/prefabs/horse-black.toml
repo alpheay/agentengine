@@ -1,0 +1,4 @@
+# A black horse with a white face.
+extends = "horse"
+spawned = true
+look.colors = { fur = "#3a3438", hair = "#1f1b20", muzzle = "#2b2529" }

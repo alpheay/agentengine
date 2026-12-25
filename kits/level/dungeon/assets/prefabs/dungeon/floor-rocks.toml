@@ -1,0 +1,5 @@
+# A cell of stone floor with loose stones on it.
+spawned = true
+mesh.model.file = "models/dungeon/floor-rocks.glb"
+surface = "stone"
+collider = { shape.box.size = [3, 0.3, 3], offset = [0, -0.15, 0] }

@@ -1,0 +1,71 @@
+# Push every crate onto a ring. The same map makes the board of the rules and the things on it.
+[values]
+map = """
+ #######
+ #..o..##
+##.b.b..#
+#..#o#..#
+#.@b..o.#
+#...##..#
+#########
+"""
+
+[entities.camera]
+at = [4.5, 3.62]
+camera2 = { height = 8.1, background = "#7cc98d" }
+
+[entities.board]
+at = [0, 0]
+grid = { rows = "$map" }
+
+[entities.ground]
+at = [4.5, 3.4]
+shape2 = { form.rect = { size = [8.6, 6.6], corner = 0.5 }, fill = "#d9c185", layer = -30 }
+[entities.floor]
+at = { letter = ".", rows = "$map" }
+shape2 = { form.rect = { size = [0.94, 0.94], corner = 0.12 }, fill = "#f0dfae", layer = -20 }
+[entities.start]
+at = { letter = "@", rows = "$map" }
+shape2 = { form.rect = { size = [0.94, 0.94], corner = 0.12 }, fill = "#f0dfae", layer = -20 }
+[entities.under]
+at = { letter = "b", rows = "$map" }
+shape2 = { form.rect = { size = [0.94, 0.94], corner = 0.12 }, fill = "#f0dfae", layer = -20 }
+[entities.goal]
+at = { letter = "o", rows = "$map" }
+shape2 = { form.rect = { size = [0.94, 0.94], corner = 0.12 }, fill = "#f0dfae", layer = -20 }
+[entities.ring]
+at = { letter = "o", rows = "$map" }
+shape2 = { form.circle.radius = 0.3, fill = "#f0dfae", edge = "#e8574a", edge_width = 0.09, layer = -10 }
+
+[entities.hedge]
+at = { letter = "#", rows = "$map" }
+shape2 = { form.rect = { size = [1.02, 1.02], corner = 0.2 }, fill = "#2f7d4f", layer = 5, by_y = true }
+[entities.hedge.parts.top]
+at = [0, 0.3]
+shape2 = { form.rect = { size = [1.02, 0.86], corner = 0.24 }, fill = "#46a267", layer = 5, order = 0.45, by_y = true }
+[entities.hedge.parts.leaf]
+at = [[-0.2, 0.44], [0.22, 0.2]]
+shape2 = { form.circle.radius = 0.11, fill = "#5cb87c", layer = 5, order = 0.9, by_y = true }
+
+[entities.crate]
+at = { letter = "b", rows = "$map" }
+on_grid = { pushable = true, hop = 0, turns = false }
+[entities.crate.parts.shade]
+at = [0, -0.36]
+shape2 = { form.rect = { size = [0.94, 0.3], corner = 0.14 }, fill = "#8a6d3b66", layer = -9 }
+[entities.crate.parts.front]
+at = [0, -0.14]
+shape2 = { form.rect = { size = [0.84, 0.52], corner = 0.06 }, fill = "#c98b52", edge = "#7f5230", edge_width = 0.06, layer = 5, order = 0.14, by_y = true }
+[entities.crate.parts.lid]
+at = [0, 0.3]
+shape2 = { form.rect = { size = [0.84, 0.44], corner = 0.06 }, fill = "#e2aa6c", edge = "#7f5230", edge_width = 0.06, layer = 5, order = 0.58, by_y = true }
+
+[entities.hero]
+at = { letter = "@", rows = "$map" }
+on_grid = { player = true, pushes = 1, offset = [0, -0.34, 0] }
+[entities.hero.parts.shade]
+transform2 = { scale = [1, 0.32] }
+shape2 = { form.circle.radius = 0.42, fill = "#8a6d3b66", layer = -9 }
+[entities.hero.parts.body]
+sprite = { image = "sprites/hero/green.webp", size = [0, 1.62], layer = 5, by_y = true }
+sprite_animation = { clip = "idle" }

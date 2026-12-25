@@ -1,5 +1,5 @@
 //! What the physics in space needs from files and from what is drawn, and what figures need from it.
-use super::{Solid, Turns};
+use super::{Solid, Toward, Turns};
 use crate::library::Library;
 use crate::look::Mesh;
 use crate::physics::{Body, BodyKind, Character, Collider, Physics, Shape};
@@ -60,9 +60,13 @@ fn shape_of(mesh: &Mesh, moves: bool) -> Shape {
 /// Give the physics the triangles of all models that colliders name and that it does not have, or that have
 /// changed.
 pub fn give_models(world: &World, physics: &mut Physics, library: &Library) {
+    crate::ground::give(world, physics, library);
     let mut done = BTreeSet::new();
     for (_, collider) in world.all::<Collider>() {
         let Shape::Model { name, .. } = &collider.shape else { continue };
+        if crate::ground::is_land(name) {
+            continue;
+        }
         if (physics.has_model(name) && library.gave(name)) || !done.insert(name) {
             continue;
         }
@@ -75,7 +79,7 @@ pub fn give_models(world: &World, physics: &mut Physics, library: &Library) {
 }
 
 /// Of a file, or of one part of it: `rocks.glb#large`. A part lies where the entity is, as when it is drawn.
-fn triangles(name: &str, library: &Library) -> Option<(Vec<Vec3>, Vec<[u32; 3]>)> {
+pub fn triangles(name: &str, library: &Library) -> Option<(Vec<Vec3>, Vec<[u32; 3]>)> {
     let (file, part) = name.split_once('#').unwrap_or((name, ""));
     let model = library.model(file)?;
     let (mut points, mut triangles) = (Vec::new(), Vec::new());
@@ -107,24 +111,135 @@ fn walks(world: &World, entity: Entity) -> Option<&Character> {
     world.get(entity).or_else(|| world.get(world.parent(entity)?))
 }
 
-/// Tell the graphs of figures how fast they walk and whether they stand, if they want to know.
+/// Let one step pass. A figure in a state with `walk = 0` stands meanwhile, one that is down lies, and one that stands
+/// frozen after a hit goes on afterwards as if nothing had been, with the push of the blow.
+pub fn step(world: &mut World, physics: &mut Physics, figures: &agentengine_animation::Library) {
+    let mut before = Vec::new();
+    for (entity, animator) in world.all::<Animator>() {
+        let part = figures.walk(animator);
+        if part >= 1. {
+            continue;
+        }
+        let entity = if world.has::<Character>(entity) { Some(entity) } else { world.parent(entity) };
+        if let Some((entity, character)) = entity.and_then(|entity| Some((entity, world.get::<Character>(entity)?))) {
+            before.push((entity, character.clone(), part, animator.paused > 0));
+        }
+    }
+    for (entity, _, part, frozen) in &before {
+        let Some(character) = world.get_mut::<Character>(*entity) else { continue };
+        character.walk *= *part;
+        if *part == 0. {
+            character.jump = 0.;
+        }
+        if *frozen {
+            (character.velocity, character.gravity_scale) = (Vec3::ZERO, 0.);
+        }
+    }
+    physics.step(world);
+    for (entity, character, _, frozen) in before {
+        match world.get_mut::<Character>(entity) {
+            Some(now) if frozen => *now = character,
+            Some(now) => now.walk = character.walk,
+            None => {}
+        }
+    }
+}
+
+/// Where the camera looks that makes the picture.
+fn view(world: &World) -> Option<Vec3> {
+    let (camera, _) = crate::rig::front(world)?;
+    Some(world.global(camera).basis * Vec3::FORWARD)
+}
+
+/// From the eyes of a figure to the middle of what it looks at, if it does not look where it walks.
+fn sight(world: &World, entity: Entity, turns: &Turns) -> Option<Vec3> {
+    let middle = |entity: Entity| {
+        let collider = world.get::<Collider>(entity).or_else(|| world.get(world.parent(entity)?));
+        world.global(entity).origin + collider.map_or(Vec3::ZERO, |collider| collider.offset)
+    };
+    let target = match turns.at {
+        Toward::Walk => return None,
+        Toward::Camera => return view(world),
+        Toward::Entity(other) => world.contains(other).then(|| middle(other))?,
+        Toward::Point(point) => point,
+    };
+    Some(target - middle(entity))
+}
+
+/// To the left of -Z, in radians.
+fn yaw(way: Vec3) -> f64 {
+    real::atan2(-way.x(), -way.z())
+}
+fn around(angle: f64) -> f64 {
+    (angle + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI
+}
+
+/// Of a shape that stands upright.
+fn height(shape: &Shape) -> Option<f64> {
+    match shape {
+        Shape::Box { size } => Some(size.y()),
+        Shape::Ball { radius } => Some(f64::from(*radius) * 2.),
+        Shape::Capsule { height, .. } | Shape::Cylinder { height, .. } | Shape::Cone { height, .. } => {
+            Some((*height).into())
+        }
+        _ => None,
+    }
+}
+
+/// Tell the graphs of figures how they move, if they want to know: `speed` and `grounded` by their names, and the
+/// rest of [`TOLD`](crate::figures::TOLD) if the graph says `"told"`.
 pub fn tell(world: &mut World, figures: &agentengine_animation::Library) {
     if world.first::<Character>().is_none() {
         return;
     }
-    let mut news = Vec::new();
+    let mut news: Vec<(Entity, &str, Parameter)> = Vec::new();
+    let mut kept = Vec::new();
     for (entity, animator) in world.all::<Animator>() {
         let Some(character) = walks(world, entity) else { continue };
         let Some(graph) = figures.graph(&animator.graph) else { continue };
-        let along = character.velocity - character.up * character.velocity.dot(character.up);
-        let now = [
-            ("speed", Parameter::from(along.length())),
-            ("grounded", Parameter::from(character.on_ground || character.gravity_scale == 0.)),
-        ];
-        for (name, value) in now {
-            if graph.parameters.contains_key(name) && animator.parameters.get(name) != Some(&value) {
+        let up = character.up;
+        let along = character.velocity - up * character.velocity.dot(up);
+        let mut tell = |name, value: Parameter| {
+            if animator.parameters.get(name) != Some(&value) {
                 news.push((entity, name, value));
             }
+        };
+        if graph.parameters.contains_key("speed") {
+            tell("speed", along.length().into());
+        }
+        if graph.parameters.contains_key("grounded") {
+            tell("grounded", (character.on_ground || character.gravity_scale == 0.).into());
+        }
+        let told: Vec<&str> = graph.told().collect();
+        if told.is_empty() {
+            continue;
+        }
+        let asks = |name: &str| told.contains(&name);
+        let looks = world.global(entity).basis;
+        let front = (looks * Vec3::FORWARD).normalized();
+        for (name, way) in [("ahead", front), ("side", (looks * Vec3::RIGHT).normalized()), ("rising", up)] {
+            if asks(name) {
+                tell(name, if name == "rising" { character.velocity } else { along }.dot(way).into());
+            }
+        }
+        if asks("turning") {
+            let heading = yaw(front);
+            let turned = around(heading - animator.heading.unwrap_or(heading));
+            tell("turning", (-turned.to_degrees() / Tick::DT).into());
+            kept.push((entity, Some(heading), None));
+        }
+        if asks("crouched") {
+            let collider = world.get::<Collider>(entity).or_else(|| world.get(world.parent(entity)?));
+            let now = collider.and_then(|collider| height(&collider.shape)).unwrap_or(0.);
+            let tallest = animator.tallest.unwrap_or(0.).max(now);
+            tell("crouched", (now < tallest * 0.85).into());
+            kept.push((entity, None, Some(tallest)));
+        }
+        if asks("aim") {
+            let turns = world.get::<Turns>(entity).or_else(|| world.get(world.parent(entity)?));
+            let way = turns.and_then(|turns| sight(world, entity, turns)).unwrap_or(front);
+            let high = way.dot(up);
+            tell("aim", real::atan2(high, (way - up * high).length()).to_degrees().into());
         }
     }
     for (entity, name, value) in news {
@@ -132,31 +247,72 @@ pub fn tell(world: &mut World, figures: &agentengine_animation::Library) {
             animator.set(name, value);
         }
     }
-}
-
-pub fn turn(world: &mut World) {
-    let mut news = Vec::new();
-    for (entity, turns) in world.all::<Turns>() {
-        let (Some(character), Some(place)) = (walks(world, entity), world.get::<Transform>(entity)) else {
-            continue;
-        };
-        let to = character.walk;
-        // Somebody who hardly moves goes on looking where he was looking.
-        if to.x.hypot(to.z) < 0.05 {
-            continue;
-        }
-        let forward = place.rotation * Vec3::FORWARD;
-        let wanted = real::atan2(-to.x(), -to.z()) - real::atan2(-forward.x(), -forward.z());
-        let wanted = (wanted + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI;
-        let most = f64::from(turns.speed).to_radians() * Tick::DT;
-        let angle = wanted.clamp(-most, most);
-        if angle.abs() > 1e-4 {
-            news.push((entity, (Quat::from_axis_angle(Vec3::UP, angle) * place.rotation).normalized()));
+    for (entity, heading, tallest) in kept {
+        if let Some(animator) = world.get_mut::<Animator>(entity) {
+            animator.heading = heading.or(animator.heading);
+            animator.tallest = tallest.or(animator.tallest);
         }
     }
-    for (entity, rotation) in news {
+}
+
+pub fn turn(world: &mut World, figures: &agentengine_animation::Library) {
+    let mut news = Vec::new();
+    for (entity, turns) in world.all::<Turns>() {
+        let Some(place) = world.get::<Transform>(entity) else { continue };
+        let figure = world.get::<Animator>(entity);
+        // Neither the dead nor the frozen turn, and in the middle of a blow nobody turns to where he wants to walk.
+        if figure.is_some_and(|figure| figure.down || figure.paused > 0) {
+            continue;
+        }
+        let (to, free) = match turns.at {
+            Toward::Walk => {
+                let Some(character) = walks(world, entity) else { continue };
+                (character.walk, figure.map_or(1., |figure| figures.walk(figure)))
+            }
+            _ => {
+                let Some(way) = sight(world, entity, turns) else { continue };
+                let above = world.parent(entity).map(|parent| world.global(parent).basis);
+                (above.map_or(way, |above| above.inverse() * way), 1.)
+            }
+        };
+        // Somebody who hardly moves goes on looking where he was looking.
+        let stands = real::hypot(to.x.into(), to.z.into()) < 0.05;
+        if stands && turns.now == 0. {
+            continue;
+        }
+        let wanted = if stands {
+            0.
+        } else {
+            let forward = place.rotation * Vec3::FORWARD;
+            let wanted = real::atan2(-to.x(), -to.z()) - real::atan2(-forward.x(), -forward.z());
+            around(wanted)
+        };
+        let most = f64::from(turns.speed).to_radians() * Tick::DT * free;
+        let (angle, now) = if turns.ease > 0. {
+            // A spring that does not swing: it is there after about `ease` seconds. It has full speed after a half of
+            // them at the earliest.
+            let pull = (5. / f64::from(turns.ease)).min(0.5 / Tick::DT);
+            let before = f64::from(turns.now).to_radians();
+            let push = pull * pull * wanted - 2. * pull * before;
+            let next = before + push * Tick::DT;
+            let gained = if next * before > 0. { before.abs() } else { 0. };
+            let limit = gained + f64::from(turns.speed).to_radians() * 2. / f64::from(turns.ease) * Tick::DT;
+            let angle = (next.clamp(-limit, limit) * Tick::DT).clamp(-most, most);
+            let rests = angle.abs() < 1e-5 && wanted.abs() < 1e-3;
+            (angle, if rests { 0. } else { (angle / Tick::DT).to_degrees() as f32 })
+        } else {
+            (wanted.clamp(-most, most), 0.)
+        };
+        if angle.abs() > 1e-4 || now != turns.now {
+            news.push((entity, (Quat::from_axis_angle(Vec3::UP, angle) * place.rotation).normalized(), now));
+        }
+    }
+    for (entity, rotation, now) in news {
         if let Some(place) = world.get_mut::<Transform>(entity) {
             place.rotation = rotation;
+        }
+        if let Some(turns) = world.get_mut::<Turns>(entity).filter(|turns| turns.now != now) {
+            turns.now = now;
         }
     }
 }

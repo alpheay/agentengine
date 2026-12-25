@@ -1,0 +1,35 @@
+about = "Music to think with, in three layers that go over into each other, 25 seconds, with stingers."
+tags = ["music", "loop", "score", "puzzle", "think", "calm", "board", "cards", "layers"]
+world = "any"
+made = "The stingers are brought to the notes of the piece by art/make.py."
+use = """
+# In a scene. It plays, loops, and goes on where it was in the next scene with the same name:
+[entities.sky]
+music = { name = "puzzle", heat = 0 }
+
+// Or in a step, for a game that decides about it:
+step.music("puzzle");                       // Each tick or once.
+step.heat(solved);                          // How much is solved: up to 0.35 almost nothing, from 0.7 the last steps.
+step.stinger("found");                      // On the next beat, in tune: found, won, lost.
+"""
+
+[picture]
+script = "send heat 0.5; step 130"
+
+[[from]]
+files = ["assets/music/puzzle-found.ogg", "assets/music/puzzle-won.ogg", "assets/music/puzzle-lost.ogg"]
+title = "400 Sounds Pack"
+author = "Chequered Ink"
+licence = "CC0-1.0"
+source = "https://ci.itch.io/400-sounds-pack"
+date = "2026-12-24"
+changed = "the stingers: brought to the notes of the piece, cut, quieter"
+
+[[from]]
+files = ["assets/music/puzzle-pause.ogg", "assets/music/puzzle-chords.ogg", "assets/music/puzzle-tones.ogg"]
+title = "Music Loop Bundle"
+author = "Tallbeard Studios, Abstraction (Ben Burnes)"
+licence = "CC0-1.0"
+source = "https://tallbeard.itch.io/music-loop-bundle"
+date = "2026-12-24"
+changed = "cut to the sample of its bars, brought to one loudness, smaller"

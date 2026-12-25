@@ -1,0 +1,212 @@
+# Islands over the sea: over moving and falling platforms, springs, saws and spikes to the tower on the snow.
+[entities.sky]
+prefab = "light-day"
+sky = { fog = 330 }
+
+[entities.sea]
+prefab = "water-sea"
+at = [30, -13, -30]
+water.size = [900, 900]
+
+[entities.music]
+music = { name = "platformer", heat = 0.4 }
+
+[entities.hero]
+prefab = "rogue"
+at = [5, 0.1, -3]
+remove = ["parts.dagger", "parts.second"]
+character = { gravity_scale = 2.3, air_acceleration = 18, acceleration = 45 }
+health = { most = 3, team = "us", mercy = 70 }
+jumper = { harm = 1 }
+
+[entities.camera]
+camera = { fov = 58 }
+rig = { kind = "behind", target = "hero", distance = 8.5, height = 1.2, side = 0, pitch = -20, yaw = -50, align = 2.5, rise = 0.35 }
+
+# --- The meadow where it begins. The map says the ground, the second one what stands there.
+[entities.meadow]
+at = [0, 0, 0]
+[entities.meadow.island]
+rows = """
+.2222...
+222<1110
+22111^00
+11^00000
+00000000
+.000000.
+"""
+things = """
+.T.*....
+t..c..T.
+b....c..
+.fcc..cc
+.f@..cc.
+.b...p..
+"""
+[entities.meadow.island.legend]
+T = "nature/beech"
+t = "nature/poplar-small"
+f = "nature/bush-flat"
+b = "nature/bush-berries"
+p = { prefab = "platforms/sign", transform.rotation = [0, -35, 0] }
+
+# --- Over the gap.
+[entities.ferry]
+prefab = "platforms/platform"
+at = [18.2, 0, -5]
+glides = { stops = [[8, 0, 0]], speed = 2.6, wait = 1.2 }
+[entities.air]
+[entities.air.parts]
+coin-1 = { prefab = "platforms/coin", at = [20, 0.4, -5] }
+coin-2 = { prefab = "platforms/coin", at = [22, 0.7, -5] }
+coin-3 = { prefab = "platforms/coin", at = [24, 0.4, -5] }
+
+# --- A spring, spikes and a saw.
+[entities.garden]
+at = [28, 0, 0]
+[entities.garden.island]
+seed = 5
+rows = """
+444.000.
+44400000
+44400000
+00000000
+00000000
+.000000.
+"""
+things = """
+*.g...T.
+.g.cxc.d
+..T.....
+.s....x.
+.f.co.c.
+...d....
+"""
+legend = { T = "nature/oak-small", d = "platforms/crate" }
+
+[entities.fall-1]
+prefab = "platforms/platform-falls"
+at = [39, 0.3, -14]
+[entities.fall-2]
+prefab = "platforms/platform-falls"
+at = [40.4, 0.8, -17.2]
+[entities.fall-3]
+prefab = "platforms/platform-falls"
+at = [38.6, 1.3, -20.4]
+
+# --- Sand, and a ball on a chain.
+[entities.dunes]
+at = [32, 2, -23]
+[entities.dunes.island]
+kind = "sand"
+deep = 2
+seed = 4
+rows = """
+.1110...
+111^0000
+11^00000
+00000000
+..0000..
+"""
+things = """
+.g.c....
+c.......
+.....c.c
+.f......
+.....k..
+"""
+legend = { k = "nature/rock" }
+[entities.ball]
+prefab = "platforms/ball"
+at = [45, 2, -28]
+transform.rotation = [0, 90, 0]
+[entities.lift]
+prefab = "platforms/platform-lift"
+at = [49.6, 2, -28]
+glides = { stops = [[0, 5, 0]], speed = 2 }
+
+# --- Snow, and the end.
+[entities.peak]
+at = [51.2, 7, -20]
+[entities.peak.island]
+kind = "snow"
+deep = 2
+seed = 8
+deco = 0.2
+rows = """
+..11111..
+.0111110.
+001111100
+000^00000
+000000000
+.0000000.
+..00000..
+"""
+things = """
+.........
+.p..W....
+.......pP
+..c......
+..c.....P
+....F....
+......p..
+"""
+[entities.peak.island.legend]
+W = { prefab = "platforms/tower", at = [0, 0, 0.5] }
+P = { prefab = "nature/pine", look.texture = "textures/nature/winter.webp" }
+p = { prefab = "nature/pine-small", look.texture = "textures/nature/winter.webp" }
+
+# --- Far away.
+[entities.far-1]
+at = [6, -3, -34]
+[entities.far-1.island]
+seed = 9
+rows = """
+.00.
+0110
+0110
+.0.."""
+things = """
+.b..
+.TT.
+.t..
+...."""
+legend = { T = "nature/beech", t = "nature/oak", b = "nature/bush" }
+[entities.far-2]
+at = [14, 5, -62]
+[entities.far-2.island]
+kind = "candy"
+seed = 2
+rows = """
+.011
+0011
+000."""
+[entities.far-3]
+at = [74, 2, -66]
+[entities.far-3.island]
+kind = "sand"
+seed = 3
+deep = 3
+rows = """
+00.
+010
+.00"""
+
+[entities.cloud-1]
+prefab = "platforms/cloud"
+at = [24, 5, -14]
+[entities.cloud-2]
+prefab = "platforms/cloud-small"
+at = [21, 4, -11.5]
+[entities.cloud-3]
+prefab = "platforms/cloud"
+at = [10, 8, -26]
+transform.scale = [2, 1.6, 2]
+[entities.cloud-4]
+prefab = "platforms/cloud"
+at = [60, 1, -42]
+transform.scale = [2.5, 2, 2.5]
+[entities.cloud-5]
+prefab = "platforms/cloud"
+at = [-14, 3, -30]
+transform.scale = [3, 2.4, 3]

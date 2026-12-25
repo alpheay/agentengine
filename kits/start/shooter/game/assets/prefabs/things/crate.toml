@@ -1,0 +1,6 @@
+# Breaks after two shots, and often has something inside. Some stand before a way that nobody should see.
+spawned = true
+extends = "base/crate"
+health = { most = 20 }
+breaks = { loot = ["pickups/ammo", "pickups/repair", "pickups/ammo"], chance = 0.5 }
+obstacle = { radius = 0.7, height = 1.2 }   # Machines walk around it until it breaks.

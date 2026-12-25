@@ -320,13 +320,14 @@ impl Cells {
             let mut x = left;
             if let Some(legend) = legend {
                 for letter in row.chars() {
-                    match legend.get(&letter) {
+                    let named = legend.get(&letter);
+                    match named.or_else(|| legend.get(&'*').filter(|_| !matches!(letter, '.' | ' '))) {
                         Some(Some(tile)) => self.set([x, y], tile.clone()),
                         None if !matches!(letter, '.' | ' ') => {
                             problem(
                                 i,
                                 format!("the legend has no `{letter}`"),
-                                "add it, with \".\" as its tile if it only marks a place".into(),
+                                "add it, with \".\" as its tile if it only marks a place, or `\"*\" = \".\"` for all others".into(),
                             );
                         }
                         _ => {}
@@ -476,6 +477,7 @@ impl Reflect for Cells {
             min: None,
             max: None,
             transient: false,
+            added: false,
         };
         let doc = "Which tile lies in which cell. Set one with a path such as `cells/3,-1`.";
         shapes.named(std::any::type_name::<Self>(), "Cells", doc, |_| {
@@ -489,7 +491,8 @@ impl Reflect for Cells {
                     field("rows", rows, Shape::List(text())),
                     field(
                         "legend",
-                        "The tile that a letter stands for. `\".\"` is none: the letter marks a place for an entity.",
+                        "The tile that a letter stands for. `\".\"` is none: the letter marks a place for an entity. The letter \
+                         `*` stands for all that are not named, but a dot stays empty: name it as `\".\"` for a tile there.",
                         Shape::Map(text()),
                     ),
                 ],
@@ -561,6 +564,8 @@ mod tests {
 
         let wrong = parse::<Cells>(&json!({ "rows": ["12 1q", "..##"] })).unwrap_err().to_string();
         assert!(wrong.contains("rows/0: `1q` is not a tile") && wrong.contains("add a `legend`"), "{wrong}");
+        let others: Cells = parse(&json!({ "rows": ["#?.x"], "legend": { "#": 1, "*": "." } })).unwrap();
+        assert_eq!(others.bounds(), Some([0, 0, 1, 1]), "all other letters are for something else");
         let wrong = parse::<Cells>(&json!({ "rows": ["#?"], "legend": { "#": 1 } })).unwrap_err().to_string();
         assert!(wrong.contains("rows/0: the legend has no `?`"), "{wrong}");
     }

@@ -1,0 +1,13 @@
+about = "A thin white line that the tip of a wing leaves in the air."
+duration = 1
+
+[emitters.line]
+rate = 45
+lifetime = 0.9
+speed = 0
+size = { value = 0.09, over_life = [1, 1.6, 2.2] }
+color = "#ffffff"
+alpha = { value = 0.42, over_life = [[0, 1], [0.5, 0.5], [1, 0]] }
+draw = { ribbon = { tile = 0 } }
+texture = "soft"
+soft = 0

@@ -1,0 +1,6 @@
+# The leaf of a gate for a wooden fence, 1.4 metres wide. It turns around its origin, on its left: with `level/doors`
+# write `opens = { by = "hand" }` beside it.
+spawned = true
+mesh.model.file = "models/nature/gate.glb"
+surface = "wood"
+collider = { shape.box.size = [1.36, 0.95, 0.12], offset = [0.7, 0.53, 0] }

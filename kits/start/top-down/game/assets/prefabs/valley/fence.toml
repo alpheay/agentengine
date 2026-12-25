@@ -1,0 +1,12 @@
+# One piece of the fence around the camp. When it is down its second part is seen, and it can be mended.
+spawned = true
+surface = "wood"
+fence = {}
+health = { most = 60, team = "us", takes = { "" = 0.3, axe = 1 } }
+collider = { shape.box.size = [3, 1.1, 0.2], offset = [0, 0.55, 0] }
+usable = { text = "Mend", reach = 2, at = [0, 0.6, 0], on = false }
+[parts.whole]
+mesh.model.file = "models/nature/fence.glb"
+[parts.broken]
+mesh.model.file = "models/nature/fence-broken.glb"
+hidden = {}

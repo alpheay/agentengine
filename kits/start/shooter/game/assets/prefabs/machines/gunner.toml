@@ -1,0 +1,16 @@
+# A worker of the station with a gun on its shoulder. It goes behind crates when it is hit, and shoots from there. The
+# shotgun is for whoever goes and fetches it, and the well draws it out.
+spawned = true
+extends = "robot-white"
+health = { most = 62, team = "machines", poise = 9 }
+enemy = { style = "shoot", walk = 1.9, run = 3.6, keep = [6, 13], sight = 24, calls = 14 }
+foe = { points = 150, hides = true, drops = { "pickups/ammo" = 0.5, "pickups/repair" = 0.25 } }
+surface = "metal"
+
+[parts.gun]
+attached = { bone = "chest", position = [0.36, 0.14, 0] }
+gun = { mode.Burst = 4, every = 8, harm = 5, muzzle = [0, 0.11, -0.37], spread = 1.6, recoil = 0.3, magazine = 0, sound = "laser-heavy", flash = "", glow = "#54b9ff", shows = "", aims = "", head = 1 }
+[parts.gun.parts.model]
+prefab = "guns/smg"
+attached.bone = ""
+transform.scale = [1.5, 1.5, 1.5]

@@ -1,0 +1,31 @@
+about = "Small lights that rise around somebody who feels better: a healing potion, a warm meal."
+duration = 0.35
+loop = false
+
+[emitters.glow]
+burst = 1
+speed = 0
+lifetime = 0.55
+offset = [0, 0.9, 0]
+size = { value = 1.7, over_life = [[0, 0.6], [0.3, 1], [1, 0.8]] }
+alpha = [[0, 0], [0.2, 0.32], [1, 0]]
+color = "#ffb08f"
+texture = "soft"
+blend = "add"
+layer = 1
+
+[emitters.motes]
+burst = 8
+rate = 60
+shape = { disc = { radius = 0.5, hole = 0.7 } }
+direction = [0, 1, 0]
+spread = 8
+speed = [0.7, 1.7]
+drag = 0.8
+lifetime = [0.6, 1.1]
+size = { value = [0.06, 0.13], over_life = [[0, 0], [0.2, 1], [0.7, 0.8], [1, 0]] }
+color = ["#fff0d8", "#ff9c86"]
+texture = "flare"
+blend = "add"
+brightness = 1.5
+layer = 3

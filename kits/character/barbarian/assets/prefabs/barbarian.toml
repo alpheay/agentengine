@@ -1,0 +1,14 @@
+# A barbarian with a large axe. The front looks to -Z, and the feet stand at y = 0.
+animator = { model = "models/barbarian.glb", graph = "brute" }
+character = {}                                  # The game says where it goes: `character.walk`.
+collider = { shape.capsule = { radius = 0.35, height = 1.7 }, offset = [0, 0.85, 0] }
+feet = { stay = true }                          # They stand on slopes and stairs, and do not slide.
+turns = { ease = 0.12 }                         # Looks where it walks. For an enemy: `turns.at = { entity = "wolf" }`.
+sounds = { events = { swing = "swing", swing_heavy = "swing-heavy" } }
+
+# `remove = ["parts.axe"]` leaves a part out. `parts.axe.prefab = "blades/war-hammer"` beside it puts another one in.
+[parts.hat]
+mesh.model.file = "models/barbarian-hat.glb"
+attached = { bone = "head", grows = true }
+[parts.axe]
+prefab = "blades/battle-axe"

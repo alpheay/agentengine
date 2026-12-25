@@ -1,0 +1,25 @@
+# A chest with a lid. `play("open", 0.)`, `play("close", 0.)`, `play("locked", 0.)` for one that needs a key.
+start = "shut"
+
+[states.shut]
+clip = "shut"
+[states.opened]                                 # `animator.state = "opened"` in a scene: open from the start.
+clip = "opened"
+[states.open]
+clip = "open"
+once = true
+then = "opened"
+[states.close]
+clip = "close"
+once = true
+then = "shut"
+[states.locked]
+clip = "locked"
+once = true
+then = "shut"
+[clips.open]
+events = { creak = 0.1 }
+[clips.close]
+events = { bang = 0.48 }
+[clips.locked]
+events = { rattle = 0.05 }

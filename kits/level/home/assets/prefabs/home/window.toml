@@ -1,0 +1,10 @@
+# A window. Its back, +Z, is outside. `remove = ["parts.curtains"]` takes the curtains away.
+spawned = true
+mesh.model.file = "models/home/window.glb"
+surface = "wood"
+[parts.curtains]
+mesh.model.file = "models/home/curtains.glb"
+[parts.glass]
+at = [0, 1.62, 0.02]
+mesh.box.size = [1.44, 1.3, 0.02]
+material = { color = "#a9d6e24d", finish = "tinted", roughness = 0.06, bend = 0.3, shadow = false }

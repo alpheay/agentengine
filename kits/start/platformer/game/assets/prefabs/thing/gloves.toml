@@ -1,0 +1,5 @@
+# With them the hero holds on to walls and jumps off from them.
+spawned = true
+gift = "Gloves"
+float = { height = 0.14, turn = 8 }
+sprite = { image = "sprites/icons.webp", frame = "hand", layer = 3, lighting = "unlit", size = [1.1, 1.1], tint = "#ff8a5c", outline = "#353541", outline_width = 5 }

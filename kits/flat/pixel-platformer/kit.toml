@@ -1,0 +1,114 @@
+about = "A rich pixel world for a platformer: a fox with 20 clips, an opossum, a frog and an eagle, grassy ground, caves and temples that find their edges, slopes, ledges, ladders, spikes and water, trees, five houses, gems, keys and cherries, and a jungle by the sea behind it all, by day and by night with a moon, lamps, fire and a door that opens onto a warm room."
+tags = ["platformer", "pixel", "pixel art", "tiles", "tileset", "level", "side view", "slopes", "fox", "enemy", "opossum", "frog", "eagle", "gem", "cherry", "tree", "house", "cave", "jungle", "sea", "parallax", "retro", "night", "lamp", "lantern", "moon", "stars", "torch", "key"]
+world = "flat"
+made = "Packed by art/pixel.py, which also makes the missing corners of the ground, draws the water, what lies in the ground and the flash of a gem, and gives the enemies a light edge. The night, its lamps, the fire and the door by art/night.py, the dust by hand."
+use = """
+# A level is a plan of letters in a flat scene. The ground is tiles, and what moves stands at its letter.
+[values]
+plan = '''
+......c.c...............
+.....<====>....o.o......
+........................
+.........../#####.......
+.f..g..T../(#####....r..
+##########(######~~~~###
+####s########p###wwww###
+########################
+'''
+[entities.camera]
+at = [10, 5.7]
+camera2 = { height = 11.25, background = "#47f3ff", pixel_perfect = "snap" }     # 4 pixels for one at 720p, 6 at 1080p.
+[entities.behind]
+prefab = "pixel/behind"
+at = [0, 3]                               # The height of the ground.
+
+[entities.level]
+solid = {}                                # The collider comes from the tiles, with their slopes.
+[entities.level.tilemap]
+sets = ["sprites/pixel/tiles.webp"]
+[[entities.level.tilemap.layers]]
+cells.at = [0, 0]                         # The lower left letter.
+cells.rows = "$plan"
+[entities.level.tilemap.layers.cells.legend]
+"*" = "."                                 # All other letters are for entities.
+"#" = "ground"                            # Or "earth" for caves and "temple" for worked stone. "stones" lie within them.
+"/" = "up"                                # All slopes, crates, spikes, ladder, bricks: see assets/sprites/pixel/tiles.toml.
+"(" = "up-foot"
+"~" = "water-top"
+w = "water"
+s = "stones"                              # What else lies in the ground comes by itself, by how deep it is: roots, stones,
+p = "pebbles"                             # bones, and darker earth with crystals. Make it 3 cells deep or more.
+g = "grass"
+
+[entities.ledges]                         # Ledges stop only what comes from above, so they are a map of their own.
+solid = {}
+collider2.one_way = true
+[entities.ledges.tilemap]
+sets = ["sprites/pixel/tiles.webp"]
+[[entities.ledges.tilemap.layers]]
+cells = { at = [0, 0], rows = "$plan", legend = { "<" = "ledge", "=" = "ledge", ">" = "ledge", "*" = "." } }
+
+[entities.player]
+prefab = "pixel/fox"                      # `move/platformer` moves it and chooses its clips, as those of `flat/hero`.
+at = { letter = "f", rows = "$plan", corner = [0, -0.5] }     # Its origin is the ground, half a cell lower.
+platformer = { player = true, dust = "pixel", setback = 25, lost = -3 }     # Square dust in the colours of the ground.
+health = { most = 100, mercy = 60 }       # The water and the spikes of these tiles cost 25, and it stands where it was safe.
+[entities.opossum]                        # Also pixel/frog and pixel/eagle. They only stand there: `foe/flat-pixel` has them
+prefab = "pixel/opossum"                  # alive, and they turn at edges, spikes and water by themselves.
+at = { letter = "r", rows = "$plan", corner = [0, -0.5] }
+[entities.cherry]
+prefab = "pixel/cherry"
+at = { letter = "c", rows = "$plan" }
+[entities.gem]
+prefab = "pixel/gem"                      # Several of a letter are gem-1, gem-2 .., counted as one reads: row by row from
+at = { letter = "o", rows = "$plan" }     # the top, and in a row from the left. So the first gem on the way may be gem-3.
+[entities.tree]                           # Also pine, palm, bush, rocks, house, house-wood, house-tree, door, sign ..
+at = { letter = "T", rows = "$plan", corner = [0, -0.5] }
+sprite = { image = "sprites/pixel/things.webp", frame = "tree", layer = -1 }
+
+# How a level is not flat: every 20 cells change the height by 2 to 4, and give two ways, above over ledges with gems and
+# below through a cave (ladders `H`, and a back wall `b`). Then danger, 6 cells of rest with a lamp or a flag, danger.
+# The back wall is a layer of its own, written before that of the ground. In the same one it hides lamps, signs and trees:
+[[entities.level.tilemap.layers]]
+layer = -4
+cells = { at = [0, 0], rows = "$plan", legend = { b = "bricks", H = "bricks", "*" = "." } }
+# A whole one to copy, with both: demo/night.toml, the scene `flat/pixel-platformer-night` of the engine's folder kits.
+
+# --- By night, with the same tiles and figures: these in place of `behind` and the `background` above. Enemies, gems and
+# keys keep their own colours, so that they are seen without a lamp. For an enemy of your own: lighting = "unlit"
+[entities.camera]
+at = [10, 5.7]
+camera2 = { height = 11.25, background = "#10183c", pixel_perfect = "snap" }     # The colour of this sky.
+[entities.moonlight]                      # The light where no lamp is. With lamps and without this it is very dark.
+ambient2 = { color = "#8fa4ff", energy = 0.55 }
+[entities.behind]
+prefab = "pixel/behind-night"
+at = [0, 3]
+[entities.lamp]                           # Beside it `respawn = {}`, and with `move/platformer` it is a checkpoint.
+prefab = "pixel/lamp"                     # Also pixel/hanging below a ledge, pixel/brazier at the end, pixel/key, pixel/door.
+at = { letter = "L", rows = "$plan", corner = [0, -0.5] }
+[entities.player.parts.lantern]           # Somebody who carries his light.
+at = [0.55, 0.7]
+sprite = { image = "sprites/pixel/night.webp", frame = "lantern", layer = 6, lighting = "unlit" }
+light2 = { color = "#ffc27a", energy = 1.3, radius = 7 }
+
+# In `step`, when a door opens: its leaf turns, and warm light is behind it.
+#     world.insert(door, SpriteAnimation::new("door-opens"));
+# When somebody takes a gem or an enemy has its end:
+#     world.get_mut::<SpriteAnimation>(gem).unwrap().restart("spark");       // Then despawn it once it is `finished`.
+#     step.effect(&mut self.world, "pixel-taken", at);                       // Some grains, no larger than the gem.
+#     world.get_mut::<SpriteAnimation>(enemy).unwrap().restart("die");
+"""
+
+[picture]
+scene = "demo"
+script = "step 44"
+
+[[from]]
+files = ["assets/sprites/pixel"]
+title = "Sunny Land"
+author = "ansimuz (Luis Zuno)"
+licence = "CC0-1.0"
+source = "https://ansimuz.itch.io/sunny-land-pixel-game-art"
+date = "2026-12-24"
+changed = "sky, jungle and door in the colours of the night, packed without empty cells, corners made for the ground, roots, stones and bones drawn into it, water drawn in the colours of its sea, figures mirrored, enemies with a light edge, another flash for what is taken"

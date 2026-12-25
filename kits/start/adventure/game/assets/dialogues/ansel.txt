@@ -1,0 +1,16 @@
+== hello
+if party:
+    ansel: I have asked him about the meaning of it all. He said "Broom". I shall think about that for some years.
+else if quest.answer.open:
+    ansel: The door was closed for sixty years, and you went in with a *letter*. I shall have to write a new book.
+else if not seen.hello > 1:
+    ansel: The temple is closed.
+    you: Since when?
+    ansel: Since it is open. People go in, they hear the voice, they come out. Much faster.
+    you: I have a letter for him.
+    ansel: A *letter*? [wait 0.4] They came with swords, with torches, and one with a very large book. Never with a letter.
+    ansel: Then go in, my child. Write home before you do. That always helps.
+else:
+    in turn:
+        - ansel: Two levers move the first door. Whoever built that did not like visitors.
+        - ansel: Before he calls he takes a deep breath. A *very* deep one. I would not stand there. Or I would have a bow.

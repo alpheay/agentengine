@@ -1,0 +1,40 @@
+# Squares of wood that lie beside each other without a gap, and a frame of half a cell around them, for a tile map.
+# `felt` is grey, for any `tint` of the layer: a table cloth.
+pixels_per_unit = 128
+filter = "smooth"
+terrains.light = { kind = "one", tiles = ["light"], vary = { light = ["light", "light-2", "light-3"] } }
+terrains.dark = { kind = "one", tiles = ["dark"], vary = { dark = ["dark", "dark-2", "dark-3"] } }
+terrains.pale = { kind = "one", tiles = ["pale"], vary = { pale = ["pale", "pale-2", "pale-3"] } }
+terrains.green = { kind = "one", tiles = ["green"], vary = { green = ["green", "green-2", "green-3"] } }
+terrains.felt = { kind = "one", tiles = ["felt"] }
+terrains.edge-top = { kind = "one", tiles = ["edge-top"] }
+terrains.edge-left = { kind = "one", tiles = ["edge-left"] }
+terrains.edge-bottom = { kind = "one", tiles = ["edge-bottom"] }
+terrains.edge-right = { kind = "one", tiles = ["edge-right"] }
+terrains.corner-top-left = { kind = "one", tiles = ["corner-top-left"] }
+terrains.corner-top-right = { kind = "one", tiles = ["corner-top-right"] }
+terrains.corner-bottom-left = { kind = "one", tiles = ["corner-bottom-left"] }
+terrains.corner-bottom-right = { kind = "one", tiles = ["corner-bottom-right"] }
+
+[frames]
+light = [2, 2, 128, 128]
+light-2 = [134, 2, 128, 128]
+light-3 = [266, 2, 128, 128]
+dark = [398, 2, 128, 128]
+dark-2 = [530, 2, 128, 128]
+dark-3 = [2, 134, 128, 128]
+pale = [134, 134, 128, 128]
+pale-2 = [266, 134, 128, 128]
+pale-3 = [398, 134, 128, 128]
+green = [530, 134, 128, 128]
+green-2 = [2, 266, 128, 128]
+green-3 = [134, 266, 128, 128]
+felt = [266, 266, 128, 128]
+edge-top = [398, 266, 128, 128]
+edge-left = [530, 266, 128, 128]
+edge-bottom = [2, 398, 128, 128]
+edge-right = [134, 398, 128, 128]
+corner-top-left = [266, 398, 128, 128]
+corner-top-right = [398, 398, 128, 128]
+corner-bottom-left = [530, 398, 128, 128]
+corner-bottom-right = [2, 530, 128, 128]

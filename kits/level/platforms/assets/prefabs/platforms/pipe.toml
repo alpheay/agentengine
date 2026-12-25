@@ -1,0 +1,5 @@
+# A green pipe, 1.7 metres high.
+spawned = true
+mesh.model.file = "models/platforms/pipe.glb"
+surface = "metal"
+collider = { shape.cylinder = { radius = 0.8, height = 1.66 }, offset = [0, 0.83, 0] }

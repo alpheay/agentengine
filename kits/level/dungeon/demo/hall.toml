@@ -1,0 +1,50 @@
+# A great hall with twenty torches and people for scale, to see what it costs: `agentengine do stats`.
+[values]
+map = """
+#T#LT#=#TL#T#
+T...........T
+#..o.....o..#
+T....t.t....T
+#..o.....o..#
+T^...t.t....T
+#^.o.....o..#
+#...........#
+##T#FT+TF#T##
+"""
+
+[entities.sky]
+prefab = "light-dungeon"
+sky = { shadows = false, sun_energy = 0 }
+
+[entities.level]
+prefab = "dungeon/set"
+plan.ceiling = true
+plan.legend.t = { prefab = "dungeon/table-feast", turn = 0 }
+plan.rows = "$map"
+plan.upper = ["""
+##T#=###=#T##
+#...-----...#
+=...-----...=
+#...-----...#
+=...-----...=
+# ..-----...#
+= ..-----...=
+#...-----...#
+#FT##=#=##TF#
+"""]
+
+[entities.candles]
+at = [[16.5, 0.76, -16.9], [22.5, 0.76, -16.9], [16.5, 0.76, -10.9], [22.5, 0.76, -10.9]]
+prefab = "dungeon/candles"
+
+[entities.hero]
+at = [19.5, 0, -7.5]
+prefab = "knight"
+[entities.guest]
+at = [[13.6, 0, -13], [25.4, 0, -16.5], [30, 3, -10]]
+prefab = "barbarian"
+
+[entities.camera]
+at = [18, 2.7, -3.6]
+transform.rotation = [-3, -5, 0]
+camera.fov = 65

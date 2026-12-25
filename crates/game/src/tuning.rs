@@ -1,6 +1,9 @@
 //! Numbers to try out while the game runs.
 use agentengine_core::{Fault, Reload};
-use agentengine_reflect::{Reader, Reflect, Value};
+use agentengine_reflect::{Reader, Reflect, Shapes, Value};
+use std::any::Any;
+use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::ops::Deref;
 use std::sync::{OnceLock, RwLock};
 use toml::Spanned;
@@ -36,7 +39,28 @@ pub struct Tuning<T: 'static> {
     newer: RwLock<Option<&'static T>>,
 }
 
-fn read<T: Reflect>(path: &str, text: &str) -> Result<T, Vec<Fault>> {
+/// Values that count for the game of one thread only, by the address of their table.
+type Apart = BTreeMap<usize, &'static (dyn Any + Send + Sync)>;
+thread_local! {
+    static APART: RefCell<Option<Apart>> = const { RefCell::new(None) };
+}
+
+/// What this thread reads from now on is not for the others. One program can test several games at the same time, and
+/// each has its own file for a table that they share.
+pub(crate) fn keep_apart() {
+    APART.with_borrow_mut(|own| {
+        own.get_or_insert_default();
+    });
+}
+/// What a thread needs that goes on with the game of this one: call [`go_on_with`] there.
+pub(crate) fn apart() -> Option<Apart> {
+    APART.with_borrow(Clone::clone)
+}
+pub(crate) fn go_on_with(own: Option<Apart>) {
+    APART.set(own);
+}
+
+pub(crate) fn read<T: Reflect>(path: &str, text: &str) -> Result<T, Vec<Fault>> {
     let table: toml::Table = toml::from_str(text).map_err(|e| {
         let line = e.span().map_or(0, |span| text[..span.start.min(text.len())].lines().count().max(1) as u32);
         vec![Fault::new(e.message().to_owned()).at(path, line)]
@@ -88,7 +112,7 @@ impl<T: Reflect> Tuning<T> {
     ///
     /// Panics if the text in the program is wrong, which every test of the game shows.
     pub fn get(&'static self) -> &'static T {
-        if let Some(newer) = self.newer.read().ok().and_then(|newer| *newer) {
+        if let Some(newer) = self.newer() {
             return newer;
         }
         self.first.get_or_init(|| {
@@ -96,6 +120,11 @@ impl<T: Reflect> Tuning<T> {
                 panic!("{}", faults.iter().map(Fault::to_string).collect::<Vec<_>>().join("\n"))
             })
         })
+    }
+    fn newer(&self) -> Option<&'static T> {
+        let key = std::ptr::from_ref(self) as usize;
+        let own = APART.try_with(|own| Some(*own.borrow().as_ref()?.get(&key)?)).ok().flatten();
+        own.and_then(|own| own.downcast_ref()).or_else(|| self.newer.read().ok().and_then(|newer| *newer))
     }
     /// For [`inspect`](Reflect::to_value) by an agent.
     pub fn to_value(&'static self) -> Value {
@@ -110,7 +139,7 @@ where
 {
     type Target = T;
     fn deref(&self) -> &T {
-        if let Some(newer) = self.newer.read().ok().and_then(|newer| *newer) {
+        if let Some(newer) = self.newer() {
             return newer;
         }
         self.first.get_or_init(|| {
@@ -130,10 +159,19 @@ impl<T: Reflect> Reload for Tuning<T> {
     }
     fn replace(&self, text: &str) -> Result<(), Vec<Fault>> {
         let next: &'static T = Box::leak(Box::new(read(self.path, text)?));
+        let key = std::ptr::from_ref(self) as usize;
+        if APART.with_borrow_mut(|own| own.as_mut().map(|own| own.insert(key, next)).is_some()) {
+            return Ok(());
+        }
         if let Ok(mut newer) = self.newer.write() {
             *newer = Some(next);
         }
         Ok(())
+    }
+    /// A `(Shape, Shapes)`.
+    fn shape(&self) -> Option<Box<dyn Any>> {
+        let mut shapes = Shapes::default();
+        Some(Box::new((T::describe(&mut shapes), shapes)))
     }
 }
 
@@ -160,6 +198,28 @@ mod tests {
         assert!(TUNE.replace("sped = 1\nlives = []").unwrap_err()[0].fix.contains("`speed`"));
         assert_eq!(TUNE.replace("speed = 1\nlives = [").unwrap_err()[0].line, 2);
         assert_eq!(TUNE.speed, 3.);
+    }
+
+    /// Two games of one program, each with its own file.
+    #[test]
+    fn a_thread_can_keep_its_values_apart() {
+        static SHARED: Tuning<Tune> = Tuning::new("shared.toml", "speed = 1\nlives = []");
+        SHARED.replace("speed = 2\nlives = []").unwrap();
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                keep_apart();
+                assert_eq!(SHARED.speed, 2.);
+                SHARED.replace("speed = 3\nlives = []").unwrap();
+                let own = apart();
+                let other = scope.spawn(move || {
+                    let before = SHARED.speed;
+                    go_on_with(own);
+                    (before, SHARED.speed)
+                });
+                assert_eq!((SHARED.speed, other.join().unwrap()), (3., (2., 3.)));
+            });
+        });
+        assert_eq!(SHARED.speed, 2.);
     }
 
     /// Tables have the same names in them again and again.

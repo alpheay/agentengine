@@ -1,0 +1,31 @@
+about = "Seven chunky cars: a racing car, a prototype, a coupe, a police car, a taxi, a pickup, and karts with five drivers. Wheels, body and driver are parts of their own, so `move/car` can drive them. Without it they stand there."
+tags = ["car", "kart", "vehicle", "racing", "taxi", "police", "truck", "traffic", "prop"]
+use = """
+# In a scene. Like this it is scenery that nothing moves. `move/car` drives the same prefabs.
+[entities.taxi]
+prefab = "car/taxi"     # Or car/racer, car/prototype, car/coupe, car/police, car/pickup, car/kart, and
+at = [4, 0, 0]          # car/kart-oodi, car/kart-ooli, car/kart-oopi, car/kart-oozi with other drivers.
+
+# In another color. These are the paints of the bodies: racer #e35e49, prototype #5e72c9, coupe #ef6545, police #d6d8e7,
+# taxi #ffb74b, pickup #41ab7b, kart #9587e4.
+[entities.blue]
+prefab = "car/coupe"
+at = [7, 0, 0]
+parts.body.look.colors = { "#ef6545" = "#3f7fd6" }
+# A kart wears the helmet of its driver: parts.body.parts.driver.look.colors = { "#dddde9" = "#3f7fd6" }
+
+# They look to -Z, stand on y = 0 and are about 1.9 m wide and 4 m long, a kart 1.5 m and 2.1 m. The parts are called
+# taxi.body, taxi.wheel-front-left, taxi.wheel-front-right, taxi.wheel-back-left and taxi.wheel-back-right.
+"""
+
+[picture]
+view = "camera"
+
+[[from]]
+files = ["assets/models/car"]
+title = "Car Kit 3.1"
+author = "Kenney"
+licence = "CC0-1.0"
+source = "https://kenney-assets.itch.io/car-kit"
+date = "2026-12-24"
+changed = "one and a half times as large, turned to look to -Z, each wheel its own part, the kart with all five drivers in one file, pictures as WebP: art/make.sh"

@@ -1,0 +1,14 @@
+== hello
+if party:
+    rost: I would have gone in *tomorrow*. Everybody knows that.
+else if quest.answer.open:
+    rost: Is it over? I was just about to go in!
+else:
+    in turn:
+        - rost: Halt! I am Sir Rost, and I shall defeat the beast!
+          you: Please, after you.
+          rost: I wait for the right moment.
+          you: How long already?
+          rost: Three weeks.
+        - rost: The moment is not right yet. There was a cloud.
+        - rost: If you meet the beast before me, tell it that I am *very* tall.

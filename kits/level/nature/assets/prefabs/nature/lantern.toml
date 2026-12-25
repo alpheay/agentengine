@@ -1,0 +1,7 @@
+# A lantern on the ground. In a hand: `attached = { bone = "handslot.r" }`.
+spawned = true
+mesh.model.file = "models/nature/lantern.glb"
+surface = "metal"
+[parts.bulb]
+at = [0, 0.24, 0]
+light = { color = "#ffcf8a", energy = 1.6, range = 6 }

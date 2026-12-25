@@ -1,0 +1,5 @@
+# A red gate that one can walk through. Its origin is the ground.
+spawned = true
+sprite = { image = "sprites/town/things.webp", frame = "gate", layer = 2, by_y = true }
+parts.left = { at = [-0.7, 0.15], collider2 = { shape.box.size = [0.3, 0.3] } }
+parts.right = { at = [0.7, 0.15], collider2 = { shape.box.size = [0.3, 0.3] } }

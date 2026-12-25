@@ -1,7 +1,7 @@
 //! Meshes against known answers.
-use agentengine_core::{Aabb, Vec3};
+use agentengine_core::{Aabb, Basis, Transform3D, Vec2, Vec3};
 use agentengine_nav::*;
-use agentengine_reflect::{load, save, state_hash, write};
+use agentengine_reflect::{Reader, copy_with, load, save, state_hash, write};
 use agentengine_world::Random;
 
 fn v(x: f32, y: f32, z: f32) -> Vec3 {
@@ -35,6 +35,13 @@ fn an_empty_floor_is_one_straight_line() {
     let edge = mesh.nearest(v(20., 1.5, 0.)).unwrap();
     near(edge.z(), 0.4, 0.11);
     assert_eq!(edge.y, 1.5);
+    // A map of it: the whole floor without what is too near to its edge, and lines around it.
+    let area = |shape: &Vec<Vec3>| {
+        let next = |i: usize| shape[(i + 1) % shape.len()];
+        (0..shape.len()).map(|i| (shape[i].x * next(i).z - next(i).x * shape[i].z) * 0.5).sum::<f32>().abs()
+    };
+    near(mesh.shapes().iter().map(area).sum::<f32>().into(), 39.2 * 39.2, 20.);
+    near(mesh.edges().iter().map(|[from, to]| from.distance_to(*to)).sum::<f64>(), 4. * 39.2, 2.);
 }
 
 #[test]
@@ -137,6 +144,10 @@ fn no_path_has_a_reason() {
     assert!(fault.cause.contains("near the goal (12.5, 0, 20)"), "{fault}");
     assert!(fault.cause.contains("m away at"), "{fault}");
     assert_eq!(mesh.explain(a, v(8., 0., 8.)), None);
+    // As near as one can get, to the side of the gap and to a place beside everything.
+    let ends = |to| mesh.path_near(a, to).unwrap().points().last().unwrap();
+    assert!(ends(b).distance_to(v(9.5, 0., 5.)) < 0.3 && ends(v(12.5, 0., 20.)).distance_to(v(9.5, 0., 9.5)) < 0.3);
+    assert!(mesh.path_near(v(5., 9., 5.), b).is_none());
 }
 
 #[test]
@@ -163,6 +174,34 @@ fn links_lead_where_no_ground_does() {
     // A link whose ground goes away is told.
     assert!(mesh.problems().is_empty() && mesh.remove("b"));
     assert_eq!(mesh.problems().len(), 2);
+}
+
+#[test]
+fn ground_from_heights_is_the_same_as_its_triangles_and_small_to_save() {
+    const SIDE: u32 = 41;
+    // A ridge that is too steep to cross, with a gentle place in the middle.
+    let height = |i: u32| if i % SIDE == 20 && (i / SIDE).abs_diff(20) > 3 { 4. } else { (i / SIDE) as f32 * 0.1 };
+    let heights: Vec<f32> = (0..SIDE * SIDE).map(height).collect();
+    let corner = |i: u32| v((i % SIDE) as f32 - 10., heights[i as usize] + 2., (i / SIDE) as f32 - 20.);
+    let points: Vec<Vec3> = (0..SIDE * SIDE).map(corner).collect();
+    let cells = (0..SIDE * SIDE).filter(|i| i % SIDE < SIDE - 1 && i / SIDE < SIDE - 1);
+    let corners: Vec<u32> = cells.flat_map(|a| [a, a + SIDE, a + 1, a + 1, a + SIDE, a + SIDE + 1]).collect();
+    let place = Transform3D::new(Basis::IDENTITY, v(10., 2., 0.));
+    let grid = build([("ground", Piece::heights(place, Vec2::splat(40.), SIDE, heights.clone()))]);
+    let mesh = build([("ground", Piece::triangles(&points, &corners))]);
+    let (from, to) = (v(-5., 2.5, -15.), v(25., 2.5, -15.));
+    let path = grid.path(from, to).unwrap();
+    assert_eq!(path.stops, mesh.path(from, to).unwrap().stops);
+    assert!(path.length() > 38., "around the ridge: {}", path.length());
+    let (small, large) = (save(&grid).len(), save(&mesh).len());
+    assert!(small * 4 < large, "{small} letters and {large}");
+    let (again, _): (NavMesh, _) = load(&save(&grid)).unwrap();
+    assert_eq!((state_hash(&again), again.path(from, to)), (state_hash(&grid), Some(path).ok_or(NoPath::NoGoal)));
+    // A copy in memory is as good, and is not the same thing.
+    let (mut copy, _) = copy_with(&grid, Reader::tolerant()).unwrap();
+    assert_eq!((state_hash(&copy), copy.path(from, to)), (state_hash(&again), again.path(from, to)));
+    copy.set_area_cost("ground", 2.);
+    assert_ne!(state_hash(&copy), state_hash(&grid));
 }
 
 #[test]

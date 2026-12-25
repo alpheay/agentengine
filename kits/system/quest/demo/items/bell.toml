@@ -1,0 +1,4 @@
+name = "The bell"
+text = "It says ding, and at noon it says dong."
+kind = "key"
+prefab = "noon/bell"

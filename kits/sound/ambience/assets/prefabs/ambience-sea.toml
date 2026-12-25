@@ -1,0 +1,3 @@
+# A beach. No echo.
+spawned = true                    # Nobody has to use it.
+sound = { file = "sea", volume = 0.9, range = 0 }

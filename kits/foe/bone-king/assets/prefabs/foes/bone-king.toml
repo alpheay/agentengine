@@ -1,0 +1,15 @@
+# The king of the skeletons, twice as tall as a man. What he does is in `assets/bosses/bone-king.toml`.
+extends = "foes/skeleton-champion"
+spawned = true
+build = { height = 1.75, width = 1.12 }
+collider.shape.capsule = { radius = 0.55, height = 2.9 }
+collider.offset = [0, 1.45, 0]
+look.colors = { "#717272" = "#4b3b63", "#979d9e" = "#b99a4a", "#66233b" = "#3b1430", "#deba96" = "#cfc2a4" }
+parts.eyes.material.emission = "#c04bff"
+parts.glow.light = { color = "#c04bff", energy = 0.6, range = 1.6 }
+parts.helmet.look.colors = { "#646565" = "#b99a4a", "#6d233c" = "#6a1b4e" }
+health = { most = 560, poise = 60 }
+fighter = { harm = 11, reach = 2.1, lunge = 3.6, push = 6 }
+enemy = { heavy = 0, chain = 2, windup = 0.8, walk = 1.5, run = 3.4, keep = [3.2, 5], leash = 0, patience = 9, calls = 0 }
+boss = { file = "bone-king" }
+bar = { on = false }

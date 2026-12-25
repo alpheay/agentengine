@@ -128,6 +128,8 @@ pub enum ProblemKind {
     Nameless,
     /// The focus cannot get there.
     Unreachable,
+    /// The program has asked for the focus there, but it could not go.
+    Unfocused,
 }
 
 /// What an agent would otherwise only notice in a picture.
@@ -221,6 +223,14 @@ impl Ui {
     fn value_of(&self, i: usize) -> Value {
         let node = &self.scene.nodes[i];
         match node.holds {
+            // What stands in it, for `Space` says more than how a program writes it.
+            Holds::Nothing if node.role == Role::Binding => {
+                let mut lines = self.scene.below(i).filter_map(|k| match &self.scene.nodes[k].look {
+                    Look::Line(text, _) => Some(self.scene.read(text)),
+                    _ => None,
+                });
+                lines.next_back().into()
+            }
             Holds::Nothing => Value::Null,
             Holds::Bool(on) => on.into(),
             Holds::Number { value, whole: true, .. } => (value as i64).into(),
@@ -235,6 +245,7 @@ impl Ui {
                 if let Some(Look::Edit { text, .. }) = field { self.scene.read(text).into() } else { Value::Null }
             }
             Holds::Count(rows) => rows.into(),
+            Holds::Color(color) => crate::widgets::color_text(color).into(),
         }
     }
 
@@ -289,7 +300,7 @@ impl Ui {
 
     /// The node at a path. The start of the path can be left out if the rest is unique. A row of a list that is
     /// scrolled away is not described, but it exists.
-    fn resolve(&self, wanted: &str) -> Result<std::result::Result<(String, usize), HiddenRow>> {
+    pub(crate) fn resolve(&self, wanted: &str) -> Result<std::result::Result<(String, usize), HiddenRow>> {
         let names: Vec<String> = wanted
             .trim_matches('/')
             .split('/')
@@ -393,7 +404,7 @@ impl Ui {
         let node = &self.scene.nodes[i];
         let (rect, seen) = (node.rect(), node.visible());
         if seen.size.x + 1. < rect.size.x || seen.size.y + 1. < rect.size.y {
-            self.scroll_to(i, true);
+            self.scroll_to(i, 0., true);
             self.rearrange();
         }
         let node = &self.scene.nodes[i];
@@ -579,6 +590,10 @@ impl Ui {
                 Value::Number(number) => Ok(number.to_string().into()),
                 _ => Err(wrong("use a text".into())),
             },
+            Holds::Color(_) => crate::widgets::color_of(&value)
+                .is_some()
+                .then(|| value.clone())
+                .ok_or_else(|| wrong("use a colour such as \"#ff8800\" or [1, 0.5, 0, 1]".into())),
             Holds::Nothing | Holds::Count(_) => {
                 Err(Fault::new(format!("`{path}` has no value: it is a {}", node.role.name())).fix("use `click`"))
             }
@@ -635,6 +650,10 @@ impl Ui {
             }
         }
         self.find_unreachable(&mut add);
+        if let Some((ask, fault)) = self.ask.as_ref().and_then(|ask| Some((ask, ask.fault.clone()?))) {
+            let cause = format!("does not get the focus that the program asked for: {}", fault.cause);
+            list.push(Problem { kind: ProblemKind::Unfocused, path: ask.path.clone(), cause, fix: fault.fix });
+        }
         list
     }
 
@@ -734,6 +753,11 @@ impl Ui {
                     continue;
                 }
                 let (a, b) = (*i.min(j), *i.max(j));
+                // A `hotspot` draws nothing: a text below it can be read, and a click there is meant for it.
+                let is_glass = |i: usize| matches!(nodes[i].look, Look::Skin(Skin::Bare));
+                if is_glass(b) && !nodes[a].is(is::ACTIVE) || is_glass(a) && !nodes[b].is(is::ACTIVE) {
+                    continue;
+                }
                 let cause = format!("lies over `{}`", self.path_of(a));
                 add(ProblemKind::Overlap, b, cause, "put both into one row or column, or move an `anchor`");
             }
@@ -746,7 +770,7 @@ impl Ui {
         for (i, node) in self.scene.nodes.iter().enumerate() {
             let runs: Vec<(Color, Ink)> = match &node.look {
                 Look::Line(_, ink) | Look::Paragraph(_, ink) => vec![(self.inks[i], *ink)],
-                Look::Rich(runs, _) => self.scene.runs[runs.start as usize..runs.end as usize]
+                Look::Rich(runs, ..) => self.scene.runs[runs.start as usize..runs.end as usize]
                     .iter()
                     .filter(|run| !run.key)
                     .map(|run| (tone_of(&self.theme, &run.ink, self.inks[i]), run.ink))
@@ -754,6 +778,13 @@ impl Ui {
                 _ => continue,
             };
             if node.is(is::DISABLED) || !node.visible().has_area() {
+                continue;
+            }
+            // Nobody has said what colour the ribbon of the theme has, and here is no picture to look at.
+            let below = &self.scene.nodes[node.parent as usize].look;
+            if matches!(below, Look::Surface(one) if one.kind == Kind::Title)
+                && self.theme.pictures.title.color.is_none()
+            {
                 continue;
             }
             let mut grounds = self.ground[i];
@@ -841,9 +872,9 @@ impl Ui {
 const SMALLEST_TARGET: f32 = 24.;
 
 /// A row of a list that is not described, because it is scrolled away.
-struct HiddenRow {
-    list: u64,
-    row: u64,
+pub(crate) struct HiddenRow {
+    pub list: u64,
+    pub row: u64,
 }
 impl HiddenRow {
     fn fault(self, path: &str) -> Fault {

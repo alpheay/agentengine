@@ -1,0 +1,64 @@
+# A roomy ship with a blunt nose, swept wings and three engines. It stands still like scenery until `move/flight` flies it.
+spawned = true
+body = { kind = "fixed", mass = 4200 }
+collider = { friction = 0.1, restitution = 0.3, shape.hull.points = [
+  [0.35, -0.45, -3.4], [-0.35, -0.45, -3.4], [0.3, -0.1, -3.4], [-0.3, -0.1, -3.4], [0.4, 0.8, -0.2], [-0.4, 0.8, -0.2],
+  [0.4, 0.8, 0.9], [-0.4, 0.8, 0.9], [3.42, -0.02, 1.7], [-3.42, -0.02, 1.7], [3.42, 0.1, 1.9], [-3.42, 0.1, 1.9],
+  [0.82, -0.74, -0.3], [-0.82, -0.74, -0.3], [0.82, -0.55, 1.5], [-0.82, -0.55, 1.5], [1.6, 0.3, 1.1], [-1.6, 0.3, 1.1],
+  [1.6, -0.2, 1.1], [-1.6, -0.2, 1.1], [0.6, 0.6, 1.65], [-0.6, 0.6, 1.65],
+] }
+
+[parts.body]
+mesh.model.file = "models/ship/shuttle.glb"
+look.colors = { "#b4609b" = "#e67cc4", "#814070" = "#a8508f" }
+
+[parts.body.parts.engine]
+at = [0, 0.14, 1.5]
+mesh.rounded_box = { size = [0.54, 0.82, 0.1], radius = 0.02 }
+material = { color = "#15181d", emission = "#ff9be8", energy = 1.2, shadow = false }
+[parts.body.parts.engine.parts.core]
+at = [0, 0, 0.03]
+mesh.rounded_box = { size = [0.36, 0.64, 0.1], radius = 0.02 }
+material = { color = "#15181d", emission = "#ffdcf6", energy = 1.5, shadow = false }
+
+[parts.body.parts.engine-side-left]
+at = [-0.55, 0.09, 1.3]
+mesh.rounded_box = { size = [0.36, 0.6, 0.08], radius = 0.02 }
+material = { color = "#15181d", emission = "#ff9be8", energy = 1.2, shadow = false }
+[parts.body.parts.engine-side-left.parts.core]
+at = [0, 0, 0.03]
+mesh.rounded_box = { size = [0.24, 0.48, 0.08], radius = 0.02 }
+material = { color = "#15181d", emission = "#ffdcf6", energy = 1.5, shadow = false }
+
+[parts.body.parts.engine-side-right]
+at = [0.55, 0.09, 1.3]
+mesh.rounded_box = { size = [0.36, 0.6, 0.08], radius = 0.02 }
+material = { color = "#15181d", emission = "#ff9be8", energy = 1.2, shadow = false }
+[parts.body.parts.engine-side-right.parts.core]
+at = [0, 0, 0.03]
+mesh.rounded_box = { size = [0.24, 0.48, 0.08], radius = 0.02 }
+material = { color = "#15181d", emission = "#ffdcf6", energy = 1.5, shadow = false }
+
+[parts.body.parts.engine-out-left]
+at = [-1.25, 0.04, 1.06]
+mesh.rounded_box = { size = [0.3, 0.4, 0.06], radius = 0.02 }
+material = { color = "#15181d", emission = "#ff9be8", energy = 1.2, shadow = false }
+[parts.body.parts.engine-out-left.parts.core]
+at = [0, 0, 0.02]
+mesh.rounded_box = { size = [0.2, 0.3, 0.06], radius = 0.02 }
+material = { color = "#15181d", emission = "#ffdcf6", energy = 1.5, shadow = false }
+
+[parts.body.parts.engine-out-right]
+at = [1.25, 0.04, 1.06]
+mesh.rounded_box = { size = [0.3, 0.4, 0.06], radius = 0.02 }
+material = { color = "#15181d", emission = "#ff9be8", energy = 1.2, shadow = false }
+[parts.body.parts.engine-out-right.parts.core]
+at = [0, 0, 0.02]
+mesh.rounded_box = { size = [0.2, 0.3, 0.06], radius = 0.02 }
+material = { color = "#15181d", emission = "#ffdcf6", energy = 1.5, shadow = false }
+
+[parts.body.parts.tip-left]
+at = [-3.4, 0.05, 1.92]
+
+[parts.body.parts.tip-right]
+at = [3.4, 0.05, 1.92]

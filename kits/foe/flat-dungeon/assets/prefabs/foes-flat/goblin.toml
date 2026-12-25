@@ -1,0 +1,8 @@
+# A goblin with a knife: fast, and soon dead.
+extends = "flat-dungeon/goblin"
+spawned = true
+health = { most = 20, team = "foes" }
+enemy_flat = { does = "hunts", speed = 1.2, fast = 3.6, reach = 0.8, harm = 10, windup = 0.4, rest = 0.9, clips = ["idle", "walk", "run", "strike", "hurt", "die"] }
+[parts.weapon]
+transform2 = { position = [0.38, 0.32], degrees = -20 }
+sprite = { image = "sprites/dungeon/things.webp", frame = "knife", layer = 2, by_y = true, order = 0.4, lighting = "shadowless" }

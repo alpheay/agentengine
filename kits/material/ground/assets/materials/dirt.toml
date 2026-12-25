@@ -1,0 +1,8 @@
+# Dry earth, for paths and fields.
+texture = "textures/dirt/color.webp"
+normal = "textures/dirt/normal.jpg"
+height = "textures/dirt/height.webp"           # For `wet`, and for a layer `over` it.
+tile = 1.25
+roughness = 0.9
+mapping = "world"
+vary = "turn"

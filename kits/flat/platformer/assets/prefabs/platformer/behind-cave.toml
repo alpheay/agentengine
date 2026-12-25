@@ -1,0 +1,7 @@
+# What is behind a cave: hills of stone in the dark, and a roof. Put it where the ground is. `flash` is their colour.
+spawned = true
+parts.near = { at = [0, -5.2], sprite = { image = "sprites/platformer/mushrooms.webp", frame = "middle", layer = -60, flash = "#4a4560" }, parallax = { factor = [0.5, 0.6], repeat_x = true } }
+parts.near-below = { at = [0, -5.18], sprite = { image = "sprites/platformer/mushrooms.webp", region = [16, 1268, 8, 8], size = [16, 30], pivot = [0.5, 1], layer = -60, flash = "#4a4560" }, parallax = { factor = [0.5, 0.6], repeat_x = true } }
+parts.far = { at = [2.6, -3], sprite = { image = "sprites/platformer/mushrooms.webp", frame = "far", layer = -70, flash = "#36324a" }, parallax = { factor = [0.3, 0.4], repeat_x = true } }
+parts.far-below = { at = [2.6, -2.98], sprite = { image = "sprites/platformer/mushrooms.webp", region = [16, 1864, 8, 8], size = [16, 30], pivot = [0.5, 1], layer = -70, flash = "#36324a" }, parallax = { factor = [0.3, 0.4], repeat_x = true } }
+parts.roof = { at = [3, 7.2], sprite = { image = "sprites/platformer/hills.webp", frame = "middle", flip_y = true, pivot = [0.5, 1], layer = -60, flash = "#4a4560" }, parallax = { factor = [0.5, 0.6], repeat_x = true } }

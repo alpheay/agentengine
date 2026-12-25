@@ -1,0 +1,4 @@
+# Keys on a ring.
+spawned = true
+mesh.model.file = "models/treasure/keyring.glb"
+attached.bone = "handslot.r"

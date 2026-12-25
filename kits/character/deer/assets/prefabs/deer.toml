@@ -1,0 +1,14 @@
+# A deer. It looks to -Z, and its feet stand at y = 0. `agentengine describe models/deer.glb` lists its movements.
+spawned = true
+animator = { model = "models/deer.glb", graph = "deer" }
+character = { acceleration = 15, step_height = 0.4, mass = 70 }   # The game says where it goes: `character.walk`.
+feet = {}                                       # All four stand on slopes, and the body tilts with them.
+turns = { speed = 240, ease = 0.16 }            # Looks where it walks, at most so many degrees in a second.
+sounds = { jump = "", volume = 0.35 }
+
+# Its legs, and its body from the rump to the nose. So its head goes through no wall.
+[collider.shape.compound]
+parts = [
+    { shape.capsule = { radius = 0.28, height = 1.25 }, offset = [0, 0.625, 0] },
+    { shape.capsule = { radius = 0.17, height = 1.773 }, offset = [0, 1.075, -0.28], rotation = [-72, 0, 0] },
+]

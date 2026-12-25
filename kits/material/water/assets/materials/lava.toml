@@ -1,0 +1,10 @@
+# Lava with a crust that breaks. `flow` is where it runs to, in metres a second: to the east, to the south.
+texture = "textures/lava/color.webp"
+normal = "textures/lava/normal.jpg"
+emission_texture = "textures/lava/glow.webp"
+emission = "#ffffff"
+energy = 1.6
+tile = 5
+roughness = 0.75
+mapping = "world"
+flow = [0.0, 0.12]

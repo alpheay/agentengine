@@ -1,0 +1,4 @@
+# Its origin is the ground, and one can walk behind it.
+spawned = true
+sprite = { image = "sprites/town/things.webp", frame = "tree-snow", layer = 2, by_y = true }
+collider2 = { shape.box.size = [1.6, 0.8], offset = [0, 0.4] }

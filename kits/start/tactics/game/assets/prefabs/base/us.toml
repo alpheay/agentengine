@@ -1,0 +1,8 @@
+# The base under one of the heroes, as under a figure of a board game.
+spawned = true
+mesh.cylinder = { radius = 0.62, height = 0.06 }
+material = { color = "#2a2630", roughness = 0.5 }
+[parts.edge]
+at = [0, 0.035, 0]
+mesh.torus = { radius = 0.6, thickness = 0.035 }
+material = { color = "#4aa8ff", emission = "#4aa8ff", energy = 0.7 }

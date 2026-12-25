@@ -1,0 +1,16 @@
+# A grenade that jumps, rolls and explodes after two seconds, or at once on an enemy. For `gun.flies`.
+spawned = true
+mesh.model.file = "models/shot-grenade.glb"
+
+[shot]
+speed = 13
+falls = 9.8
+thick = 0.08
+seconds = 2
+bounces = 0.4
+rolls = 500
+blast = 4
+shake = 0.6
+effect = "explosion"
+sound = "explosion"
+mark = "scorch"

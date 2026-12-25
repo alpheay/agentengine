@@ -83,6 +83,11 @@ fn two_games_need_a_name() {
     let (first, second) = (of("tick 0"), of("tick 5"));
     says(&game.bad(3, &["--game", "bal", "hash"]), &["no game `bal` runs here", "there is: ball"]);
     says(&game.good(&["quit", "--game", &first.to_string()]), &["ended"]);
+    // A script that ends with `quit` means the game that it has played, whoever else runs one here.
+    let pid = second.to_string();
+    let said = game.good(&["run", "--beside", "step 2; quit"]);
+    says(&said, &["held at tick 0", "ended"]);
+    assert!(!said.contains(&format!("(process {pid}) ended")), "{said}");
     // The one that is left needs no name.
     says(&game.good(&["hash"]), &["tick 5"]);
     assert_eq!(game.games(), [second]);

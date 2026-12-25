@@ -1,0 +1,5 @@
+name = "Great axe"
+about = "Bjarn takes 1 more from everybody around him."
+icon = "axe"
+who = "barbarian"
+add = { "strike/harm" = 1 }

@@ -1,0 +1,54 @@
+# The six of them in a hall.
+[values]
+map = """
+#F##T###T##F#
+#b.........c#
+#...........#
+#o.........o#
+#...........#
+#...........#
+"""
+[entities.sky]
+prefab = "light-dungeon"
+sky = { shadows = false, sun_energy = 0, ambient = 2 }
+[entities.level]
+prefab = "dungeon/set"
+plan.rows = "$map"
+[entities.light]
+at = [17, 5, -4]
+light = { color = "#ffe2bd", energy = 5, range = 16, shadow = true }
+[entities.camera]
+at = [19.5, 1.9, -0.9]
+transform.rotation = [-4, 0, 0]
+camera = { fov = 38 }
+
+[entities.skeleton]
+prefab = "foes/skeleton"
+at = [18.2, 0, -6.4]
+transform.rotation = [0, 205, 0]
+animator.state = "strike_2"
+[entities.warrior]
+prefab = "foes/skeleton-warrior"
+at = [20.9, 0, -6.6]
+transform.rotation = [0, 160, 0]
+animator.state = "block"
+[entities.champion]
+prefab = "foes/skeleton-champion"
+at = [19.5, 0, -8.2]
+transform.rotation = [0, 180, 0]
+animator.state = "taunt"
+[entities.archer]
+prefab = "foes/skeleton-archer"
+at = [17.3, 0, -9.2]
+transform.rotation = [0, 200, 0]
+animator.state = "aim"
+[entities.mage]
+prefab = "foes/skeleton-mage"
+at = [22.9, 0, -8.6]
+transform.rotation = [0, 160, 0]
+animator.state = "cast_long"
+[entities.bomber]
+prefab = "foes/bomber"
+at = [16.6, 0, -6.9]
+transform.rotation = [0, 205, 0]
+animator.state = "run"

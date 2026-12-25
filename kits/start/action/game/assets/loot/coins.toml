@@ -1,0 +1,6 @@
+# Something that can be found. `holds.loot` of a chest, a barrel or a foe has the name of this file.
+name = "Coins"
+icon = "coin"
+look = "treasure/coins"
+sound = "coins"
+gold = 12

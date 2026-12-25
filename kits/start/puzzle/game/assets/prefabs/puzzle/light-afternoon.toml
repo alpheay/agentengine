@@ -1,0 +1,16 @@
+# A low sun in autumn.
+spawned = true
+[sky]
+mood = "studio"
+picture = "skies/studio.jpg"
+fog = 0
+sun = [48, 168]                  # Degrees above the horizon, and around from the north by the east.
+sun_color = "#ffc98a"
+sun_energy = 1.7
+ambient = 1.3
+exposure = 0
+glow = 0.3
+contrast = 1.05
+vignette = 0.22
+occlusion = 1
+smoothing = "best"

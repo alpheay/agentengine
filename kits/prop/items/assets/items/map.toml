@@ -1,0 +1,8 @@
+name = "Map"
+text = "The left half. The right one costs extra."
+kind = "book"
+cell = [6, 6]
+worth = 35
+weight = 0.2
+prefab = "tools/map"
+lies = { position = [0.0, -0.024, -0.079], rotation = [80, 0, 0] }

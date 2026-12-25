@@ -1,0 +1,60 @@
+about = "Sounds of a fight hand to hand: swings, cuts, stabs, blows on flesh, swords that meet, shields, armour, falls, and the voices of a man, a woman, a brute and bones. 134 takes under 32 names."
+tags = ["fight", "melee", "sword", "swing", "whoosh", "slash", "stab", "punch", "kick", "hit", "block", "parry", "shield", "armour", "voice", "hurt", "die", "body fall", "skeleton"]
+world = "any"
+made = "Some hits are layered from several takes and shaped by art/make.py."
+use = """
+// In a step, where it happens. Takes of a name take turns, and none comes twice in a row.
+step.sound("swing", at);                          // The blade goes through the air.
+step.sound("slash", hit);                         // It meets somebody. For a hard blow, `hit-heavy` at the same moment.
+step.sound("man-hurt", hit).volume = 0.9;
+
+# Or without code, by the events of a graph, for whoever has `sounds`:
+sounds = { hit = "body-fall", events = { swing = "swing", strike = "man-strike", fall = "body-fall" } }
+
+# Name (takes)           What it is
+# swing (6)              a sword or a fist              swing-heavy (5)   an axe, a hammer, a great sword
+# whoosh (4)             something large passes by, or a roll through the air
+# hit (6)                a blow on a body               hit-heavy (4)     the same, and bones know it
+# slash (5)              a blade cuts                   stab (3)          a blade goes in
+# punch (6)              a fist                         kick (3)          a foot
+# clash (6)              blade on blade                 parry (3)         a blow turned aside: bright and long
+# block (5)              on a metal shield              block-wood (4)    on a wooden shield or a staff
+# draw (3), sheathe (3)  a sword leaves and enters its sheath
+# armour (5)             plates and mail that move      cloth (6)         clothes that move
+# body-fall (5)          somebody drops to the ground   roll (3)          a roll over the ground
+# man-strike (5)  man-hurt (5)  man-jump (4)  man-die (3)
+# woman-strike (5)  woman-hurt (5)  woman-jump (4)  woman-die (3)
+# brute-strike (4)  brute-hurt (3)  brute-die (1)      an ogre, a giant
+# bones-hurt (4)  bones-die (3)                        a skeleton
+# One voice for more people: step.sound("man-hurt", at).pitch = 0.9;    // 0.85 to 1.15 still sounds like a person.
+"""
+
+[picture]
+script = "step 30; send hear clash; step 14"
+
+[[from]]
+files = ["assets/sounds/combat"]
+title = "400 Sounds Pack"
+author = "Chequered Ink"
+licence = "CC0-1.0"
+source = "https://ci.itch.io/400-sounds-pack"
+date = "2026-12-24"
+changed = "cut, cleaned, brought to one loudness, and some layered with others. `art/make.py` names the take behind each file"
+
+[[from]]
+files = ["assets/sounds/combat"]
+title = "The Complete Designer's Choice SFX Collection"
+author = "Nicholas A. Judy"
+licence = "CC0-1.0"
+source = "https://archive.org/details/designers-choice-complete"
+date = "2026-12-24"
+changed = "cut, cleaned, brought to one loudness, and some layered with others. `art/make.py` names the take behind each file"
+
+[[from]]
+files = ["assets/sounds/combat"]
+title = "Essentials Series"
+author = "Nox_Sound_Design"
+licence = "CC0-1.0"
+source = "https://nox-sound-design.itch.io/essentials-series-sfx-nox-sound"
+date = "2026-12-24"
+changed = "cut, cleaned, brought to one loudness, and some layered with others. `art/make.py` names the take behind each file"

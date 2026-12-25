@@ -1,0 +1,15 @@
+name = "Bow"
+text = "Reaches the other side of the yard before you do."
+kind = "weapon"
+cell = [1, 1]
+rank = 1
+worth = 130
+weight = 2
+prefab = "bows/bow"
+held = "arms/bow"
+lies = { position = [0.059, 0.0, 0.0], rotation = [65, 0, 0], scale = 0.62 }
+place = "hand"
+both = true
+graph = "archer"
+harm = 26
+ammo = "arrows"

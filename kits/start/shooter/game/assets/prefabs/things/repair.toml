@@ -1,0 +1,10 @@
+# A kit to mend people and suits.
+spawned = true
+mesh.rounded_box = { size = [0.4, 0.3, 0.2], radius = 0.05 }
+material = { color = "#e8edf2", roughness = 0.45 }
+[parts.across]
+mesh.box.size = [0.2, 0.06, 0.215]
+material = { color = "#062012", emission = "#4dff9a", energy = 2 }
+[parts.upright]
+mesh.box.size = [0.06, 0.2, 0.215]
+material = { color = "#062012", emission = "#4dff9a", energy = 2 }

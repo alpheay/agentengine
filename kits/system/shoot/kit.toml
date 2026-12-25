@@ -1,0 +1,52 @@
+about = "Guns, bows, grenades and spells with one component: single shots, bursts and automatic fire, spread and recoil, magazines and reloading, a crosshair, and shots that hit at once, fly in a curve, stick, bounce, explode or seek."
+tags = ["gun", "shoot", "bow", "arrow", "bullet", "projectile", "grenade", "rocket", "spell", "magic", "aim", "crosshair", "ammunition", "reload", "recoil", "shooter", "ranged", "combat"]
+world = "space"
+needs = ["system/health", "system/moves", "sound/shots"]
+use = """
+# In a scene: a gun is a part of whoever holds it. `weapon/arsenal` has fourteen ready ones, such as `arms/rifle`.
+[entities.hero]
+prefab = "ranger"
+remove = ["parts.bow"]
+health = { most = 100, team = "us" }
+turns = { at = "Camera", speed = 900 }                        # Looks where the camera looks.
+parts.pistol = { prefab = "arms/pistol", gun = { player = true, at = "Camera" } }
+[entities.camera]
+camera = { fov = 60 }
+rig = { kind = "behind", target = "hero", distance = 3.1, side = 1, height = 1.6, pitch = -5 }
+
+# Without `weapon/arsenal`, on any model. Every number has a comment: `agentengine describe gun`.
+[entities.tower]
+at = [0, 0, -14]
+mesh.box.size = [0.8, 1.6, 0.8]
+solid = {}
+health = { most = 60, team = "them" }
+gun = { harm = 8, every = 40, muzzle = [0, 1.2, -0.6], at = { Entity = "hero" }, flies = "shots/fire" }
+# What can fly: shots/arrow, bolt, grenade, rocket, magic, fire. Without `flies` a shot hits at once.
+
+// In src/state.rs, at the top:
+use crate::kit::health;
+use crate::kit::shoot::{self, Wish};
+
+// In `settings`. The left button of the mouse shoots, R reloads. A new game tilts its camera with F and R too: leave only
+// `pad right y` there.
+Wish::keys(&mut settings.bindings);
+// In `enum Command`:
+Shoot(Wish),
+// In `controls`:
+send.extend(Wish::read(&self.world, input).map(Command::Shoot));
+// In `step`, with the other commands:
+Command::Shoot(wish) => wish.give(&mut self.world),
+// And after `step.physics(..)`:
+let mut hits = shoot::step(&mut self.world, step, &self.physics);
+hits.extend(health::step(&mut self.world));
+// In `draw`, for the crosshair:
+shoot::draw(&self.world, frame);
+
+// Whoever has no player shoots when the game says so in a tick: `gun.wish = true`. Another weapon in the hands, and the
+// old one is put away with the shots that are left in it: `shoot::take(&mut self.world, step, hero, "arms/shotgun");`
+// `feel/hit` and `feel/numbers` show the hits. What a wall is made of chooses sparks and sound: `surface = "wood"`.
+"""
+made = "The arrow, the grenade and the rocket by art/shots.py."
+
+[picture]
+script = "step 20; send watch; step 1662"

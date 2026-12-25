@@ -1,0 +1,10 @@
+# A heavy gun with many barrels, for both hands. The barrel looks to -Z.
+spawned = true
+mesh.model.file = "models/guns/minigun.glb"
+
+[attached]
+bone = "handslot.r"
+rotation = [0, -90, 0]
+position = [0.29, 0.10, 0]
+second = "hand.l"                               # Holds on here, whatever the clip does.
+second_at = [0, -0.05, -0.18]

@@ -1,0 +1,12 @@
+# A saw that runs to and fro on a rail of 6 metres along X.
+spawned = true
+
+[parts.rail]
+mesh.model.file = "models/platforms/saw-rail.glb"
+transform.scale = [6, 1, 1]
+
+[parts.blade]
+at = [-2.8, 0.25, 0]
+glides = { stops = [[5.6, 0, 0]], speed = 3.5, wait = 0 }
+hurts = { harm = 1, size = [1.4, 1.4, 0.2], every = 1 }
+parts.disc = { mesh.model.file = "models/platforms/saw.glb", spins.by = [0, 0, -500] }

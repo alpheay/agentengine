@@ -1,0 +1,5 @@
+# A barrel.
+spawned = true
+mesh.model.file = "models/base/barrel.glb"
+surface = "metal"
+collider = { shape.cylinder = { radius = 0.55, height = 1.2 }, offset = [0, 0.6, 0] }

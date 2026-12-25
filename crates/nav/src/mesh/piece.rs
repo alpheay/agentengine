@@ -1,5 +1,5 @@
 //! What a mesh is made from.
-use agentengine_core::{Aabb, Fault, Result, Vec3};
+use agentengine_core::{Aabb, Fault, Result, Transform3D, Vec2, Vec3};
 use agentengine_reflect::Reflect;
 
 /// The area of everything that has no other.
@@ -20,6 +20,41 @@ pub struct Piece {
     pub(crate) two_sided: bool,
     /// Has no surface of its own, and gives its area to the ground inside of the box around it.
     pub(crate) zone: bool,
+    /// In place of vertices and triangles. The mesh hashes and saves it on its own, so that pieces without one keep
+    /// their hash and their form.
+    #[reflect(skip)]
+    pub(crate) grid: Option<Grid>,
+}
+
+/// Heights in rows. As triangles a large terrain would be twenty times as much to save.
+#[derive(Clone, Debug, Default, PartialEq, Reflect)]
+#[reflect(default)]
+pub(crate) struct Grid {
+    place: Transform3D,
+    size: Vec2,
+    columns: u32,
+    heights: Vec<f32>,
+}
+
+impl Grid {
+    fn rows(&self) -> u32 {
+        self.heights.len() as u32 / self.columns.max(1)
+    }
+    fn corner(&self, column: u32, row: u32) -> Vec3 {
+        let part = |at: u32, count: u32, size: f32| (at as f32 / (count - 1) as f32 - 0.5) * size;
+        let height = self.heights[(row * self.columns + column) as usize];
+        let (x, z) = (part(column, self.columns, self.size.x), part(row, self.rows(), self.size.y));
+        self.place * Vec3::new(x, height, z)
+    }
+    fn triangles(&self) -> impl Iterator<Item = [Vec3; 3]> + '_ {
+        (0..self.rows().saturating_sub(1)).flat_map(move |row| {
+            (0..self.columns.saturating_sub(1)).flat_map(move |column| {
+                let [a, b] = [column, column + 1].map(|column| self.corner(column, row));
+                let [c, d] = [column, column + 1].map(|column| self.corner(column, row + 1));
+                [[a, c, b], [b, c, d]]
+            })
+        })
+    }
 }
 
 /// The corners of a box, as bits: 1 is right, 2 is up, 4 is back. Seen from outside against the clock.
@@ -33,6 +68,11 @@ impl Piece {
             triangles: indices.to_vec(),
             ..Self::default()
         }
+    }
+    /// Ground from heights: rows from north to south with `columns` heights each, over `size` metres along x and z
+    /// around a place.
+    pub fn heights(place: Transform3D, size: Vec2, columns: u32, heights: Vec<f32>) -> Self {
+        Self { grid: Some(Grid { place, size, columns, heights }), ..Self::default() }
     }
     /// A solid box, for walls, crates and closed doors. One can walk on top of it, if it is wide enough.
     pub fn block(space: Aabb) -> Self {
@@ -66,22 +106,26 @@ impl Piece {
     }
 
     pub fn triangle_count(&self) -> usize {
-        self.triangles.len() / 3
+        let cells = |grid: &Grid| (grid.rows().saturating_sub(1) * grid.columns.saturating_sub(1)) as usize;
+        self.triangles.len() / 3 + self.grid.as_ref().map_or(0, cells) * 2
     }
     pub(crate) fn vertex(&self, index: u32) -> Vec3 {
         let at = index as usize * 3;
         Vec3::new(self.vertices[at], self.vertices[at + 1], self.vertices[at + 2])
     }
     pub(crate) fn each_triangle(&self) -> impl Iterator<Item = [Vec3; 3]> + '_ {
-        self.triangles.chunks_exact(3).map(|t| [self.vertex(t[0]), self.vertex(t[1]), self.vertex(t[2])])
+        let own = self.triangles.chunks_exact(3).map(|t| [self.vertex(t[0]), self.vertex(t[1]), self.vertex(t[2])]);
+        own.chain(self.grid.iter().flat_map(Grid::triangles))
     }
     /// The lowest and the highest corner of the box around it. `None` if it is empty.
     pub(crate) fn bounds(&self) -> Option<(Vec3, Vec3)> {
-        let grow = |bounds: Option<(Vec3, Vec3)>, index: &u32| {
-            let at = self.vertex(*index);
+        let grow = |bounds: Option<(Vec3, Vec3)>, at: Vec3| {
             Some(bounds.map_or((at, at), |(low, high)| (low.min(at), high.max(at))))
         };
-        self.triangles.iter().fold(None, grow)
+        let corners = self.grid.iter().flat_map(|grid| {
+            (0..grid.rows()).flat_map(move |row| (0..grid.columns).map(move |column| grid.corner(column, row)))
+        });
+        self.triangles.iter().map(|index| self.vertex(*index)).chain(corners).fold(None, grow)
     }
     pub(crate) fn check(&self, name: &str) -> Result<()> {
         let problem = |cause: String, fix: &str| Err(Fault::new(format!("piece `{name}`: {cause}")).fix(fix));
@@ -95,6 +139,16 @@ impl Piece {
         }
         if let Some(at) = self.vertices.iter().position(|n| !n.is_finite()) {
             return problem(format!("vertex {} is not finite", at / 3), "look for a division by zero before it");
+        }
+        if let Some(Grid { columns, heights, size, .. }) = &self.grid {
+            if *columns < 2 || heights.len() < *columns as usize * 2 || !heights.len().is_multiple_of(*columns as usize)
+            {
+                let cause = format!("{} heights are not at least two whole rows of {columns}", heights.len());
+                return problem(cause, "give all rows the same number of heights, two or more");
+            }
+            if !heights.iter().chain(&size.to_array()).all(|n| n.is_finite()) {
+                return problem("a height is not finite".into(), "look for a division by zero before it");
+            }
         }
         Ok(())
     }

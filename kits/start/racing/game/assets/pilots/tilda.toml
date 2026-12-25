@@ -1,0 +1,16 @@
+name = "Tilda"
+text = "Has never been late, and will not begin today."
+order = 0
+prefab = "car/taxi"
+color = "#ffb74b"
+motor = "car"
+
+top = 1.005
+pull = 1.0
+grip = 1.0
+drift = 1.0
+rough = 1.0
+mass = 1100
+
+skill = -0.01
+lane = 0.6

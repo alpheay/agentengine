@@ -1,0 +1,10 @@
+# The foreman before he wakes up.
+spawned = true
+extends = "robot-dark"
+remove = ["character", "turns"]
+build = { height = 2.35, width = 1.5, arms = 1.15, head = 0.9 }
+look.colors = { paint = "#b3302a", metal = "#39404f", glow = "#ffb02e" }
+collider = { shape.capsule = { radius = 1, height = 4.1 }, offset = [0, 2.05, 0] }
+animator.state = "sleep"
+sleeper = {}
+obstacle = { radius = 1.2, height = 4 }   # He leaves, and a hole in the ground for machines would cost a new map of ways.

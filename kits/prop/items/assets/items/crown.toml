@@ -1,0 +1,12 @@
+name = "Crown"
+text = "It weighs more on some days than on others."
+kind = "wear"
+cell = [5, 2]
+rank = 4
+worth = 900
+weight = 2
+prefab = "treasure/crown"
+lies = { position = [0.0, -0.154, -0.001] }
+place = "head"
+adds = { armour = 3, health = 30, harm = 4 }
+with.attached = { grows = true, fits = 0.84 }

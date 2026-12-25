@@ -1,0 +1,6 @@
+# A bun.
+spawned = true
+mesh.model.file = "models/home/bun.glb"
+surface = "stone"
+collider = { shape.box.size = [0.26, 0.19, 0.26], offset = [0, 0.1, 0] }
+body = { mass = 0.2 }

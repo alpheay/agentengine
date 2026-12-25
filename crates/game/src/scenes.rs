@@ -4,7 +4,7 @@ use crate::game::Game;
 use crate::host::{Host, known, named, whole};
 use agentengine_core::{Fault, Result};
 use agentengine_reflect::{Value, json};
-use agentengine_scene::{adopt, is_warning, loaded};
+use agentengine_scene::{adopt, loaded};
 use agentengine_world::World;
 
 impl<G: Game> Host<G> {
@@ -34,7 +34,7 @@ impl<G: Game> Host<G> {
         let loaded = self.session.world().map(loaded).unwrap_or_default();
         let loaded: Vec<String> = loaded.into_iter().map(|(name, _)| name).collect();
         json!({
-            "scenes": base.names::<G>(), "loaded": loaded, "prefabs": base.scenes.prefabs().collect::<Vec<_>>(),
+            "scenes": base.names::<G>(), "now": self.session.scene(), "loaded": loaded, "prefabs": base.scenes.prefabs().collect::<Vec<_>>(),
         })
     }
 
@@ -62,9 +62,9 @@ impl<G: Game> Host<G> {
         source.map(|source| source.to_string().into()).map_err(shown)
     }
 
+    /// The files, and whether there is what they name.
     fn check(&self) -> Value {
-        let (warnings, errors): (Vec<Fault>, Vec<Fault>) =
-            self.session.base().check().into_iter().partition(is_warning);
+        let (errors, warnings) = crate::absent::mistakes(self.session.base());
         json!({"errors": errors, "warnings": warnings})
     }
 
@@ -261,7 +261,7 @@ at = { ring = 3, radius = 2 }
         let mut host = host(folder.path());
         let mut ask = |verb: &str, args: Value| host.other(verb, &args).unwrap();
         let all = ask("scenes", json!({})).unwrap();
-        assert_eq!(all, json!({"scenes": ["cave", "yard"], "loaded": ["yard"], "prefabs": ["wolf"]}));
+        assert_eq!(all, json!({"scenes": ["cave", "yard"], "now": null, "loaded": ["yard"], "prefabs": ["wolf"]}));
         assert!(ask("scene_outline", json!({"name": "yard"})).unwrap().as_str().unwrap().contains("wolf-3"));
         let source = ask("where_from", json!({"path": "world/wolf-1/health/now"})).unwrap();
         assert!(source.as_str().unwrap().contains("prefabs/wolf.toml:1"), "{source}");

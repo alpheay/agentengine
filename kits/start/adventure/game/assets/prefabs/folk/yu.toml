@@ -1,0 +1,8 @@
+# Cook Yu. What they say is in assets/dialogues/yu.txt.
+extends = "town/princess"
+spawned = true
+collider2 = { layers = "folk", hits = "!hero" }
+walks = { faces = "four", clips = ["idle", "walk"], walk = 2 }
+usable = { text = "Talk", at = [0, 0.8, 0], reach = 2.1 }
+speaker = { name = "Cook Yu", talk = "yu", color = "#c04a72", voice = "ui/letter-high", pitch = 1.0, portrait = "sprites/faces/yu.webp", head = 1.35 }
+stroll = { far = 1.2, speed = 1.1, rests = 5 }

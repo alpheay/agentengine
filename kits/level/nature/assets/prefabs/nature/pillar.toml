@@ -1,0 +1,5 @@
+# A stone pillar between two fences, 1.7 metres high.
+spawned = true
+mesh.model.file = "models/nature/pillar.glb"
+surface = "stone"
+collider = { shape.box.size = [0.38, 1.65, 0.38], offset = [0, 0.83, 0] }

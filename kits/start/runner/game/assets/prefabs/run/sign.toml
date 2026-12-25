@@ -1,0 +1,4 @@
+# How far it is, each hundred metres.
+spawned = true
+sprite = { image = "sprites/pixel/things.webp", frame = "sign", layer = -1 }
+parts.text = { at = [0, 0.85], text2 = { size = 0.4, color = "#fff1c9" } }

@@ -1,0 +1,3 @@
+# Cables that lie on the floor.
+spawned = true
+mesh.model.file = "models/base/cables.glb"

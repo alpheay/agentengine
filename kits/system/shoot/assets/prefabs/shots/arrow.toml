@@ -1,0 +1,15 @@
+# An arrow that flies in a curve, and stays in whatever it hits. For `gun.flies`.
+spawned = true
+mesh.model.file = "models/shot-arrow.glb"
+
+[shot]
+speed = 34
+falls = 9.8
+thick = 0.03
+seconds = 6
+sticks = 12
+sound = "arrow-hit"
+
+[parts.air]
+at = [0, 0, 0.7]
+emitter.effect = "shot-trail"

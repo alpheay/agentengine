@@ -1,0 +1,31 @@
+about = "A night with a moon and stars. Blue, but bright enough to play in, and lamps look warm in it."
+tags = ["light", "sky", "sun", "lighting", "moon", "stars", "dark", "blue"]
+world = "space"
+made = "The picture by `../day/art/sky.py` from the panorama of its author."
+use = """
+# In a scene, in place of its `[entities.sky]`. One line, and the scene has its light, its sky and its colors:
+[entities.sky]
+prefab = "light-night"
+
+# Any field can be changed beside it:
+sky.exposure = 0.4              # Brighter.
+
+# A lamp in the night:
+[entities.lantern]
+at = [2, 2, 0]
+light = { color = "#ffb45e", energy = 3, range = 8 }
+
+# From one light to another, such as day to night, there is the piece `light/clock`.
+"""
+
+[picture]
+script = "step 90"
+
+[[from]]
+files = ["assets/skies/night.jpg"]
+title = "Kloppenheim 02 (Pure Sky)"
+author = "Greg Zaal, Jarod Guest"
+licence = "CC0-1.0"
+source = "https://polyhaven.com/a/kloppenheim_02_puresky"
+date = "2026-12-24"
+changed = "brightness and colors, brighter stars, JPEG"

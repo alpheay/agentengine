@@ -1,0 +1,5 @@
+# A television on a cupboard. Its back is at the origin.
+spawned = true
+[parts]
+cabinet = { prefab = "home/cabinet", at = [0, 0, -0.42] }
+television = { prefab = "home/television", at = [0, 0.75, -0.42] }

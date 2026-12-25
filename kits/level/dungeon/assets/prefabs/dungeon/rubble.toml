@@ -1,0 +1,5 @@
+# A heap of rocks that closes a way of 6 metres.
+spawned = true
+mesh.model.file = "models/dungeon/rubble.glb"
+surface = "stone"
+collider = { shape.box.size = [5.5, 1.82, 1.89], offset = [0, 0.91, 0] }

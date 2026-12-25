@@ -1,0 +1,7 @@
+# A large and heavy shield.
+spawned = true
+mesh.model.file = "models/shields/wall.glb"
+
+[attached]
+bone = "handslot.l"
+position = [0, 0, 0.15]

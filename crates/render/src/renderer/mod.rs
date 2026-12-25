@@ -4,12 +4,16 @@ mod batch;
 mod device;
 pub use device::{Preload, Renderer};
 mod guest;
-pub use guest::{Guest, GuestLayouts, Offer, Offers, Sight};
+mod halves;
+pub use guest::{Area, Guest, GuestLayouts, Offer, Offers, Sight};
 pub use world::Warmup;
+mod halo;
 mod lamps;
 mod materials;
+mod occlusion;
 mod packing;
 mod skin;
+mod smooth;
 #[doc(hidden)]
 pub mod reference {
     pub use super::packing::{color, half, normal, tangent};
@@ -27,12 +31,11 @@ use agentengine_core::Result;
 use agentengine_gpu::{Frame as Submitted, Gpu, Graph, wgpu::*};
 use bytemuck::{Pod, Zeroable};
 
-use std::ops::Range;
+use std::{ops::Range, sync::Arc};
 
-/// Edge of the cube of sky that polished metal reflects, and its levels.
 const SPOT_SIZE: u32 = 1024;
+/// Edge of the cube of sky that polished metal reflects, if nobody asks for more.
 const REFLECTION: u32 = 32;
-const REFLECTION_LEVELS: u32 = 4;
 /// Main camera, two sun cascades, spotlight and half-size camera.
 const CAMERAS: usize = 5;
 /// Levels of the blurred picture behind the glow of the lens.
@@ -46,13 +49,29 @@ struct Rays {
     pad: [f32; 2],
     items: [[f32; 4]; 128],
 }
+/// The edge of the cube of sky and its levels. A small one has four, and everything rougher than 0.36 mirrors the last
+/// of them. That is how all scenes looked that were made for it.
+fn reflection(env: &crate::Environment) -> (u32, u32) {
+    let size = env.reflection_size.clamp(REFLECTION, 1024).next_power_of_two();
+    (size, if size == REFLECTION { 4 } else { 6 })
+}
+/// What a frame has to share with its targets: another format or another cube needs new ones.
+fn targets(quality: &Quality, env: &crate::Environment) -> ((u32, TextureFormat, materials::Extra), u32) {
+    (materials::target(quality, env), reflection(env).0)
+}
+/// Three colors with a flag that says whether there is anything in them.
+fn along<const N: usize>(axes: [agentengine_core::Vec3; N]) -> [[f32; 4]; N] {
+    let some = f32::from(u8::from(axes.iter().any(|axis| *axis != agentengine_core::Vec3::ZERO)));
+    axes.map(|axis| [axis.x, axis.y, axis.z, some])
+}
 /// Directions a surface of this roughness gathers light from.
-fn rays(level: u32) -> Rays {
-    let roughness = (level as f32 / (REFLECTION_LEVELS - 1) as f32).powi(2);
+fn rays((edge, levels): (u32, u32), level: u32) -> Rays {
+    let roughness = (level as f32 / (levels - 1) as f32).powi(2);
     let r4 = roughness.powi(4);
     let count: u32 = [1, 8, 16, 32, 128][level.min(4) as usize];
     let mut out = Rays { count: 0, weight: 0.0, pad: [0.0; 2], items: [[0.0; 4]; 128] };
-    let size = REFLECTION >> level;
+    // The levels of the sky are counted from its largest one. The small cube has always read sharper ones.
+    let size = if edge == REFLECTION { edge >> level } else { edge };
     let texel = 4.0 * std::f32::consts::PI / (6 * size * size) as f32;
     for i in 0..count {
         let xi = [i as f32 / count as f32, i.reverse_bits() as f32 * 2.328_306_4e-10];
@@ -79,8 +98,29 @@ fn at(binding: u32, view: &TextureView) -> BindGroupEntry<'_> {
 }
 
 struct Reflection {
+    edge: u32,
     strip: TextureView,
     passes: Vec<(ComputePipeline, BindGroup, u32)>,
+    /// The sky that a large cube was made from, and how often. A small one is made for each picture.
+    made: std::cell::RefCell<Option<(crate::Material, u64, u32)>>,
+}
+impl Reflection {
+    /// Whether the cube shows another sky than this one.
+    fn is_old(&self, sky: &crate::Material) -> bool {
+        /// Somebody can throw away the commands of a picture, but not those of three in a row.
+        const SURE: u32 = 3;
+        if self.edge == REFLECTION {
+            return true;
+        }
+        let mut made = self.made.borrow_mut();
+        let revision = sky.revision();
+        let times = made.as_ref().filter(|(old, at, _)| old.same(sky) && *at == revision).map_or(0, |(.., n)| *n);
+        if times >= SURE {
+            return false;
+        }
+        *made = Some((sky.clone(), revision, times + 1));
+        true
+    }
 }
 
 /// Counts of one frame, as the graphics card has to draw them.
@@ -93,6 +133,18 @@ pub struct Stats {
     pub clear: u64,
 }
 
+/// What is done about edges besides [`Quality::samples`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Smoothing {
+    /// Nothing more: the samples smooth the outlines of shapes, and those alone.
+    #[default]
+    Samples,
+    /// Also find the steps in the finished picture and smooth them, whatever they come from.
+    Picture,
+    /// The same, and with four samples the holes in a surface have their part of each.
+    Best,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Quality {
     pub size: [u32; 2],
@@ -100,10 +152,18 @@ pub struct Quality {
     pub shadow_size: u32,
     pub variants: bool,
     pub exact: bool,
+    pub smoothing: Smoothing,
 }
 impl Default for Quality {
     fn default() -> Self {
-        Self { size: [1920, 1080], samples: 4, shadow_size: 4096, variants: true, exact: false }
+        Self {
+            size: [1920, 1080],
+            samples: 4,
+            shadow_size: 4096,
+            variants: true,
+            exact: false,
+            smoothing: Smoothing::Samples,
+        }
     }
 }
 impl Quality {
@@ -185,12 +245,21 @@ struct ScenePass {
     depth_group: BindGroup,
     half: TextureView,
     half_group: BindGroup,
+    halves: Option<halves::Halves>,
     /// The second picture and the depth of the early parts.
     early: [TextureView; 2],
     early_group: BindGroup,
     lens_group: BindGroup,
     blur_groups: Vec<BindGroup>,
+    /// For `blur_groups` and `lens_group`.
+    blur_layouts: [BindGroupLayout; 2],
+    halo: Option<halo::Halo>,
     reflection: Option<Reflection>,
+    occlusion: Option<Arc<occlusion::Tools>>,
+    shade: Option<occlusion::Shade>,
+    /// For `Shade::seen` without a shade.
+    white: TextureView,
+    smooth: Option<smooth::Smooth>,
     output: Texture,
 }
 
@@ -255,6 +324,7 @@ impl ScenePass {
         compare: &Sampler,
         cube: &TextureView,
         atlas: Option<&TextureView>,
+        seen: &TextureView,
     ) -> (Option<TextureView>, BindGroup) {
         let spot = enabled.then(|| {
             device
@@ -271,17 +341,36 @@ impl ScenePass {
                 })
                 .create_view(&Default::default())
         });
-        let light = device.create_bind_group(&BindGroupDescriptor {
+        let lamp = spot.as_ref().or(atlas).unwrap_or(shadow);
+        let light = Self::light_group(device, layout, compare, [shadow, cube, lamp, seen]);
+        (spot, light)
+    }
+    fn light_group(
+        device: &Device,
+        layout: &BindGroupLayout,
+        compare: &Sampler,
+        [shadow, cube, lamp, seen]: [&TextureView; 4],
+    ) -> BindGroup {
+        device.create_bind_group(&BindGroupDescriptor {
             label: Some("light"),
             layout,
             entries: &[
                 at(0, shadow),
                 BindGroupEntry { binding: 1, resource: BindingResource::Sampler(compare) },
                 at(2, cube),
-                at(3, spot.as_ref().or(atlas).unwrap_or(shadow)),
+                at(3, lamp),
+                at(4, seen),
             ],
-        });
-        (spot, light)
+        })
+    }
+    fn seen(&self) -> &TextureView {
+        self.shade.as_ref().map_or(&self.white, |shade| &shade.seen)
+    }
+    /// Bind the same pictures again, after one of them has changed.
+    fn relight(&mut self) {
+        let lamp = self.spot.as_ref().or(self.lamps.atlas.as_ref()).unwrap_or(&self.shadow);
+        let views = [&self.shadow, &self.cube, lamp, self.seen()];
+        self.light_group = Self::light_group(&self.device, &self.layouts[1], &self.compare, views);
     }
     /// Replace scene tables while keeping the view targets and samplers,
     /// and with `same_materials` also those.
@@ -299,8 +388,7 @@ impl ScenePass {
                 &batch,
                 &cache.shaders,
                 &cache.layouts,
-                self.quality.variants,
-                self.quality.samples,
+                &self.quality,
                 &mut cache.programs,
                 &mut cache.textures,
                 Some((self, revisions)),
@@ -325,6 +413,7 @@ impl ScenePass {
                 &self.compare,
                 &self.cube,
                 self.lamps.atlas.as_ref(),
+                self.seen(),
             );
         }
         self.frame_groups = groups;
@@ -359,17 +448,8 @@ impl ScenePass {
             ));
         }
         let layouts = &cache.layouts;
-        let materials = Materials::new(
-            gpu,
-            &batch,
-            shaders,
-            layouts,
-            quality.variants,
-            samples,
-            &mut cache.programs,
-            &mut cache.textures,
-            shared,
-        )?;
+        let materials =
+            Materials::new(gpu, &batch, shaders, layouts, &quality, &mut cache.programs, &mut cache.textures, shared)?;
         let mut world = World::new(gpu, &batch, &materials, &mut cache.pages, None, &cache.layouts)?;
         let copy = cache.copy.clone();
         let levels = BLUR_LEVELS.min(width.max(height).ilog2() + 1);
@@ -458,7 +538,8 @@ impl ScenePass {
         };
         use BindingResource::{Sampler, TextureView as View};
         let cube_usage = read | TextureUsages::STORAGE_BINDING;
-        let cube = make("reflection", REFLECTION, REFLECTION, OUTPUT, 1, REFLECTION_LEVELS, 6, cube_usage);
+        let (edge, cube_levels) = reflection(&batch.environment);
+        let cube = make("reflection", edge, edge, OUTPUT, 1, cube_levels, 6, cube_usage);
         let as_cube = |t: &Texture| {
             t.create_view(&TextureViewDescriptor { dimension: Some(TextureViewDimension::Cube), ..Default::default() })
         };
@@ -469,8 +550,12 @@ impl ScenePass {
             ..Default::default()
         });
         let reflection_cube = as_cube(&cube);
+        let white = cache.textures.bind(gpu, &crate::Texture::White, TextureViewDimension::D2)?;
+        let white = cache.textures.views[white].clone();
+        let own_map = batch.spot().is_some();
         let (spot, light_group) =
-            Self::lamp_map(device, batch.spot().is_some(), &layouts.light, &shadow, &compare, &reflection_cube, None);
+            Self::lamp_map(device, own_map, &layouts.light, &shadow, &compare, &reflection_cube, None, &white);
+        let smooth = smooth::Smooth::new(gpu, &mut cache.programs, shaders, quality)?;
         let behind_group = bind("behind", &layouts.scene, &[View(&behind), View(&behind_depth)]);
         // The first lens pass needs only the pyramid. Bind its base level
         // again in the unused color slot so it does not depend on scene depth.
@@ -501,9 +586,9 @@ impl ScenePass {
             .iter()
             .any(Option::is_some)
             .then(|| -> Result<_> {
-                let strip = whole(&make("sky strip", REFLECTION * 6, REFLECTION, OUTPUT, 1, 1, 1, drawn | read));
-                let raw_levels = REFLECTION.ilog2() + 1;
-                let raw = make("raw sky", REFLECTION, REFLECTION, OUTPUT, 1, raw_levels, 6, cube_usage);
+                let strip = whole(&make("sky strip", edge * 6, edge, OUTPUT, 1, 1, 1, drawn | read));
+                let raw_levels = edge.ilog2() + 1;
+                let raw = make("raw sky", edge, edge, OUTPUT, 1, raw_levels, 6, cube_usage);
                 let level = |t: &Texture, base_mip_level| {
                     t.create_view(&TextureViewDescriptor {
                         dimension: Some(TextureViewDimension::D2Array),
@@ -520,16 +605,17 @@ impl ScenePass {
                 for target in [&raw, &cube] {
                     let p = &materials.unpack;
                     let group = group(&layouts.unpack, &[at(0, &strip), at(1, &level(target, 0))]);
-                    passes.push((p.clone(), group, REFLECTION / 8));
+                    passes.push((p.clone(), group, edge / 8));
                 }
                 for i in 1..raw_levels {
                     let p = &materials.halve;
                     let group = group(&layouts.halve, &[at(1, &level(&raw, i)), at(5, &level(&raw, i - 1))]);
-                    passes.push((p.clone(), group, (REFLECTION >> i).div_ceil(4)));
+                    passes.push((p.clone(), group, (edge >> i).div_ceil(4)));
                 }
-                for i in 1..REFLECTION_LEVELS {
+                for i in 1..cube_levels {
+                    let rays = rays((edge, cube_levels), i);
                     let uniform =
-                        agentengine_gpu::initialized(gpu, "rays", bytemuck::bytes_of(&rays(i)), BufferUsages::UNIFORM)?;
+                        agentengine_gpu::initialized(gpu, "rays", bytemuck::bytes_of(&rays), BufferUsages::UNIFORM)?;
                     let p = &materials.soften;
                     let group = group(
                         &layouts.soften,
@@ -540,9 +626,9 @@ impl ScenePass {
                             BindGroupEntry { binding: 4, resource: uniform.as_entire_binding() },
                         ],
                     );
-                    passes.push((p.clone(), group, (REFLECTION >> i).div_ceil(4)));
+                    passes.push((p.clone(), group, (edge >> i).div_ceil(4)));
                 }
-                Ok(Reflection { strip, passes })
+                Ok(Reflection { edge, strip, passes, made: Default::default() })
             })
             .transpose()?;
         gpu.check()?;
@@ -578,11 +664,18 @@ impl ScenePass {
             depth_group,
             half,
             half_group,
+            halves: None,
             early,
             early_group,
             lens_group,
             blur_groups,
             reflection,
+            blur_layouts: [layouts.blur.clone(), layouts.early.clone()],
+            halo: None,
+            occlusion: cache.programs.occlusion.clone(),
+            shade: None,
+            white,
+            smooth,
             output,
         })
     }
@@ -695,6 +788,9 @@ impl ScenePass {
             fog_curve: fog.curve,
             sun_scatter: fog.sun_scatter,
             fog: f32::from(u8::from(env.fog.is_some())),
+            fog_east: along(fog.around)[0],
+            fog_south: along(fog.around)[1],
+            ambient_along: along(env.ambient_along),
             shadow_pixel: 1.0 / self.quality.shadow_size as f32,
             sun: [0.0, 1.0, 0.0],
             fill: [0.0, 1.0, 0.0],
@@ -770,6 +866,7 @@ impl ScenePass {
         camera: &crate::View,
         time: f32,
         guest: Option<&mut dyn Guest>,
+        merge: Option<&halves::Merge>,
     ) -> Result<Stats> {
         camera.check()?;
         self.world.directional(gpu, &camera.environment);
@@ -820,6 +917,8 @@ impl ScenePass {
                 upload.slice(start..start + size_of::<Frame>()).copy_from_slice(bytemuck::bytes_of(frame));
             }
         }
+        self.shade(gpu, camera.environment.occlusion, &frames[0]);
+        self.halo(gpu, camera.environment.halo);
         let mut plan = self.world.plan(&self.materials, view, &casters, self.width);
         if let Some(name) = &self.general
             && let Some(base) = self.materials.kinds.iter().position(|k| k.name == *name)
@@ -869,8 +968,12 @@ impl ScenePass {
         if let Some(sent) = lamps.sent.take() {
             graph.encoder.on_submitted_work_done(sent);
         }
-        let visit = guest::Visit::new(self, guest, gpu, graph, view, frames[0].clip)?;
-        self.record(graph, &plan, &lamps, &visit);
+        let halves = merge.is_some() && !self.exact;
+        let visit = guest::Visit::new(self, guest, gpu, graph, view, frames[0].clip, &plan, halves)?;
+        if let Some(merge) = merge {
+            self.make_halves(gpu, merge, &visit.steps)?;
+        }
+        self.record(graph, &plan, &lamps, &visit, merge);
         let shadows = || plan.shadow.iter().chain(&lamps.calls);
         let stats = Stats {
             draws: plan.opaque.len() + plan.transparent.len() + shadows().map(Vec::len).sum::<usize>(),
@@ -889,8 +992,9 @@ impl ScenePass {
         let device = &gpu.device;
         let [layout, light] = &self.layouts;
         if rebind.atlas {
-            let (shadow, compare, cube) = (&self.shadow, &self.compare, &self.cube);
-            self.light_group = Self::lamp_map(device, false, light, shadow, compare, cube, self.lamps.atlas.as_ref()).1;
+            let lamp = self.lamps.atlas.as_ref().unwrap_or(&self.shadow);
+            let views = [&self.shadow, &self.cube, lamp, self.seen()];
+            self.light_group = Self::light_group(device, light, &self.compare, views);
         }
         if rebind.buffers {
             self.frame_groups = Self::groups(gpu, layout, &self.frames, &self.lamps, &self.samplers, &mut self.world);
@@ -936,7 +1040,14 @@ impl ScenePass {
         }
     }
 
-    fn record(&self, graph: &mut Graph, plan: &Plan, lamps: &Drawn, visit: &guest::Visit) {
+    fn record(
+        &self,
+        graph: &mut Graph,
+        plan: &Plan,
+        lamps: &Drawn,
+        visit: &guest::Visit,
+        merge: Option<&halves::Merge>,
+    ) {
         let (width, lines) = (self.quality.shadow_size, self.shadow_lines());
         {
             let mut pass = graph.render("shadow", &[], Some(depth(&self.shadow, LoadOp::Clear(0.0), StoreOp::Store)));
@@ -958,15 +1069,16 @@ impl ScenePass {
         let cube = self.sky_kind().and_then(|k| self.materials.cube[k].as_ref());
         if let (Some(r), Some(pipeline)) = (&self.reflection, cube)
             && !self.skips("reflection")
+            && self.batch.sky.is_some_and(|sky| r.is_old(&self.batch.materials[sky]))
         {
             {
                 let mut pass = graph.render("sky cube", &[Some(target(&r.strip, LoadOp::Clear(Color::BLACK)))], None);
                 pass.set_pipeline(pipeline);
                 self.sky(&mut pass, 0..0);
                 for face in 0..6 {
-                    let size = REFLECTION as f32;
+                    let size = r.edge as f32;
                     pass.set_viewport(face as f32 * size, 0.0, size, size, 0.0, 1.0);
-                    pass.set_scissor_rect(face * REFLECTION, 0, REFLECTION, REFLECTION);
+                    pass.set_scissor_rect(face * r.edge, 0, r.edge, r.edge);
                     pass.draw(0..3, face..face + 1);
                 }
             }
@@ -977,6 +1089,7 @@ impl ScenePass {
                 pass.dispatch_workgroups(*size, *size, 6);
             }
         }
+        self.occlude(graph, plan);
         let is_early = |c: &&Call| self.early(c.kind).is_some();
         if plan.opaque.iter().any(|c| is_early(&c)) {
             let targets =
@@ -1023,11 +1136,11 @@ impl ScenePass {
             self.sky_pass(&mut pass);
             if !apart {
                 self.shared(&mut pass);
-                visit.blend(self, &mut pass, plan);
+                visit.blend(self, &mut pass, plan, None);
             }
         }
         if apart {
-            self.over(graph, plan, visit);
+            self.over(graph, plan, visit, merge);
         }
         for (view, group) in self.screen[1..].iter().zip(&self.blur_groups) {
             if self.skips("blur") {
@@ -1038,15 +1151,26 @@ impl ScenePass {
             pass.set_bind_group(0, group, &[]);
             pass.draw(0..3, 0..1);
         }
-        let output = self.output();
+        self.shine(graph);
+        let finished = self.output();
+        let output = self.smooth.as_ref().filter(|_| !self.skips("smoothing")).map_or(&finished, |s| &s.picture);
+        self.lens(graph, output);
+        if let Some(smooth) = self.smooth.as_ref().filter(|_| !self.skips("smoothing")) {
+            smooth.draw(graph, &finished);
+        }
+    }
+
+    /// The last step of the picture itself.
+    fn lens(&self, graph: &mut Graph, output: &TextureView) {
         let post = self.batch.post.filter(|_| !self.skips_material(self.batch.post));
         let lens = self.full_screen(post);
         if lens.is_none() {
-            self.copy.copy(&self.device, &mut graph.encoder, &self.screen[0], &output);
+            self.copy.copy(&self.device, &mut graph.encoder, &self.screen[0], output);
             return;
         }
         let kind = post.and_then(|m| Some(self.materials.bound[m].as_ref()?.kind));
         let early = kind.and_then(|k| self.early(k));
+        let screen = self.halo.as_ref().map_or(&self.screen_group, |halo| &halo.lens);
         let draw = |pass: &mut RenderPass, pipeline, (group, row): (_, &[u32]), picture| {
             pass.set_pipeline(pipeline);
             pass.set_bind_group(0, &self.frame_groups[0], &[]);
@@ -1057,20 +1181,20 @@ impl ScenePass {
         if let (Some((_, group)), Some([small, _])) = (lens, early) {
             let targets = [Some(target(&self.half, LoadOp::Clear(Color::BLACK)))];
             let mut pass = graph.render("lens light", &targets, None);
-            draw(&mut pass, small, group, &self.screen_group);
+            draw(&mut pass, small, group, screen);
         }
-        let targets = [Some(target(&output, LoadOp::Clear(Color::BLACK)))];
+        let targets = [Some(target(output, LoadOp::Clear(Color::BLACK)))];
         let mut pass = graph.render("lens", &targets, None);
         if let Some((whole, group)) = lens {
             match early {
                 Some([_, late]) => draw(&mut pass, late, group, &self.lens_group),
-                None => draw(&mut pass, whole, group, &self.screen_group),
+                None => draw(&mut pass, whole, group, screen),
             }
         }
     }
 
     /// Copy the solid scene, then draw what reads that copy and the rest that blends.
-    fn over(&self, graph: &mut Graph, plan: &Plan, visit: &guest::Visit) {
+    fn over(&self, graph: &mut Graph, plan: &Plan, visit: &guest::Visit, merge: Option<&halves::Merge>) {
         {
             let mut pass =
                 graph.render("copy depth", &[Some(target(&self.behind_depth, LoadOp::Clear(Color::BLACK)))], None);
@@ -1091,6 +1215,9 @@ impl ScenePass {
             self.issue(&mut pass, call);
         }
         if !self.skips("second pass") {
+            if let (Some(guest), Some(merge)) = (visit.guest, merge) {
+                self.draw_halves(graph, guest, merge, &visit.steps);
+            }
             let attachment = if self.quality.samples == 1 {
                 graph.encoder.copy_texture_to_texture(
                     self.behind.texture().as_image_copy(),
@@ -1109,7 +1236,7 @@ impl ScenePass {
             let mut pass = graph.render("transparent", &[Some(attachment)], Some(depth));
             self.shared(&mut pass);
             pass.set_bind_group(3, &self.behind_group, &[]);
-            visit.blend(self, &mut pass, plan);
+            visit.blend(self, &mut pass, plan, merge);
         }
     }
 
@@ -1129,8 +1256,11 @@ impl ScenePass {
     /// Everything `skip` understands in this scene.
     pub fn costs(&self) -> Vec<String> {
         let passes = ["all", "second pass", "solid", "transparent", "shadow", "reflection", "blur"].map(str::to_owned);
+        let own =
+            [("occlusion", self.shade.is_some()), ("smoothing", self.smooth.is_some()), ("halo", self.halo.is_some())];
+        let own = own.into_iter().filter(|(_, is_used)| *is_used).map(|(name, _)| name.to_owned());
         let kinds = self.materials.kinds.iter().map(|k| k.name.clone());
-        let mut names: Vec<_> = passes.into_iter().chain(kinds).collect();
+        let mut names: Vec<_> = passes.into_iter().chain(own).chain(kinds).collect();
         let mut known = std::collections::HashSet::new();
         names.retain(|n| known.insert(n.clone()));
         names
@@ -1316,6 +1446,34 @@ impl ScenePass {
         }
         Ok(rgba)
     }
+}
+
+/// A pipeline that covers a whole picture with one triangle. Its shader has the entry points `vs` and `pixel`.
+fn full_screen(
+    device: &Device,
+    module: &ShaderModule,
+    cache: Option<&PipelineCache>,
+    layout: &PipelineLayout,
+    pixel: &str,
+    format: TextureFormat,
+    constants: &[(&str, f64)],
+) -> agentengine_gpu::Pipeline {
+    agentengine_gpu::Pipeline::Render(device.create_render_pipeline(&RenderPipelineDescriptor {
+        label: Some(pixel),
+        layout: Some(layout),
+        vertex: VertexState { module, entry_point: Some("vs"), compilation_options: Default::default(), buffers: &[] },
+        primitive: Default::default(),
+        depth_stencil: None,
+        multisample: Default::default(),
+        fragment: Some(FragmentState {
+            module,
+            entry_point: Some(pixel),
+            compilation_options: PipelineCompilationOptions { constants, ..Default::default() },
+            targets: &[Some(format.into())],
+        }),
+        multiview_mask: None,
+        cache,
+    }))
 }
 
 fn target(view: &TextureView, load: LoadOp<Color>) -> RenderPassColorAttachment<'_> {

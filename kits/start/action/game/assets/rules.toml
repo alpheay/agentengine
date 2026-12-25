@@ -1,0 +1,56 @@
+# The numbers of the game that belong to nobody in particular. A running game takes changes over at once.
+# Those of a hero are in `assets/heroes` and `assets/prefabs/heroes`, those of a foe in its prefab.
+
+flasks = 3          # So many at the beginning, and again at each fire.
+flask = 0.55        # The part of the health that one brings back.
+lock = 13           # From so many metres a foe can be locked on.
+
+# How hard it is: how much the hero can take, how much his blows take, and how many strike at him at once.
+# How clever the foes are is `easy`, `normal` and `hard` of `system/enemy`.
+[easy]
+name = "Easy"
+text = "To see the keep and hear its story."
+health = 1.6
+harm = 1.3
+attackers = 1
+[normal]
+name = "Normal"
+text = "Block, dodge, and choose your moment."
+health = 1.2
+harm = 1
+attackers = 2
+[hard]
+name = "Hard"
+text = "Few mistakes, and none before the king."
+health = 0.65
+harm = 0.85
+attackers = 3
+
+# What a fire sells. `price` is that of the first, and each further one costs `more`.
+[[upgrades]]
+name = "health"
+label = "Broader chest"
+text = "20 more points of health"
+icon = "heart"
+price = 40
+more = 30
+most = 4
+health = 20
+[[upgrades]]
+name = "harm"
+label = "Whetstone"
+text = "Blows take 12 % more"
+icon = "sword"
+price = 50
+more = 40
+most = 4
+harm = 0.12
+[[upgrades]]
+name = "flask"
+label = "One more flask"
+text = "It is filled again at each fire"
+icon = "potion"
+price = 60
+more = 60
+most = 2
+flasks = 1

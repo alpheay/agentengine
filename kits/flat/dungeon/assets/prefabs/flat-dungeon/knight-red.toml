@@ -1,0 +1,7 @@
+# A knight. Clips: idle walk run strike hurt die. Its origin is the ground between its feet, and it looks to the right.
+spawned = true
+sprite = { image = "sprites/dungeon/knight-red.webp", layer = 2, by_y = true, lighting = "shadowless" }
+sprite_animation = { clip = "idle" }
+character2 = { top_down = true, gravity_scale = 0 }
+collider2 = { shape.ball.radius = 0.3, offset = [0, 0.15], friction = 0 }
+parts.shadow = { at = [0, 0.03], sprite = { image = "sprites/dungeon/things.webp", frame = "shadow", layer = 1, tint = "#ffffff70" } }

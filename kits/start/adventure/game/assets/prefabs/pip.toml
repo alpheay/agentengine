@@ -1,0 +1,25 @@
+# The hero. What he looks like is in assets/sprites/pip.webp, and what his hands do in src/fight.rs.
+spawned = true
+sprite = { image = "sprites/pip.webp", layer = 2, by_y = true, lighting = "shadowless" }
+sprite_animation = { clip = "idle-down" }
+character2 = { top_down = true, gravity_scale = 0 }
+collider2 = { shape.ball.radius = 0.28, offset = [0, 0.15], friction = 0, layers = "hero" }
+flat_top_down = { player = true, speed = 4.7, dash = true, dash_length = 2.7, dash_seconds = 0.24, dash_rest = 0.22, daze = 0.2 }
+walks = { faces = "four", clips = ["idle", "walk", "run", "dash", "push", "hurt", "die"], walk = 2.4, run = 4.7 }
+hero = {}
+# A heart is 20 points, and he begins with three.
+health = { most = 60, team = "us", mercy = 60 }
+bar = { on = false }
+taker = { reach = 0.75 }
+speaker = { name = "Pip", color = "#3a62b8", voice = "ui/letter-high", pitch = 1.1, portrait = "sprites/faces/pip.webp", head = 1.3 }
+[bag]
+player = true
+title = "Mail bag"
+pauses = true
+places = 16
+wears = ["hand", "bow", "head", "back", "feet", "ring"]
+things = [{ item = "letter", count = 3 }, "late-letter"]
+purse = { coin = 5 }
+[parts.shadow]
+at = [0, 0.05]
+sprite = { image = "sprites/town/things.webp", frame = "shadow", layer = 1, tint = "#ffffff60" }

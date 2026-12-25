@@ -1,0 +1,20 @@
+# One exact shot over a whole valley, and then a long wait.
+spawned = true
+extends = "guns/sniper"
+
+[gun]
+graph = "gunner"
+sound = "rifle"
+muzzle = [0, 0.09, -0.78]
+harm = 80
+head = 3
+every = 70
+push = 3
+range = 200
+full = 150
+spread = 0.03
+recoil = 5
+kick = [3, 0.4]
+magazine = 5
+shots = 5
+loads = 120

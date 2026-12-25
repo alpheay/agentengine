@@ -1,0 +1,3 @@
+# A yellow hoop, 3.5 metres high, to jump through.
+spawned = true
+mesh.model.file = "models/platforms/hoop.glb"

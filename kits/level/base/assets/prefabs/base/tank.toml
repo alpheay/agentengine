@@ -1,0 +1,5 @@
+# A tank as high as a person.
+spawned = true
+mesh.model.file = "models/base/tank.glb"
+surface = "metal"
+collider = { shape.cylinder = { radius = 0.56, height = 1.8 }, offset = [0, 0.9, 0] }

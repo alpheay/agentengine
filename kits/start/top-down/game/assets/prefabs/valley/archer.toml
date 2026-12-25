@@ -1,0 +1,6 @@
+# She stays in the dark and shoots from there.
+extends = "foes/ranger"
+spawned = true
+look.colors = { "#268dc9" = "#7a2f3a", "#8d5a47" = "#3f342f" }
+health.most = 40
+enemy = { flees = 0, sight = 40, keep = [8, 13] }

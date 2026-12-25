@@ -1,0 +1,14 @@
+# The barbarian spins.
+name = "Bjarn"
+about = "Spins: hits all four around him, also friends."
+prefab = ["barbarian"]
+side = "us"
+body = { health = 5, steps = 3 }
+strike = { aim = "around", area = "cross", harm = 2 }
+
+[show]
+icon = "axe"
+clip = "spin"
+sound = "swing-heavy"
+voice = "brute"
+height = 2.1

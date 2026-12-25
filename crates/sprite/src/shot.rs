@@ -21,6 +21,7 @@ pub struct Shot<'a> {
     camera: Option<Entity>,
     fixed: Option<View2>,
     moment: Moment<'a>,
+    shaking: f32,
     pub(crate) time: f64,
     pub(crate) overlay: Overlay,
     pub(crate) over: bool,
@@ -36,6 +37,7 @@ impl<'a> Shot<'a> {
             camera: None,
             fixed: None,
             moment: Moment::default(),
+            shaking: 1.,
             time: 0.,
             overlay: Overlay::default(),
             over: false,
@@ -57,6 +59,11 @@ impl<'a> Shot<'a> {
         self.moment = Moment((weight < 1.).then_some((past, weight)));
         self
     }
+    /// How much of the shaking of the camera is seen, from 0 to 1, for a player who cannot bear it.
+    pub fn shaking(mut self, share: f32) -> Self {
+        self.shaking = if share.is_finite() { share.clamp(0., 1.) } else { 1. };
+        self
+    }
     /// Seconds in the game, for tiles that move and layers that drift. Use the time of the simulation, so that the
     /// same tick gives the same picture.
     pub fn time(mut self, seconds: f64) -> Self {
@@ -76,7 +83,7 @@ impl<'a> Shot<'a> {
 
     /// Where everything is in this picture.
     pub fn look(&self) -> View2 {
-        self.fixed.unwrap_or_else(|| View2::at(self.world, self.camera, self.size, self.moment))
+        self.fixed.unwrap_or_else(|| View2::at(self.world, self.camera, self.size, self.moment, self.shaking))
     }
     pub(crate) fn place(&self, entity: Entity) -> agentengine_core::Transform2D {
         self.moment.global(self.world, entity)

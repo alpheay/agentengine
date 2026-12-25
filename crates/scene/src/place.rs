@@ -138,8 +138,15 @@ pub(crate) fn read(node: &Node, flat: Option<bool>, likely: bool) -> Result<At, 
 
 fn read_any(node: &Node, flat: Option<bool>, likely: bool) -> Result<At, Vec<Wrong>> {
     let numbers = |node: &Node| {
-        let list = node.list()?.iter().map(|item| item.value().as_f64());
-        list.collect::<Option<Vec<f64>>>().filter(|list| !list.is_empty())
+        let list: Option<Vec<f64>> = match (node.list(), node.table()) {
+            (Some(list), _) => list.iter().map(|item| item.value().as_f64()).collect(),
+            // Code that says `json!({"at": place})` gives a vector with the names of its parts.
+            (None, Some(table)) if table.len() == 2 || table.len() == 3 => {
+                ["x", "y", "z"][..table.len()].iter().map(|key| table.get(*key)?.value().as_f64()).collect()
+            }
+            _ => None,
+        };
+        list.filter(|list| !list.is_empty())
     };
     let wrong = |node: &Node, cause: String, fix: &str| Err(vec![(node.at, cause, fix.to_owned())]);
     let point = |node: &Node, flat: bool| match numbers(node) {
@@ -491,6 +498,7 @@ mod tests {
         // On the ground the first row is the one furthest away.
         let ground = json!({"letter": "o", "rows": rows, "step": [2, 1], "center": [0, 3, 0]});
         assert_eq!(positions(ground, false), [[0., 3., -1.], [-2., 3., 1.]]);
+        assert_eq!(positions(json!([{"x": 1, "y": 2}]), true), [[1., 2., 0.]]);
         let one = Node::from_value(&json!({"letter": "x", "rows": rows}));
         let Ok(At { places: Places::One(place), .. }) = read(&one, Some(true), false) else { panic!() };
         assert_eq!((place.position, copies(&one)), ([2.5, 0.5, 0.], 1));

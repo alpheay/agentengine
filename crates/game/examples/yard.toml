@@ -1,0 +1,14 @@
+# `agentengine playtest --example yard --compare foe/harm=14,20` tells what another number does.
+
+[hero]
+speed = 4.0
+# How far a strike goes, and the ticks until the next one.
+reach = 1.5
+rest = 24
+
+[foe]
+speed = 2.2
+# Of the 100 that the hero has.
+harm = 14.0
+# Ticks in which one sees the blow coming.
+wind = 34

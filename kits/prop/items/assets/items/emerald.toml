@@ -1,0 +1,10 @@
+name = "Emerald"
+text = "Green like the lake in the only year without rain."
+kind = "treasure"
+cell = [7, 4]
+rank = 2
+stack = 20
+worth = 140
+weight = 0.1
+prefab = "treasure/emerald"
+lies = { position = [0.0, 0.0, 0.022], rotation = [80, 0, 0], scale = 1.29 }

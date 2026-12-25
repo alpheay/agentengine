@@ -1,0 +1,19 @@
+# Along the path, which begins on level ground.
+step 10
+expect world/player/character/on_ground
+send walk x=0 y=1 --for 120
+expect world/player/transform/position/z < 0
+expect world/player/character/on_ground
+# The steps have left prints, and a mark is one more decal.
+send mark
+step 1
+send jump
+step 10
+until world/player/character/on_ground --max 90
+# Each land is there and carries somebody.
+send travel snow
+step 30
+expect world/player/character/on_ground
+send travel desert
+step 30
+expect world/player/character/on_ground

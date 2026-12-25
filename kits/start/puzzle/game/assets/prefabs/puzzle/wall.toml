@@ -1,0 +1,3 @@
+# A piece of a high wall. `src/house.rs` makes it as long as it has to be, and gives it the paper of the room.
+spawned = true
+mesh.model.file = "models/home/wall.glb"

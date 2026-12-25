@@ -6,6 +6,7 @@
 //! tuning tables of [`agentengine_core::Table`] too.
 mod assets;
 mod blob;
+mod blocks;
 mod cook;
 mod dds;
 mod figure;
@@ -27,6 +28,7 @@ mod texture;
 mod watch;
 
 pub use assets::{Asset, Assets, Handle};
+pub use blocks::decode;
 pub use cook::{Report, Root, cook};
 pub use figure::{
     Alpha, Animation, Channel, Event, Finish, Interpolation, Joint, Light, LightKind, Morph, Path, Skin, UvTransform,

@@ -1,0 +1,3 @@
+# A small shelf with paper towels, for a wall. Its back is at the origin.
+spawned = true
+mesh.model.file = "models/home/towels.glb"

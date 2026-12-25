@@ -1,0 +1,32 @@
+about = "Sparks and a puff where something that flies hits a wall."
+loop = false
+duration = 0.6
+
+[emitters.sparks]
+burst = 26
+shape = { sphere = { radius = 0.25 } }
+lifetime = [0.35, 0.8]
+speed = [5, 15]
+gravity = 14
+drag = 0.8
+size = [0.06, 0.12]
+color = [[0, "#fff4cf"], [0.5, "#ffb347"], [1, "#ff5a1f"]]
+brightness = 1.6
+draw = { stretched = { by_speed = 0.035 } }
+texture = "spark"
+blend = "add"
+layer = 2
+
+[emitters.puff]
+burst = 9
+shape = { sphere = { radius = 0.4 } }
+lifetime = [0.5, 0.9]
+speed = [1.5, 4]
+drag = 2.5
+size = { value = [0.8, 1.5], over_life = [0.6, 1, 1.25] }
+color = "#c9c4bc"
+alpha = { value = 0.35, over_life = [[0, 0], [0.12, 1], [1, 0]] }
+angle = [0, 360]
+spin = [-60, 60]
+texture = "smoke"
+lit = true

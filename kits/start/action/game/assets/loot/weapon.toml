@@ -1,0 +1,6 @@
+# The next weapon of whoever goes down: `weapons` in `assets/heroes`.
+name = "Weapon"
+icon = "sword"
+look = "treasure/star"
+sound = "level-up"
+better = true

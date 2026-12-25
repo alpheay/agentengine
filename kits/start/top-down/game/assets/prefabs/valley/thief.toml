@@ -1,0 +1,7 @@
+# He runs to the fire and puts it out. Whoever hits him has him on his hands instead.
+extends = "foes/rogue"
+spawned = true
+animator.model = "models/rogue-hooded.glb"
+health.most = 48
+raids = { what = "fire", blow = 5 }
+enemy = { flees = 0, dodges = 0.4, sight = 40, chain = 3 }

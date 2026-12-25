@@ -89,12 +89,17 @@ impl World {
                     reader.problem(fault.cause, fault.fix);
                 }
             }),
-            _ => reader.giving(self.names.clone(), |reader| self.set_component(entity, name, path, value, reader)),
+            _ => reader.giving(self.names.clone(), |reader| {
+                self.set_component(entity, name, path, value, reader);
+            }),
         }
     }
 }
 
 impl Reflect for World {
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        Some(self)
+    }
     fn part_kind(&self) -> Kind {
         Kind::Object
     }

@@ -1,0 +1,6 @@
+# The house at the coast in white.
+extends = "race/house"
+parts.wall.material.color = "#f7efe0"
+parts.gable.material.color = "#f7efe0"
+parts.gable-front.material.color = "#f7efe0"
+parts.awning.material.color = "#f2a03c"

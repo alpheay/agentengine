@@ -1,0 +1,4 @@
+# A magnifying glass.
+spawned = true
+mesh.model.file = "models/tools/magnifying-glass.glb"
+attached.bone = "handslot.r"

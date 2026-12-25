@@ -1,0 +1,4 @@
+# A key for the block `lock-yellow`. Others: `sprite.frame = "key-red"`, `"key-green"` or `"key-blue"`.
+spawned = true
+sprite = { image = "sprites/platformer/things.webp", frame = "key-yellow", layer = 3 }
+collider2 = { shape.ball = { radius = 0.4 }, sensor = true }

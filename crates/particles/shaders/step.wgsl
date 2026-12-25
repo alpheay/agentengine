@@ -226,6 +226,8 @@ fn swirl(at: vec3f) -> vec3f {
 struct Move {
     at: vec3f,
     velocity: vec3f,
+    // What took a newborn out of the ground. It is no motion, and a streak would be drawn as long as one.
+    lifted: vec3f,
     // Seconds of this step until it died.
     until: f32,
     flags: u32,
@@ -249,6 +251,9 @@ fn touch(m: ptr<function, Move>, before: vec3f, h: f32, plane: vec4f, radius: f3
         return;
     }
     (*m).at -= plane.xyz * d;
+    if ((*m).flags & BORN) != 0u {
+        (*m).lifted -= plane.xyz * min(dot(plane.xyz, before) - plane.w - radius, 0.0);
+    }
     let into = dot((*m).velocity, plane.xyz);
     if into < 0.0 {
         let slide = (*m).velocity - plane.xyz * into;
@@ -361,7 +366,7 @@ fn advance(p: ptr<function, Particle>, span: f32) {
     }
     let spin = mix((*k).spin.x, (*k).spin.y, random((*p).number, (*k).seed, CHANNEL_MOTION).y);
     (*p).angle += spin * now.z * h * select(1.0, 0.1, (m.flags & RESTS) != 0u);
-    (*p).moved = m.at - before;
+    (*p).moved = m.at - before - m.lifted;
     (*p).position = m.at;
     (*p).velocity = m.velocity;
     (*p).flags = m.flags;

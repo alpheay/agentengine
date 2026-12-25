@@ -1,0 +1,16 @@
+# A fireplace with a fire. Its back is at the origin.
+spawned = true
+mesh.model.file = "models/home/fireplace.glb"
+surface = "stone"
+[collider.shape.compound]
+parts = [
+    { shape.box.size = [0.42, 1.2, 0.62], offset = [0.72, 0.6, -0.31] },
+    { shape.box.size = [0.42, 1.2, 0.62], offset = [-0.72, 0.6, -0.31] },
+    { shape.box.size = [2.1, 0.4, 0.7], offset = [0, 1.05, -0.35] },
+    { shape.box.size = [1.1, 0.4, 0.5], offset = [0, 0.2, -0.3] },
+    { shape.box.size = [2, 0.08, 1], offset = [0, 0.04, -0.5] },
+]
+[parts.fire]
+at = [0, 0.3, -0.34]
+emitter = { effect = "fire", scale = 0.4 }
+light = { color = "#ff9a48", energy = 3, range = 8 }

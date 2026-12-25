@@ -1,0 +1,5 @@
+# An axe with two edges, for both hands.
+spawned = true
+mesh.model.file = "models/blades/battle-axe.glb"
+attached.bone = "handslot.r"
+trail = { from = [0, 0.62, 0], to = [0, 1.01, 0], color = "#ffffff99" }

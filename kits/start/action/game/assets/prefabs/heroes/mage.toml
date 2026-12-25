@@ -1,0 +1,9 @@
+# The mage as the player moves him. The staff in his hand is a `gun`.
+extends = "mage"
+spawned = true
+health = { most = 82, team = "heroes", mercy = 24 }
+fighter = { player = true, dodge = 0, harm = 8 }
+third_person = { player = true, aim_zoom = 1, aim_speed = 2.8, legs = { height = 0, low = 0, slide = 0, run = 4.6, sprint = 6.2, dodge = 3.4 } }
+taker = { reach = 1.5 }
+voice = "man"
+bar = { on = false }     # His health stands at the edge of the picture.

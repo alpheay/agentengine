@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "games/*"]
+members = ["crates/*", "docs/recipes/proof", "games/*", "kits"]
 # An application that holds this repository in a folder of its own must list it under `exclude`.
 
 [workspace.package]
@@ -45,6 +45,7 @@ agentengine-reflect = { path = "crates/reflect" }
 agentengine-reflect-derive = { path = "crates/reflect-derive" }
 agentengine-world = { path = "crates/world" }
 agentengine-physics = { path = "crates/physics" }
+agentengine-land = { path = "crates/land" }
 agentengine-nav = { path = "crates/nav" }
 agentengine-ui = { path = "crates/ui" }
 agentengine-sprite = { path = "crates/sprite" }
@@ -103,6 +104,18 @@ debug = false
 opt-level = 3
 [profile.dev.package.zstd-sys]
 opt-level = 3
+
+# Eighty small games, each played for a few seconds: building them is what takes the time.
+[profile.dev.package.recipes]
+opt-level = 0
+debug = false
+
+# All pieces and starting points in one program. The engine below is what counts for its speed. With level 1 it takes
+# 190 s to build and not 60, and the tests of eleven starts 30 s and not 115. For bots that think ahead, many times:
+# `cargo test -p kits --config profile.dev.package.kits.opt-level=1 -- start_NAME`.
+[profile.dev.package.kits]
+opt-level = 0
+debug = false
 
 [profile.dev.build-override]
 opt-level = 0

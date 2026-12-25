@@ -1,0 +1,4 @@
+# The balloon in blue.
+extends = "race/balloon"
+parts.hull.material.color = "#3f7fe0"
+parts.neck.material.color = "#ff5e8a"

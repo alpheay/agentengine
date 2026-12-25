@@ -1,0 +1,11 @@
+# Keeps away from others. His key for a hard strike throws back whoever comes near.
+order = 3
+name = "Mage"
+text = "Magic that seeks its way, and a ring of force for whoever comes near."
+prefab = "heroes/mage"
+weapons = [
+    { name = "Crystal staff", prefab = "arms/crystal-staff", harm = 14 },
+    { name = "Skull staff", prefab = "arms/skull-staff", harm = 17 },
+    { name = "Staff of the deep", prefab = "keep/deep-staff", harm = 21 },
+]
+burst = { harm = 22, radius = 3.6, push = 9, every = 5 }

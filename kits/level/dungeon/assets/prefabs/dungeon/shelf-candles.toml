@@ -1,0 +1,16 @@
+# A small shelf with candles, for a wall. Its origin is at the wall.
+spawned = true
+mesh.model.file = "models/dungeon/shelf-candles.glb"
+
+[parts.flame]
+at = [0.121, 0.56, -0.143]
+transform.scale = [1, 1.9, 1]
+mesh.ball.radius = 0.035
+material = { color = "#000000", emission = "#ffa94a", energy = 3.5, shadow = false }
+light = { color = "#ffb45e", energy = 0.8, range = 4 }
+
+[parts.other]
+at = [-0.066, 0.45, -0.14]
+transform.scale = [1, 1.9, 1]
+mesh.ball.radius = 0.035
+material = { color = "#000000", emission = "#ffa94a", energy = 3.5, shadow = false }

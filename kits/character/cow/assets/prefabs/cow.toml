@@ -1,0 +1,14 @@
+# A cow. It looks to -Z, and its feet stand at y = 0. `agentengine describe models/cow.glb` lists its movements.
+spawned = true
+animator = { model = "models/cow.glb", graph = "cow" }
+character = { acceleration = 8, step_height = 0.4, mass = 600 }   # The game says where it goes: `character.walk`.
+feet = {}                                       # All four stand on slopes, and the body tilts with them.
+turns = { speed = 130, ease = 0.25 }            # Looks where it walks, at most so many degrees in a second.
+sounds = { jump = "", volume = 0.55 }
+
+# Its legs, and its body from the rump to the nose. So its head goes through no wall.
+[collider.shape.compound]
+parts = [
+    { shape.capsule = { radius = 0.46, height = 1.45 }, offset = [0, 0.725, 0] },
+    { shape.capsule = { radius = 0.3, height = 2.792 }, offset = [0, 1.13, -0.355], rotation = [-87, 0, 0] },
+]

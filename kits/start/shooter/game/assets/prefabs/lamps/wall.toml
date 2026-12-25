@@ -1,0 +1,5 @@
+# A warm lamp on a wall.
+spawned = true
+extends = "base/wall-lamp"
+parts.panel.material = { emission = "#ffb060", energy = 4 }
+parts.light.light = { color = "#ffa050", energy = 3.4 }

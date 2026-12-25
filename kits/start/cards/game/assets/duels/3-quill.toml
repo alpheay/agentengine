@@ -1,0 +1,25 @@
+title = "Two Shores"
+name = "Old Quill"
+face = "snail"
+about = "Slow, patient, and hard to move."
+rounds = 6
+rows = """
+..wwwwww.
+.wgfFggw.
+.wghgggfw
+wgwwhwwgw
+.wfggghgw
+.wggYfgw.
+..wwwwww.
+"""
+deck = { fish = 3, frog = 2, snail = 4, ladybug = 2, ogre = 1, bridge = 1, golem = 1, slime = 3, map = 1 }
+gifts = ["fish", "golem", "bridge", "ogre", "cactus"]
+tells = "Water between you. Whoever swims or flies gets across, and New Land makes a bridge."
+mind = { errs = 5, care = 0.6 }
+
+[says]
+hello = "No hurry. The water is on my side."
+takes = "Slowly does it."
+loses = "Hm. I did not see that coming. I rarely do."
+won = "Patience. You will learn it."
+lost = "Well played, quick one."

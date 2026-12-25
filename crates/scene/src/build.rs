@@ -1,12 +1,13 @@
 //! From files to templates: every entity with its components ready, and every mistake with its place.
 use crate::file::{Data, File, Kind, Node, short};
-use crate::layers::{is_copy_of, layers, makes_copies};
+use crate::layers::{is_copy_of, layers, makes_copies, means_all};
 use crate::links::{Link, Target, find_links, resolve};
 use crate::place::{self, Place, Places};
 use crate::{Origin, Scenes};
 use agentengine_core::{Fault, Quat, Transform3D, Vec2, Vec3};
 use agentengine_reflect::{Component, Reader, Shape, Shapes, TypeKind, Value, closest};
-use agentengine_world::{AnyComponent, Transform, Transform2, Types};
+use agentengine_world::{AnyComponent, Mistake, Transform, Transform2, Types};
+use indexmap::IndexMap;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
@@ -35,6 +36,10 @@ pub(crate) struct Piece {
     /// By name.
     pub components: Vec<AnyComponent>,
     pub links: Vec<Link>,
+    /// The component of the entity around it that has asked for it.
+    pub made: Option<&'static str>,
+    /// It is one of a list in `at`.
+    listed: bool,
     /// Components with a mistake, so that later changes of them are not blamed for it.
     broken: Vec<String>,
     gone: bool,
@@ -108,6 +113,11 @@ pub(crate) struct Template {
 }
 
 impl Template {
+    /// Whether a component has brought this piece, or one around it.
+    pub fn is_made(&self, piece: &Piece) -> bool {
+        let around = |piece: &&Piece| piece.around.map(|at| &self.pieces[at]);
+        std::iter::successors(Some(piece), around).any(|piece| piece.made.is_some())
+    }
     pub fn find(&self, name: &str) -> Option<&Piece> {
         self.by_name.get(name).map(|at| &self.pieces[*at])
     }
@@ -196,7 +206,7 @@ impl<'a> Builder<'a> {
                 self.fault(file, entities.key, "`entities` has to be a table by name", "write `[entities.player]`");
                 continue;
             };
-            for (name, node) in table {
+            for (name, node) in self.in_order(None, table) {
                 let owner = owners.get(name).map(|owner| &order[*owner].0.path);
                 if let Some(owner) = owner.filter(|owner| **owner != file.path && !sees.contains(*owner)) {
                     let cause = format!("`{name}` is in {owner} too");
@@ -212,7 +222,7 @@ impl<'a> Builder<'a> {
         }
         for (file, _) in &order {
             for (name, at) in self.list_of_names(file, "remove") {
-                if !self.remove_piece(&name) {
+                if !self.remove_all(&name) {
                     let fix = closest(&name, self.out.names());
                     self.fault(file, at, format!("there is no entity `{name}` to remove"), fix);
                 }
@@ -362,6 +372,8 @@ impl<'a> Builder<'a> {
             self.out.uses.insert(path);
             return None;
         }
+        // Also of one that cannot be read, or this would go on without it as if nothing was wrong.
+        self.out.uses.insert(path.clone());
         let base = self.scenes.template_in(self.types, &path, &self.stack)?;
         self.out.uses.extend(base.uses.iter().cloned());
         Some(base)
@@ -413,6 +425,18 @@ impl<'a> Builder<'a> {
             return self.place_again(file, at, node);
         }
 
+        // `shutter` is all of `shutter-1`, `shutter-2` and so on, which a file below has made.
+        let listed = self.listed(&full);
+        if means_all(node) && !listed.is_empty() {
+            let has_all = |at: &usize| self.has_all(&self.out.pieces[*at], node);
+            if listed.iter().all(has_all) {
+                return listed.into_iter().for_each(|at| self.body(file, at, node, role));
+            }
+            let first = &self.out.pieces[listed[0]].name;
+            let cause = format!("`{full}` is a new one beside `{first}` and the others of its list");
+            self.warn(file, node.key, cause, "to change all of them, name only what each of them has");
+        }
+
         let start = self.out.pieces.len();
         // The number of the copies decides the name of the first, so look at `at` before.
         let several = makes_copies(node);
@@ -426,6 +450,7 @@ impl<'a> Builder<'a> {
             None => self.out.add(Piece { name: first.clone(), around, ..Piece::default() }),
         }
         self.body(file, start, node, role);
+        self.is_other_meant(file, start, name, node);
         let Some(at) = node.get("at") else { return };
         // `{ line = 9, .. }` looks the same in both kinds of world, so what stands there decides.
         let likely = self.out.pieces[start..].iter().any(Piece::looks_flat);
@@ -443,6 +468,7 @@ impl<'a> Builder<'a> {
                 if !self.has_room(file, at.at, made.saturating_mul(places.len().saturating_sub(1))) {
                     return;
                 }
+                self.out.pieces[start].listed = true;
                 for (i, place) in places.iter().enumerate().skip(1) {
                     let name = format!("{full}-{}", i + 1);
                     if self.out.by_name.contains_key(&name) {
@@ -464,6 +490,40 @@ impl<'a> Builder<'a> {
                 }
             }
         }
+    }
+
+    /// The tables of entities or parts, and first those that speak of a whole list, so that one of it can differ.
+    fn in_order<'n>(&self, around: Option<usize>, table: &'n IndexMap<String, Node>) -> Vec<(&'n String, &'n Node)> {
+        let full = |name: &str| around.map_or_else(|| name.to_owned(), |at| join(&self.out.pieces[at].name, name));
+        let (mut all, one): (Vec<_>, Vec<_>) =
+            table.iter().partition(|(name, node)| means_all(node) && !self.listed(&full(name)).is_empty());
+        all.extend(one);
+        all
+    }
+    /// All of the list that is called so: `crate-1`, `crate-2` and so on for `crate`.
+    fn listed(&self, name: &str) -> Vec<usize> {
+        if self.out.by_name.contains_key(name) {
+            return Vec::new();
+        }
+        let of_it = |piece: &Piece| piece.listed && !piece.gone && is_copy_of(&piece.name, name);
+        (0..self.out.pieces.len()).filter(|at| of_it(&self.out.pieces[*at])).collect()
+    }
+    /// One, or all of a list.
+    fn remove_all(&mut self, name: &str) -> bool {
+        let all: Vec<String> = self.listed(name).into_iter().map(|at| self.out.pieces[at].name.clone()).collect();
+        let mut any = self.remove_piece(name);
+        for name in all {
+            any |= self.remove_piece(&name);
+        }
+        any
+    }
+    /// Whether an entity has everything that a table names.
+    fn has_all(&self, other: &Piece, node: &Node) -> bool {
+        let parts = node.get("parts").and_then(Node::table).into_iter().flat_map(|parts| parts.keys());
+        let mut parts = parts.map(|part| join(&other.name, part));
+        let has = |key: &String| WORDS.contains(&key.as_str()) || other.get(key).is_some();
+        parts.all(|part| self.out.by_name.contains_key(&part) || !self.listed(&part).is_empty())
+            && node.table().is_some_and(|table| table.keys().all(has))
     }
 
     /// Why a name is taken, if the file does not show it plainly.
@@ -524,6 +584,26 @@ impl<'a> Builder<'a> {
         self.finish(&File::parse("", Kind::Prefab, "", None));
     }
 
+    /// A part that is new, stands nowhere and has only what one beside it has too, under a name that is almost the same:
+    /// `parts.gat.parts.bars` beside a `gate` with `bars`.
+    fn is_other_meant(&mut self, file: &File, at: usize, name: &str, node: &Node) {
+        let (Some(around), Some(table), true) = (self.out.pieces[at].around, node.table(), self.advise) else { return };
+        if !means_all(node) {
+            return;
+        }
+        let beside = self.out.pieces[..at].iter().filter(|other| other.around == Some(around) && !other.gone);
+        let known = beside.filter(|other| self.has_all(other, node));
+        let known = known.map(|other| other.name.rsplit('.').next().unwrap_or(&other.name).to_owned());
+        // Few mistakes are in the first letter, and a `belt` beside a `helm` is none.
+        let known = known.filter(|other| other.chars().next() == name.chars().next());
+        let known: Vec<String> = known.filter(|other| !are_siblings(name, other)).collect();
+        let fix = closest(name, known.iter().map(String::as_str));
+        if !table.is_empty() && fix.starts_with("did you mean") {
+            let cause = format!("`{name}` is a new part, and has only what another one has too");
+            self.warn(file, node.key, cause, fix);
+        }
+    }
+
     fn body(&mut self, file: &File, at: usize, node: &Node, role: Role) {
         let Some(table) = node.table() else {
             return self.fault(file, node.at, format!("expected components by name, found {}", node.shown()), "");
@@ -531,11 +611,12 @@ impl<'a> Builder<'a> {
         let removals = table.get("remove").map(|node| self.names_in(file, node, "remove")).unwrap_or_default();
         // Without what the prefab brings a component starts afresh, so this comes before the changes.
         let (mut fields, mut copies) = (Vec::new(), Vec::new());
+        let removed = removals.clone();
         for (path, place) in removals {
             if let Some(part) = path.strip_prefix("parts.") {
                 // `parts.gun.parts.sight` as in the file, or `parts.gun.sight` as in the world.
                 let full = join(&self.out.pieces[at].name, &part.replace(".parts.", "."));
-                if !self.remove_piece(&full) {
+                if !self.remove_all(&full) {
                     copies.push((full, place));
                 }
             } else if path.contains('.') {
@@ -576,12 +657,21 @@ impl<'a> Builder<'a> {
                 _ => self.component(file, at, key, node, role),
             }
         }
-        for (path, place) in fields {
-            self.remove_field(file, at, &path, place);
+        for (path, place) in &fields {
+            self.remove_field(file, at, path, *place);
+        }
+        for maker in self.types.makers() {
+            let is_it = |path: &str| path.split('.').next() == Some(maker);
+            if table.contains_key(maker) || removed.iter().chain(&fields).any(|(path, _)| is_it(path)) {
+                self.make(file, at, maker, table.get(maker).unwrap_or(node));
+            }
         }
         if let Some(parts) = table.get("parts") {
             match parts.table() {
-                Some(parts) => parts.iter().for_each(|(name, node)| self.entity(file, Some(at), name, node)),
+                Some(parts) => {
+                    let parts = self.in_order(Some(at), parts);
+                    parts.into_iter().for_each(|(name, node)| self.entity(file, Some(at), name, node));
+                }
                 None => {
                     let fix = "write `parts.gun = { prefab = \"gun\" }`";
                     self.fault(file, parts.at, "`parts` has to be a table by name", fix);
@@ -604,6 +694,36 @@ impl<'a> Builder<'a> {
                 self.fault(file, place, format!("there is no part `{full}` to remove"), fix);
             }
         }
+    }
+
+    /// The parts that a component brings, in place of those that it has brought before it changed.
+    fn make(&mut self, file: &File, at: usize, maker: &'static str, node: &Node) {
+        let own = |piece: &Piece| piece.around == Some(at) && piece.made == Some(maker) && !piece.gone;
+        let old = self.out.pieces.iter().filter(|piece| own(piece)).map(|piece| piece.name.clone());
+        for name in old.collect::<Vec<_>>() {
+            self.remove_piece(&name);
+        }
+        let Some(parts) = self.out.pieces[at].get(maker).and_then(|component| self.types.parts(component)) else {
+            return;
+        };
+        let name = join_path(&[&self.out.pieces[at].name, maker]);
+        for Mistake { spot, cause, fix } in parts.mistakes {
+            let place = file.spot(node, &spot);
+            self.fault(file, place, format!("{}: {cause}", join_path(&[&name, &spot.path])), fix);
+        }
+        // Nobody has written these, so there is no advice for them.
+        let advise = std::mem::take(&mut self.advise);
+        for part in parts.list {
+            let (place, start) = (file.spot(node, &part.spot), self.out.pieces.len());
+            self.entity(file, Some(at), &part.name, &Node::from_value(&part.table).moved(place, place));
+            for piece in &mut self.out.pieces[start..] {
+                piece.made = piece.made.or((piece.around == Some(at)).then_some(maker));
+            }
+            if self.is_full {
+                break;
+            }
+        }
+        self.advise = advise;
     }
 
     fn component(&mut self, file: &File, at: usize, key: &str, node: &Node, role: Role) {
@@ -833,7 +953,15 @@ impl<'a> Builder<'a> {
     /// Say that a reference leads nowhere, at the place where it was written.
     pub fn unknown_entity(&mut self, file: &File, entity: &str, path: &str, name: &str) {
         let (component, rest) = path.split_once('/').unwrap_or((path, ""));
-        let found = layers(self.scenes, &file.path, entity).into_iter().find_map(|layer| {
+        let own = layers(self.scenes, &file.path, entity);
+        // No table speaks of a part that a component has brought, so take the one that has the component.
+        let above = std::iter::successors(Some(entity), |inner| inner.rsplit_once('.').map(|(above, _)| above));
+        let around = above.filter(|_| own.is_empty()).find_map(|above| {
+            let layer = layers(self.scenes, &file.path, above).into_iter().next()?;
+            let cause = format!("{}: there is no entity `{name}`", join_path(&[entity, path]));
+            Some(layer.file.fault(layer.node.key, cause, String::new()))
+        });
+        let found = own.into_iter().find_map(|layer| {
             let node = layer.node.get(component)?;
             // The text itself, which can be deeper than the part that is set as a whole.
             let place = find_text(node, rest, name)?;
@@ -843,7 +971,8 @@ impl<'a> Builder<'a> {
                 String::new(),
             ))
         });
-        let mut fault = found.unwrap_or_else(|| Fault::new(format!("there is no entity `{name}`")).at(&file.path, 0));
+        let mut fault =
+            found.or(around).unwrap_or_else(|| Fault::new(format!("there is no entity `{name}`")).at(&file.path, 0));
         let first = format!("{name}-1");
         fault.fix = if self.out.by_name.contains_key(&first) {
             format!("there are several, called `{first}`, `{name}-2` and so on")
@@ -1014,4 +1143,17 @@ fn find_text(node: &Node, path: &str, text: &str) -> Option<u32> {
 /// A value as a file would say it, for advice.
 fn toml_text(node: &Node) -> String {
     if node.table().is_some() { "{ ... }".into() } else { node.shown() }
+}
+
+/// Whether two names tell two of a kind apart, such as `eye_l` and `eye_r`, `left-lamp` and `right-lamp`, `leg-1` and
+/// `leg-2`: all words but one are the same, and that one is a side or a number.
+fn are_siblings(one: &str, other: &str) -> bool {
+    const SIDES: [&str; 12] =
+        ["left", "right", "front", "back", "rear", "top", "bottom", "upper", "lower", "inner", "outer", "middle"];
+    let words = |name: &str| name.split(['-', '_']).map(str::to_owned).collect::<Vec<_>>();
+    let (one, other) = (words(one), words(other));
+    let tells = |word: &str| word.len() == 1 || SIDES.contains(&word) || word.parse::<u32>().is_ok();
+    let mut differ = one.iter().zip(&other).filter(|(a, b)| a != b);
+    let first = differ.next().is_some_and(|(a, b)| tells(a) && tells(b));
+    one.len() == other.len() && first && differ.next().is_none()
 }

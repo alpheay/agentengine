@@ -1,0 +1,86 @@
+# What the panel (F1 in the window, or `agentengine tune`) offers first. The values themselves are in their own files.
+ask = "Fly the valley twice as a Cadet. Is it fast, do the rings help without steering for you, and do the others fight?"
+
+[[dial]]
+group = "Speed"
+name = "Everybody"
+path = "rules.toml/top"
+min = 35
+max = 90
+unit = "m/s"
+hint = "Without a boost. From the next race on."
+
+[[dial]]
+group = "Speed"
+name = "Lens"
+path = "camera/camera/fov"
+min = 50
+max = 90
+unit = "degrees"
+hint = "Wide is fast. With a boost it gets wider by itself."
+
+[[dial]]
+group = "Speed"
+name = "How the boost comes back"
+path = "rules.toml/fill"
+min = 0
+max = 0.6
+hint = "Seconds of boost in each second. With much of it the middles of the rings are worth less."
+
+[[dial]]
+group = "Rings"
+name = "The middle"
+path = "rules.toml/middle"
+min = 0.2
+max = 0.8
+hint = "The share of a ring that counts as its middle."
+
+[[dial]]
+group = "Rings"
+name = "What the middle gives"
+path = "rules.toml/perfect"
+min = 0
+max = 1.5
+unit = "s"
+hint = "Seconds of boost."
+
+[[dial]]
+group = "Rings"
+name = "What a slipstream gives"
+path = "rules.toml/tail"
+min = 0
+max = 2
+unit = "s"
+hint = "Seconds of boost for each second behind somebody."
+
+[[dial]]
+group = "Rings"
+name = "A missed ring"
+path = "rules.toml/missed"
+min = 0
+max = 3
+unit = "s"
+hint = "So long one is slower."
+
+[[dial]]
+group = "Cadet"
+name = "How much the rings pull"
+path = "rules.toml/classes/0/help"
+min = 0
+max = 3
+
+[[dial]]
+group = "Cadet"
+name = "How fast the others are"
+path = "rules.toml/classes/0/rivals"
+min = 0.6
+max = 1.1
+hint = "Compared to the player without a boost."
+
+[[dial]]
+group = "Cadet"
+name = "How much they wait"
+path = "rules.toml/classes/0/band"
+min = 0
+max = 0.3
+hint = "Whoever is far ahead of the player is slower by this share, and whoever is behind is faster."

@@ -1,0 +1,4 @@
+# The end of an island.
+extends = "platforms/goal"
+spawned = true
+flag.reach = 2.4

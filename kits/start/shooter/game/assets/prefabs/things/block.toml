@@ -1,0 +1,19 @@
+# A machine for air on the roof, as high as a chest. It stops shots, and one can jump on it.
+spawned = true
+surface = "metal"
+mesh.rounded_box = { size = [2.7, 1.5, 1.6], radius = 0.08 }
+collider.shape.box.size = [2.7, 1.5, 1.6]
+material = { like = "metal-worn", color = "#8a97ad" }
+transform.position = [0, 0.75, 0]
+[parts.vent]
+at = [[-0.62, 0, 0.81], [0.62, 0, 0.81], [-0.62, 0, -0.81], [0.62, 0, -0.81]]
+mesh.box.size = [0.95, 0.8, 0.04]
+material = { color = "#161c26", roughness = 0.4 }
+[parts.band]
+at = [0, 0.55, 0]
+mesh.box.size = [2.74, 0.12, 1.64]
+material = { color = "#ff8a2e", roughness = 0.5 }
+[parts.fan]
+at = [0, 0.78, 0]
+mesh.torus = { radius = 0.55, thickness = 0.08 }
+material = { color = "#3a4354", metallic = 0.5, roughness = 0.4 }

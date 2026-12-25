@@ -1,0 +1,5 @@
+# A dead tree. Three blows with the axe, three logs.
+extends = "nature/dead-tree-small"
+spawned = true
+deadwood = { logs = 3, tall = true }
+usable = { text = "Hold to chop", reach = 2, at = [0, 0.9, 0], rank = 1 }

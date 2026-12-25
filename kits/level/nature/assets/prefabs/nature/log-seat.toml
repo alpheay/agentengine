@@ -1,0 +1,5 @@
+# A log to sit on, 1.6 metres long, along X.
+spawned = true
+mesh.model.file = "models/nature/log-seat.glb"
+surface = "wood"
+collider = { shape.capsule = { radius = 0.2, height = 1.6 }, offset = [0, 0.21, 0], rotation = [0, 0, 90] }

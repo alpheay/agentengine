@@ -31,12 +31,11 @@ fn start(root: &Path, keep: &str) -> (Child, Client) {
 fn a_forgotten_game_ends() {
     let folder = tempdir().unwrap();
     let (mut child, mut client) = start(folder.path(), "1");
-    // As long as somebody asks, it stays.
-    for _ in 0..8 {
-        std::thread::sleep(Duration::from_millis(200));
-        client.call("hash", Value::Null).unwrap();
-    }
+    // As long as somebody is there, it stays, also when he waits for something else before he goes on.
+    std::thread::sleep(Duration::from_millis(1600));
+    client.call("hash", Value::Null).unwrap();
     assert!(child.try_wait().unwrap().is_none());
+    drop(client);
     wait_until("it ends", || child.try_wait().unwrap().is_some());
     assert!(entries(folder.path()).is_empty());
 }

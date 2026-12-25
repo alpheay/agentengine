@@ -1,0 +1,11 @@
+name = "Kite Shield"
+text = "Covers a rider down to the knee. On foot it covers more."
+kind = "shield"
+cell = [0, 2]
+rank = 1
+worth = 140
+weight = 6
+prefab = "shields/kite"
+lies = { position = [0.0, 0.078, 0.021], scale = 0.85 }
+place = "other"
+adds = { armour = 3, guard = 40 }

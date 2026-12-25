@@ -1,0 +1,6 @@
+# Plates that were used for years, with scratches and rust at the edges.
+texture = "textures/metal-worn/color.webp"
+normal = "textures/metal-worn/normal.jpg"
+orm = "textures/metal-worn/orm.webp"
+tile = 1.6
+mapping = "world"

@@ -1,0 +1,10 @@
+# A lever on a wall. Everything with the same `opens.group` opens and closes with it: give both a name in the scene.
+# Its origin is at the wall.
+spawned = true
+mesh.model.file = "models/dungeon/lever.glb"
+
+[parts.handle]
+at = [0, 0, -0.13]
+transform.rotation = [-35, 0, 0]
+mesh.model.file = "models/dungeon/lever-handle.glb"
+opens = { by = "hand", turn = [-110, 0, 0], seconds = 0.3, sounds = ["lever", "lever"] }

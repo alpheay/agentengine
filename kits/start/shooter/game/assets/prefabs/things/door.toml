@@ -1,0 +1,4 @@
+# A sliding door with a lamp that tells whether it is locked: a cue changes that by the letter of the door.
+spawned = true
+extends = "base/door"
+parts.sign.light = { color = "#59e0ff", energy = 1.1, range = 4 }

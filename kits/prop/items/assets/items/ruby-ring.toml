@@ -1,0 +1,12 @@
+name = "Ring of Strength"
+text = "One size too large, for everybody who has ever worn it."
+kind = "wear"
+cell = [7, 2]
+rank = 2
+worth = 280
+weight = 0.1
+prefab = "treasure/ring"
+lies = { position = [0.0, -0.152, 0.0], scale = 1.5 }
+place = "ring"
+shows = false
+adds = { harm = 6 }

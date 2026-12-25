@@ -1,5 +1,7 @@
 // The light on a material with ALBEDO, ROUGHNESS, METALLIC and so on. The
 // shader's DIFFUSE, SPECULAR_LIGHT, SHADOWS and FOG constants pick the variant.
+#include "seen.wgsl"
+
 const DIFFUSE_BURLEY = 0;
 const DIFFUSE_WRAP = 1;
 // Of a Godot shader whose render_mode names none.
@@ -242,6 +244,11 @@ fn lit() -> vec4f {
     let a004 = min(r.x * r.x, exp2(-9.28 * saturate(facing))) * r.x + r.y;
     let env = vec2f(-1.04, 1.04) * a004 + r.zw;
     base.specular *= env.x * s.f0 + env.y * clamp(50.0 * s.f0.g, METALLIC, 1.0);
+    if OCCLUDED != 0u {
+        SEEN = ambient_seen();
+        ambient *= thrown_back(SEEN, albedo);
+        base.specular *= mirror_seen(SEEN, facing, s.roughness);
+    }
 
     var left = 0u;
     var mode = 0u;

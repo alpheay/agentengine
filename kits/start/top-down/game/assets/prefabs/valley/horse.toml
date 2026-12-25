@@ -1,0 +1,6 @@
+# The horse of the camp. It is tame, and nobody does it any harm.
+extends = "horse"
+spawned = true
+wild = { shy = 0, roams = 1.5 }
+walker = { radius = 0.4, moves = false, approach = true, reach = 0.5 }
+feet = { reach = 0.6 }                          # The slopes at the edge of the valley are steep.

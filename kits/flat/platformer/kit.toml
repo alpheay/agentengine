@@ -1,0 +1,79 @@
+about = "Everything a cheerful platformer is made of: ground in six materials that finds its edges, with slopes and ledges, water, lava, ladders, spikes, springs, boxes, coins, gems, keys, locks, doors, flags, signs and plants, eleven enemies with life in them, and lands with parallax behind it all."
+tags = ["platformer", "tiles", "tileset", "level", "side view", "slopes", "enemy", "slime", "bee", "frog", "coin", "key", "door", "flag", "water", "lava", "background", "parallax", "cartoon", "cave"]
+world = "flat"
+made = "All pictures by the scripts in art, out of the drawings of the pack."
+use = """
+# A level is a plan of letters in a flat scene. The ground is tiles, and what moves stands at its letter.
+[values]
+plan = '''
+..........o.o...........
+..o.....................
+.xBx.....====....c......
+.....................===
+u....g../#####...s......
+########(######~~~######
+###############%%%######
+'''
+[entities.camera]
+at = [9, 4]
+camera2 = { height = 10, background = "#c3e3ff" }
+[entities.behind]
+prefab = "platformer/behind-trees"        # Or behind-hills, behind-desert, behind-mushrooms, behind-cave.
+at = [0, 2]                               # The height of the ground.
+
+[entities.level]
+solid = {}                                # The collider comes from the tiles, with their slopes.
+[entities.level.tilemap]                  # Other ground: dirt, sand, snow, stone, purple.
+sets = ["sprites/platformer/grass.webp", "sprites/platformer/things.webp"]
+[[entities.level.tilemap.layers]]
+cells.at = [0, 0]                         # The lower left letter.
+cells.rows = "$plan"
+[entities.level.tilemap.layers.cells.legend]
+"*" = "."                                 # All other letters are for entities.
+"#" = "ground"                            # Slopes: "/" = "up", "(" = "up-foot" below it, "\\\\" = "down", ")" = "down-foot".
+"/" = "up"                                # Two tiles long: up-long-a, up-long-b, and up-long-foot below the lower one.
+"(" = "up-foot"
+"~" = "1:water-top"                       # What begins with 1 is in things.toml: spikes, ladder, bricks, lock-red ..
+"%" = "1:water"
+B = "1:box-coin"
+x = "1:bricks"
+g = "1:grass"
+u = "1:bush"
+
+[entities.ledges]                         # Ledges stop only what comes from above, so they are a map of their own.
+solid = {}
+collider2.one_way = true
+[entities.ledges.tilemap]
+sets = ["sprites/platformer/grass.webp"]
+[[entities.ledges.tilemap.layers]]
+cells = { at = [0, 0], rows = "$plan", legend = { "=" = "ledge", "*" = "." } }
+
+[entities.coin]
+prefab = "platformer/coin"
+at = { letter = "o", rows = "$plan" }     # Several are coin-1, coin-2 .., row by row from the top, from the left.
+[entities.slime]                          # Also spiky, snail, ladybug, bee, frog, mouse, fish, barnacle, crusher, saw.
+prefab = "platformer/slime"               # They have a collider and a `character2`. The game says where they go.
+at = { letter = "s", rows = "$plan", corner = [0, -0.5] }     # Its origin is the ground, half a cell lower.
+[entities.crusher]
+prefab = "platformer/crusher"
+at = { letter = "c", rows = "$plan" }
+
+# In `step`: which tile is at a place, and what an enemy plays. All clips are in its file in assets/sprites/platformer.
+#     let map = world.get::<Tilemap>(world.find("level").unwrap()).unwrap();
+#     let hurts = map.get(0, map.cell_at(place)) == Some("1:spikes".into());      // The map is at [0, 0].
+#     world.get_mut::<Character2>(slime).unwrap().walk.x = 0.8;
+#     world.get_mut::<SpriteAnimation>(slime).unwrap().play("walk");     // `restart("die")` ends in a cloud.
+"""
+
+[picture]
+scene = "demo"
+script = "step 40"
+
+[[from]]
+files = ["assets/sprites/platformer"]
+title = "New Platformer Pack 1.0"
+author = "Kenney"
+licence = "CC0-1.0"
+source = "https://opengameart.org/content/new-platformer-pack"
+date = "2026-12-24"
+changed = "corners added to the ground, mirrored slopes, frames drawn between the poses, all packed into few pictures"

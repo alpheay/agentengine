@@ -1,0 +1,3 @@
+# A narrow, blue banner on a wall.
+spawned = true
+mesh.model.file = "models/dungeon/banner-long-blue.glb"

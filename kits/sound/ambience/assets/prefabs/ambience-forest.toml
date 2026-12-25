@@ -1,0 +1,4 @@
+# A forest by day: birds, leaves, and trees that throw sounds back.
+spawned = true                    # Nobody has to use it.
+sound = { file = "forest", volume = 0.8, range = 0 }
+room = { kind = "forest", level = 0.7 }

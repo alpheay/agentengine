@@ -1,0 +1,49 @@
+about = "What a blade leaves in the air: a band that follows whatever moves it, and is gone at once. Scale 1 is a blade of one metre along +Y, whose middle is here."
+
+[emitters.band-1]
+rate = 180
+speed = 0
+offset = [0, 0.05, 0]
+lifetime = 0.15
+size = { value = 0.42, over_life = [1, 0.8] }
+color = "#ffffff"
+alpha = { value = 0.3, over_life = [[0, 1], [0.5, 0.55], [1, 0]] }
+draw = { ribbon = { tile = 0 } }
+texture = "soft"
+soft = 0
+
+[emitters.band-2]
+rate = 180
+speed = 0
+offset = [0, 0.2, 0]
+lifetime = 0.15
+size = { value = 0.42, over_life = [1, 0.8] }
+color = "#ffffff"
+alpha = { value = 0.5, over_life = [[0, 1], [0.5, 0.55], [1, 0]] }
+draw = { ribbon = { tile = 0 } }
+texture = "soft"
+soft = 0
+
+[emitters.band-3]
+rate = 180
+speed = 0
+offset = [0, 0.33, 0]
+lifetime = 0.15
+size = { value = 0.36, over_life = [1, 0.8] }
+color = "#ffffff"
+alpha = { value = 0.8, over_life = [[0, 1], [0.5, 0.55], [1, 0]] }
+draw = { ribbon = { tile = 0 } }
+texture = "soft"
+soft = 0
+
+[emitters.band-4]
+rate = 180
+speed = 0
+offset = [0, 0.43, 0]
+lifetime = 0.15
+size = { value = 0.2, over_life = [1, 0.8] }
+color = "#ffffff"
+alpha = { value = 1.0, over_life = [[0, 1], [0.5, 0.55], [1, 0]] }
+draw = { ribbon = { tile = 0 } }
+texture = "soft"
+soft = 0

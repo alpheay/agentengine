@@ -1,0 +1,52 @@
+# Bones, a shield, wood, stone and armour, in the yard of a fort.
+[entities.sky]
+prefab = "light-day"
+sky.sun = [42, 208]
+[entities.yard]
+prefab = "dungeon/set"
+plan.floor = "dirt"
+plan.rows = """
+##L#F#L##
+#b.....c#
+#.......#
+#.......#
+#.......#
+"""
+[entities.camera]
+camera.fov = 32
+at = [12, 2.7, 0.6]
+transform.rotation = [-12, 0, 0]
+
+[entities.bones]
+prefab = "skeleton"
+at = [8.8, 0, -7.4]
+transform.rotation = [0, 180, 0]
+health = { most = 90 }
+surface = "bone"
+voice = "bones"
+[entities.knight]
+prefab = "knight"
+at = [10.4, 0, -7.4]
+transform.rotation = [0, 180, 0]
+health = { most = 90 }
+guard = { most = 40, parry = 0 }
+surface = "metal"
+voice = "man"
+[entities.barrel]
+prefab = "dungeon/barrel"
+at = [12.1, 0, -7.4]
+transform.rotation = [0, 180, 0]
+transform.scale = [0.8, 0.8, 0.8]
+health = { most = 90 }
+[entities.stone]
+prefab = "dungeon/column"
+at = [13.7, 0, -7.4]
+transform.rotation = [0, 180, 0]
+health = { most = 90 }
+[entities.armour]
+prefab = "knight-black"
+at = [15.2, 0, -7.4]
+transform.rotation = [0, 180, 0]
+health = { most = 90 }
+surface = "metal"
+voice = "man"

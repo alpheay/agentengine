@@ -1,0 +1,26 @@
+about = "An arrow that has flown through the fire: a small flame with a tail."
+
+[emitters.glow]
+rate = 30
+speed = 0
+lifetime = 0.12
+size = { value = [0.5, 0.65], over_life = [0.8, 1] }
+color = "#ff8a26"
+alpha = { value = 0.5, over_life = [0, 1, 0] }
+texture = "soft"
+blend = "add"
+local = true
+
+[emitters.tail]
+rate = 90
+shape = { sphere = { radius = 0.03 } }
+lifetime = [0.15, 0.35]
+speed = [0.05, 0.3]
+size = { value = [0.12, 0.22], over_life = [1, 0.1] }
+color = [[0, "#ffd060"], [0.4, "#ff8a26"], [1, "#a01c04"]]
+alpha = { value = 0.7, over_life = [1, 0.7, 0] }
+angle = [0, 360]
+texture = "smoke"
+blend = "add"
+brightness = 1.5
+layer = 1

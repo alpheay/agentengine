@@ -1,0 +1,23 @@
+# Bare trees and dark crags, for a place that nobody likes.
+# Make it a part of the ground: `parts.forest.prefab = "nature/dead-forest"`.
+spawned = true
+
+[parts.trees]
+look.texture = "textures/nature/autumn.webp"
+scatter = { models = ["models/nature/dead-tree-small.glb", "models/nature/dead-tree.glb", "models/nature/dead-tree-big.glb"], density = 2.2, spacing = 3.5, size = [0.85, 1.25], sink = 0.05, sway = 0.2, limits = { paths = 1.5 } }
+
+[parts.crags]
+look.texture = "textures/nature/autumn.webp"
+scatter = { models = ["models/nature/crag.glb", "models/nature/crag-tall.glb", "models/nature/crag-wide.glb"], density = 0.12, spacing = 11, size = [0.6, 1.0], sink = 0.2, seed = 3 }
+
+[parts.plants]
+look.texture = "textures/nature/autumn.webp"
+scatter = { models = ["models/nature/fern.glb", "models/nature/tall-grass.glb", "models/nature/mushrooms.glb"], density = 1.5, spacing = 0.7, solid = false, sway = 0.5, seed = 2, distance = 70, limits = { clumps = 0.6, clump_width = 11, paths = 0.4 } }
+
+[parts.stones]
+look.texture = "textures/nature/autumn.webp"
+scatter = { models = ["models/nature/rock.glb", "models/nature/rock-tall.glb", "models/nature/boulder.glb"], density = 0.12, spacing = 7, size = [0.5, 1.1], sink = 0.15, limits = { slope = [0, 60] }, seed = 5 }
+
+[parts.dead-wood]
+look.texture = "textures/nature/autumn.webp"
+scatter = { models = ["models/nature/log.glb", "models/nature/stump.glb", "models/nature/stump-big.glb"], density = 0.12, spacing = 6, size = [0.85, 1.15], sink = 0.04, lean = 1, limits = { slope = [0, 20] }, seed = 6 }

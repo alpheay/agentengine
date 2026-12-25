@@ -1,0 +1,5 @@
+# A narrow crag, 4.8 metres high. Its steps can be climbed.
+spawned = true
+mesh.model.file = "models/nature/crag-tall.glb"
+surface = "stone"
+solid = {}

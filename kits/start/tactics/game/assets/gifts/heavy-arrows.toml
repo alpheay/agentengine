@@ -1,0 +1,5 @@
+name = "Heavy arrows"
+about = "Whoever Tam hits is pushed 1 cell."
+icon = "target"
+who = "ranger"
+add = { "strike/push" = 1 }

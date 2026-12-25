@@ -1,0 +1,6 @@
+# A frog. It hops around its place, and towards whoever it sees.
+extends = "pixel/frog"
+spawned = true
+collider2 = { layers = "foe", hits = "!hero" }
+health = { most = 10, team = "foes" }
+enemy_flat = { does = "hops", height = 1.9, sight = 6, range = 3, rest = 1, clips = ["idle", "walk", "jump", "fall", "land", "hurt", "die"] }

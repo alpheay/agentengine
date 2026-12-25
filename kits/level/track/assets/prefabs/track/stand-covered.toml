@@ -1,0 +1,8 @@
+# A stand with a roof, 10 metres wide. They look to its front, -Z. `remove = ["parts.crowd"]` makes it empty.
+spawned = true
+mesh.model.file = "models/track/stand-covered.glb"
+surface = "metal"
+collider = { shape.box.size = [10, 8, 10], offset = [0, 4, 0] }
+[parts.crowd]
+at = [0, 0, 0.1]
+mesh.model.file = "models/track/crowd.glb"

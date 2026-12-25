@@ -249,6 +249,17 @@ impl Game for State {
         }
     }
 
+    /// For the bots of `agentengine playtest`. On the title the computer plays against itself.
+    fn playtest(&self, bot: &mut Bot) {
+        let over = self.battle.over.filter(|_| self.page == Page::Battle);
+        bot.won(over == Some(Side::You));
+        bot.lost(over == Some(Side::They));
+        let health = |side| self.battle.side(side).map(|(_, piece)| f64::from(piece.health)).sum::<f64>();
+        bot.score(health(Side::You) - health(Side::They));
+        bot.value("round", self.battle.round);
+        bot.plan(|bot| self.advise(bot));
+    }
+
     fn draw(&self, frame: &mut Frame) {
         board::draw(self, frame);
     }
@@ -296,6 +307,29 @@ impl State {
         self.show.queue = self.battle.begin(&DATA);
         self.world = board::build(self, start)?;
         Ok(())
+    }
+
+    /// The computer knows how to play, and here it says so as somebody with a mouse: who, with which card, where.
+    fn advise(&self, bot: &mut Bot) {
+        if self.page != Page::Battle || self.over.is_some() || self.ended() {
+            return;
+        }
+        if !self.ready() || !self.show.idle() {
+            return bot.wait();
+        }
+        let act = mind::plan(&DATA, &self.battle).into_iter().next().unwrap_or(Act::End);
+        let (piece, card, at) = match act {
+            Act::End => return bot.click("turn/end"),
+            Act::Walk { piece, to } => (piece, None, to),
+            Act::Play { card, piece, at } => (piece, Some(card), at),
+        };
+        if self.aim.piece != Some(piece) {
+            bot.click(&format!("board/{}", self.battle.pieces[piece].at.name()));
+        } else if let Some(card) = card.or(self.aim.card).filter(|_| self.aim.card != card) {
+            bot.click(&format!("hand/{}", card + 1));
+        } else {
+            bot.click(&format!("board/{}", at.name()));
+        }
     }
 
     /// What a click on this cell does now. The pictures ask too, so what is shown is what happens.

@@ -1,0 +1,6 @@
+# A dark carpet. `color` tints it.
+texture = "textures/carpet/color.webp"
+normal = "textures/carpet/normal.jpg"
+tile = 1.0
+roughness = 1.0
+mapping = "world"

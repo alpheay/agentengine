@@ -1,0 +1,33 @@
+# The king in his hall, and somebody who has come to see him.
+[values]
+map = """
+#F##T###T##F#
+#b.........c#
+#...........#
+#o.........o#
+#...........#
+#...........#
+"""
+[entities.sky]
+prefab = "light-dungeon"
+sky = { shadows = false, sun_energy = 0, ambient = 2 }
+[entities.level]
+prefab = "dungeon/set"
+plan.rows = "$map"
+[entities.light]
+at = [17, 6, -5]
+light = { color = "#ffe2bd", energy = 5, range = 16, shadow = true }
+[entities.camera]
+at = [20.7, 1.5, -0.7]
+transform.rotation = [4, 4, 0]
+camera = { fov = 42 }
+[entities.king]
+prefab = "foes/bone-king"
+at = [19, 0, -8]
+transform.rotation = [0, 200, 0]
+animator.state = "strike_3"
+[entities.hero]
+prefab = "knight"
+at = [21.4, 0, -5.4]
+transform.rotation = [0, 42, 0]
+animator.state = "block"

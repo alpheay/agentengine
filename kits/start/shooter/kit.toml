@@ -1,0 +1,23 @@
+about = "A whole shooter in first person: a silent station on a moon, with a dock, laboratories, a garden over a reactor and a roof under the planet. Five weapons, five kinds of machines, a large one at the end, people to find, secrets, and an endless mode. Each sector is a map of letters with a story of cues. About fifteen minutes."
+tags = ["start", "shooter", "fps", "first-person", "guns", "space", "robots", "waves"]
+world = "space"
+needs = [
+    "move/first-person", "character/hands", "character/astronaut", "character/robot", "character/drone",
+    "foe/machines", "weapon/guns", "weapon/arsenal", "system/shoot", "system/waves", "system/boss", "system/pickup",
+    "system/menus", "system/saves", "ui/hud", "ui/prompts", "feel/hit", "feel/numbers", "feel/transition",
+    "level/base", "level/space", "level/nature", "vehicle/ships", "light/base", "material/metal", "material/ground",
+    "music/fight", "music/menu",
+    "sound/ambience", "sound/steps", "sound/ui", "sound/world", "sound/combat", "sound/shots",
+]
+made = "The code, the maps, the texts, the weapons, the machines and the things that are put together from the pieces."
+use = """
+agentengine new outpost --start shooter
+
+Then read AGENTS.md of the new game. A sector is one file in assets/scenes: a map of letters, and cues that say who comes
+when, which door opens, who says what and what to do next. The weapons, the machines, the waves and the grades of
+difficulty are files too. `set pilot true` lets the game play itself, to look at a new sector or to test it.
+"""
+
+[picture]
+script = "scene roof; set pilot true; step 2780"
+view = "game"

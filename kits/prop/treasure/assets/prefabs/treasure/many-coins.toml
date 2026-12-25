@@ -1,0 +1,3 @@
+# A big pile of coins, up to the knee.
+spawned = true
+mesh.model.file = "models/treasure/many-coins.glb"

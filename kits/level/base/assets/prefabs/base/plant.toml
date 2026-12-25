@@ -1,0 +1,4 @@
+# A large plant in a pot.
+spawned = true
+mesh.model.file = "models/base/plant.glb"
+collider = { shape.cylinder = { radius = 0.36, height = 0.6 }, offset = [0, 0.3, 0] }

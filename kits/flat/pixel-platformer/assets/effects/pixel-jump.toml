@@ -1,0 +1,18 @@
+about = "Grains that stay behind on the ground when somebody jumps off."
+duration = 0.05
+loop = false
+flat = true
+[emitters.dust]
+burst = 7
+shape = { box = { size = [0.5, 0.05, 0] } }
+direction = [0, 1, 0]
+spread = 70
+lifetime = [0.2, 0.4]
+speed = [0.8, 2.2]
+drag = 3
+gravity = 5
+size = { value = [0.125, 0.1875], over_life = [[0, 1], [0.5, 1], [1, 0.4]] }
+color = { any = ["#e3cfa6", "#c9a57c", "#a4795f"] }
+alpha = [[0, 1], [0.99, 1], [1, 0]]
+texture = "square"
+lit = true

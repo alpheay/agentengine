@@ -1,0 +1,18 @@
+# The mage burns cells.
+name = "Isolde"
+about = "Sets a cell on fire. Fire takes 1 from whoever stands in it when the round ends."
+prefab = ["mage"]
+side = "us"
+body = { health = 3, steps = 3 }
+strike = { aim = "over", far = [1, 3], harm = 1, fire = true }
+
+[show]
+icon = "fire"
+clip = "cast"
+after = 0.45
+shot = "shot/fireball"
+sound = "fireball"
+effect = "fire-ball"
+lands = "fireball-hit"
+voice = "woman"
+height = 2.3

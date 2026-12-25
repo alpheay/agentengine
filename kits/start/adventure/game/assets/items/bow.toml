@@ -1,0 +1,9 @@
+# A thing of the bag. `cell` is its picture in `sprites/items.webp`, column and row, and `worth` its price.
+name = "Bow of the first postman"
+text = "For letters to the other side of a river. The Silent Post does not do that any more."
+kind = "weapon"
+rank = 2
+cell = [7, 0]
+place = "bow"
+harm = 12
+ammo = "arrows"

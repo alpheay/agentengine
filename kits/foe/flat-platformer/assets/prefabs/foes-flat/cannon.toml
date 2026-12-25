@@ -1,0 +1,20 @@
+# A cannon that shoots at whoever it sees. It has no clips: it is drawn with shapes.
+spawned = true
+transform2 = {}
+character2 = { gravity = 40 }
+collider2 = { shape.box.size = [0.8, 0.8], offset = [0, 0.4], friction = 0, layers = "foe", hits = "!hero" }
+health = { most = 10, team = "foes" }
+enemy_flat = { does = "shoots", left = true, speed = 0, sight = 11, windup = 0.7, rest = 1.5, shot.speed = 6, shot.harm = 25 }
+[parts.body]
+transform2 = {}
+[parts.body.parts.barrel]
+at = [0, 0.52]
+shape2 = { form.rect = { size = [0.78, 0.46], corner = 0.1 }, fill = "#5b6275", edge = "#35353f", edge_width = 0.07, layer = 4 }
+[parts.body.parts.barrel.parts.mouth]
+at = [-0.4, 0]
+shape2 = { form.rect = { size = [0.2, 0.6], corner = 0.07 }, fill = "#7a8398", edge = "#35353f", edge_width = 0.07, layer = 4, order = 0.1 }
+[parts.body.parts.wheel]
+at = [0.06, 0.26]
+shape2 = { form.circle.radius = 0.26, fill = "#d9824f", edge = "#35353f", edge_width = 0.07, layer = 4, order = 0.2 }
+[parts.body.parts.wheel.parts.hub]
+shape2 = { form.circle.radius = 0.08, fill = "#35353f", layer = 4, order = 0.3 }

@@ -1,0 +1,27 @@
+# A wolf and a crab at the shore.
+[entities.sky]
+prefab = "light-sunset"
+[entities.sand]
+at = [0, -0.5, 0]
+mesh.box.size = [160, 1, 160]
+material = "sand"
+solid = {}
+[entities.camera]
+at = [0, 1.15, 4.4]
+transform.rotation = [-8, 0, 0]
+camera.fov = 36
+[entities.wolf]
+prefab = "foes/wolf"
+at = [-0.85, 0, 0.6]
+transform.rotation = [0, 208, 0]
+animator.state = "strike"
+[entities.wolf-behind]
+prefab = "foes/wolf"
+at = [0.7, 0, -3.4]
+transform.rotation = [0, 170, 0]
+animator.state = "howl"
+[entities.crab]
+prefab = "foes/crab"
+at = [1.05, 0, 0.7]
+transform.rotation = [0, 165, 0]
+animator.state = "strike_2"

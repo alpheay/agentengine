@@ -1,0 +1,340 @@
+# Below the old temple. Each room is 20 cells wide and 12 high, and walls are two cells high, so a wall between two rooms
+# takes three rows of letters: one of the upper room and two of the lower. `agentengine describe chamber` tells more.
+needs = ["player"]
+[values]
+plan = '''
+############################################################
+#################t####y###t####t###y####t###################
+#################ww,,,,,,,,,,,,,,,,,,,,,,ww#################
+#################www,,,,,,,,,,,,,,,,,,,,www#################
+#################ww,,,,,,,,,,,,,,,,,,,,,,ww#################
+#################w,,,,,,,,,,,,,,,,,,,,,,,,w#################
+#################,,,,,,,,,,,,,,,,,,,,,,,,,,#################
+#################,,,,,,,,,,,,,,,,,,,,,,,,,,#################
+#################,,,,,,,,,,,,,,,,,,,,,,,,,,#################
+#################w,,,,,,,,,,,,,,,,,,,,,,,,w#################
+#################ww,,,,,,,,,,,,,,,,,,,,,,ww#################
+#################www,,,,,,,,,,,,,,,,,,,,www#################
+#################ww,,,,,,,,,,,,,,,,,,,,,,ww#################
+#############################,,#############################
+#############################,,#############################
+########################t##y#3,#y##t########################
+######################p,,,f,,,,,,f,,,p######################
+######################p,,,,,n,,n,,,,,p######################
+######################,,,,,,,,,,,,,,,,######################
+######################,,,,,,,,,,,,,,,,######################
+######################,,,,,,,,,,,,,,,,######################
+######################,e,,,,,,,,,,,,e,######################
+######################,,,,,x,,,,x,,,,,######################
+######################p,,,,,,,,,,,,,,p######################
+######################pp,,,,,,,,,,,,pp######################
+#############################,,#############################
+#############################,,#############################
+####t####y####t#########t##r##,##r##t#######t####b####t#####
+##,v,,,,v,,,~~~~~,####p,,,,,,,n,,,,,,u####,,u,,,,,,,,h,k,,##
+##,,E,,,,,,,~~F~~,####,,Y,,,,,,,,,z,,,,,,,,,c,u,,,,,,,c,,,##
+##,,,,,,,,,,~~~~~,####,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##
+##,,,,,o,,,,~~~~~,####,,,,,,,,,,,m,,,,####,,,,,,,,H,,O,,,,##
+##~~~~,,,m,,,,,,v,####~~~~~~~~~~~~~~~~####,u,,,,,,,,,,,,,,##
+##~~~~,,,,,,,g,,,,####~~~~~~~~~~~~~~~~####,,,,,,mg,,,,,,,,##
+##~Z~~,,,,,,,,,,,,####~~~~~~~~~~~~~~~~####,,c,,,,,,,,,c,u,##
+##~~~~,,,,g,u,,,,,,,,,,,,,,,,,,,,,,,,p####p,,,,,,,,,,,m,,p##
+##v,,,,v,,,,,,,,p,,,,,,,,m,,,,,,,,,,pp####pp,,,,,,,,,,,,pp##
+#############################,,#############################
+#############################,,#############################
+####t####y####t#########t##r#2,#r##t########t####r####t#####
+##q,,,,,,,,,,,,,,q####n,,,,,,,,,,,,,,n####p,,,,,,,,,,,,,,p##
+##,,,c,,,,B,,,,c,,####,p,,,,,,,,,,,,p,####,,,c,,,,,,,c,,,,##
+##,,,,,,,,,,,,,,,,####,,c,,,,,,,,,,c,,####,u,,,,,,D,,,,K,,##
+##,,,P,,c,,,,P,,,,####,,,m,,,K,,,,,,,,####,,,,,,,,,,,,,,,,##
+##,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,g,,,,,,,,,,,,,,,K,,,,,,,,,##
+##,,,,,cs,,,,,sc,,,,,,,,,,,g,,,,,,,m,,,,,,,,,,,,,,,,,g,,,u##
+##,,,,,,,,,,,,,,,,####,,c,,,,,,,,,,c,,####,,,c,,,,,,,c,,,,##
+##p,m,,,,,,,,,,,,p####p,,e,,,,,,,,,,,p####,m,,,,,u,,,,,,,,##
+##pp,,,,,,,,,m,,pp####pp,,,u,,,,,,,,pp####p,,,,,,,,,,,,m,p##
+#############################,,#############################
+#############################,,#############################
+####t####b####t#########t##b#1,#b##t#########t####b####t####
+##ppp,aa,,,,,,,ppp####n,,,,,,,,,,,,,,n####p,u,^^,,,,,^^,,p##
+##pp,,,,,,L,,u,,pp####,p,,,,,,,,,,,,p,####,,,,^^,,,,,^^u,,##
+##p,,,,,S,,,,,,,,p####p,,,c,,,,,,c,m,,####,,,,^^,,N,,^^,M,##
+##,,,,,,,,,,,,S,,,####,,m,,,,,,,,,,,,,####,,,,^^,,,,,^^,,,##
+##a,,S,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,^^,m,,,^^,,,##
+##a,,,,,,,,,S,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,^^,,,,,^^,,,##
+##p,,,,,,,,,,,,,,a####,,,,c,,,,,,c,,,,####,,,u^^,N,,,^^,,,##
+##pp,,,,,m,,,,,,pp####pn,u,,,,,,,,e,np####,m,,^^,,,,,^^m,,##
+##pppA,,,,,,,a,ppp####,,,,,,,,,,,,,,,,####p,,,^^,,u,,^^,,p##
+#############################,,#############################
+'''
+
+[entities.place]
+place = { name = "Below the temple", text = "Opening hours are complicated", music = "horror", heat = 0.5, once = true }
+ambient2 = { color = "#c4bcec", energy = 1.02 }
+[entities.air]
+prefab = "ambience-dungeon"
+[entities.drops]
+now_and_then = { sound = "drip", every = [2, 6], away = [2, 9], around = "player" }
+[entities.camera]
+at = [30, 6]
+camera2 = { height = 11.25, background = "#222222", pixel_perfect = "snap", smoothing = 0.12, limits = { position = [20, 0], size = [20, 12] } }
+
+[entities.land.tilemap]
+sets = ["sprites/dungeon/tiles.webp"]
+[[entities.land.tilemap.layers]]        # What it is made of. Lava and spikes hurt: src/fight.rs.
+cells = { at = [0, 0], rows = "$plan", legend = { "*" = "floor", "#" = "floor-under", t = "floor-under", b = "floor-under", r = "floor-under", y = "floor-under", "~" = "lava", Z = "lava", F = "lava", "^" = "spikes", w = "water" } }
+[[entities.land.tilemap.layers]]        # Lava shines by itself.
+lighting = "unlit"
+cells = { at = [0, 0], rows = "$plan", legend = { "~" = "lava", Z = "lava", F = "lava", "*" = "." } }
+[entities.walls]
+solid = {}
+[entities.walls.tilemap]
+sets = ["sprites/dungeon/tiles.webp"]
+[[entities.walls.tilemap.layers]]       # The lower halves of the walls,
+layer = 2
+by_y = true
+cells = { at = [0, 0], rows = "$plan", legend = { "#" = "wall", t = "wall", b = "wall", r = "wall", y = "wall", "*" = "." } }
+[[entities.walls.tilemap.layers]]       # the upper ones,
+layer = 2
+by_y = true
+order = 1
+cells = { at = [0, 1], rows = "$plan", legend = { "#" = "wall-top", t = "wall-top", b = "wall-top", r = "wall-top", y = "wall-top", "*" = "." } }
+[[entities.walls.tilemap.layers]]       # and what hangs on them.
+layer = 2
+by_y = true
+order = 0.1
+cells = { at = [0, 0], rows = "$plan", legend = { b = "banner-blue", r = "banner-red", y = "banner-green", "*" = "." } }
+[entities.torch]
+prefab = "flat-dungeon/torch"
+at = { letter = "t", rows = "$plan", corner = [0, 0.25] }
+
+# --------------------------------------------------------------------------------------------- the rooms, by their middle
+[entities.entrance]
+at = [30, 6]
+chamber = {}
+[entities.cellar]
+at = [10, 6]
+chamber = {}
+[entities.spikes]
+at = [50, 6]
+chamber = {}
+[entities.crossing]
+at = [30, 18]
+chamber = {}
+[entities.stones]
+at = [10, 18]
+chamber = {}
+[entities.bow-room]
+at = [50, 18]
+chamber = {}
+[entities.lava-hall]
+at = [30, 30]
+chamber = {}
+[entities.ore-room]
+at = [10, 30]
+chamber = {}
+[entities.ogre]
+at = [50, 30]
+chamber = {}
+[entities.great-hall]                   # With its doorway, so that one can step back into it. The first room at a place counts.
+at = [30, 54.2]
+chamber = { size = [30, 15.6] }
+[entities.antechamber]
+at = [30, 42]
+chamber = {}
+
+[entities.out]
+prefab = "door"
+at = [30, 0.3]
+door = { to = "wood/temple", way = [0, -1], size = [2, 0.8], sound = "world/stone-push" }
+
+# ------------------------------------------------------------------------------ gates, and what opens them (src/works.rs)
+[entities.first-gate]
+prefab = "gate"
+at = { letter = "1", rows = "$plan", corner = [0.5, -0.5] }
+gate = { when = "west-lever/trigger/on and east-lever/trigger/on" }
+[entities.west-lever]
+prefab = "lever"
+at = { letter = "L", rows = "$plan", corner = [0, -0.5] }
+trigger.says = "Far away a bolt goes back. The first gate has two."
+[entities.east-lever]
+prefab = "lever"
+at = { letter = "M", rows = "$plan", corner = [0, -0.5] }
+trigger.says = "Far away a bolt goes back. The first gate has two."
+[entities.second-gate]
+prefab = "locked"
+at = { letter = "2", rows = "$plan", corner = [0.5, -0.5] }
+[entities.plate]
+prefab = "plate"
+at = { letter = "P", rows = "$plan", corner = [0, 0] }
+[entities.stone]
+prefab = "stone"
+at = { letter = "s", rows = "$plan", corner = [0, -0.5] }
+[entities.key-chest]                    # It is there once both stones lie right.
+prefab = "chest"
+at = { letter = "B", rows = "$plan", corner = [0, -0.3] }
+chest = { holds = { key = 1 }, when = "plate-1/trigger/on and plate-2/trigger/on" }
+[entities.tip-bow]
+at = [50, 16]
+tip = { key = "shoot", text = "Shoot", size = [20, 12], when = "bag.bow" }
+[entities.bow-chest]                    # It is there once nobody is left in the room.
+prefab = "chest"
+at = { letter = "D", rows = "$plan", corner = [0, -0.3] }
+chest = { holds = { bow = 1, arrows = 12 }, when = "room == \"bow-room\" and foes == 0" }
+[entities.bridge-crystal]
+prefab = "crystal"
+at = { letter = "Y", rows = "$plan", corner = [0, -0.5] }
+[entities.bridge]
+at = [30, 28.5]
+bridge = { size = [2, 3], when = "bridge-crystal/trigger/on" }
+[entities.ore-crystal]
+prefab = "crystal"
+at = { letter = "Z", rows = "$plan", corner = [0, -0.5] }
+[entities.ore-bridge]
+at = [13, 32.5]
+bridge = { size = [3, 1], when = "ore-crystal/trigger/on" }
+[entities.ore-chest]
+prefab = "chest"
+at = { letter = "F", rows = "$plan", corner = [0, -0.3] }
+chest = { holds = { ore = 1 } }
+[entities.heart-chest]
+prefab = "chest"
+at = { letter = "E", rows = "$plan", corner = [0, -0.3] }
+chest = { holds = { heart-piece = 1 }, when = "room == \"ore-room\" and foes == 0" }
+[entities.cellar-chest]
+prefab = "chest"
+at = { letter = "A", rows = "$plan", corner = [0, -0.3] }
+chest = { holds = { coin = 15 } }
+[entities.frog-chest]
+prefab = "chest"
+at = { letter = "H", rows = "$plan", corner = [0, -0.3] }
+chest = { holds = { frog-key = 1 }, when = "room == \"ogre\" and foes == 0" }
+[entities.great-door]
+prefab = "locked"
+at = { letter = "3", rows = "$plan", corner = [0.5, -0.5] }
+gate = { lock = "frog-key" }
+
+# ---------------------------------------------------------------------------------------------------- who does not sleep
+[entities.slug]
+prefab = "foes-flat/slug"
+at = { letter = "S", rows = "$plan", corner = [0, -0.5] }
+[entities.bat]
+prefab = "foes/bat"
+at = { letter = "N", rows = "$plan", corner = [0, -0.5] }
+[entities.skeleton]
+prefab = "foes-flat/skeleton"
+at = { letter = "K", rows = "$plan", corner = [0, -0.5] }
+[entities.goblin]
+prefab = "foes-flat/goblin"
+at = { letter = "g", rows = "$plan", corner = [0, -0.5] }
+[entities.orc]
+prefab = "foes-flat/orc"
+at = { letter = "o", rows = "$plan", corner = [0, -0.5] }
+[entities.shaman]
+prefab = "foes-flat/shaman"
+at = { letter = "z", rows = "$plan", corner = [0, -0.5] }
+[entities.ogre-himself]
+prefab = "foes-flat/ogre"
+health.most = 90
+enemy_flat.harm = 24
+at = { letter = "O", rows = "$plan", corner = [0, -0.5] }
+[entities.broom]
+prefab = "broom"
+at = [30, 55]
+only = { when = "not party" }
+[entities.hall-door]                    # Whoever comes in here is seen.
+at = [30, 52.2]
+begins = { talk = "temple/hall", size = [26, 1.6], when = "not beaten and not seen.temple/hall" }
+[entities.hall-again]
+at = [30, 52.2]
+begins = { talk = "temple/again", size = [26, 1.6], when = "not beaten and broom/guardian/does == \"sleeps\"" }
+
+# --------------------------------------------------------------------------------------------------------------- things
+[entities.pot]
+prefab = "pot"
+at = { letter = "p", rows = "$plan", corner = [0, -0.5] }
+[entities.column]
+prefab = "flat-dungeon/column"
+at = { letter = "c", rows = "$plan", corner = [0, -0.5] }
+[entities.skull]
+at = { letter = "u", rows = "$plan", corner = [0, -0.5] }
+sprite = { image = "sprites/dungeon/things.webp", frame = "skull", layer = 1, order = 0.3 }
+[entities.rubble]
+at = { letter = "m", rows = "$plan", corner = [0, -0.5] }
+sprite = { image = "sprites/stuff.webp", frame = "rubble", layer = 1, order = 0.3, tint = "#b9a3b4" }
+[entities.candle]
+prefab = "candle"
+at = { letter = "n", rows = "$plan", corner = [0, -0.5] }
+[entities.barrel]
+at = { letter = "a", rows = "$plan", corner = [0, -0.5] }
+sprite = { image = "sprites/town/things.webp", frame = "barrel", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [0.8, 0.6], offset = [0, 0.3] }
+[entities.shimmer]
+prefab = "shimmer"
+at = { letter = "v", rows = "$plan", corner = [0, -0.5] }
+[entities.broken-pillar]
+at = { letter = "e", rows = "$plan", corner = [0, -0.5] }
+sprite = { image = "sprites/stuff.webp", frame = "pillar-broken", pivot = [0.5, 1], flip_y = true, layer = 2, by_y = true, lighting = "shadowless", tint = "#cdb4c4" }
+collider2 = { shape.box.size = [0.9, 0.5], offset = [0, 0.25] }
+[entities.monk]
+at = { letter = "q", rows = "$plan", corner = [0, -0.5] }
+sprite = { image = "sprites/town/things.webp", frame = "stone-monk", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [0.9, 0.6], offset = [0, 0.3] }
+[entities.cot]                          # Even an ogre sleeps.
+at = { letter = "k", rows = "$plan", corner = [0, -0.5] }
+sprite = { image = "sprites/stuff.webp", frame = "cot-red", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [1, 1.2], offset = [0, 0.6] }
+[entities.supper]
+at = { letter = "h", rows = "$plan", corner = [0, -0.5] }
+sprite = { image = "sprites/town/things.webp", frame = "pot-soup", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [0.8, 0.5], offset = [0, 0.25] }
+[entities.brazier]
+prefab = "flat-dungeon/brazier"
+at = { letter = "x", rows = "$plan", corner = [0, -0.5] }
+[entities.frog]
+at = { letter = "f", rows = "$plan", corner = [0, -0.5] }
+sprite = { image = "sprites/town/things.webp", frame = "statue-frog", layer = 2, by_y = true }
+collider2 = { shape.box.size = [1.6, 0.7], offset = [0, 0.35] }
+[entities.letterbox]
+prefab = "letterbox"
+at = [33.6, 43]
+[entities.plaque]
+at = [26.4, 43]
+sprite = { image = "sprites/stuff.webp", frame = "plaque", layer = 2, by_y = true }
+collider2 = { shape.box.size = [2.4, 0.6], offset = [0, 0.3] }
+usable = { text = "Read", at = [0, 0.4, 0], reach = 1.7 }
+speaker = { name = "An old stone", talk = "small/plaque", voice = "", portrait = "" }
+[entities.puzzle-plaque]
+at = [15.4, 14.3]
+sprite = { image = "sprites/stuff.webp", frame = "notice", layer = 2, by_y = true }
+usable = { text = "Read", at = [0, 0.2, 0], reach = 1.5 }
+speaker = { name = "A board", talk = "small/stones", voice = "", portrait = "" }
+[entities.glow]                         # Of the lava.
+at = [[25, 28.5], [30, 28.5], [35, 28.5], [4, 28.5], [14, 32.5]]
+light2 = { color = "#ff6a3c", radius = 5, energy = 0.65, shadows = false }
+[entities.throne]                       # Nobody has sat on it for sixty years. He is too large.
+at = [30, 58.6]
+sprite = { image = "sprites/stuff.webp", frame = "throne", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [1.8, 0.7], offset = [0, 0.35] }
+[entities.pillar]
+at = [[20.5, 57.4], [39.5, 57.4], [20.5, 52.2], [39.5, 52.2]]
+sprite = { image = "sprites/stuff.webp", frame = "pillar-pale", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [0.9, 0.6], offset = [0, 0.3] }
+[entities.broken]
+at = [[24.4, 58.6], [35.6, 58.6]]
+sprite = { image = "sprites/stuff.webp", frame = "pillar-broken", pivot = [0.5, 1], flip_y = true, layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [0.9, 0.6], offset = [0, 0.3] }
+[entities.offering]                     # Somebody still comes.
+at = [[27.6, 58.9], [32.6, 58.8], [28.2, 58.5]]
+sprite = { image = "sprites/stuff.webp", frame = "candle", layer = 2, by_y = true, lighting = "unlit" }
+light2 = { color = "#ffb45c", radius = 2.6, energy = 0.7, shadows = false }
+[entities.hall-brazier]
+prefab = "flat-dungeon/brazier"
+at = [[24.5, 50.6], [35.5, 50.6]]
+[entities.moon]                         # A hole in the roof of the great hall.
+at = [30, 56]
+light2 = { color = "#a9c8ff", radius = 9, energy = 0.95, shadows = false }
+[entities.throne-pool]
+at = [[18.4, 58], [41.6, 58], [18.4, 51.6], [41.6, 51.6]]
+light2 = { color = "#5fb8d8", radius = 3.6, energy = 0.5, shadows = false }
+[entities.dust]
+breeze = { clip = "dust", size = [20, 11], every = 2.6, ticks = 24, follows = true }

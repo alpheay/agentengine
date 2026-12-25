@@ -1,0 +1,3 @@
+# A wide picture for a wall. Its back is at the origin, so hang it at a height of 1.7.
+spawned = true
+mesh.model.file = "models/home/picture.glb"

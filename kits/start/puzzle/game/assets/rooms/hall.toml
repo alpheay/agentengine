@@ -1,0 +1,18 @@
+# `living.toml` explains each line.
+title = "The hall"
+order = 4
+light = "puzzle/light-evening"
+walls = "textures/home/rose.webp"
+floor = { like = "concrete-floor", color = "#ffdcb8", tile = 6 }
+rug = { like = "carpet-light", color = "#b9a3e0" }
+color = "#d8cabb"
+ground = { like = "meadow", color = "#e8c08a" }
+season = "autumn"
+low = ["nature/path-1", "nature/path-2", "nature/bush-small", "nature/stone", "nature/pumpkin", "nature/tall-grass"]
+high = ["nature/pine-small", "nature/bush-big", "nature/oak-small", "nature/lantern-post"]
+hang = ["home/picture", "home/window", "puzzle/clock"]
+[heavy]
+1 = { prefab = "home/table-small", size = 1.5 }
+2 = { prefab = "home/bookcase", size = 0.85, tall = true }
+3 = { prefab = "home/cabinet-small", size = 1.5 }
+4 = { prefab = "home/armchair" }

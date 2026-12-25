@@ -1,0 +1,36 @@
+about = "Seven planets, one with rings, and four asteroids that are solid, for a scene in space."
+tags = ["space", "planet", "asteroid", "moon", "rock", "scenery", "backdrop", "level", "stars"]
+use = """
+# In a scene. The sky with stars is part of the engine.
+[entities.sky]
+sky = { mood = "space", sun = [28, 128], ambient = 5 }
+
+# About 100 m large. Far away and made larger it is a planet in the sky; small and near it is a moon to fly around.
+[entities.home]
+prefab = "space/planet-green"       # Or planet-desert, planet-moon, planet-giant, planet-ringed, planet-violet, planet-ember.
+at = [-250, 90, -620]               # One that is lower than -100 needs `floor = -1000` at the top of the scene.
+transform.scale = [4, 4, 4]
+
+# About 7 m large, and solid. Turn and scale each one differently.
+[entities.rock-1]
+prefab = "space/asteroid-1"         # Up to asteroid-4.
+at = [10, 0, -30]
+transform.rotation = [30, 10, 50]
+transform.scale = [1.4, 1.4, 1.4]
+
+# The camera has to see that far:
+[entities.camera]
+camera.far = 6000
+"""
+
+[picture]
+view = "camera"
+
+[[from]]
+files = ["assets/models/space"]
+title = "Ultimate Space Kit"
+author = "Quaternius"
+licence = "CC0-1.0"
+source = "https://quaternius.com/packs/ultimatespacekit.html"
+date = "2026-12-24"
+changed = "in metres, one mesh each: art/make.sh. An asteroid is two of the rocks in each other."

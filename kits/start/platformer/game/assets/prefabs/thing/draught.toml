@@ -1,0 +1,3 @@
+# Air that rises. The size comes from the plan.
+spawned = true
+gust = { blow = [0, 1], speed = 7 }

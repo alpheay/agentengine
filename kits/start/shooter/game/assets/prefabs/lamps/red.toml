@@ -1,0 +1,5 @@
+# When something is wrong.
+spawned = true
+extends = "lamps/low"
+parts.panel.material.emission = "#ff6a50"
+parts.light.light.color = "#ff3a22"

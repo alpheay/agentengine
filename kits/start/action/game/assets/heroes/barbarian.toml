@@ -1,0 +1,10 @@
+# Slow and hard. He holds the shaft before him, but it does not stop much.
+order = 2
+name = "Barbarian"
+text = "An axe for two hands. Slow blows that nobody stands up to."
+prefab = "heroes/barbarian"
+weapons = [
+    { name = "Battle axe", prefab = "blades/battle-axe", harm = 22 },
+    { name = "War hammer", prefab = "blades/war-hammer", harm = 29 },
+    { name = "Emberfall", prefab = "keep/emberfall", harm = 37 },
+]

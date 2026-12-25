@@ -1,0 +1,32 @@
+== hello
+if party:
+    hilda: Have you eaten? You have not eaten. Eat.
+else if quest.round.open and not quest.round.hilda:
+    -> letter
+else:
+    -> bed
+
+== letter
+you: A letter for Hilda. From ... Hilda?
+[take letter] [sound ui/tick]
+hilda: Oh! From me. I write to myself. Somebody has to.
+hilda: "Dear Hilda, you are doing very well. Also, buy onions."
+hilda: She is always so *thoughtful*.
+[quest round hilda] [give riceball]
+hilda: And you look hungry. Eat that when your hearts run low. It lies in your bag.
+
+== bed
+if not seen.bed:
+    hilda: This is the Snoring Carp. The carp is the only one who sleeps through the evening.
+in turn:
+    - hilda: A bed is ten coins. Breakfast is there whether you want it or not.
+    - hilda: Ten coins for a bed. You know the way.
+> Good night. [needs bag.coin >= 10: you have only {bag.coin} coins]
+    [take coin 10] [send sleep 8]
+    hilda: Sleep well, dear.
+    -> end
+> What do you hear about the temple?
+    in turn:
+        - hilda: That it has a guardian. That he is as large as a barn. And that he never, *ever* comes to breakfast.
+        - hilda: My mother said he was put there to watch over the lake. Nobody told him for how long.
+> Not today. [bye]

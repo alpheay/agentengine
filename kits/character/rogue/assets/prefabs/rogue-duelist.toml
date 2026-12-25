@@ -1,0 +1,8 @@
+# Black hair, a red coat and one thin blade.
+extends = "rogue"
+spawned = true
+remove = ["parts.second", "parts.dagger"]
+animator.graph = "fighter"
+look.colors = { "#076654" = "#8a2433", "#009056" = "#c4473d", "#9c5b45" = "#33292b", "#f5bc97" = "#d9a27c" }
+build = { height = 1.03, width = 0.95 }
+parts.dagger.prefab = "blades/rapier"

@@ -1,0 +1,6 @@
+# Three jars.
+spawned = true
+mesh.model.file = "models/home/jars.glb"
+surface = "stone"
+collider = { shape.box.size = [0.78, 0.39, 0.34], offset = [0.06, 0.2, 0.01] }
+body = { mass = 1 }

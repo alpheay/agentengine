@@ -1,0 +1,39 @@
+about = "105 white pictures for rules, cards, tokens, bars and maps, for any colour: sword, shield, heart, potion, move, coin, bolt, star, fire, snow, cards, dice, chess men, houses, goods, arrows, locks, keys and more, in one small file."
+tags = ["icon", "icons", "symbol", "sword", "shield", "heart", "potion", "coin", "energy", "mana", "card", "board", "hud", "inventory", "status", "map", "arrow", "check"]
+world = "any"
+made = "The pictures that the pack lacks (bolt, coin, star, drop, leaf, snow, sun, moon, target, key, gem, eye, axe, wand and so on) are drawn by art/icons.py."
+use = """
+# In a scene, white or in any colour. The names are in assets/sprites/icons.toml.
+[entities.heart]
+at = [2, 1]
+sprite = { image = "sprites/icons.webp", frame = "heart", size = [0, 0.6], tint = "#ff5d5d" }
+
+// In the interface, with this at the top of the file:
+use crate::kit::icons;
+use agentengine_game::ui::Align;
+
+ui.align(Align::Center).gap(6).row(|ui| {
+    icons::show(ui, "coin", 26., Color::hex(0xffd75eff));
+    ui.label("120");
+});
+// And on a canvas, such as that of a frame:
+ui.canvas(64., 64., |canvas, size| icons::draw(canvas, "sword", Rect2::new(Vec2::ZERO, size), Color::WHITE));
+
+# Names: sword axe bow wand hammer shield armour boot ring heart heart-broken skull potion potion-half potion-empty fire
+# snow bolt drop leaf sun moon star move right swap again clockwise back curve target eye coin gem dollar key lock
+# lock-open pouch crown laurel book scroll hourglass flag boom camp puzzle apple iron log planks wheat wood house church
+# farm gate tower wall watchtower person pawn pawns hand token card cards deck shuffle draw discard dice die-1 .. die-6
+# hearts: heart clubs diamonds spades king queen rook bishop knight hexagon notes note check cross plus minus menu.
+"""
+
+[picture]
+script = "step 2"
+
+[[from]]
+files = ["assets/sprites/icons.webp"]
+title = "Board Game Icons"
+author = "Kenney"
+licence = "CC0-1.0"
+source = "https://kenney-assets.itch.io/board-game-icons"
+date = "2026-12-24"
+changed = "80 of them, packed as white pictures"

@@ -1,0 +1,3 @@
+# A red banner with a shield and swords, on a wall.
+spawned = true
+mesh.model.file = "models/dungeon/banner-shield-red.glb"

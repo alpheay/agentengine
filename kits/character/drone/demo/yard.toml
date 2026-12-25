@@ -1,0 +1,26 @@
+# `demo.rs` lets them fly around the yard and shoot at the crates.
+[entities.sky]
+sky = { mood = "dusk", occlusion = 1, smoothing = "best" }
+[entities.floor]
+at = [0, -0.5, 0]
+mesh.box.size = [60, 1, 60]
+material = { color = "#8a93a0", texture = "grid", tile = 1 }
+solid = {}
+[entities.crate]
+at = [[-0.55, 0.5, 0], [0.55, 0.5, 0], [0, 1.5, 0.05]]
+mesh.box.size = [1, 1, 1]
+material = { color = "#c79257", roughness = 0.8 }
+solid = {}
+[entities.drone]
+prefab = "drone"
+at = [4, 1, 0]
+[entities.drone-dark]
+prefab = "drone-dark"
+at = [-4, 1.6, 0]
+[entities.drone-blue]
+prefab = "drone-blue"
+at = [0, 1.4, -4]
+[entities.camera]
+at = [0, 3.4, 9.5]
+transform.rotation = [-14, 0, 0]
+camera.fov = 45

@@ -1,0 +1,36 @@
+# The mast over which the orders went out, 20 metres high.
+spawned = true
+[parts.foot]
+at = [0, 1.5, 0]
+mesh.cylinder = { radius = 2.4, height = 3 }
+material = { like = "metal-worn", color = "#4b586b" }
+[parts.mast]
+at = [0, 9, 0]
+mesh.cylinder = { radius = 0.45, height = 15 }
+material = { color = "#8894a8", metallic = 0.5, roughness = 0.4 }
+[parts.band]
+at = [[0, 6, 0], [0, 10, 0], [0, 14, 0]]
+mesh.cylinder = { radius = 0.62, height = 0.5 }
+material = { color = "#ff7a2e", roughness = 0.5 }
+[parts.dish]
+at = [0, 17.5, 0.6]
+transform.rotation = [118, 0, 0]
+mesh.cone = { radius = 4.6, height = 1.9 }
+material = { color = "#d3dbe6", roughness = 0.45 }
+[parts.dish.parts.arm]
+at = [0, -2.2, 0]
+mesh.cylinder = { radius = 0.1, height = 3 }
+material = { color = "#3a4354" }
+[parts.dish.parts.eye]
+at = [0, -3.8, 0]
+mesh.ball.radius = 0.35
+material = { color = "#200400", emission = "#ff4a2a", energy = 5 }
+[parts.arm]
+at = [[1.6, 12, 0], [-1.6, 12, 0]]
+mesh.box.size = [3, 0.16, 0.16]
+material = { color = "#5b6472", metallic = 0.5, roughness = 0.4 }
+[parts.panel]
+at = [[3.4, 12, 0], [-3.4, 12, 0]]
+transform.rotation = [-30, 0, 0]
+mesh.box.size = [2.2, 0.08, 3.4]
+material = { color = "#1c3f8f", metallic = 0.3, roughness = 0.2 }

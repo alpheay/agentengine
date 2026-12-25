@@ -1,0 +1,39 @@
+# Four knights from one model.
+[entities.sky]
+prefab = "light-golden"
+sky.sun = [24, 235]
+[entities.yard]
+prefab = "dungeon/set"
+at = [-13.5, 0, 8.5]
+plan.floor = "dirt"
+plan.rows = """
+##L#F#L##
+#b.....c#
+#.......#
+#.......#
+#.......#
+"""
+[entities.camera]
+at = [0, 1.4, 6.0]
+transform.rotation = [-5, 0, 0]
+camera.fov = 34
+
+[entities.knight]
+prefab = "knight"
+at = [-0.75, 0, 1.55]
+transform.rotation = [0, 205, 0]
+animator.state = "strike"
+[entities.knight-blue]
+prefab = "knight-blue"
+at = [0.95, 0, 0.7]
+transform.rotation = [0, 170, 0]
+animator.state = "block"
+[entities.knight-guard]
+prefab = "knight-guard"
+at = [-2.5, 0, -0.9]
+transform.rotation = [0, 170, 0]
+[entities.knight-black]
+prefab = "knight-black"
+at = [2.7, 0, -0.9]
+transform.rotation = [0, 205, 0]
+animator.state = "heavy"

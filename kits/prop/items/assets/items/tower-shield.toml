@@ -1,0 +1,12 @@
+name = "Tower Shield"
+text = "A door that somebody taught to walk. Slowly."
+kind = "shield"
+cell = [1, 2]
+rank = 2
+worth = 260
+weight = 11
+prefab = "shields/tower"
+lies = { scale = 0.94 }
+place = "other"
+adds = { armour = 6, guard = 80 }
+times = { speed = 0.88 }

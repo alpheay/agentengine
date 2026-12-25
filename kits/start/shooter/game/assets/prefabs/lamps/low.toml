@@ -1,0 +1,5 @@
+# A lamp under a ceiling of 3 metres. The other lamps are the same in other colours.
+spawned = true
+extends = "base/lamp"
+parts.panel.material = { emission = "#cfe4ff", energy = 3 }
+parts.light = { at = [0, 2.35, 0], light.color = "#bcd8ff" }

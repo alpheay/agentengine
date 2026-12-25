@@ -1,0 +1,36 @@
+# The hall of `camera/behind` without its roof, seen from above.
+[values]
+map = """
+#F##T##F##T##F###
+#1..........#...#
+T...o...o...'.#.T
+#.b.........#.#2#
+T...o...o...#.#.T
+#c.>>......4'...#
+#####T####T###F##
+"""
+above = """
+#################
+#-----------#
+#-----------#
+#-----------#
+#-----------#
+#--  ....3..#
+#############
+"""
+
+[entities.sky]
+prefab = "light-dungeon"
+sky = { shadows = false, sun_energy = 0, ambient = 4.5 }
+[entities.level]
+prefab = "dungeon/set"
+plan = { rows = "$map", upper = ["$above"], legend = { 1 = {}, 2 = {}, 3 = { floor = "wood" }, 4 = {} } }
+
+[entities.camera]
+prefab = "camera-top"
+rig.target = "hero"
+
+[entities.hero]
+at = { letter = "1", rows = "$map", step = 3 }
+prefab = "knight"
+top_down = { player = true }

@@ -1,0 +1,5 @@
+# A log with moss, 2.6 metres long, along X.
+spawned = true
+mesh.model.file = "models/nature/log.glb"
+surface = "wood"
+collider = { shape.capsule = { radius = 0.25, height = 2.6 }, offset = [0, 0.26, 0], rotation = [0, 0, 90] }

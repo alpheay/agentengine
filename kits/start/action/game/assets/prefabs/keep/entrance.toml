@@ -1,0 +1,8 @@
+# The gate through which the hero came. It has fallen shut behind him, and nothing opens it.
+spawned = true
+mesh.model.file = "models/dungeon/doorway.glb"
+surface = "stone"
+collider = { shape.box.size = [3, 3, 0.6], offset = [0, 1.5, 0] }
+[parts.bars]
+mesh.model.file = "models/dungeon/gate.glb"
+surface = "metal"

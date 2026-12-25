@@ -1,0 +1,60 @@
+# The day that passes: from morning to evening. Between two hours it goes over slowly.
+
+# `sky` dyes the pictures of the day, `night` is how much of the night is over them, `light` falls on the ground and on all
+# that runs there, and `lamps` is how bright lamps are.
+[[hours]]
+hour = 4
+sky = "#8f8fd8"
+night = 1
+light = "#8fa4ff"
+energy = 0.55
+lamps = 1
+[[hours]]
+hour = 6
+sky = "#ffb9a8"
+night = 0.25
+light = "#ffc8c0"
+energy = 0.85
+lamps = 0.6
+[[hours]]
+hour = 8
+sky = "#fff2e0"
+night = 0
+light = "#fff4e6"
+energy = 1
+lamps = 0
+[[hours]]
+hour = 10
+sky = "#ffffff"
+night = 0
+light = "#ffffff"
+energy = 1
+lamps = 0
+[[hours]]
+hour = 16
+sky = "#ffffff"
+night = 0
+light = "#ffffff"
+energy = 1
+lamps = 0
+[[hours]]
+hour = 18.2
+sky = "#ffb27c"
+night = 0.05
+light = "#ffcf9e"
+energy = 0.95
+lamps = 0.5
+[[hours]]
+hour = 19.6
+sky = "#c67fae"
+night = 0.5
+light = "#c9a0e0"
+energy = 0.75
+lamps = 0.9
+[[hours]]
+hour = 21
+sky = "#8f8fd8"
+night = 1
+light = "#8fa4ff"
+energy = 0.55
+lamps = 1

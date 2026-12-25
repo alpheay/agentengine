@@ -1,0 +1,17 @@
+== hello
+if party:
+    nils: We are allowed to stay up!
+    nele: Until he falls asleep. He is a *guardian*. He never sleeps!
+    -> end
+in turn:
+    - nils: We are not allowed into the wood.
+      nele: Because of the racoons.
+      nils: They run straight on. If you step aside, they hit a tree.
+      nele: We have *never* seen that.
+      nils: Eleven times, never.
+    - nele: There are coins in some of the jars.
+      nils: We have never broken one either.
+      nele: You have a *sword*. Nobody asks somebody with a sword.
+    - nils: In the temple there is a stone that one can push.
+      nele: And if it gets stuck, one goes out and in again, and it is back.
+      nils: Our cousin told us. He was *never* there.

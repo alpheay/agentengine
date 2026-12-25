@@ -1,0 +1,205 @@
+# All that the hero can do. From above: on the ground, in the air, and the rest.
+[entities.camera]
+at = [8.5, 6.4]
+camera2 = { height = 9.8, background = "#c3e3ff" }
+[entities.behind]
+prefab = "platformer/behind-hills"
+at = [0, 2.4]
+[entities.level]
+solid = {}
+[entities.level.tilemap]
+sets = ["sprites/platformer/grass.webp", "sprites/platformer/things.webp"]
+[[entities.level.tilemap.layers]]
+cells.at = [-1, 0]
+cells.rows = [
+    "....................",
+    "....................",
+    "<=================>.",
+    "....................",
+    "....................",
+    "<=================>.",
+    "....................",
+    "....................",
+    "####################",
+    "####################",
+    "####################",
+]
+cells.legend = { "#" = "ground", "=" = "ledge", "<" = "ledge", ">" = "ledge" }
+[entities.idle]
+prefab = "hero"
+at = [1.0, 9]
+[entities.idle-name]
+at = [1.0, 8.38]
+text2 = { text = "idle", size = 0.42, outline = "#353541", outline_width = 0.07, layer = 9 }
+[entities.walk]
+prefab = "hero"
+at = [3.5, 9]
+sprite.image = "sprites/hero/pink.webp"
+sprite_animation.clip = "walk"
+[entities.walk-name]
+at = [3.5, 8.38]
+text2 = { text = "walk", size = 0.42, outline = "#353541", outline_width = 0.07, layer = 9 }
+[entities.run]
+prefab = "hero"
+at = [6.0, 9]
+sprite.image = "sprites/hero/purple.webp"
+sprite_animation.clip = "run"
+[entities.run-name]
+at = [6.0, 8.38]
+text2 = { text = "run", size = 0.42, outline = "#353541", outline_width = 0.07, layer = 9 }
+[entities.skid]
+prefab = "hero"
+at = [8.5, 9]
+sprite.image = "sprites/hero/yellow.webp"
+sprite_animation.clip = "skid"
+sprite_animation.then = "skid"
+[entities.skid-name]
+at = [8.5, 8.38]
+text2 = { text = "skid", size = 0.42, outline = "#353541", outline_width = 0.07, layer = 9 }
+[entities.push]
+prefab = "hero"
+at = [11.0, 9]
+sprite.image = "sprites/hero/beige.webp"
+sprite_animation.clip = "push"
+[entities.push-name]
+at = [11.0, 8.38]
+text2 = { text = "push", size = 0.42, outline = "#353541", outline_width = 0.07, layer = 9 }
+[entities.crawl]
+prefab = "hero"
+at = [13.5, 9]
+sprite_animation.clip = "crawl"
+[entities.crawl-name]
+at = [13.5, 8.38]
+text2 = { text = "crawl", size = 0.42, outline = "#353541", outline_width = 0.07, layer = 9 }
+[entities.crouch]
+prefab = "hero"
+at = [16.0, 9]
+sprite.image = "sprites/hero/pink.webp"
+sprite_animation.clip = "crouch"
+sprite_animation.then = "crouch"
+[entities.crouch-name]
+at = [16.0, 8.38]
+text2 = { text = "crouch", size = 0.42, outline = "#353541", outline_width = 0.07, layer = 9 }
+[entities.jump]
+prefab = "hero"
+at = [1.0, 6.35]
+sprite.image = "sprites/hero/purple.webp"
+sprite_animation.clip = "jump"
+sprite_animation.then = "jump"
+character2.gravity_scale = 0
+[entities.jump-name]
+at = [1.0, 5.38]
+text2 = { text = "jump", size = 0.42, outline = "#353541", outline_width = 0.07, layer = 9 }
+[entities.fall]
+prefab = "hero"
+at = [3.5, 6.45]
+sprite.image = "sprites/hero/yellow.webp"
+sprite_animation.clip = "fall"
+character2.gravity_scale = 0
+[entities.fall-name]
+at = [3.5, 5.38]
+text2 = { text = "fall", size = 0.42, outline = "#353541", outline_width = 0.07, layer = 9 }
+[entities.flip]
+prefab = "hero"
+at = [6.0, 6.5]
+sprite.image = "sprites/hero/beige.webp"
+sprite_animation.clip = "flip"
+sprite_animation.then = "flip"
+character2.gravity_scale = 0
+[entities.flip-name]
+at = [6.0, 5.38]
+text2 = { text = "flip", size = 0.42, outline = "#353541", outline_width = 0.07, layer = 9 }
+[entities.land]
+prefab = "hero"
+at = [8.5, 6]
+sprite_animation.clip = "land"
+sprite_animation.then = "land"
+[entities.land-name]
+at = [8.5, 5.38]
+text2 = { text = "land", size = 0.42, outline = "#353541", outline_width = 0.07, layer = 9 }
+[entities.wall]
+prefab = "hero"
+at = [11.0, 6.3]
+sprite.image = "sprites/hero/pink.webp"
+sprite_animation.clip = "wall"
+character2.gravity_scale = 0
+[entities.wall-name]
+at = [11.0, 5.38]
+text2 = { text = "wall", size = 0.42, outline = "#353541", outline_width = 0.07, layer = 9 }
+[entities.climb]
+prefab = "hero"
+at = [13.5, 6.3]
+sprite.image = "sprites/hero/purple.webp"
+sprite_animation.clip = "climb"
+character2.gravity_scale = 0
+[entities.climb-name]
+at = [13.5, 5.38]
+text2 = { text = "climb", size = 0.42, outline = "#353541", outline_width = 0.07, layer = 9 }
+[entities.swim]
+prefab = "hero"
+at = [16.0, 6.4]
+sprite.image = "sprites/hero/yellow.webp"
+sprite_animation.clip = "swim"
+character2.gravity_scale = 0
+[entities.swim-name]
+at = [16.0, 5.38]
+text2 = { text = "swim", size = 0.42, outline = "#353541", outline_width = 0.07, layer = 9 }
+[entities.strike]
+prefab = "hero"
+at = [1.0, 3]
+sprite.image = "sprites/hero/beige.webp"
+sprite_animation.clip = "strike"
+sprite_animation.then = "strike"
+[entities.strike-name]
+at = [1.0, 2.38]
+text2 = { text = "strike", size = 0.42, outline = "#353541", outline_width = 0.07, layer = 9 }
+[entities.throw]
+prefab = "hero"
+at = [3.5, 3]
+sprite_animation.clip = "throw"
+sprite_animation.then = "throw"
+[entities.throw-name]
+at = [3.5, 2.38]
+text2 = { text = "throw", size = 0.42, outline = "#353541", outline_width = 0.07, layer = 9 }
+[entities.dash]
+prefab = "hero"
+at = [6.0, 3]
+sprite.image = "sprites/hero/pink.webp"
+sprite_animation.clip = "dash"
+sprite_animation.then = "dash"
+[entities.dash-name]
+at = [6.0, 2.38]
+text2 = { text = "dash", size = 0.42, outline = "#353541", outline_width = 0.07, layer = 9 }
+[entities.cheer]
+prefab = "hero"
+at = [8.5, 3]
+sprite.image = "sprites/hero/purple.webp"
+sprite_animation.clip = "cheer"
+[entities.cheer-name]
+at = [8.5, 2.38]
+text2 = { text = "cheer", size = 0.42, outline = "#353541", outline_width = 0.07, layer = 9 }
+[entities.hurt]
+prefab = "hero"
+at = [11.0, 3]
+sprite.image = "sprites/hero/yellow.webp"
+sprite_animation.clip = "hurt"
+sprite_animation.then = "hurt"
+[entities.hurt-name]
+at = [11.0, 2.38]
+text2 = { text = "hurt", size = 0.42, outline = "#353541", outline_width = 0.07, layer = 9 }
+[entities.die]
+prefab = "hero"
+at = [13.5, 3]
+sprite.image = "sprites/hero/beige.webp"
+sprite_animation.clip = "die"
+sprite_animation.then = "die"
+[entities.die-name]
+at = [13.5, 2.38]
+text2 = { text = "die", size = 0.42, outline = "#353541", outline_width = 0.07, layer = 9 }
+[entities.leave]
+prefab = "hero"
+at = [16.0, 3]
+sprite_animation.clip = "leave"
+[entities.leave-name]
+at = [16.0, 2.38]
+text2 = { text = "leave", size = 0.42, outline = "#353541", outline_width = 0.07, layer = 9 }

@@ -1,0 +1,90 @@
+about = "A pixel village seen from above: four lands with ways, water, docks and fences that find their edges, 14 houses, trees, market stalls and goods, two ninjas with sword, roll and swimming, 15 people with clips for all sides, 10 monsters and 8 animals."
+tags = ["town", "village", "top-down", "pixel", "pixel art", "rpg", "adventure", "farm", "tiles", "tileset", "grass", "path", "water", "snow", "sand", "house", "shop", "market", "tree", "fence", "ninja", "villager", "people", "npc", "monster", "animal", "cow", "chicken", "dog", "cat", "horse", "coin", "potion", "four directions", "japan"]
+world = "flat"
+made = "Packed by art/town.py, which sorts the edges for the engine, puts the sword into the blows, and makes the clips hurt and die."
+use = """
+# A village out of two plans in a flat scene: `land` is the ground, and `stands` has what is on it.
+[values]
+land = '''
+,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,#,,,,,,,,,,,,,,,,,,,
+########################
+########################
+,,,,,,,,,##,,,~~~~~~~~~~
+,,,,,,,,,####===~~~~~~~~
+,,,,,,,,,,,,,,~~~~~~~~~~
+,,,,,,,,,,,,,,,,~~~~~~~~
+'''
+stands = '''
+........................
+.O.............O....O...
+........................
+....H.........m.........
+...................d....
+.........n..............
+...............c........
+........................
+.fffffff................
+.f.....f..d.............
+.fffffff................
+'''
+[entities.camera]
+at = [12, 5.6]
+camera2 = { height = 11.25, background = "#aabd3e", pixel_perfect = "snap" }    # 4 pixels for one at 720p, 6 at 1080p.
+
+[entities.land]
+solid = {}                                # For the water and the fences.
+[entities.land.tilemap]
+sets = ["sprites/town/tiles.webp"]
+[[entities.land.tilemap.layers]]          # Also meadow with path-meadow, sand with path-sand and sea, snow with path-snow.
+cells = { at = [0, 0], rows = "$land", legend = { "," = "grass", "#" = "path", "~" = "water", "=" = "dock" } }
+[[entities.land.tilemap.layers]]          # `by_y`: who stands lower is before them. Also palisade, wall, sunflower, tuft ..
+layer = 2
+by_y = true
+cells = { at = [0, 0], rows = "$stands", legend = { f = "fence", d = "daisy", "*" = "." } }
+
+[entities.player]
+prefab = "town/ninja"                     # Or ninja-green. Its origin is the ground, half a cell lower than the letter.
+at = { letter = "n", rows = "$stands", corner = [0, -0.5] }
+[entities.mother]                         # boy villager girl farmer mother princess old-man grandpa master monk noble hunter ..
+prefab = "town/mother"
+at = { letter = "m", rows = "$stands", corner = [0, -0.5] }
+[entities.cat]                            # cat-white dog chicken hen cow horse pig, and monsters: bamboo racoon skull spirit ..
+prefab = "town/cat"
+at = { letter = "c", rows = "$stands", corner = [0, -0.5] }
+[entities.house]                          # The letter is at its door. Also dojo inn smithy bakery kitchen farm hut igloo ..
+prefab = "town/house"
+at = { letter = "H", rows = "$stands", corner = [0.5, -0.5] }
+[entities.oak]                            # Also cherry tree pine grove, and stall, gate, chest and coin.
+prefab = "town/oak"
+at = { letter = "O", rows = "$stands", corner = [0, -0.5] }
+[entities.barrel]                         # All else by its name in assets/sprites/town/things.toml: goods, signs, statues ..
+at = [7.5, 7.2]
+sprite = { image = "sprites/town/things.webp", frame = "barrel-apples", layer = 2, by_y = true }
+
+# To walk, take `move/flat-top-down`, and give the player
+#     flat_top_down = { player = true, dash = true }
+#     walks = { faces = "four" }
+# and all others that walk, monsters too,
+#     flat_top_down = { speed = 1.5 }
+#     walks = { faces = "four", clips = ["idle", "walk", "hurt", "die"] }    # Animals have only `faces = "two"`.
+
+# A blow, in `step`: the clip for the side on which it looks tells `hit` when the sword is there.
+#     world.get_mut::<SpriteAnimation>(player).unwrap().restart("strike-side");
+"""
+
+[picture]
+scene = "demo"
+script = "step 40"
+
+[[from]]
+files = ["assets/sprites/town"]
+title = "Ninja Adventure Asset Pack"
+author = "Pixel-Boy and AAA"
+licence = "CC0-1.0"
+source = "https://pixel-boy.itch.io/ninja-adventure-asset-pack"
+date = "2026-12-24"
+changed = "a chosen part, tiles sorted for the engine, packed without empty cells, sword drawn into the blows, clips made"

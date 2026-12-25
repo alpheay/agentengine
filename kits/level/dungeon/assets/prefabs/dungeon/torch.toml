@@ -1,0 +1,10 @@
+# A torch on a wall, which lights the room around it. Its origin is at the wall. It casts no shadows, because they cost
+# time wherever somebody moves: `parts.flame.light.shadow = true` turns them on for a few that matter.
+spawned = true
+mesh.model.file = "models/dungeon/torch.glb"
+material = { shadow = false }      # Its own shadow would lie on the wall behind it.
+
+[parts.flame]
+at = [0, 0.42, -0.3]
+emitter.effect = "torch"
+light = { color = "#ffb06a", energy = 3.4, range = 10 }

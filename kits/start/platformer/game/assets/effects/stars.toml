@@ -1,0 +1,14 @@
+about = "Stars that twinkle, over the whole picture."
+duration = 4
+warm_up = 12
+flat = true
+[emitters.stars]
+rate = 8
+shape = { box = { size = [22, 9, 0] } }
+offset = [0, 1.6, 0]
+speed = 0
+lifetime = [6, 11]
+size = { value = [0.05, 0.15], over_life = [[0, 0.7], [0.2, 1], [0.35, 0.6], [0.5, 1], [0.7, 0.65], [1, 0.9]] }
+color = { any = ["#ffffff", "#cfe0ff", "#fff0c4"] }
+alpha = { value = [0.4, 1], over_life = [[0, 0], [0.12, 1], [0.88, 1], [1, 0]] }
+texture = "disc"

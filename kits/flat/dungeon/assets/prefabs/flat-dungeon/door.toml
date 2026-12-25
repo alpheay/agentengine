@@ -1,0 +1,6 @@
+# A door in a gap of two cells of a wall. Its origin is the middle of the lower edge. `restart("door-opens")` or "door-closes"
+# moves it, and then the game removes `collider2` or puts it back.
+spawned = true
+sprite = { image = "sprites/dungeon/things.webp", layer = 2, by_y = true }
+sprite_animation = { clip = "door-closed" }
+collider2 = { shape.box.size = [2, 1], offset = [0, 0.5] }

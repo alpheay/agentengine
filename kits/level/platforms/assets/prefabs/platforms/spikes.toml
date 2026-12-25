@@ -1,0 +1,6 @@
+# They hurt whoever stands in them: `hurts` of `level/doors`.
+spawned = true
+mesh.model.file = "models/platforms/spikes.glb"
+surface = "metal"
+collider = { shape.box.size = [1.9, 0.14, 1.9], offset = [0, 0.07, 0] }
+hurts = { harm = 1, size = [1.6, 0.5, 1.6], offset = [0, 0.4, 0], every = 1 }

@@ -1,0 +1,11 @@
+name = "Backpack"
+text = "Six more places, and a blanket for the night."
+kind = "wear"
+cell = [2, 3]
+rank = 1
+worth = 90
+weight = 1.5
+prefab = "wear/backpack"
+lies = { position = [0.0, -0.28, 0.002] }
+place = "back"
+adds = { places = 6, carries = 20 }

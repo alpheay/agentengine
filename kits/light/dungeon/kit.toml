@@ -1,0 +1,21 @@
+about = "Below the earth: a little cold light from above, dark corners, and room for the light of torches and magic."
+tags = ["light", "lighting", "cave", "cellar", "torches", "dark", "indoors"]
+world = "space"
+made = "The picture by `../studio/art/room.py`, from nothing."
+use = """
+# In a scene, in place of its `[entities.sky]`. One line, and the scene has its light, its sky and its colors:
+[entities.sky]
+prefab = "light-dungeon"
+
+# Any field can be changed beside it:
+sky.exposure = 0.7              # Brighter.
+
+# A torch on a wall:
+[entities.torch]
+at = [2, 2, 0]
+light = { color = "#ff9a4a", energy = 4, range = 9 }
+emitter.effect = "fire"
+"""
+
+[picture]
+script = "step 90"

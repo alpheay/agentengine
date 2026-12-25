@@ -1,0 +1,6 @@
+# A mouse, fast and small. Clips: idle walk hurt die.
+spawned = true
+sprite = { image = "sprites/platformer/mouse.webp", layer = 4 }
+sprite_animation = { clip = "idle" }
+character2 = { gravity = 40 }
+collider2 = { shape.box.size = [0.7, 0.5], offset = [0, 0.25], friction = 0 }

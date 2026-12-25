@@ -1,0 +1,14 @@
+# A horse. It looks to -Z, and its feet stand at y = 0. `agentengine describe models/horse.glb` lists its movements.
+spawned = true
+animator = { model = "models/horse.glb", graph = "horse" }
+character = { acceleration = 11, step_height = 0.45, mass = 450 }   # The game says where it goes: `character.walk`.
+feet = {}                                       # All four stand on slopes, and the body tilts with them.
+turns = { speed = 170, ease = 0.2 }            # Looks where it walks, at most so many degrees in a second.
+sounds = { jump = "", volume = 0.55 }
+
+# Its legs, and its body from the rump to the nose. So its head goes through no wall.
+[collider.shape.compound]
+parts = [
+    { shape.capsule = { radius = 0.42, height = 1.7 }, offset = [0, 0.85, 0] },
+    { shape.capsule = { radius = 0.24, height = 2.678 }, offset = [0, 1.4, -0.35], rotation = [-77, 0, 0] },
+]

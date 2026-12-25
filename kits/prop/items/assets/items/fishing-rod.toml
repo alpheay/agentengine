@@ -1,0 +1,9 @@
+name = "Fishing Rod"
+text = "Patience, with a hook at the end."
+kind = "tool"
+cell = [7, 3]
+worth = 25
+weight = 1.5
+prefab = "tools/fishing-rod"
+lies = { position = [-0.237, -0.34, -0.027], rotation = [0, 0, -35], scale = 0.62 }
+place = "hand"

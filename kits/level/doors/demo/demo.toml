@@ -1,0 +1,39 @@
+# Three rooms: a door that opens for whoever comes, spikes, a lever for the gate, a lift, a chest and crates.
+[values]
+map = """
+##T###T###T##
+#...#...#...#
+#.@.+.x.G...#
+#c..#...#.$.#
+###T##I###T##
+"""
+
+[entities.sky]
+prefab = "light-dungeon"
+sky = { lamps = 40, shadows = false, ambient = 2.4 }
+
+[entities.level]
+prefab = "dungeon/set"
+plan.rows = "$map"
+plan.legend.c = "dungeon/crate-large"
+[entities.level.parts]
+gate.parts.bars.opens.group = "gate"
+lever.parts.handle.opens.group = "gate"
+
+# It goes up and down by itself, and carries whoever stands on it.
+[entities.lift]
+at = [30, 0.1, -13]
+mesh.box.size = [2, 0.2, 2]
+material = "planks"
+body.kind = "kinematic"
+collider.shape.box.size = [2, 0.2, 2]
+opens = { by.beat = [4, 4, 0], shift = [0, 2.2, 0], seconds = 2 }
+
+[entities.hero]
+at = { letter = "@", rows = "$map", step = 3 }
+prefab = "knight"
+health = { most = 100, team = "us", mercy = 30 }
+
+[entities.camera]
+camera.fov = 45
+rig = { kind = "top", target = "hero", distance = 13, pitch = -55 }

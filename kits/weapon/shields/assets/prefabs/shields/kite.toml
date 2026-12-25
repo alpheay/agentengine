@@ -1,0 +1,7 @@
+# A long shield that ends in a point.
+spawned = true
+mesh.model.file = "models/shields/kite.glb"
+
+[attached]
+bone = "handslot.l"
+position = [0, 0, 0.15]

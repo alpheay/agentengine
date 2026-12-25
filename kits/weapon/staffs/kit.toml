@@ -1,0 +1,57 @@
+about = "Four staffs, two wands and two books for people who cast spells. The stones shine in a colour of your choice."
+tags = ["staff", "wand", "book", "spellbook", "magic", "mage", "wizard", "crystal", "weapon", "fantasy"]
+world = "space"
+use = """
+# In the hand of a person, in a scene or prefab:
+[entities.hero]
+prefab = "mage"
+remove = ["parts.staff"]                    # The one that the mage has already.
+parts.staff.prefab = "staffs/staff"         # Or staffs/crystal-staff, skull-staff, quarterstaff, wand, crystal-wand.
+parts.staff.parts.gem.material = { color = "#a02a2a", emission = "#ff4a2a", energy = 0.8 }
+parts.book.prefab = "staffs/open-book"      # In the left hand. Or staffs/book.
+"""
+
+[picture]
+scene = "demo"
+script = "step 30"
+
+[[from]]
+files = [
+    "assets/models/staffs/staff.glb",
+    "assets/models/staffs/staff-gem.glb",
+    "assets/models/staffs/wand.glb",
+    "assets/models/staffs/book.glb",
+    "assets/models/staffs/open-book.glb",
+]
+title = "KayKit Adventurers 2.0"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/kaykit-adventurers"
+date = "2026-12-24"
+changed = "turned, scaled for the persons, one mesh, a picture of 128 texels"
+
+[[from]]
+files = [
+    "assets/models/staffs/crystal-staff.glb",
+    "assets/models/staffs/crystal-staff-gem.glb",
+    "assets/models/staffs/quarterstaff.glb",
+    "assets/models/staffs/crystal-wand.glb",
+    "assets/models/staffs/crystal-wand-gem.glb",
+]
+title = "KayKit Fantasy Weapons Bits 1.0"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/fantasy-weapons-bits"
+date = "2026-12-24"
+changed = "turned, scaled for the persons, one mesh, a picture of 128 texels"
+
+[[from]]
+files = [
+    "assets/models/staffs/skull-staff.glb",
+]
+title = "KayKit Skeletons 1.1"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/kaykit-skeletons"
+date = "2026-12-24"
+changed = "turned, scaled for the persons, one mesh, a picture of 128 texels"

@@ -1,0 +1,8 @@
+# Hilda. What they say is in assets/dialogues/hilda.txt.
+extends = "town/mother"
+spawned = true
+collider2 = { layers = "folk", hits = "!hero" }
+walks = { faces = "four", clips = ["idle", "walk"], walk = 2 }
+usable = { text = "Talk", at = [0, 0.8, 0], reach = 2.1 }
+speaker = { name = "Hilda", talk = "hilda", color = "#b0563f", voice = "ui/letter", pitch = 1.1, portrait = "sprites/faces/hilda.webp", head = 1.35 }
+stroll = { far = 1.2, speed = 1.1, rests = 5 }

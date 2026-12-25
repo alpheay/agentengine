@@ -1,0 +1,74 @@
+# A race over a bridge and a jump, between trees.
+[entities.sky]
+prefab = "light-day"
+sky = { fog = 520 }
+
+[entities.land]
+terrain = { size = [460, 420], height = 14, width = 90, seed = 6, rim = 20 }
+terrain_look = { theme = "meadow" }
+at = [-5, 0, 15]
+parts.meadow.prefab = "nature/meadow"
+
+[entities.circuit]
+at = [0, 7, 0]
+[entities.circuit.track]
+way = """
+straight, stands, left, jump, wide left, swerve right, tight left,
+up, 4 straight, down, wide right, right, boxes, 2 straight, right,
+boxes, 2 straight, short
+"""
+
+# Level ground beside the start.
+[entities.paddock]
+at = [22, 7, -6]
+stamp = { flatten = { size = [30, 44], height = 0, soft = 16 } }
+clearing = { size = [30, 44], soft = 2 }
+[entities.paddock.parts]
+one = { prefab = "track/pits", at = [-8, 0, 12], transform.rotation = [0, 90, 0] }
+two = { prefab = "track/pits", at = [-8, 0, 4.5], transform.rotation = [0, 90, 0] }
+three = { prefab = "track/pits", at = [-8, 0, -3], transform.rotation = [0, 90, 0] }
+tent = { prefab = "track/tent", at = [-9, 0, -10.5], transform.rotation = [0, 90, 0] }
+long = { prefab = "track/tent-closed", at = [4, 0, 2], transform.rotation = [0, 90, 0] }
+box = { prefab = "track/box", at = [-10.5, 0, 1] }
+box2 = { prefab = "track/box", at = [-11.3, 0, 0.2], transform.rotation = [0, 30, 0] }
+tyres = { prefab = "track/tyres", at = [-9, 0, 8.2], transform.rotation = [0, 80, 0] }
+flag = { prefab = "track/flag-red", at = [-14.6, 0, -13] }
+flag2 = { prefab = "track/flag-green", at = [-14.6, 0, -16] }
+lights = { prefab = "track/lights", at = [-14.8, 0, 3.4] }
+
+[entities.left]
+at = [-13, 7, -2]
+stamp = { flatten = { size = [12, 30], height = 0, soft = 14 } }
+clearing = { size = [10, 26] }
+[entities.left.parts]
+tent = { prefab = "track/tent", at = [0, 0, -6], transform.rotation = [0, -90, 0] }
+tent2 = { prefab = "track/tent", at = [0, 0, 1], transform.rotation = [0, -90, 0] }
+flag = { prefab = "track/flag", at = [5.6, 0, -4] }
+flag2 = { prefab = "track/flag", at = [5.6, 0, 7] }
+barrier = { prefab = "track/barrier", at = [5.4, 0, -12], transform.rotation = [0, 90, 0] }
+person = { at = [1, 0, 1.4], transform.rotation = [0, -100, 0], animator = { model = "dummy.glb", graph = "adventurer" } }
+
+[entities.player]
+prefab = "car/kart"
+at = [2.3, 7.2, 21]
+car = { player = true }
+racer = {}
+[entities.two]
+prefab = "car/kart-oodi"
+at = [-2.3, 7.2, 16]
+car = {}
+driver = { skill = 0.92, lane = -0.4 }
+[entities.three]
+prefab = "car/kart-ooli"
+at = [2.3, 7.2, 11]
+car = {}
+driver = { skill = 0.95, lane = 0.4 }
+[entities.four]
+prefab = "car/kart-oopi"
+at = [-2.3, 7.2, 6]
+car = {}
+driver = { skill = 0.98, lane = 0 }
+
+[entities.camera]
+prefab = "car-camera"
+rig.target = "player"

@@ -1,0 +1,6 @@
+# The strange one. Its shot is a ball of heavy space: it hangs in the air, draws every machine around to it, and bursts.
+# How far and how hard it draws is in `assets/prefabs/shots/well.toml`.
+spawned = true
+extends = "arms/launcher"
+gun = { player = true, at = "Camera", flies = "shots/well", harm = 85, every = 60, sound = "summon", flash = "", glow = "#a97cff", kind = "magic", kick = [3, 0.4], magazine = 2, shots = 2, spare = 4, spread = 0, recoil = 0 }
+weapon = { name = "Gravity well", place = 4, pack = 1, most = 8 }

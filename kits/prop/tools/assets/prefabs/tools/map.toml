@@ -1,0 +1,4 @@
+# A map that somebody unrolls.
+spawned = true
+mesh.model.file = "models/tools/map.glb"
+attached.bone = "handslot.r"

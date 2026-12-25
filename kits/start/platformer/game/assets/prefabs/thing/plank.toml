@@ -1,0 +1,3 @@
+# One unit of a lift.
+spawned = true
+sprite = { image = "sprites/platformer/things.webp", frame = "bridge", layer = 2, pivot = [0.5, 0.78] }

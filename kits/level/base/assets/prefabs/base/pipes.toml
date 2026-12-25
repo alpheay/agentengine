@@ -1,0 +1,17 @@
+# Pipes from the floor to the ceiling and one that turns away.
+spawned = true
+[parts.pipe-1]
+at = [-0.4, 0, 0]
+mesh.model.file = "models/base/pipe.glb"
+[parts.pipe-2]
+at = [-0.4, 1, 0]
+mesh.model.file = "models/base/pipe-ring.glb"
+[parts.pipe-3]
+at = [-0.4, 2, 0]
+mesh.model.file = "models/base/pipe.glb"
+[parts.pipe-4]
+at = [0.25, 0, 0]
+mesh.model.file = "models/base/pipe.glb"
+[parts.pipe-5]
+at = [0.25, 1, 0]
+mesh.model.file = "models/base/pipe-bend.glb"

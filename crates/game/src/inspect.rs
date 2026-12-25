@@ -62,14 +62,14 @@ impl Grid {
 
 /// What was found out about one entity.
 #[derive(Clone)]
-struct Seen {
+pub struct Seen {
     /// Left, top, right, bottom, in pixels.
-    rect: [f32; 4],
-    covered: u32,
-    visible: u32,
+    pub rect: [f32; 4],
+    pub covered: u32,
+    pub visible: u32,
     /// Who stands in front, and in how many cells.
-    before: Vec<(u32, u32)>,
-    behind: bool,
+    pub before: Vec<(u32, u32)>,
+    pub behind: bool,
 }
 
 struct Lens<'a> {
@@ -123,7 +123,8 @@ impl Lens<'_> {
     }
 }
 
-fn look(stage: &Stage, eye: &Eye, size: [u32; 2]) -> (Vec<Seen>, usize) {
+/// How much of each item of the stage can be seen, and how many cells the picture has.
+pub fn look(stage: &Stage, eye: &Eye, size: [u32; 2]) -> (Vec<Seen>, usize) {
     let mut grid = Grid::new(size);
     let (width, height) = (grid.width, grid.height);
     let lens = Lens { eye, into: eye.place.orthonormalized().inverse(), grid: Vec2::new(width as f32, height as f32) };

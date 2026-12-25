@@ -1,0 +1,4 @@
+# A gate in an arch as `keep/doorway`.
+extends = "dungeon/gate"
+spawned = true
+collider.layers = "arch"

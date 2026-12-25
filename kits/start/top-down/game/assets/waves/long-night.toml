@@ -1,0 +1,30 @@
+# The long night. It has no end. After each wave the ranger chooses a gift.
+pause = 7
+most = 8
+every = 1.4
+shows = ""
+stays = 5
+safe = 0
+changes.enemy.hunts = "player"
+
+places = ["west", "east", "south", "north"]
+
+[endless]
+begin = 4
+grow = 1.8
+more = 0.5
+limit = 14
+tougher = 1.05
+foes = [
+    { prefab = "valley/wolf", weight = 4 },
+    { prefab = "valley/thief", weight = 3, from = 2 },
+    { prefab = "valley/archer", costs = 1.5, weight = 2, from = 3, most = 5 },
+    { prefab = "valley/bones", weight = 2, from = 5 },
+    { prefab = "valley/breaker", costs = 2.5, weight = 1.5, from = 5, most = 4 },
+    { prefab = "foes/bomber", costs = 1.5, weight = 1.5, from = 6, most = 5 },
+    { prefab = "foes/skeleton-mage", costs = 3, from = 8, most = 3 },
+]
+special = [
+    { every = 5, name = "The grey one", foes = [{ prefab = "valley/dire" }] },
+    { every = 10, name = "Old Winter", foes = [{ prefab = "valley/winter" }] },
+]

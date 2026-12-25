@@ -1,0 +1,28 @@
+# Red rock in the evening.
+[entities.sky]
+sky = { mood = "dusk", sun = [22, 240] }
+
+[entities.land]
+terrain = { size = [512, 512], cell = 1, kind = "canyon", height = 46, width = 160, seed = 3, flat = 12 }
+terrain_look = { theme = "desert" }
+
+[entities.cacti]
+parent = "land"
+scatter = { plant = "cactus", density = 0.25, spacing = 5, seed = 5, limits = { slope = [0, 20] } }
+[entities.dead]
+parent = "land"
+scatter = { plant = "dead_tree", density = 0.05, spacing = 8, seed = 6, limits = { slope = [0, 20] } }
+[entities.rocks]
+parent = "land"
+scatter = { plant = "rock", density = 0.3, seed = 3, size = [0.3, 2.2], color = "#a0603c", tops = "#d89a66" }
+[entities.tufts]
+parent = "land"
+grass = { density = 60, height = 0.3, color = "#a8874c", tips = "#e0c67a", dry = 0.8, limits = { clumps = 0.95, clump_width = 7, slope = [0, 22] } }
+
+[entities.start]
+at = [0, 0, 6]
+clearing = { radius = 4, of = ["cacti", "dead", "rocks"] }
+
+[entities.player]
+prefab = "hiker"
+at = [0, 0, 6]

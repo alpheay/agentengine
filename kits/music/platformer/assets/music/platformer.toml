@@ -1,0 +1,13 @@
+# To run and jump, 61 seconds.
+tempo = 125.015
+beats = 4
+fade = 1.0
+duck = 0.4
+
+[layers.all]
+file = "platformer.ogg"
+
+[stingers]
+found = "platformer-found.ogg"
+won = "platformer-won.ogg"
+lost = "platformer-lost.ogg"

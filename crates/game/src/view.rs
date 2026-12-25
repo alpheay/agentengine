@@ -2,6 +2,7 @@
 use crate::Controls;
 use crate::alone::Alone;
 use crate::look::Camera;
+use crate::rig;
 use agentengine_core::math::scalar::single::wrapf;
 use agentengine_core::{Aabb, Basis, Fault, Quat, Result, Transform3D, Vec2, Vec3};
 use agentengine_reflect::{Reflect, Value, closest};
@@ -89,12 +90,35 @@ impl Eye {
         }
     }
 
+    /// The direction in which it looks, through the middle of the picture.
+    pub fn ahead(&self) -> Vec3 {
+        self.place.orthonormalized().basis * Vec3::FORWARD
+    }
+    /// Where a point of the picture lies on level ground of this height. `None` if that is behind the eye, or the sky.
+    pub fn ground(&self, at: Vec2, size: Vec2, height: f64) -> Option<Vec3> {
+        let (from, way) = self.ray(at, size);
+        let along = (height - from.y()) / way.y();
+        (along.is_finite() && along >= 0.).then(|| from + way * along)
+    }
+    /// From where the last tick shows the scene: the [`Camera`] with the highest priority. A [`Rig`](crate::Rig) does
+    /// not shake here, so this is what a shot in `step` begins with:
+    /// `physics.ray(eye.place.origin, eye.ahead(), 100., &Filter::all().without(player))`.
+    pub fn of(world: &World) -> Option<Self> {
+        rig::eye(world).or_else(|| {
+            let (entity, lens) = rig::front(world)?;
+            Some(Self { place: world.global(entity), lens: *lens })
+        })
+    }
+
     pub(crate) fn pose(&self) -> Pose {
         self.place.orthonormalized().into()
     }
 }
 
 /// Which way the player looks, for a game that is seen through the eyes of somebody or from behind them.
+///
+/// A [`Rig`](crate::Rig) in the scene does all of this by itself: `View::of(&self.world)` is its view, to walk along it.
+/// What follows is for a game that moves its camera with its own code.
 ///
 /// It is a part of the state. Give it to [`Game::view`](crate::Game::view), and [`Frame::view`](crate::Frame::view)
 /// looks where it does at the moment of the picture, with all that the mouse has done until then. A view that turns
@@ -173,6 +197,11 @@ impl Default for View {
 }
 
 impl View {
+    /// That of the [`Rig`](crate::Rig) that is seen, so that `View::of(&self.world).along(walk)` goes where the player
+    /// looks. Without one it looks along -Z.
+    pub fn of(world: &World) -> Self {
+        rig::view(Some(world)).unwrap_or_default()
+    }
     /// How far the mouse has turned it since the last tick, as yaw and pitch for a command.
     pub fn turned(&self, input: &Controls) -> Option<[f32; 2]> {
         let motion = input.motion() * f64::from(-self.speed);
@@ -246,6 +275,8 @@ pub enum Sight {
         center: Vec2,
         height: f32,
     },
+    /// From above around an entity, and what is higher than a person is cut off: rooms with a ceiling, houses with a roof.
+    Plan(String),
     /// An effect, a prefab or a model without the game around it.
     Alone(Alone),
 }
@@ -299,6 +330,21 @@ impl Sight {
             if let Some(alone) = Alone::parse(name) {
                 return Ok(Self::Alone(alone));
             }
+            if name == "plan" || name.starts_with("plan:") {
+                let followed = |world: &World| {
+                    let (camera, _) = rig::front(world)?;
+                    Some(world.label(world.get::<crate::Rig>(camera)?.target?))
+                };
+                let who = name.strip_prefix("plan:").map(str::to_owned).or_else(|| followed(world?));
+                let who = who.unwrap_or_else(|| "player".into());
+                return entity(&who).map(|_| Self::Plan(who)).map_err(|fault| {
+                    if name == "plan" {
+                        Fault::new("the plan needs somebody in its middle").fix("such as `plan:door`")
+                    } else {
+                        fault
+                    }
+                });
+            }
             return match SIDES.iter().find(|(own, _)| *own == name) {
                 _ if name.is_empty() || name == "game" => Ok(Self::Game),
                 _ if name == "all" => Ok(Self::All),
@@ -341,6 +387,14 @@ impl Sight {
             _ => Err(odd("an `eye` is missing")),
         }
     }
+}
+
+/// The plan around a place: from high above, and nearer than the plane at 2.3 m over it nothing is drawn. The walls still
+/// show their sides, as those in the picture of a doll's house do.
+pub fn plan(at: Vec3) -> Eye {
+    const HIGH: f64 = 26.;
+    let lens = Camera { near: HIGH as f32 - 2.3, far: HIGH as f32 + 60., ..Camera::fov(46.) };
+    Eye::looking(at + Vec3::UP * HIGH, at, lens)
 }
 
 /// See all of `bounds` from a direction, in a picture of this shape.
@@ -408,6 +462,25 @@ mod tests {
         fn draw(&self, frame: &mut Frame) {
             frame.look_along(frame.view.eye(Vec3::ZERO), frame.view, 70.);
         }
+    }
+
+    #[test]
+    fn a_plan_shows_a_room_without_its_ceiling() {
+        let mut host = Host::<Gaze>::new(Session::new(1, None, std::env::temp_dir().join("no such folder")).unwrap());
+        let world = &mut host.session.state.game.world;
+        let ceiling = world.spawn("ceiling");
+        world.with(ceiling, crate::Mesh::Box { size: Vec3::new(9., 0.2, 9.) });
+        world.with(ceiling, agentengine_world::Transform::at(Vec3::new(0., 3., 0.)));
+        let mut seen = |view: &str| {
+            let sight = Sight::parse(&view.into(), host.session.world()).unwrap();
+            let told = host.inspect(&Shot { sight, ..Shot::new([320, 180]) }, 9).unwrap();
+            let names =
+                told["entities"].as_array().unwrap().iter().map(|one| one["entity"].as_str().unwrap().to_owned());
+            names.collect::<Vec<_>>()
+        };
+        assert_eq!((seen("top"), seen("plan:thing")), (vec!["ceiling".to_owned()], vec!["thing".to_owned()]));
+        let nobody = Sight::parse(&"plan".into(), host.session.world()).unwrap_err().to_string();
+        assert!(nobody.contains("such as `plan:door`"), "{nobody}");
     }
 
     /// The mouse moves evenly. Then so does what the player sees, however often the screen shows a picture.

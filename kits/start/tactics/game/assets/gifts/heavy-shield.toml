@@ -1,0 +1,5 @@
+name = "Heavier shield"
+about = "Hedda pushes 2 cells far."
+icon = "shield"
+who = "knight"
+add = { "strike/push" = 1 }

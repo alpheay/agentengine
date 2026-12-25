@@ -1,0 +1,32 @@
+about = "Dust to both sides, when somebody lands hard."
+duration = 0.05
+loop = false
+flat = true
+[emitters.left]
+burst = 7
+offset = [-0.2, 0.06, 0]
+direction = [-1, 0.22, 0]
+spread = 14
+lifetime = [0.25, 0.5]
+speed = [1.6, 4.2]
+drag = 5
+gravity = -0.6
+size = { value = [0.16, 0.34], over_life = [[0, 0.7], [0.3, 1], [1, 0]] }
+color = "#ffffff"
+alpha = [[0, 0.95], [0.7, 0.8], [1, 0]]
+texture = "disc"
+lit = true
+[emitters.right]
+burst = 7
+offset = [0.2, 0.06, 0]
+direction = [1, 0.22, 0]
+spread = 14
+lifetime = [0.25, 0.5]
+speed = [1.6, 4.2]
+drag = 5
+gravity = -0.6
+size = { value = [0.16, 0.34], over_life = [[0, 0.7], [0.3, 1], [1, 0]] }
+color = "#ffffff"
+alpha = [[0, 0.95], [0.7, 0.8], [1, 0]]
+texture = "disc"
+lit = true

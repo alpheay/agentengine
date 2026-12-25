@@ -1,0 +1,102 @@
+# How a drone flies: `animator = { model = "models/drone.glb", graph = "drone" }`. The step of the game writes the
+# parameters that it knows, so a `character` with `gravity_scale = 0` that has somewhere to go is all that it needs.
+# Code calls the rest: `animator.play("strike", 0.1)`. Also `hurt`, `hurt_hard`, `die`, `look`, `yes`, `no`, `cheer`,
+# `sleep` and `rise`. `shoot` and `charge` are on top of what it does, so it can shoot while it flies.
+start = "air"
+
+[parameters]
+ahead = "told"                                # Metres per second to where it looks. Below 0 it flies backwards.
+side = "told"                                 # To its right.
+speed = 0.0
+patience = 6                                  # After so many seconds it looks around. Give each of a group another one.
+
+[states.air]                                  # It hovers, and tilts the more the faster it flies.
+blend = "ahead"
+clips = { fly_back = -4, hover = 0, fly = 5 }
+[states.look]
+clip = "look"
+once = true
+then = "air"
+[states.yes]
+clip = "yes"
+once = true
+then = "air"
+[states.no]
+clip = "no"
+once = true
+then = "air"
+[states.cheer]                                # A roll.
+clip = "cheer"
+once = true
+then = "air"
+
+[states.sleep]                                # It sets itself down and switches off, until `rise`. Its feet are 0 m high.
+clip = "sleep"
+once = true
+then = "sleeping"
+walk = 0
+[states.sleeping]
+clip = "sleeping"
+walk = 0
+[states.rise]
+clip = "rise"
+once = true
+then = "air"
+walk = 0
+
+[states.strike]                               # With its claw.
+clip = "strike"
+once = true
+then = "air"
+walk = 0.3
+[states.hurt]
+clip = "hurt"
+once = true
+then = "air"
+walk = 0.3
+[states.hurt_hard]                            # It spins around.
+clip = "hurt_hard"
+once = true
+then = "air"
+walk = 0
+[states.die]                                  # It falls and breaks. In the air `character.gravity_scale = 1` lets it fall.
+clip = "die"
+once = true
+stays = true                                  # Until `animator.stand_up("air", 0.3)`.
+walk = 0
+
+[layers.lean]
+additive = true
+start = "lean"
+[states.lean]
+layer = "lean"
+blend = "side"
+clips = { lean_left = -4, lean_none = 0, lean_right = 4 }
+once = true
+
+[layers.gun]
+additive = true
+[states.shoot]                                # The shot leaves the bone `muzzle` at once.
+layer = "gun"
+clip = "shoot"
+once = true
+then = "none"
+[states.charge]                               # So that the player sees it coming: 0.8 seconds, then `shoot`.
+layer = "gun"
+clip = "charge"
+once = true
+
+[clips.strike]
+windows = { hit = [0.24, 0.40], cancel = [0.55, 0.77] }
+events = { swing = 0.18 }
+
+[[transitions]]
+from = "air"
+to = "look"
+when = "speed < 0.2 and time > patience"
+fade = 0.4
+[[transitions]]
+from = ["look", "yes", "no", "cheer"]
+to = "air"
+when = "speed > 0.6"
+fade = 0.4

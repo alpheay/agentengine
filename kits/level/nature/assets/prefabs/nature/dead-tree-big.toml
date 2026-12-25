@@ -1,0 +1,7 @@
+# A tree without leaves, 5.1 metres high. Only its trunk is solid.
+spawned = true
+mesh.model.file = "models/nature/dead-tree-big.glb"
+sway = { amount = 0.03 }
+fades = { crown = true }
+surface = "wood"
+collider = { shape.cylinder = { radius = 0.22, height = 3.00 }, offset = [-0.03, 1.5, 0] }

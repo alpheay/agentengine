@@ -1,0 +1,6 @@
+# A mouse that charges. If it runs against a wall, it is stunned.
+extends = "platformer/mouse"
+spawned = true
+collider2 = { layers = "foe", hits = "!hero" }
+health = { most = 10, team = "foes" }
+enemy_flat = { does = "charges", speed = 1.4, fast = 7, sight = 8, rest = 1.6, clips = ["idle", "walk", "hurt", "die"] }

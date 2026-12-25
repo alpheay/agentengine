@@ -1,0 +1,10 @@
+# Behind the title the fox runs by itself, see `src/pilot.rs`.
+include = ["common"]
+[entities.air]
+prefab = "ambience-meadow"
+
+[entities.course]
+course = { speed = [6, 7], hour = 15.5, day = 900, lands = ["meadow", "ruins"], each = 260, dice = 11, pieces = ["hop", "hill", "up", "down", "step-up", "step-down", "ledges", "ford", "stairs", "mushroom", "opossum"] }
+
+[entities.camera]
+eye = { ahead = -1.5 }                    # The fox runs beside the buttons.

@@ -1,0 +1,5 @@
+# A stool.
+spawned = true
+mesh.model.file = "models/dungeon/stool.glb"
+surface = "wood"
+collider = { shape.cylinder = { radius = 0.28, height = 0.37 }, offset = [0, 0.19, 0] }

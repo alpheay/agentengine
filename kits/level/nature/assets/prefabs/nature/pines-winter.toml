@@ -1,0 +1,26 @@
+# A forest of pines in the snow, with ferns, mushrooms and rocks.
+# Make it a part of the ground: `parts.forest.prefab = "nature/pines-winter"`.
+spawned = true
+
+[parts.trees]
+look.texture = "textures/nature/winter.webp"
+scatter = { models = ["models/nature/pine-small.glb", "models/nature/pine.glb", "models/nature/pine.glb", "models/nature/pine-big.glb", "models/nature/pine-big.glb"], density = 3.2, spacing = 3.8, size = [0.8, 1.2], sink = 0.05, sway = 0.5, limits = { paths = 2 } }
+
+[parts.bushes]
+look.texture = "textures/nature/winter.webp"
+scatter = { models = ["models/nature/bush-small.glb", "models/nature/bush-flat.glb"], density = 0.7, spacing = 0.7, solid = false, sway = 0.5, seed = 2, distance = 70, limits = { clumps = 0.6, clump_width = 11, paths = 0.4 } }
+
+[parts.plants]
+look.texture = "textures/nature/winter.webp"
+scatter = { models = ["models/nature/fern.glb", "models/nature/tall-grass.glb"], density = 6, spacing = 0.7, solid = false, sway = 0.5, seed = 3, distance = 70, limits = { clumps = 0.6, clump_width = 11, paths = 0.4 } }
+
+[parts.stones]
+look.texture = "textures/nature/winter.webp"
+scatter = { models = ["models/nature/rock.glb", "models/nature/rock-tall.glb", "models/nature/boulder.glb"], density = 0.12, spacing = 7, size = [0.5, 1.1], sink = 0.15, limits = { slope = [0, 60] }, seed = 5 }
+
+[parts.dead-wood]
+look.texture = "textures/nature/winter.webp"
+scatter = { models = ["models/nature/log.glb", "models/nature/stump.glb", "models/nature/stump-big.glb"], density = 0.12, spacing = 6, size = [0.85, 1.15], sink = 0.04, lean = 1, limits = { slope = [0, 20] }, seed = 6 }
+
+[parts.grass]
+grass = { height = 0.3, width = 0.045, density = 25, color = "#aebcb9", tips = "#eef4f5", dry = 0.0, limits = { clumps = 0.55, clump_width = 14 }, distance = 60 }

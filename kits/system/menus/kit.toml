@@ -1,0 +1,80 @@
+about = "The pages around a game, all at once: a title over the living scene, continue, levels with stars, saved games, settings with keys for players, credits, pause, loading, and what comes when a level is won or lost. By mouse, keys and gamepad, in four looks, with all texts in one file."
+tags = ["menu", "menus", "main menu", "title", "title screen", "pause", "settings", "options", "keys", "credits", "level select", "levels", "loading", "win", "won", "lose", "lost", "game over", "victory", "results", "score", "stars", "continue", "quit", "ui", "gamepad", "full screen"]
+world = "any"
+made = "The frames of the playful look by art/playful.py."
+needs = ["feel/transition", "system/saves", "sound/ui"]
+use = """
+// In src/state.rs, at the top, in the state, in `new` and as a command. They replace `menu: bool`, `Menu(bool)`, `Again`
+// and `Quit` of a new game:
+use crate::kit::menus::{self, Menus, Outcome};
+pub menus: Menus,
+menus: Menus::new(start),
+Menu(menus::Command),
+
+// At the end of `settings`, with names for the page of the keys:
+settings.bindings.label("right", "Left/Right");
+menus::settings(settings);
+
+// In `step` with the other commands:
+Command::Menu(command) => self.menus.obey(command, step),
+// And right after them:
+if self.menus.step(&mut self.world, step) {
+    // It is another world now: a level from its beginning, or the one behind the title. Set back what else there is.
+    (self.physics, self.taken) = (Physics::new(), 0);       // Flat: Physics2::new().
+}
+if self.menus.is_paused() {
+    return;
+}
+
+// Where the level is won or lost. The lines count up. The best time, score and stars stay with the player, and the next
+// level opens:
+self.menus.win(step, Outcome::new().count("Coins", self.taken).time(self.menus.played).stars(2));
+// `.earns("One star for the end, one for all coins, one for less than a minute")` tells it below the stars.
+self.menus.lose(step, Outcome::new().text("The water was too cold."));
+// At a flag. `Try again` goes on from there:
+self.menus.saves.checkpoint(step);
+
+// At the beginning of `controls`, in place of the key for the old menu:
+if !self.menus.controls(input, send, Command::Menu) {
+    return;
+}
+// In `mouse`:
+if self.menus.is_open() { Mouse::Visible } else { Mouse::Captured }
+// At the end of `ui`. Show coins and bars only `if !self.menus.is_open()`:
+self.menus.ui(ui, send, Command::Menu);
+// Or with small pictures of the levels that you draw yourself, such as boards. A `picture` of a level is a file:
+self.menus.ui_drawn(ui, send, Command::Menu, &|canvas, size, level| small(canvas, size, level.key()));
+// Or with something of your own below the levels, such as how hard it shall be:
+self.menus.ui_below(ui, send, Command::Menu, &|ui| _ = ui.label("Hard"));
+// Or with rows of your own below those of the settings, which send commands of yours:
+self.menus.ui_rows(ui, send, Command::Menu, &|ui, send| {
+    let mut calm = self.calm;
+    if ui.toggle("Take your time", &mut calm).changed() { send.push(Command::Calm(calm)); }
+});
+// Beside `ui`, so that the music is quieter behind the pause:
+fn preferences(&self) -> Preferences {
+    self.menus.preferences()
+}
+
+# assets/menus.toml has the name, the levels and all texts, each with a comment. A running game takes changes over:
+style = "playful"           # Or calm, dark, and "game" for the theme in `settings.theme`, such as those of `ui/adventure`.
+title = "Fallen Stars"
+music = "menu"              # After `agentengine add music/menu`.
+[[levels]]
+scene = "main"              # A file of assets/scenes. Without one your code makes the level when `menus.step` is `true`.
+name = "The camp"
+# Entries of your own on the title: `self.menus.mode` says "trial" while that level is played. Without a `level` match
+# `Command::Menu(menus::Command::Entry(name))` in `step` before `obey`, and do what you want. `hidden` leaves some out.
+[[entries]]
+name = "trial"
+label = "Time trial"
+level = "main"
+
+// The game begins with its title now, so tests and agents go right into a level: `Play::<State>::scene(1, "main")` and
+// `agentengine run --scene main`. A script in `tests` begins with: send {menu: {play: main}}; step 120
+// Every page by a command: send {menu: {open: settings}}, or levels, save, load, credits, pause. And send {menu: back}
+// What is open: expect menus/page == pause. A click: act pause/entries/resume click
+"""
+
+[picture]
+script = "send {menu: {play: system/menus}}; step 160; send {menu: {saves: {save: '1'}}}; step 5; send {menu: title}; step 130"

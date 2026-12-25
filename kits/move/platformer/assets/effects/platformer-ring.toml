@@ -1,0 +1,25 @@
+about = "A ring that opens in the air, for a second jump."
+duration = 0.05
+loop = false
+flat = true
+[emitters.ring]
+burst = 1
+speed = 0
+lifetime = 0.3
+aspect = 2.6
+size = { value = 0.75, over_life = [[0, 0.25], [0.4, 0.85], [1, 1]] }
+color = "#ffffff"
+alpha = [[0, 0.95], [0.5, 0.7], [1, 0]]
+texture = "ring"
+[emitters.dots]
+burst = 8
+shape = { box = { size = [0.7, 0.05, 0] } }
+direction = [0, -1, 0]
+spread = 35
+lifetime = [0.2, 0.35]
+speed = [1.5, 3.5]
+drag = 4
+size = { value = [0.08, 0.15], over_life = [1, 0] }
+color = "#ffffff"
+alpha = 0.9
+texture = "disc"

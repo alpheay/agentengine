@@ -1,0 +1,6 @@
+# A burger on a plate.
+spawned = true
+mesh.model.file = "models/home/burger.glb"
+surface = "stone"
+collider = { shape.box.size = [0.43, 0.39, 0.43], offset = [0, 0.19, 0] }
+body = { mass = 0.6 }

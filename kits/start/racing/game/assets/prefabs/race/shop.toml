@@ -1,0 +1,39 @@
+# A small shop at night, ten metres wide, with a sign that shines on the street.
+spawned = true
+collider = { shape.box.size = [10, 8, 7], offset = [0, 4, 0] }
+[parts.wall]
+at = [0, 4.4, 0]
+mesh.box.size = [10, 8.8, 7]
+material = { like = "brick", color = "#8d86a8" }
+[parts.window]
+at = [[-2.2, 1.7, -3.52], [2.6, 1.7, -3.52]]
+mesh.box.size = [4, 2.3, 0.1]
+material = { color = "#2a2430", emission = "#c8803c", energy = 0.4, roughness = 0.15 }
+[parts.bar]
+at = [[-2.2, 1.7, -3.58], [2.6, 1.7, -3.58]]
+mesh.box.size = [0.12, 2.3, 0.08]
+material = { color = "#20222e", roughness = 0.6 }
+# What they sell stands dark before the light.
+[parts.goods]
+at = [[-3.4, 1.15, -3.6], [-1.2, 0.95, -3.6], [1.5, 0.95, -3.6], [3.7, 1.2, -3.6]]
+mesh.rounded_box = { size = [1.1, 1.2, 0.06], radius = 0.2 }
+material = { color = "#3a2c3c", roughness = 0.7 }
+[parts.frame]
+at = [0, 3.3, -3.75]
+mesh.box.size = [10.1, 0.35, 0.9]
+material = { color = "#20222e", roughness = 0.6 }
+[parts.sign]
+at = [0, 4.35, -3.8]
+mesh.rounded_box = { size = [6.4, 1, 0.24], radius = 0.12 }
+material = { color = "#1a0712", emission = "#ff3f8e", energy = 3 }
+[parts.upper]
+at = [[-3.1, 6.7, -3.5], [0, 6.7, -3.5], [3.1, 6.7, -3.5]]
+mesh.box.size = [1.5, 1.7, 0.1]
+material = { color = "#232a3c", emission = "#ffb665", energy = 0.9, roughness = 0.2 }
+[parts.roof]
+at = [0, 8.9, 0]
+mesh.box.size = [10.4, 0.4, 7.4]
+material = { color = "#262b3a", roughness = 0.8 }
+[parts.shine]
+at = [0, 3.6, -5.4]
+light = { color = "#ff5fa0", energy = 5, range = 9 }

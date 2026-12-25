@@ -1,0 +1,5 @@
+# A chest full of gold and stones.
+spawned = true
+extends = "treasure/chest"
+[parts.gold]                                    # Remove it when somebody has taken it.
+mesh.model.file = "models/treasure/chest-coins.glb"

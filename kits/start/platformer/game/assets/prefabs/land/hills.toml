@@ -1,0 +1,16 @@
+# Another day, with great mushrooms far away.
+extends = "land/any"
+spawned = true
+parts.camera.camera2.background = "#a99bf0"
+parts.behind = { prefab = "platformer/behind-mushrooms", at = [0, 4] }
+parts.place = { prefab = "ambience-meadow" }
+music = { name = "platformer" }
+[stage]
+plants = ["things:grass", "things:grass", "things:bush", "things:mushroom"]
+wild = 0.3
+[stage.haze]                         # Early, when the haze is lilac.
+near = "#e9c4eec8"
+middle = "#c3a9ecd8"
+far = "#d2c0f6e0"
+clouds = "#ece2ffd0"
+clouds-far = "#c4b6f8e8"

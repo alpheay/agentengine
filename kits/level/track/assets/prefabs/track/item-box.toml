@@ -1,0 +1,4 @@
+# A box with something in it: `track::step` tells who has driven through it.
+spawned = true
+mesh.model.file = "models/track/item-box.glb"
+item_box = {}

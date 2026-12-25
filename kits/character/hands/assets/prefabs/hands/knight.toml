@@ -1,0 +1,6 @@
+# The arms of a knight alone, as somebody sees his own. Steel up to the shoulders.
+spawned = true
+animator = { model = "models/hands/knight-hands.glb", graph = "fighter" }
+
+[transform]
+position = [0, -1.2, -0.25]                     # Seen from the eye: a little too high, so that one sees what they do.

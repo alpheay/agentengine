@@ -1,0 +1,7 @@
+# 2 x 2 metres, with its top at the origin. It goes wherever `glides.stops` says.
+spawned = true
+mesh.model.file = "models/platforms/platform-small.glb"
+surface = "metal"
+collider = { shape.box.size = [2, 0.6, 2], offset = [0, -0.3, 0] }
+body.kind = "kinematic"
+glides = {}

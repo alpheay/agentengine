@@ -1,0 +1,5 @@
+# Rain. It hangs under the eye, and goes where the ranger goes.
+spawned = true
+emitter.effect = "rain"
+sound = { file = "rain", volume = 0.5, range = 0 }
+weather = { fog = 70 }

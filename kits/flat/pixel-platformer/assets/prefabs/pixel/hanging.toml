@@ -1,0 +1,4 @@
+# A lantern on a chain. Its origin is the ceiling or the ledge from which it hangs.
+spawned = true
+sprite = { image = "sprites/pixel/night.webp", frame = "hanging", layer = -1 }
+parts.light = { at = [0, -1.1], light2 = { color = "#ffb765", energy = 1, radius = 5.5 } }

@@ -1,0 +1,12 @@
+name = "Engineer"
+about = "As it is meant to be."
+place = 2
+harm = 0.42
+tough = 1
+heals = 5
+ammo = 1
+drops = 1
+level = "normal"
+shooters = 2
+attackers = 2
+gap = 0.8

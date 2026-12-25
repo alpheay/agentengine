@@ -1,0 +1,6 @@
+# Boards of a living room.
+texture = "textures/wood-floor/color.webp"
+normal = "textures/wood-floor/normal.jpg"
+tile = 2.4
+roughness = 0.5
+mapping = "world"

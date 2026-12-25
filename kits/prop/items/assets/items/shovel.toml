@@ -1,0 +1,13 @@
+name = "Shovel"
+text = "For gardens, graves and secrets."
+kind = "tool"
+cell = [6, 3]
+worth = 30
+weight = 4
+prefab = "tools/shovel"
+lies = { position = [0.026, 0.042, -0.002], rotation = [0, 0, -35], scale = 0.78 }
+place = "hand"
+both = true
+graph = "brute"
+harm = 12
+with.blade = { to = [0, 1.1, 0], thick = 0.16, push = 3 }

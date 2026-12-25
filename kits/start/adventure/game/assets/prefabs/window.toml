@@ -1,0 +1,5 @@
+# The light behind the windows of a house, in the evening.
+spawned = true
+transform2 = {}
+light2 = { color = "#ffd090", radius = 2.8, energy = 1, shadows = false }
+lamp = { energy = 0.7 }

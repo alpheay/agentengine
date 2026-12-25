@@ -1,0 +1,5 @@
+# What is left of a large tree. As high as a table.
+spawned = true
+mesh.model.file = "models/nature/stump-big.glb"
+surface = "wood"
+collider = { shape.cylinder = { radius = 0.66, height = 0.55 }, offset = [0, 0.28, 0] }

@@ -1,0 +1,34 @@
+about = "Music for a menu, a shop or a quiet game: piano and light percussion, 33 seconds, with stingers."
+tags = ["music", "loop", "score", "menu", "title", "shop", "calm", "piano", "cozy"]
+world = "any"
+made = "The stingers are brought to the notes of the piece by art/make.py."
+use = """
+# In a scene. It plays, loops, and goes on where it was in the next scene with the same name:
+[entities.sky]
+music = { name = "menu", heat = 0 }
+
+// Or in a step, for a game that decides about it:
+step.music("menu");                       // Each tick or once.
+step.stinger("found");                      // On the next beat, in tune: found, won, lost.
+"""
+
+[picture]
+script = "send heat 0.5; step 130"
+
+[[from]]
+files = ["assets/music/menu-found.ogg", "assets/music/menu-won.ogg", "assets/music/menu-lost.ogg"]
+title = "400 Sounds Pack"
+author = "Chequered Ink"
+licence = "CC0-1.0"
+source = "https://ci.itch.io/400-sounds-pack"
+date = "2026-12-24"
+changed = "the stingers: brought to the notes of the piece, cut, quieter"
+
+[[from]]
+files = ["assets/music/menu.ogg"]
+title = "Music Loop Bundle"
+author = "Tallbeard Studios, Abstraction (Ben Burnes)"
+licence = "CC0-1.0"
+source = "https://tallbeard.itch.io/music-loop-bundle"
+date = "2026-12-24"
+changed = "cut to the sample of its bars, brought to one loudness, smaller"

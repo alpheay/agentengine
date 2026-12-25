@@ -1,0 +1,60 @@
+about = "Flying that is easy and looks like flying: a ship that leans into curves, boosts and dodges with a roll, in air or in space, and a drone that hovers, tilts and brakes by itself. For the mouse, keys and a controller, with cameras, engine flames, lines in the air, dust, sounds, rings, and pilots of the computer."
+tags = ["flight", "fly", "ship", "spaceship", "plane", "drone", "space", "air", "boost", "roll", "rings", "race", "camera"]
+world = "space"
+use = """
+# In a scene. The ships of `vehicle/ships` are ready for it; any other thing needs a `body` and a `collider`. Its parts can be
+# called `body`, engine.., tip.. and rotor.. for the effects.
+[entities.player]
+prefab = "ship/fighter"
+at = [0, 20, 0]
+flight = { player = true }          # `describe flight` has all numbers: top, pull, boost, tank, turn, lean, sound, ..
+
+[entities.camera]
+prefab = "flight-camera"
+rig.target = "player"
+
+# A drone. It wants its camera nearer: rig = { target = "player", distance = 4.6, height = 0.8, pitch = -12 }
+# prefab = "ship/drone"
+# flight = { kind = "drone", player = true }
+
+# In space, with loops and nothing that is up. The camera has to roll too: prefab = "space-camera" and
+# flight_camera.target = "player", without a rig.
+# flight = { player = true, level = false, air = 0, rest = 0 }
+
+[entities.ring-1]
+prefab = "flight-ring"              # 14 m wide. It gives a boost with flight_ring.boost = 1.
+at = [0, 20, -80]
+
+// In src/state.rs, at the top:
+use crate::kit::flight;
+
+// In `enum Command`, beside `Look(Gaze)` for the mouse, which a new game has already:
+Move(flight::Wish),
+
+// In `settings`. W and S or the triggers, A and D or the left stick, up and down, Q and E to roll, shift for the boost;
+// a drone rises with space and sinks with ctrl.
+flight::keys(&mut settings.bindings);
+
+// In `controls`. It sends nothing without a flyer that has `player = true`:
+send.extend(flight::Wish::read(&self.world, input).map(Command::Move));
+
+// In `step`, with the other commands:
+Command::Move(wish) => wish.give(&mut self.world),
+
+// In `step`, before `step.physics(..)`. What happened comes back: bumps, boosts, rolls and rings.
+for event in flight::step(&mut self.world, step, &self.physics) {
+    if let flight::Event::Passed { flyer, ring } = event {
+        step.log(json!({"through": self.world.label(ring), "by": self.world.label(flyer)}));
+    }
+}
+
+// To ask: `flight.kmh()`, `flight.fuel()` of the boost, `flight.ahead()` for a shot, `flight.now` for the rest. Anybody flies
+// with `flight.wish`, as the computer does, before `flight::step`: `flight.wish = flight.toward(&place, goal)`.
+// To put one somewhere else, already flying: `flight::put(&mut self.world, entity, place, 30.); step.cut(entity);`
+// A boost that has to be earned: `flight = { tank = 3, fill = 0 }` and `flight.refill(0.5)`.
+"""
+needs = ["vehicle/ships"]
+made = "assets/sounds/flight/jet.ogg and drone.ogg are computed by art/sounds.py. The effects are made of soft dots."
+
+[picture]
+script = "axis throttle 1; step 28; axis steer -0.7; step 20; axis steer 0.9; axis climb 0.3; step 24; axis steer 0.2; axis climb 0; step 50; axis steer 0.9; step 15"

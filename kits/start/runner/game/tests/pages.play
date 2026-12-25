@@ -1,0 +1,20 @@
+# From the title into a run, the pause, a slower pace, and on.
+step 30
+act title/entries/play click
+until run/metres > 6
+press escape
+step 2
+expect menus/page == Pause
+let before = run/metres
+step 30
+expect run/metres == $before
+act pause/entries/settings click
+step 10
+send mode Calm
+step 2
+expect mode == Calm
+press escape
+step 10
+press escape
+until run/metres > 9
+expect menus/page == Game

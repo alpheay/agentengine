@@ -1,0 +1,50 @@
+about = "The axe is in the wood: large splinters fly to all sides."
+duration = 0.1
+loop = false
+
+[emitters.star]
+burst = 1
+speed = 0
+lifetime = 0.1
+size = { value = 0.5, over_life = [[0, 0.5], [0.25, 1], [1, 0.75]] }
+color = "#ffe2b0"
+alpha = [[0, 1], [0.45, 0.9], [1, 0]]
+angle = [0, 360]
+texture = "flare"
+blend = "add"
+soft = 0
+layer = 3
+
+[emitters.chips]
+burst = 26
+shape = { cone = { angle = 70 } }
+direction = [0, 1, 0]
+lifetime = [0.55, 0.95]
+speed = [2.2, 5.4]
+gravity = 9.8
+size = { value = [0.12, 0.3], over_life = [[0, 1], [0.8, 1], [1, 0]] }
+color = { any = ["#9a6a3c", "#7a4f2a", "#c08a52"] }
+alpha = 1
+angle = [0, 360]
+spin = [-900, 900]
+collide = { planes = [{ point = [0, -0.95, 0] }], bounce = 0.35, friction = 0.4 }
+draw = { mesh = { name = "shard" } }
+texture = "square"
+lit = true
+soft = 0
+
+[emitters.puff]
+burst = 5
+shape = { cone = { angle = 50 } }
+direction = [0, 0.3, -1]
+lifetime = [0.25, 0.5]
+speed = [0.6, 2.2]
+drag = 5
+size = { value = [0.16, 0.3], over_life = [0.5, 1.4] }
+color = "#b99a72"
+alpha = { value = 0.4, over_life = [[0, 1], [0.4, 0.7], [1, 0]] }
+angle = [0, 360]
+spin = [-90, 90]
+texture = "smoke"
+lit = true
+layer = -1

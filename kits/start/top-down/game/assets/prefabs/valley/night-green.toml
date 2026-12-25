@@ -1,0 +1,7 @@
+# A green moon, for thieves.
+extends = "valley/night"
+spawned = true
+[sky]
+sun_color = "#8fded0"
+ambient_color = "#4d7898"
+tint_dark = "#5c9ab4"

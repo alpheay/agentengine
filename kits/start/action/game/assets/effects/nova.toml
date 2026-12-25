@@ -1,0 +1,42 @@
+about = "A ring of force that a mage throws around himself. Its origin is at his feet."
+duration = 0.2
+loop = false
+
+[emitters.ring]
+burst = 1
+speed = 0
+offset = [0, 0.08, 0]
+lifetime = 0.42
+size = { value = 8.4, over_life = [[0, 0.15], [0.5, 0.85], [1, 1]] }
+color = "#7fc4ff"
+alpha = { value = 0.9, over_life = [1, 0.7, 0] }
+texture = "ring"
+blend = "add"
+soft = 0
+draw = "Horizontal"
+
+[emitters.flash]
+burst = 1
+speed = 0
+offset = [0, 0.9, 0]
+lifetime = 0.22
+size = { value = 4.5, over_life = [[0, 0.5], [1, 1]] }
+alpha = [[0, 0.7], [1, 0]]
+color = "#a8d8ff"
+blend = "add"
+
+[emitters.sparks]
+burst = 46
+shape = { disc = { radius = 0.9, hole = 0.6 } }
+offset = [0, 0.5, 0]
+direction = [0, 0.35, 0]
+spread = 90
+lifetime = [0.35, 0.8]
+speed = [3, 8]
+drag = 4
+size = { value = [0.06, 0.15], over_life = [1, 0.6, 0] }
+color = ["#e8f6ff", "#69b4ff"]
+texture = "flare"
+blend = "add"
+brightness = 1.7
+layer = 2

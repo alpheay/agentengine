@@ -1,8 +1,8 @@
-//! One thing of the game alone on a plain ground: an effect over its life, a prefab or a model. It stands in a small
+//! One thing of the game alone on a plain ground: an effect over its life, a prefab, a model or a material. It stands in a small
 //! world of its own, so whoever looks at it changes nothing in the game.
 use crate::game::{Game, Settings, Start, Step};
 use crate::host::Host;
-use crate::look::{Camera, Material, Mesh, Mood, Sky};
+use crate::look::{Camera, Material, Mesh, Mood, Sky, Smoothing};
 use crate::picture::{Pixels, Shot};
 use crate::plane;
 use crate::session::Session;
@@ -33,8 +33,11 @@ pub enum Kind {
     Effect,
     Prefab,
     Model,
+    /// On a ball, a box, a floor and a wall.
+    Material,
 }
-const KINDS: [(&str, Kind); 3] = [("effect:", Kind::Effect), ("prefab:", Kind::Prefab), ("model:", Kind::Model)];
+const KINDS: [(&str, Kind); 4] =
+    [("effect:", Kind::Effect), ("prefab:", Kind::Prefab), ("model:", Kind::Model), ("material:", Kind::Material)];
 
 /// What to look at.
 #[derive(Clone, Debug, PartialEq)]
@@ -72,10 +75,10 @@ impl std::fmt::Display for Alone {
 
 /// The game around the thing. Nothing happens in it, but what moves by itself does.
 #[derive(Clone, Reflect)]
-struct Stand {
-    world: World,
+pub(crate) struct Stand {
+    pub world: World,
     /// It goes round, for an effect that needs a way.
-    moves: bool,
+    pub moves: bool,
 }
 
 impl Game for Stand {
@@ -167,7 +170,7 @@ fn seconds(ticks: u64) -> String {
     if seconds < 1. { format!("{seconds:.2} s") } else { format!("{seconds:.1} s") }
 }
 
-fn advance(session: &mut Session<Stand>, to: u64) {
+pub(crate) fn advance(session: &mut Session<Stand>, to: u64) {
     while session.tick.0 < to {
         session.tick = session.tick.next();
         session.state.step(session.tick, &[]);
@@ -228,9 +231,26 @@ impl<G: Game> Host<G> {
                 let one = world.spawn("model");
                 world.with(one, Transform::default()).with(one, Mesh::model(&what.name));
             }
+            (Kind::Material, _) => {
+                let look = Material::like(&what.name);
+                let things = [
+                    (Mesh::cuboid(5., 0.2, 3.6), Vec3::new(0., -0.1, 0.)),
+                    (Mesh::cuboid(5., 2.4, 0.2), Vec3::new(0., 1.2, -1.9)),
+                    (Mesh::ball(0.7), Vec3::new(-1.1, 0.7, 0.1)),
+                    (Mesh::cube(1.2), Vec3::new(1., 0.6, -0.1)),
+                ];
+                for (mesh, at) in things {
+                    let one = world.spawn("thing");
+                    world.with(one, mesh).with(one, look.clone()).with(one, Transform::at(at));
+                }
+                if let Some(fault) = crate::materials::problems(&world, &base.library).into_iter().next() {
+                    return Err(Fault { cause: fault.cause.replace("`thing`/material: ", ""), ..fault });
+                }
+            }
         }
         let own = &self.session.settings;
-        let settings = Settings { size: own.size, fine: own.fine, ..Settings::of::<Stand>() };
+        let settings =
+            Settings { size: own.size, fine: own.fine, quick_effects: own.quick_effects, ..Settings::of::<Stand>() };
         let flat = !has_scene(&world);
         let session = Session::around(Stand { world, moves }, base, settings)?;
         Ok((session, flat))
@@ -244,7 +264,7 @@ impl<G: Game> Host<G> {
             let space = |v: Vec2| Vec3::new(v.x, v.y, 0.);
             rect.map(|rect| Aabb::new(space(rect.position), space(rect.size)))
         } else {
-            self.composer.compose(session, &Shot::new([64, 64]), None)?;
+            self.composer.compose(session, &Shot::new([64, 64]), &[])?;
             self.composer.stage.bounds()
         };
         for (at, size) in self.particles_of(session)? {
@@ -308,7 +328,7 @@ impl<G: Game> Host<G> {
             let tick = life.ticks[i];
             let mut caption = match (what.kind, life.stop) {
                 (_, Some(stop)) if tick > stop => format!("{} after its stop", seconds(tick - stop)),
-                (Kind::Prefab | Kind::Model, _) if tick == 1 => String::new(),
+                (Kind::Prefab | Kind::Model | Kind::Material, _) if tick == 1 => String::new(),
                 _ => format!("  {}", seconds(tick)),
             };
             if i == 0 {
@@ -354,6 +374,13 @@ impl<G: Game> Host<G> {
         if lit {
             self.furnish(&mut session.state.game.world, effect, flat);
         }
+        if lit && what.kind == Kind::Material {
+            // The bumps want a sun, and metal something to mirror.
+            let light = Sky { fog: Some(0.), occlusion: 1., smoothing: Some(Smoothing::Best), ..Sky::new(Mood::Day) };
+            if let Some((one, _)) = session.state.game.world.first::<Sky>() {
+                session.state.game.world.insert(one, light);
+            }
+        }
         for (i, tick) in life.ticks.iter().enumerate() {
             advance(&mut session, *tick);
             act(self, &session, i)?;
@@ -394,7 +421,7 @@ impl<G: Game> Host<G> {
                 Ok(())
             })?;
             let clear = seen.most > (small[0] * small[1]) as usize / 500;
-            let rect = seen.rect.unwrap_or([0, 0, small[0] as usize, small[1] as usize]);
+            let rect = seen.rect().unwrap_or([0, 0, small[0] as usize, small[1] as usize]);
             look.narrow(rect.map(|v| v as f64), small.map(f64::from), if clear { 1. } else { 0.4 });
             if clear {
                 break;
@@ -430,8 +457,9 @@ impl<G: Game> Host<G> {
 /// What some pictures show in front of the ground.
 #[derive(Default)]
 struct Seen {
-    /// Where nearly all of it lies: left, top, right and bottom.
-    rect: Option<[usize; 4]>,
+    /// How much of it all pictures together show in each column and each row.
+    columns: Vec<u64>,
+    rows: Vec<u64>,
     /// How many pixels are easy to see in the best of them.
     most: usize,
 }
@@ -439,18 +467,24 @@ struct Seen {
 impl Seen {
     fn add(&mut self, picture: &Pixels, empty: &Pixels) {
         let (width, height) = (picture.width as usize, picture.height as usize);
-        let (mut columns, mut rows, mut clear) = (vec![0u64; width], vec![0u64; height], 0);
+        self.columns.resize(width, 0);
+        self.rows.resize(height, 0);
+        let mut clear = 0;
         for (i, (a, b)) in picture.rgba.chunks_exact(4).zip(empty.rgba.chunks_exact(4)).enumerate() {
             let far: u64 = (0..3).map(|c| u64::from(a[c].abs_diff(b[c]))).sum();
             // A faint glow lies over everything.
             if far > 20 {
-                columns[i % width] += far;
-                rows[i / width] += far;
+                self.columns[i % width] += far;
+                self.rows[i / width] += far;
                 clear += usize::from(far > 60);
             }
         }
         self.most = self.most.max(clear);
-        let cut = columns.iter().sum::<u64>() / 100;
+    }
+
+    /// Where nearly all of it lies: left, top, right and bottom. The last sparks of a burst are far away and few.
+    fn rect(&self) -> Option<[usize; 4]> {
+        let cut = self.columns.iter().sum::<u64>() / 50;
         let first = |all: &mut dyn Iterator<Item = &u64>| {
             let mut sum = 0;
             all.take_while(|own| {
@@ -460,11 +494,8 @@ impl Seen {
             .count()
         };
         let ends = |all: &[u64]| [first(&mut all.iter()), all.len() - first(&mut all.iter().rev())];
-        let ([left, right], [top, bottom]) = (ends(&columns), ends(&rows));
-        if left < right && top < bottom {
-            let old = self.rect.unwrap_or([left, top, right, bottom]);
-            self.rect = Some([old[0].min(left), old[1].min(top), old[2].max(right), old[3].max(bottom)]);
-        }
+        let ([left, right], [top, bottom]) = (ends(&self.columns), ends(&self.rows));
+        (left < right && top < bottom).then_some([left, top, right, bottom])
     }
 }
 
@@ -488,6 +519,7 @@ impl Look {
             // What flies along Z is seen from the side.
             Kind::Effect if bounds.size.z() > bounds.size.x() * 1.5 => Vec3::new(1., 0.2, 0.3),
             Kind::Effect => Vec3::new(0.3, 0.2, 1.),
+            Kind::Material => Vec3::new(0.12, 0.42, 1.),
             _ => view::SIDES[0].1,
         };
         let away = (view::fit(bounds, side, aspect).place.origin - center).length();
@@ -593,6 +625,7 @@ mod tests {
         };
         write("prefabs/post.toml", "mesh = { cylinder = { radius = 0.1, height = 2 } }");
         write("prefabs/nobody.toml", "transform = {}");
+        write("materials/red.toml", "color = \"#d02020\"");
         // One spark flies twenty metres and must not make the rest small.
         let far = "[emitters.far]\nrate = 0\nburst = 1\nspeed = 40\nsize = 0.02\nlifetime = 0.5";
         write(
@@ -614,11 +647,16 @@ mod tests {
         assert_eq!(look(&mut host, "effect:smoke+60", [192, 192]).unwrap().len(), 1);
         assert_eq!(look(&mut host, "model:mannequin", [192, 192]).unwrap().len(), 2);
         assert!(filled(&look(&mut host, "prefab:post", [192, 192]).unwrap()[0]) > 0.02);
+        assert!(filled(&look(&mut host, "material:red", [192, 192]).unwrap()[0]) > 0.3);
         let sheet = host.sheet(&["effect:puff".into(), "prefab:post".into(), "model:mannequin".into()]).unwrap();
         assert_eq!((sheet.width, sheet.height), (1920, 1440));
-        for (view, text) in
-            [("effect:puf", "`puff`"), ("prefab:pots", "`post`"), ("prefab:nobody", "mesh"), ("model:none", "assets")]
-        {
+        for (view, text) in [
+            ("effect:puf", "`puff`"),
+            ("prefab:pots", "`post`"),
+            ("prefab:nobody", "mesh"),
+            ("model:none", "assets"),
+            ("material:rad", "`red`"),
+        ] {
             let fault = look(&mut host, view, [192, 192]).unwrap_err();
             assert!(fault.fix.contains(text), "{view}: {fault}");
         }

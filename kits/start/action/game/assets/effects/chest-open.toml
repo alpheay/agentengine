@@ -1,0 +1,31 @@
+about = "Gold light and glints that come out of a chest. Its origin is in the middle of the chest."
+duration = 0.5
+loop = false
+
+[emitters.light]
+burst = 1
+speed = 0
+lifetime = 0.9
+size = { value = 2.2, over_life = [[0, 0.4], [0.25, 1], [1, 1.2]] }
+alpha = [[0, 0], [0.15, 0.5], [1, 0]]
+color = "#ffc85a"
+blend = "add"
+
+[emitters.glints]
+burst = 16
+rate = 26
+shape = { box.size = [0.7, 0.1, 0.4] }
+offset = [0, 0.1, 0]
+spread = 24
+lifetime = [0.6, 1.2]
+speed = [1.2, 2.6]
+drag = 1.4
+gravity = 0.25
+size = { value = [0.05, 0.13], over_life = [0.4, 1, 0] }
+angle = [0, 90]
+spin = [-120, 120]
+color = ["#fff3cf", "#ffce5a"]
+texture = "flare"
+blend = "add"
+brightness = 1.7
+layer = 2

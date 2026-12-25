@@ -1,0 +1,5 @@
+# It throws faster than the others.
+extends = "arms/crystal-staff"
+spawned = true
+gun = { every = 24, glow = "#6fe3ff" }
+light = { color = "#6fe3ff", energy = 0.7, range = 4 }

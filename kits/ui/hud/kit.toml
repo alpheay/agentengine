@@ -1,0 +1,59 @@
+about = "Everything over a running game, each with one call: hearts, bars, shots, a boss, points and their multiplier, a clock, laps and places, a map, a compass, marks, a cross-hair, messages, subtitles, keys to press, and from where harm came. It moves when something changes and can be read over snow and in a cave."
+tags = ["hud", "health bar", "hearts", "bar", "stamina", "ammo", "reload", "crosshair", "cross-hair", "hit marker", "score", "combo", "multiplier", "timer", "countdown", "lap", "race", "boss", "minimap", "map", "compass", "marker", "waypoint", "objective", "interact", "prompt", "message", "toast", "notification", "subtitles", "damage", "direction", "overlay", "ui"]
+world = "any"
+needs = ["flat/icons", "ui/prompts"]
+use = """
+// In src/state.rs, at the top, in the state, in `new`, and beside `ui`:
+use crate::kit::hud::{Chart, Hud};
+pub hud: Hud,
+hud: Hud::default(),
+fn draw(&self, frame: &mut Frame) {
+    self.hud.draw(frame);                   // With `system/menus` only `if !self.menus.is_open()`.
+}
+
+// In `step`, first, and only while the game runs:
+self.hud.step(step.seconds);
+
+// At its end name everything that there is, in each tick. What is not named any more goes away by itself:
+let here = self.world.find("player").map_or(Vec3::ZERO, |player| self.world.global(player).origin);
+let hud = &mut self.hud;
+hud.hearts(2.5, 5.);                        // Or `hud.bar("health", health.share())` with `system/health`.
+hud.bar("stamina", 0.6);                    // The names, pictures and colours are in assets/hud.toml.
+hud.count("coin", self.taken, Some(10));    // In place of the panel of a new game. Without `Some(10)` only the number.
+hud.boss("The Old Bear", 0.8);
+hud.shots(7, 24, Some(72));                 // In the weapon, how many go in, and in the bag.
+hud.crosshair(1.5).loads(None);             // Degrees to each side. `Some(0.4)` is a ring while it loads.
+hud.score(1200.);
+hud.times(3, 0.7);                          // Three times the points, for 0.7 of the time.
+hud.clock(83.);                             // Or `hud.countdown(12.)`, `hud.starts(3.)` and `hud.race(1, 3, 2, 8)`.
+hud.map(here, 20.);                         // 20 metres to each side.
+hud.compass(here);
+hud.mark("goal", Vec3::new(8., 0., -12.)).point();      // On both, and over the game too. Others: "foe", "star".
+hud.hint("jump", "Fly");                    // The key that the player really has.
+hud.sign(Vec3::new(0., 1.5, 0.), "jump", "Open");       // The same at a place. In a flat world all places are `Vec2`.
+// With `system/pickup`, above whatever the player can use from here:
+let it = self.world.find("player").and_then(|player| pickup::nearest(&self.world, player));
+if let Some((it, own)) = it.and_then(|it| Some((it, self.world.get::<pickup::Usable>(it)?))) {
+    let above = pickup::middle(&self.world, it) + Vec3::new(0., 0.4, 0.);
+    hud.sign(above, "use", &format!("{} {}", own.text, own.name));
+}
+
+// When it happens, once:
+self.hud.say("coin", "25 coins");           // Several wait for each other.
+self.hud.speaks("Mira", "We should go now.", 0.);       // A subtitle, for as long as one needs to read it.
+self.hud.hit(false);                        // My shot has struck. `true` was the last one.
+self.hud.hurt(0.5, Some(Vec3::new(4., 1., 0.).into())); // How badly, and from where.
+
+// When a level begins:
+self.hud = Hud::default();
+self.hud.chart = Chart::way([Vec3::ZERO, Vec3::new(20., 0., 0.), Vec3::new(20., 0., 20.)], 6.);      // A way for a race.
+// Or the ground of a level: `Chart::rows(&plan.rows, plan.cell, place)` for one of `level/plan`, and everything else with
+// `Chart::mesh(&self.navigation.mesh)`, after the first `step.navigate`.
+
+// With names, icons or colours of your own in assets/hud.toml, in `settings`: `settings.tables.push(&hud::TABLE);`. Then
+// a change of the file counts while the game runs.
+// To move or change one: `hud.map(here, 20.).at(Anchor::TopRight)`, `.icon("gem")`, `.color(Color::hex(0x7fe0ffff))`.
+"""
+
+[picture]
+script = "send {show: shots}; step 60; repeat 7 { send shoot; step 7 }; send {hurt: 120}; send talk; step 14"

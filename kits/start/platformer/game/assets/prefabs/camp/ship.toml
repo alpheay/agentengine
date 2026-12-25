@@ -1,0 +1,13 @@
+# The ship of the hero. A part is seen when its level is won: PARTS in src/camp.rs.
+spawned = true
+place = { kind = "ship", high = 4.4 }
+parts.engine.sprite = { image = "sprites/home/ship.webp", frame = "engine", layer = 1, order = 0.0 }
+parts.fin-left.sprite = { image = "sprites/home/ship.webp", frame = "fin-left", layer = 1, order = 0.1 }
+parts.fin-right.sprite = { image = "sprites/home/ship.webp", frame = "fin-right", layer = 1, order = 0.2 }
+parts.antenna.sprite = { image = "sprites/home/ship.webp", frame = "antenna", layer = 1, order = 0.3 }
+parts.hull.sprite = { image = "sprites/home/ship.webp", frame = "hull", layer = 1, order = 0.4 }
+parts.nose.sprite = { image = "sprites/home/ship.webp", frame = "nose", layer = 1, order = 0.5 }
+parts.tank.sprite = { image = "sprites/home/ship.webp", frame = "tank", layer = 1, order = 0.6 }
+parts.window.sprite = { image = "sprites/home/ship.webp", frame = "window", layer = 1, order = 0.7 }
+parts.door.sprite = { image = "sprites/home/ship.webp", frame = "door", layer = 1, order = 0.8 }
+parts.flame = { at = [0, 0.1], emitter = { effect = "ship-flame", on = false, layer = 0 } }

@@ -1,0 +1,26 @@
+about = "A whole game seen from above: a ranger guards a camp in a wild valley for seven nights. By day walk the woods for wood, herbs, animals and chests, mend the fence and feed the fire. At night hold the camp with bow, embers and a storm of arrows against wolves, thieves, archers, the dead and Old Winter. A choice of one from three gifts after each night, three levels, a dog, and an endless night with a best result. About fifteen minutes."
+tags = ["start", "top-down", "twin-stick", "bow", "survival", "waves", "nights", "camp", "animals", "upgrades", "roguelite"]
+world = "space"
+needs = [
+    "move/top-down", "camera/top", "character/ranger", "character/rogue", "character/deer", "character/stag",
+    "character/horse", "character/husky", "character/fox", "character/cow", "foe/bandits", "foe/beasts", "foe/undead",
+    "system/waves", "system/boss", "system/menus", "system/saves", "system/pickup", "system/enemy", "system/fight",
+    "system/shoot", "system/health", "system/moves", "weapon/bows", "weapon/staffs", "weapon/arsenal", "level/nature",
+    "light/clock", "light/day", "light/golden", "light/sunset", "light/night", "feel/hit", "feel/numbers",
+    "feel/transition", "sound/ui", "sound/steps", "sound/world", "sound/ambience", "sound/combat", "sound/shots",
+    "music/menu", "music/explore", "music/fight", "music/victory", "ui/hud", "ui/prompts", "ui/adventure", "ui/cursors",
+    "material/ground", "material/water", "material/building", "material/stone", "prop/tools", "prop/treasure",
+    "flat/icons",
+]
+made = "The code, the valley, the nights, the gifts, the texts, and the trees and foes that are put together from the pieces."
+use = """
+agentengine new hollow --start top-down
+
+Then read AGENTS.md of the new game. A day and a night are one block in assets/nights.toml and one file in assets/waves,
+a gift is one block in assets/gifts.toml, and the valley is one scene. `set run/pilot 15` lets the game play itself, to
+look at a new night or to test it.
+"""
+
+[picture]
+script = "scene valley; step 20; press 2; step 1; set run/night 7; set run/power/harm 0.5; set run/power/arrows 1; set run/ticks 4200; set run/pilot 15; step 2500"
+view = "game"

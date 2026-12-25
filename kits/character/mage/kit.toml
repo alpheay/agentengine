@@ -1,0 +1,34 @@
+about = "A mage with a wide hat and a staff whose crystal shines. Two more from the same model: one of fire and an old one with white hair and a book."
+tags = ["person", "mage", "wizard", "witch", "magic", "fantasy", "human", "caster", "hero"]
+world = "space"
+needs = ["animation/person", "weapon/staffs"]
+use = """
+# In a scene. The player of a new game becomes one with this `prefab` in place of its `character`, `animator`, `turns`
+# and `sounds`.
+[entities.hero]
+prefab = "mage"                           # Or `mage-fire`, `mage-elder`.
+at = [0, 0, 0]
+look.colors = { "#46426d" = "#2f6b63" }   # Your colours: `agentengine describe models/mage.glb` lists them.
+build = { height = 1.05, head = 0.95 }      # Your proportions.
+
+// In `step`, before `step.physics`. It turns, walks, jumps and lands by itself, with the sounds of its feet:
+if let Some(hero) = self.world.find("hero") {
+    self.world.get_mut::<Character>(hero).unwrap().walk = Vec3::new(0., 0., -4.);    // Metres per second.
+}
+
+// When it does something, once, by a name of the graph `caster`:
+self.world.get_mut::<Animator>(hero).unwrap().play("cast", 0.1);
+"""
+
+[picture]
+scene = "demo"
+script = "step 24"
+
+[[from]]
+files = ["assets/models"]
+title = "KayKit Adventurers 2.0"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/kaykit-adventurers"
+date = "2026-12-24"
+changed = "turned to -Z, scaled to 0.8, one mesh, fewer bones, no clips, a picture of 256 texels; hats and eyes are files of their own"

@@ -1,0 +1,6 @@
+# An opossum. It walks to and fro near its place, and charges at whoever it sees. A wall stuns it.
+extends = "pixel/opossum"
+spawned = true
+collider2 = { layers = "foe", hits = "!hero" }
+health = { most = 10, team = "foes" }
+enemy_flat = { does = "charges", speed = 1.7, fast = 6, sight = 6, range = 4, rest = 1.4, clips = ["idle", "walk", "hurt", "die"] }

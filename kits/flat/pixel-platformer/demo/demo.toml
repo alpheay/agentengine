@@ -1,0 +1,119 @@
+# A level out of one plan. What stays as it is is a tile, and everything else stands at its letter.
+[values]
+plan = '''
+........................................................
+........................................................
+........................................#######p########
+.........a..............................####s#####p#####
+.............................oo.........################
+....ccc.....................[__]........##bbBbbbbBbbbbB#
+....<=>............o..kXk...............##bBbbbbqqbbbBb#
+..................o.o...................bbbbbbbnnnnbBbb#
+.............................F.P........bbbbbbBbbbbBbbb#
+..........t.h............./#####H.......bbbbbBbbbbBbbbb#
+..Tg.fG12######45g.....Sg/(#####H....GO.bbbbebbbbBDbZbB#
+#######38#####p67#~~~~###(##p####^^^####################
+##s#########s#####wwww##s#####s####p#######p########p###
+#####p###p########wwww####p############s########s#######
+########################################################
+'''
+
+[entities.camera]
+at = [10.5, 6]
+camera2 = { height = 11.25, background = "#47f3ff", pixel_perfect = "snap" }
+[entities.behind]
+prefab = "pixel/behind"
+at = [0, 4]
+
+[entities.level]
+solid = {}                            # The collider comes from the tags and the slopes of the tiles.
+[entities.level.tilemap]
+sets = ["sprites/pixel/tiles.webp"]
+[[entities.level.tilemap.layers]]
+cells.at = [0, 0]
+cells.rows = "$plan"
+[entities.level.tilemap.layers.cells.legend]
+"*" = "."                             # All other letters are for the entities below.
+"#" = "ground"
+"/" = "up"
+"(" = "up-foot"
+1 = "up-long-a"
+2 = "up-long-b"
+3 = "up-long-foot"
+8 = "up-long-foot-b"
+4 = "down-long-a"
+5 = "down-long-b"
+6 = "down-long-foot-b"
+7 = "down-long-foot"
+"~" = "water-top"
+w = "water"
+"^" = "spikes"
+H = "ladder"
+X = "maze"
+k = "crate"
+s = "stones"
+p = "pebbles"
+g = "grass"
+G = "grass-tall"
+b = "bricks"
+B = "bricks-ivy"
+D = "bricks"
+e = "bricks"
+Z = "bricks"
+q = "bricks"
+n = "bricks"
+
+[entities.ledges]                     # They stop only what comes from above, so they are a map of their own.
+solid = {}
+collider2.one_way = true
+[entities.ledges.tilemap]
+sets = ["sprites/pixel/tiles.webp"]
+[[entities.ledges.tilemap.layers]]
+cells = { at = [0, 0], rows = "$plan", legend = { "<" = "ledge", "=" = "ledge", ">" = "ledge", "[" = "log", "_" = "log", "]" = "log", n = "log", "*" = "." } }
+
+[entities.tree]
+at = { letter = "T", rows = "$plan", corner = [0, -0.5] }
+sprite = { image = "sprites/pixel/things.webp", frame = "tree", layer = -1 }
+[entities.house]
+at = { letter = "h", rows = "$plan", corner = [0, -0.5] }
+sprite = { image = "sprites/pixel/things.webp", frame = "house-wood", layer = -1 }
+[entities.bush]
+at = { letter = "t", rows = "$plan", corner = [0, -0.5] }
+sprite = { image = "sprites/pixel/things.webp", frame = "bush", layer = -1 }
+[entities.sign]
+at = { letter = "S", rows = "$plan", corner = [0, -0.5] }
+sprite = { image = "sprites/pixel/things.webp", frame = "sign", layer = -1 }
+[entities.pine]
+at = { letter = "P", rows = "$plan", corner = [0, -0.5] }
+sprite = { image = "sprites/pixel/things.webp", frame = "pine", layer = -2 }
+[entities.cherry]
+prefab = "pixel/cherry"
+at = { letter = "c", rows = "$plan" }
+[entities.gem]
+prefab = "pixel/gem"
+at = { letter = "o", rows = "$plan" }
+[entities.gem-below]
+prefab = "pixel/gem"
+at = { letter = "q", rows = "$plan" }
+[entities.door]
+prefab = "pixel/door"
+at = { letter = "D", rows = "$plan", corner = [0, -0.5] }
+[entities.opossum]
+prefab = "pixel/opossum"
+at = { letter = "O", rows = "$plan", corner = [0, -0.5] }
+sprite.flip_x = true
+[entities.frog]
+prefab = "pixel/frog"
+at = { letter = "F", rows = "$plan", corner = [0, -0.5] }
+[entities.eagle]
+prefab = "pixel/eagle"
+at = { letter = "a", rows = "$plan", corner = [7.3, 0] }
+sprite.flip_x = true
+[entities.player]
+prefab = "pixel/fox"
+at = { letter = "f", rows = "$plan", corner = [0, -0.5] }
+sprite_animation.clip = "run"
+[entities.runner]
+prefab = "pixel/opossum"
+at = [14.5, 5.1]
+sprite.flip_x = true

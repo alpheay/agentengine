@@ -1,0 +1,263 @@
+# All cards. A new one is a few lines here, and its name in a deck or among the gifts of a file in `assets/duels`.
+#
+# cost       energy, 0 to 9
+# strength   a being has one, and takes every weaker foe beside it when it comes. A card without it is a spell
+# on         of a spell: friend, foe, water, land, or table if it needs no cell
+# does       steady flies swims strikes, or { grows = 1 } { cheers = 1 } { scares = 1 } { draws = 1 }
+#            { likes = { land = "f", by = 2 } } { strength = 2 } { around = -2 } { becomes = "g" }
+#            The text of the card is made of it. `agentengine describe Does` tells what each one is.
+# image, frame, high       the picture, and how high it is, in widths of the card
+# body, gem, ground        gold green violet red blue silver; emerald amber ruby sun amethyst diamond star nova; a colour
+
+[home]                                  # The flag from which each side begins. Nobody can play it.
+name = "Home"
+strength = 5
+does = ["steady"]
+image = "sprites/platformer/things.webp"
+frame = "flag-blue-00"
+
+# --- Beings
+
+[mouse]
+name = "Mouse"
+cost = 1
+strength = 2
+image = "sprites/platformer/mouse.webp"
+high = 0.46
+body = "silver"
+ground = "#7fa06a"
+
+[slime]
+name = "Slime"
+cost = 1
+strength = 1
+does = [{ grows = 1 }]
+image = "sprites/platformer/slime.webp"
+high = 0.42
+body = "violet"
+ground = "#4f7f5a"
+
+[fish]
+name = "Fish"
+cost = 1
+strength = 1
+does = ["swims", { likes = { land = "w", by = 2 } }]
+image = "sprites/platformer/fish.webp"
+high = 0.42
+body = "blue"
+ground = "#2f6fa8"
+
+[frog]
+name = "Frog"
+cost = 2
+strength = 3
+does = ["swims"]
+image = "sprites/platformer/frog.webp"
+high = 0.52
+body = "green"
+ground = "#3f86a8"
+
+[bee]
+name = "Bee"
+cost = 2
+strength = 2
+does = ["flies"]
+image = "sprites/platformer/bee.webp"
+high = 0.5
+body = "gold"
+ground = "#5fa3c9"
+
+[ladybug]
+name = "Ladybird"
+cost = 2
+strength = 2
+does = [{ cheers = 1 }]
+image = "sprites/platformer/ladybug.webp"
+high = 0.46
+body = "red"
+gem = "emerald"
+ground = "#7fa06a"
+
+[toadstool]
+name = "Toadstool"
+cost = 1
+strength = 1
+does = [{ likes = { land = "f", by = 2 } }]
+image = "sprites/platformer/things.webp"
+frame = "mushroom-red"
+high = 0.8
+body = "red"
+ground = "#3f6b4a"
+
+[moss]
+name = "Moss"
+cost = 3
+strength = 2
+does = [{ grows = 1 }, { likes = { land = "f", by = 1 } }]
+image = "sprites/platformer/things.webp"
+frame = "hill-smile"
+high = 0.5
+body = "green"
+gem = "emerald"
+ground = "#3f6b4a"
+
+[rock]
+name = "Rock"
+cost = 1
+strength = 1
+does = ["steady"]
+image = "sprites/platformer/things.webp"
+frame = "rock"
+high = 0.56
+body = "silver"
+gem = "amber"
+ground = "#6f86a0"
+
+[snail]
+name = "Snail"
+cost = 2
+strength = 2
+does = ["steady"]
+image = "sprites/platformer/snail.webp"
+high = 0.5
+body = "gold"
+gem = "amber"
+ground = "#5b8f6a"
+
+[spiky]
+name = "Thorn"
+cost = 3
+strength = 4
+does = [{ scares = 1 }]
+image = "sprites/platformer/spiky.webp"
+high = 0.54
+body = "green"
+gem = "ruby"
+ground = "#6a5a8a"
+
+[cactus]
+name = "Cactus"
+cost = 2
+strength = 3
+does = [{ likes = { land = "d", by = 3 } }]
+image = "sprites/platformer/things.webp"
+frame = "cactus"
+high = 0.52
+body = "gold"
+gem = "sun"
+ground = "#c98a4a"
+
+[ogre]
+name = "Ogre"
+cost = 4
+strength = 6
+image = "sprites/platformer/barnacle.webp"
+high = 0.6
+body = "violet"
+gem = "amethyst"
+ground = "#4a4466"
+
+[wasp]
+name = "Wasp"
+cost = 4
+strength = 5
+does = ["flies"]
+image = "sprites/platformer/bee.webp"
+tint = "#ff9a80"
+high = 0.5
+body = "red"
+gem = "sun"
+ground = "#6d7fa8"
+
+[golem]
+name = "Old Clod"
+cost = 5
+strength = 7
+does = ["steady"]
+image = "sprites/platformer/crusher.webp"
+high = 0.5
+body = "gold"
+gem = "nova"
+ground = "#57708f"
+
+# --- Spells
+
+[courage]
+name = "Courage"
+cost = 1
+on = "friend"
+does = [{ strength = 2 }, "strikes"]
+image = "sprites/platformer/things.webp"
+frame = "heart"
+high = 0.62
+body = "red"
+ground = "#7a4a5a"
+
+[map]
+name = "Old Map"
+cost = 1
+does = [{ draws = 2 }]
+image = "sprites/icons.webp"
+frame = "scroll"
+high = 0.42
+body = "silver"
+ground = "#a0763c"
+
+[spark]
+name = "Fireball"
+cost = 2
+on = "foe"
+does = [{ strength = -3 }]
+image = "sprites/platformer/things.webp"
+frame = "fireball"
+high = 0.8
+body = "red"
+gem = "ruby"
+ground = "#54304a"
+
+[bridge]
+name = "New Land"
+cost = 1
+on = "water"
+does = [{ becomes = "g" }, { draws = 1 }]
+image = "sprites/icons.webp"
+frame = "leaf"
+high = 0.42
+body = "blue"
+gem = "emerald"
+ground = "#3f8f5f"
+
+[snowfall]
+name = "Snowfall"
+cost = 1
+on = "land"
+does = [{ becomes = "s" }, { draws = 1 }]
+image = "sprites/platformer/things.webp"
+frame = "snow-heap"
+high = 0.6
+body = "blue"
+ground = "#7f9cc0"
+
+[frost]
+name = "Frost"
+cost = 3
+on = "foe"
+does = [{ around = -2 }]
+image = "sprites/icons.webp"
+frame = "snow"
+high = 0.46
+body = "blue"
+gem = "diamond"
+ground = "#4f8fc4"
+
+[flood]
+name = "Flood"
+cost = 4
+on = "land"
+does = [{ becomes = "w" }]
+image = "sprites/icons.webp"
+frame = "drop"
+high = 0.44
+body = "blue"
+gem = "star"
+ground = "#28568f"

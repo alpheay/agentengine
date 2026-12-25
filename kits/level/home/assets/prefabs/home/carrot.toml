@@ -1,0 +1,6 @@
+# A carrot that stands on its tip.
+spawned = true
+mesh.model.file = "models/home/carrot.glb"
+surface = "stone"
+collider = { shape.box.size = [0.21, 0.48, 0.21], offset = [0, 0.24, 0] }
+body = { mass = 0.2 }

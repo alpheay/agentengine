@@ -2,6 +2,8 @@
 mod any;
 mod column;
 mod entity;
+mod files;
+mod maker;
 mod query;
 mod random;
 mod reflect;
@@ -11,6 +13,8 @@ mod types;
 pub use agentengine_reflect::Component;
 pub use any::AnyComponent;
 pub use entity::{Entity, Later, Names};
+pub use files::{Files, read_file};
+pub use maker::{Maker, Mistake, Part, Parts, Spot};
 pub use query::{Query, Without};
 pub use random::Random;
 pub use transform::{Transform, Transform2};
@@ -19,9 +23,9 @@ pub use types::Types;
 use agentengine_core::{Fault, Result, Transform3D};
 use column::{AnyColumn, Column};
 use std::any::TypeId;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::hash::{BuildHasherDefault, Hasher};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 /// A type id is a hash already.
 #[derive(Clone, Copy, Default)]
@@ -163,8 +167,29 @@ impl World {
     pub fn find(&self, name: &str) -> Option<Entity> {
         match name.strip_prefix('#') {
             Some(index) => self.at(index.parse().ok()?),
-            None => self.names.0.get(name).copied(),
+            None => {
+                let found = self.names.0.get(name).copied();
+                if cfg!(debug_assertions) && found.is_none() {
+                    self.tell_of_part(name);
+                }
+                found
+            }
         }
+    }
+    /// Whoever asks for `lamp` and has only a `door.lamp` would wait for it for ever. Said once for each name, and not in
+    /// a build for players.
+    #[cold]
+    fn tell_of_part(&self, name: &str) {
+        static TOLD: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+        let ends = |known: &&String| known.strip_suffix(name).is_some_and(|around| around.ends_with('.'));
+        let Some(part) = self.names.0.keys().find(ends).filter(|_| !name.is_empty()) else { return };
+        if TOLD.lock().is_ok_and(|mut told| told.insert(name.to_owned())) {
+            eprintln!("`World::find`: there is no `{name}`, but `{part}`: a part is found by its whole name");
+        }
+    }
+    /// All names, for a `Reader` that has to understand `"door"` where an entity belongs.
+    pub fn names(&self) -> Arc<Names> {
+        self.names.clone()
     }
     pub fn name(&self, entity: Entity) -> Option<&str> {
         self.contains(entity).then(|| self.slots[entity.index as usize].name.as_deref()).flatten()

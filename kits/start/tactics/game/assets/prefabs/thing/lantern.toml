@@ -1,0 +1,9 @@
+# The lantern on its post, as tall as somebody can reach. `glass` is its light.
+spawned = true
+[parts.post]
+mesh.model.file = "models/nature/lantern-post.glb"
+[parts.glass]
+at = [0, 1.52, -0.75]
+mesh.ball.radius = 0.11
+material = { color = "#ffd27a", emission = "#ffc05a", energy = 7 }
+light = { color = "#ffcf8a", energy = 4, range = 8 }

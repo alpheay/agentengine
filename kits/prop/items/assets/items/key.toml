@@ -1,0 +1,10 @@
+name = "Iron Key"
+text = "Heavy enough for a door that means it."
+kind = "key"
+cell = [2, 5]
+stack = 5
+worth = 0
+weight = 0.1
+prefab = "treasure/key"
+lies = { position = [-0.08, -0.135, 0.0], rotation = [0, 0, 60] }
+opens = "iron"

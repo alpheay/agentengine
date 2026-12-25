@@ -1,0 +1,4 @@
+# A red apple.
+spawned = true
+mesh.model.file = "models/food/apple.glb"
+attached = { bone = "handslot.r", position = [0, 0.02, 0.02] }

@@ -1,0 +1,34 @@
+# How hard it is. The lever beside the ship chooses one of these. A running game takes changes over.
+# Of 12 games in each of the 8 levels, bots that play like a beginner, an average and a good player won on Easy 79, 100
+# and 99 %, on Normal 55, 94 and 100 %, on Hard 23, 75 and 97 %. That was before the avalanche of `seven` came so near:
+# `seven` alone has 29, 59 and 100 % on Normal, of 52 games.
+
+[easy]
+name = "Easy"
+hearts = 5                 # What the hero has.
+tries = 12                 # So often it comes back to the last flag. After that the level begins again.
+coins = 15                 # So many coins are one more try.
+foes = "easy"              # Easy ones are slower and warn longer: easy, normal, hard.
+wind = 0.75                # How strong the wind is, and how fast the avalanche.
+planks = 1.3               # Seconds until a plank gives way.
+boss = 3                   # So many jumps on its head it takes.
+
+[normal]
+name = "Normal"
+hearts = 4
+tries = 7
+coins = 20
+foes = "normal"
+wind = 1
+planks = 0.8
+boss = 5
+
+[hard]
+name = "Hard"
+hearts = 3
+tries = 4
+coins = 30
+foes = "hard"
+wind = 1.1
+planks = 0.6
+boss = 7

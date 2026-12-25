@@ -1,0 +1,5 @@
+# What is left of a tree. Somebody can sit on it.
+spawned = true
+mesh.model.file = "models/nature/stump.glb"
+surface = "wood"
+collider = { shape.cylinder = { radius = 0.36, height = 0.42 }, offset = [0, 0.21, 0] }

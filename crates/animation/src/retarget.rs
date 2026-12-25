@@ -1,5 +1,5 @@
 //! Clips of one skeleton for another one.
-use crate::clip::Clip;
+use crate::clip::{Clip, Seat};
 use crate::rig::{Rig, side};
 use crate::skeleton::{Skeleton, plain};
 use crate::space::By;
@@ -7,6 +7,7 @@ use crate::space::{self, conjugate, direction, turn, turn_to};
 use agentengine_assets::{Interpolation, Path};
 use agentengine_core::math::real;
 use agentengine_core::{Fault, Quat, Result, Vec3};
+use std::sync::Arc;
 
 /// Keys per second of a clip that had to be made again.
 const RATE: f32 = 30.0;
@@ -22,11 +23,90 @@ pub(crate) fn clips(from: &Rig, to: &Rig) -> Result<Vec<Clip>> {
             .fix("rename the bones so that both models use the same names"));
     }
     if same(&from.skeleton, &to.skeleton, &pairs, moved) {
-        let place = |bone: usize| pairs.iter().position(|source| *source == Some(bone));
-        return Ok(from.clips.iter().map(|clip| clip.moved_to(place)).collect());
+        let seat = Arc::new(Seat { bones: turned(&pairs, from.skeleton.len()), rests: Vec::new(), size: 1.0 });
+        return Ok(from.clips.iter().map(|clip| clip.seated(&seat)).collect());
     }
     let fit = Fit::new(&from.skeleton, &to.skeleton, pairs);
     Ok(from.clips.iter().map(|clip| fit.remake(clip)).collect())
+}
+
+/// For each bone of `from` the one of `to`, from the pairs the other way round.
+fn turned(pairs: &[Option<usize>], bones: usize) -> Vec<Option<usize>> {
+    let mut turned = vec![None; bones];
+    for (target, source) in pairs.iter().enumerate().rev() {
+        source.iter().for_each(|source| turned[*source] = Some(target));
+    }
+    turned
+}
+
+/// How `to` can use the keys that `from` has: both have the same bones that rest in the same directions, and only
+/// their lengths may differ. `None` if the clips have to be made again.
+pub(crate) fn seat(from: &Rig, to: &Skeleton) -> Option<Seat> {
+    let source = &*from.skeleton;
+    let pairs = pairs(source, to);
+    let bones = turned(&pairs, source.len());
+    let (a, b) = (source.rest.places(source), to.rest.places(to));
+    let mut same = true;
+    let mut any = false;
+    for bone in (0..source.len()).filter(|bone| from.clips.iter().any(|clip| clip.moves(*bone))) {
+        // A finger that the other one does not have moves nothing there.
+        let Some(target) = bones[bone] else { continue };
+        any = true;
+        let above = source.bones[bone].parent.map(|parent| (parent, bones[parent]));
+        let fits = match (above, to.bones[target].parent) {
+            (None, None) => true,
+            (Some((above, Some(paired))), Some(parent)) => paired == parent && alike(&a[above], &b[parent]),
+            _ => false,
+        };
+        let (own, other) = (&source.rest.bones[bone], &to.rest.bones[target]);
+        let turned = space::dot(axis(own.rotation), axis(other.rotation)) + own.rotation.w * other.rotation.w;
+        if !fits || turned.abs() < 0.9999 || space::length(own.scale - other.scale) > 0.01 {
+            return None;
+        }
+        // An arm that hangs while the other one is stretched out has to be turned.
+        let mut below = to.children(target).filter(|child| pairs[*child].is_some());
+        if let (Some(child), None) = (below.next(), below.next()) {
+            let there = source.rest.bones[pairs[child]?].position;
+            let here = to.rest.bones[child].position;
+            let ways = [there, here].map(|way| direction(way, Vec3::UP));
+            if space::length(there) > 1e-4 && space::dot(ways[0], ways[1]) < 0.998 {
+                return None;
+            }
+        }
+        same &= space::length(own.position - other.position) < 0.01 * space::length(own.position).max(1e-3);
+    }
+    if !any {
+        return None;
+    }
+    if same {
+        return Some(Seat { bones, rests: Vec::new(), size: 1.0 });
+    }
+    let rest = |bone: usize| {
+        let there = source.rest.bones[bone].position;
+        (there, bones[bone].map_or(there, |target| to.rest.bones[target].position))
+    };
+    let rests = (0..source.len()).map(rest).collect();
+    Some(Seat { rests, size: hips(source, to, &pairs).map_or(1.0, |(_, size)| size), bones })
+}
+
+/// The same axes with the same size.
+fn alike(a: &agentengine_core::Transform3D, b: &agentengine_core::Transform3D) -> bool {
+    let size = space::length(a.basis.rows[0]).max(1e-6);
+    a.basis.rows.iter().zip(&b.basis.rows).all(|(a, b)| space::length(*a - *b) < 0.01 * size)
+}
+
+/// The parts of a body without which clips look wrong, as far as the clips of `from` move them and `to` has nothing
+/// for them.
+pub(crate) fn missing<'a>(from: &'a Rig, to: &Skeleton) -> Vec<&'a str> {
+    let needed = ["hips", "head", "upper_arm", "forearm", "thigh", "shin", "foot"];
+    let pairs = pairs(&from.skeleton, to);
+    let bones = from.skeleton.bones.iter().enumerate();
+    let lost = bones.filter(|(bone, own)| {
+        role(&own.name).is_some_and(|(role, _)| needed.contains(&role))
+            && !pairs.contains(&Some(*bone))
+            && from.clips.iter().any(|clip| clip.moves(*bone))
+    });
+    lost.map(|(_, own)| &*own.name).collect()
 }
 
 /// For each bone of `to` the one of `from` that does the same.
@@ -67,7 +147,7 @@ fn known(name: &str) -> Option<&'static str> {
         "shoulder" | "clavicle" | "collar" => "shoulder",
         "arm" | "upperarm" | "uparm" => "upper_arm",
         "forearm" | "lowerarm" | "lowarm" => "forearm",
-        "hand" | "wrist" => "hand",
+        "hand" | "wrist" | "fist" | "palm" => "hand",
         "upleg" | "thigh" | "upperleg" => "thigh",
         "leg" | "shin" | "calf" | "lowerleg" | "lowleg" => "shin",
         "foot" | "ankle" => "foot",
@@ -138,13 +218,7 @@ impl<'a> Fit<'a> {
             };
             to_rest[bone] = bends[bone] * to_rest[bone];
         }
-        // The highest pair of bones in the body.
-        let hips =
-            (0..to.len()).find(|bone| pairs[*bone].is_some_and(|source| from.rest.position(from, source).y > 0.0));
-        let hips = hips.and_then(|bone| {
-            let (a, b) = (from.rest.position(from, pairs[bone]?).y, to.rest.position(to, bone).y);
-            Some((bone, if a > 1e-3 && b > 1e-3 { b / a } else { 1.0 }))
-        });
+        let hips = hips(from, to, &pairs);
         Self { from, to, pairs, facing, from_rest, to_rest, hips }
     }
 
@@ -195,17 +269,44 @@ impl<'a> Fit<'a> {
     }
 }
 
+/// The highest pair of bones in the body, and how much higher the one of `to` is.
+fn hips(from: &Skeleton, to: &Skeleton, pairs: &[Option<usize>]) -> Option<(usize, f32)> {
+    let mut bones = 0..to.len();
+    let bone = bones.find(|bone| pairs[*bone].is_some_and(|source| from.rest.position(from, source).y > 0.0))?;
+    let (a, b) = (from.rest.position(from, pairs[bone]?).y, to.rest.position(to, bone).y);
+    Some((bone, if a > 1e-3 && b > 1e-3 { b / a } else { 1.0 }))
+}
+
 fn headings(skeleton: &Skeleton) -> Vec<Quat> {
     (0..skeleton.len()).map(|bone| skeleton.rest.heading(skeleton, Some(bone))).collect()
 }
 
+/// The bone that is a part of a body, such as `thigh` on the left, 0, or on the right, 1.
+pub(crate) fn part(skeleton: &Skeleton, wanted: &str, side: Option<usize>) -> Option<usize> {
+    (0..skeleton.len()).find(|bone| {
+        let found = role(&skeleton.bones[*bone].name);
+        // Nobody writes a side to the hips, but `Hip_R` is a leg.
+        found.is_some_and(|(name, own)| name == wanted && own == side)
+    })
+}
+
+/// The upper and the lower bone of the arm or the leg to which a bone belongs: a hand can have a wrist above it.
+pub(crate) fn limb_of(skeleton: &Skeleton, end: usize) -> Option<(usize, usize)> {
+    let above = || std::iter::successors(skeleton.bones[end].parent, |bone| skeleton.bones[*bone].parent);
+    let named = |names: [&str; 2]| {
+        above().find(|bone| role(&skeleton.bones[*bone].name).is_some_and(|(name, _)| names.contains(&name)))
+    };
+    named(["upper_arm", "thigh"]).zip(named(["forearm", "shin"])).or_else(|| {
+        let lower = skeleton.bones[end].parent?;
+        Some((skeleton.bones[lower].parent?, lower))
+    })
+}
+
 /// The way to the left of a body, along the ground.
 pub(crate) fn left(skeleton: &Skeleton) -> Option<Vec3> {
-    let part = |wanted: &str, side: usize| {
-        (0..skeleton.len()).find(|bone| role(&skeleton.bones[*bone].name) == Some((wanted, Some(side))))
-    };
+    let side = |name: &str, side: usize| part(skeleton, name, Some(side));
     let both =
-        ["thigh", "upper_arm", "foot", "shoulder", "hand"].iter().find_map(|name| part(name, 0).zip(part(name, 1)));
+        ["thigh", "upper_arm", "foot", "shoulder", "hand"].iter().find_map(|name| side(name, 0).zip(side(name, 1)));
     let (a, b) = both?;
     let mut way = skeleton.rest.position(skeleton, a) - skeleton.rest.position(skeleton, b);
     way.y = 0.0;

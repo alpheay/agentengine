@@ -1,0 +1,40 @@
+about = "Sounds of an interface that belong together: click, change, confirm, refuse, open, close, letters of a dialogue, stars, points, level up, win and lose. All tones are of one scale and fit each other."
+tags = ["ui", "interface", "menu", "button", "click", "hover", "confirm", "error", "dialogue", "text", "letter", "notification", "level up", "win", "lose", "score", "countdown", "jingle"]
+world = "any"
+made = "Tones of wood and glass on the notes C D E G A, by art/make.py."
+use = """
+# Without code: from now on every button, slider and list of `ui` is heard with `click` and `blip` of this piece.
+
+// In a step, or as `let _ = step.sound(..)` where a command arrives. `()` is everywhere, without a place:
+step.sound("confirm", ());
+step.sound("letter", ()).volume = 0.5;          // Once for every second letter that appears. Not for spaces.
+step.sound("count", ()).pitch = 1. + part;      // While points run up, from 1 to 2.
+
+# Name              When
+# click (3)         a button is pressed                 blip     something is chosen with the keys
+# tick              a slider or a wheel moves a step    tab      another page
+# select (2)        something in a list or a grid       toggle-on, toggle-off
+# confirm           it is so                            back     one step back
+# open, close       a window                            refuse   that is not possible
+# error             something went wrong                warning  look out
+# notice            a small message in the corner       message  somebody writes
+# letter (5)        a voice of a dialogue. letter-low (5) for somebody large, letter-high (5) for somebody small
+# count (3)         points run up                       buy      money is spent
+# star (3)          one after the other for the stars of a level: step.sound("star-2", ())
+# countdown, go     three times the first, then the second
+# start             a game begins                       secret   something hidden was found
+# level-up          win, win-big                        lose, lose-big
+# mystery           something is odd                    shock    something is terrible
+"""
+
+[picture]
+script = "step 100; send win; step 121"
+
+[[from]]
+files = ["assets/sounds/ui"]
+title = "400 Sounds Pack"
+author = "Chequered Ink"
+licence = "CC0-1.0"
+source = "https://ci.itch.io/400-sounds-pack"
+date = "2026-12-24"
+changed = "cut, cleaned, brought to one loudness, and some layered with others. `art/make.py` names the take behind each file"

@@ -1,0 +1,31 @@
+about = "Four chunky ships and a drone: a round bee, a pink shuttle, a gunship, a fast fighter, and a quadcopter. Engines, wing tips and rotors are parts of their own, so `move/flight` can fly them. Without it they stand there."
+tags = ["ship", "spaceship", "starship", "plane", "drone", "quadcopter", "vehicle", "space", "flying", "fighter", "prop"]
+use = """
+# In a scene. Like this it is scenery that nothing moves. `move/flight` flies the same prefabs.
+[entities.ship]
+prefab = "ship/fighter"     # Or ship/bee, ship/shuttle, ship/gunship, ship/drone.
+at = [0, 0.4, 0]            # The middle of it. Lying on the ground this is 1.8 for the bee, 0.8 for the shuttle and
+                            # the gunship, and 0.4 for the fighter and the drone.
+
+# In another color. These are the paints: bee #b8902b and window #2493aa, shuttle #b4609b and #814070, gunship #476527 and
+# #bf6e22, fighter #bd5c20. All have dark parts in #3e3e3e, the bee in #202124, the gunship in #222222.
+[entities.blue]
+prefab = "ship/fighter"
+at = [8, 0.4, 0]
+parts.body.look.colors = { "#bd5c20" = "#3f8ff0" }
+
+# They look to -Z. The ships are 6 to 7 m wide and 3 to 7 m long, the drone is 2 m wide. Names of parts: ship.body,
+# ship.body.engine-left (its `material.energy` is the glow), ship.body.tip-left, and drone.body.rotor-front-left.
+"""
+
+[picture]
+view = "camera"
+
+[[from]]
+files = ["assets/models/ship"]
+title = "Ultimate Space Kit"
+author = "Quaternius"
+licence = "CC0-1.0"
+source = "https://quaternius.com/packs/ultimatespacekit.html"
+date = "2026-12-24"
+changed = "smaller, turned to look to -Z, one mesh each: art/make.sh. The paints are brighter, with `look.colors` in the prefabs. The drone is made of simple shapes."

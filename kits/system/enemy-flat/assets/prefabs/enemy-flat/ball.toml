@@ -1,0 +1,5 @@
+# What an `enemy_flat` shoots: a small bright ball. Its place is its middle.
+spawned = true
+enemy_shot = { radius = 0.16 }
+shape2 = { form.circle.radius = 0.2, fill = "#ff6b4a", edge = "#7a1f2b", edge_width = 0.05, layer = 6 }
+parts.shine = { at = [-0.05, 0.06], shape2 = { form.circle.radius = 0.07, fill = "#ffe3a8", layer = 6, order = 0.1 } }

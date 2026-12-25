@@ -7,27 +7,32 @@ use agentengine_sprite::Image;
 /// The largest level for a sprite, which makes its own smaller ones.
 pub fn image(file: &str, stored: &Stored) -> Result<Image> {
     check(file, stored)?;
-    let bytes = stored.width as usize * stored.height as usize * 4;
-    Ok(Image { width: stored.width, height: stored.height, rgba: stored.data()[..bytes].to_vec() })
+    Ok(Image { width: stored.width, height: stored.height, rgba: stored.rgba(0, 0) })
 }
 
 fn check(file: &str, stored: &Stored) -> Result<()> {
-    if stored.format != Format::Rgba8 || stored.layers != 1 {
-        return Err(Fault::new("only a single picture without block compression can be shown here")
+    if stored.layers != 1 {
+        return Err(Fault::new("only a single picture can be shown here")
             .at(format!("assets/{file}"), 0)
             .fix("change its recipe in assets.toml, or leave it out"));
     }
     Ok(())
 }
 
-pub fn convert(file: &str, stored: &Stored) -> Result<Texture> {
+/// `dyes` are colors that change, see [`crate::dye`].
+pub fn convert(file: &str, stored: &Stored, dyes: &[crate::dye::Dye]) -> Result<Texture> {
     check(file, stored)?;
-    let pixels = Pixels {
-        size: [stored.width, stored.height, 1],
-        kind: TextureKind::D2,
-        format: Pixel::Rgba8,
-        bytes: stored.data().to_vec(),
+    let mut bytes = stored.data().to_vec();
+    if !dyes.is_empty() {
+        crate::dye::dye(&mut bytes, dyes);
+    }
+    let format = match stored.format {
+        Format::Rgba8 => Pixel::Rgba8,
+        Format::Bc3 => Pixel::Bc3,
+        Format::Bc5 => Pixel::Bc5,
+        Format::Bc7 => Pixel::Bc7,
     };
+    let pixels = Pixels { size: [stored.width, stored.height, 1], kind: TextureKind::D2, format, bytes };
     Texture::mipmapped(pixels, stored.levels)
 }
 

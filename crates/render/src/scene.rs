@@ -237,6 +237,9 @@ pub struct Scene {
     pub(crate) standby: Option<NodeId>,
     revision: u64,
     topology: u64,
+    /// Solid nodes that are drawn once more among what blends, at this priority. They cover what was painted on the
+    /// scene before them, such as a decal on the ground that they stand on.
+    pub again: Vec<(NodeId, i32)>,
 }
 impl Scene {
     pub fn new() -> Self {

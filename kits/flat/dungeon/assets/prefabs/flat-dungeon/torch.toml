@@ -1,0 +1,5 @@
+# A torch on a wall, with its light. The scene needs an `ambient2`, which says how bright it is everywhere else.
+spawned = true
+sprite = { image = "sprites/dungeon/things.webp", layer = 2, order = 1.2, by_y = true, lighting = "unlit" }
+sprite_animation = { clip = "torch" }
+parts.light = { at = [0, -0.7], light2 = { color = "#ffa95c", radius = 6.5, energy = 1.15, shadows = false } }

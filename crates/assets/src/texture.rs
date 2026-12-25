@@ -6,8 +6,8 @@
 //! shader.
 use crate::assets::Asset;
 use crate::manifest::Kind;
-use crate::recipe::TextureSettings;
-use crate::{blob, dds, svg};
+use crate::recipe::{Compress, TextureSettings};
+use crate::{blob, blocks, dds, svg};
 use agentengine_core::{Fault, Rect2i, Result, Vec2i};
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
@@ -18,8 +18,12 @@ use std::io::Cursor;
 pub enum Format {
     /// Four bytes per texel, not multiplied by alpha.
     Rgba8,
-    /// Blocks of 4 x 4 texels in 16 bytes, also called DXT5.
+    /// Blocks of 4 x 4 texels in 16 bytes, also called DXT5. Only from files that have them.
     Bc3,
+    /// Bumps in blocks of 16 bytes: only red and green.
+    Bc5,
+    /// Colors in blocks of 16 bytes.
+    Bc7,
 }
 
 impl Format {
@@ -27,7 +31,7 @@ impl Format {
     pub fn rows(self, width: u32, height: u32) -> (usize, usize) {
         match self {
             Self::Rgba8 => (width as usize * 4, height as usize),
-            Self::Bc3 => (width.div_ceil(4) as usize * 16, height.div_ceil(4) as usize),
+            Self::Bc3 | Self::Bc5 | Self::Bc7 => (width.div_ceil(4) as usize * 16, height.div_ceil(4) as usize),
         }
     }
 
@@ -65,6 +69,11 @@ pub struct Texture {
 }
 
 impl Texture {
+    /// From RGBA8 texels, row by row from the upper left, with one level.
+    pub fn new(width: u32, height: u32, texels: Vec<u8>) -> Result<Self> {
+        Self::single(Format::Rgba8, width, height, 1, texels)
+    }
+
     /// All bytes, ready for an upload in layer-major order: every level of the
     /// first layer from large to small, then the next layer.
     pub fn data(&self) -> &[u8] {
@@ -123,6 +132,34 @@ impl Texture {
         Ok(self)
     }
 
+    /// The same in blocks.
+    fn compressed(self, compress: Compress) -> Result<Self> {
+        let format = match compress {
+            Compress::None => return Ok(self),
+            Compress::Sky if self.width != self.height * 2 || self.width < 1024 || !self.height.is_multiple_of(4) => {
+                return Ok(self);
+            }
+            Compress::Color | Compress::Sky => Format::Bc7,
+            Compress::Normal => Format::Bc5,
+        };
+        if !self.width.is_multiple_of(4) || !self.height.is_multiple_of(4) {
+            let cause = format!("{} x {} texels cannot be compressed in blocks of 4 x 4", self.width, self.height);
+            return Err(Fault::new(cause).fix("give it sides that 4 divides, or leave out `compress` in assets.toml"));
+        }
+        let level = |level: u32| {
+            let (width, height) = self.level_size(level);
+            blocks::encode(format, width, height, self.level(0, level))
+        };
+        let data = (0..self.levels).flat_map(level).collect();
+        Self { format, data, ..self }.checked()
+    }
+
+    /// A level as RGBA8, whatever its format is.
+    pub fn rgba(&self, layer: u32, level: u32) -> Vec<u8> {
+        let (width, height) = self.level_size(level);
+        blocks::decode(self.format, width, height, self.level(layer, level))
+    }
+
     pub(crate) fn encode(mut self) -> Result<Vec<u8>> {
         let data = std::mem::take(&mut self.data);
         blob::pack(&self, data)
@@ -149,7 +186,8 @@ pub(crate) fn cook(name: &str, bytes: &[u8], settings: &TextureSettings) -> Resu
         spread_colour(width, height, &mut data);
     }
     let levels = if settings.mipmaps { add_levels(width, height, &mut data) } else { 1 };
-    Texture::single(Format::Rgba8, width, height, levels, data)
+    let picture = Texture::single(Format::Rgba8, width, height, levels, data)?;
+    picture.compressed(settings.compress)
 }
 
 fn pixels(name: &str, bytes: &[u8], settings: &TextureSettings) -> Result<(u32, u32, Vec<u8>)> {

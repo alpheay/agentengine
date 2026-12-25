@@ -1,0 +1,4 @@
+# A fox of the snow.
+extends = "fox"
+spawned = true
+look.colors = { fur = "#eef2f6", light = "#ffffff", socks = "#c4ced8" }

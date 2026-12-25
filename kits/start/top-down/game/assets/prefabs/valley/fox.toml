@@ -1,0 +1,7 @@
+# It grazes, and runs from whoever comes near.
+extends = "fox"
+spawned = true
+wild = { walks = 0.7, runs = 6, gives = "herb" }
+health = { most = 20, team = "wild" }
+walker = { radius = 0.4, moves = false, approach = true, reach = 0.4 }
+feet = { reach = 0.6 }                          # The slopes at the edge of the valley are steep.

@@ -1,0 +1,90 @@
+# Tam sells everything that one needs under a temple. Prices are in assets/items, his own in `shop`.
+# In `plan` `#` is a wall and `,` the floor. `D` is the way out, and all other letters mark places for what is below.
+[values]
+plan = '''
+###############
+#,,,,,,,,,,,,,#
+#,,,,,,,,,,,,,#
+#,,,,,,,,,,,,,#
+#,,,,,,,,,,,,,#
+#,,,,,,,,,,,,,#
+#,,,,,,,,,,,,,#
+#,,,,,,,,,,,,,#
+#######D#######
+'''
+
+[entities.place]
+place = { name = "Useful Things", text = "And some others", music = "explore", heat = 0.55 }
+ambient2 = { color = "#f4f0dc", energy = 0.8 }
+
+[entities.camera]
+at = [7.5, 4.5]
+camera2 = { height = 11.25, background = "#1c1512", pixel_perfect = "snap", limits = { position = [-2.5, -1.125], size = [20, 11.25] } }
+
+[entities.land]
+solid = {}
+[entities.land.tilemap]
+sets = ["sprites/rooms.webp"]
+[[entities.land.tilemap.layers]]
+cells = { at = [0, 0], rows = "$plan", legend = { "#" = ".", "." = ".", "*" = "tiles" } }
+[[entities.land.tilemap.layers]]
+layer = 1
+order = 0.1
+cells = { at = [0, 0], rows = "$plan", legend = { "#" = "wall-green", "*" = "." } }
+
+[entities.out]
+prefab = "door"
+at = [7.5, 0.35]
+door = { to = "village/shop-door", way = [0, -1], sound = "world/door-close" }
+[entities.counter]
+at = [7.4, 4.2]
+sprite = { image = "sprites/stuff.webp", frame = "counter", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [2.8, 0.7], offset = [0, 0.35] }
+[entities.counter-2]
+at = [4.6, 4.2]
+sprite = { image = "sprites/stuff.webp", frame = "counter", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [2.8, 0.7], offset = [0, 0.35] }
+[entities.shelf]
+at = [[2.4, 7.6], [7.4, 7.6]]
+sprite = { image = "sprites/stuff.webp", frame = "shelf-wide", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [1.9, 0.6], offset = [0, 0.3] }
+[entities.books]
+at = [4.6, 7.6]
+sprite = { image = "sprites/stuff.webp", frame = "cabinet", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [0.9, 0.6], offset = [0, 0.3] }
+[entities.racks]
+at = [10.2, 7.4]
+sprite = { image = "sprites/stuff.webp", frame = "sword-rack", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [1.6, 0.5], offset = [0, 0.25] }
+[entities.barrel]
+at = [12.8, 6.8]
+sprite = { image = "sprites/stuff.webp", frame = "keg", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [1.7, 1.2], offset = [0, 0.6] }
+[entities.cat]
+at = [8.4, 4.9]
+sprite = { image = "sprites/stuff.webp", frame = "cat-stone", layer = 2, by_y = true, order = 0.9, lighting = "shadowless" }
+[entities.boxes]
+at = [2.2, 1.4]
+sprite = { image = "sprites/stuff.webp", frame = "boxes", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [1.5, 0.8], offset = [0, 0.4] }
+[entities.basket]
+at = [[4, 1.4], [11.6, 1.4]]
+sprite = { image = "sprites/stuff.webp", frame = "basket", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [0.8, 0.5], offset = [0, 0.25] }
+[entities.plant]
+at = [13.3, 1.4]
+sprite = { image = "sprites/stuff.webp", frame = "plant", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [0.6, 0.4], offset = [0, 0.2] }
+[entities.candle]
+at = [[5.4, 5.6], [10.6, 5.6]]
+light2 = { color = "#ffc070", radius = 5, energy = 0.33, shadows = false }
+[entities.tam]
+prefab = "folk/tam"
+at = [6.4, 5.2]
+usable = { reach = 2.8 }   # Over the counter.
+only = { when = "not party" }
+shop = { asks = 1, pays = 0.5, wants = ["treasure", "food", "wear"], pauses = true, says = { greets = "Everything has a price. Most of them are fair.", sold = "Good choice! I say that every time.", poor = "Come back with more, or want less." } }
+bag = { title = "Useful Things", places = 12, purse = { coin = 300 }, things = [{ item = "arrows", count = 40 }, { item = "soup", count = 6 }, { item = "potion", count = 3 }, "boots", "poncho", "clover"] }
+[entities.pot]
+prefab = "pot"
+at = [[1.7, 3], [13.3, 3]]

@@ -1,0 +1,32 @@
+[entities.sky]
+sky = { mood = "day", occlusion = 1, smoothing = "best" }
+[entities.land]
+terrain = { size = [160, 160], kind = "flat", rough = 0.06, height = 6, cell = 0.7, flat = 7, seed = 3, stamps = [
+    { dig = { at = [0, -57], radius = 48, depth = 3, soft = 9 } },
+    { raise = { at = [26, -58], radius = 16, height = 7 } },
+    { raise = { at = [-34, -62], radius = 20, height = 5 } },
+] }
+terrain_look = { theme = "desert", ground = { color = "#f0d7a4", second = "#e6c78e" } }
+[entities.sea]
+at = [0, -0.45, -90]
+water = { size = [400, 180], kind = "choppy", waves = 0.1, color = "#0b6c92", shallow = "#58cdc6", clear = 1.0 }
+
+[entities.crab]
+prefab = "crab"
+at = [-0.55, 0, 1.2]
+transform.rotation = [0, 194, 0]
+[entities.blue]
+prefab = "crab-blue"
+at = [1.55, 0, 0.1]
+transform.rotation = [0, 160, 0]
+animator.state = "taunt"
+[entities.gold]
+prefab = "crab-gold"
+at = [-2.4, 0, -0.5]
+transform.rotation = [0, 215, 0]
+animator.state = "dance"
+
+[entities.camera]
+at = [0, 1.5, 5.4]
+transform.rotation = [-9, 0, 0]
+camera.fov = 38

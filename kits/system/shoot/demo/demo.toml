@@ -1,0 +1,33 @@
+# The yard of a fort in the evening. Skeletons come out of the ground, and six weapons keep them away.
+[entities.sky]
+prefab = "light-golden"
+sky.sun = [22, 246]
+[entities.yard]
+prefab = "dungeon/set"
+plan.floor = "dirt"
+plan.rows = """
+##L##F##L##
+#cc.....bb#
+#.........#
+#..o...o..#
+#.........#
+F..,c.,...L
+#.......b.#
+#..o...o..#
+#.........#
+#b.......c#
+####=#=####
+"""
+[entities.camera]
+camera = { fov = 55 }
+rig = { kind = "behind", target = "hero", distance = 3.1, side = 1.0, height = 1.6, pitch = -5, yaw = 0 }
+
+[entities.hero]
+prefab = "ranger"
+at = [15, 0, -5.5]
+remove = ["parts.bow"]
+parts.pistol = { prefab = "arms/pistol", gun = { player = true, at = "Camera" } }
+turns = { at = "Camera", speed = 900 }
+health = { most = 150, team = "us", mercy = 30, heals = 4 }
+voice = "man"
+bar = {}

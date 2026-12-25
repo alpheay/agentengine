@@ -1,5 +1,6 @@
 //! The files below `assets`, and what the engine makes by itself. The state and the pictures share it.
 use crate::figures::Figures;
+use crate::materials::Materials;
 use crate::textures::{convert, own};
 use agentengine_animation as animation;
 use agentengine_assets::{Asset, Assets, Kind, Model, Root, Sound, Text, Texture as Stored, Watcher, cook};
@@ -28,11 +29,22 @@ struct Shelf {
     version: Cell<u32>,
     art: RefCell<Option<Arc<Art>>>,
     fonts: RefCell<BTreeSet<String>>,
+    /// The pictures of saved games, which are no assets.
+    saved: RefCell<BTreeMap<String, crate::saves::Shown>>,
+    /// What a name of a sound stands for, as long as no file changes.
+    takes: RefCell<HashMap<String, Rc<[String]>>>,
     figures: RefCell<Option<Figures>>,
     /// The models that the physics has, and the version of the files at that time.
     #[cfg(feature = "physics")]
     given: RefCell<BTreeMap<String, u32>>,
     looked: Cell<Instant>,
+    /// How many states were begun with it.
+    began: Cell<u32>,
+    /// Land that was made, and the pictures of heights behind it.
+    land: RefCell<agentengine_land::Store>,
+    heights: RefCell<BTreeMap<String, crate::ground::Heights>>,
+    /// The materials with a name, and the version of the files that they were read from.
+    materials: RefCell<(Option<u32>, Rc<Materials>)>,
 }
 
 const OFTEN: Duration = Duration::from_millis(100);
@@ -45,6 +57,8 @@ struct Stock {
     /// what is held, and nothing here holds the file once it is converted.
     used: Mutex<BTreeMap<(String, String), (Kind, Option<String>)>>,
     faults: Mutex<Vec<Fault>>,
+    /// Texts that somebody tries out, in place of the files at these paths.
+    drafts: Mutex<BTreeMap<String, String>>,
 }
 
 /// Opened when somebody asks for the first file, so a game without files does not wait for it.
@@ -145,10 +159,11 @@ fn content(assets: &Assets, alike: &[String]) -> Option<String> {
     if let [path] = alike { assets.blob(path) } else { None }
 }
 
-/// `fox` and `fox.glb` stand for `models/fox.glb`.
+/// `fox`, `fox.glb`, `animals/fox` and `animals/fox.glb` stand for `models/animals/fox.glb`.
 fn is_named(path: &str, name: &str) -> bool {
-    let file = path.rsplit_once('/').map_or(path, |(_, file)| file);
-    file == name || file.rsplit_once('.').is_some_and(|(stem, _)| stem == name)
+    let ends = |path: &str| path.strip_suffix(name).is_some_and(|rest| rest.is_empty() || rest.ends_with('/'));
+    let dot = path.rfind('.').filter(|dot| !path[*dot..].contains('/'));
+    !name.is_empty() && (ends(path) || dot.is_some_and(|dot| ends(&path[..dot])))
 }
 
 /// Images for sprites, with the sheets beside them.
@@ -162,6 +177,9 @@ impl Source for Sheets {
     }
     fn text(&self, path: &str) -> Result<Option<String>> {
         let own = || (path == "blocks.toml").then(|| crate::textures::BLOCKS.to_owned());
+        if let Some(draft) = lock(&self.0.drafts).get(path) {
+            return Ok(Some(draft.clone()));
+        }
         let Some(assets) = self.0.assets() else { return Ok(own()) };
         let found: Vec<String> = assets.contains(path).then(|| path.to_owned()).into_iter().collect();
         self.0.note(&assets, Kind::Text, path, &found);
@@ -169,22 +187,55 @@ impl Source for Sheets {
     }
 }
 
+/// What a library on another thread can have in common with this one.
+#[derive(Clone)]
+pub struct Common {
+    stock: Arc<Stock>,
+    land: agentengine_land::Store,
+}
+
 impl Library {
     pub fn new(root: PathBuf) -> Self {
-        let stock =
-            Stock { root, open: Mutex::new((State::Closed, None)), used: Mutex::default(), faults: Mutex::default() };
+        let stock = Stock {
+            root,
+            open: Mutex::new((State::Closed, None)),
+            used: Mutex::default(),
+            faults: Mutex::default(),
+            drafts: Mutex::default(),
+        };
+        Self::with(Common { stock: Arc::new(stock), land: Default::default() })
+    }
+    pub fn common(&self) -> Common {
+        Common { stock: self.0.stock.clone(), land: self.0.land.borrow().clone() }
+    }
+    /// The files are only opened once, and land is only made once.
+    pub fn with(Common { stock, land }: Common) -> Self {
         Self(Rc::new(Shelf {
-            stock: Arc::new(stock),
+            stock,
             textures: RefCell::default(),
             faults: RefCell::default(),
             version: Cell::new(0),
             art: RefCell::default(),
             fonts: RefCell::default(),
+            saved: RefCell::default(),
+            takes: RefCell::default(),
             figures: RefCell::default(),
             #[cfg(feature = "physics")]
             given: RefCell::default(),
             looked: Cell::new(Instant::now()),
+            began: Cell::new(0),
+            land: RefCell::new(land),
+            heights: RefCell::default(),
+            materials: RefCell::default(),
         }))
+    }
+    /// A game that starts, or that begins again in another level. The playtest asks how many there were, for everybody
+    /// waits a little for a level.
+    pub(crate) fn begin(&self) {
+        self.0.began.set(self.began() + 1);
+    }
+    pub(crate) fn began(&self) -> u32 {
+        self.0.began.get()
     }
     pub fn version(&self) -> u32 {
         self.0.version.get()
@@ -233,7 +284,9 @@ impl Library {
         self.0.textures.borrow_mut().clear();
         *self.0.art.borrow_mut() = None;
         self.0.fonts.borrow_mut().clear();
+        self.0.takes.borrow_mut().clear();
         *self.0.figures.borrow_mut() = None;
+        self.0.heights.borrow_mut().clear();
         self.0.version.set(self.version() + 1);
     }
 
@@ -248,22 +301,103 @@ impl Library {
         self.0.stock.find::<Sound>(file).map(|(_, sound)| sound)
     }
 
+    /// Whether a name stands for a file with a sound, or for several.
+    pub fn is_sound(&self, name: &str) -> bool {
+        let Some(assets) = self.0.stock.assets() else { return false };
+        let alike = alike(&assets, Kind::Sound, name);
+        self.0.stock.note(&assets, Kind::Sound, name, &alike);
+        !alike.is_empty()
+    }
+    /// Whether a name stands for a file that is decoded while it plays.
+    pub fn is_stream(&self, name: &str) -> bool {
+        self.0
+            .stock
+            .assets()
+            .is_some_and(|assets| matches!(&alike(&assets, Kind::Sound, name)[..], [path] if path.ends_with(".ogg")))
+    }
+    /// The files `hit-1.ogg`, `hit-2.ogg` and so on for `hit`, by their numbers. A folder in the name has to fit.
+    pub fn takes(&self, name: &str) -> Rc<[String]> {
+        if let Some(known) = self.0.takes.borrow().get(name) {
+            return known.clone();
+        }
+        let mut found = Vec::new();
+        if let Some(assets) = self.0.stock.assets().filter(|_| !name.is_empty() && !name.contains('.')) {
+            let number = |path: &str| {
+                let (stem, _) = path.rsplit_once('.')?;
+                let (own, number) = stem.rsplit_once('-')?;
+                let fits = own.strip_suffix(name).is_some_and(|rest| rest.is_empty() || rest.ends_with('/'));
+                number.parse::<u32>().ok().filter(|_| fits)
+            };
+            found = assets.list(Kind::Sound, "").into_iter().filter_map(|path| Some((number(&path)?, path))).collect();
+            found.sort();
+            // The files themselves are watched once somebody plays them. This one is not there yet.
+            let next = format!("{name}-{}", found.last().map_or(1, |(number, _)| number + 1));
+            self.0.stock.note(&assets, Kind::Sound, &next, &[]);
+        }
+        let found: Rc<[String]> = found.into_iter().map(|(_, path)| path).collect();
+        self.0.takes.borrow_mut().insert(name.into(), found.clone());
+        found
+    }
+
     /// `checker`, `grid`, `dots` or a file. A missing one is white.
     pub fn texture(&self, file: &str) -> Texture {
+        if file.starts_with(crate::saves::PREFIX) {
+            let saved = self.0.saved.borrow().get(file).cloned();
+            return saved
+                .and_then(|shown| shown.texture().map_err(|fault| self.fault(fault)).ok())
+                .unwrap_or(Texture::White);
+        }
         if let Some(known) = self.0.textures.borrow().get(file) {
             return known.clone().unwrap_or(Texture::White);
         }
-        let made = own(file)
-            .unwrap_or_else(|| self.0.stock.find::<Stored>(file).and_then(|(path, stored)| convert(&path, &stored)));
+        let (name, dyes) = crate::dye::read(file).unwrap_or((file, Vec::new()));
+        let find = || self.0.stock.find::<Stored>(name).and_then(|(path, stored)| convert(&path, &stored, &dyes));
+        let made = own(name).unwrap_or_else(find);
         let made = made.map_err(|fault| self.fault(fault)).ok();
         self.0.textures.borrow_mut().insert(file.into(), made.clone());
         made.unwrap_or(Texture::White)
+    }
+
+    /// Why there is no such texture, if there is none. It is not remembered, for a look at files that nobody shows.
+    pub(crate) fn lacks_texture(&self, file: &str) -> Option<Fault> {
+        let name = crate::dye::read(file).map_or(file, |(name, _)| name);
+        match own(name) {
+            Some(own) => own.err(),
+            None => self.0.stock.find::<Stored>(name).err(),
+        }
+    }
+
+    /// The pictures of saved games that a page can show now.
+    pub(crate) fn show_saved(&self, pictures: BTreeMap<String, crate::saves::Shown>) {
+        *self.0.saved.borrow_mut() = pictures;
+    }
+
+    /// Those of `assets/materials`.
+    pub(crate) fn materials(&self) -> Rc<Materials> {
+        let mut known = self.0.materials.borrow_mut();
+        if known.0 != Some(self.version()) {
+            let texts = self.texts(crate::materials::FOLDER).map_err(|fault| self.fault(fault)).unwrap_or_default();
+            *known = (Some(self.version()), Rc::new(Materials::read(texts, &known.1)));
+        }
+        known.1.clone()
+    }
+
+    /// What remembers the land of all worlds that use these files.
+    pub(crate) fn land(&self) -> std::cell::RefMut<'_, agentengine_land::Store> {
+        self.0.land.borrow_mut()
+    }
+    pub(crate) fn heights(&self) -> std::cell::RefMut<'_, BTreeMap<String, crate::ground::Heights>> {
+        self.0.heights.borrow_mut()
     }
 
     /// The images of sprites with their sheets.
     pub fn art(&self) -> Arc<Art> {
         let mut art = self.0.art.borrow_mut();
         art.get_or_insert_with(|| Arc::new(Art::new(Sheets(self.0.stock.clone())))).clone()
+    }
+    /// Around the head of a model as it rests, if it has such a bone.
+    pub fn head(&self, model: &str) -> Option<agentengine_core::Aabb> {
+        self.0.figures.borrow().as_ref()?.head(model, self)
     }
     /// The models and graphs of animators. See [`prepare`](Self::prepare).
     pub fn figures(&self) -> Ref<'_, animation::Library> {
@@ -274,6 +408,13 @@ impl Library {
             static NONE: OnceLock<animation::Library> = OnceLock::new();
             figures.as_ref().map_or_else(|| NONE.get_or_init(animation::Library::new), |figures| &figures.library)
         })
+    }
+
+    /// The same with whatever has come into the world since the last tick, so that an answer about a figure does not
+    /// depend on whether its model was seen before.
+    pub fn figures_of(&self, world: &World) -> Ref<'_, animation::Library> {
+        self.0.figures.borrow_mut().get_or_insert_with(Figures::default).prepare(world, self);
+        self.figures()
     }
 
     /// Load the models, graphs and fonts that the world names.
@@ -300,35 +441,76 @@ impl Library {
     /// All TOML files in a folder below `assets`: the name without folder and ending, the path, and the text. They
     /// are read directly, so that a change counts at once and a game with nothing else cooks nothing.
     pub fn texts(&self, folder: &str) -> Result<Vec<(String, String, String)>> {
-        let name = |path: &str| path[folder.len() + 1..].trim_end_matches(".toml").to_owned();
+        self.texts_with(folder, "toml")
+    }
+    /// The same for files with another ending.
+    pub fn texts_with(&self, folder: &str, ending: &str) -> Result<Vec<(String, String, String)>> {
+        let ending = format!(".{ending}");
+        let name = |path: &str| path[folder.len() + 1..].trim_end_matches(&ending).to_owned();
         if cfg!(feature = "packaged") {
             let Some(assets) = pack()? else { return Ok(Vec::new()) };
-            let all = assets.list(Kind::Text, &format!("{folder}/")).into_iter().filter(|path| path.ends_with(".toml"));
+            let all = assets.list(Kind::Text, &format!("{folder}/")).into_iter().filter(|path| path.ends_with(&ending));
             return all.map(|path| Ok((name(&path), path.clone(), assets.get::<Text>(&path)?.0.clone()))).collect();
         }
         let mut found = Vec::new();
         let assets = self.0.stock.root.join("assets");
-        walk(&assets.join(folder), 8, &mut |file, _| {
+        walk(&assets.join(folder), 8, &ending[1..], &mut |file, _| {
             let Ok(path) = file.strip_prefix(&assets) else { return };
             let parts: Vec<_> = path.iter().map(|part| part.to_string_lossy()).collect();
             found.push((parts.join("/"), file.to_owned()));
         });
         found.sort();
+        let drafts = lock(&self.0.stock.drafts);
         let read = |(path, file): (String, PathBuf)| {
+            if let Some(draft) = drafts.get(&path) {
+                return Ok((name(&path), path, draft.clone()));
+            }
             let text = std::fs::read_to_string(&file).map_err(|e| Fault::from(e).at(format!("assets/{path}"), 0))?;
             Ok((name(&path), path, text))
         };
         found.into_iter().map(read).collect()
     }
+
+    /// Use another text than the file has, until the file is written or `None` comes. [`refresh`](Self::refresh) shows it.
+    pub fn draft(&self, path: &str, text: Option<String>) {
+        let mut drafts = lock(&self.0.stock.drafts);
+        match text {
+            Some(text) => drop(drafts.insert(path.to_owned(), text)),
+            None => drop(drafts.remove(path)),
+        }
+    }
+    /// The files below `assets` that [`draft`](Self::draft) can stand for: everything in TOML that is no scene.
+    pub fn drafts(&self) -> Vec<String> {
+        let mut found = Vec::new();
+        if cfg!(feature = "packaged") {
+            return found;
+        }
+        let assets = self.0.stock.root.join("assets");
+        let folders = [crate::effects::FOLDER, crate::figures::FOLDER, crate::sound::MUSIC, crate::ground::FOLDER];
+        walk(&assets, 8, "toml", &mut |file, _| {
+            let Ok(path) = file.strip_prefix(&assets) else { return };
+            let parts: Vec<_> = path.iter().map(|part| part.to_string_lossy()).collect();
+            // Beside an image are its clips.
+            let sheet = ["png", "jpg", "ktx2"].iter().any(|ending| file.with_extension(ending).is_file());
+            if sheet || parts.len() > 1 && folders.contains(&&*parts[0]) {
+                found.push(parts.join("/"));
+            }
+        });
+        found.sort();
+        found
+    }
 }
 
-/// Every TOML file in a folder and those below.
-pub fn walk(folder: &Path, depth: usize, visit: &mut dyn FnMut(&Path, &std::fs::Metadata)) {
+/// What a file of these folders says, or all that is wrong in it.
+pub use agentengine_world::read_file as read;
+
+/// Every file with this ending in a folder and those below.
+pub fn walk(folder: &Path, depth: usize, ending: &str, visit: &mut dyn FnMut(&Path, &std::fs::Metadata)) {
     for item in std::fs::read_dir(folder).into_iter().flatten().flatten() {
         let (path, Ok(data)) = (item.path(), item.metadata()) else { continue };
         if data.is_dir() && depth > 0 {
-            walk(&path, depth - 1, visit);
-        } else if path.extension().is_some_and(|ending| ending == "toml") {
+            walk(&path, depth - 1, ending, visit);
+        } else if path.extension().is_some_and(|own| own == ending) {
             visit(&path, &data);
         }
     }
@@ -359,7 +541,34 @@ fn a_missing_file_is_told_and_the_patterns_need_none() {
 }
 
 #[test]
+fn a_name_stands_for_all_its_numbers() {
+    let folder = tempfile::tempdir().unwrap();
+    let wav = |file: &str| {
+        let path = folder.path().join("assets").join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, crate::sound::wav(8000, &[0; 80])).unwrap();
+    };
+    ["a/hit-1.wav", "a/hit-10.wav", "a/hit-2.wav", "a/hit.wav", "a/white-1.wav", "hit-x.wav"].into_iter().for_each(wav);
+    wav("deep/b/hop-1.wav");
+    let library = Library::new(folder.path().to_owned());
+    assert_eq!(*library.takes("b/hop"), ["deep/b/hop-1.wav"]);
+    library.0.looked.set(Instant::now() - OFTEN);
+    library.poll();
+    assert_eq!(library.version(), 0, "nothing has changed");
+    assert_eq!(*library.takes("hit"), ["a/hit-1.wav", "a/hit-2.wav", "a/hit-10.wav"]);
+    assert_eq!(library.takes("a/hit").len(), 3);
+    assert!(library.takes("b/hit").is_empty() && library.takes("hit.wav").is_empty() && library.takes("it").is_empty());
+}
+
+#[test]
 fn a_file_is_found_by_its_name() {
     assert!(is_named("models/fox.glb", "fox") && is_named("models/fox.glb", "fox.glb") && is_named("fox.glb", "fox"));
     assert!(!is_named("models/fox.glb", "models") && !is_named("models/red_fox.glb", "fox"));
+    let deep = "sounds/board/dice.ogg";
+    assert!(
+        ["dice", "dice.ogg", "board/dice", "board/dice.ogg", "sounds/board/dice"]
+            .iter()
+            .all(|name| is_named(deep, name))
+    );
+    assert!(["card/dice", "oard/dice", "board", "ogg", ""].iter().all(|name| !is_named(deep, name)));
 }

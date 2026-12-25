@@ -1,0 +1,6 @@
+# A dummy of straw. It does not mind.
+spawned = true
+sprite = { image = "sprites/town/things.webp", frame = "dummy", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.ball.radius = 0.35, offset = [0, 0.3] }
+health = { most = 100000, team = "things" }
+bar = { on = false }

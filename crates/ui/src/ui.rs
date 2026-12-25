@@ -13,7 +13,7 @@ use crate::{
 use agentengine_canvas::{Canvas, Fonts, Image};
 use agentengine_core::{Color, Fault, Rect2, Result, Transform2D, Vec2};
 use agentengine_reflect::{Reflect, Value};
-use std::{collections::VecDeque, ops::Range};
+use std::{any::Any, collections::VecDeque, ops::Range};
 
 /// The window of one frame.
 #[derive(Clone, Debug, PartialEq)]
@@ -73,6 +73,8 @@ pub(crate) enum Told {
     Adjust(i32),
     /// Where on the track the pointer is, from 0 to 1.
     Slide(f32),
+    /// Where on a drawing the pointer is, in parts of its size. It can be outside.
+    Place([f32; 2]),
     Edit(Op),
     Submit,
     Set(Value),
@@ -80,12 +82,13 @@ pub(crate) enum Told {
     Drop(u64),
     Bind(Binding),
     Close,
+    Key(Key),
     Sector(u32),
 }
 impl Told {
     /// The program may show something else afterwards, so later input has to wait for it.
     fn turns(&self) -> bool {
-        !matches!(self, Self::Slide(_) | Self::Edit(_))
+        !matches!(self, Self::Slide(_) | Self::Place(_) | Self::Edit(_))
     }
 }
 
@@ -175,6 +178,19 @@ pub(crate) struct Seek {
     pub tries: u8,
 }
 
+/// The program wants the focus on a widget that may not be there yet.
+#[derive(Clone, Debug)]
+pub(crate) struct Ask {
+    pub path: String,
+    pub since: f64,
+    /// The frame in which it asked first.
+    pub first: u64,
+    /// The last frame in which the program asked for it.
+    pub frame: u64,
+    /// Why it did not work out so far.
+    pub fault: Option<Fault>,
+}
+
 /// What is kept of a widget from frame to frame.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Memory {
@@ -206,6 +222,8 @@ pub(crate) struct Scene {
     /// Nodes that start a layer, from the bottom to the top.
     pub layers: Vec<u32>,
     pub index: Map<u32>,
+    /// See [`Ui::lengthen`].
+    pub longer: bool,
 }
 impl Scene {
     fn clear(&mut self) {
@@ -222,6 +240,11 @@ impl Scene {
     pub fn say(&mut self, text: &str) -> Range<u32> {
         let start = self.text.len() as u32;
         self.text.push_str(text);
+        let letters = text.chars().filter(|c| c.is_alphabetic()).count();
+        if self.longer && letters > 2 {
+            // Twice as wide as a letter, and no part of a name.
+            (0..letters.div_ceil(6)).for_each(|_| self.text.push('—'));
+        }
         start..self.text.len() as u32
     }
     pub fn read(&self, range: &Range<u32>) -> &str {
@@ -316,11 +339,13 @@ pub(crate) struct Next {
     pub open: Option<bool>,
     pub hold: f32,
     pub step: Option<f64>,
+    pub mark: Option<f64>,
     pub row_height: Option<f32>,
     pub tip: Range<u32>,
     pub hint: Range<u32>,
     pub unit: Range<u32>,
     pub number: Option<u64>,
+    pub letters: Option<f32>,
 }
 
 struct Open {
@@ -332,6 +357,8 @@ struct Open {
 /// An interface: its state, and what describes it. See the [crate](crate) for an example.
 pub struct Ui {
     pub(crate) theme: Theme,
+    /// The image of its pictures, if it has one.
+    pub(crate) sheet: Option<Image>,
     pub(crate) faces: Faces,
     /// The picture that the player sees, or the one that is being described.
     pub(crate) scene: Scene,
@@ -378,14 +405,22 @@ pub struct Ui {
     pub(crate) stick: Option<Dir>,
     /// Where the left stick is, for a radial menu.
     pub(crate) stick_at: Vec2,
+    longer: bool,
     pub(crate) right_stick: Vec2,
     pub(crate) listens: Option<u64>,
     pub(crate) popup: Option<Popup>,
     pub(crate) asks_back: bool,
+    /// The keys of [`Ui::pressed_key`] on this page.
+    pub(crate) asks_keys: Vec<Key>,
     /// The dialog that is being described shall close.
     pub(crate) closes: bool,
     pub(crate) seek: Option<Seek>,
     pub(crate) reveal: bool,
+    /// The container that shall be seen, and how much from its top on.
+    pub(crate) shown: Option<(u64, f32)>,
+    pub(crate) ask: Option<Ask>,
+    /// What the program has asked the focus for in this frame, and in the one before.
+    pub(crate) asked: [Vec<String>; 2],
 
     pub(crate) screen: Screen,
     pub(crate) area: Area,
@@ -395,7 +430,10 @@ pub struct Ui {
     pub(crate) frame: u64,
     pub(crate) toasts: Vec<Toast>,
     pub(crate) clipboard: Option<String>,
-    pub(crate) cues: Vec<Cue>,
+    /// Since the last frame has ended: input comes between two of them.
+    pub(crate) ringing: Vec<Cue>,
+    /// Those of the last frame, and of the input before it.
+    cues: Vec<Cue>,
     pub(crate) refused: Vec<Fault>,
     /// The ground under each node, from the last picture, over black and over white.
     pub(crate) ground: Vec<[Color; 2]>,
@@ -405,10 +443,16 @@ pub struct Ui {
     pub(crate) order: Vec<u32>,
     /// Texts that were cut, with the width they need.
     pub(crate) cuts: Vec<(u32, f32)>,
+    lent: Option<Box<dyn Any>>,
 }
 
 /// How often one frame may describe the interface, if input keeps changing it.
 const PASSES: usize = 12;
+
+/// Its parts are named in pixels, so nobody has to know its size.
+fn sheet_of(theme: &Theme) -> Option<Image> {
+    (!theme.pictures.image.is_empty()).then(|| Image::new(theme.pictures.image.as_str(), 1, 1))
+}
 
 impl Ui {
     /// `faces` are fonts of the `Fonts` that every frame gets. [`Faces::bundled`] gives good ones.
@@ -417,6 +461,7 @@ impl Ui {
     }
     pub fn with_theme(faces: Faces, theme: Theme) -> Self {
         Self {
+            sheet: sheet_of(&theme),
             theme,
             faces,
             scene: Scene::default(),
@@ -453,13 +498,18 @@ impl Ui {
             held: None,
             stick: None,
             stick_at: Vec2::ZERO,
+            longer: false,
             right_stick: Vec2::ZERO,
             listens: None,
             popup: None,
             asks_back: false,
+            asks_keys: Vec::new(),
             closes: false,
             seek: None,
             reveal: false,
+            shown: None,
+            ask: None,
+            asked: Default::default(),
             screen: Screen::new(1280, 720, 0.),
             area: Area { size: [1280., 720.], inset: [0.; 4], scale: 1. },
             now: 0.,
@@ -468,12 +518,14 @@ impl Ui {
             frame: 0,
             toasts: Vec::new(),
             clipboard: None,
+            ringing: Vec::new(),
             cues: Vec::new(),
             refused: Vec::new(),
             ground: Vec::new(),
             inks: Vec::new(),
             order: Vec::new(),
             cuts: Vec::new(),
+            lent: None,
         }
     }
 
@@ -482,6 +534,9 @@ impl Ui {
     }
     /// Another look from the next frame on.
     pub fn set_theme(&mut self, theme: Theme) {
+        if theme.pictures.image != self.theme.pictures.image {
+            self.sheet = sheet_of(&theme);
+        }
         self.theme = theme;
     }
 
@@ -541,17 +596,20 @@ impl Ui {
             inset: screen.safe.map(|edge| edge / scale + margin),
             scale,
         };
-        self.cues.clear();
+        self.asked.swap(0, 1);
+        self.asked[0].clear();
         self.pass_time();
     }
 
     fn begin_pass(&mut self) {
         std::mem::swap(&mut self.scene, &mut self.old);
         self.scene.clear();
+        self.scene.longer = self.longer;
         self.stack.clear();
         self.taken.clear();
         self.next = Next::default();
         self.asks_back = false;
+        self.asks_keys.clear();
         let layout = Layout {
             pad: self.area.inset,
             gap: [self.theme.space.gap; 2],
@@ -574,8 +632,14 @@ impl Ui {
         self.scene.arrange(&mut self.opened);
         let more = self.lists_need_more() | self.bars_change();
         self.settle_focus();
+        let more = self.follow_ask() || more;
         if std::mem::take(&mut self.reveal) {
             self.reveal_focus();
+        }
+        if let Some((id, room)) = self.shown.take()
+            && let Some(i) = self.scene.find(id)
+        {
+            self.scroll_to(i, room, true);
         }
         self.rearrange();
         let more = self.finish_seek() || more;
@@ -637,7 +701,7 @@ impl Ui {
                     })?;
                     Some(([width, 0.], width.min(ink.size as f32 * 6.)))
                 }
-                Look::Rich(range, _) => {
+                Look::Rich(range, ..) => {
                     let runs = &scene.runs[range.start as usize..range.end as usize];
                     let [width, _] = flow_runs(
                         measure,
@@ -668,7 +732,7 @@ impl Ui {
                         Ok(height * (1. + (lines.len() as f32 - 1.).max(0.) * theme.text.line_height))
                     })
                 }
-                Look::Rich(range, align) => {
+                Look::Rich(range, align, _) => {
                     let runs = &runs[range.start as usize..range.end as usize];
                     flow_runs(measure, fonts, text, runs, width, theme.text.line_height, *align, &mut |_, _, _| ())
                         .map(|size| size[1])
@@ -709,23 +773,25 @@ impl Ui {
             _ => {}
         }
         // Only the last place of the pointer counts.
-        if let (Told::Slide(_), Some((last, Told::Slide(to)))) = (&told, self.told.last_mut())
+        let moves = |told: &Told| matches!(told, Told::Slide(_) | Told::Place(_));
+        if moves(&told)
+            && let Some((last, before)) = self.told.last_mut()
             && *last == id
+            && moves(before)
         {
-            if let Told::Slide(part) = told {
-                *to = part;
-            }
+            *before = told;
             return;
         }
         self.told.push((id, told));
     }
     pub(crate) fn cue(&mut self, cue: Cue) {
-        if !self.cues.contains(&cue) {
-            self.cues.push(cue);
+        if !self.ringing.contains(&cue) {
+            self.ringing.push(cue);
         }
     }
 
     fn finish(&mut self) {
+        self.cues = std::mem::take(&mut self.ringing);
         let (frame, now, stay) = (self.frame, self.now, f64::from(self.theme.motion.toast));
         self.toasts.retain(|toast| now - toast.since < stay);
         self.measure.trim();
@@ -746,7 +812,29 @@ impl Ui {
         }
     }
 
+    // For widgets that somebody else writes.
+
+    /// Lend something of the program to widgets that are not in this crate, such as the keys of the player, so that
+    /// whoever describes the page need not hand it through. There is one place for it.
+    pub fn lend(&mut self, what: impl Any) {
+        self.lent = Some(Box::new(what));
+    }
+    /// Take it back, or give it to a widget that lends it again. `None` if there is nothing of this type.
+    pub fn take_lent<T: Any>(&mut self) -> Option<T> {
+        let lent = self.lent.take()?.downcast::<T>();
+        lent.map(|lent| *lent).map_err(|other| self.lent = Some(other)).ok()
+    }
+    pub fn lent<T: Any>(&self) -> Option<&T> {
+        self.lent.as_ref()?.downcast_ref()
+    }
+
     // What the program asks after a frame.
+
+    /// A [`binding`](Self::binding) waits for the next key. Tell it the key by its place and not by what is written on
+    /// it, or an action would be somewhere else in another layout.
+    pub fn waits_for_key(&self) -> bool {
+        self.listens.is_some()
+    }
 
     /// From logical pixels to those of the window.
     pub fn view(&self) -> Transform2D {
@@ -765,6 +853,14 @@ impl Ui {
     pub fn device(&self) -> Device {
         self.device
     }
+    /// Where the pointer is, in the units of the interface. `None` until it has moved, and while it is outside.
+    pub fn pointer(&self) -> Option<Vec2> {
+        self.pointer
+    }
+    /// Whether something of the interface lies under the pointer, so that the game behind it is not meant.
+    pub fn is_under_pointer(&self) -> bool {
+        self.pointer.is_some_and(|at| self.hit(at).is_some())
+    }
     /// Where the text cursor is, in pixels of the window, while text is edited. The window needs it for
     /// input methods.
     pub fn caret(&self) -> Option<Rect2> {
@@ -779,11 +875,62 @@ impl Ui {
         let scale = f64::from(self.area.scale);
         Some(Rect2 { position: at * scale, size: Vec2::new(1., edit.row_height) * scale })
     }
+    /// Nobody uses the keys here now: no field waits for text and no focus is shown, until a key or a button of a gamepad
+    /// comes. For a page beside something else that wants the keys.
+    pub fn rest(&mut self) {
+        (self.focus, self.focus_parent) = (None, 0);
+        (self.focus_visible, self.focus_known) = (false, false);
+        self.history.clear();
+        self.device = Device::Mouse;
+    }
+    /// Show where the focus is, for somebody who goes on with keys or a gamepad.
+    pub fn wake(&mut self, device: Device) {
+        self.device = device;
+        self.show_focus();
+    }
+    /// Put the focus on a widget: `ui.focus("menu/play")`. The path is that of [`act`](Self::act), whose start can be left
+    /// out, or that of a page or panel, for the first widget in it. It can be called anywhere in the description, also
+    /// before the widget, or between two frames.
+    ///
+    /// It counts once: while it is called in every frame, the player can move the focus away again, and after a frame
+    /// without the call it counts anew. So this moves the focus whenever the page changes to the shop:
+    ///
+    /// ```
+    /// # use agentengine_ui::*;
+    /// # fn page(ui: &mut Ui, shop: bool) {
+    /// if shop {
+    ///     ui.focus("shop/buy");
+    /// }
+    /// # }
+    /// ```
+    ///
+    /// If the widget is not there yet, or a dialog lies over it, the focus gets there as soon as it can. The program
+    /// waits a second for a widget that it asked for only once. [`problems`](Self::problems) names one that never came.
+    /// Where a page or dialog starts is simpler with [`autofocus`](Self::autofocus).
+    pub fn focus(&mut self, path: &str) {
+        let known = self.asked.iter().any(|frame| frame.iter().any(|other| other == path));
+        if !self.asked[0].iter().any(|other| other == path) {
+            self.asked[0].push(path.to_owned());
+        }
+        match &mut self.ask {
+            Some(ask) if ask.path == path => ask.frame = self.frame,
+            _ if known => {}
+            ask => {
+                *ask = Some(Ask {
+                    path: path.to_owned(),
+                    since: self.now,
+                    first: self.frame,
+                    frame: self.frame,
+                    fault: None,
+                });
+            }
+        }
+    }
     /// Text for the clipboard, once.
     pub fn take_clipboard(&mut self) -> Option<String> {
         self.clipboard.take()
     }
-    /// What could be heard in the last frame.
+    /// What could be heard in the last frame, also of the input that came just before it.
     pub fn cues(&self) -> &[Cue] {
         &self.cues
     }
@@ -806,6 +953,11 @@ impl Ui {
     /// The next frame shows everything at rest, as if all animations were over. Use it before a picture.
     pub fn finish_animations(&mut self) {
         self.still = true;
+    }
+    /// From the next frame on every text is about a third longer, as in many a translation. What does not fit then is
+    /// in [`problems`](Self::problems).
+    pub fn lengthen(&mut self, longer: bool) {
+        self.longer = longer;
     }
     /// Positions again, after a scroll area was moved.
     pub(crate) fn rearrange(&mut self) {
@@ -840,6 +992,15 @@ impl Ui {
             layout.size[axis] = next.size[axis].unwrap_or(layout.size[axis]);
             layout.min[axis] = next.min[axis].unwrap_or(layout.min[axis]);
             layout.max[axis] = next.max[axis].unwrap_or(layout.max[axis]);
+        }
+        // What is usual for a widget does not hold against a width that somebody has asked for.
+        match next.size[0] {
+            Some(Length::Px(width)) => {
+                layout.min[0] = next.min[0].unwrap_or(layout.min[0].min(width));
+                layout.max[0] = next.max[0].unwrap_or(layout.max[0].max(width));
+            }
+            Some(Length::Part(_)) => layout.max[0] = next.max[0].unwrap_or(f32::INFINITY),
+            _ => {}
         }
         layout.pad = next.pad.unwrap_or(layout.pad);
         layout.gap = next.gap.unwrap_or(layout.gap);

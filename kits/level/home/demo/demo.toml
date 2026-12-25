@@ -1,0 +1,77 @@
+# A house in a garden: a living room, a kitchen, a bedroom, a study and a bath.
+[values]
+map = """
+#=##=####
+#so#BW#q#
+#fT#.r+~=
+#'#P+#C##
+#.FS.#d.#
+#V.tp'rK#
+#=D#=#=##
+"""
+
+[entities.sky]
+prefab = "light-golden"
+sky = { sun = [38, 222], sun_energy = 3.4 }
+[entities.land]
+terrain = { size = [180, 180], height = 9, width = 70, seed = 4, rim = 12, stamps = [
+  { path = { points = [[-7.5, 9.5], [-7, 18], [2, 30], [20, 44], [40, 90]], width = 2.2, soft = 2 } },
+] }
+terrain_look = { theme = "meadow" }
+parts.meadow.prefab = "nature/meadow"
+
+# Level ground without plants for the house.
+[entities.place]
+at = [-1.5, 4, 0]
+stamp = { flatten = { size = [40, 32], height = 0, soft = 18 } }
+clearing = { size = [27.5, 21.5], soft = 0.3 }
+[entities.house]
+prefab = "home/set"
+at = [-15, 4.06, 10.5]
+plan.rows = "$map"
+
+# The garden.
+[entities.oak]
+prefab = "nature/oak-big"
+at = [-19.5, 4, 9]
+[entities.bush]
+prefab = "nature/bush"
+at = [-11.3, 4, 11.2]
+[entities.bush2]
+prefab = "nature/bush-small"
+at = [-1.8, 4, 10.6]
+[entities.bench]
+prefab = "nature/bench"
+at = [1.6, 4, 10]
+transform.rotation = [0, 180, 0]
+[entities.birch]
+prefab = "nature/beech"
+at = [13.5, 4, 7]
+[entities.fence]
+prefab = "nature/fence"
+at = [-12, 4, 17]
+[entities.fence2]
+prefab = "nature/fence"
+at = [-2.5, 4, 17]
+[entities.fence3]
+prefab = "nature/fence"
+at = [0.5, 4, 17]
+[entities.fence4]
+prefab = "nature/fence"
+at = [-15, 4, 17]
+
+[entities.player]
+prefab = "mage"
+remove = ["parts.staff", "parts.hat"]
+at = [-2.6, 4.1, 1.2]
+top_down = { player = true, legs = { run = 4 } }
+
+# Somebody else who lives here.
+[entities.friend]
+prefab = "ranger"
+remove = ["parts.bow", "parts.quiver"]
+at = [-5.4, 4.1, 3.1]
+
+[entities.camera]
+prefab = "camera-top"
+rig = { target = "player", distance = 16, pitch = -62, mouse = 0 }

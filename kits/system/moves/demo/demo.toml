@@ -1,0 +1,24 @@
+# A ranger with nothing in the hands, who shows what the graph `adventurer` can do.
+[entities.sky]
+prefab = "light-day"
+sky.sun = [42, 208]
+[entities.yard]
+prefab = "dungeon/set"
+plan.floor = "dirt"
+plan.rows = """
+#L#F#
+#b.c#
+#...#
+#...#
+#...#
+"""
+[entities.camera]
+camera.fov = 26
+at = [7.6, 1.7, -0.6]
+transform.rotation = [-7, 15, 0]
+[entities.hero]
+prefab = "ranger"
+at = [6, 0, -6.6]
+transform.rotation = [0, 180, 0]
+animator.graph = "adventurer"
+remove = ["parts.bow"]

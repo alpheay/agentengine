@@ -24,6 +24,10 @@ pub struct Sprite {
     /// pixels divided by the pixels per unit.
     #[reflect(min = 0)]
     pub size: Vec2,
+    /// Multiplied with the size, around the pivot: `[1.1, 0.9]` is squashed. Unlike a scale of the entity it leaves the
+    /// collider as it is.
+    #[reflect(added, min = 0)]
+    pub stretch: Vec2,
     /// The point of the image that is at the place of the entity, from the lower left (0) to the upper
     /// right (1). Without it the pivot of the frame, which is mostly the centre.
     pub pivot: Option<Vec2>,
@@ -62,6 +66,7 @@ impl Default for Sprite {
             frame: Frame::default(),
             region: None,
             size: Vec2::ZERO,
+            stretch: Vec2::ONE,
             pivot: None,
             tint: Color::WHITE,
             flip_x: false,
@@ -142,6 +147,10 @@ pub enum Lighting {
 
 /// Moves what the entity shows slower than the camera, so that it seems far away, and can repeat its
 /// sprite without end. Works with `sprite`, `shape2`, `tilemap` and `text2`.
+///
+/// Its place is that at which it stands when the camera is at `[0, 0]`. So with a small `factor` it counts from the middle
+/// of the picture and not from the level: a moon with `factor = [0, 0]` at `[6, 4]` is always 6 to the right of the middle
+/// and 4 above it, wherever the player goes.
 #[derive(Clone, Copy, Debug, PartialEq, Reflect, Component)]
 #[reflect(default)]
 pub struct Parallax {

@@ -1,0 +1,113 @@
+# The second floor: a mess hall where they still sit, a gallery, a library, and a gate that leads back to the fire.
+# `map` is what one walks on, and `low` a small map below. The letters are in `assets/prefabs/keep/set.toml`.
+[values]
+map = """
+          #U#U###W#T#W##
+        ###..b##b...B.BT
+        #;;...F#...w.1.#
+        ###...##..s....F
+       #STS#'SS#.....cb#
+       #m~~~~~~##+##T###
+       Sr~S~S~wS...#
+     ##S~~SrS~~Sa.aF
+     #.'~~S~S~~So.o#
+     #.S~~~s~~2T...T
+     U.#FTWDWTF#.x.#
+     #.Wb.....bTo.oF
+  #U##z#.t.s.t.#.s.#
+  #$b#.#...j...'...T
+  #..'.T.t...t.#o.o#
+  ####zUc......#...#
+     #.##TL+LT######
+     I.##b...b#bcb#
+     #..G..O..'...T
+     ####.....#b.?#
+        Wb.@.c#####
+        ##FEF##
+"""
+low = """
+#U####
+EX...#
+######
+"""
+
+[entities.sky]
+prefab = "light-dungeon"
+sky = { shadows = false, sun_energy = 0, halo = 0.35 }
+[entities.air]
+prefab = "ambience-dungeon"
+[entities.camera]
+prefab = "keep/camera"
+
+[entities.level]
+prefab = "keep/set"
+plan = { rows = "$map", high = 2, ceiling = true }
+[entities.level.parts]                  # The lever behind the library opens the way back to the fire.
+gate.parts.bars.opens.group = "back"
+lever.parts.handle.opens = { group = "back", stays = true }
+[entities.below]                        # Its lower left corner lies three metres for each cell to the right and back.
+prefab = "keep/set"
+at = [18, -3, -54]
+plan.rows = "$low"
+[entities.stairs]
+prefab = "dungeon/stairs"
+at = [27, -3, -58.5]
+transform.rotation = [0, -90, 0]
+
+[entities.begins]
+begins = {}
+at = { letter = "@", rows = "$map", step = 3 }
+[entities.fire]
+prefab = "keep/fire"
+at = { letter = "O", rows = "$map", step = 3 }
+[entities.key-chest]
+prefab = "keep/chest"
+at = { letter = "1", rows = "$map", step = 3 }
+transform.rotation = [0, 90, 0]
+holds.loot = ["iron-key", "coins", "flask"]
+[entities.weapon-chest]
+prefab = "keep/chest-gold"
+at = { letter = "2", rows = "$map", step = 3 }
+transform.rotation = [0, 90, 0]
+holds.loot = ["weapon", "coins"]
+
+# Those who sit at the tables.
+[entities.guests-left]
+prefab = "keep/sleeper"
+at = [[27.38, 0, -29.25], [27.38, 0, -21.75], [39.38, 0, -29.25]]
+transform.rotation = [0, -90, 0]
+[entities.guests-right]
+prefab = "keep/sleeper"
+at = [[29.62, 0, -27.75], [41.62, 0, -23.25], [41.62, 0, -21.75]]
+transform.rotation = [0, 90, 0]
+
+[entities.skeletons]
+prefab = "foes/skeleton"
+at = { letter = "s", rows = "$map", step = 3 }
+holds = { loot = ["coin", "coin", "heart"], chance = 0.5 }
+[entities.guards]
+prefab = "foes/skeleton-warrior"
+at = { letter = "w", rows = "$map", step = 3 }
+holds = { loot = ["coin", "coin", "heart"], chance = 0.5 }
+[entities.archers]
+prefab = "foes/skeleton-archer"
+at = { letter = "a", rows = "$map", step = 3 }
+holds = { loot = ["coin", "coin", "heart"], chance = 0.5 }
+[entities.mages]
+prefab = "foes/skeleton-mage"
+at = { letter = "m", rows = "$map", step = 3 }
+holds = { loot = ["coin", "coin", "heart"], chance = 0.5 }
+[entities.buried]
+waits = { prefab = "foes/skeleton" }
+at = { letter = "z", rows = "$map", step = 3 }
+holds = { loot = ["coin", "coin"], chance = 0.5 }
+
+[entities.king-1]
+at = [34.5, 0, -10.5]
+tells = { who = "The Bone King", text = "My guests are at the table. Do not wake them.", reach = 6 }
+[entities.note-1]
+at = [37.5, 0, -37.5]
+tells = { who = "An open book", text = "The Warden of the bridge wears the key to the deep. He falls to those who wait.", reach = 3.2 }
+[entities.note-2]
+at = [13.5, 0, -22.5]
+tells = { who = "Scratched into the wall", text = "The others drank with him. I counted coins.", reach = 3.2 }

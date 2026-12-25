@@ -1,0 +1,10 @@
+# A rifle with a stock, for both hands. The barrel looks to -Z.
+spawned = true
+mesh.model.file = "models/guns/rifle.glb"
+
+[attached]
+bone = "handslot.r"
+rotation = [0, -90, 0]
+position = [0.18, 0.10, 0]
+second = "hand.l"                               # Holds on here, whatever the clip does.
+second_at = [0, -0.02, -0.2]

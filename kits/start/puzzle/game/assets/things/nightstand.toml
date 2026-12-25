@@ -1,0 +1,5 @@
+letter = "n"
+prefab = "puzzle/nightstand"
+size = 1.4
+turn = 180
+color = "#3fbfae"
