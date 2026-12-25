@@ -51,6 +51,8 @@ const CALM: Duration = Duration::from_secs(2);
 pub struct Line {
     folder: PathBuf,
     all: usize,
+    /// This process has its turn there already, so it never waits.
+    has_turn: bool,
 }
 
 /// Whether this process runs in the turn of another one, which has its share already.
@@ -66,16 +68,17 @@ impl Line {
             Some(own) => own.into(),
             None => usual()?,
         };
-        Self::at(&folder, std::thread::available_parallelism().map_or(4, usize::from)).ok()
+        let line = Self::at(&folder, std::thread::available_parallelism().map_or(4, usize::from)).ok()?;
+        Some(Self { has_turn: inside(), ..line })
     }
-    /// A line in this folder, for so many processors.
+    /// A line in this folder, for so many processors. A turn in the line of this computer is none in this one.
     pub fn at(folder: &Path, all: usize) -> io::Result<Self> {
         fs::create_dir_all(folder.join("jobs"))?;
         fs::create_dir_all(folder.join("places"))?;
         // Some disks in a network have no locks.
         let probe = places::open(&folder.join("probe"))?;
         probe.lock_shared()?;
-        Ok(Self { folder: folder.to_owned(), all })
+        Ok(Self { folder: folder.to_owned(), all, has_turn: false })
     }
     pub fn folder(&self) -> &Path {
         &self.folder
@@ -112,7 +115,7 @@ impl Line {
         let (mut beat, mut waited) = (Instant::now(), false);
         // Since when half of the processors have nothing to do.
         let (mut places, mut calm) = (self.places(), Instant::now());
-        while let Some(before) = ticket.before(calm.elapsed() > CALM).filter(|_| !inside()) {
+        while let Some(before) = ticket.before(calm.elapsed() > CALM).filter(|_| !self.has_turn) {
             if places.free() < self.all.div_ceil(2) {
                 calm = Instant::now();
             }
