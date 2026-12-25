@@ -128,6 +128,8 @@ pub fn judge(log: &Log, findings: &mut Vec<Finding>) -> Option<Late> {
         let rhythm =
             if bad && often && gaps >= 2. { format!(", one about every {gaps:.0} ticks") } else { String::new() };
         let [step, scene, card] = report.worst;
+        // What the game has done just then, if its log says something.
+        let told = &log.beats[worst].told;
         let (cause, fix) = match part {
             0 => (
                 format!("`step` took {step:.1} ms there, and {:.1} ms in most ticks", usual[0]),
@@ -159,15 +161,21 @@ pub fn judge(log: &Log, findings: &mut Vec<Finding>) -> Option<Late> {
                 report.tick,
                 sum(longest)
             ),
-            cause,
-            fix: match log.busy {
-                _ if bad => fix.into(),
-                true => {
-                    "run it again when the computer has nothing else to do: the same tick took very different times"
-                        .into()
-                }
-                false => "run it again: one alone can come from another program".into(),
+            cause: match told.is_empty() {
+                true => cause,
+                false => format!("{cause}. In that tick the log has: {}", told[..told.len().min(3)].join(", ")),
             },
+            fix: if bad {
+                fix
+            } else if !told.is_empty() {
+                "what the log has there is likely what took the time: run it again, and if the same is late again it was \
+                 that"
+            } else if log.busy {
+                "run it again when the computer has nothing else to do: the same tick took very different times"
+            } else {
+                "run it again: one alone can come from another program, and the log has nothing of the game in that tick"
+            }
+            .into(),
         });
     }
     Some(report)
@@ -199,6 +207,13 @@ mod tests {
         log = Log { beats: (1..=40).map(beat).collect(), ..Log::default() };
         findings.clear();
         judge(&log, &mut findings);
-        assert!(!findings[0].bad, "{findings:?}");
+        assert!(!findings[0].bad && findings[0].fix.contains("nothing of the game"), "{findings:?}");
+        // Unless the game has done something then, also on a busy computer.
+        log.beats[29].told = vec!["{\"saved\":\"auto\"}".into()];
+        log.busy = true;
+        findings.clear();
+        judge(&log, &mut findings);
+        let (cause, fix) = (&findings[0].cause, &findings[0].fix);
+        assert!(cause.ends_with("the log has: {\"saved\":\"auto\"}") && fix.contains("likely"), "{findings:?}");
     }
 }

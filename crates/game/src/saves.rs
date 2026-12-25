@@ -1,4 +1,8 @@
 //! The saved games of a player: the files, what a page wants to know about them, and a small picture of each.
+//!
+//! The text of a large game takes many times as long as a tick. So a tick only copies the game, and a [`Pen`] beside it
+//! makes the text and writes the files.
+use crate::crash::guard;
 use agentengine_core::{Fault, Result};
 use agentengine_reflect::{Reflect, Value, serde_json};
 use agentengine_render::{Format, Pixels, Texture, TextureKind};
@@ -6,7 +10,8 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Pixels of the picture of a saved game.
@@ -15,6 +20,8 @@ pub(crate) const PICTURE: [u32; 2] = [384, 216];
 pub(crate) const PREFIX: &str = "saved:";
 /// How often a page looks whether somebody has changed the folder.
 const OFTEN: Duration = Duration::from_secs(1);
+/// So many files wait at most. Each can have a copy of the game in it. Who saves faster than that waits, as for a disk.
+const MOST: usize = 6;
 
 /// A saved game, for a page that lets the player choose one: [`ui.saved()`](crate::Pages::saved).
 #[derive(Clone, Debug, Default, PartialEq, Reflect)]
@@ -34,20 +41,98 @@ pub struct Saved {
     pub fault: String,
 }
 
-fn now() -> f64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0., |time| time.as_secs_f64())
+/// As exactly as a file has it.
+pub(crate) fn now() -> f64 {
+    let time = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+    time.as_millis() as f64 / 1000.
 }
+
+/// Makes the text of a saved game, on any thread and at any time: what it needs of the game is a copy.
+pub(crate) type Make = Box<dyn FnOnce() -> Vec<u8> + Send>;
 
 /// Where the files go.
 #[derive(Clone)]
 enum Place {
     Folder(PathBuf),
-    /// For tests, which must not see each other's, and for looks into the future.
-    Memory(BTreeMap<String, Arc<Vec<u8>>>),
+    /// For tests, which must not see each other's, and for looks into the future. Most are never read, so nobody makes
+    /// their text before.
+    Memory(BTreeMap<String, Arc<LazyLock<Vec<u8>, Make>>>),
 }
 
 /// How a file was when it was read: its time and its length.
 type Stamp = (Option<SystemTime>, u64);
+
+/// What became of a file that a pen has written.
+struct Done {
+    name: String,
+    /// That of the saved game. A picture has none.
+    stamp: Result<Option<Stamp>>,
+}
+
+/// Writes one file after the other on a thread beside the game. Whoever drops it waits for that, so a game that ends has
+/// all its files.
+#[derive(Default)]
+struct Pen {
+    /// The last one waits for the one before it, and has what became of all.
+    last: Option<JoinHandle<Vec<Done>>>,
+    waiting: usize,
+}
+
+impl Pen {
+    /// `write` does not begin before everything else is written. One that is `beside` a file does not come without it.
+    fn write(
+        &mut self,
+        name: String,
+        beside: bool,
+        write: impl FnOnce() -> Result<Option<Stamp>> + Send + 'static,
+    ) -> Result<()> {
+        let before = self.last.take();
+        let work = move || {
+            let mut all = before.map_or_else(Vec::new, |before| before.join().unwrap_or_default());
+            if !(beside && all.iter().rfind(|done| done.name == name).is_some_and(|done| done.stamp.is_err())) {
+                all.push(Done { name, stamp: guard(write).and_then(|done| done) });
+            }
+            all
+        };
+        let thread = std::thread::Builder::new().name("saves".into()).stack_size(agentengine_core::jobs::STACK);
+        self.last = Some(thread.spawn(work)?);
+        self.waiting += 1;
+        Ok(())
+    }
+    /// What has become of everything, or nothing if it still writes and nobody wants to `wait`.
+    fn take(&mut self, wait: bool) -> Vec<Done> {
+        if !wait && self.last.as_ref().is_some_and(|last| !last.is_finished()) {
+            return Vec::new();
+        }
+        self.waiting = 0;
+        self.last.take().and_then(|last| last.join().ok()).unwrap_or_default()
+    }
+}
+impl Drop for Pen {
+    fn drop(&mut self) {
+        self.take(true).into_iter().filter_map(|done| done.stamp.err()).for_each(|fault| eprintln!("{fault}"));
+    }
+}
+/// What one has to write is no business of a copy.
+impl Clone for Pen {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+
+/// Write the file of a saved game, whose picture is then that of the game before it.
+fn put(file: &Path, bytes: &[u8]) -> Result<Stamp> {
+    if let Some(folder) = file.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    // A crash while writing leaves the old one.
+    let new = file.with_extension("tmp");
+    std::fs::write(&new, bytes)
+        .and_then(|()| std::fs::rename(&new, file))
+        .map_err(|e| Fault::from(e).at(file.display().to_string(), 0).fix("check the disk and its permissions"))?;
+    drop(std::fs::remove_file(file.with_extension("png")));
+    Ok(stamp_of(file))
+}
 
 #[derive(Clone)]
 struct Known {
@@ -55,18 +140,22 @@ struct Known {
     saved: Saved,
 }
 
+/// A picture that can still be on its way from the graphics card. Whoever needs it first waits for it.
+pub(crate) type Coming = Arc<LazyLock<Result<crate::picture::Pixels>, MakePicture>>;
+pub(crate) type MakePicture = Box<dyn FnOnce() -> Result<crate::picture::Pixels> + Send>;
+
 /// A picture in memory or in a file, read when somebody wants to see it.
 #[derive(Clone, Debug)]
 pub(crate) enum Shown {
     File(PathBuf),
-    Pixels(Arc<crate::picture::Pixels>),
+    Pixels(Coming),
 }
 
 impl Shown {
     pub fn texture(&self) -> Result<Texture> {
         let read;
         let picture = match self {
-            Self::Pixels(pixels) => &**pixels,
+            Self::Pixels(pixels) => (**pixels).as_ref().map_err(Fault::clone)?,
             Self::File(file) => {
                 read = crate::picture::Pixels::read_png(file)?;
                 &read
@@ -85,6 +174,9 @@ pub(crate) struct Saves {
     known: BTreeMap<String, Known>,
     pictures: BTreeMap<String, Shown>,
     looked: Option<Instant>,
+    pen: Pen,
+    /// Of files that could not be written, until somebody tells them.
+    faults: Vec<Fault>,
 }
 
 /// The page and the session have the same.
@@ -100,7 +192,8 @@ impl Saves {
         Self::at(Place::Memory(BTreeMap::new()))
     }
     fn at(place: Place) -> Self {
-        Self { place, known: BTreeMap::new(), pictures: BTreeMap::new(), looked: None }
+        let (known, pictures) = (BTreeMap::new(), BTreeMap::new());
+        Self { place, known, pictures, looked: None, pen: Pen::default(), faults: Vec::new() }
     }
     /// For a copy of the game that looks into the future: it shows the same page, and writes nothing.
     pub fn branch(&self) -> Self {
@@ -118,51 +211,68 @@ impl Saves {
         folder.join(format!("{}.json", plain(name)))
     }
 
-    pub fn write(&mut self, name: &str, bytes: Vec<u8>) -> Result<()> {
-        let saved = read(&plain(name), &bytes);
-        let mut stamp = (None, bytes.len() as u64);
+    /// It is in the list at once, and in its file soon after. See [`take_faults`](Self::take_faults).
+    pub fn write(&mut self, saved: Saved, make: Make) {
+        let name = plain(&saved.name);
+        self.pictures.remove(&name);
         match &mut self.place {
-            Place::Memory(all) => drop(all.insert(plain(name), Arc::new(bytes))),
+            Place::Memory(all) => drop(all.insert(name.clone(), Arc::new(LazyLock::new(make)))),
             Place::Folder(folder) => {
-                let file = Self::file(folder, name);
-                std::fs::create_dir_all(&*folder)?;
-                // A crash while writing leaves the old one.
-                let new = file.with_extension("tmp");
-                std::fs::write(&new, bytes).and_then(|()| std::fs::rename(&new, &file)).map_err(|e| {
-                    Fault::from(e).at(file.display().to_string(), 0).fix("check the disk and its permissions")
-                })?;
-                // That of the game before it.
-                drop(std::fs::remove_file(file.with_extension("png")));
-                stamp = stamp_of(&file);
+                let file = Self::file(folder, &name);
+                self.send(name.clone(), false, move || put(&file, &make()).map(Some));
             }
         }
-        self.pictures.remove(&plain(name));
-        self.known.insert(plain(name), Known { stamp, saved });
-        Ok(())
+        self.known.insert(name.clone(), Known { stamp: (None, 0), saved: Saved { name, ..saved } });
     }
     /// Beside the file of that name.
-    pub fn write_picture(&mut self, name: &str, picture: crate::picture::Pixels) -> Result<()> {
+    pub fn write_picture(&mut self, name: &str, picture: &Coming) {
         let name = plain(name);
-        let Some(known) = self.known.get_mut(&name) else { return Ok(()) };
-        let shown = match &self.place {
-            Place::Memory(_) => Shown::Pixels(Arc::new(picture)),
-            Place::Folder(folder) => {
-                let file = Self::file(folder, &name).with_extension("png");
-                picture.write_png(&file)?;
-                Shown::File(file)
-            }
-        };
+        let Some(known) = self.known.get_mut(&name) else { return };
         known.saved.picture = picture_of(&known.saved);
-        self.pictures.insert(name, shown);
-        Ok(())
+        self.pictures.insert(name.clone(), Shown::Pixels(picture.clone()));
+        if let Place::Folder(folder) = &self.place {
+            let file = Self::file(folder, &name).with_extension("png");
+            let picture = picture.clone();
+            let write = move || (**picture).as_ref().map_err(Fault::clone)?.write_png(&file).map(|()| None);
+            self.send(name, true, write);
+        }
     }
-    pub fn read(&self, name: &str) -> Option<Vec<u8>> {
+    fn send(&mut self, name: String, beside: bool, write: impl FnOnce() -> Result<Option<Stamp>> + Send + 'static) {
+        self.settle(self.pen.waiting >= MOST);
+        if let Err(fault) = self.pen.write(name, beside, write) {
+            self.faults.push(fault);
+        }
+    }
+    /// Learn what has become of the files, if they are all written or somebody has to `wait` for them.
+    fn settle(&mut self, wait: bool) {
+        for Done { name, stamp } in self.pen.take(wait) {
+            match (stamp, self.known.get_mut(&name)) {
+                (Ok(Some(stamp)), Some(known)) => known.stamp = stamp,
+                (Ok(_), _) => {}
+                (Err(fault), _) => {
+                    self.faults.push(fault);
+                    // The next look finds the one that was there before.
+                    self.known.remove(&name);
+                    self.looked = None;
+                }
+            }
+        }
+    }
+    /// What could not be written, each once. With `wait` also what is still being written.
+    pub fn take_faults(&mut self, wait: bool) -> Vec<Fault> {
+        self.settle(wait);
+        std::mem::take(&mut self.faults)
+    }
+    /// It waits for a file that is still being written.
+    pub fn read(&mut self, name: &str) -> Option<Vec<u8>> {
+        self.settle(true);
         match &self.place {
             Place::Memory(all) => all.get(&plain(name)).map(|bytes| bytes.to_vec()),
             Place::Folder(folder) => std::fs::read(Self::file(folder, name)).ok(),
         }
     }
     pub fn delete(&mut self, name: &str) -> Result<()> {
+        self.settle(true);
         let name = plain(name);
         self.known.remove(&name);
         self.pictures.remove(&name);
@@ -190,7 +300,10 @@ impl Saves {
 
     /// All of them, the newest first.
     pub fn list(&mut self) -> Vec<Saved> {
-        if self.looked.is_none_or(|looked| looked.elapsed() > OFTEN && looked <= Instant::now()) {
+        self.settle(self.looked.is_none());
+        // While a file is being written the folder has less to tell than what is known.
+        let quiet = self.pen.waiting == 0;
+        if quiet && self.looked.is_none_or(|looked| looked.elapsed() > OFTEN && looked <= Instant::now()) {
             self.looked = Some(Instant::now());
             self.look();
         }
@@ -259,9 +372,9 @@ fn read(name: &str, bytes: &[u8]) -> Saved {
 }
 
 /// What comes before the state in the file of a player.
-pub(crate) fn head(about: &Value) -> String {
+pub(crate) fn head(about: &Value, when: f64) -> String {
     let about = if about.is_null() { String::new() } else { format!(",\"about\":{about}") };
-    format!(",\"when\":{:.3}{about}", now())
+    format!(",\"when\":{when:.3}{about}")
 }
 
 /// A name of a save cannot leave its folder.
@@ -274,8 +387,21 @@ mod tests {
     use super::*;
     use agentengine_reflect::json;
 
-    fn bytes(level: &str) -> Vec<u8> {
-        format!("{{\"game\":\"a\"{},\"state\":{{\"x\":1}}}}", head(&json!({"level": level}))).into_bytes()
+    /// What takes a moment to write, as a large game does.
+    fn save(saves: &mut Saves, name: &str, level: &str) {
+        let saved = Saved { name: name.into(), about: json!({"level": level}), when: now(), ..Saved::default() };
+        let head = head(&saved.about, saved.when);
+        let make = move || {
+            std::thread::sleep(Duration::from_millis(30));
+            format!("{{\"game\":\"a\"{head},\"state\":{{\"x\":1}}}}").into_bytes()
+        };
+        saves.write(saved, Box::new(make));
+    }
+
+    /// A small picture of one color.
+    fn picture(part: u8) -> Coming {
+        let make = move || Ok(crate::picture::Pixels { width: 2, height: 1, rgba: vec![part; 8] });
+        Arc::new(LazyLock::new(Box::new(make)))
     }
 
     #[test]
@@ -283,26 +409,64 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let mut saves = Saves::folder(folder.path().join("saves"));
         assert!(saves.list().is_empty());
-        saves.write("auto", bytes("cellar")).unwrap();
-        let picture = crate::picture::Pixels { width: 2, height: 1, rgba: vec![255; 8] };
-        saves.write_picture("auto", picture).unwrap();
+        save(&mut saves, "auto", "cellar");
+        saves.write_picture("auto", &picture(255));
+        // The page has it at once, and a program that ends has written all of it.
+        let first = saves.list();
+        assert!(!folder.path().join("saves/auto.json").exists() && !first[0].picture.is_empty(), "{first:?}");
+        drop(saves);
         std::fs::write(folder.path().join("saves/player.profile.json"), "{}").unwrap();
         std::fs::write(folder.path().join("saves/2.json"), "{\"game\":\"a\",\"sta").unwrap();
         // Another run of the program.
         let mut saves = Saves::folder(folder.path().join("saves"));
         let all = saves.list();
+        assert_eq!((&all[0].about, all[0].when, &all[0].picture), (&first[0].about, first[0].when, &first[0].picture));
         assert_eq!((all.len(), all[0].name.as_str(), &all[0].about["level"]), (2, "auto", &json!("cellar")));
         assert!(all[0].ago < 60. && all[0].fault.is_empty() && all[1].fault.contains("damaged"), "{all:?}");
         assert_eq!(saves.pictures().into_keys().collect::<Vec<_>>(), [all[0].picture.clone()]);
         assert!(all[1].picture.is_empty());
         // The picture belongs to the file, and goes with it.
-        saves.write("auto", bytes("roof")).unwrap();
-        assert!(saves.list()[0].picture.is_empty() && !folder.path().join("saves/auto.png").exists());
+        save(&mut saves, "auto", "roof");
+        assert!(saves.list()[0].picture.is_empty());
+        // Whoever reads it waits for it.
+        assert!(String::from_utf8(saves.read("auto").unwrap()).unwrap().contains("roof"));
+        assert!(!folder.path().join("saves/auto.png").exists());
         saves.fail("auto", "too old");
         assert_eq!(saves.list()[0].fault, "too old");
         saves.delete("auto").unwrap();
         saves.delete("2").unwrap();
         assert!(saves.list().is_empty() && saves.read("auto").is_none());
+    }
+
+    #[test]
+    fn files_are_written_one_after_the_other_and_one_that_fails_leaves_the_old_one() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut saves = Saves::folder(folder.path().to_owned());
+        for level in 1..=2 * MOST {
+            save(&mut saves, "auto", &level.to_string());
+        }
+        assert!(saves.pen.waiting <= MOST && saves.take_faults(true).is_empty());
+        assert_eq!(saves.list()[0].about["level"], (2 * MOST).to_string());
+        assert!(!folder.path().join("auto.tmp").exists());
+        saves.write_picture("auto", &picture(255));
+        assert!(saves.take_faults(true).is_empty());
+        let before = std::fs::read(folder.path().join("auto.png")).unwrap();
+        // Something is in the way of the new one.
+        std::fs::create_dir(folder.path().join("auto.tmp")).unwrap();
+        save(&mut saves, "auto", "never");
+        saves.write_picture("auto", &picture(0));
+        let faults = saves.take_faults(true);
+        assert!(
+            faults.len() == 1 && faults[0].fix.contains("disk") && faults[0].file.ends_with("auto.json"),
+            "{faults:?}"
+        );
+        assert!(saves.take_faults(true).is_empty());
+        let old = &saves.list()[0];
+        assert_eq!((&old.about["level"], old.picture.is_empty()), (&json!((2 * MOST).to_string()), false));
+        assert_eq!(std::fs::read(folder.path().join("auto.png")).unwrap(), before);
+        // A game that cannot say what it is does not take the program with it.
+        saves.write(Saved { name: "b".into(), ..Saved::default() }, Box::new(|| panic!("no words")));
+        assert!(saves.take_faults(true)[0].cause.contains("no words"));
     }
 
     /// A game with a page, as a player uses it.
@@ -367,6 +531,36 @@ mod tests {
     use agentengine_canvas::Image;
     use agentengine_core::{Color, Rect2, Vec2};
     use agentengine_ui::Ui;
+
+    #[test]
+    fn a_game_is_written_beside_its_ticks_as_it_was_then() -> Result<()> {
+        let folder = tempfile::tempdir()?;
+        let mut session = crate::session::Session::<Diary>::new(1, None, folder.path().to_owned())?;
+        let mut tick = |all: Vec<Command>| {
+            all.into_iter().for_each(|command| session.send(command));
+            session.step();
+            session.state.game.pages
+        };
+        assert_eq!(tick(vec![Command::Write, Command::Save("one".into())]), 1);
+        // The game goes on while the file is written, and whoever loads it at once has all of it.
+        assert_eq!(tick(vec![Command::Write]), 2);
+        assert_eq!(tick(vec![Command::Write, Command::Load("one".into())]), 1);
+        assert_eq!(tick(vec![Command::Write, Command::Save("two".into()), Command::Load("two".into())]), 2);
+        let file = std::fs::read(folder.path().join(".x/saves/two.json"))?;
+        let text: Value = serde_json::from_slice(&file).unwrap();
+        assert_eq!((&text["state"], &text["about"]["pages"]), (&session.state.game.to_save(), &json!(2)));
+        // One that cannot be written is told, soon or to whoever asks for the log.
+        std::fs::create_dir(folder.path().join(".x/saves/two.tmp"))?;
+        session.send(Command::Save("two".into()));
+        session.step();
+        session.look_at_saves(true);
+        let told = session.log(session.tick);
+        assert!(
+            told.iter().any(|(_, event)| event["level"] == "error" && event.to_string().contains("disk")),
+            "{told:?}"
+        );
+        Ok(())
+    }
 
     #[test]
     fn a_player_goes_on_where_they_have_saved() -> Result<()> {

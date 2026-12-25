@@ -177,6 +177,8 @@ pub struct Beat {
     pub shakes: bool,
     /// The world stands still for a blow, see [`Step::freeze`](crate::Step::freeze).
     pub halts: bool,
+    /// What the game has told in it.
+    pub told: Vec<String>,
     /// The entity whose camera it is, if `draw` has not put another one in its place.
     pub camera: Option<Entity>,
     pub stands: Vec<Stand>,
@@ -541,6 +543,7 @@ impl<G: Game> Watch<G> {
             broken: std::mem::replace(&mut self.edits, session.edits) != session.edits,
             cuts: self.cuts(session),
             turned: session.controls.turning(),
+            told: session.told_last(),
             step,
             scene,
             ..Beat::default()

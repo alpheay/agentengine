@@ -217,6 +217,12 @@ impl Gpu {
     }
 }
 
+/// What a callback sends whose submission is done. Another thread that polls can have taken the callback, and is about
+/// to call it.
+fn delivered<T>(from: &std::sync::mpsc::Receiver<T>) -> Result<T> {
+    from.recv_timeout(std::time::Duration::from_secs(5)).map_err(fault)
+}
+
 /// Like DeviceExt::create_buffer_init, but a failed map is a Fault.
 pub fn initialized(gpu: &Gpu, label: &str, bytes: &[u8], usage: BufferUsages) -> Result<Buffer> {
     gpu.check()?;
@@ -396,7 +402,7 @@ impl Gpu {
                 let status = self.device.poll(PollType::Wait { submission_index: None, timeout: None });
                 self.check()?;
                 status.map_err(fault)?;
-                rx.try_recv().map_err(fault)?.map_err(fault)?;
+                delivered(&rx)?.map_err(fault)?;
             }
             Err(e) => return Err(fault(e)),
         }
@@ -913,5 +919,31 @@ mod reuse_tests {
         let bytes = gpu.map_read(&staging, index)?;
         assert_eq!(&*bytes, &7u32.to_le_bytes());
         Ok(())
+    }
+
+    /// Each poll can take what the other waits for.
+    #[test]
+    fn two_threads_read_at_once() -> Result<()> {
+        let gpu = Gpu::headless()?;
+        let read = |first: u32| -> Result<()> {
+            for value in first..first + 300 {
+                let source = initialized(&gpu, "value", &value.to_le_bytes(), BufferUsages::COPY_SRC)?;
+                let staging = gpu.device.create_buffer(&BufferDescriptor {
+                    label: None,
+                    size: 4,
+                    usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+                    mapped_at_creation: false,
+                });
+                let mut encoder = gpu.device.create_command_encoder(&Default::default());
+                encoder.copy_buffer_to_buffer(&source, 0, &staging, 0, 4);
+                let index = gpu.submit(encoder)?;
+                assert_eq!(&*gpu.map_read(&staging, index)?, &value.to_le_bytes());
+            }
+            Ok(())
+        };
+        std::thread::scope(|scope| {
+            let other = scope.spawn(|| read(1000));
+            read(0).and(other.join().unwrap())
+        })
     }
 }

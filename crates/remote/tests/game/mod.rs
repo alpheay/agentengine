@@ -228,7 +228,7 @@ impl SimSide for Game {
     fn finish(&mut self) -> Result<Vec<u8>> {
         self.driver.finish().map(|replay| replay.to_bytes()).ok_or_else(|| Fault::new("no recording"))
     }
-    fn log(&self, since: Tick) -> Vec<(Tick, Value)> {
+    fn log(&mut self, since: Tick) -> Vec<(Tick, Value)> {
         self.log.iter().filter(|(tick, _)| *tick > since).cloned().collect()
     }
     fn times(&self) -> Vec<Duration> {

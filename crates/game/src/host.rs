@@ -144,11 +144,12 @@ impl<G: Game> Host<G> {
         if names.is_empty() || self.ahead || matches!(self.graphics, Graphics::Closed) {
             return;
         }
-        let taken = self.take(&Shot { bare: true, ..Shot::new(saves::PICTURE) });
-        for name in names {
-            let written =
-                taken.clone().and_then(|picture| self.session.saves.borrow_mut().write_picture(&name, picture));
-            written.unwrap_or_else(|fault| self.session.once(&fault));
+        match self.take_later(&Shot { bare: true, ..Shot::new(saves::PICTURE) }) {
+            Ok(picture) => {
+                let mut saves = self.session.saves.borrow_mut();
+                names.iter().for_each(|name| saves.write_picture(name, &picture));
+            }
+            Err(fault) => self.session.once(&fault),
         }
     }
     /// Do something that shall not send a command to the game.
@@ -220,6 +221,23 @@ impl<G: Game> Host<G> {
         let faults = self.composer.library.take_faults();
         self.tell(faults);
         Ok(pixels)
+    }
+
+    /// The same for somebody who does not wait until the graphics card has drawn it.
+    fn take_later(&mut self, shot: &Shot) -> Result<saves::Coming> {
+        let mut picture = self.compose(shot)?;
+        self.tell(std::mem::take(&mut picture.faults));
+        let [width, height] = picture.size;
+        let coming = self.develop_ahead(picture)?;
+        let faults = self.composer.library.take_faults();
+        self.tell(faults);
+        let gpu = self.painter()?.gpu.clone();
+        let arrive = move || {
+            let mut rgba = gpu.arrived(coming)?;
+            rgba.iter_mut().skip(3).step_by(4).for_each(|alpha| *alpha = 255);
+            Ok(Pixels { width, height, rgba })
+        };
+        Ok(Arc::new(std::sync::LazyLock::new(Box::new(arrive))))
     }
 
     /// Draw, but bring nothing back. Returns how long the processor had to do with it.

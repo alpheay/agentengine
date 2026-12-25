@@ -905,12 +905,13 @@ impl<C> Step<'_, C> {
         self.told.faults.push(fault);
     }
 
-    /// Save the state after this tick under a name.
+    /// Save the state after this tick under a name. The tick only copies the state, some milliseconds for a large game.
+    /// The file is written beside the next ticks, and a [`load`](Self::load) waits for it.
     pub fn save(&mut self, name: &str) {
         self.told.asks.push(Ask::Save { name: name.into(), about: Value::Null, picture: false });
     }
     /// The same for a page on which the player chooses a saved game: with whatever the page shall tell about it, and with
-    /// a small picture of the scene, which costs some milliseconds. [`ui.saved()`](crate::Pages::saved) lists them.
+    /// a small picture of the scene, which costs about as much as one more picture in the window. [`ui.saved()`](crate::Pages::saved) lists them.
     ///
     /// `step.save_with("1", json!({"level": "The cellar", "played": 754}));`
     pub fn save_with(&mut self, name: &str, about: impl Into<Value>) {

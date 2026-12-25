@@ -117,7 +117,8 @@ impl<G: Game> SimSide for Host<G> {
     fn finish(&mut self) -> Result<Vec<u8>> {
         self.session.finish().map(|replay| replay.to_bytes())
     }
-    fn log(&self, since: Tick) -> Vec<(Tick, Value)> {
+    fn log(&mut self, since: Tick) -> Vec<(Tick, Value)> {
+        self.session.look_at_saves(true);
         self.session.log(since)
     }
     fn times(&self) -> Vec<Duration> {
