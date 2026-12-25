@@ -6,5 +6,5 @@
 | `tests/moves.play` | A script that has to come true |
 | `src/kit`, `kits.toml` | Pieces that `agentengine add` has brought |
 
-It is an example: a figure that runs, jumps and takes coins, a friend who follows, a menu, a won game. Change or delete what you like, its tests
-too.
+It is an example: a figure that runs, jumps and takes coins, a friend who follows, a menu, a won game. Change or delete
+what you like, its tests too.

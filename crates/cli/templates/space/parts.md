@@ -1,4 +1,4 @@
-These components work from a scene file alone, and models, textures, sounds and effects have built-in names (`describe assets`):
+These components work from a scene file alone, and models, sounds and effects have built-in names (`describe assets`):
 
 | | |
 | --- | --- |
