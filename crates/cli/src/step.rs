@@ -194,7 +194,8 @@ pub enum Action {
     Wait(Duration),
     Reload,
     Stats {
-        pictures: u64,
+        /// How many to draw for it, if somebody has said it.
+        pictures: Option<u64>,
         size: Value,
     },
     /// The game or the engine answers, and nothing here has to know more.
@@ -418,6 +419,13 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
         }
         "sheet" => {
             let views = args.need("names of views, such as `front,top`")?.text;
+            if crate::wish::is_picture(&views) {
+                let problem =
+                    args.wrong(format!("`{views}` is no view but a file, and a script only makes new pictures"));
+                return Err(
+                    problem.fix(format!("a command of its own puts them on one: `agentengine sheet {views} ..`"))
+                );
+            }
             let views = views.split(',').map(|view| view.trim().to_owned()).collect();
             Action::Sheet { views, file: args.maybe()?.map(|word| word.text) }
         }
@@ -480,7 +488,7 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
         "quit" => Action::Quit,
         "stats" => {
             let size = args.text("--size")?.map_or(Ok(Value::Null), |size| side(&size))?;
-            Action::Stats { pictures: args.count("a number of pictures")?.unwrap_or(0).min(1000), size }
+            Action::Stats { pictures: args.count("a number of pictures")?.map(|count| count.min(1000)), size }
         }
         "save" | "load" => {
             let file = args.maybe()?.map_or_else(|| "quick".into(), |word| word.text);
@@ -936,6 +944,8 @@ mod tests {
         // As a command of its own.
         let words = |words: &[&str]| action("film", words.iter().map(|word| (*word).into()).collect(), 1);
         assert_eq!(read(words(&["press jump; step 9", "a.png", "--whole"])).1, "a.png");
+        assert_eq!(read(words(&["press jump; step 9", "jump", "--whole"])).1, "jump");
+        assert_eq!(read(words(&["step", "9"])).2["ticks"], 9);
         assert!(one("film").unwrap_err().fix.contains("film {"));
         for wrong in
             ["{ film { step } }", "{ step } --around a --whole", "{ step } --every 2 --frames 3", "{ step } --at x"]
@@ -966,6 +976,8 @@ mod tests {
             |text: &str| if let Ok(Action::Shot { part, .. }) = one(text) { Value::from(part) } else { json!(null) };
         assert_eq!(part("shot --around player/head --zoom 3"), json!({"around": "player/head", "zoom": 3.0}));
         assert_eq!(part("shot --crop 40,8,320,180 a.png"), json!({"crop": [40.0, 8.0, 320.0, 180.0]}));
+        let file = one("sheet a.png b.png").unwrap_err();
+        assert!(file.fix.contains("agentengine sheet a.png"), "{file}");
         assert!(one("shot --crop 40,8,320").is_err() && one("shot --crop 1,2,3,4 --around player").is_err());
     }
 

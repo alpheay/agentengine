@@ -325,6 +325,9 @@ fn checked(name: &str, args: &Value) -> Result<()> {
             Err(Problem::usage(format!("`{one}` and `{other}` do not go together")).fix("use two calls"))
         })
     };
+    if given(&args["files"]) {
+        clash("files", &["views", "view", "eye", "target", "overlays", "size", "around", "crop", "zoom"])?;
+    }
     if several {
         clash("views", &["view", "eye", "target", "overlays", "size", "around", "crop", "zoom"])?;
     }
@@ -441,6 +444,12 @@ fn command(name: &str, args: &Value) -> Result<(String, Vec<Word>)> {
             }
             words.extend(text("name").filter(|_| what == "describe").map(|name| name.as_str().into()));
             what
+        }
+        "picture" if !list("files").is_empty() => {
+            // A name is not taken for an option, and a single one not for a view.
+            words.push(Word { text: "--out=sheet".into(), quoted: false });
+            words.extend(list("files").into_iter().map(|file| Word { text: file, quoted: true }));
+            "sheet".into()
         }
         "picture" => {
             let views = list("views");
@@ -642,6 +651,7 @@ fn tools(commands: &str) -> Value {
             "eye": list("number", "Instead: the place to look from, x y z"),
             "target": list("number", "and the place to look at"),
             "views": list("string", "Several views side by side in one picture"),
+            "files": list("string", "Instead: pictures that exist on one sheet, each with its name, such as those of a test: paths, or a pattern like `shots/*.png`. No game has to run"),
             "overlays": list("string", "What to draw on top, such as `physics` or `names`"),
             "around": text("Only what is around this entity, large and sharp"),
             "crop": list("number", "Only this part, large and sharp: left, top, width and height in a picture of 1280x720, as in `rect` of `inspect`"),
@@ -799,6 +809,7 @@ mod tests {
             "shot|--eye|0,2,5.5|--size|1024x576|--overlay|physics"
         );
         assert_eq!(line("picture", json!({"views": ["a", "b"]})), "sheet|a,b");
+        assert_eq!(line("picture", json!({"files": ["shots/*.png"]})), "sheet|--out=sheet|shots/*.png");
         assert_eq!(line("picture", json!({"around": "hero", "zoom": 2})), "shot|--around|hero|--zoom|2");
         assert_eq!(line("picture", json!({"crop": [4, 8, 32, 18]})), "shot|--crop|4,8,32,18");
         assert_eq!(line("kits", json!({"words": "sword fight", "sheet": true})), "kits|--sheet|sword|fight");

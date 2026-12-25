@@ -16,6 +16,22 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// So many more lines of a file are told that name the same thing.
 const MOST: usize = 5;
+/// The fields of the engine that name a file with a picture, a model or a sound.
+const FILES: [&str; 13] = [
+    "texture",
+    "normal",
+    "normals",
+    "mask",
+    "orm",
+    "emission_texture",
+    "height",
+    "picture",
+    "next",
+    "image",
+    "model",
+    "file",
+    "font",
+];
 
 /// A scene, or a prefab by itself.
 struct Page {
@@ -149,7 +165,7 @@ fn placed(base: &Base, pages: &[Page], page: usize, mut fault: Fault) -> Vec<(St
     let own = &pages[page];
     // An entity of this name is the one, whoever else says the same word.
     let named = words.iter().find_map(|word| own.world.find(word));
-    let mut places = Vec::new();
+    let (mut places, mut sure) = (Vec::new(), Vec::new());
     let mut look = |page: &Page, entity: Entity| {
         for component in page.world.component_names(entity) {
             let Some(item) = page.world.component(entity, component) else { continue };
@@ -157,13 +173,14 @@ fn placed(base: &Base, pages: &[Page], page: usize, mut fault: Fault) -> Vec<(St
                 if !can_name(path, &fault.file) {
                     return;
                 }
+                let list = if is_file(path, &fault.file) { &mut sure } else { &mut places };
                 let text = crate::dye::read(text).map_or(text, |(file, _)| file);
                 let path = format!("{}/{path}", page.world.label(entity));
                 if words.iter().any(|word| word == text)
                     && let Ok(source) = base.scenes.where_from(&page.world, &path)
                     && let Some((file, line, _)) = source.lines.first()
                 {
-                    places.push((text.to_owned(), shown(Fault { file: file.clone(), line: *line, ..fault.clone() })));
+                    list.push((text.to_owned(), shown(Fault { file: file.clone(), line: *line, ..fault.clone() })));
                 }
             });
         }
@@ -171,6 +188,10 @@ fn placed(base: &Base, pages: &[Page], page: usize, mut fault: Fault) -> Vec<(St
     match named {
         Some(entity) => look(own, entity),
         None => pages.iter().for_each(|page| page.world.entities().for_each(|entity| look(page, entity))),
+    }
+    // The same word in a field of the game, such as `kind = "stone"`, is only meant when no field for files has it.
+    if !sure.is_empty() {
+        places = sure;
     }
     if places.is_empty() && own.is_scene {
         // Nobody has written it as it is asked for, such as when a piece makes it.
@@ -182,10 +203,22 @@ fn placed(base: &Base, pages: &[Page], page: usize, mut fault: Fault) -> Vec<(St
     places
 }
 
-/// Whether this part of a component can stand for this file. A material and a picture can have the same name.
+/// The name of the field at the end of a path, without its place in a list.
+fn key(path: &str) -> &str {
+    path.rsplit('/').find(|key| key.parse::<usize>().is_err()).unwrap_or_default()
+}
+
+/// Whether this field names nothing but such files.
+fn is_file(path: &str, file: &str) -> bool {
+    !file.is_empty() && FILES.contains(&key(path))
+}
+
+/// Whether this part of a component can stand for this file. A material and a picture can have the same name, and what
+/// something is made of (`surface`) is no file at all.
 fn can_name(path: &str, file: &str) -> bool {
-    let key = path.rsplit('/').find(|key| key.parse::<usize>().is_err()).unwrap_or_default();
+    let key = key(path);
     match file {
+        _ if key == "surface" => false,
         "" => true,
         file if file.ends_with(".toml") => key == "graph",
         _ => !["like", "graph", "effect", "prefab", "name", "state", "bone"].contains(&key),
@@ -332,6 +365,21 @@ material = { color = \"red\", texture = \"bricks.png\" }
             assert!(found, "{place}: {cause}\n{}", all.join("\n"));
         }
         assert!(!all.iter().any(|one| one.contains("oak")), "{}", all.join("\n"));
+    }
+
+    /// A word such as `stone` stands for many things.
+    #[test]
+    fn one_missing_file_is_told_where_a_file_is_named_and_nowhere_else() {
+        let wall = |more: &str| format!("mesh = {{ box = {{}} }}\nsurface = \"stone\"\n{more}");
+        let all = told(&[
+            ("scenes/yard.toml", "[entities.a]\nprefab = \"wall\"\n[entities.b]\nprefab = \"tower\"\n"),
+            ("prefabs/wall.toml", &wall("material.texture = \"stone\"\n")),
+            ("prefabs/tower.toml", &wall("")),
+            ("prefabs/cellar.toml", &wall("material = \"stone\"\n")),
+        ]);
+        assert_eq!(all.len(), 2, "{}", all.join("\n"));
+        assert!(all[0].contains("prefabs/wall.toml:3: `assets/stone`: there is no such file"), "{}", all[0]);
+        assert!(all[1].contains("prefabs/cellar.toml:3:") && all[1].contains("no material `stone`"), "{}", all[1]);
     }
 
     #[test]

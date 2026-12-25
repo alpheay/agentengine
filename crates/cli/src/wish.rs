@@ -100,10 +100,12 @@ pub fn script(args: &mut Args, last: bool) -> Result<(String, Option<String>, Op
         return Ok((String::new(), words.pop(), clip));
     }
     let block = words.iter().position(|word| word.trim_start().starts_with('{'));
-    // Beside a block there is only the name. Without one it is told by its ending.
+    let is_script = |word: &String| word.trim().contains([' ', ';']);
+    // Beside a block, or a script in quotes, there is only the name. Without them it is told by its ending.
     let file = match block {
         Some(at) if words.len() == 2 => Some(words.remove(1 - at)),
         Some(_) => None,
+        None if words.len() == 2 && is_script(&words[0]) && !is_script(&words[1]) => words.pop(),
         None => words.pop_if(|word| is_file(word, ".png")),
     };
     if words.is_empty() {
@@ -114,6 +116,12 @@ pub fn script(args: &mut Args, last: bool) -> Result<(String, Option<String>, Op
         ));
     }
     Ok((words.join(" "), file, clip))
+}
+
+/// Whether this names a picture that exists, or with a `*` some. `front,top` and `prefab:crate` are views.
+pub fn is_picture(word: &str) -> bool {
+    let word = word.to_lowercase();
+    !word.contains(',') && ([".png", ".jpg", ".jpeg"].iter().any(|ending| word.ends_with(ending)) || word.contains('*'))
 }
 
 /// Whether these steps take a film.

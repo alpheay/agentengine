@@ -6,7 +6,7 @@ use crate::launch::{self, Aside, Start};
 use crate::out::Context;
 use crate::problem::{Kind, Problem, Result};
 use crate::step::{Action, Step};
-use crate::{calls, kits, new, play, suite, turn};
+use crate::{calls, kits, new, play, sheets, suite, turn};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -106,7 +106,7 @@ fn judge(context: &mut Context, wish: Wish, began: Instant) -> Result<()> {
         other => other,
     };
     let file = match &wish.sheet {
-        Some(file) => context.folder.join(file).with_extension("png"),
+        Some(file) => sheets::place(&context.folder, &built.root, file)?.with_extension("png"),
         None => folder(&built.root, "critic")?.join("critic.png"),
     };
     if let Some(folder) = file.parent() {

@@ -56,7 +56,8 @@ fn a_round_is_one_call() {
     says(&game.good(&["scene", "arena"]), &["done"]);
     assert!(game.good(&["state", "ball/height"]).ends_with("ball/height = 4\n"));
     says(&game.good(&["reload"]), &["reloaded"]);
-    says(&game.good(&["stats"]), &["median", "squares  0.25"]);
+    says(&game.good(&["stats"]), &["median", "8 pictures of this moment", "squares  0.25"]);
+    says(&game.good(&["stats", "0"]), &["median", "the last picture alone", "squares  0.25"]);
     says(&game.good(&["stats", "3"]), &["3 pictures", "pass     median  worst", "squares  0.25"]);
     says(&game.bad(1, &["state", "ball/heigt", "ball/on_floor"]), &["the others:", "on_floor = ", "did you mean"]);
     says(&game.good(&["until", "ball/on_floor", "in", "[true, 3]"]), &["on_floor = true"]);
@@ -210,16 +211,26 @@ fn pictures_can_be_compared() {
     let game = Project::new();
     let said = game.good(&[
         "run",
-        "shot a --size 640x360; shot b.png --size 640x360 --overlay physics; shot c --eye 3,0,0; sheet ball,far",
+        "shot a.png --size 640x360; shot b.png --size 640x360 --overlay physics; shot c --eye 3,0,0; sheet ball,far",
     ]);
     let same = "(640x360, ~299 tokens)\n";
     says(
         &said,
-        &[&format!("/a.png {same}"), &format!("/b.png {same}"), "/c.png (", "/t0-sheet.png (320x360, ~156 tokens)\n"],
+        &[
+            &format!("/a.png {same}"),
+            &format!("/b.png {same}"),
+            "/.x/shots/c.png (",
+            "/t0-sheet.png (320x360, ~156 tokens)\n",
+        ],
     );
     says(&game.good(&["compare", "a.png", "a.png"]), &["equal"]);
     says(&game.bad(1, &["compare", "a.png", "b.png", "--out", "d.png"]), &["pixels differ", "/d.png"]);
-    says(&game.bad(1, &["compare", "a.png", "c.png"]), &["640", "320"]);
+    says(&game.bad(1, &["compare", "a.png", "c"]), &["640", "320"]);
+    // Pictures that exist lie side by side, also when no game runs.
+    game.good(&["quit"]);
+    says(&game.good(&["sheet", "a.png", "c.png"]), &["2 pictures in ", "/.x/shots/sheet.png ("]);
+    says(&game.good(&["sheet", "*.png", "--out", "all"]), &["3 pictures in ", "/shots/all.png"]);
+    says(&game.bad(1, &["sheet", "a.png", "b.png", "e.png"]), &["no picture `e.png`", "`--out e.png`"]);
     let size = |name: &str| {
         png::Decoder::new(std::io::BufReader::new(std::fs::File::open(game.root.join(name)).unwrap()))
             .read_info()

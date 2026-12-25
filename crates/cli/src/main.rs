@@ -15,6 +15,7 @@ mod digest;
 mod doctor;
 mod engine;
 mod film;
+mod first;
 mod games;
 mod help;
 mod kept;
@@ -33,6 +34,7 @@ mod process;
 mod recipe;
 mod recipes;
 mod setup;
+mod sheets;
 mod show;
 mod step;
 mod suite;
@@ -286,7 +288,13 @@ pub fn execute(context: &mut Context, command: &str, words: Vec<Word>) -> Result
             if setup { setup::run(context) } else { Err(Problem::usage("the server runs in a process of its own")) }
         }
         "tune" => tune::run(context, args.left()),
-        name if step::NAMES.contains(&name) => one(context, name, args.left()),
+        name if step::NAMES.contains(&name) => {
+            let words = args.left();
+            if name == "sheet" && sheets::are_pictures(&words) {
+                return sheets::run(context, words);
+            }
+            one(context, name, words)
+        }
         name => Err(unknown(name)),
     }
 }

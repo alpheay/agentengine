@@ -1,6 +1,8 @@
 //! `compare`: whether two recordings, pictures or saves are the same, and where they differ.
+use crate::kept;
 use crate::out::Context;
 use crate::problem::{Problem, Result};
+use crate::sheets;
 use crate::show;
 use serde_json::{Value, json};
 use std::io::BufReader;
@@ -10,11 +12,12 @@ use std::path::Path;
 const UNSEEN: u8 = 3;
 
 pub fn run(context: &mut Context, a: &str, b: &str, out: Option<&str>) -> Result<()> {
-    let [a, b] = [a, b].map(|file| context.folder.join(file));
+    let [a, b] = [a, b].map(|file| sheets::find(&context.folder, file));
     let read = |path: &Path| std::fs::read(path).map_err(|e| Problem::file(path, &e));
     let (first, second) = (read(&a)?, read(&b)?);
     if first.starts_with(b"\x89PNG") && second.starts_with(b"\x89PNG") {
-        let out = out.map(|file| context.folder.join(file));
+        let root = kept::root(&context.folder).unwrap_or_else(|| context.folder.clone());
+        let out = out.map(|file| sheets::place(&context.folder, &root, file)).transpose()?;
         return pictures(context, (&a, &b), out.as_deref());
     }
     if first == second {

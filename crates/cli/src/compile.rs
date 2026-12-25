@@ -2,8 +2,9 @@
 use crate::ahead;
 use crate::args::Args;
 use crate::calls;
+use crate::first::Progress;
 use crate::games::prune_older;
-use crate::kept::Kept;
+use crate::kept::{self, Kept};
 use crate::out::Context;
 use crate::problem::{Kind, Problem, Result};
 use crate::turn;
@@ -146,6 +147,7 @@ pub fn cargo(context: &Context, args: &[&str]) -> Result<Output> {
     if let Some(kept) = Kept::here() {
         kept.plant(&context.folder, args);
     }
+    let first = kept::is_first(&context.folder, args);
     // `metadata` waits for no build.
     if args.first().is_some_and(|what| *what != "metadata") {
         ahead::end(&context.folder);
@@ -178,6 +180,7 @@ pub fn cargo(context: &Context, args: &[&str]) -> Result<Output> {
     let read =
         |path: &PathBuf| fs::read(path).map(|bytes| String::from_utf8_lossy(&bytes).into_owned()).unwrap_or_default();
     let mut pause = Duration::from_millis(2);
+    let (began, mut from) = (Instant::now(), None);
     let status = loop {
         if let Some(status) = child.try_wait().map_err(|e| Problem::new(Kind::Build, format!("cargo: {e}")))? {
             break status;
@@ -198,7 +201,12 @@ pub fn cargo(context: &Context, args: &[&str]) -> Result<Output> {
             )
             .fix("call the same again: it waits for the rest. `--timeout 600` waits longer"));
         }
-        calls::tell(|| how_far(&read(&files[1])));
+        calls::tell_build(|| {
+            let said = read(&files[1]);
+            // Those that were there are done at once.
+            let crates = progress(&said).map(|(done, all)| [done, *from.get_or_insert(done), all]);
+            Progress { text: how_far(&said), first, crates, seconds: began.elapsed().as_secs_f64() }
+        });
         std::thread::sleep(pause);
         pause = (pause * 2).min(Duration::from_millis(25));
     };

@@ -121,8 +121,12 @@ fn a_session() {
     assert!(failed, "{said}");
     says(&said, &["no game runs"]);
     // The commands of the game come with its start, once.
-    let (said, failed, pictures) =
+    let (mut said, mut failed, mut pictures) =
         client.tool("game", json!({"action": "run", "seed": 5, "script": "step 30; state seed; shot"}));
+    // When nothing of the engine is built yet.
+    while said.contains("not done yet after ") {
+        (said, failed, pictures) = client.tool("game", json!({"action": "wait"}));
+    }
     assert_eq!((failed, pictures), (false, 1), "{said}");
     says(
         &said,
@@ -146,6 +150,8 @@ fn a_session() {
     says(&client.tool("look", json!({"what": "log", "level": "info"})).0, &["the ball lands"]);
     assert_eq!(client.tool("picture", json!({"eye": [3, 0, 0], "overlays": ["physics"]})).2, 1);
     assert_eq!(client.tool("picture", json!({"views": ["ball", "far"]})).2, 1);
+    let (said, _, pictures) = client.tool("picture", json!({"files": [".x/shots/*.png"]}));
+    assert!(pictures == 1 && said.contains("/.x/shots/sheet.png ("), "{said}");
     says(&client.tool("test", json!({})).0, &["ok: 1 test of cargo, 1 script, 1 recording passed"]);
     says(&client.tool("check", json!({"types": true})).0, &["ok: the code compiles"]);
     let (said, failed, _) = client.tool("play", json!({"script": "step", "try": "yes"}));

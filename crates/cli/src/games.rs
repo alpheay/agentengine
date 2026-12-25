@@ -215,6 +215,10 @@ pub fn find(context: &Context) -> Result<Game> {
 /// No game runs. When the last one crashed not long ago, that is the news.
 fn nobody(folder: &Path) -> Problem {
     let recent = roots(folder).iter().flat_map(|root| crashes(root)).find(|crash| age(crash.time) < 3600);
+    if let Some((run, how)) = crate::calls::begins_a_game(folder) {
+        return Problem::new(Kind::NoGame, format!("the game is not there yet: {how}"))
+            .fix(format!("`agentengine wait` brings the answer of `{run}`, and then it runs"));
+    }
     let start = "`agentengine run` starts it";
     match recent {
         Some(crash) => {
@@ -404,7 +408,12 @@ pub fn prune_older(folder: &Path, ending: &str, age: Duration) {
 
 /// Keep only the newest files with this ending in a folder that this program fills.
 pub fn prune(folder: &Path, ending: &str, most: usize) {
+    prune_those(folder, ending, most, |_| true);
+}
+/// The same, and never one that is none of `those`.
+pub fn prune_those(folder: &Path, ending: &str, most: usize, those: impl Fn(&Path) -> bool) {
     let mut files = written(folder, ending);
+    files.retain(|(_, path)| those(path));
     files.sort_by(|a, b| b.cmp(a));
     for (_, path) in files.iter().skip(most) {
         // It is only about space.

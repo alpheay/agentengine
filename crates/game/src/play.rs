@@ -362,7 +362,7 @@ impl<G: Game> Play<G> {
         let read = |one: &Widget| one.role == Role::Label && !one.state.contains(&Seen::Hidden);
         Ok(tree.0.iter().any(|one| read(one) && one.text.contains(text)))
     }
-    /// Write what the player sees as a PNG, to look at.
+    /// Write what the player sees as a PNG, to look at. `agentengine sheet "shots/*.png"` puts several on one.
     pub fn shot(&mut self, file: impl AsRef<Path>) -> Result<()> {
         self.shot_of(file, "game")
     }

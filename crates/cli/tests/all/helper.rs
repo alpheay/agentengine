@@ -94,21 +94,26 @@ impl Project {
         (out.status.code().unwrap_or(-1), text)
     }
 
-    #[track_caller]
-    pub fn good(&self, words: &[&str]) -> String {
+    /// A call and its end. Others build on this computer too, and a build that goes on is no fault.
+    fn done(&self, words: &[&str]) -> (i32, String) {
         let began = Instant::now();
         let (mut code, mut text) = self.call(words, "");
-        // Others build on this computer too. A build that goes on is no fault.
         while code == 6 && text.contains("not done yet") && began.elapsed() < LONG {
             (code, text) = self.call(&["wait", "--timeout", "100"], "");
         }
+        (code, text)
+    }
+
+    #[track_caller]
+    pub fn good(&self, words: &[&str]) -> String {
+        let (code, text) = self.done(words);
         assert_eq!(code, 0, "{words:?}\n{text}");
         text
     }
 
     #[track_caller]
     pub fn bad(&self, code: i32, words: &[&str]) -> String {
-        let (found, text) = self.call(words, "");
+        let (found, text) = if code == 6 { self.call(words, "") } else { self.done(words) };
         assert_eq!(found, code, "{words:?}\n{text}");
         text
     }

@@ -3,6 +3,7 @@
 //! A process of its own does the work and writes what it says into files. The one that was called prints that as it
 //! comes. When its time is over it leaves and says how far the work is, which goes on, and `agentengine wait` brings
 //! the end. If it is ended instead, as by Ctrl-C, the work ends too.
+use crate::first::{self, Progress};
 use crate::games::ago;
 use crate::out::Context;
 use crate::problem::{Kind, Problem, Result};
@@ -23,6 +24,8 @@ pub const WORK: &str = "--call";
 const FAR: Duration = Duration::from_hours(3);
 /// What nobody has asked for is forgotten after this time.
 const OLD: Duration = Duration::from_hours(24);
+/// How often somebody who waits looks whether it is a first build.
+const OFTEN: Duration = Duration::from_millis(250);
 /// So long the work has to end by itself after it was given up.
 const FAREWELL: Duration = Duration::from_secs(10);
 
@@ -107,6 +110,13 @@ fn wait(context: &mut Context) -> Result<()> {
     call.follow(context, None)
 }
 
+/// The call that still builds or starts a game in this folder, and how far it is.
+pub fn begins_a_game(folder: &Path) -> Option<(String, String)> {
+    let starts = |call: &Call| ["run", "restart"].iter().any(|name| call.read()["command"] == *name);
+    let call = Call::all(folder).into_iter().rfind(|call| starts(call) && call.works())?;
+    Some((call.title(), call.first().unwrap_or_else(|| call.state()).told()))
+}
+
 impl Call {
     fn new(context: &Context, command: &str, words: &[Word]) -> Result<Self> {
         static COUNT: AtomicU32 = AtomicU32::new(0);
@@ -180,6 +190,8 @@ impl Call {
     fn follow(self, context: &mut Context, mut child: Option<Child>) -> Result<()> {
         let (mut out, mut errors) = (Tail::new(&self, "out"), Tail::new(&self, "errors"));
         let mut pause = Duration::from_millis(1);
+        // Whoever has said how long, or asks to wait, waits so long.
+        let mut look = (child.is_some() && context.timeout.is_none()).then(|| Instant::now() + first::SOON);
         loop {
             let ended = match &mut child {
                 Some(child) => child.try_wait().is_ok_and(|status| status.is_some()),
@@ -201,7 +213,12 @@ impl Call {
                 take_end(child);
                 return Err(problem);
             }
-            if context.left().is_zero() {
+            let mut is_first = false;
+            if let Some(at) = look.filter(|at| *at < Instant::now()) {
+                look = Some(at + OFTEN);
+                is_first = self.first().is_some_and(|build| build.is_long());
+            }
+            if context.left().is_zero() || is_first {
                 self.leave();
                 take_end(child);
                 return Err(self.goes_on(context));
@@ -229,28 +246,49 @@ impl Call {
         if end["problem"].is_null() { Ok(()) } else { Err(Problem::from_value(&end["problem"])) }
     }
 
+    /// What others do here meanwhile, such as the build that `new` has begun, or what somebody has called before.
+    fn others(&self) -> Vec<Self> {
+        let mut all = Self::all(&self.place());
+        all.retain(|other| other.folder != self.folder && other.works());
+        all
+    }
+    /// The first build of this game, if that is what goes on, whoever has begun it.
+    fn first(&self) -> Option<Progress> {
+        let others = self.others();
+        let mut builds = [self].into_iter().chain(&others).map(Self::state);
+        builds.find(|build| build.first && build.crates.is_some())
+    }
+
     /// Say how far it is. That is no failure, and still another answer than `it is done`.
     fn goes_on(&self, context: &mut Context) -> Problem {
         let age = ago(self.age().as_secs());
-        let mut how = self.state();
-        // The first build of a new game, or what somebody has called before.
-        let folder = self.read()["folder"].as_str().map(PathBuf::from).unwrap_or_default();
-        for other in Self::all(&folder).iter().filter(|other| other.folder != self.folder && other.works()) {
-            how += &format!("; before it `{}`: {}", other.title(), other.state());
-        }
+        let first = self.first();
+        let how = match &first {
+            Some(build) => {
+                let what = "the first build of a game compiles the engine, once";
+                format!("{what}. {}.\n{}", build.told(), first::meanwhile(&self.place()))
+            }
+            None => self.others().iter().fold(self.state().told(), |how, other| {
+                format!("{how}; before it `{}`: {}", other.title(), other.state().told())
+            }),
+        };
         let next = if context.waits {
             "`agentengine wait` blocks until it is done and prints the result: let it run in the background"
         } else {
             "`game` with the action `wait` goes on waiting and brings the result"
         };
         let text = format!("not done yet after {age}, and nothing is wrong: {how}.\nIt goes on by itself. {next}");
-        let value = json!({"goes_on": true, "call": self.title(), "state": how, "seconds": self.age().as_secs()});
+        let value = json!({"goes_on": true, "call": self.title(), "state": how, "seconds": self.age().as_secs(),
+            "first_build": first.map(|build| build.to_value())});
         context.answer(text.lines().map(str::to_owned).collect(), &value, "");
         Problem::told(Kind::Late)
     }
-    fn state(&self) -> String {
-        let state = fs::read_to_string(self.folder.join("state")).unwrap_or_default();
-        if state.is_empty() { "it begins".into() } else { state }
+    fn state(&self) -> Progress {
+        let state = Progress::from_value(&json(&self.folder.join("state")));
+        if state.text.is_empty() { Progress { text: "it begins".into(), ..state } } else { state }
+    }
+    fn place(&self) -> PathBuf {
+        self.read()["folder"].as_str().map(PathBuf::from).unwrap_or_default()
     }
     fn age(&self) -> Duration {
         let began = self.folder.join("call.json").metadata().and_then(|data| data.modified());
@@ -327,11 +365,15 @@ static STATE: OnceLock<(PathBuf, Mutex<Option<Instant>>)> = OnceLock::new();
 
 /// Say how far the work is. It costs nothing to call this often.
 pub fn tell(how: impl FnOnce() -> String) {
+    tell_build(|| Progress { text: how(), ..Progress::default() });
+}
+/// The same of a build.
+pub fn tell_build(how: impl FnOnce() -> Progress) {
     let Some((file, last)) = STATE.get() else { return };
     let mut last = last.lock().unwrap_or_else(|e| e.into_inner());
     if last.is_none_or(|last| last.elapsed() > Duration::from_millis(250)) {
         *last = Some(Instant::now());
-        let _ = fs::write(file, how());
+        let _ = fs::write(file, how().to_value().to_string());
     }
 }
 
@@ -357,4 +399,54 @@ pub fn work(folder: PathBuf) -> ExitCode {
         "shots": context.shots});
     let _ = fs::write(folder.join("end.json"), end.to_string());
     ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_call_beside_the_first_build_tells_how_far_that_is() {
+        let folder = tempfile::tempdir().unwrap();
+        fs::write(folder.path().join("Cargo.toml"), "[package]\nname = \"a\"\n").unwrap();
+        fs::write(folder.path().join("AGENTS.md"), "").unwrap();
+        let mut context = Context::new(folder.path().into(), None, FAR);
+        context.waits = true;
+        context.collect();
+        let begun = |command: &str, state: Progress| {
+            let call = Call::new(&context, command, &[]).unwrap();
+            fs::write(call.folder.join("state"), state.to_value().to_string()).unwrap();
+            call
+        };
+        let build = |done: u32, first: bool| Progress {
+            text: format!("{done} of 300 crates are built"),
+            first,
+            crates: Some([done, 0, 300]),
+            seconds: 30.,
+        };
+        let new = begun("build", build(250, true));
+        new.leave();
+        // Its cargo waits for the other one.
+        let run = begun("run", Progress { text: "it waits".into(), first: true, ..Progress::default() });
+        assert!(run.first().is_some_and(|build| build.is_long()));
+        assert!(run.goes_on(&mut context).is_told());
+        let said = context.take();
+        for part in
+            ["not done yet after ", "nothing is wrong: ", "250 of 300 crates", " left", "read AGENTS.md", "wait"]
+        {
+            assert!(said.contains(part), "{part}: {said}");
+        }
+        // Whoever asks for the game meanwhile hears of it, once nobody waits for the call any more.
+        assert!(begins_a_game(folder.path()).is_none());
+        run.leave();
+        let (call, how) = begins_a_game(folder.path()).unwrap();
+        assert!(call == "run" && how.starts_with("250 of 300 crates"), "{call}: {how}");
+        // At its end, and after an edit, the answer itself comes soon.
+        let state = |build: Progress| fs::write(new.folder.join("state"), build.to_value().to_string()).unwrap();
+        state(build(298, true));
+        assert!(run.first().is_some_and(|build| !build.is_long()));
+        state(build(150, false));
+        assert_eq!(run.first(), None);
+        [new, run].iter().for_each(|call| fs::remove_dir_all(&call.folder).unwrap());
+    }
 }

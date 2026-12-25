@@ -26,6 +26,7 @@ const SAME: &[(&str, &[&str])] = &[
     ("wait", &["sleep"]),
     ("resume", &["continue", "unpause"]),
     ("shot", &["screenshot", "picture", "snap", "capture"]),
+    ("sheet", &["montage", "collage", "contact-sheet"]),
     ("motion", &["smooth", "smoothness", "jitter", "stutter", "judder", "feel"]),
     ("press", &["tap", "key"]),
     ("ui", &["widgets"]),
