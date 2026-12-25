@@ -2,6 +2,7 @@
 
 An example of `agentengine-animation` that turns `.glb` and `.gltf` files, as artists and their tools leave them,
 into one that a game should ship. It runs on the computer of the developer, and the game reads what it wrote.
+`agentengine check --model FILE` says before whether a file needs it, and for what.
 
 ```sh
 cargo run --release -p agentengine-animation --example tidy -- hero.glb --out assets/hero.glb --height 1.8

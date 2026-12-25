@@ -77,7 +77,7 @@ turn = 180
   `pace` with two names, `feet.stay`, windows in which a blow hits, pauses, death, aiming, both hands, `build`.
 - [tidy](Tidy.md) makes small files with few keys out of what artists and their tools leave.
 - `library.add_clips("hero.glb", "run.glb", &model)?` takes clips for one model alone.
-- `describe(&model)` is a model in words, with warnings. `overlay` draws bones as lines and names.
+- `describe(&model)` is a model in words, `review` what is wrong with it and a fix. `overlay` draws bones and names.
 - `mannequin()` is the figure of the engine: `idle`, `walk`, `run`, `jump`, `fall`, `wave`. Bones are `hips`,
   `spine`, `chest`, `neck`, `head`, and with `.l` or `.r` `shoulder`, `upper_arm`, `forearm`, `hand`, `thigh`,
   `shin`, `foot`, `toe`. `cargo run -p agentengine-animation --example mannequin` makes the file.
