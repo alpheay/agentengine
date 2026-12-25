@@ -4,19 +4,22 @@ use std::path::Path;
 
 fn a_new_game_runs_at_once(kind: &str, walk: &str) {
     let place = Project::empty();
+    // Both are built in one folder, where cargo tells programs apart by the name of their package.
+    let name = format!("big{}-ball", kind.trim_start_matches('-'));
     let engine = Path::new(CRATES).join("..");
-    let said = place.good(&["new", "big-ball", kind, "--engine", &engine.to_string_lossy()]);
-    says(&said, &["made big-ball, a game in ", "next: cd big-ball && agentengine run"]);
-    says(&place.bad(1, &["new", "big-ball"]), &["is not empty: `"]);
+    let said = place.good(&["new", &name, kind, "--engine", &engine.to_string_lossy()]);
+    says(&said, &[&format!("made {name}, a game in "), &format!("next: cd {name} && agentengine run")]);
+    says(&place.bad(1, &["new", &name]), &["is not empty: `"]);
     let mut game = Project::empty();
-    game.root = place.root.join("big-ball");
+    game.root = place.root.join(&name);
     game.lock();
     // The whole engine, where the other tests do not wait for it.
     game.builds = "new-games";
     // The first build takes in the whole engine: the call says so in time, and the next one waits for the rest.
     let script = format!("until world/player/*/on_ground; {walk} --for 60; state taken; shot a.png; describe commands");
     let said = game.good(&["run", &script, "--timeout", "600"]);
-    let parts = ["big-ball runs without a window, held at tick 0", "taken = 1", "a.png", "Walk during this tick"];
+    let runs = format!("{name} runs without a window, held at tick 0");
+    let parts = [&*runs, "taken = 1", "a.png", "Walk during this tick"];
     says(&said, &parts);
     assert!(game.root.join("a.png").metadata().unwrap().len() > 10_000);
     says(&game.good(&["restart", "hash"]), &["goes on", "held at tick "]);
