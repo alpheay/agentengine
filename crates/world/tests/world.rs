@@ -302,7 +302,7 @@ fn a_component_of_a_game_takes_the_name_of_one_that_came_later() {
 }
 
 #[test]
-fn random_histories_go_on_the_same_after_a_load() {
+fn random_histories_go_on_the_same_after_a_load_or_a_copy() {
     for seed in 0..60 {
         let mut random = Random::new(seed);
         let (mut world, mut other) = (sample(), sample());
@@ -311,7 +311,8 @@ fn random_histories_go_on_the_same_after_a_load() {
             change(&mut world, &mut random);
             change(&mut other, &mut same);
             if random.chance(0.1) {
-                other = reload(&other);
+                let reader = Reader::tolerant().give(Arc::new(types()));
+                other = if random.chance(0.5) { copy_with(&other, reader).unwrap().0 } else { reload(&other) };
             }
             assert_eq!(state_hash(&world), state_hash(&other), "seed {seed}, step {step}");
         }

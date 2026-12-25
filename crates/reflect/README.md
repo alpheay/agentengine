@@ -62,8 +62,9 @@ enum without data be the key of a `BTreeMap`.
 - A variant without data is its name in `snake_case`, `"key"`. One with data is an object with one part,
   `{"potion": {"strength": 0.5}}`, and so are the paths. A struct or variant with one field and no name
   stands for that field.
-- `copy_with(state, reader)` makes a copy in memory the way of a save. A type with much in it hands over a clone with
-  `lend` in `to_save` and `lent` in `from_value`, as physics and walking meshes do.
+- `copy_with(state, reader)` makes in memory what a save and a load would give, so a field with `skip` begins anew, in a
+  sixth of the time or less. A type written by hand goes the way of a save until it has a `copy_state` of its own: often
+  `Some(self.clone())`.
 - `to_value()` is for looking, `to_save()` for reading again. Only a hand-written implementation has a reason to
   let them differ. A `f32` is shown with the fewest digits that give it back.
 - An object given to `set_at` changes only the fields that it names. A list is replaced. `null` empties an

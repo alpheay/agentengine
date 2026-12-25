@@ -1602,6 +1602,9 @@ impl Reflect for Choice {
         }
         self.clone_from(&Self::from_value(value, reader).unwrap_or_else(|| self.clone()));
     }
+    fn copy_state(&self, _: &mut Reader) -> Option<Self> {
+        Some(self.clone())
+    }
     fn when_absent(_: bool) -> Option<Self> {
         Some(Self::default())
     }
@@ -1638,6 +1641,9 @@ impl Reflect for Thing {
         } else {
             self.0.set_at(path, value, reader);
         }
+    }
+    fn copy_state(&self, _: &mut Reader) -> Option<Self> {
+        Some(self.clone())
     }
     fn describe(shapes: &mut Shapes) -> Shape {
         Letter::describe(shapes)

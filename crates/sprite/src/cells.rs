@@ -437,6 +437,9 @@ impl Reflect for Cells {
             ),
         }
     }
+    fn copy_state(&self, _: &mut Reader) -> Option<Self> {
+        Some(self.clone())
+    }
     fn from_value(value: &Value, reader: &mut Reader) -> Option<Self> {
         let only_rows = value.is_array() || value.is_string();
         let map = match value {

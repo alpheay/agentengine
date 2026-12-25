@@ -74,6 +74,9 @@ impl Reflect for Entity {
         }
         read
     }
+    fn copy_state(&self, _: &mut Reader) -> Option<Self> {
+        Some(*self)
+    }
     fn describe(_: &mut Shapes) -> Shape {
         Shape::Handle("Entity")
     }

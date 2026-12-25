@@ -111,6 +111,9 @@ macro_rules! whole {
         fn to_save(&self) -> Value {
             self.to_value()
         }
+        fn copy_state(&self, _: &mut Reader) -> Option<Self> {
+            Some(self.clone())
+        }
         fn set_at(&mut self, path: &[&str], value: &Value, reader: &mut Reader) {
             if !path.is_empty() {
                 return reader.problem("this value is set as a whole", "end the path before it");

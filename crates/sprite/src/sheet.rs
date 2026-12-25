@@ -296,6 +296,9 @@ impl Reflect for Frame {
             }
         }
     }
+    fn copy_state(&self, _: &mut Reader) -> Option<Self> {
+        Some(self.clone())
+    }
     fn when_absent(_: bool) -> Option<Self> {
         Some(Self::default())
     }
@@ -381,6 +384,9 @@ impl Reflect for Frames {
                 None
             }
         }
+    }
+    fn copy_state(&self, _: &mut Reader) -> Option<Self> {
+        Some(self.clone())
     }
     fn when_absent(_: bool) -> Option<Self> {
         None

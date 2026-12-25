@@ -60,6 +60,8 @@ pub(crate) trait AnyColumn: Send + Sync {
     fn any_mut(&mut self) -> &mut dyn Any;
     fn into_any(self: Box<Self>) -> Box<dyn Any>;
     fn copy(&self) -> Box<dyn AnyColumn>;
+    /// See [`Reflect::copy_state`].
+    fn copy_state(&self, reader: &mut Reader) -> Option<Box<dyn AnyColumn>>;
     fn item(&self, index: u32) -> Option<&dyn Reflect>;
     fn each(&self, visit: &mut dyn FnMut(u32, &dyn Reflect));
     fn lift(&self, index: u32) -> Option<AnyComponent>;
@@ -84,6 +86,11 @@ impl<T: Component> AnyColumn for Column<T> {
     }
     fn copy(&self) -> Box<dyn AnyColumn> {
         Box::new(self.clone())
+    }
+    fn copy_state(&self, reader: &mut Reader) -> Option<Box<dyn AnyColumn>> {
+        let copy = |item: &Option<T>| item.copy_state(reader);
+        let items = self.items.iter().map(copy).collect::<Option<_>>()?;
+        Some(Box::new(Self { items, bits: self.bits.clone(), version: self.version }))
     }
     fn item(&self, index: u32) -> Option<&dyn Reflect> {
         self.get(index).map(|item| item as &dyn Reflect)

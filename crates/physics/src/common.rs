@@ -137,6 +137,9 @@ impl Reflect for Layers {
         }
         read
     }
+    fn copy_state(&self, _: &mut Reader) -> Option<Self> {
+        Some(self.clone())
+    }
     fn when_absent(_: bool) -> Option<Self> {
         None
     }

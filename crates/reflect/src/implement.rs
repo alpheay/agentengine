@@ -20,6 +20,15 @@ macro_rules! leaf {
     };
 }
 
+/// Everything in it is saved.
+macro_rules! cloned {
+    () => {
+        fn copy_state(&self, _: &mut Reader) -> Option<Self> {
+            Some(self.clone())
+        }
+    };
+}
+
 /// Text that stands for a number, from a command line.
 pub(crate) fn number(value: &Value) -> Option<f64> {
     match value {
@@ -50,6 +59,7 @@ macro_rules! integers {
             fn to_value(&self) -> Value { Value::from(*self) }
             fn to_save(&self) -> Value { Value::from(*self) }
             fn hash_state(&self, hash: &mut StateHash) { hash.word(*self as u64) }
+            fn copy_state(&self, _: &mut Reader) -> Option<Self> { Some(*self) }
             leaf!();
             fn from_value(value: &Value, reader: &mut Reader) -> Option<Self> {
                 let whole = whole_number(value);
@@ -87,6 +97,7 @@ impl Reflect for f64 {
     fn hash_state(&self, hash: &mut StateHash) {
         hash.float(*self)
     }
+    cloned!();
     leaf!();
     fn from_value(value: &Value, reader: &mut Reader) -> Option<Self> {
         let read = number(value);
@@ -117,6 +128,7 @@ impl Reflect for f32 {
     fn hash_state(&self, hash: &mut StateHash) {
         hash.float32(*self)
     }
+    cloned!();
     leaf!();
     fn from_value(value: &Value, reader: &mut Reader) -> Option<Self> {
         let wide = f64::from_value(value, reader)?;
@@ -145,6 +157,7 @@ impl Reflect for bool {
     fn hash_state(&self, hash: &mut StateHash) {
         hash.word((*self).into())
     }
+    cloned!();
     leaf!();
     fn from_value(value: &Value, reader: &mut Reader) -> Option<Self> {
         if !value.is_boolean() {
@@ -170,6 +183,7 @@ impl Reflect for String {
     fn hash_state(&self, hash: &mut StateHash) {
         hash.bytes(self.as_bytes())
     }
+    cloned!();
     leaf!();
     fn from_value(value: &Value, reader: &mut Reader) -> Option<Self> {
         if !value.is_string() {
@@ -203,6 +217,7 @@ impl Reflect for char {
     fn hash_state(&self, hash: &mut StateHash) {
         hash.word(u64::from(u32::from(*self)))
     }
+    cloned!();
     leaf!();
     fn from_value(value: &Value, reader: &mut Reader) -> Option<Self> {
         let mut letters = value.as_str().unwrap_or_default().chars();
@@ -224,6 +239,7 @@ impl Reflect for () {
     fn to_save(&self) -> Value {
         Value::Null
     }
+    cloned!();
     leaf!();
     fn from_value(value: &Value, reader: &mut Reader) -> Option<Self> {
         reader.nothing(value).then_some(())
@@ -247,6 +263,7 @@ impl Reflect for Value {
     fn hash_state(&self, hash: &mut StateHash) {
         hash.bytes(self.to_string().as_bytes())
     }
+    cloned!();
     leaf!();
     fn from_value(value: &Value, _: &mut Reader) -> Option<Self> {
         Some(value.clone())
@@ -290,6 +307,9 @@ impl<T: Reflect> Reflect for Option<T> {
     fn from_value(value: &Value, reader: &mut Reader) -> Option<Self> {
         if value.is_null() { Some(None) } else { T::from_value(value, reader).map(Some) }
     }
+    fn copy_state(&self, reader: &mut Reader) -> Option<Self> {
+        self.as_ref().map_or(Some(None), |item| item.copy_state(reader).map(Some))
+    }
     fn when_absent(_: bool) -> Option<Self> {
         Some(None)
     }
@@ -328,6 +348,9 @@ impl<T: Reflect> Reflect for Box<T> {
     }
     fn from_value(value: &Value, reader: &mut Reader) -> Option<Self> {
         T::from_value(value, reader).map(Box::new)
+    }
+    fn copy_state(&self, reader: &mut Reader) -> Option<Self> {
+        (**self).copy_state(reader).map(Box::new)
     }
     fn when_absent(strict: bool) -> Option<Self> {
         T::when_absent(strict).map(Box::new)
@@ -392,6 +415,9 @@ macro_rules! sequence {
                 let read: Vec<Option<T>> = items.iter().enumerate().map(read).collect();
                 read.into_iter().collect()
             }
+            fn copy_state(&self, reader: &mut Reader) -> Option<Self> {
+                self.iter().map(|item| item.copy_state(reader)).collect()
+            }
             fn when_absent(_: bool) -> Option<Self> {
                 Some(Self::new())
             }
@@ -439,6 +465,9 @@ impl<T: Reflect, const N: usize> Reflect for [T; N] {
         let read = |(i, item): (usize, &Value)| reader.within(&i.to_string(), |r| T::from_value(item, r));
         let read: Vec<Option<T>> = items.iter().enumerate().map(read).collect();
         read.into_iter().collect::<Option<Vec<T>>>()?.try_into().ok()
+    }
+    fn copy_state(&self, reader: &mut Reader) -> Option<Self> {
+        self.iter().map(|item| item.copy_state(reader)).collect::<Option<Vec<T>>>()?.try_into().ok()
     }
     fn when_absent(strict: bool) -> Option<Self> {
         let items: Option<Vec<T>> = (0..N).map(|_| T::when_absent(strict)).collect();
@@ -512,6 +541,9 @@ impl<K: Key, T: Reflect> Reflect for BTreeMap<K, T> {
         }
         read
     }
+    fn copy_state(&self, reader: &mut Reader) -> Option<Self> {
+        self.iter().map(|(key, item)| Some((key.clone(), item.copy_state(reader)?))).collect()
+    }
     fn when_absent(_: bool) -> Option<Self> {
         Some(Self::new())
     }
@@ -532,6 +564,7 @@ impl<K: Key> Reflect for BTreeSet<K> {
         hash.word(self.len() as u64);
         self.iter().for_each(|key| hash.bytes(key.text().as_bytes()));
     }
+    cloned!();
     leaf!();
     fn from_value(value: &Value, reader: &mut Reader) -> Option<Self> {
         let Some(items) = value.as_array() else {
@@ -577,6 +610,7 @@ macro_rules! tuples {
                 let strict = reader.is_strict();
                 Some(($(reader.field(&map, stringify!($n), &[], || $t::when_absent(strict))?,)+))
             }
+            fn copy_state(&self, reader: &mut Reader) -> Option<Self> { Some(($(self.$n.copy_state(reader)?,)+)) }
             fn when_absent(strict: bool) -> Option<Self> { Some(($($t::when_absent(strict)?,)+)) }
             fn describe(shapes: &mut Shapes) -> Shape { Shape::Tuple(vec![$($t::describe(shapes)),+]) }
         }
@@ -623,6 +657,7 @@ macro_rules! vectors {
                 let mut parts = parts.into_iter();
                 Some(Self { $($f: <$part as Reflect>::from_value(parts.next()?, reader)?),+ })
             }
+            fn copy_state(&self, _: &mut Reader) -> Option<Self> { Some(*self) }
             fn when_absent(strict: bool) -> Option<Self> { (!strict).then(Self::default) }
             fn describe(_: &mut Shapes) -> Shape { Shape::Vector(stringify!($kind), $n) }
         }
@@ -686,6 +721,7 @@ macro_rules! records {
                 let strict = reader.is_strict();
                 Some(Self { $($f: reader.field(&map, stringify!($f), &[], || <$part as Reflect>::when_absent(strict))?),+ })
             }
+            fn copy_state(&self, _: &mut Reader) -> Option<Self> { Some(*self) }
             fn when_absent(strict: bool) -> Option<Self> { (!strict).then(Self::default) }
             fn describe(shapes: &mut Shapes) -> Shape {
                 Shape::Record(stringify!($kind), vec![$((stringify!($f), <$part as Reflect>::describe(shapes))),+])
@@ -713,6 +749,7 @@ impl Reflect for Tick {
     fn hash_state(&self, hash: &mut StateHash) {
         hash.word(self.0)
     }
+    cloned!();
     leaf!();
     fn from_value(value: &Value, reader: &mut Reader) -> Option<Self> {
         u64::from_value(value, reader).map(Self)

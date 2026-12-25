@@ -7,6 +7,9 @@ macro_rules! whole {
         fn to_save(&self) -> Value {
             self.to_value()
         }
+        fn copy_state(&self, _: &mut Reader) -> Option<Self> {
+            Some(self.clone())
+        }
         fn set_at(&mut self, path: &[&str], value: &Value, reader: &mut Reader) {
             if let Some(key) = path.first() {
                 return reader.problem(format!("there is no `{key}` in a single value"), "end the path before it");
