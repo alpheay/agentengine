@@ -9,8 +9,8 @@ A round is one call: agentengine restart \"until player/on_floor; send jump; ste
   kits [WORDS]                 finished pieces for games: characters, cameras, levels, systems. Look here before
                                you make one. kits NAME tells all about it, kits --sheet shows their pictures
   add NAME ..                  copy pieces into the game with what they need; without a NAME bring them up to date
-  recipes [WORDS]              how games do it, with the lines to copy: recipes door key; for who knows Unity,
-                               Godot or Unreal: recipes coroutine, and the table recipes unity
+  recipes [WORDS]              how games do it, with the lines to copy: recipes door key, recipes ten things; or in
+                               words of Unity, Godot or Unreal: recipes coroutine
   run [SCRIPT]                 build, start without a window, held at its first tick; replaces the old one
   restart [SCRIPT]             build again and go on from the present state; the old game stays if that fails
   do SCRIPT | FILE | -         steps separated by ; or lines, up to the first that fails. --sheet: all shots in one
@@ -42,7 +42,7 @@ Steps, alone as commands or in a SCRIPT:
   press KEY [--for N], hold KEY, release KEY, axis NAME VALUE, click X Y, type TEXT, input ..     as a player does
   ui [WIDGET], act WIDGET ACTION [VALUE]     the widgets as text; use one
   inspect [--view NAME] [--at X,Y]   what is visible in the picture, as data; what is at one of its pixels
-  describe [NAME]                    commands and state with their comments and limits
+  describe [NAME [PART]]             commands and state, a component, a type of the code; describe Step sound
   scenes, scene NAME, scenarios, scenario NAME, controls, reload
   save [NAME], load [NAME]           keep the whole state, go back to it
   tune [PATH]                        a panel with sliders in the window, for a person who tries out values
@@ -75,17 +75,20 @@ new NAME [--flat | --space] [--start START] [--engine FROM] [--no-build]
   with a copy of that, also for `cargo run` typed by hand, and only compile themselves. `doctor` says where it is.
   AGENTENGINE_CACHE=FOLDER puts them elsewhere, AGENTENGINE_CACHE=off keeps none."),
     ("kits", "\
-kits [WORDS]              the pieces that fit the words, or all, one line each. The name of a group is all of it
-kits NAME                 what it is and how to use it, the path of its picture, its files, what it costs and needs
+kits [WORDS]              the best that fit the words, one line each; without words the names of all. The name of a
+                          group is all of it, and --all shows whatever fits
+kits NAME                 what it is, how to use it, the path of its picture. --all: its files, costs and needs
 kits --sheet [WORDS | NAMES] [FILE.png]     the pictures of these pieces in one
   Finished pieces that belong to the engine of this game, so they fit it and nothing is downloaded. A NAME is
   character/knight, or knight if no other piece is called so."),
     ("recipes", "\
 recipes [WORDS]           those that answer the words, best first, and the best one whole if it is clearly ahead.
-                          Ask as you like: `recipes how does an enemy patrol`, `recipes NavMeshAgent`
+                          Ask as you like: `recipes how does an enemy patrol`, `recipes NavMeshAgent`.
+                          Without words the names of all
+recipes ten things        the lines that almost every game needs, in one example. `ten-things-in-space` in 3D
 recipes NAME              one: the question, the lines for the scene and the code with their places, and how to
                           see that it works. The lines fit a new game as `new` makes it
-recipes unity             a table: how Unity, Godot and Unreal say it, how it is said here, and the recipe
+recipes unity --all       a table: how Unity, Godot and Unreal say it, how it is said here, and the recipe
 recipes thinking          what differs from them in how one thinks: state, step, commands, ui, playback
   They belong to the engine of this game, so they fit it. All of them are built and played by a test."),
     ("add", "\
@@ -326,11 +329,11 @@ input text TEXT
 ui [WIDGET] | act WIDGET ACTION [VALUE]
   `ui` shows the widgets as text with their paths, `ui menu` only those in `menu`.
   `act menu/start click`, `act settings/volume set 0.5`."),
-    ("describe", "describe [NAME]\n  The commands and the state as types with their comments, limits and defaults. NAME asks for one of them,
-  or for a type of the code, such as Step, Frame, World or Physics: its functions with their comments. While no
-  game runs, as during the first build, it answers from the source of the engine, the pieces and the game. Also
-  `describe code` (the calls that most games need, as a program), `describe scenes`, `surfaces`, `assets`,
-  `sheets`, `effects`, `keys`, `dials` and `playtest`."),
+    ("describe", "describe [NAME [PART]] [--all]\n  The commands and the state in a line for each part. NAME asks for a component, or for a type of the code, such
+  as Step, Frame, World or Physics. `describe Step sound` tells every word about one part, `--all` about each. A
+  word that is no type, such as `jump`, finds the parts with that name. While no game runs, as during the first
+  build, it answers from the source of the engine, the pieces and the game. Also pages: `describe code` (rarer
+  calls, as a program), `scenes`, `surfaces`, `assets`, `sheets`, `effects`, `keys`, `dials` and `playtest`."),
     ("save", "\
 save [NAME] | load [NAME]
   The whole state in .x/saves/NAME.state (`quick` without a name), or in a file when NAME is a path."),

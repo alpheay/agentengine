@@ -29,36 +29,11 @@ const SUBMODULE: &str = "engine";
 /// More steps up than this lead out of the project, and then the whole path is easier to read.
 const FAR: usize = 4;
 
-/// What the instructions of a new game say about its scene files.
-const FLAT: &str = "\
-| | |
-| --- | --- |
-| `shape2`, `sprite`, `sprite_animation`, `text2`, `tilemap` | what can be seen |
-| `solid = {}` | a collider in the form of the shape, or of all tiles with the tag `solid` |
-| `body2`, `character2`, `joint2` | what falls and rolls, what walks and jumps, what holds them together |
-| `walker` with a goal | seen from above, finds its way around all that is solid, with `step.navigate2` in the code |
-| `area` | ground that costs walkers more or less, or is closed to them |
-| `camera2`, `light2`, `ambient2`, `parallax`, `emitter` | the view, light, the distance, effects |
-| `sound`, `sounds` | one that goes on; those of jumps, landings, hits and events of a sprite sheet |
-| `music`, `room`, `hearing`, `surface` | music in layers; an echo; walls that muffle; steps on wood or stone |
-";
-const SPACE: &str = "\
-| | |
-| --- | --- |
-| `mesh`, `material`, `light`, `sky`, `camera` | what can be seen |
-| `rig` beside a `camera` | it follows somebody: from behind, through the eyes, from above, from the side, around |
-| `solid = {}` | a collider in the form of the mesh or model |
-| `body`, `character`, `joint` | what falls and rolls, what walks and jumps, what holds them together |
-| `walker` with a goal | finds its way around everything solid and whatever moves |
-| `link`, `area` | a ladder, jump or door for walkers; mud, a road or a closed place |
-| `animator` with a model and `graph = \"person\"` | stands, walks, runs and jumps as its `character` does |
-| `emitter`, `attached`, `turns` | effects, what is held in a hand, looking where one goes |
-| `trail = {}` | the streak behind a blade that strikes, or behind the tip of a wing |
-| `terrain`, `scatter`, `grass`, `on_ground` | hills with forests and meadows, see `agentengine describe land` |
-| `decal` | marks and signs on the ground and on walls, also for a moment with `step.decal` |
-| `sound`, `sounds` | one that goes on; those of steps, jumps, landings and hits |
-| `music`, `room`, `hearing`, `surface` | music in layers; an echo; walls that muffle; steps on wood or stone |
-";
+/// The page of a new game, `AGENTS.md`: `templates/common` has it, and these are its parts that differ. A test builds
+/// and plays the lines of the two recipes.
+const PAGE: &str = "AGENTS.md";
+const LINES: [&str; 2] =
+    [include_str!("../../../docs/recipes/ten-things.md"), include_str!("../../../docs/recipes/ten-things-in-space.md")];
 
 /// Where the engine of the new game comes from.
 #[derive(Clone, Debug, PartialEq)]
@@ -158,19 +133,26 @@ fn fill_in(context: &mut Context, name: &str, folder: &Path, wish: &Wish) -> Res
     // All of them in every game: then what one has built fits the next one, whatever its kind, and a piece that is added
     // later makes nobody wait for the whole engine once more. Compared with one of them it costs 8 % of the first build.
     values.push(("physics", FEATURES.map(|one| format!("{one:?}")).join(", ")));
-    values.push(("parts", if flat { FLAT } else { SPACE }.trim_end().to_owned()));
     let begins = start.as_ref().map(|start| start.kit().game()).unwrap_or_default();
     // What is later replaces the first. A starting point with a state of its own needs no example.
     let example = !begins.iter().any(|file| file.to == "src/state.rs");
+    let own = begins.iter().find(|file| file.to == PAGE);
+    let own = own.map(|file| fs::read_to_string(&file.from).map_err(|e| Problem::file(&file.from, &e))).transpose()?;
+    let (map, lines) = page(flat, own.as_deref());
+    // First, so that the others are filled in there too.
+    values.splice(0..0, [("map", map), ("lines", lines)]);
     let mut files: Vec<(String, Vec<u8>)> = Vec::new();
     for part in ["common", kind].into_iter().take(1 + usize::from(example)) {
         for (path, content) in FILES {
             let Some(path) = path.strip_prefix(part).and_then(|path| path.strip_prefix('/')) else { continue };
-            put(&mut files, path.strip_suffix(".template").unwrap_or(path), content.to_vec());
+            // Others are parts of the page.
+            if !path.ends_with(".md") {
+                put(&mut files, path.strip_suffix(".template").unwrap_or(path), content.to_vec());
+            }
         }
     }
     let value = |key: &str| values.iter().find(|(own, _)| *own == key).map_or("", |(_, value)| value.as_str());
-    for file in begins {
+    for file in begins.into_iter().filter(|file| file.to != PAGE) {
         let mut content = fs::read(&file.from).map_err(|e| Problem::file(&file.from, &e))?;
         if file.to.ends_with(".rs") {
             content = called(&String::from_utf8_lossy(&content), value("name"), value("title")).into_bytes();
@@ -196,6 +178,7 @@ fn fill_in(context: &mut Context, name: &str, folder: &Path, wish: &Wish) -> Res
     let ready = Kept::here().and_then(|kept| kept.plant(folder, &["build"]));
     // `new .` makes it here.
     let away = folder.strip_prefix(&context.folder).unwrap_or(folder).display().to_string();
+    let read = Path::new(&away).join(PAGE).display().to_string();
     let (shown, go) = if away.is_empty() { (name.to_owned(), away) } else { (away.clone(), format!("cd {away} && ")) };
     let source = match &engine {
         Engine::Path(path) => format!("the engine in {}", relative(folder, path)),
@@ -218,11 +201,14 @@ fn fill_in(context: &mut Context, name: &str, folder: &Path, wish: &Wish) -> Res
         let done = add::copy(&start.engine, &game, &start.kits, &start.flaws, own, false, false)?;
         let needs: Vec<&str> = done.kits.iter().filter(|name| **name != start.name).map(String::as_str).collect();
         if !needs.is_empty() {
-            text.push(format!("it has these pieces: {}", needs.join(", ")));
+            let many = compile::many(needs.len(), "finished piece");
+            text.push(format!("it is made of {many}, which belong to the game now. kits.toml names them"));
         }
-        text.extend(done.text());
-        text.push(format!("{}:\n{}", start.name, kits::indented(&start.kit().usage)));
+        // Each file that was copied is in the answer to `--json`, and how the game is used on its page.
+        text.extend(done.notes.iter().cloned());
+        text.extend(done.todo.iter().map(|todo| format!("todo: {todo}")));
         value["kits"] = json!(done.kits);
+        value["copied"] = json!(done.copied);
         value["use"] = start.kit().usage.as_str().into();
     }
     if start.is_none() {
@@ -232,12 +218,45 @@ fn fill_in(context: &mut Context, name: &str, folder: &Path, wish: &Wish) -> Res
     if !wish.waits && Kept::here().is_some() {
         ahead::plan(folder);
     }
+    text.push(format!(
+        "read {read} first: where everything is, how a round goes, lines to copy, which command answers which question"
+    ));
     text.push(format!("next: {go}agentengine run \"step 60; state\"    ({})", begun(context, folder, wish, ready)));
     text.extend(claimed(folder).map(|(manifest, member)| {
         format!("fix: add \"{member}\" to `exclude` in {}, whose `members` would take it in", manifest.display())
     }));
     kits::whole(context, text, &value);
     Ok(())
+}
+
+/// What the page of a game says about this one: where everything is, and the lines to write more. `own` is the page of a
+/// starting point, whose code has many such lines already.
+fn page(flat: bool, own: Option<&str>) -> (String, String) {
+    let kind = if flat { "flat" } else { "space" };
+    let part = |name: &str| {
+        let own = FILES.iter().find(|(path, _)| *path == format!("{kind}/{name}.md"));
+        own.map_or("", |(_, text)| std::str::from_utf8(text).unwrap_or_default()).trim()
+    };
+    let recipe = if flat { LINES[0] } else { LINES[1] };
+    match own {
+        Some(own) => {
+            let (_, map) = own.split_once('\n').unwrap_or_default();
+            let name = if flat { "ten things" } else { "ten things in space" };
+            (map.trim().to_owned(), format!("`agentengine recipes {name}` has the lines that almost every game needs."))
+        }
+        None => {
+            let lines = recipe.split_once("```toml").and_then(|(_, rest)| rest.split_once("\n```sh"));
+            let lines = lines.map_or("", |(lines, _)| lines.trim_end());
+            (
+                part("map").to_owned(),
+                format!(
+                    "{}\n\n## Lines that almost every game needs\n\nEach stands at its place in \
+             `src/state.rs`, and most other things are written like one of them.\n\n```toml{lines}",
+                    part("parts")
+                ),
+            )
+        }
+    }
 }
 
 /// A file that is more than a repository has before anything is in it: what a page of a service for Git puts there, the
@@ -262,6 +281,9 @@ fn put(files: &mut Vec<(String, Vec<u8>)>, name: &str, content: Vec<u8>) {
 
 /// What somebody has written, and ours below it: a whole text, or the lines that a file such as `.gitignore` lacks.
 fn with(old: &str, ours: &str, text: bool) -> String {
+    if old.contains(ours.trim()) {
+        return old.to_owned();
+    }
     let has = |line: &&str| !line.trim().is_empty() && old.lines().any(|old| old.trim() == line.trim());
     let ours: Vec<&str> = ours.lines().filter(|line| text || !has(line)).collect();
     let gap = if old.trim().is_empty() { "" } else { "\n\n" };
@@ -482,6 +504,35 @@ mod tests {
         assert_eq!(with("*.log\n/target/\n", "/target/\n/.x/\n", false), "*.log\n/target/\n\n/.x/\n");
         assert_eq!(with("# Mine\n", "# Game\n\nText\n", true), "# Mine\n\n# Game\n\nText\n");
         assert_eq!(with("", "/.x/\n", false), "/.x/\n");
+    }
+
+    #[test]
+    fn one_page_is_enough_to_begin_with() {
+        let common = FILES.iter().find(|(path, _)| *path == "common/AGENTS.md.template").unwrap().1;
+        let whole = |flat: bool, own: Option<&str>| {
+            let (map, lines) = page(flat, own);
+            fill(std::str::from_utf8(common).unwrap(), &[("map", map), ("lines", lines), ("title", "Ball".into())])
+        };
+        let starts = Path::new(HERE).join("../../kits/start");
+        let mut pages = vec![("flat".to_owned(), whole(true, None)), ("space".into(), whole(false, None))];
+        for (_, page) in &pages {
+            // The lines are those of the recipes, which a test builds and plays.
+            assert!(
+                page.contains("// In `struct State`:\npub lives: u32,") && page.contains("| `src/state.rs` | "),
+                "{page}"
+            );
+        }
+        for start in fs::read_dir(starts).unwrap().flatten() {
+            let own = fs::read_to_string(start.path().join("game").join(PAGE)).unwrap();
+            pages.push((start.file_name().to_string_lossy().into_owned(), whole(false, Some(&own))));
+        }
+        for (name, page) in pages {
+            let long = page.chars().count();
+            assert!(long <= 12_000, "{name}: {long} characters. Somebody has to read all of it before he begins");
+            assert!(page.starts_with("# Ball\n\n") && !page.contains("{{"), "{name}");
+            let twice = page.lines().filter(|line| line.starts_with("## One round")).count();
+            assert_eq!(twice, 1, "{name}: the map says only what is special about this game");
+        }
     }
 
     #[test]

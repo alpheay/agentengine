@@ -1,7 +1,6 @@
 # {{title}}
 
 Karts and cars, one player against seven others: a cup of four tracks in three classes, time trials and practice.
-`agentengine help` is one page about the program that builds, runs, inspects and tests it.
 
 | | |
 | --- | --- |
@@ -68,12 +67,4 @@ The running game reads all of these again, and `agentengine check` tells what is
     agentengine critic                                  # what players would criticise
     agentengine motion --check "scene coast; send skip; step 300; axis gas 1; step 120; axis steer 1; step 60"
 
-## Rules
-
-- Tools: `.mcp.json`, `.cursor/mcp.json` and `.codex/config.toml` give an agent that starts here the same commands over
-  MCP. Its program may ask once for permission. The command line does the same without them.
-- `step` depends on the state and the commands alone: no clock, no chance but a `Random` that is part of the state.
-- What a player does is a `Command` from `controls` or `ui`. Agents send the same: `send item`, `send go`.
-- `f32::sin` differs between computers. `agentengine_game::math::real::sin` does not.
-- Pieces from `agentengine add` are in `src/kit`. Look there and in `agentengine kits` before you write one yourself.
-- For players: `cargo run -- --export dist`.
+Agents send the commands of the player: `send item`, `send go`.

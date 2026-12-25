@@ -27,6 +27,40 @@ make that loop short, and to make its answers few and exact.
 `animation` computes poses in the state layer, because a hit can depend on them. `ui` and `particles` are
 picture: a click becomes a command, and only the command changes the state.
 
+## Crates
+
+| | |
+|---|---|
+| **The game** | |
+| [`agentengine-cli`](../crates/cli) | `agentengine`: make, build, play, inspect, record and test games. MCP server. Templates |
+| [`agentengine-game`](../crates/game) | The loop, input, scenes, pictures, sound and saves around the state of a game |
+| [`agentengine`](../crates/agentengine) | All libraries under one name, for a program with a loop of its own |
+| **State**, the same on every computer | |
+| [`agentengine-world`](../crates/world) | Entities and components |
+| [`agentengine-reflect`](../crates/reflect) | A derive that gives data paths, saves, hashes and descriptions |
+| [`agentengine-scene`](../crates/scene) | Scenes and prefabs as text, checked and reloaded |
+| [`agentengine-land`](../crates/land) | Terrain, forests, meadows and decals from a few numbers |
+| [`agentengine-physics`](../crates/physics) | Bodies, joints, characters, rays, in space and in the plane |
+| [`agentengine-nav`](../crates/nav) | Meshes and grids to walk on, paths, crowds |
+| [`agentengine-animation`](../crates/animation) | Skeletons, blending, layers, inverse kinematics, a mannequin |
+| [`agentengine-sim`](../crates/sim) | Fixed steps, commands, recordings, a worker thread, snapshots |
+| [`agentengine-core`](../crates/core) | Maths with the same bits everywhere, jobs, faults, data tables |
+| **Picture and sound** | |
+| [`agentengine-render`](../crates/render) | Scenes, materials, figures, sun and lamps with shadows, fog, sky, reflections, assemblies |
+| [`agentengine-sprite`](../crates/sprite) | Sprites, tile maps, shapes, cameras and light for flat games. Tiled and Aseprite files |
+| [`agentengine-particles`](../crates/particles) | Effects as text, simulated on the graphics card. Sixteen to begin with |
+| [`agentengine-ui`](../crates/ui) | Menus, lists, text fields and dialogs for mouse, keyboard and gamepad |
+| [`agentengine-canvas`](../crates/canvas) | Shapes and shaped text |
+| [`agentengine-audio`](../crates/audio) | 256 voices in space, rooms with an echo, walls, buses, filters, music in layers |
+| [`agentengine-gpu`](../crates/gpu) | Device, frame graph, WGSL with includes, pipelines made before play |
+| **Around it** | |
+| [`kits`](../kits) | Finished pieces that `agentengine add` copies into a game, and the game that shows them |
+| [`docs/recipes`](recipes) | Answers for `agentengine recipes`, each built and played by a test |
+| [`agentengine-assets`](../crates/assets) | Reads and packs images, sounds, glTF models and fonts |
+| [`agentengine-platform`](../crates/platform) | Window, keyboard, mouse, gamepads and their rumble, clipboard, player folders |
+| [`agentengine-remote`](../crates/remote) | The socket of a running game, and its client |
+| [`agentengine-testkit`](../crates/testkit) | Picture comparison, contact sheets, tests in a process of their own |
+
 ## State
 
 - State is one struct that derives [`Reflect`](../crates/reflect). Its world, physics and random numbers are fields.

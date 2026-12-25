@@ -1,7 +1,7 @@
 # The map of this game
 
 A postman comes to a village at a lake, and one letter is for whoever roars below the old temple. Pixels, seen from
-above. `agentengine help` is one page about the program that builds, runs, inspects and tests this game.
+above.
 
 | | |
 | --- | --- |
@@ -62,14 +62,10 @@ wrong in them. Each file says on top what can be written there.
 Save where you are, and go on there after each change: `agentengine do "save bridge"`, later `do "load bridge; step 60; shot"`.
 A saved state keeps the entities of its map. Leave the map and come back to see a change in a scene.
 
-## Rules
+## Rules of this game
 
-- Tools: `.mcp.json`, `.cursor/mcp.json` and `.codex/config.toml` give an agent that starts here the same commands over
-  MCP. Its program may ask once for permission. The command line does the same without them.
-- `step` depends on the state and the commands alone: no clock, no chance but `chance(tick, place)` or a `Random` that is
-  part of the state. `f32::sin` differs between computers, `agentengine_game::math::real::sin` does not.
-- What a player does is a `Command` from `controls` or `ui`. Agents send the same: `send strike`, `send {go: inn/out}`.
+- Agents send the commands of the player: `send strike`, `send {go: inn/out}`.
+- Chance is `chance(tick, place)` or a `Random` in the state.
 - Whoever waits in a talk, a page or a change of the picture waits for all: ask `State::waits`.
 - Names of components must not be those of a piece: there is a `Trigger` here because `Switch` was taken.
-- What a person tunes is in `dials.toml`: `agentengine tune` shows it, `tune --changes` tells what came of it.
-- For players: `cargo run -- --export dist`. The pictures are CC0, see `CREDITS.md`.
+- The pictures are CC0, see `CREDITS.md`. What a person tunes is in `dials.toml`.

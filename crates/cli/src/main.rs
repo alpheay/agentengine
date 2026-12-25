@@ -3,6 +3,7 @@ mod add;
 mod again;
 mod ahead;
 mod args;
+mod brief;
 mod check;
 mod closest;
 mod compare;
@@ -279,7 +280,7 @@ fn one(context: &mut Context, name: &str, words: Vec<Word>) -> Result<()> {
             // A game knows its own types and those that most games call, the source has all of them.
             match (done, asked) {
                 (Err(problem), Some(name)) if problem.cause.contains("there is no type") => {
-                    told::beside(context, &name).map_err(|_| problem)
+                    told::beside(context, &name)
                 }
                 (done, _) => done,
             }

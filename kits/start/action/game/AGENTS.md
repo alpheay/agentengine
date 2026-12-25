@@ -1,7 +1,7 @@
 # {{title}}
 
 A game in third person with sword and shield, on Agent Engine. One of three heroes goes down four floors to end the
-Bone King. `agentengine help` is one page about the program that builds, runs, inspects and tests it.
+Bone King.
 
 ## Where is what
 
@@ -63,14 +63,3 @@ For whoever changes a floor: `HERO=mage SCENE=crypt LEVEL=Hard SHOTS=.x/shots ca
 --nocapture watch` lets the bot play it, with a picture every six seconds. With `rates` in place of `watch` a
 beginner, an average and a good player show how often they win and where they fall (`SCENE=throne LEVEL=Hard
 SKILL=average` for some of them).
-
-## Rules
-
-- Tools: `.mcp.json`, `.cursor/mcp.json` and `.codex/config.toml` give an agent that starts here the same commands over
-  MCP. Its program may ask once for permission. The command line does the same without them.
-- `step` depends on the state and the commands alone: no clock, no chance but `Random` from the state, no `HashMap`.
-- What a player does becomes a `Command` in `controls` or `ui`. Agents send the same with `send`.
-- Scenes and prefabs need no build: `agentengine do "reload; scene halls; step 60; shot"`. After a change of code:
-  `agentengine restart "step 60; shot"`.
-- Look before you make something yourself: `agentengine kits`, `agentengine recipes`, `agentengine describe`.
-- For players: `cargo run -- --export dist`. `CREDITS.md` and `NOTICES.txt` belong to it.

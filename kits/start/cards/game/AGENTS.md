@@ -1,8 +1,7 @@
 # The map of this game
 
 A duel with cards over a small island. Each turn: draw, pay with energy, put beings on cells or cast a spell. A being
-that comes takes every weaker foe beside it. Whoever holds more cells after the last round wins. `agentengine help` is
-one page about the program that builds, runs, inspects and tests it.
+that comes takes every weaker foe beside it. Whoever holds more cells after the last round wins.
 
 | | |
 | --- | --- |
@@ -61,16 +60,9 @@ More `errs` for the foe, fewer cheap cards in its deck, or more land around `Y` 
     agentengine playtest                                  # bots: crashes, dead ends, how long a duel takes
     agentengine critic                                    # what players would criticise. Small print in the hand is known
 
-## Rules
+## Rules of this game
 
-- Tools: `.mcp.json`, `.cursor/mcp.json` and `.codex/config.toml` give an agent that starts here the same commands over
-  MCP. Its program may ask once for permission. The command line does the same without them.
-- `step` depends on the state and the commands alone: no clock, no chance but a `Random` that is part of the state.
 - The rules are done with a move at once and tell it as `Told`. `State::queue` shows it one after the other, so nothing
   in `show.rs` may change `duel`.
-- What a player does is a `Command`. Agents send the same: `send {play: {card: mouse, at: [4, 2]}}`, `send end`.
-- `f32::sin` differs between computers. `agentengine_game::math::real::sin` does not.
-- Pieces from `agentengine add` are in `src/kit`. Look there and in `agentengine kits` before you write a system
-  yourself.
+- Agents send the commands of the player: `send {play: {card: mouse, at: [4, 2]}}`, `send end`.
 - `tests/pages.play` plays the pages with their buttons. The names of these come from `agentengine ui`.
-- For players: `cargo run -- --export dist`.

@@ -1,7 +1,6 @@
 # {{title}}
 
-A race through rings in five places, against three pilots of the computer. `agentengine help` is one page about the
-program that builds, runs, inspects and tests it.
+A race through rings in five places, against three pilots of the computer.
 
 | | |
 | --- | --- |
@@ -61,12 +60,4 @@ lists the paints. The colours of the rings are in `src/view.rs`, those of the pa
 
 `set world/juno/flyer/way 800; set world/juno/flyer/stuck 9` puts the player 800 metres behind the start, to look at a place.
 
-## Rules
-
-- Tools: `.mcp.json`, `.cursor/mcp.json` and `.codex/config.toml` give an agent that starts here the same commands over
-  MCP. Its program may ask once for permission. The command line does the same without them.
-- `step` depends on the state and the commands alone: no clock, and no chance but a `Random` that is part of the state.
-- What a player does is a `Command` from `controls` or `ui`. Agents send the same: `send {class: 2}`.
-- `f32::sin` differs between computers. `agentengine_game::math::real::sin` does not.
-- Pieces from `agentengine add` are in `src/kit`. Look there and in `agentengine kits` before you write one yourself.
-- For players: `cargo run -- --export dist`.
+Agents send the commands of the player: `send {class: 2}`.

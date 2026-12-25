@@ -55,7 +55,7 @@ agentengine new my-game --start tactics     # Then read AGENTS.md of the new gam
 // and one more line in `assets/road.toml` are one more battle, without code.
 // `assets/kinds/*.toml` says who can stand on the board: hearts, steps, and what the blow does.
 // Another game on the same board, such as a duel or a single battle with cards: `sh without-road.sh` takes out the road
-// with its gifts, and AGENTS.md says what comes next.
+// with its gifts, and ANOTHER-GAME.md says what comes next.
 // `assets/gifts/*.toml` are the improvements, `assets/levels.toml` says how hard it is, `dials.toml` has ten values to
 // turn while it runs: `agentengine tune`.
 // `src/rules.rs` is the whole game without any picture. A test plays battles in it by the thousand.

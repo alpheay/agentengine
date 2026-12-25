@@ -582,7 +582,7 @@ fn tools(commands: &str) -> Value {
             "size": text("1024x576 without it"),
         })),
         tool("kits", "Finished pieces for a game: characters, cameras, movements, materials, levels, sounds, systems, starting points. One line each; a name tells all about one with its picture and how to use it; `add` copies pieces into the game, where they can be changed.".into(), false, &[], json!({
-            "words": text("What it should be, such as `sword fight`, a group such as `character`, or the name of one. All without it"),
+            "words": text("What it should be, such as `sword fight`, a group such as `character`, or the name of one. Without it the names of all"),
             "sheet": flag("The pictures of those that fit, in one picture"),
             "add": list("string", "Instead: copy these pieces into the game, with what they need"),
             "force": flag("With `add`: also replace files that the game has changed"),
@@ -590,7 +590,7 @@ fn tools(commands: &str) -> Value {
             "folder": folder,
         })),
         tool("recipes", "How games do what they need, such as a locked door, a dash, a boss with phases or high scores: the lines for the scene and the code with their places, tested. The best answer comes whole.".into(), true, &[], json!({
-            "words": text("A question or some words, also those of other engines, such as `coroutine` or `NavMeshAgent`; the name of one; `unity` for the table of what is what. All without it"),
+            "words": text("A question or some words, also those of other engines, such as `coroutine` or `NavMeshAgent`; the name of one; `ten things` for the lines that most games need. Without it the names of all"),
             "folder": folder,
         })),
         tool("check", "Find all mistakes at once: compiler errors and warnings, and scene and data files. With `critic` also what players would criticise. The running game is not touched.".into(), true, &[], json!({
