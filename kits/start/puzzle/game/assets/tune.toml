@@ -1,0 +1,35 @@
+# How the game feels, and how strict it is. A running game takes changes over.
+
+# Ticks from one cell to the next, 60 in a second: for a step, for whatever slides over ice or on a loose rug, and for
+# a step back.
+step = 10
+slide = 5
+back = 5
+# How high the robot hops, in metres.
+hop = 0.3
+# So many ticks the key that takes a step back is held until it goes on by itself.
+back_wait = 18
+
+# What the player can choose. `power` is how much more a battery holds, `three` and `two` how many steps more than the
+# best way still give three and two stars, all in percent. `hints` is how many there are in each level.
+[[ease]]
+name = "Gentle"
+about = "Stars come easily, and batteries last longer"
+power = 50
+three = 40
+two = 100
+hints = 99
+[[ease]]
+name = "Usual"
+about = "Three stars for close to the fewest steps"
+power = 0
+three = 10
+two = 40
+hints = 99
+[[ease]]
+name = "Strict"
+about = "Three stars for the fewest steps, and one hint in each level"
+power = 0
+three = 0
+two = 15
+hints = 1

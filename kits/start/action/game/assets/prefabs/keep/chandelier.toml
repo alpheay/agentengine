@@ -1,0 +1,73 @@
+# A wheel of candles under a high ceiling. Its origin is where it hangs, and it moves a little.
+spawned = true
+[parts.wheel]
+at = [0, -1.5, 0]
+mesh.torus = { radius = 1.15, thickness = 0.07 }
+material = { color = "#3b3e47", metallic = 0.4, roughness = 0.5 }
+[parts.wheel.parts.spoke]
+mesh.box.size = [2.3, 0.07, 0.09]
+material = { color = "#3b3e47", metallic = 0.4, roughness = 0.5 }
+[parts.wheel.parts.across]
+mesh.box.size = [0.09, 0.07, 2.3]
+material = { color = "#3b3e47", metallic = 0.4, roughness = 0.5 }
+[parts.chain]
+at = [0, -0.75, 0]
+mesh.cylinder = { radius = 0.025, height = 1.5 }
+material = { color = "#3b3e47", metallic = 0.4, roughness = 0.5 }
+[parts.wheel.parts.candle-1]
+at = [1.15, 0.05, 0]
+transform.scale = [0.42, 0.42, 0.42]
+mesh.model.file = "models/dungeon/candle.glb"
+[parts.wheel.parts.flame-1]
+at = [1.15, 0.4, 0]
+transform.scale = [1, 1.8, 1]
+mesh.ball.radius = 0.05
+material = { color = "#000000", emission = "#ffb45a", energy = 5, shadow = false }
+[parts.wheel.parts.candle-2]
+at = [0.575, 0.05, 0.996]
+transform.scale = [0.42, 0.42, 0.42]
+mesh.model.file = "models/dungeon/candle.glb"
+[parts.wheel.parts.flame-2]
+at = [0.575, 0.4, 0.996]
+transform.scale = [1, 1.8, 1]
+mesh.ball.radius = 0.05
+material = { color = "#000000", emission = "#ffb45a", energy = 5, shadow = false }
+[parts.wheel.parts.candle-3]
+at = [-0.575, 0.05, 0.996]
+transform.scale = [0.42, 0.42, 0.42]
+mesh.model.file = "models/dungeon/candle.glb"
+[parts.wheel.parts.flame-3]
+at = [-0.575, 0.4, 0.996]
+transform.scale = [1, 1.8, 1]
+mesh.ball.radius = 0.05
+material = { color = "#000000", emission = "#ffb45a", energy = 5, shadow = false }
+[parts.wheel.parts.candle-4]
+at = [-1.15, 0.05, 0]
+transform.scale = [0.42, 0.42, 0.42]
+mesh.model.file = "models/dungeon/candle.glb"
+[parts.wheel.parts.flame-4]
+at = [-1.15, 0.4, 0]
+transform.scale = [1, 1.8, 1]
+mesh.ball.radius = 0.05
+material = { color = "#000000", emission = "#ffb45a", energy = 5, shadow = false }
+[parts.wheel.parts.candle-5]
+at = [-0.575, 0.05, -0.996]
+transform.scale = [0.42, 0.42, 0.42]
+mesh.model.file = "models/dungeon/candle.glb"
+[parts.wheel.parts.flame-5]
+at = [-0.575, 0.4, -0.996]
+transform.scale = [1, 1.8, 1]
+mesh.ball.radius = 0.05
+material = { color = "#000000", emission = "#ffb45a", energy = 5, shadow = false }
+[parts.wheel.parts.candle-6]
+at = [0.575, 0.05, -0.996]
+transform.scale = [0.42, 0.42, 0.42]
+mesh.model.file = "models/dungeon/candle.glb"
+[parts.wheel.parts.flame-6]
+at = [0.575, 0.4, -0.996]
+transform.scale = [1, 1.8, 1]
+mesh.ball.radius = 0.05
+material = { color = "#000000", emission = "#ffb45a", energy = 5, shadow = false }
+[parts.light]
+at = [0, -1.9, 0]
+light = { color = "#ffb870", energy = 5, range = 13 }

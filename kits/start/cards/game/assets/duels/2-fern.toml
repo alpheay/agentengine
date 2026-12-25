@@ -1,0 +1,25 @@
+title = "The Deep Wood"
+name = "Fern"
+face = "moss"
+about = "The longer you wait, the larger she gets."
+rounds = 6
+rows = """
+..wwwwww.
+.wfgFfgw.
+.wfgfhffw
+wgfgffgfw
+.wffhfgfw
+.wgfYgfw.
+..wwwwww.
+"""
+deck = { toadstool = 5, moss = 3, slime = 3, bee = 2, ladybug = 2, spiky = 2, snail = 1, ogre = 1, courage = 1, map = 1 }
+gifts = ["toadstool", "moss", "courage", "spiky", "frog"]
+tells = "Moss and Toadstools are strong in the forest. Take her small ones before they grow."
+mind = { errs = 1.5, care = 0.6 }
+
+[says]
+hello = "Sit down. Things grow here."
+takes = "It grows on you."
+loses = "Oh! Pulled out by the roots."
+won = "The wood is patient, and it is large."
+lost = "You found the way out. Few do."

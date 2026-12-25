@@ -1,0 +1,46 @@
+# The light outside. The hours go by on their own, a bed or a talk can change them: `[send sleep hour=8]`.
+
+# When the game begins, and how many hours go by in a minute of play.
+starts = 13.5
+speed = 0.32
+# It gets no later than this by itself. The evening waits for the feast.
+until = 18.2
+# Behind the title.
+title = 20.2
+
+# Colour and brightness of everything, and of windows and lanterns. Between two hours it goes over slowly.
+[[hours]]
+hour = 0
+color = "#5f6fc4"
+energy = 0.5
+lamps = 1.0
+[[hours]]
+hour = 6
+color = "#ffc9b0"
+energy = 0.85
+lamps = 0.35
+[[hours]]
+hour = 8.5
+color = "#ffffff"
+energy = 1.0
+lamps = 0.0
+[[hours]]
+hour = 16
+color = "#fff6e4"
+energy = 1.0
+lamps = 0.0
+[[hours]]
+hour = 18.2
+color = "#ffdcb4"
+energy = 0.92
+lamps = 0.45
+[[hours]]
+hour = 19.5
+color = "#b0a0e0"
+energy = 0.72
+lamps = 0.9
+[[hours]]
+hour = 21
+color = "#7486dc"
+energy = 0.6
+lamps = 1.0

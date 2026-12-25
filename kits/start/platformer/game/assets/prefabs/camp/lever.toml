@@ -1,0 +1,4 @@
+# Makes the game easy, normal or hard: assets/modes.toml.
+spawned = true
+place = { kind = "lever", high = 1.5 }
+sprite = { image = "sprites/platformer/things.webp", frame = "lever", pivot = [0.5, 0], layer = 1 }

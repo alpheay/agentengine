@@ -1,0 +1,7 @@
+# Two columns above each other, for a hall of 6 metres.
+spawned = true
+surface = "metal"
+collider = { shape.cylinder = { radius = 0.5, height = 6 }, offset = [0, 3, 0] }
+[parts.half]
+at = [[0, 0, 0], [0, 3, 0]]
+mesh.model.file = "models/base/column.glb"

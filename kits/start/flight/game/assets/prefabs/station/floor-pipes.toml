@@ -1,0 +1,21 @@
+# The bottom with a duct in its middle.
+spawned = true
+[parts.deck]
+at = [0, -2.12, 0]
+mesh.box.size = [56, 4, 27]
+material = { color = "#7d899e", roughness = 0.5 }
+solid = {}
+[parts.duct]
+at = [[-3, 0.6, 0], [0, 0.9, 0], [3, 0.6, 0]]
+transform.rotation = [90, 0, 0]
+mesh.cylinder = { radius = 1.2, height = 26.4 }
+material = { color = "#c3cad6", metallic = 0.6, roughness = 0.4 }
+[parts.clamp]
+at = [[0, 0.8, -8], [0, 0.8, 8]]
+mesh.box.size = [10, 3.4, 1.6]
+material = { color = "#c9672b", roughness = 0.45 }
+solid = {}
+[parts.line]
+at = [[-9, 0, 0], [9, 0, 0]]
+mesh.box.size = [0.7, 0.2, 11]
+material = { color = "#1a1408", emission = "#ffb24a", energy = 1.2, shadow = false }

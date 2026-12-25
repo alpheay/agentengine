@@ -1,0 +1,14 @@
+# Sand. One cell of a board, 2 metres wide, with the earth and the rock under it. Its top is at y = 0.
+spawned = true
+[parts.top]
+at = [0, -0.11, 0]
+mesh.rounded_box = { size = [1.95, 0.22, 1.95], radius = 0.06 }
+material = "sand"
+[parts.earth]
+at = [0, -0.7, 0]
+mesh.box.size = [1.97, 1.1, 1.97]
+material = { like = "dirt", color = "#e6cfa0" }
+[parts.rock]
+at = [0, -2.1, 0]
+mesh.box.size = [1.99, 1.8, 1.99]
+material = { like = "cliff", color = "#b9a392" }

@@ -1,0 +1,104 @@
+# They come up out of the ground, round after round. `agentengine describe Field` says all that can stand here, and `assets/battles/ford.toml` has the letters.
+name = "The Graveyard"
+text = "Four rows of stones, and all of them were pushed open from below. Stand until the sun is back."
+team = ["knight", "ranger", "mage", "rogue"]
+light = "sunset"
+below = "clouds"
+sounds = "wind"
+music = "fight-dark"
+goal = "hold"
+rounds = 5
+# Said when it begins.
+says = [
+    { who = "knight", text = "They were quieter the last time that I was here." },
+]
+
+ground = """
+--;;.;--
+-;.,,.;-
+;.,:.,.;
+.,:::.,.
+.,.:,,..
+;.,,.,.;
+-;....;-
+--;..;--
+"""
+heights = """
+00000000
+01111110
+01000010
+01000010
+01000010
+01000010
+01111110
+00000000
+"""
+things = """
+--n..A--
+-y.b.n.-
+n..w.B..
+b.l..l..
+n.1.2..n
+..3.4..C
+-..l..y-
+--D..n--
+"""
+
+[[arrive]]
+round = 1
+at = "A"
+who = "bones"
+
+[[arrive]]
+round = 2
+at = "B"
+who = "guard"
+
+[[arrive]]
+round = 2
+at = "C"
+who = "bones"
+
+[[arrive]]
+round = 2
+at = "D"
+who = "bones"
+
+[[arrive]]
+round = 2
+at = "A"
+who = "archer"
+
+[[arrive]]
+round = 3
+at = "B"
+who = "witch"
+
+[[arrive]]
+round = 3
+at = "A"
+who = "archer"
+
+[[arrive]]
+round = 3
+at = "C"
+who = "bones"
+
+[[arrive]]
+round = 4
+at = "B"
+who = "bomber"
+
+[[arrive]]
+round = 4
+at = "D"
+who = "bones"
+
+[[arrive]]
+round = 4
+at = "C"
+who = "guard"
+
+[[hints]]
+until = "end"
+text = "There are too many to beat them all.\nPush them, so that they hit each other."

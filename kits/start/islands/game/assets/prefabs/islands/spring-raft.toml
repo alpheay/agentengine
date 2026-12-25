@@ -1,0 +1,8 @@
+# A spring that glides: `glides = { stops = [[0, 0, -12]], speed = 2 }`.
+extends = "platforms/spring"
+spawned = true
+body.kind = "kinematic"
+glides = {}
+[parts.raft]
+at = [0, 0, 0]
+mesh.model.file = "models/platforms/platform-small.glb"

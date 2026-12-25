@@ -1,0 +1,7 @@
+# The largest of the men with axes, in a white fur.
+extends = "valley/breaker"
+spawned = true
+look.colors = { "#796e66" = "#c9ccd2", "#554740" = "#8b8f99", "#8e5340" = "#3f4a63" }
+build = { height = 1.25, width = 1.12, head = 0.92, arms = 1.08 }
+health = { most = 800, poise = 40 }
+fighter = { harm = 22, reach = 1.7 }

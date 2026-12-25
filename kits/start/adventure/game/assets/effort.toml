@@ -1,0 +1,31 @@
+# How heavy the bag is. The player chooses it in the first talk, and can change it at any letterbox.
+# `harm` and `health` multiply the numbers of all foes, `level` is how quick and clever they are: easy, normal or hard.
+# `drops` is how often a pot or a foe leaves something, and `hearts` how often that is a heart. `guardian` is his speed.
+# After each fall all blows take `easier` less, until the hero comes to another map.
+
+[light]
+harm = 0.5
+health = 0.75
+level = "easy"
+drops = 0.8
+hearts = 0.6
+guardian = 0.85
+easier = 0.2
+
+[usual]
+harm = 1.0
+health = 1.0
+level = "normal"
+drops = 0.6
+hearts = 0.4
+guardian = 1.0
+easier = 0.12
+
+[heavy]
+harm = 1.3
+health = 1.15
+level = "hard"
+drops = 0.45
+hearts = 0.35
+guardian = 1.2
+easier = 0.05

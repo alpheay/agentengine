@@ -1,0 +1,5 @@
+name = "Sharp knives"
+about = "Finn takes 1 more with every blow."
+icon = "sword"
+who = "rogue"
+add = { "strike/harm" = 1 }

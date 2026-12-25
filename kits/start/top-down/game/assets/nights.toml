@@ -1,0 +1,78 @@
+# The seven days and nights, in their order. To add one, copy a block and write its waves into assets/waves.
+#
+# name: over the picture in the evening. day: what is said in the morning, evening: shortly before dusk, dusk: when they come.
+# waves: a file of assets/waves. weather: rain, fog or snow, or nothing for a clear sky. burns: how much faster the fire burns down.
+# find: what lies in the valley on this day: `at` is a place of the scene, `what` a prefab, `hint` what the ranger says.
+# light: a prefab with the `sky` of this night; without it `valley/night`. turns: the season that comes with the special wave.
+# herds: who grazes there: `[prefab, place, how many]`.
+[[nights]]
+name = "The first night"
+day = "Seven nights until the first snow. Then the pass is safe. The fire must not go out."
+dusk = "Wolves. They come up from the brook."
+evening = "The sun is low. Back to the fire, and put on a log."
+waves = "night-1"
+herds = [["valley/deer", "pond-place", 3], ["valley/fox", "windfall-place", 1]]
+find = { at = "stones-place", what = "valley/chest", hint = "Somebody has left a chest at the standing stones, in the north east." }
+
+[[nights]]
+name = "Thieves"
+day = "Tracks of boots around the camp. And something whines at the old farm."
+dusk = "Thieves! They want to put out the fire."
+evening = "An arrow that flies through the fire burns. Keep the fire between you and them."
+light = "valley/night-green"
+waves = "night-2"
+herds = [["valley/deer", "windfall-place", 3], ["valley/stag", "den-place", 1]]
+find = { at = "farm-place", what = "valley/dog", hint = "A dog is caught at the old farm, in the east." }
+
+[[nights]]
+name = "Rain"
+day = "It will rain before evening. Gather more wood than yesterday."
+dusk = "The rain eats the fire. Do not let it go out!"
+evening = "Here comes the rain. Fill the fire now."
+light = "valley/night-rain"
+waves = "night-3"
+weather = "rain"
+burns = 1.7
+herds = [["valley/deer", "stones-place", 3], ["valley/fox", "pond-place", 1]]
+find = { at = "pond-place", what = "valley/chest", hint = "Something glitters at the pond, in the south west." }
+
+[[nights]]
+name = "Arrows from the dark"
+day = "The thieves have friends with bows. The trees will be a shield."
+dusk = "Archers! Do not stand still."
+evening = "Archers keep away from you. Go out to them, and be quick."
+light = "valley/night-dark"
+waves = "night-4"
+herds = [["valley/deer", "pond-place", 3], ["valley/stag", "stones-place", 1]]
+find = { at = "windfall-place", what = "valley/chest", hint = "A hunter had his store at the windfall, in the south." }
+
+[[nights]]
+name = "The fence breakers"
+day = "Axes ring in the hills. Mend the fence, it will be needed."
+dusk = "They go for the fence. Stop them before it falls!"
+evening = "One log mends one piece of the fence. It is time."
+light = "valley/night-red"
+waves = "night-5"
+herds = [["valley/deer", "farm-place", 3], ["valley/fox", "den-place", 1]]
+find = { at = "den-place", what = "valley/chest", hint = "The den beyond the bridge is empty now. Look there, in the west." }
+
+[[nights]]
+name = "The old graves"
+day = "Fog. Nothing sings today."
+dusk = "The dead stand up. Some of them carry fire."
+evening = "The earth moves at the graves, inside of the fence too."
+light = "valley/night-violet"
+waves = "night-6"
+weather = "fog"
+herds = [["valley/stag", "pond-place", 1]]
+find = { at = "stones-place", what = "valley/chest", hint = "The stones hum, in the north east." }
+
+[[nights]]
+name = "Old Winter"
+day = "It smells of snow. All animals have left. Whatever comes tonight, they fear it."
+dusk = "The White Stag. He brings the winter himself."
+evening = "Put everything on the fire. He comes from the north."
+turns = { picture = "winter", ground = "snow", roofs = "snow", grass = ["#a9b8cc", "#e8f0fa"] }
+waves = "night-7"
+weather = "snow"
+find = { at = "farm-place", what = "valley/chest", hint = "One last chest, at the old farm in the east." }

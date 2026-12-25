@@ -1,0 +1,71 @@
+# Meadow Ring: a fast round between full stands, long curves and a jump.
+[entities.sky]
+prefab = "light-day"
+sky = { fog = 620 }
+
+[entities.land]
+at = [95, 0, -50]
+terrain = { size = [520, 560], height = 16, width = 95, seed = 11, rim = 26 }
+terrain_look = { theme = "meadow" }
+parts.meadow = { prefab = "nature/meadow", parts.grass.grass = { density = 24, distance = 34, height = 0.4, width = 0.07 }, parts.flowers.scatter = { density = 3.5, distance = 45 } }
+
+[entities.circuit]
+at = [0, 7, 0]
+[entities.circuit.course]
+way = """
+straight, 2 stands, 2 straight, swerve right, wide right, short, jump, straight, right, 2 straight, left, short,
+right, boxes, 2 straight, wide right, swerve left, tight left, straight, right, 3 straight, right, 3 straight
+"""
+rails = "curves"
+laps = 3
+par = 29.5
+views = [[330, 16, 10], [560, -14, 7], [-30, 9, 4]]
+
+# What stands along the road, by the metres from the start.
+[[entities.circuit.course.along]]
+put = ["race/coin"]
+at = [140, 144, 148, 152, 300, 304, 308, 312, 520, 524, 528, 532, 700, 704, 708]
+side = [-2]
+high = 0
+[[entities.circuit.course.along]]
+put = ["track/flag-red", "track/flag", "track/flag-green"]
+from = 0
+to = 100
+every = 12
+side = [-7.6, 7.6]
+high = 0
+
+# The pits beside the grid, a stand at the jump, tents of the visitors, and trees in a row.
+[[entities.circuit.course.along]]
+put = ["track/pits"]
+at = [738, 746, 754, 762, 770]
+side = [15]
+level = 8
+[[entities.circuit.course.along]]
+put = ["track/stand"]
+at = [222, 233, 244]
+side = [-15]
+level = 8
+[[entities.circuit.course.along]]
+put = ["track/tent", "track/tent-closed"]
+at = [310, 318, 326, 334, 598, 606, 614]
+side = [-13]
+level = 6
+[[entities.circuit.course.along]]
+put = ["nature/poplar"]
+from = 426
+to = 478
+every = 8.5
+side = [-10, 10]
+
+[entities.balloons.parts]
+a = { prefab = "race/balloon", at = [62, 44, -96] }
+b = { prefab = "race/balloon-blue", at = [128, 58, -10] }
+c = { prefab = "race/balloon", at = [-52, 62, -230] }
+
+[entities.camera]
+prefab = "car-camera"
+rig = { height = 1.45, fades = 1.1 }
+
+[entities.birds]
+prefab = "ambience-meadow"

@@ -1,0 +1,7 @@
+# Old Finn. What they say is in assets/dialogues/finn.txt.
+extends = "town/grandpa"
+spawned = true
+collider2 = { layers = "folk" }
+walks = { faces = "four", clips = ["idle", "walk"], walk = 2 }
+usable = { text = "Talk", at = [0, 0.8, 0], reach = 2.1 }
+speaker = { name = "Old Finn", talk = "finn", color = "#4d6f7c", voice = "ui/letter-low", pitch = 0.9, portrait = "sprites/faces/finn.webp", head = 1.35 }

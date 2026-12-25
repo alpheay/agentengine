@@ -1,0 +1,4 @@
+# An arch that the camera looks through: it is no wall for the `rig`, whose `layers` know only the others, and it fades.
+extends = "dungeon/doorway"
+spawned = true
+collider.layers = "arch"

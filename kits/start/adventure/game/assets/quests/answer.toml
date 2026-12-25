@@ -1,0 +1,15 @@
+# The way back, and the feast.
+title = "The answer"
+about = "An answer that is sixty years late. It is still wet."
+[[steps]]
+name = "oda"
+mark = "oda"
+text = "Bring the answer to Grandma Oda, in her house by the lake"
+[[steps]]
+name = "quill"
+mark = "quill"
+text = "Tell the mayor about the cake"
+[[steps]]
+name = "toast"
+mark = "broom"
+text = "Talk to the guest of honour at the lake"

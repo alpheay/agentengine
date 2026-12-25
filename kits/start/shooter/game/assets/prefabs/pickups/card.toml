@@ -1,0 +1,5 @@
+# The card that opens a door, by a cue with `has = "card"`.
+spawned = true
+extends = "pickup"
+pickup = { what = "card", look = "things/card", height = 1, own.name = "Key card", sound = "notice" }
+parts.shine.emitter.tint = "#ff9a3c"

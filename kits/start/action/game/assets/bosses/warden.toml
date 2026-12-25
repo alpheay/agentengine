@@ -1,0 +1,38 @@
+# The Warden of the bridge. He is the first who marks the ground before he strikes, so he shows how that is read.
+name = "The Warden"
+
+[[phases]]                                  # Until so much of his health is left:
+until = 0.5
+attacks = ["sweep", "slam"]                 # One after the other. Between them he fights as his `enemy` says.
+rest = [2.2, 3.2]                           # Seconds between two.
+
+[[phases]]
+says = "None shall pass"
+begins = "charge"
+speed = 1.1
+attacks = ["charge", "slam", "sweep"]
+rest = [1.6, 2.6]
+
+[attacks.sweep]
+warns = 1.05
+moves = ["heavy", "strike"]
+far = [0, 4.5]
+rests = 1
+sound = "brute-strike"
+areas = [{ shape.cone = { radius = 3.8, angle = 170 }, harm = 18, push = 8, sound = "swing-heavy", effect = "", shake = 0.15 }]
+
+[attacks.slam]
+warns = 1.15
+moves = ["strike_3", "heavy"]
+far = [0, 6]
+rests = 1.4
+sound = "brute-strike"
+areas = [{ shape.circle.radius = 3.4, harm = 22, sound = "thud-stone", shake = 0.5 }]
+
+[attacks.charge]
+warns = 1.1
+moves = ["thrust", "strike"]
+far = [3, 14]
+rests = 1.5
+sound = "brute-strike"
+areas = [{ shape.line = { length = 9, width = 2 }, goes = true, harm = 22, push = 9, sound = "swing-heavy", effect = "", shake = 0.3 }]

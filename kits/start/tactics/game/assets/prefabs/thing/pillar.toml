@@ -1,0 +1,5 @@
+# A pillar of the old hall, with a torch.
+spawned = true
+[parts.pillar]
+mesh.model.file = "models/dungeon/pillar.glb"
+transform.scale = [0.62, 0.62, 0.62]

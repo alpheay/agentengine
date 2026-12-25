@@ -1,0 +1,41 @@
+# The pages, how strict the game is, undo, a hint and progress. `agentengine test` plays it in a game of its own.
+step 60
+expect menus/page == title
+act title/entries/levels click
+step 30
+expect menus/page == levels
+expect ease == 1
+act levels/gentle click
+step 5
+expect ease == 0
+act levels/all/the-living-room/a-place-for-everything click
+until level == living-1 --max 200
+until menus/page == game --max 200
+step 40
+# A step, taken back.
+press right
+step 20
+expect steps == 1
+press undo
+step 30
+expect steps == 0
+# A held key goes on step by step until the crate is at its place.
+hold right
+until steps == 3 --max 120
+release right
+until menus/page == end --max 400
+step 10
+act end/buttons/next click
+until level == living-2 --max 200
+step 60
+press pause
+step 20
+expect menus/page == pause
+act pause/entries/resume click
+step 30
+press hint
+step 30
+expect steps == 0
+press right
+step 20
+expect steps == 1

@@ -1,0 +1,31 @@
+# The large one at the end: a loader as high as a house, with two guns on its shoulders. What it does, and when, is in
+# `assets/bosses/foreman.toml`.
+spawned = true
+extends = "robot-dark"
+build = { height = 2.35, width = 1.5, arms = 1.15, head = 0.9 }
+look.colors = { paint = "#b3302a", metal = "#39404f", glow = "#ffb02e" }
+collider = { shape.capsule = { radius = 1, height = 4.1 }, offset = [0, 2.05, 0] }
+health = { most = 1500, team = "machines", armour = 2, poise = 1000 }
+enemy = { style = "shoot", walk = 2.6, run = 4.8, keep = [7, 15], sight = 80, courage = 1 }
+fighter = { harm = 20, chain = ["strike", "strike_2"], reach = 3.4, thick = 1, lunge = 1, push = 10, trail = "#00000000", swing_heavy = "swing-heavy" }
+boss = { file = "foreman", color = "#ff5a2a" }
+foe = { points = 5000, lies = 3.2, sound = "explosion", effect = "foreman-ends", rushes = "rush" }
+surface = "metal"
+bar = { on = false }   # The large one below is enough.
+
+[parts.gun]
+attached = { bone = "chest", position = [1.02, 0.5, 0] }
+gun = { mode.Burst = 6, every = 7, harm = 4, muzzle = [0, 0.1, -1.4], spread = 2.4, recoil = 0.2, magazine = 0, sound = "laser-heavy", flash = "", glow = "#ff5a2a", shows = "", aims = "", head = 1 }
+[parts.gun.parts.model]
+prefab = "guns/minigun"
+attached.bone = ""
+transform.scale = [3.2, 3.2, 3.2]
+[parts.left]
+prefab = "guns/launcher"
+attached = { bone = "chest", position = [-1.02, 0.5, 0] }
+transform.scale = [2.8, 2.8, 2.8]
+[parts.lamp]
+attached = { bone = "chest", position = [0, 0.3, -0.75] }
+mesh.ball.radius = 0.22
+material = { color = "#200000", emission = "#ff3018", energy = 6 }
+light = { color = "#ff4a24", energy = 5, range = 9 }

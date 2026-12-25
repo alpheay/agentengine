@@ -1,0 +1,79 @@
+# Something has to stand until the end, among grass that burns. `agentengine describe Field` says all that can stand here, and `assets/battles/ford.toml` has the letters.
+name = "The Mill"
+text = "The miller grinds at night, too. The dead have heard the sails, and they do not like the noise."
+team = ["knight", "ranger", "mage"]
+light = "noon"
+below = "sea"
+sounds = "meadow"
+music = "fight"
+goal = { protect = "mill" }
+rounds = 5
+# Said when it begins.
+says = [
+    { who = "ranger", text = "Dry grass, wooden sails, and Isolde." },
+    { who = "mage", text = "I have not even done anything yet." },
+]
+
+ground = """
+--//.,..
+-//..,..
+//...,,.
+//..,...
+...,,...
+.,,,....
+.,.///.-
+-,.//..-
+"""
+heights = """
+00112211
+00111221
+00011111
+00011100
+00011100
+00000100
+00000000
+00000011
+"""
+things = """
+--.b.b.t
+-....pB.
+..l..a..
+.A......
+r..mr...
+....r.l.
+.1..2..-
+-.3.l4.-
+"""
+
+[[arrive]]
+round = 2
+at = "A"
+who = "bones"
+
+[[arrive]]
+round = 2
+at = "B"
+who = "bones"
+
+[[arrive]]
+round = 3
+at = "B"
+who = "guard"
+
+[[arrive]]
+round = 4
+at = "A"
+who = "bomber"
+
+[[arrive]]
+round = 4
+at = "B"
+who = "bones"
+
+[[hints]]
+until = "end"
+text = "Purple rings: more of them come up there next round.\nStand on a ring, and nobody comes. It costs a heart."
+
+[[hints]]
+until = "end"
+text = "Tall grass and crates burn well.\n{aim} and a click: Isolde lights a cell where somebody will have to stand."

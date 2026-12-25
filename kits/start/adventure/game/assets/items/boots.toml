@@ -1,0 +1,9 @@
+# A thing of the bag. `cell` is its picture in `sprites/items.webp`, column and row, and `worth` its price.
+name = "Boots with wings"
+text = "One walks a little faster in them. The wings are too small for anything else."
+kind = "wear"
+rank = 1
+cell = [1, 2]
+worth = 30
+place = "feet"
+times = { speed = 1.18 }

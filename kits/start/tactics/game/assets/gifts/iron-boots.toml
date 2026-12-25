@@ -1,0 +1,5 @@
+name = "Iron boots"
+about = "Nobody can push Hedda, and she has 1 more heart."
+icon = "boot"
+who = "knight"
+add = { "body/heavy" = true, "body/health" = 1 }

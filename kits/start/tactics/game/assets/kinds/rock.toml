@@ -1,0 +1,9 @@
+name = "Rock"
+about = "In the way of everybody, for ever."
+letter = "#"
+prefab = ["thing/rock"]
+
+[show]
+icon = "tower"
+height = 1.6
+loose = true

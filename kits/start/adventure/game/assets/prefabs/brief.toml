@@ -1,0 +1,6 @@
+# A small clip of assets/sprites/stuff.webp that is gone after a moment.
+spawned = true
+transform2 = {}
+sprite = { image = "sprites/stuff.webp", frame = "none", layer = 3, by_y = true, lighting = "unlit" }
+sprite_animation = { clip = "dust" }
+brief = { ticks = 34 }

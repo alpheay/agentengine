@@ -1,0 +1,5 @@
+# Without power. A cue lights them all: `sets."level.dead.light".light.energy = 5`, and the same for `panel`.
+spawned = true
+extends = "lamps/low"
+parts.panel.material.energy = 0
+parts.light.light.energy = 0

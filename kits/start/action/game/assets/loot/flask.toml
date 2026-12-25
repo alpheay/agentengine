@@ -1,0 +1,7 @@
+# Something that can be found. `holds.loot` of a chest, a barrel or a foe has the name of this file.
+name = "Flask"
+text = "One more flask"
+icon = "potion"
+look = "treasure/potion"
+sound = "cork"
+flasks = 1

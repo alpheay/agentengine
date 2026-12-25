@@ -1,0 +1,156 @@
+# The last sector: the roof under the open sky. Nobody weighs much up here, and the foreman of all machines waits.
+[values]
+map = """
+##################################
+########====#====#====#====#######
+########R......v...v......R#######
+#######=.f...............j.=######
+#######=.........K.........=######
+#######=...................=######
+########....a.........a....#######
+#######=.......,,Y,,.......=######
+#######=U......,GGG,......V=######
+#######=..c....,GXG,....c..=######
+#######=.......,GGG,.......=######
+########.......,,,,,.......#######
+#######=....a.........a....=######
+#######=...................=######
+#######=.j......JJJ......f.=######
+########R.................R#######
+#########===#==##'##==#===########
+####==##==#######.################
+##q.o....o.j.xC##.################
+##...bH.c....N.##2################
+#=....H...e....#..j###############
+#=.@..H......N.1E..###############
+#=....He.c.b...#.UV###############
+##...cH.....e..###################
+##f.o...p...N.j###################
+####===#===#==####################
+##################################
+"""
+
+# The storey above: `.` is a ledge for whoever jumps well.
+above = """
+                                  
+                                  
+                                  
+                                  
+                                  
+                                  
+                                  
+                                  
+                                  
+                                  
+                                  
+                                  
+                                  
+                                  
+                                  
+                                  
+                                  
+                                  
+  ---------.j.Q                   
+  ---------....                   
+  -------------                   
+  -------------                   
+  -------------                   
+  -------------                   
+  -------------                   
+                                  
+                                  
+"""
+
+[entities.level]
+prefab = "station"
+plan.rows = "$map"
+plan.upper = ["$above"]
+plan.ceiling = false
+plan.seed = 5
+plan.look.colors = { "#dedeea" = "#a8b2cc", "#6972a0" = "#3a4574", "#ffb449" = "#ff7a2e", "#555a73" = "#444c66", "#4a4d5b" = "#2c3142", "#a5adcf" = "#7484ac" }
+[entities.level.plan.legend]
+a = "things/block"
+v = "things/lights"
+K = "things/foreman-asleep"
+# No loose plates under the pad.
+X = { prefab = "things/pad", floor = "plain" }
+G = { floor = "plain" }
+Y = { floor = "plain" }
+"," = { floor = "plain" }
+
+[entities.player]
+prefab = "hero"
+at = { letter = "@", rows = "$map", step = 3 }
+arms.weapons = ["weapons/pistol", "weapons/shotgun", "weapons/rifle", "weapons/well"]
+# A sixth of the weight that one has at home.
+first_person.legs = { height = 2.7, rise = 0.72, fall = 0.78, air = 30 }
+
+[entities.eyes]
+prefab = "eyes"
+rig = { target = "player", yaw = -90 }
+
+[entities.sky]
+sky = { mood = "space", sun = [24, 118], sun_color = "#ffe2c0", ambient = 6, ambient_color = "#8fa2ff", glow = 0.8, contrast = 1.04, vignette = 0.3, occlusion = 1, smoothing = "best", lamps = 100 }
+music = { name = "fight-dark" }
+battle = { marks = false }
+hit_feel = { flash = "#ff7a3a30", flash_ticks = [2, 4] }
+
+[entities.outside]
+prefab = "things/moon"
+parts.land.at = [50, -15, -30]
+parts.planet = { at = [820, 400, -760], transform = { scale = [9, 9, 9], rotation = [24, 0, -17] } }
+[entities.shield]
+prefab = "things/shield"
+at = [[52.5, 8, -75.1], [52.5, 8, -32.9]]
+transform.scale = [57.4, 1, 1]
+[entities.shield-side]
+prefab = "things/shield"
+at = [[23.9, 8, -54], [81.1, 8, -54]]
+transform = { scale = [42.4, 1, 1], rotation = [0, 90, 0] }
+[entities.shield-yard]
+prefab = "things/shield"
+at = [[25.5, 8, -27.1], [25.5, 8, -5.9]]
+transform.scale = [39.4, 1, 1]
+[entities.shield-yard-side]
+prefab = "things/shield"
+at = [[5.9, 8, -16.5], [45.1, 8, -16.5]]
+transform = { scale = [21.4, 1, 1], rotation = [0, 90, 0] }
+[entities.antenna]
+prefab = "things/antenna"
+at = [50, -2, -84]
+[entities.lander]
+prefab = "things/lander"
+at = [52.5, 62, -52.5]
+[entities.air]
+prefab = "ambience-wind"
+
+# --- The story. All that a cue can do: `agentengine describe Cue`.
+[entities.hello]
+cue = { waits = 1, says = ["Ada: The roof. You weigh next to nothing up there, so jump!"], task = "Cross the yard", goal = "H", shuts = { 1 = "Sealed", 2 = "Sealed" } }
+[entities.yard]
+cue = { on = "H", says = ["Ada: They are waiting for you."], most = 5, foes = [
+    { prefab = "machines/gunner", at = "N", count = 2, every = 2.5 },
+    { prefab = "machines/drone", at = "N", count = 3, after = 5, every = 3 },
+    { prefab = "machines/bomber", at = "N", count = 4, after = 13, every = 1.5 },
+    { prefab = "machines/gunner", at = "N", after = 18 },
+] }
+[entities.way]
+cue = { after = ["yard"], says = ["Ada: Fill up behind that door. You will need everything."], opens = "1", task = "Get ready", goal = "E", saves = true }
+[entities.ready]
+cue = { on = "E", after = ["way"], opens = "2", task = "Find the foreman", goal = "J" }
+[entities.foreman]
+cue = { on = "J", after = ["ready"], seals = "2", says = ["Foreman: Fault found. The fault is people.", "Ada: Switch it off! Whatever it takes!"], task = "Switch off the foreman", sound = "rumble", foes = [{ prefab = "machines/foreman", at = "K", after = 2 }] }
+[entities.hint]
+cue = { on = "J", after = ["ready"], waits = 9, says = ["Ada: When it stamps, the roof shakes. Be in the air by then!"] }
+[entities.over]
+cue = { after = ["foreman"], says = ["Foreman: No more faults. No more", "Ada: It is over. They have all stopped, in the whole station!", "Ada: Stay there. I am coming down."], sets.lander.opens.wish = true }
+[entities.landed]
+cue = { after = ["over"], waits = 9, says = ["Ada: Bring them all on board. We go home."], task = "Go to the ship", goal = "X" }
+[entities.crew]
+prefab = "things/crew"
+at = { letter = "C", rows = "$map", step = 3 }
+cue = { by_hand = true, counts = "crew", says = ["Tomas: Forty of us live here. And all of us are still here, thanks to you.", "Tomas: The foreman is up ahead. It was the best worker we ever had."] }
+[entities.secret]
+cue = { on = "Q", counts = "secrets" }
+[entities.home]
+cue = { on = "G", after = ["landed"], wins = "We go home: Forty people were here, and forty come back." }

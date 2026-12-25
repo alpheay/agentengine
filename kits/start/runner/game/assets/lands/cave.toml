@@ -1,0 +1,14 @@
+# Under the hill. It is dark, and the lamps always burn.
+ground = "earth"
+slopes = "earth-"
+inside = ["stones", "pebbles"]
+grows = ["candle"]
+wild = 0.04
+stands = ["lamp", "rocks", "lamp", "skulls"]
+apart = 7
+wall = "bricks"
+ceiling = 9
+ledge = "log"
+steps = "dirt"
+light = 0.62
+lamps = 0.8

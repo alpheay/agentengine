@@ -1,0 +1,9 @@
+# Leads to a level: `door-3` to the third one of menus.toml.
+spawned = true
+place = { kind = "door", high = 2.9 }
+sprite = { image = "sprites/platformer/things.webp", frame = "door-00", pivot = [0.5, 0], layer = 1 }
+sprite_animation = { clip = "door-shut" }
+parts.lock = { at = [0, 0.85], sprite = { image = "sprites/icons.webp", frame = "lock", size = [0.62, 0.62], tint = "#ffe08a", outline = "#353541", outline_width = 5, layer = 2 } }
+parts.star-1 = { at = [-0.5, 2.3], sprite = { image = "sprites/platformer/things.webp", frame = "star", size = [0.55, 0.55], layer = 2 } }
+parts.star-2 = { at = [0, 2.45], sprite = { image = "sprites/platformer/things.webp", frame = "star", size = [0.55, 0.55], layer = 2 } }
+parts.star-3 = { at = [0.5, 2.3], sprite = { image = "sprites/platformer/things.webp", frame = "star", size = [0.55, 0.55], layer = 2 } }

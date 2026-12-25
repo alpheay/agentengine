@@ -1,0 +1,3 @@
+# A narrow crag in the colour of the canyon.
+extends = "nature/crag-tall"
+look.tint = "#ffa06a"

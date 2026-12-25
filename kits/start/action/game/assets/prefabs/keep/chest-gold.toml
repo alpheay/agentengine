@@ -1,0 +1,10 @@
+# The same, full of gold.
+extends = "dungeon/chest-gold"
+spawned = true
+holds = { loot = ["coins", "coins", "gem"], counts = true }
+[parts.lid]             # Once open it stays open.
+opens.stays = true
+[parts.glint]
+at = [0, 0.5, 0]
+light = { color = "#ffd27a", energy = 0.8, range = 3 }
+emitter = { effect = "pickup-shine" }

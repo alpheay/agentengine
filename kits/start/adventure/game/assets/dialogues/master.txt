@@ -1,0 +1,26 @@
+== hello
+if party:
+    master: ^THIS IS A VERY PEACEFUL EVENING.^
+else if quest.round.open and not quest.round.master:
+    -> letter
+else if quest.below.done:
+    master: You put a sword into your bag, and came back with a friend. ^THAT IS THE HIGHEST ART.^
+else:
+    in turn:
+        - master: Strike, step back, look. *Strike, step back, look.* It is a dance, only with more shouting.
+        - master: When it draws back its arm, you ^ROLL^. When it rests, you strike. Do not mix them up.
+        - master: ^WHY ARE YOU STILL HERE?^ ... I am enjoying the company.
+
+== letter
+you: Mail for Master Go.
+master: ^I DO NOT WANT IT!^
+you: It is from the magazine "Inner Peace".
+[take letter] [sound ui/tick]
+master: "Final reminder. Your subscription ..." ^FINAL?!^ [shake 0.3]
+master: ^I AM CALM. NOBODY IS AS CALM AS I AM.^
+you: Shall I come back later?
+master: ... [wait 0.5] No. *Thank you.* You carry mail through this world without a sword?
+you: I have a stamp.
+master: Take this one. It is for grass, and for boxes. That is what I tell the mayor.
+[quest round master] [give sword]
+master: Now show me on that dummy!

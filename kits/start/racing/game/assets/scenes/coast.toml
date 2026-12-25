@@ -1,0 +1,105 @@
+# Sunset Coast: along the beach, over the sea around the lighthouse, and through the bends of the village.
+[entities.sky]
+prefab = "light-sunset"
+sky = { fog = 420 }
+
+[entities.land]
+at = [40, 0, -60]
+terrain = { size = [560, 560], height = 34, width = 120, seed = 21 }
+terrain_look = { theme = "meadow", shore_to = 5.2 }
+parts.meadow = { prefab = "nature/meadow", parts.grass.grass = { density = 18, distance = 30, height = 0.36, width = 0.07 }, parts.flowers.scatter = { density = 2.5, distance = 40 } }
+
+[entities.circuit]
+at = [0, 6, 0]
+[entities.circuit.course]
+way = """
+3 straight, left, up, straight, wide right, straight, wide right, straight, down, short, straight, tight left,
+tight right, boxes, right, swerve left, straight, right, tight left, tight left, straight, wide right, boost, boxes,
+bump, straight, right, 2 straight, swerve left, right, 2 straight, short
+"""
+rails = "curves"
+laps = 3
+par = 34.7
+views = [[150, 24, 9], [500, -10, 6], [-36, -7, 4]]
+
+[[entities.circuit.course.along]]
+put = ["race/coin"]
+at = [66, 72, 78, 220, 226, 232, 238, 536, 542, 548, 640, 648, 656, 836, 844, 852, 860]
+side = [-1.5]
+high = 0
+# The promenade: houses on one side, lamps and benches at the water.
+[[entities.circuit.course.along]]
+put = ["race/house", "race/house-pink", "race/house-white", "race/house-yellow", "race/house-blue"]
+from = -34
+to = 60
+every = 11.5
+side = [15]
+level = 7
+[[entities.circuit.course.along]]
+put = ["nature/lamp"]
+from = -40
+to = 56
+every = 16
+side = [-7.2]
+high = 0
+[[entities.circuit.course.along]]
+put = ["nature/bench"]
+from = -32
+to = 48
+every = 16
+side = [-7.4]
+turn = 180
+high = 0
+# The village.
+[[entities.circuit.course.along]]
+put = ["race/house-yellow", "race/house", "race/house-blue", "race/house-pink", "race/house-white"]
+at = [386, 424, 436, 470, 482, 494, 506, 518, 530, 566, 600, 612]
+side = [16]
+level = 7
+[[entities.circuit.course.along]]
+put = ["race/house-white", "race/house-pink", "race/house-yellow"]
+at = [372, 428, 492, 504, 540, 606, 700, 712, 724, 752]
+side = [-15]
+level = 7
+[[entities.circuit.course.along]]
+put = ["nature/lamp"]
+at = [366, 384, 412, 430, 480, 498, 516, 534, 604]
+side = [7.4]
+high = 0
+[[entities.circuit.course.along]]
+put = ["nature/hedge-long"]
+from = 680
+to = 760
+every = 9
+side = [8.5]
+
+# The sea. The land falls away under it.
+[entities.bed]
+at = [-218, -4, -40]
+stamp = { flatten = { size = [380, 640], height = 0, soft = 18 } }
+[entities.sea]
+prefab = "water-sea"
+at = [-190, 4.6, -40]
+water.size = [420, 700]
+
+[entities.lighthouse]
+prefab = "race/lighthouse"
+at = [-82, 5, -130]
+[entities.boat]
+prefab = "race/boat"
+at = [-60, 4.4, -26]
+transform.rotation = [0, 40, 0]
+[entities.boat-2]
+prefab = "race/boat"
+at = [-150, 4.4, -60]
+transform.rotation = [0, 110, 0]
+[entities.boat-3]
+prefab = "race/boat"
+at = [-46, 4.4, 34]
+transform.rotation = [0, -30, 0]
+
+[entities.camera]
+prefab = "car-camera"
+rig = { height = 1.45, fades = 1.1 }
+[entities.sound]
+prefab = "ambience-sea"

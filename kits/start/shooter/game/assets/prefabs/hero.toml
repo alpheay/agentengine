@@ -1,0 +1,8 @@
+# The player: how he walks, what he can take and which weapons he has at least. `agentengine describe Legs` has the rest.
+spawned = true
+extends = "astronaut"
+health = { most = 100, team = "us", rest = 5 }
+first_person = { player = true, legs = { walk = 2.4, run = 5.4, sprint = 7.8, height = 1.15 } }
+arms = { weapons = ["weapons/pistol"] }
+taker = {}
+surface = "metal"

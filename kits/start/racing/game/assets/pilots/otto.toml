@@ -1,0 +1,16 @@
+name = "Otto"
+text = "Delivers melons. The meadow is his short cut."
+order = 5
+prefab = "car/pickup"
+color = "#41ab7b"
+motor = "truck"
+
+top = 1.0
+pull = 1.0
+grip = 0.97
+drift = 0.9
+rough = 1.5
+mass = 1600
+
+skill = 0.0
+lane = -0.2

@@ -1,0 +1,12 @@
+# A coin on the road. It turns by itself, and whoever has some of them is a little faster.
+coin = {}
+[parts.rim]
+at = [0, 0.75, 0]
+transform.rotation = [90, 0, 0]
+mesh.cylinder = { radius = 0.46, height = 0.13 }
+material = { like = "gold", color = "#ffc23a", emission = "#ff9c1a", energy = 0.35 }
+[parts.star]
+at = [0, 0.75, 0]
+transform.rotation = [90, 0, 0]
+mesh.cylinder = { radius = 0.3, height = 0.17 }
+material = { like = "gold", color = "#ffe08a", emission = "#ffc23a", energy = 0.5 }

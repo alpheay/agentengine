@@ -1,0 +1,16 @@
+# The bottom of the canyon.
+spawned = true
+[parts.deck]
+at = [0, -2, 0]
+mesh.box.size = [56, 4, 27]
+material = { color = "#8f9cb6", roughness = 0.5 }
+solid = {}
+[parts.line]
+at = [[-9, 0.1, 0], [9, 0.1, 0]]
+mesh.box.size = [0.7, 0.2, 11]
+material = { color = "#1a1408", emission = "#ffb24a", energy = 1.2, shadow = false }
+[parts.hatch]
+at = [[-16, 0.3, 4], [16, 0.3, -5]]
+mesh.box.size = [7, 1.4, 9]
+material = { color = "#66748f", roughness = 0.5 }
+solid = {}

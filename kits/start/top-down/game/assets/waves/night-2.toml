@@ -1,0 +1,29 @@
+# The second night: thieves run for the fire, wolves for the ranger.
+pause = 1
+most = 10
+every = 1.2
+shows = ""
+stays = 5
+safe = 0
+changes.enemy.hunts = "player"
+places = ["east"]
+
+[[waves]]
+name = "Boots"
+foes = [{ prefab = "valley/thief", count = 4, every = 2.5 }]
+
+[[waves]]
+name = "Boots and paws"
+pause = 3
+foes = [
+    { prefab = "valley/wolf", count = 6, every = 0.8, places = ["west"] },
+    { prefab = "valley/thief", count = 4, after = 3 },
+]
+
+[[waves]]
+name = "All of them"
+pause = 3
+foes = [
+    { prefab = "valley/thief", count = 5, every = 1 },
+    { prefab = "valley/thief", count = 5, every = 1, after = 5, places = ["south"] },
+]

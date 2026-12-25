@@ -1,0 +1,14 @@
+# A bowl of fire on a pillar of stone.
+spawned = true
+surface = "stone"
+mesh.model.file = "models/dungeon/column.glb"
+collider = { shape.box.size = [0.6, 1.1, 0.6], offset = [0, 0.55, 0] }
+[parts.bowl]
+at = [0, 1.05, 0]
+transform.scale = [1, 0.7, 1]
+mesh.torus = { radius = 0.26, thickness = 0.09 }
+material = { color = "#3b3e47", metallic = 0.4, roughness = 0.5 }
+[parts.fire]
+at = [0, 1.02, 0]
+emitter = { effect = "fire", scale = 0.5 }
+light = { color = "#ff8a3c", energy = 4.5, range = 11 }

@@ -1,0 +1,9 @@
+# A chest that counts at the end of the level. What is in it: `holds.loot = ["coins", "flask"]`.
+extends = "dungeon/chest"
+spawned = true
+holds = { loot = ["coins", "coins"], counts = true }
+[parts.lid]             # Once open it stays open.
+opens.stays = true
+[parts.glint]
+at = [0, 0.5, 0]
+emitter = { effect = "pickup-shine", scale = 0.7 }

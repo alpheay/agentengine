@@ -1,0 +1,19 @@
+# Somebody who races. One more file here is one more driver. `agentengine describe pilots` tells all fields.
+name = "Oobi"
+text = "Good at everything, and modest about it."
+order = 1                     # The place in the garage. 0 is not to choose there, and only races against the player.
+prefab = "race/oobi"
+color = "#9587e4"             # On the map and in the lists.
+motor = "kart"                # What is heard: car, truck, kart, motorbike.
+
+# The car, compared to a usual one. 1.05 is five in a hundred more.
+top = 1.0                     # The highest speed.
+pull = 1.0                    # How fast it gets there.
+grip = 1.0                    # How well it holds the road.
+drift = 1.0                   # How much a drift is worth.
+rough = 1.0                   # How much of its speed it keeps beside the road.
+mass = 500                    # In kilograms. The heavier one pushes the other away.
+
+# How they drive as a rival.
+skill = 0.0                   # Added to that of the class.
+lane = 0.0                    # The side of the road that they like: -1 left, 1 right.

@@ -1,0 +1,6 @@
+# Old crates, one on the other.
+spawned = true
+[parts]
+low = { prefab = "home/crate" }
+high = { prefab = "home/crate", at = [0.03, 0.36, 0], transform.rotation = [0, 14, 0] }
+top = { prefab = "home/books", at = [0, 0.72, 0], transform.rotation = [0, -20, 0] }

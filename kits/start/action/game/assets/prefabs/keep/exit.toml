@@ -1,0 +1,4 @@
+# The way down. Here the level ends.
+spawned = true
+exit = {}
+usable = { text = "Go down", reach = 2.2, at = [0, 1, 0] }

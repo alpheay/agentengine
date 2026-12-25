@@ -1,0 +1,7 @@
+# For the clean halls of the laboratories.
+spawned = true
+extends = "lamps/high"
+parts.panel.material.emission = "#f2fbff"
+parts.light.light.color = "#dff4ff"
+parts.fill.light.color = "#9fe8f0"
+parts.shade.material.color = "#2f8f9c"

@@ -1,0 +1,14 @@
+about = "A small white cloud."
+duration = 0.05
+loop = false
+[emitters.puff]
+burst = 12
+shape = { disc = { radius = 0.45, hole = 0.7, outwards = true } }
+lifetime = [0.3, 0.6]
+speed = [0.8, 2]
+drag = 2.5
+size = { value = [0.4, 0.75], over_life = [0.5, 1.3] }
+color = "#ffffff"
+alpha = { value = 0.7, over_life = [0, 1, 0.5, 0] }
+angle = [0, 360]
+texture = "smoke"

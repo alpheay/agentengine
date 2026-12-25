@@ -1,0 +1,21 @@
+# The first task: three letters, and the mayor signs for them. A talk says that a step is done: `[quest round finn]`.
+title = "The last round"
+about = "Three letters for Lilybank. The fourth one is very old, and nobody wants to talk about its address."
+[[steps]]
+name = "finn"
+mark = "finn"
+text = "A letter for Old Finn on the dock"
+[[steps]]
+name = "hilda"
+mark = "hilda"
+also = true
+text = "A letter for Hilda in the inn"
+[[steps]]
+name = "master"
+mark = "master"
+also = true
+text = "A letter for Master Go in the dojo"
+[[steps]]
+name = "mayor"
+mark = "quill"
+text = "Let the mayor sign for it, in the hall"

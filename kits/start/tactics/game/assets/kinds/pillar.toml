@@ -1,0 +1,11 @@
+name = "Pillar"
+about = "In the way of everybody. Falls after 3 harm."
+letter = "i"
+prefab = ["thing/pillar"]
+body = { health = 3, heavy = true }
+
+[show]
+icon = "tower"
+effect = "rubble"
+lands = "thud-stone"
+height = 2.6

@@ -1,0 +1,5 @@
+# It flies towards the runner, up and down.
+spawned = true
+sprite = { image = "sprites/pixel/eagle.webp", layer = 4, lighting = "unlit" }
+sprite_animation = { clip = "walk" }
+foe = { does = "flies", speed = 2.5, height = 0.35, seconds = 1.6, size = [0.6, 0.8] }

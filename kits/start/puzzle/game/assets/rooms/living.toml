@@ -1,0 +1,24 @@
+# A room: how all levels look whose files begin with its name, such as `assets/levels/living-3.toml`.
+title = "The living room"
+order = 1                                       # Its place among the rooms.
+light = "puzzle/light-morning"                  # A prefab with a `sky`, and with lamps if you like.
+walls = "textures/home/sage.webp"               # The paper: home, rose, sage or sea.
+floor = { like = "wood-floor", color = "#fbf1e4" }
+rug = { like = "carpet-light", color = "#b9a3e0" }      # Around the dog.
+color = "#dca876"                               # Of the floor, on the small pictures of the levels.
+ground = { like = "lawn", color = "#d9e6b8" }   # Around the house.
+season = "spring"                               # Of what grows there: spring, summer, autumn or winter.
+low = ["nature/daisies", "nature/tulips", "nature/bush-small", "nature/bush-flat", "nature/stone", "nature/bluebells"]
+high = ["nature/bush", "nature/bush-big", "nature/oak-small", "nature/beech-small"]  # Behind the house and beside it.
+# For each two cells of the wall behind, again and again: a window, something that hangs there, or nothing.
+hang = ["home/window", "puzzle/clock", "home/window", "home/picture"]
+
+# Furniture that is too heavy to push: `0` to `9` in a map. As many of a letter beside each other as it is `wide`, and
+# below each other as it is `deep`. Nothing hangs behind what is `tall`.
+[heavy]
+1 = { prefab = "home/sofa", wide = 2 }
+2 = { prefab = "home/bookcase", size = 0.85, tall = true }
+3 = { prefab = "home/table-round", size = 0.6 }
+4 = { prefab = "home/cabinet", wide = 2, size = 1.3 }
+5 = { prefab = "home/table-small", size = 1.5 }
+6 = { prefab = "home/armchair" }

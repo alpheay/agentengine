@@ -1,0 +1,16 @@
+name = "Vera Volt"
+text = "Built her racer in a shed. It only knows full speed."
+order = 4
+prefab = "car/racer"
+color = "#e35e49"
+motor = "motorbike"
+
+top = 1.045
+pull = 0.86
+grip = 0.98
+drift = 0.85
+rough = 0.8
+mass = 800
+
+skill = 0.01
+lane = 0.2

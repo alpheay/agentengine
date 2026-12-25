@@ -1,0 +1,8 @@
+# A thing of the bag. `cell` is its picture in `sprites/items.webp`, column and row, and `worth` its price.
+name = "Four leaves"
+text = "Lucky people find more. That is what the merchant said, who had found a buyer."
+kind = "treasure"
+rank = 1
+cell = [4, 2]
+worth = 20
+place = "ring"

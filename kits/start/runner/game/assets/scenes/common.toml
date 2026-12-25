@@ -1,0 +1,26 @@
+# What all runs share: the camera, the fox, the sky, and the two maps that the way is written into.
+[entities.camera]
+at = [4, 5]
+camera2 = { height = 11.25, pixel_perfect = "snap" }
+eye = { ahead = 5.4, above = 3 }          # So far ahead of the fox, and so high above the ground.
+[entities.light]
+ambient2 = {}
+[entities.sky]
+prefab = "sky"
+at = [0, 3]
+
+[entities.player]
+prefab = "player"
+at = [0, 3]
+
+[entities.ground]
+map = "ground"
+at = [0, 0]
+solid = {}
+tilemap = { sets = ["sprites/pixel/tiles.webp"], layers = [{ layer = -8 }, {}, { layer = 6 }] }
+[entities.ledges]                         # They stop only what comes from above.
+map = "ledges"
+at = [0, 0]
+solid = {}
+collider2.one_way = true
+tilemap = { sets = ["sprites/pixel/tiles.webp"], layers = [{}] }

@@ -1,0 +1,15 @@
+about = "Light rises in the core of the reactor."
+duration = 2
+warm_up = 2
+[emitters.motes]
+rate = 46
+shape = { disc = { radius = 1.15 } }
+direction = [0, 1, 0]
+lifetime = [1.6, 2.6]
+speed = [1.2, 2.2]
+size = { value = [0.04, 0.1], over_life = [0, 1, 0.8, 0] }
+color = "#ffffff"
+alpha = { value = 0.8, over_life = [0, 1, 1, 0] }
+brightness = 1.6
+texture = "flare"
+blend = "add"

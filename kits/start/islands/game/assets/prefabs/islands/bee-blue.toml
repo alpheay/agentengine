@@ -1,0 +1,6 @@
+# The bee of the cold.
+extends = "bee-blue"
+spawned = true
+collider.hits = []                 # Nobody is stopped by it, and nobody can stand on it.
+foe = { to = [4, 0, 0], speed = 2.2 }
+hurts = { harm = 1, size = [1, 0.9, 1], offset = [0, 0.45, 0], every = 1 }

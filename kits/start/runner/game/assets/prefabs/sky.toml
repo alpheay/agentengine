@@ -1,0 +1,12 @@
+# Everything that is far behind. `hue` says which pictures are those of the day and of the night, `src/sky.rs` dyes them.
+spawned = true
+parts.sky = { hue = "day", at = [0, -4.3], sprite = { image = "sprites/pixel/back.webp", frame = "sky", layer = -80, lighting = "unlit" }, parallax = { factor = [0.06, 0.08], repeat_x = true } }
+parts.sky-below = { hue = "day", at = [0, -4.3], sprite = { image = "sprites/pixel/back.webp", region = [16, 184, 8, 8], size = [16, 30], pivot = [0.5, 1], layer = -80, lighting = "unlit" }, parallax = { factor = [0.06, 0.08], repeat_x = true } }
+parts.stars = { hue = "night", at = [0, -4.3], sprite = { image = "sprites/pixel/night.webp", frame = "sky", layer = -80, order = 1, lighting = "unlit" }, parallax = { factor = [0.06, 0.08], repeat_x = true } }
+parts.stars-below = { hue = "night", at = [0, -4.3], sprite = { image = "sprites/pixel/night.webp", region = [16, 425, 8, 8], size = [16, 30], pivot = [0.5, 1], layer = -80, order = 1, lighting = "unlit" }, parallax = { factor = [0.06, 0.08], repeat_x = true } }
+parts.sun = { orb = { rises = 5.6, sets = 19 }, at = [0, 0], sprite = { image = "sprites/run/sun.png", layer = -78, lighting = "unlit" }, parallax.factor = [0, 0.12] }
+parts.moon = { orb = { rises = 19.5, sets = 5.2 }, at = [0, 0], sprite = { image = "sprites/pixel/night.webp", frame = "moon", layer = -78, lighting = "unlit" }, parallax.factor = [0, 0.12] }
+parts.jungle = { hue = "day", at = [0, -8.5], sprite = { image = "sprites/pixel/back.webp", frame = "jungle", layer = -60, lighting = "unlit" }, parallax = { factor = [0.4, 0.6], repeat_x = true } }
+parts.jungle-below = { hue = "day", at = [0, -8.5], sprite = { image = "sprites/pixel/back.webp", region = [16, 420, 8, 8], size = [16, 30], pivot = [0.5, 1], layer = -60, lighting = "unlit" }, parallax = { factor = [0.4, 0.6], repeat_x = true } }
+parts.trees = { hue = "night", at = [0, -8.5], sprite = { image = "sprites/pixel/night.webp", frame = "jungle", layer = -60, order = 1, lighting = "unlit" }, parallax = { factor = [0.4, 0.6], repeat_x = true } }
+parts.trees-below = { hue = "night", at = [0, -8.5], sprite = { image = "sprites/pixel/night.webp", region = [16, 220, 8, 8], size = [16, 30], pivot = [0.5, 1], layer = -60, order = 1, lighting = "unlit" }, parallax = { factor = [0.4, 0.6], repeat_x = true } }

@@ -1,0 +1,63 @@
+# Cursors as pixel art. `tip` is the pixel that points, counted from the corner of `at`.
+# Written by art/cursors.py. A line can have a `tint = "#ff8a7a"` too.
+image = "sprites/cursors-pixel.webp"
+density = 2                      # Pixels of the picture for one of the interface. With 1.5 all are larger.
+
+[shapes]
+arrow = { at = [0, 0, 72, 72], tip = [14, 6] }
+hand = { at = [72, 0, 72, 72], tip = [22, 10] }
+grab = { at = [144, 0, 72, 72], tip = [38, 38] }
+open = { at = [216, 0, 72, 72], tip = [38, 38] }
+text = { at = [288, 0, 72, 72], tip = [38, 38] }
+wait = { at = [360, 0, 72, 72], tip = [38, 38], turns = 1 }
+busy = { at = [432, 0, 72, 72], tip = [38, 38] }
+help = { at = [504, 0, 72, 72], tip = [6, 6] }
+menu = { at = [576, 0, 72, 72], tip = [6, 6] }
+copy = { at = [648, 0, 72, 72], tip = [6, 6] }
+forbidden = { at = [0, 72, 72, 72], tip = [38, 38] }
+question = { at = [72, 72, 72, 72], tip = [38, 38] }
+exclamation = { at = [144, 72, 72, 72], tip = [38, 38] }
+talk = { at = [216, 72, 72, 72], tip = [38, 38] }
+look = { at = [288, 72, 72, 72], tip = [38, 38] }
+sword = { at = [360, 72, 72, 72], tip = [6, 6] }
+axe = { at = [432, 72, 72, 72], tip = [18, 14] }
+bow = { at = [504, 72, 72, 72], tip = [38, 38] }
+hammer = { at = [576, 72, 72, 72], tip = [26, 10] }
+pickaxe = { at = [648, 72, 72, 72], tip = [18, 10] }
+shovel = { at = [0, 144, 72, 72], tip = [14, 6] }
+hoe = { at = [72, 144, 72, 72], tip = [10, 22] }
+wand = { at = [144, 144, 72, 72], tip = [18, 14] }
+torch = { at = [216, 144, 72, 72], tip = [26, 6] }
+bomb = { at = [288, 144, 72, 72], tip = [38, 38] }
+wrench = { at = [360, 144, 72, 72], tip = [22, 6] }
+water = { at = [432, 144, 72, 72], tip = [38, 34] }
+boot = { at = [504, 144, 72, 72], tip = [38, 38] }
+steps = { at = [576, 144, 72, 72], tip = [38, 38] }
+gauntlet = { at = [648, 144, 72, 72], tip = [14, 6] }
+gauntlet-open = { at = [0, 216, 72, 72], tip = [14, 10] }
+move = { at = [72, 216, 72, 72], tip = [38, 38] }
+size-x = { at = [144, 216, 72, 72], tip = [38, 38] }
+size-y = { at = [216, 216, 72, 72], tip = [38, 38] }
+size-up = { at = [288, 216, 72, 72], tip = [38, 38] }
+size-down = { at = [360, 216, 72, 72], tip = [38, 38] }
+turn-left = { at = [432, 216, 72, 72], tip = [34, 34] }
+turn-right = { at = [504, 216, 72, 72], tip = [38, 34] }
+target = { at = [576, 216, 72, 72], tip = [38, 38] }
+aim = { at = [648, 216, 72, 72], tip = [38, 38] }
+cross = { at = [0, 288, 72, 72], tip = [38, 38] }
+dot = { at = [72, 288, 72, 72], tip = [38, 38] }
+zoom = { at = [144, 288, 72, 72], tip = [34, 34] }
+zoom-in = { at = [216, 288, 72, 72], tip = [34, 34] }
+zoom-out = { at = [288, 288, 72, 72], tip = [34, 34] }
+door = { at = [360, 288, 72, 72], tip = [38, 38] }
+enter = { at = [432, 288, 72, 72], tip = [38, 38] }
+leave = { at = [504, 288, 72, 72], tip = [38, 38] }
+stairs-up = { at = [576, 288, 72, 72], tip = [38, 38] }
+stairs-down = { at = [648, 288, 72, 72], tip = [38, 38] }
+lock = { at = [0, 360, 72, 72], tip = [38, 38] }
+unlock = { at = [72, 360, 72, 72], tip = [38, 38] }
+pencil = { at = [144, 360, 72, 72], tip = [10, 6] }
+brush = { at = [216, 360, 72, 72], tip = [30, 6] }
+bucket = { at = [288, 360, 72, 72], tip = [38, 38] }
+eraser = { at = [360, 360, 72, 72], tip = [26, 6] }
+picker = { at = [432, 360, 72, 72], tip = [10, 6] }

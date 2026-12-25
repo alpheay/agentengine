@@ -1,0 +1,11 @@
+# Rolling snow, fifteen units high. The pivot is its front edge at the ground. Drawn by art/avalanche.py.
+pixels_per_unit = 64
+filter = "smooth"
+
+[frames]
+front = [0, 0, 627, 972]
+back = [629, 0, 634, 984]
+
+[pivots]
+front = [0.9187, 0.0412]
+back = [0.9085, 0.0407]

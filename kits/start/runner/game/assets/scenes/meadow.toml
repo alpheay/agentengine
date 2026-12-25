@@ -1,0 +1,19 @@
+# The first run: one new thing after the other, from the morning to noon.
+include = ["common"]
+[entities.music]
+music = { name = "platformer" }
+[entities.air]
+prefab = "ambience-meadow"
+
+[entities.course.course]
+long = 420
+speed = [6, 7.8]
+half = 400
+hour = 7
+day = 2000
+lands = ["meadow"]
+each = 110
+dice = 3
+first = ["hop", "hop-high", "hill", "gap-wide", "ledges"]
+pieces = ["hop", "hops", "hill", "up", "down", "step-up", "step-down", "ledges", "gap-wide", "ford", "mushroom", "crate", "opossum", "cherry-high"]
+medals = [50]                             # So many gems are a star.

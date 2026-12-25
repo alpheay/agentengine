@@ -1,0 +1,6 @@
+# What every level has around its room. `src/house.rs` adds the room itself, and puts the camera where all of it is seen.
+[entities.camera]
+camera = { fov = 24 }
+rig = { kind = "still", mouse = 0, stick = 0 }
+at = [0, 20, 16]
+transform.rotation = [-52, 0, 0]

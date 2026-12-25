@@ -1,0 +1,61 @@
+# The numbers of the race. A running game takes changes over at once.
+
+# The races of a cup, in their order. Each is a file of assets/scenes with a `course` in it. One more line is one more race.
+tracks = [
+    { scene = "meadow", name = "Meadow Ring", text = "Full stands and long curves. Hold the drift until the sparks turn blue." },
+    { scene = "coast", name = "Sunset Coast", text = "Past the houses and down to the sea. The inner side of the bends is short." },
+    { scene = "canyon", name = "Echo Canyon", text = "Jumps, a bridge, and a way through the rocks that only the brave take." },
+    { scene = "lights", name = "Rainy Lights", text = "Wet streets at night. It is slippery wherever the lamps shine back." },
+]
+# What the places of a race are worth.
+points = [15, 12, 10, 8, 6, 5, 4, 3]
+# The place on the grid where the player begins.
+grid = 6
+# Coins: so many count, and each makes the car faster by this share. A hit costs some of them.
+coins = 10
+coin_speed = 0.006
+coin_loss = 3
+# Seconds of a drift until the sparks are blue, orange and pink. In a faster class it takes less.
+drift = [0.65, 1.45, 2.5]
+# What the instrument shows for each km/h. Small cars feel faster than they are.
+dial = 1.5
+
+# The classes: how fast the cars are, and how well the others drive.
+[[classes]]
+name = "Breeze"
+text = "Calm and friendly"
+color = "#5fd38a"
+speed = 0.96         # Of everybody.
+skill = 0.73         # How much of their cars the others use. 1 is all.
+spread = 0.20        # How much better the best of them is than the worst. Who that is changes from race to race.
+band = 0.09          # They wait for the player, and catch up, by at most this share of their speed.
+help = 0.75          # How much the wheel turns by itself where the road ends.
+mistakes = 9         # Seconds from one mistake of a driver to the next.
+start = 0.15         # How many of them get a perfect start.
+items = 9            # Seconds that they need until they use what they have.
+
+[[classes]]
+name = "Gale"
+text = "Fast. They want to win"
+color = "#ffb938"
+speed = 1.12
+skill = 0.76
+spread = 0.19
+band = 0.07
+help = 0.55
+mistakes = 14
+start = 0.3
+items = 6
+
+[[classes]]
+name = "Storm"
+text = "Nobody waits for you"
+color = "#ff5e62"
+speed = 1.28
+skill = 0.90
+spread = 0.13
+band = 0.045
+help = 0.15
+mistakes = 22
+start = 0.6
+items = 4

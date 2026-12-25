@@ -1,0 +1,7 @@
+# Brother Ansel. What they say is in assets/dialogues/ansel.txt.
+extends = "town/monk"
+spawned = true
+collider2 = { layers = "folk" }
+walks = { faces = "four", clips = ["idle", "walk"], walk = 2 }
+usable = { text = "Talk", at = [0, 0.8, 0], reach = 2.1 }
+speaker = { name = "Brother Ansel", talk = "ansel", color = "#a8722a", voice = "ui/letter-low", pitch = 1.0, portrait = "sprites/faces/ansel.webp", head = 1.35 }

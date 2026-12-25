@@ -1,0 +1,14 @@
+about = "A coin is taken: a few golden sparks."
+duration = 0.05
+loop = false
+[emitters.sparks]
+burst = 9
+shape = { sphere = { radius = 0.25 } }
+direction = [0, 1, 0]
+spread = 90
+lifetime = [0.25, 0.5]
+speed = [1.6, 3.2]
+drag = 2
+size = { value = [0.1, 0.2], over_life = [[0, 1], [1, 0]] }
+color = { any = ["#ffe48a", "#fff7d0", "#ffc23c"] }
+texture = "flare"

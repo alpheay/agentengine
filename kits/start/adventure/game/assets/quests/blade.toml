@@ -1,0 +1,9 @@
+# A small task.
+title = "More than butter"
+about = "Ember can make the sword sharper, with violet ore from below the temple."
+giver = "ember"
+reward = { keen-sword = 1 }
+[[steps]]
+bring = "ore"
+to = "ember"
+text = "Bring violet ore to Ember"

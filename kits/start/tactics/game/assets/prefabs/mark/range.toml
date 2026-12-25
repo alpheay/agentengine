@@ -1,0 +1,10 @@
+# What the chosen hero could strike from where it stands, whoever is there.
+spawned = true
+
+[decal]
+picture = "textures/mark/ticks.png"
+color = "#ffc24aff"
+size = [1.9, 1.9]
+depth = 0.35
+glow = 0.85
+priority = 5

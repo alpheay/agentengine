@@ -1,0 +1,5 @@
+# A violet crystal that has grown out of the wall and hums.
+spawned = true
+sprite = { image = "sprites/town/things.webp", frame = "crystal-pink", layer = 2, by_y = true, lighting = "unlit", tint = "#c9b0ff" }
+collider2 = { shape.box.size = [0.7, 0.5], offset = [0, 0.25] }
+parts.light = { at = [0, 0.5], light2 = { color = "#a070ff", radius = 4, energy = 0.9, shadows = false } }

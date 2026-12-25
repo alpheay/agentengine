@@ -1,0 +1,5 @@
+name = "Longer bow"
+about = "Tam shoots 2 cells farther."
+icon = "bow"
+who = "ranger"
+add = { "strike/far/1" = 2 }

@@ -1,0 +1,42 @@
+# Behind the title: the ship has come down hard, and its parts lie around.
+[entities.level]
+prefab = "land/meadow"
+parts.camera.camera2.height = 11.5
+
+[entities.level.stage]
+plan = ['''
+..............................
+..............................
+..............................
+..............................
+..............................
+..............................
+..............................
+......................#.......
+.....................###......
+....@..............######.....
+..#####............#######....
+##############################
+##############################
+##############################
+''']
+
+[entities.hull]
+transform2 = { position = [16.2, 2.3], degrees = -14 }
+sprite = { image = "sprites/home/ship.webp", frame = "hull", pivot = [0.5, 0], layer = 1 }
+parts.smoke = { at = [-0.1, 2.7], emitter = { effect = "ship-smokes", layer = 0 } }
+[entities.nose]
+transform2 = { position = [18.7, 3.6], degrees = 152 }
+sprite = { image = "sprites/home/ship.webp", frame = "nose", pivot = [0.5, 0.5], layer = 2 }
+[entities.fin-left]
+transform2 = { position = [13.6, 3.8], degrees = 38 }
+sprite = { image = "sprites/home/ship.webp", frame = "fin-left", pivot = [0.5, 0.5], layer = 2 }
+[entities.window]
+transform2 = { position = [1.35, 3.5], degrees = 12 }
+sprite = { image = "sprites/home/ship.webp", frame = "window", pivot = [0.5, 0.5], layer = 2 }
+[entities.antenna]
+transform2 = { position = [22.5, 7.4], degrees = -18 }
+sprite = { image = "sprites/home/ship.webp", frame = "antenna", pivot = [0.5, 0.5], layer = 1 }
+[entities.door]
+transform2 = { position = [24.5, 5.3], degrees = -78 }
+sprite = { image = "sprites/home/ship.webp", frame = "door", pivot = [0.5, 0.5], layer = 2 }

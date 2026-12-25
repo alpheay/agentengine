@@ -1,0 +1,30 @@
+# One piece of the canyon of the station, 26 m long. It looks to -Z, where they fly. `src/course.rs` puts one every 20 m.
+spawned = true
+[parts.slab]
+at = [0, 0, 3]
+mesh.box.size = [27, 44, 6]
+material = { color = "#a9b5cc", roughness = 0.5 }
+solid = {}
+[parts.foot]
+at = [0, -14, -1.2]
+mesh.box.size = [26.4, 7, 5]
+material = { color = "#66748f", roughness = 0.5 }
+solid = {}
+[parts.crown]
+at = [0, 20.5, 0.4]
+mesh.rounded_box = { size = [26.6, 3.4, 9], radius = 0.6 }
+material = { color = "#e0762f", roughness = 0.5 }
+solid = {}
+[parts.rib]
+at = [[-9, 3.5, -0.6], [0, 3.5, -0.6], [9, 3.5, -0.6]]
+mesh.box.size = [1.6, 31, 2]
+material = { color = "#39424f", metallic = 0.5, roughness = 0.45 }
+# Light that runs along the wall: one sees by it how fast one is.
+[parts.strip]
+at = [[0, 8.6, -0.35], [0, -9.7, -3.2]]
+mesh.box.size = [11, 0.55, 0.5]
+material = { color = "#10202a", emission = "#5fd8ff", energy = 1.3, shadow = false }
+[parts.windows]
+at = [[-4.5, 14, -0.08], [4.5, 14, -0.08], [-4.5, 2.4, -0.08], [4.5, 2.4, -0.08]]
+mesh.box.size = [6.4, 4.2, 0.2]
+material = { color = "#ffffff", texture = "textures/sky/windows.png", emission_texture = "textures/sky/windows-lit.png", emission = "#ffd9a0", energy = 1.1, roughness = 0.3, tile = 13, mapping = "own", shadow = false }

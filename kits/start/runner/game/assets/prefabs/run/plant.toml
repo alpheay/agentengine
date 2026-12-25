@@ -1,0 +1,3 @@
+# A tree, a bush, a house: what a land has in its `stands`.
+spawned = true
+sprite = { image = "sprites/pixel/things.webp", layer = -3 }

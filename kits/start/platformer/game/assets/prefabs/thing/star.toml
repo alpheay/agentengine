@@ -1,0 +1,5 @@
+# Hidden, three in a level.
+spawned = true
+gift = "Star"
+sprite = { image = "sprites/platformer/things.webp", frame = "star", layer = 3, lighting = "unlit", size = [0.95, 0.95] }
+float = { height = 0.12, turn = 6 }

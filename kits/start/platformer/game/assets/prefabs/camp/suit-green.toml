@@ -1,0 +1,5 @@
+# A suit that waits for its stars.
+spawned = true
+place = { kind = "suit", suit = "green", stars = 0, high = 1.9 }
+sprite = { image = "sprites/hero/green.webp", layer = 1 }
+sprite_animation = { clip = "idle", speed = 0.6 }

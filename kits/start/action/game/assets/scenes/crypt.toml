@@ -1,0 +1,117 @@
+# The third floor: graves that are not quiet, a bridge over a pit, and the Warden who holds the key to the deep.
+# `map` is what one walks on, and `low` the pit. The letters are in `assets/prefabs/keep/set.toml`.
+[values]
+map = """
+           #E#
+           UX#
+       #WFYFDFYFW#
+       #.u.....u.#
+       F....K....F
+       #h.......b#
+       W.........W
+       #.u.....u.#
+     ###F##TGT##F###
+     U.a.........a.U
+     #------.------#
+     U------.------U
+     #------.------#
+     U------.------U
+     #------.------#
+     ###U###'##U###T###
+ ##U###%,,,,,,,mn#...;#
+ #$.hbU,g,,g,,g,,Un..;#
+ #.x..#,,z,,z,,z,#....#
+ U..xx',g,,,,,g,,'..s.T
+ #b..c#,,,zg,z,,,#....#
+ #####Un,,,,,,,,%Ubc..#
+      ####U#'#U#####W##
+         #g.O.n#
+         #.....#
+         #b.@.b#
+         ###E###
+"""
+low = """
+####U######U###
+#,$,h,,,,,%,?,#
+U,,,,,,,,n,,,,#
+#,,%,,,,,,,,,,####
+#,,,,,,,,,,,,,...#
+#,,,,%n,,,,%,,##.#
+#b,,,,,,,,,,,b##.T
+###U###U###U####.#
+               #.#
+               #.#
+               ###
+"""
+
+[entities.sky]
+prefab = "light-dungeon"
+sky = { shadows = false, sun_energy = 0, halo = 0.4, color = "#071512" }
+[entities.air]
+prefab = "ambience-cave"
+[entities.camera]
+prefab = "keep/camera"
+
+[entities.level]
+prefab = "keep/set"
+plan = { rows = "$map", high = 2, ceiling = true, look.tint = "#cfe0d6" }
+[entities.level.parts]                  # The gate falls shut behind whoever fights the Warden.
+gate.parts.bars.bars.foe = "warden"
+locked-door.parts.leaf.opens.key = "gold"
+[entities.below]                        # Its lower left corner lies three metres for each cell to the right and back.
+prefab = "keep/set"
+at = [15, -3, -24]
+plan = { rows = "$low", look.tint = "#bcd6c8" }
+[entities.stairs]
+prefab = "dungeon/stairs"
+at = [64.5, -3, -33]
+transform.rotation = [0, 180, 0]
+
+[entities.begins]
+begins = {}
+at = { letter = "@", rows = "$map", step = 3 }
+[entities.fire]
+prefab = "keep/fire"
+at = { letter = "O", rows = "$map", step = 3 }
+
+[entities.warden]
+prefab = "keep/warden"
+at = { letter = "K", rows = "$map", step = 3 }
+transform.rotation = [0, 180, 0]
+
+[entities.skeletons]
+prefab = "foes/skeleton"
+at = { letter = "s", rows = "$map", step = 3 }
+holds = { loot = ["coin", "coin", "heart"], chance = 0.5 }
+[entities.archers]
+prefab = "foes/skeleton-archer"
+at = { letter = "a", rows = "$map", step = 3 }
+holds = { loot = ["coin", "coin", "heart"], chance = 0.5 }
+[entities.mages]
+prefab = "foes/skeleton-mage"
+at = { letter = "m", rows = "$map", step = 3 }
+holds = { loot = ["coin", "coin", "heart"], chance = 0.5 }
+[entities.buried]
+waits = { prefab = "foes/skeleton" }
+at = { letter = "z", rows = "$map", step = 3 }
+holds = { loot = ["coin", "coin"], chance = 0.5 }
+[entities.crawlers]                     # Those in the pit.
+prefab = "foes/skeleton"
+at = [[25.5, -3, -40.5], [43.5, -3, -43.5], [31.5, -3, -49.5]]
+holds = { loot = ["coins", "heart"], chance = 0.7 }
+[entities.bomber]
+prefab = "foes/bomber"
+at = [37.5, -3, -46.5]
+
+[entities.king-1]
+at = [37.5, 0, -10.5]
+tells = { who = "The Bone King", text = "You walk on my people. They feel every step.", reach = 5 }
+[entities.king-2]
+at = [37.5, 0, -37.5]
+tells = { who = "The Bone King", text = "Warden. Throw this one down to the others.", reach = 3 }
+[entities.learn-lock]
+at = [37.5, 0, -25.5]
+tells = { action = "lock", text = "Keep your eyes on one of them", reach = 9 }
+[entities.note-1]
+at = [61.5, 0, -19.5]
+tells = { who = "Scratched into the wall", text = "What falls from the bridge is still down there. So is what it carried.", reach = 4 }

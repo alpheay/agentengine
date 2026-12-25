@@ -1,0 +1,11 @@
+# Old Winter, the White Stag. What he does is in assets/bosses/winter.toml.
+extends = "stag-white"
+spawned = true
+build = { height = 1.75, width = 1.7, head = 1.05 }
+health = { most = 6000, team = "beasts", poise = 1000, takes = { ice = 0 } }
+fighter = { harm = 16, chain = ["strike"], reach = 2, thick = 0.5, lunge = 3, swing = "swing-heavy", trail = "#00000000" }
+enemy = { style = "duel", blocks = 0, dodges = 0, heavy = 0, walk = 1.6, run = 5, sight = 60, keep = [4, 6], flees = 0, windup = 0.7 }
+walker = { radius = 0.4, moves = false, approach = true, reach = 0.4 }
+boss = { file = "winter" }
+bar = { on = false }                            # He has a large one at the lower edge.
+parts.cold = { at = [0, 1.6, 0], light = { color = "#a8d4ff", energy = 3, range = 9 } }

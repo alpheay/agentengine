@@ -1,0 +1,26 @@
+title = "The Last Sandbank"
+name = "Vespa"
+face = "wasp"
+about = "She comes from above, and she brings the storm."
+rounds = 7
+tide = 4                                # After this round all sand sinks, with everybody on it who does not swim.
+rows = """
+..wwwwww.
+.wdgFgdw.
+.wdgfggdw
+wdghdhgdw
+.wdggfgdw
+.wdgYgdw.
+..wwwwww.
+"""
+deck = { bee = 3, wasp = 2, spark = 2, frost = 1, flood = 1, spiky = 2, mouse = 2, fish = 2, ogre = 1, map = 1 }
+gifts = ["wasp", "flood", "frost", "golem", "spark"]
+tells = "The tide comes: after round 4 the sand sinks, with everybody on it who cannot swim."
+mind = { errs = 1.5, care = 0.8 }
+
+[says]
+hello = "The tide is coming, little one."
+takes = "Bzz. Down you go."
+loses = "You dare?"
+won = "The sea keeps what I leave."
+lost = "The island is yours. For now."

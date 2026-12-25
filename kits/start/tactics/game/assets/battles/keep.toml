@@ -1,0 +1,78 @@
+# Walls, shields and powder. `agentengine describe Field` says all that can stand here, and `assets/battles/ford.toml` has the letters.
+name = "The Keep"
+text = "Somebody left powder in the yard. It must have been one of us."
+team = ["knight", "ranger", "mage", "rogue"]
+light = "golden"
+below = "clouds"
+sounds = "wind"
+music = "fight-dark"
+goal = "defeat"
+rounds = 8
+# Said when it begins.
+says = [
+    { who = "ranger", text = "Who leaves powder in a yard?" },
+    { who = "knight", text = "Look at me again like that, and I tell them who." },
+]
+
+ground = """
+::::::::
+::::::::
+:.,::,.:
+:,,::,,:
+..,::,..
+..,,,,..
+.,,,,,,.
+.,.,,.,.
+--.,,---
+"""
+heights = """
+22211222
+22211222
+11111111
+11100111
+00000000
+00000000
+00000000
+00000000
+00000000
+"""
+things = """
+.W.a..W.
+W...w.AW
+...go.o.
+pb....b.
+...gb.bB
+.l..o.l.
+t......r
+.l1.2.t.
+--34.---
+"""
+
+[[arrive]]
+round = 2
+at = "A"
+who = "bones"
+
+[[arrive]]
+round = 2
+at = "B"
+who = "witch"
+
+[[arrive]]
+round = 3
+at = "A"
+who = "archer"
+
+[[arrive]]
+round = 3
+at = "B"
+who = "bomber"
+
+[[arrive]]
+round = 4
+at = "B"
+who = "guard"
+
+[[hints]]
+until = "end"
+text = "Powder bursts when anything hits it.\nPush it to them, or push them to it."

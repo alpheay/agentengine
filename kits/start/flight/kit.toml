@@ -1,0 +1,43 @@
+about = "A whole flying game: a race through rings in five places (a valley in the morning, a red canyon with old arches, the rocks of a broken moon, a winter night, the canyon of a space station with gates that open and close) against three pilots of the computer who stay near. The middle of a ring and the slipstream of the others fill the boost, a close call is worth something, a roll dodges, and whoever crashes flies on at once. Three classes, stars, and flying alone for the best lap. A course is a file with the points of its rings. Small: about 900 lines, made to be read."
+tags = ["start", "game", "flying", "flight", "plane", "ship", "space", "race", "racing", "rings", "boost", "canyon", "asteroids", "laps", "arcade", "fast", "small"]
+world = "space"
+made = "The code, the courses, the pilots, the rings, the station and the texts. `art/windows.py` makes the windows of the station and `art/nebula.py` the sky in space. The icon and the pictures of the courses are taken from this game with `agentengine shot`."
+needs = [
+    "level/nature",
+    "level/space",
+    "light/day",
+    "light/golden",
+    "light/night",
+    "material/ground",
+    "move/flight",
+    "music/menu",
+    "music/race",
+    "music/victory",
+    "sound/ambience",
+    "sound/engines",
+    "sound/ui",
+    "sound/world",
+    "system/menus",
+    "ui/hud",
+    "vehicle/ships",
+]
+use = """
+agentengine new my-game --start flight      # Then read AGENTS.md of the new game: it has the map and the commands.
+
+# A course is a file, such as `assets/scenes/belt.toml`: the middles of the rings, and what is around the way.
+[entities.course.course]
+laps = 2
+ring = 8
+points = [[0, 0, 0], [0, 6, -125], [-45, 22, -240], [-150, 34, -300], [-265, 22, -285]]   # In metres, and back again.
+rocks = { put = ["space/asteroid-1"], many = 400, clear = 10, far = 130, size = [0.5, 6], seed = 4 }
+
+// Without any code: courses, pilots (`assets/pilots`), speed and classes (`assets/rules.toml`), and all texts.
+// `cargo test courses -- --ignored --nocapture` races on every course in every class: seconds, missed rings and crashes.
+"""
+
+[picture]
+script = """
+scene station
+until race/clock > 0.6 --max 900
+step 160
+"""

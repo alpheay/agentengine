@@ -1,0 +1,12 @@
+# A small task. The game counts the hens that are in the coop: src/folk.rs.
+title = "Four hens"
+about = "Farmer Moss has mended the hole in his fence. The hens were outside."
+giver = "moss"
+reward = { heart-piece = 1 }
+[[steps]]
+collect = "hen"
+count = 4
+text = "Carry the hens into the coop behind the farm"
+[[steps]]
+talk = "moss"
+text = "Tell Farmer Moss"

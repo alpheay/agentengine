@@ -1,0 +1,12 @@
+# The first one: three steps, and one sees what this is about.
+title = "A place for everything"
+best = 3
+tells = "The chair belongs on the blue place. Push it there."
+rows = """
+#######
+#2.11.#
+#.....#
+#@.c.C#
+#.....#
+#######
+"""

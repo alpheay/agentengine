@@ -1,0 +1,19 @@
+# High up, where it snows and the wind blows.
+extends = "land/any"
+spawned = true
+parts.camera.camera2.background = "#3f7fc4"
+parts.behind = { prefab = "platformer/behind-hills", at = [0, 4] }
+parts.snowfall = { emitter = { effect = "snowfall", layer = 30 }, parallax = { factor = [0, 0] } }
+parts.place = { prefab = "ambience-wind" }
+music = { name = "platformer" }
+[stage]
+ground = "snow"
+plants = ["things:snow-heap", "things:snow-heap"]
+wild = 0.12
+air = "#ffffff2c"
+[stage.haze]                         # Deep blue, so that snow is what shines.
+near = "#a3cdf2f0"
+middle = "#72abe2f0"
+far = "#5c98d6f0"
+clouds = "#86b9e8f0"
+clouds-far = "#5490d2f0"

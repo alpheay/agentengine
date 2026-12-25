@@ -1,0 +1,33 @@
+# The sixth night: the dead rise out of the ground, on all sides, also inside of the fence.
+pause = 1
+most = 16
+every = 0.8
+shows = "spawn"
+effect = "wave-come"
+sound = "summon"
+stays = 5
+safe = 0.6
+changes.enemy.hunts = "player"
+places = ["grave"]
+
+[[waves]]
+name = "Bones"
+foes = [{ prefab = "valley/bones", count = 12 }]
+
+[[waves]]
+name = "Fire carriers"
+pause = 4
+foes = [
+    { prefab = "valley/bones", count = 8 },
+    { prefab = "foes/bomber", count = 6, after = 2, every = 1.5 },
+]
+
+[[waves]]
+name = "The violet light"
+pause = 4
+special = true
+foes = [
+    { prefab = "foes/skeleton-mage", count = 3, every = 5 },
+    { prefab = "valley/bones", count = 12, after = 1, every = 1.2 },
+    { prefab = "foes/bomber", count = 5, after = 8, every = 2 },
+]

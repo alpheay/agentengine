@@ -1,0 +1,89 @@
+# What the panel (F1 in the window, or `agentengine tune`) offers first. The values themselves are in their own files.
+ask = "Play the first three levels. Is every step quick and soft, and is going back never a nuisance?"
+
+[[dial]]
+group = "Steps"
+name = "A step"
+path = "tune.toml/step"
+min = 4
+max = 24
+unit = "ticks"
+hint = "From one cell to the next. Below 8 it is hectic, above 14 somebody who knows the way has to wait."
+
+[[dial]]
+group = "Steps"
+name = "Sliding"
+path = "tune.toml/slide"
+min = 2
+max = 16
+unit = "ticks"
+hint = "The same for each cell on ice and on a loose rug."
+
+[[dial]]
+group = "Steps"
+name = "Going back"
+path = "tune.toml/back"
+min = 2
+max = 16
+unit = "ticks"
+hint = "The same for a step that is taken back. Hold the key."
+
+[[dial]]
+group = "Steps"
+name = "Until it goes back by itself"
+path = "tune.toml/back_wait"
+min = 6
+max = 40
+unit = "ticks"
+hint = "How long the key is held first."
+
+[[dial]]
+group = "Steps"
+name = "Hop"
+path = "tune.toml/hop"
+min = 0
+max = 0.8
+unit = "m"
+
+[[dial]]
+group = "How strict it is"
+name = "Three stars"
+path = "tune.toml/ease/1/three"
+min = 0
+max = 100
+unit = "%"
+hint = "More steps than the best way, and still three stars, in the usual game."
+
+[[dial]]
+group = "How strict it is"
+name = "Two stars"
+path = "tune.toml/ease/1/two"
+min = 0
+max = 200
+unit = "%"
+
+[[dial]]
+group = "How strict it is"
+name = "Battery of the gentle game"
+path = "tune.toml/ease/0/power"
+min = 0
+max = 200
+unit = "%"
+hint = "How much more it holds. The levels of the attic show it."
+
+[[dial]]
+group = "The picture"
+name = "Lens"
+path = "camera/camera/fov"
+min = 12
+max = 60
+unit = "degrees"
+hint = "Narrow is like a doll's house, wide is near. The next level stands right in the picture again."
+
+[[dial]]
+group = "The picture"
+name = "Light on the title"
+path = "light/sky/sun_energy"
+min = 0
+max = 4
+hint = "Each room has a light of its own, in assets/prefabs/puzzle."

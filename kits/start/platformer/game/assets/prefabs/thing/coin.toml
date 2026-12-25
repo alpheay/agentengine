@@ -1,0 +1,4 @@
+extends = "platformer/coin"
+spawned = true
+gift = "Coin"
+sprite.lighting = "unlit"

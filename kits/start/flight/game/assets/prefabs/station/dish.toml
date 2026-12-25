@@ -1,0 +1,21 @@
+# An antenna that looks up to the planet, and turns.
+spawned = true
+[parts.foot]
+at = [0, 3, 5]
+mesh.rounded_box = { size = [9, 6, 9], radius = 0.6 }
+material = { color = "#66748f", roughness = 0.5 }
+[parts.head]
+at = [0, 9, 5]
+slides = { seconds = 1, turn = [0, 9, 0] }
+[parts.head.parts.neck]
+mesh.cylinder = { radius = 1.4, height = 8 }
+material = { color = "#39424f", metallic = 0.5, roughness = 0.45 }
+[parts.head.parts.plate]
+at = [0, 7, -3]
+transform.rotation = [-55, 0, 0]
+mesh.cone = { radius = 9, height = 4 }
+material = { color = "#e9edf4", roughness = 0.4 }
+[parts.head.parts.tip]
+at = [0, 10.5, -8]
+mesh.ball.radius = 0.8
+material = { color = "#201010", emission = "#ff5a4a", energy = 3, shadow = false }

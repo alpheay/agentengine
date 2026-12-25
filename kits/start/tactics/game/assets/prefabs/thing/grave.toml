@@ -1,0 +1,25 @@
+# A gravestone that has sunk a little to one side, with moss at its foot.
+spawned = true
+[parts.stone]
+at = [0, 0.42, 0]
+transform.rotation = [-6, 0, 5]
+mesh.rounded_box = { size = [0.92, 0.95, 0.22], radius = 0.06 }
+material = { like = "rock", color = "#c3c2cd" }
+[parts.stone.parts.top]
+at = [0, 0.46, 0]
+transform.rotation = [90, 0, 0]
+mesh.cylinder = { radius = 0.45, height = 0.21 }
+material = { like = "rock", color = "#c3c2cd" }
+[parts.stone.parts.cross]
+at = [0, 0.38, 0.115]
+mesh.box.size = [0.09, 0.5, 0.03]
+material = { color = "#55525f", roughness = 1 }
+[parts.stone.parts.arm]
+at = [0, 0.46, 0.115]
+mesh.box.size = [0.32, 0.09, 0.03]
+material = { color = "#55525f", roughness = 1 }
+[parts.heap]
+at = [0, -0.05, 0.42]
+transform.scale = [1, 0.35, 1.2]
+mesh.ball.radius = 0.5
+material = { like = "dirt", color = "#a08672" }

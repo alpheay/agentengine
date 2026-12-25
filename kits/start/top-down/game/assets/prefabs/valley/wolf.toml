@@ -1,0 +1,5 @@
+# A wolf that is after the ranger.
+extends = "foes/wolf"
+spawned = true
+health.most = 42
+enemy = { sight = 40, flees = 0 }

@@ -1,0 +1,79 @@
+ask = "Play the first two nights. Is the bow a joy in the hand, and do you look forward to the evening?"
+
+[[dial]]
+name = "How fast you run"
+path = "game.toml/ranger/run"
+min = 3
+max = 7
+unit = "m/s"
+group = "You"
+
+[[dial]]
+name = "How fast you walk while you aim"
+path = "game.toml/ranger/aims"
+min = 0.3
+max = 1
+hint = "The part of the run that is left."
+group = "You"
+
+[[dial]]
+name = "Bow, ticks until it shoots"
+path = "game.toml/ranger/draw"
+min = 8
+max = 60
+hint = "A second has 60."
+group = "You"
+
+[[dial]]
+name = "Bow, harm"
+path = "game.toml/ranger/harm"
+min = 10
+max = 60
+hint = "A wolf has 42."
+group = "You"
+
+[[dial]]
+name = "Storm, harm until it is loaded"
+path = "game.toml/storm/loads"
+min = 100
+max = 900
+group = "You"
+
+[[dial]]
+name = "Length of a day"
+path = "game.toml/day/lasts"
+min = 20
+max = 180
+unit = "s"
+group = "The valley"
+
+[[dial]]
+name = "How long the fire lasts"
+path = "game.toml/fire/lasts"
+min = 40
+max = 300
+unit = "s"
+hint = "Without a new log, and if nobody strikes at it."
+group = "The valley"
+
+[[dial]]
+name = "Light of the fire"
+path = "game.toml/fire/light"
+min = 2
+max = 20
+group = "The valley"
+
+[[dial]]
+name = "Health of all foes, as Ranger"
+path = "levels.toml/levels/1/foes"
+min = 0.3
+max = 3
+group = "The night"
+
+[[dial]]
+name = "How hard they hit, as Ranger"
+path = "levels.toml/levels/1/harm"
+min = 0.2
+max = 3
+hint = "Both count for those who come after the change."
+group = "The night"

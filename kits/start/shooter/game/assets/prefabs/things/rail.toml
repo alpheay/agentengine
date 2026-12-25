@@ -1,0 +1,11 @@
+# The rail of a gallery. Shots pass between its bars.
+spawned = true
+extends = "base/rail"
+[collider]
+offset = [0, 0, 0.04]
+[collider.shape.compound]
+parts = [
+    { shape.box.size = [3, 0.14, 0.08], offset = [0, 1.02, 0] },
+    { shape.box.size = [3, 0.07, 0.05], offset = [0, 0.55, 0] },
+    { shape.box.size = [3, 0.14, 0.08], offset = [0, 0.07, 0] },
+]

@@ -1,0 +1,4 @@
+# A crate in a colour of its own, so that it is not taken for heavy furniture.
+spawned = true
+mesh.model.file = "models/home/crate.glb"
+look.colors = { "#9b5843" = "#8a62d0" }

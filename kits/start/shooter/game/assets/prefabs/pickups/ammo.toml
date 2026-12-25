@@ -1,0 +1,5 @@
+# A box with shots for every weapon that the player has.
+spawned = true
+extends = "pickup"
+pickup = { what = "ammo", look = "things/ammo", height = 0.35, sound = "magazine-in" }
+parts.shine.emitter.tint = "#ffb340"

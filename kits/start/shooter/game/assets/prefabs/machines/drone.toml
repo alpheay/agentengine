@@ -1,0 +1,9 @@
+# Hovers above, shoots three times when its light has charged, and jumps aside when somebody aims well. Few points of
+# health: the pistol and the rifle are for it.
+spawned = true
+extends = "foes/drone"
+transform.position = [0, 1.4, 0]
+health = { most = 40 }
+enemy = { hovers = 1.5, run = 5, walk = 3.2, sight = 22 }
+foe = { points = 100, dodges = 0.55, lies = 0.5, drops = { "pickups/ammo" = 0.25 } }
+parts.gun.gun.harm = 6

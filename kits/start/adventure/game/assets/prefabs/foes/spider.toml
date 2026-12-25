@@ -1,0 +1,12 @@
+# A spider that spits.
+spawned = true
+sprite = { image = "sprites/foes/spider.webp", layer = 2, by_y = true, lighting = "shadowless" }
+sprite_animation = { clip = "idle" }
+character2 = { top_down = true, gravity_scale = 0 }
+collider2 = { shape.ball.radius = 0.3, offset = [0, 0.15], friction = 0, layers = "foe", hits = "!hero" }
+health = { most = 20, team = "foes" }
+enemy_flat = { does = "shoots", speed = 0.9, sight = 7, harm = 8, windup = 0.7, rest = 1.8, shot = { speed = 4.6, harm = 10 }, clips = ["idle", "walk", "hurt", "die"] }
+
+[parts.shadow]
+at = [0, 0.05]
+sprite = { image = "sprites/town/things.webp", frame = "shadow", layer = 1, tint = "#ffffff60" }

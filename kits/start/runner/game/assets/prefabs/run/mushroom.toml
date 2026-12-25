@@ -1,0 +1,4 @@
+# It throws the runner up. `height` is in cells.
+spawned = true
+sprite = { image = "sprites/pixel/things.webp", frame = "mushrooms", size = [1.6, 1], layer = 2 }
+throws = { height = 6 }

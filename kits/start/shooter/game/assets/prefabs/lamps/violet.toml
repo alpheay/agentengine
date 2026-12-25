@@ -1,0 +1,5 @@
+# For a laboratory in which nobody should stay for long.
+spawned = true
+extends = "lamps/low"
+parts.panel.material.emission = "#c9a8ff"
+parts.light.light.color = "#9a6bff"

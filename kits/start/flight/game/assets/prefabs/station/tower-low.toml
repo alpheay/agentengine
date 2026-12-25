@@ -1,0 +1,7 @@
+# The same house, half in the wall.
+extends = "station/tower"
+spawned = true
+parts.block.at = [0, 3, 4]
+parts.cap.at = [0, 19, 4]
+parts.mast.at = [3, 29, 4]
+parts.lamp.at = [3, 38.4, 4]

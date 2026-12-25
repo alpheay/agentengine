@@ -1,0 +1,14 @@
+# The guardian below the old temple, four units wide. What he does is in src/guardian.rs.
+spawned = true
+transform2 = {}
+guardian = { hall = [5.2, 2.6] }
+collider2 = { shape.ball.radius = 1.5, offset = [0, 0.9], friction = 0 }
+health = { most = 420, team = "guardian", mercy = 4 }
+bar = { on = false }
+speaker = { name = "The Guardian", color = "#3f7d3a", voice = "combat/brute-hurt", pitch = 0.55, portrait = "sprites/faces/broom.webp", head = 3.6 }
+[parts.shadow]
+at = [0, 0.1]
+sprite = { image = "sprites/broom.webp", frame = "shade", layer = 1, tint = "#ffffff70" }
+[parts.body]
+sprite = { image = "sprites/broom.webp", layer = 2, by_y = true, lighting = "shadowless" }
+sprite_animation = { clip = "idle" }

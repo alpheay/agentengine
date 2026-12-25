@@ -1,0 +1,4 @@
+# One of the trees near the paths. Each is an entity, so it fades when it hides the ranger.
+extends = "nature/oak-small"
+spawned = true
+look.texture = "textures/nature/autumn.webp"

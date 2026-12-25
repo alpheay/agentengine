@@ -1,0 +1,8 @@
+# Nils. What they say is in assets/dialogues/nils.txt.
+extends = "town/boy"
+spawned = true
+collider2 = { layers = "folk", hits = "!hero" }
+walks = { faces = "four", clips = ["idle", "walk"], walk = 2 }
+usable = { text = "Talk", at = [0, 0.8, 0], reach = 2.1 }
+speaker = { name = "Nils", talk = "nils", color = "#3d7fae", voice = "ui/letter-high", pitch = 1.2, portrait = "sprites/faces/nils.webp", head = 1.35 }
+stroll = { far = 1.2, speed = 1.1, rests = 5 }

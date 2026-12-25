@@ -1,0 +1,6 @@
+# One of the bubbles that fly when the guardian calls.
+spawned = true
+transform2 = {}
+sprite = { image = "sprites/stuff.webp", size = [0.8, 0.8], layer = 3, lighting = "unlit" }
+sprite_animation = { clip = "bubble" }
+enemy_shot = { radius = 0.28, left = 2.6 }

@@ -1,0 +1,13 @@
+# The battery holds so many steps, and the green ring in the floor fills it again.
+title = "Every step counts"
+best = 16
+tells = "Each step takes power from the battery. The green ring fills it."
+power = 12
+rows = """
+########
+#....1.#
+#.3.r.2#
+#...+..#
+#.31.@R#
+########
+"""

@@ -1,0 +1,11 @@
+title = "The plant wants light"
+best = 13
+tells = "Things can be pushed, but never pulled. {undo} takes a step back, as often as you like."
+rows = """
+#######
+#C..11#
+#..c.P#
+#@.p..#
+#.....#
+#######
+"""

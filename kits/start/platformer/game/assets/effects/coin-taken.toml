@@ -1,0 +1,16 @@
+about = "A small ring of light where a coin was."
+duration = 0.05
+loop = false
+flat = true
+[emitters.sparks]
+burst = 9
+shape = { sphere = { radius = 0.12 } }
+direction = [0, 1, 0]
+spread = 180
+lifetime = [0.2, 0.42]
+speed = [2, 4.5]
+drag = 5
+size = { value = [0.1, 0.2], over_life = [1, 0] }
+color = { any = ["#fff7c9", "#ffd84d", "#ffffff"] }
+alpha = 1
+texture = "disc"

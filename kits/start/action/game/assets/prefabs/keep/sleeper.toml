@@ -1,0 +1,7 @@
+# A skeleton that sits at a table, until it notices somebody.
+extends = "foes/skeleton"
+spawned = true
+sleeps = {}
+holds = { loot = ["coin", "coin"], chance = 0.6 }
+# He wakes who sits at his table, and not the whole hall.
+enemy = { sight = 5, angle = 200, near = 2.6, calls = 3.4, hears = 0.5 }

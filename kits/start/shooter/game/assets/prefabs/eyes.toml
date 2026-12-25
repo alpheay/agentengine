@@ -1,0 +1,9 @@
+# The eyes of the player, with his arms and a lamp that a cue switches on: `sets.eyes.parts`.
+spawned = true
+extends = "camera-eyes"
+camera.far = 4000
+# Lower and farther than usual, so that the weapon leaves the middle of the picture free.
+parts.hands = { prefab = "hands/knight", at = [0.06, -1.34, -0.5], hands = {} }
+[parts.torch]
+at = [-0.25, 0.15, 0.1]
+light = { color = "#e8f0ff", energy = 0, range = 24, spot = 24 }

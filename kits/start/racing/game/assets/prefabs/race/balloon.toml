@@ -1,0 +1,25 @@
+# A hot-air balloon, twelve metres wide. It hangs in the sky, so that one knows from afar where one is.
+spawned = true
+sway = {}
+[parts.hull]
+at = [0, 9, 0]
+mesh.ball.radius = 6
+transform.scale = [1, 1.12, 1]
+material = { color = "#e8453c", roughness = 0.6 }
+[parts.belt]
+at = [0, 9, 0]
+mesh.cylinder = { radius = 6.06, height = 2.4 }
+material = { color = "#fff3dc", roughness = 0.6 }
+[parts.neck]
+at = [0, 2.7, 0]
+mesh.cone = { radius = 3.9, height = 4.4 }
+transform.rotation = [180, 0, 0]
+material = { color = "#ffb938", roughness = 0.6 }
+[parts.rope]
+at = [[0.7, 0, 0.7], [-0.7, 0, 0.7], [0.7, 0, -0.7], [-0.7, 0, -0.7]]
+mesh.box.size = [0.08, 3, 0.08]
+material = { color = "#5a4632" }
+[parts.basket]
+at = [0, -2, 0]
+mesh.rounded_box = { size = [1.9, 1.4, 1.9], radius = 0.15 }
+material = { color = "#9a6a3c", roughness = 0.9 }

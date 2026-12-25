@@ -1,0 +1,8 @@
+# A thing of the bag. `cell` is its picture in `sprites/items.webp`, column and row, and `worth` its price.
+name = "Straw hat"
+text = "A hat of the Silent Post. Nobody hears one coming in it. It takes a little from each blow."
+kind = "wear"
+rank = 1
+cell = [1, 3]
+place = "head"
+adds = { armour = 2 }

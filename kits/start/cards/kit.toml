@@ -1,0 +1,54 @@
+about = "A whole game with cards: a duel over a small island of hexagons, on a wooden table by candlelight. Drag a being to a cell and it takes every weaker foe beside it; whoever holds more of the island after the last round wins. Five foes with a deck, a land and a character of their own, a card of theirs after each victory, and a long evening for a high score. 22 cards, whose texts are made of what they do. The board shows what a card would do before you let go."
+tags = ["start", "game", "cards", "card game", "deck", "duel", "board game", "hexagons", "turn based", "tactics", "opponent", "ai", "cozy", "table", "flat", "2d"]
+world = "flat"
+made = "Table and candle are drawn by art/table.py. The icon is a picture of this game."
+needs = [
+    "feel/queue",
+    "flat/board",
+    "flat/cards",
+    "flat/icons",
+    "flat/platformer",
+    "music/menu",
+    "music/puzzle",
+    "sound/ambience",
+    "sound/ui",
+    "sound/world",
+    "system/menus",
+    "system/saves",
+    "ui/adventure",
+    "ui/prompts",
+]
+use = """
+agentengine new my-game --start cards      # Then read AGENTS.md of the new game: it has the map and the commands.
+
+// A card is a few lines in `assets/cards.toml` and no code. Its text is made of what it does:
+//   [owl]
+//   name = "Owl"
+//   cost = 3
+//   strength = 3
+//   does = ["flies", { draws = 1 }]
+//   image = "sprites/platformer/bee.webp"
+// `agentengine describe Does` has everything a card can do. A new effect is a line in `Does` and one in `Isle::play` of
+// `src/rules.rs`: preview, foes and bots know it then.
+// A duel is a file in `assets/duels`: an island of letters, a deck, how the foe thinks, and what it says.
+// `DUELS=200 cargo test odds -- --nocapture` tells how often a beginner, an average and a good player win each of them.
+"""
+
+[picture]
+script = """
+step 60
+send {menu: {play: "Two Shores"}}
+until duel/turn == 0 --max 1200
+step 160
+send {play: {card: snail, at: [4, 2]}}
+step 90
+send end
+until duel/turn == 0 --max 3000
+step 260
+input pointer 640 640
+step 30
+press mouse left
+step 3
+input pointer 676 330
+step 16
+"""

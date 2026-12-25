@@ -1,0 +1,38 @@
+# The pages, how hard the foes are, a card by drag and one by clicks. `agentengine test` plays it in a game of its own.
+step 60
+expect menus/page == title
+expect ease == 1
+act ease/friendly click
+step 5
+expect ease == 0
+act title/entries/play click
+until duel/turn == 0 --max 1200
+step 120
+expect foe == 1-mim
+expect duel/round == 1
+# Put it back, then end the turn with the button.
+press right
+step 5
+expect focus == 0
+press drop
+step 5
+expect held == false
+act turn/end click
+step 5
+expect duel/turn == 1
+until duel/turn == 0 --max 3000
+step 200
+expect duel/round == 2
+press pause
+step 20
+expect menus/page == pause
+act pause/entries/resume click
+step 30
+expect menus/page == game
+press pause
+step 20
+act pause/entries/leave click
+step 20
+act question/yes click
+step 200
+expect menus/page == title

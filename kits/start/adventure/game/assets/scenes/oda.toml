@@ -1,0 +1,89 @@
+# Where Grandma Oda lives.
+# In `plan` `#` is a wall and `,` the floor. `D` is the way out, and all other letters mark places for what is below.
+[values]
+plan = '''
+#############
+#,,,,,,,,,,,#
+#,,,,,,,,,,,#
+#,,,,,,,,,,,#
+#,,,,,,,,,,,#
+#,,,,,,,,,,,#
+#,,,,,,,,,,,#
+#,,,,,,,,,,,#
+######D######
+'''
+
+[entities.place]
+place = { name = "Grandma Oda", text = "Please come in. It is always open", music = "explore", heat = 0.55 }
+ambient2 = { color = "#ffe7d0", energy = 0.8 }
+
+[entities.camera]
+at = [6.5, 4.5]
+camera2 = { height = 11.25, background = "#1c1512", pixel_perfect = "snap", limits = { position = [-3.5, -1.125], size = [20, 11.25] } }
+
+[entities.land]
+solid = {}
+[entities.land.tilemap]
+sets = ["sprites/rooms.webp"]
+[[entities.land.tilemap.layers]]
+cells = { at = [0, 0], rows = "$plan", legend = { "#" = ".", "." = ".", "*" = "parquet" } }
+[[entities.land.tilemap.layers]]
+layer = 1
+order = 0.1
+cells = { at = [0, 0], rows = "$plan", legend = { "#" = "wall-cream", "*" = "." } }
+
+[entities.out]
+prefab = "door"
+at = [6.5, 0.35]
+door = { to = "village/oda-door", way = [0, -1], sound = "world/door-close" }
+[entities.bed]
+at = [2.2, 6.1]
+sprite = { image = "sprites/stuff.webp", frame = "bed-blue", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [1.8, 2.4], offset = [0, 1.2] }
+[entities.books]
+at = [5.2, 7.6]
+sprite = { image = "sprites/stuff.webp", frame = "bookcase", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [1.9, 0.7], offset = [0, 0.35] }
+[entities.dresser]
+at = [8.2, 7.7]
+sprite = { image = "sprites/stuff.webp", frame = "dresser", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [1.9, 0.6], offset = [0, 0.3] }
+[entities.plant]
+at = [11.3, 7.4]
+sprite = { image = "sprites/stuff.webp", frame = "plant", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [0.6, 0.4], offset = [0, 0.2] }
+[entities.rug]
+at = [6.6, 2.2]
+sprite = { image = "sprites/stuff.webp", frame = "rug-straw", layer = 1, order = 0.3, lighting = "shadowless" }
+[entities.table]
+at = [8.4, 3.5]
+sprite = { image = "sprites/stuff.webp", frame = "log-table", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [1.5, 0.8], offset = [0, 0.4] }
+[entities.cake]
+at = [8.4, 4.3]
+sprite = { image = "sprites/stuff.webp", frame = "cake", layer = 2, by_y = true, order = 0.8, lighting = "shadowless" }
+usable = { text = "Look", at = [0, -0.6, 0], reach = 1.5 }
+speaker = { name = "A small cake", talk = "small/cake", voice = "", portrait = "" }
+[entities.chair]
+at = [[7.0, 3.6], [9.9, 3.6]]
+sprite = { image = "sprites/stuff.webp", frame = "stool", layer = 2, by_y = true, lighting = "shadowless" }
+[entities.cupboard]
+at = [10.2, 7.6]
+sprite = { image = "sprites/stuff.webp", frame = "cupboard", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [0.9, 0.6], offset = [0, 0.3] }
+[entities.candle]
+at = [8.4, 4.6]
+light2 = { color = "#ffc070", radius = 5, energy = 0.32, shadows = false }
+[entities.evening]
+at = [2.4, 7]
+light2 = { color = "#ffc070", radius = 4, energy = 0.23, shadows = false }
+[entities.oda]
+prefab = "folk/oda"
+at = [5.6, 4.6]
+only = { when = "not quest.answer.new and not party" }
+[entities.cat]
+prefab = "town/cat-white"
+at = [3.6, 2.6]
+[entities.pot]
+prefab = "pot"
+at = [[1.7, 1.4], [11.3, 1.4]]

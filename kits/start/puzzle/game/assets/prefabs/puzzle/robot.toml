@@ -1,0 +1,8 @@
+# The small robot. Its part `body` hops, and the shadow stays on the floor.
+spawned = true
+[on_grid]
+player = true
+[parts.body.parts.figure]
+prefab = "robot"
+remove = ["character", "collider", "feet", "turns"]
+transform.scale = [0.82, 0.82, 0.82]

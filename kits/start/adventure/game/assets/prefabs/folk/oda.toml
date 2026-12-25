@@ -1,0 +1,13 @@
+# Grandma Oda. What she says is in assets/dialogues/oda.txt.
+spawned = true
+sprite = { image = "sprites/oda.webp", layer = 2, by_y = true, lighting = "shadowless" }
+sprite_animation = { clip = "idle-down" }
+character2 = { top_down = true, gravity_scale = 0 }
+collider2 = { shape.ball.radius = 0.3, offset = [0, 0.15], friction = 0, layers = "folk" }
+walks = { faces = "four", clips = ["idle", "walk"], walk = 2 }
+usable = { text = "Talk", at = [0, 0.8, 0], reach = 2.1 }
+speaker = { name = "Grandma Oda", talk = "oda", color = "#8a5fae", voice = "ui/letter", pitch = 0.9, portrait = "sprites/faces/oda.webp", head = 1.35 }
+
+[parts.shadow]
+at = [0, 0.05]
+sprite = { image = "sprites/town/things.webp", frame = "shadow", layer = 1, tint = "#ffffff60" }

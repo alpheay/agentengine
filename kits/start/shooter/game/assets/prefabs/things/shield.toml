@@ -1,0 +1,10 @@
+# The field that keeps the air on the roof, and everybody who jumps too well. Only its upper edge is seen. One side of it,
+# 3 metres above the floor:
+# `transform.scale = [57, 1, 1]` makes it as long as the wall below it.
+spawned = true
+collider.shape.box.size = [1, 10, 0.3]
+surface = "metal"
+[parts.edge]
+at = [0, 5, 0]
+mesh.box.size = [1, 0.06, 0.06]
+material = { color = "#101418", emission = "#8fd0ff", energy = 1.6, shadow = false }

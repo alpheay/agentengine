@@ -1,0 +1,4 @@
+# The hero in the dark, with a lamp.
+extends = "player"
+spawned = true
+parts.lamp = { at = [0, 0.95], light2 = { color = "#ffe3b0", radius = 5.6, energy = 0.95, shadows = false } }

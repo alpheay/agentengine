@@ -1,0 +1,5 @@
+letter = "l"
+prefab = "home/lamp"
+size = 0.95
+turn = 180
+color = "#ffc85a"

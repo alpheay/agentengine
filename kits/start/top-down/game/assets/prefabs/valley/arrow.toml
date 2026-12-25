@@ -1,0 +1,6 @@
+# An arrow of the ranger. It is larger and thicker than a real one, so that it is seen, and a near miss is a hit.
+extends = "shots/arrow"
+spawned = true
+transform.scale = [1.5, 1.5, 1.5]
+shot = { thick = 0.2, sticks = 6 }
+parts.air.emitter.effect = "arrow-trail"

@@ -1,0 +1,21 @@
+# Hangs in the arch over the start: three lamps, which `src/view.rs` switches on.
+spawned = true
+[parts.board]
+at = [0, 5.05, 0.75]
+mesh.rounded_box = { size = [3.9, 1.25, 0.3], radius = 0.14 }
+material = { color = "#1b1e26", roughness = 0.6 }
+[parts.lamp-1]
+at = [-1.2, 5.05, 0.9]
+mesh.cylinder = { radius = 0.44, height = 0.12 }
+transform.rotation = [90, 0, 0]
+material = { color = "#16181c", roughness = 0.4 }
+[parts.lamp-2]
+at = [0, 5.05, 0.9]
+mesh.cylinder = { radius = 0.44, height = 0.12 }
+transform.rotation = [90, 0, 0]
+material = { color = "#16181c", roughness = 0.4 }
+[parts.lamp-3]
+at = [1.2, 5.05, 0.9]
+mesh.cylinder = { radius = 0.44, height = 0.12 }
+transform.rotation = [90, 0, 0]
+material = { color = "#16181c", roughness = 0.4 }

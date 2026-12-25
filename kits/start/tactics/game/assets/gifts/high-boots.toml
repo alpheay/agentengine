@@ -1,0 +1,5 @@
+name = "Light boots"
+about = "Tam walks 2 cells more."
+icon = "boot"
+who = "ranger"
+add = { "body/steps" = 2 }

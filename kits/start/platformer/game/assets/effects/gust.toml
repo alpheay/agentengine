@@ -1,0 +1,26 @@
+about = "Wind to the right, in a square of three units."
+duration = 1
+warm_up = 1.5
+flat = true
+[emitters.lines]
+rate = 5
+shape = { box = { size = [3, 2.8, 0] } }
+direction = [1, 0, 0]
+lifetime = [0.35, 0.7]
+speed = [7, 10]
+size = { value = [0.045, 0.08] }
+draw = { stretched = { by_speed = 0.13 } }
+color = "#ffffff"
+alpha = { value = 0.8, over_life = [[0, 0], [0.3, 1], [0.7, 1], [1, 0]] }
+texture = "disc"
+[emitters.flakes]
+rate = 2.5
+shape = { box = { size = [3, 2.6, 0] } }
+direction = [1, 0, 0]
+spread = 6
+lifetime = [0.6, 1.1]
+speed = [4, 7]
+size = { value = [0.08, 0.18] }
+color = "#ffffff"
+alpha = { value = 0.95, over_life = [[0, 0], [0.2, 1], [0.8, 1], [1, 0]] }
+texture = "disc"

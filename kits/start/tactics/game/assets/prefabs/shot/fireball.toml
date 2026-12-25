@@ -1,0 +1,7 @@
+# A ball of fire on its way.
+spawned = true
+mesh.ball.radius = 0.16
+material = { color = "#ffd08a", emission = "#ff9a3a", energy = 8, shadow = false }
+light = { color = "#ff9a40", energy = 3, range = 6 }
+[parts.flames]
+emitter = { effect = "fire", scale = 0.5 }

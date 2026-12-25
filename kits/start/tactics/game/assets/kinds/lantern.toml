@@ -1,0 +1,12 @@
+# The dead want to put these out. Each that still burns at the end is one more gift to choose from.
+name = "Lantern"
+about = "The dead want to put it out. Each one that burns at the end is one more gift to choose from."
+letter = "l"
+prefab = ["thing/lantern"]
+body = { health = 2, heavy = true }
+
+[show]
+icon = "star"
+effect = "glass"
+lands = "glass-break"
+height = 2.7

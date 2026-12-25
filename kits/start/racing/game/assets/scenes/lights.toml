@@ -1,0 +1,103 @@
+# Rainy Lights: a city at night. The wet road shines, and it holds less.
+[entities.sky]
+prefab = "light-night"
+sky = { fog = 170, lamps = 60, picture = "skies/overcast.jpg", strength = 0.13, color = "#1b2545", ambient_color = "#5d74b8", sun_color = "#9fb8ff", halo = 0.35, exposure = 0.2 }
+
+[entities.ground]
+at = [-20, -0.02, -40]
+mesh.plane.size = [700, 700]
+material = { like = "asphalt", color = "#8790a6", wet = 0.75 }
+solid = {}
+
+[entities.circuit]
+[entities.circuit.course]
+way = """
+4 straight, left, boost, straight, tight right, straight, right, boxes, 3 straight, right, straight, tight left,
+tight right, 2 straight, right, up, straight, down, straight, wide left, boxes, tight left, tight right, left,
+2 straight, short, left, 2 straight, short
+"""
+rails = "curves"
+laps = 3
+par = 33.8
+grip = 0.88
+wet = 0.72
+views = [[225, 5, 5], [430, -6, 7], [-34, -6, 3]]
+
+[[entities.circuit.course.along]]
+put = ["race/coin"]
+at = [30, 37, 44, 51, 250, 258, 266, 274, 440, 448, 456, 610, 618, 626, 740, 748, 756]
+side = [-1.6]
+high = 0
+[[entities.circuit.course.along]]
+put = ["race/lamp"]
+from = -46
+to = 800
+every = 27
+side = [6.9]
+high = 0
+[[entities.circuit.course.along]]
+put = ["race/neon"]
+at = [122, 292, 640]
+toward = "ahead"
+high = 0
+# Shops along the straight streets, close to the road.
+[[entities.circuit.course.along]]
+put = ["race/shop", "race/shop-blue", "race/shop-green", "race/shop-orange"]
+at = [-44, -33, -22, -11, 0, 11, 54, 65, 76]
+side = [12.5, -12.5]
+high = -0.08
+[[entities.circuit.course.along]]
+put = ["race/shop-orange", "race/shop-green", "race/shop", "race/shop-blue"]
+at = [116, 128, 140, 222, 234, 246, 258, 270, 282, 366, 398, 410, 560, 572, 664, 750, 762]
+side = [12.5]
+high = -0.08
+[[entities.circuit.course.along]]
+put = ["race/shop-green", "race/shop-blue", "race/shop-orange", "race/shop"]
+at = [128, 140, 222, 234, 246, 258, 270, 282, 398, 410, 750, 762]
+side = [-12.5]
+high = -0.08
+[[entities.circuit.course.along]]
+put = ["track/barrier", "track/cone", "track/box", "track/tyres"]
+at = [100, 176, 330, 352, 382, 436, 590, 640, 684, 700, 726, 790]
+side = [8.6]
+high = -0.08
+
+# The city around it.
+[entities.city.parts]
+a = { prefab = "race/tower", at = [18, 0, -8], transform.rotation = [0, 90, 0] }
+b = { prefab = "race/tower-blue", at = [18, 0, -88], transform.rotation = [0, 90, 0] }
+c = { prefab = "race/tower-green", at = [18, 0, 24], transform.rotation = [0, 90, 0] }
+d = { prefab = "race/tower-blue", at = [-19, 0, -4], transform.rotation = [0, -90, 0] }
+e = { prefab = "race/tower", at = [-19, 0, -62], transform.rotation = [0, -90, 0] }
+f = { prefab = "race/tower-green", at = [-38, 0, -78], transform.rotation = [0, 180, 0] }
+g = { prefab = "race/tower", at = [-30, 0, -122], transform.rotation = [0, 0, 0] }
+h = { prefab = "race/tower-blue", at = [-6, 0, -126], transform.rotation = [0, 180, 0] }
+i = { prefab = "race/tower-green", at = [20, 0, -170] }
+j = { prefab = "race/tower", at = [-4, 0, -172] }
+k = { prefab = "race/tower-blue", at = [-28, 0, -170] }
+l = { prefab = "race/tower", at = [-52, 0, -172] }
+m = { prefab = "race/tower-blue", at = [-92, 0, -132], transform.rotation = [0, 90, 0] }
+n = { prefab = "race/tower-green", at = [-84, 0, -104], transform.rotation = [0, 180, 0] }
+o = { prefab = "race/tower-green", at = [68, 0, -128], transform.rotation = [0, -90, 0] }
+p = { prefab = "race/tower", at = [88, 0, -62], transform.rotation = [0, -90, 0] }
+q = { prefab = "race/tower-blue", at = [66, 0, -8] }
+r = { prefab = "race/tower-green", at = [42, 0, -8] }
+s = { prefab = "race/tower-blue", at = [-62, 0, -52] }
+t = { prefab = "race/tower", at = [-128, 0, -28], transform.rotation = [0, -90, 0] }
+u = { prefab = "race/tower-green", at = [-128, 0, 22], transform.rotation = [0, -90, 0] }
+v = { prefab = "race/tower", at = [-100, 0, 66], transform.rotation = [0, 180, 0] }
+w = { prefab = "race/tower-blue", at = [-60, 0, 88], transform.rotation = [0, 180, 0] }
+x = { prefab = "race/tower-green", at = [-32, 0, 88], transform.rotation = [0, 180, 0] }
+y = { prefab = "race/tower", at = [-52, 0, 26], transform.rotation = [0, 180, 0] }
+z = { prefab = "race/tower-blue", at = [20, 0, 62], transform.rotation = [0, 90, 0] }
+
+# The rain falls around the camera.
+[entities.rain]
+at = [0, 0, 0]
+emitter.effect = "rain"
+
+[entities.camera]
+prefab = "car-camera"
+rig = { height = 1.45, fades = 1.1 }
+[entities.sound]
+prefab = "ambience-rain"

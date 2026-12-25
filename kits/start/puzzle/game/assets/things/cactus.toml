@@ -1,0 +1,5 @@
+letter = "q"
+prefab = "home/cactus"
+size = 1.55
+turn = 180
+color = "#2f9a5c"

@@ -1,0 +1,20 @@
+# On a wall. Gives everything, and then nothing for a while. Its lamp is green when it is full.
+spawned = true
+station = { gives = "repair", again = 45 }
+usable = { text = "Mend", name = "suit", at = [0, 1.2, -0.3], reach = 2 }
+mesh.rounded_box = { size = [0.9, 1.5, 0.34], radius = 0.06 }
+material = { like = "metal-worn", color = "#5b6472" }
+transform.position = [0, 1.15, 0]
+[parts.front]
+at = [0, 0.16, -0.17]
+mesh.rounded_box = { size = [0.66, 0.8, 0.06], radius = 0.02 }
+material = { color = "#0c1118", roughness = 0.25 }
+[parts.sign]
+at = [0, 0.16, -0.21]
+prefab = "things/repair"
+transform.scale = [1, 1, 0.3]
+[parts.lamp]
+at = [0, -0.5, -0.18]
+mesh.box.size = [0.5, 0.07, 0.04]
+material = { color = "#04140a", emission = "#5dffa0", energy = 3 }
+light = { color = "#4dff9a", energy = 1.2, range = 3.5 }

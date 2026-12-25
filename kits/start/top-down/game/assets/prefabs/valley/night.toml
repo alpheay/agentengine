@@ -1,0 +1,13 @@
+# A darker night than `light-night`, so that the fire is the light and the woods are not.
+extends = "light-night"
+spawned = true
+[sky]
+sun_energy = 1.05
+sun_color = "#9dbcff"
+ambient = 0.95
+ambient_color = "#6f86c9"
+exposure = 0.05
+tint_dark = "#7f93d6"
+vignette = 0.32
+glow = 0.8
+halo = 0.25

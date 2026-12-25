@@ -1,0 +1,12 @@
+# A door is open as long as something stands on all buttons of its colour.
+title = "Somebody has to stay"
+best = 14
+tells = "The door is open as long as something stands on the red button."
+rows = """
+#########
+#.3..#..#
+#.r..#..#
+#@.(.)..#
+#.3.3#.R#
+#########
+"""

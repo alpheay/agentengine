@@ -1,0 +1,47 @@
+about = "A lantern breaks: splinters of glass, a last flash and a thread of smoke."
+duration = 0.1
+loop = false
+
+[emitters.flash]
+burst = 1
+speed = 0
+lifetime = 0.22
+offset = [0, 1, 0]
+size = { value = 1.8, over_life = [[0, 0.6], [0.3, 1], [1, 0.2]] }
+color = "#ffcf7a"
+alpha = [[0, 1], [1, 0]]
+texture = "flare"
+blend = "add"
+soft = 0
+
+[emitters.shards]
+burst = 26
+offset = [0, 1, 0]
+shape = { sphere = { radius = 0.15 } }
+direction = [0, 1, 0]
+spread = 85
+lifetime = [0.6, 1.1]
+speed = [1.5, 4.5]
+gravity = 9.8
+size = { value = [0.04, 0.1], over_life = [[0, 1], [0.8, 1], [1, 0]] }
+color = { any = ["#fff1c8", "#ffd98a", "#cfe7f5"] }
+brightness = 1.5
+alpha = 1
+angle = [0, 360]
+spin = [-900, 900]
+draw = { mesh = { name = "shard" } }
+texture = "square"
+soft = 0
+
+[emitters.smoke]
+burst = 8
+offset = [0, 1, 0]
+direction = [0, 1, 0]
+spread = 20
+lifetime = [0.8, 1.6]
+speed = [0.4, 1]
+size = { value = [0.2, 0.4], over_life = [0.5, 1.6] }
+color = "#6d6a72"
+alpha = { value = 0.45, over_life = [[0, 0], [0.2, 1], [1, 0]] }
+angle = [0, 360]
+texture = "smoke"

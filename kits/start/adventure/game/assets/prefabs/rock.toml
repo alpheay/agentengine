@@ -1,0 +1,10 @@
+# A stone out of the roof. Its shadow comes first.
+spawned = true
+transform2 = {}
+rock = {}
+[parts.shadow]
+at = [0, 0.1]
+sprite = { image = "sprites/town/things.webp", frame = "shadow", size = [1.5, 0.7], layer = 1, order = 0.5, tint = "#000000c0" }
+[parts.stone]
+at = [0, 9]
+sprite = { image = "sprites/town/things.webp", frame = "boulder-grey", layer = 3, lighting = "shadowless" }

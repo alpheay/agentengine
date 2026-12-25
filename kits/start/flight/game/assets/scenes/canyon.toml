@@ -1,0 +1,48 @@
+# Red Canyon: low over the water between walls of rock, and through what somebody has built there long ago.
+floor = -300
+
+[entities.sky]
+prefab = "light-day"
+sky = { fog = 1800, sun = [38, 200] }
+
+[entities.course]
+[entities.course.course]
+laps = 2
+ring = 8
+points = [
+    [0, 26, 0], [-10, 22, -115], [-70, 19, -215], [-170, 20, -270], [-285, 28, -260],
+    [-370, 40, -185], [-385, 44, -70], [-320, 34, 25], [-215, 22, 60], [-180, 18, 165],
+    [-240, 20, 265], [-190, 32, 365], [-75, 42, 380], [15, 36, 310], [30, 28, 200], [10, 28, 100],
+]
+# Steeper than that of Morning Valley: the walls are near.
+valley = [20, 31, 34]
+
+[[entities.course.course.along]]
+put = ["canyon/arch"]
+at = [170, 520, 890, 1130, 1620]
+side = [0]
+[[entities.course.course.along]]
+put = ["canyon/needle"]
+at = [390, 640, 700, 1010, 1350, 1480]
+side = [-22, 22]
+
+[entities.land]
+at = [-180, 0, 50]
+terrain = { kind = "canyon", size = [1500, 1500], cell = 5, height = 190, width = 300, rough = 0.45, seed = 5, rim = 60 }
+terrain_look = { theme = "desert" }
+[entities.land.parts.trees]
+scatter = { models = ["models/nature/acacia.glb", "models/nature/acacia-big.glb", "models/nature/acacia-small.glb"], density = 0.1, spacing = 13, size = [1.2, 2], sink = 0.1, solid = false, limits = { slope = [0, 30], height = [5, 150], clumps = 0.6, clump_width = 70 } }
+[entities.land.parts.rocks]
+scatter = { models = ["models/nature/boulder-big.glb", "models/nature/crag.glb", "models/nature/crag-wide.glb"], density = 0.02, spacing = 30, size = [2, 4.5], sink = 0.3, solid = true, seed = 5, limits = { slope = [0, 45] } }
+look.tint = "#ffa06e"
+
+[entities.river]
+at = [-180, 4, 50]
+water = { size = [1500, 1500], kind = "calm", clear = 2.5 }
+
+[entities.wind]
+prefab = "ambience-wind"
+
+[entities.camera]
+prefab = "flight-camera"
+camera.far = 4000

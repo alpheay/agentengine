@@ -1,0 +1,52 @@
+# The numbers of the game. A running game takes a change over at once. Seconds and metres, if nothing else is said.
+
+# So far from the fire one can go. Beyond it the valley is too steep.
+reach = 50
+
+[day]
+lasts = 70                  # From the morning until dusk.
+dusk = 7
+dawn = 6
+begins = 7.5                # On the clock of the sky.
+ends = 18.2
+
+[ranger]
+health = 100
+run = 4.6                   # Metres in a second.
+aims = 0.72                 # How much of that is left while the bow is drawn.
+harm = 26                   # Of one arrow.
+draw = 24                   # Ticks, of which a second has 60.
+arrow = 34                  # How fast it flies.
+second = 0.5                # How hard those hit that a gift adds, of 1.
+dodge = 3.4
+herb = 40                   # The health that one herb gives.
+morning = 70                # And a new morning.
+wood = 2                    # What is there on the first day.
+herbs = 2
+most_herbs = 5
+venison = 6                 # The health that a deer adds for good.
+
+# The pot of embers, thrown with the other hand.
+[ember]
+harm = 34
+blast = 2.6
+rest = 5
+speed = 15
+
+# The special one: arrows from the sky.
+[storm]
+arrows = 16
+harm = 24
+radius = 3.2
+loads = 320                 # So much harm done loads it.
+
+[fire]
+lasts = 115                 # Seconds without a log, if nobody strikes at it.
+log = 27                    # What one log gives of the hundred.
+light = 9
+range = 17
+arrows = 8                  # An arrow that flies through it burns: harm in a second, for three seconds.
+cold = 4                    # The health that a second takes at night when it is out.
+
+[fence]
+health = 60                 # Of one piece.

@@ -1,0 +1,5 @@
+letter = "k"
+prefab = "home/crate-carrots"
+size = 1.35
+turn = 180
+color = "#f39a2c"

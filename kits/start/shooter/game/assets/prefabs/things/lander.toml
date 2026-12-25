@@ -1,0 +1,9 @@
+# The ship that comes for everybody. A cue lets it down: `sets.lander.opens.wish = true`.
+spawned = true
+extends = "things/ship"
+transform.position = [0, 61.95, 0]
+opens = { shift = [0, -60, 0], seconds = 6.5, stays = true, sounds = ["rocket", ""] }
+obstacle = { radius = 0, height = 0 }   # It moves, so it is no part of the ground for machines.
+[parts.jet]
+at = [0, -1.5, 0]
+light = { color = "#ffb060", energy = 8, range = 16 }

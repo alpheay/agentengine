@@ -1,0 +1,5 @@
+# With it the hero dashes.
+spawned = true
+gift = "Booster"
+float = { height = 0.14, turn = 8 }
+sprite = { image = "sprites/icons.webp", frame = "bolt", layer = 3, lighting = "unlit", size = [1.1, 1.1], tint = "#ffd84d", outline = "#353541", outline_width = 5 }

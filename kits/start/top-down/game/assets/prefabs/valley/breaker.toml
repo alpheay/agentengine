@@ -1,0 +1,6 @@
+# He goes for the next piece of the fence, and cuts it down.
+extends = "foes/barbarian"
+spawned = true
+raids = { what = "fence", blow = 22 }
+health.most = 120
+enemy.sight = 40

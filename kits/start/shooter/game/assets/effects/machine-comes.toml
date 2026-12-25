@@ -1,0 +1,24 @@
+about = "A machine arrives: a flash and sparks of blue, quick."
+duration = 0.3
+loop = false
+[emitters.flash]
+burst = 1
+speed = 0
+lifetime = 0.25
+size = { value = 2.4, over_life = [1, 0.4] }
+color = "#59b0ff"
+alpha = [[0, 0.7], [1, 0]]
+texture = "soft"
+blend = "add"
+[emitters.sparks]
+burst = 26
+shape = { sphere = { radius = 0.5 } }
+lifetime = [0.2, 0.6]
+speed = [1, 4]
+gravity = 5
+size = { value = [0.02, 0.05], over_life = [1, 0] }
+color = [[0, "#ffffff"], [1, "#3a90ff"]]
+brightness = 2
+texture = "spark"
+blend = "add"
+draw = { stretched = { by_speed = 0.04 } }

@@ -1,0 +1,12 @@
+# The end of a run: a house with its lamp.
+spawned = true
+sprite = { image = "sprites/pixel/things.webp", frame = "house-tree", layer = -2 }
+[parts.lamp]
+prefab = "pixel/lamp"
+lamp = {}
+at = [-5, 0]
+parts.light.glows = { energy = 1.2 }
+[parts.window]
+at = [0.3, 4.2]
+light2 = { color = "#ffc27a", energy = 0, radius = 5 }
+glows = { energy = 1.2 }

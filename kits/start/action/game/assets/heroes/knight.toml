@@ -1,0 +1,11 @@
+# Somebody who can be chosen on the title page. A new file here is a new hero. The scene of the title has a figure with
+# the same name. `weapons`: the first is in the hand at the beginning, and each `better` of the loot brings the next.
+order = 1
+name = "Knight"
+text = "Sword and shield. A block in the last moment opens the foe."
+prefab = "heroes/knight"
+weapons = [
+    { name = "Old sword", prefab = "blades/sword", harm = 15 },
+    { name = "Long sword", prefab = "blades/longsword", harm = 20 },
+    { name = "Gravelight", prefab = "keep/gravelight", harm = 26 },
+]

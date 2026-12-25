@@ -1,0 +1,5 @@
+# Terrible from near: it throws machines over, and shows its teeth in every room with corners.
+spawned = true
+extends = "arms/shotgun"
+gun = { player = true, at = "Camera", harm = 9, pellets = 10, every = 44, push = 1.8, full = 7, range = 28, spread = 3.6, kick = [3.4, 0.9], spare = 12, loads = 100 }
+weapon = { name = "Shotgun", place = 2, pack = 6, most = 36, shell = "case-shot", port = [0.04, 0.08, 0] }

@@ -1,0 +1,4 @@
+# A door in an arch as `keep/doorway`.
+extends = "dungeon/door"
+spawned = true
+collider.layers = "arch"

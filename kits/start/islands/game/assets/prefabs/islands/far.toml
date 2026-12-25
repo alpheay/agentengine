@@ -1,0 +1,66 @@
+# Islands on the horizon that nobody reaches.
+spawned = true
+[parts.one]
+at = [-52, -4, -46]
+transform.scale = [2.2, 2.2, 2.2]
+[parts.one.island]
+deep = 2
+seed = 9
+rows = """
+.0110.
+001220
+011220
+.0110."""
+things = """
+......
+..T.T.
+.T..t.
+......"""
+legend = { T = "nature/beech", t = "nature/oak" }
+[parts.two]
+at = [30, 3, -70]
+transform.scale = [2.6, 2.6, 2.6]
+[parts.two.island]
+kind = "snow"
+deep = 2
+seed = 3
+rows = """
+.0011.
+001210
+000110"""
+things = """
+.p..p.
+...p..
+.p...."""
+legend.p = { prefab = "nature/pine", look.texture = "textures/nature/winter.webp" }
+[parts.three]
+at = [38, -5, -8]
+transform.scale = [2, 2, 2]
+[parts.three.island]
+kind = "sand"
+deep = 2
+seed = 5
+rows = """
+.000.
+00110
+00100"""
+things = """
+.....
+...a.
+.a..."""
+legend.a = "nature/acacia"
+[parts.four]
+at = [-56, 5, 6]
+transform.scale = [1.8, 1.8, 1.8]
+[parts.four.island]
+kind = "candy"
+seed = 2
+rows = """
+.011
+0011
+000."""
+things = """
+....
+.t..
+...."""
+legend.t = "nature/poplar"

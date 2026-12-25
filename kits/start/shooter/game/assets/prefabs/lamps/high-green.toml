@@ -1,0 +1,7 @@
+# For the hall of the garden.
+spawned = true
+extends = "lamps/high"
+parts.panel.material.emission = "#dcffe6"
+parts.light.light.color = "#a8ffc8"
+parts.fill.light.color = "#6affa0"
+parts.shade.material.color = "#4f8f6a"

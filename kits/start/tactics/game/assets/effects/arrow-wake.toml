@@ -1,0 +1,13 @@
+about = "The thin white line behind an arrow."
+duration = 1
+loop = true
+
+[emitters.wake]
+rate = 90
+speed = 0
+lifetime = 0.16
+size = { value = 0.09, over_life = [1, 0.2] }
+color = "#fff6e0"
+alpha = [[0, 0.7], [1, 0]]
+texture = "disc"
+blend = "add"

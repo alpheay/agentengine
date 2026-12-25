@@ -1,0 +1,41 @@
+about = "A whole small game with one key: a fox runs home by itself, and the player jumps. Three runs lead to a house, the fourth goes on for as long as one can, faster and faster. The way is put together by chance out of small pieces, pictures out of letters, and a pilot proves that each of them can be passed. A day passes behind it, from the morning over the evening and the night, with lamps that are lit, under the hill and over old stones."
+tags = ["start", "game", "runner", "endless", "one button", "casual", "mobile", "2d", "flat", "side view", "pixel art", "fox", "forest", "day and night", "high score", "random", "letters", "cute"]
+world = "flat"
+made = "The sun and the icon by art/*.py."
+needs = [
+    "feel/transition",
+    "flat/icons",
+    "flat/pixel-platformer",
+    "move/platformer",
+    "music/menu",
+    "music/platformer",
+    "music/victory",
+    "sound/ambience",
+    "sound/combat",
+    "sound/steps",
+    "sound/ui",
+    "sound/world",
+    "system/health",
+    "system/menus",
+    "system/saves",
+    "ui/hud",
+    "ui/prompts",
+]
+use = """
+agentengine new my-game --start runner         # Then read AGENTS.md of the new game: it has the map and the commands.
+
+# A piece of the way is a file, `assets/pieces/pond.txt`. From then on it comes by chance, where it fits:
+#   from 150                      only after so many metres
+#   fast 11                       not for those who are faster
+#
+#   .........oo..........         o a gem, = a ledge, ~ water, # ground, ^ spikes, r an opossum, m a mushroom ..
+#   .....................
+#   ........===..........
+#   #####~~~~~~~~~~######
+# Without any code: pieces, runs (`scenes`), what they are made of (`lands`), the hours of the day, animals, the figure,
+# words, how hard it is (`modes.toml`). `dials.toml` has ten values to turn while it runs: `agentengine tune`.
+# `cargo test` runs over every piece at four speeds, so one that cannot be passed is told with its name.
+"""
+
+[picture]
+script = "step 40; act title/entries/play click; step 60; set auto true; step 878"

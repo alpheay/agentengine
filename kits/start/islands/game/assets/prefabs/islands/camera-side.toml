@@ -1,0 +1,11 @@
+# For the stretches with `aside`: right in the picture is right in the level.
+extends = "camera-side"
+spawned = true
+camera = { fov = 38, priority = -1 }
+[rig]
+distance = 15
+height = 2.2
+pitch = -8
+dead_zone = [0.6, 2.2]
+ahead = 0.45
+change = 0.9

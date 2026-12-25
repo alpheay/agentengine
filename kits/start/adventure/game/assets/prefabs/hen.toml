@@ -1,0 +1,8 @@
+# A hen that has better things to do than to be at home. Farmer Moss wants all four: assets/quests/hens.toml.
+extends = "town/chicken"
+spawned = true
+collider2 = { layers = "folk", hits = "!hero" } # The hero walks through it, or it locks him in where it is narrow.
+walks = { faces = "two", clips = ["idle", "walk", "run"], walk = 1.2, run = 3 }
+stroll = { far = 1.6, speed = 1, rests = 2.4 }
+hen = {}
+usable = { text = "Catch", at = [0, 0.3, 0], reach = 1.15 }

@@ -1,0 +1,5 @@
+# A trunk that the wind has felled, with more wood in it.
+extends = "nature/log"
+spawned = true
+deadwood = { logs = 4 }
+usable = { text = "Hold to chop", reach = 2, at = [0, 0.4, 0], rank = 1 }

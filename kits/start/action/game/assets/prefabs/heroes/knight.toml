@@ -1,0 +1,11 @@
+# The knight as the player moves him. What he looks like is in `knight`. His weapon comes from `assets/heroes`.
+extends = "knight"
+spawned = true
+health = { most = 110, team = "heroes", mercy = 24 }
+guard = { most = 46, parry = 10, heals = 16 }
+fighter = { player = true, dodge = 0, harm = 15, reach = 1.1, lunge = 4, heavy = 2.1 }
+third_person = { player = true, aim_zoom = 1, aim_speed = 2.2, legs = { height = 0, low = 0, slide = 0, run = 4.4, sprint = 6, dodge = 3 } }
+taker = { reach = 1.5 }
+voice = "man"
+surface = "metal"
+bar = { on = false }     # His health stands at the edge of the picture.

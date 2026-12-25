@@ -1,0 +1,5 @@
+name = "Long staff"
+about = "Isolde reaches 2 cells farther."
+icon = "wand"
+who = "mage"
+add = { "strike/far/1" = 2 }

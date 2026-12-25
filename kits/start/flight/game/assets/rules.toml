@@ -1,0 +1,52 @@
+# The numbers of the race. A running game takes a change over from the next race on.
+
+# Everybody: metres per second without a boost, how many seconds of boost there are, and how many of them come back in
+# one second. The rest has to be earned.
+top = 58
+tank = 3
+fill = 0.12
+
+# What fills the boost, in seconds: the middle of a ring, a little more for each one in a row, something that was very
+# close, and each second in the tail of somebody. `middle` is the share of a ring that counts as its middle.
+perfect = 0.55
+row = 0.08
+near = 0.45
+tail = 0.6
+middle = 0.42
+
+# Whoever misses a ring is slower: for so many seconds, at this share of their speed.
+missed = 1.4
+slower = 0.6
+
+# How hard it is. `pace` is how fast everybody is, as a share of `top`, and `rivals` how fast the others are compared to
+# the player. `band` is by how much they wait and catch up, `boosts` for how much of the time they boost, `sloppy` how far
+# they fly beside the middle (above 1 they miss rings), and `help` how much the rings pull the ship of the player.
+[[classes]]
+name = "Cadet"
+about = "The rings help, and the others wait"
+pace = 0.82
+rivals = 0.68
+band = 0.25
+boosts = 0.2
+sloppy = 0.8
+help = 1.6
+
+[[classes]]
+name = "Pilot"
+about = "They want to win"
+pace = 0.96
+rivals = 0.88
+band = 0.2
+boosts = 0.4
+sloppy = 0.7
+help = 0.7
+
+[[classes]]
+name = "Ace"
+about = "Faster, and nobody waits"
+pace = 1.08
+rivals = 0.93
+band = 0.1
+boosts = 0.5
+sloppy = 0.5
+help = 0.2

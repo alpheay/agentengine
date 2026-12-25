@@ -1,0 +1,44 @@
+# The podium on the home straight. Whoever has won the cup stands on it, with the car.
+[entities.sky]
+prefab = "light-golden"
+sky = { fog = 420 }
+
+[entities.land]
+at = [0, -0.4, -30]
+terrain = { size = [320, 320], height = 26, width = 90, seed = 4, flat = 58, rim = 20 }
+terrain_look = { theme = "meadow" }
+parts.meadow = { prefab = "nature/meadow", parts.grass.grass = { density = 30, distance = 45, width = 0.06 } }
+
+[entities.square]
+at = [0, 0, 0]
+mesh.box.size = [30, 0.12, 22]
+material = { like = "asphalt", color = "#a4a8b8" }
+on_ground = {}
+clearing = { size = [34, 26], soft = 2 }
+
+[entities.podium]
+at = [0, 0.06, 0]
+on_ground = {}
+[entities.podium.parts]
+step-1 = { at = [0, 1.7, 0], transform.rotation = [0, 172, 0] }
+step-2 = { at = [-3.7, 1.15, 0.15], transform.rotation = [0, 196, 0] }
+step-3 = { at = [3.7, 0.75, 0.15], transform.rotation = [0, 158, 0] }
+step-4 = { at = [-2.4, 0.06, 4.4], transform.rotation = [0, 196, 0] }
+block-1 = { at = [0, 0.85, 0], mesh.rounded_box = { size = [3.6, 1.7, 3.6], radius = 0.08 }, material = { color = "#f5b82e", roughness = 0.45 } }
+block-2 = { at = [-3.7, 0.575, 0.15], mesh.rounded_box = { size = [3.6, 1.15, 3.4], radius = 0.08 }, material = { color = "#c3ccda", roughness = 0.45 } }
+block-3 = { at = [3.7, 0.375, 0.15], mesh.rounded_box = { size = [3.6, 0.75, 3.4], radius = 0.08 }, material = { color = "#d08a55", roughness = 0.45 } }
+wall = { at = [0, 3, -3.4], mesh.rounded_box = { size = [13, 6, 0.4], radius = 0.12 }, material = { color = "#c92f63", roughness = 0.6 } }
+wall-line = { at = [[0, 5.2, -3.17], [0, 0.8, -3.17]], mesh.box.size = [12.4, 0.16, 0.04], material = { color = "#fff3dc", emission = "#ffe3ad", energy = 0.8 } }
+carpet = { at = [0, 0.1, 5.3], mesh.box.size = [3.2, 0.06, 7], material = { color = "#c92f63", roughness = 0.9 } }
+stand = { prefab = "track/stand-covered", at = [-14, -0.06, -9], transform.rotation = [0, 215, 0] }
+stand-2 = { prefab = "track/stand-covered", at = [14, -0.06, -9], transform.rotation = [0, 145, 0] }
+flag = { prefab = "track/flag", at = [-7, 0, -2.6] }
+flag-2 = { prefab = "track/flag", at = [7, 0, -2.6] }
+flag-3 = { prefab = "track/flag-red", at = [-8.4, 0, -1.4] }
+flag-4 = { prefab = "track/flag-green", at = [8.4, 0, -1.4] }
+flag-5 = { prefab = "track/flag-green", at = [-9.8, 0, 0] }
+flag-6 = { prefab = "track/flag-red", at = [9.8, 0, 0] }
+
+[entities.camera]
+camera = { fov = 40 }
+rig = { kind = "orbit", target = "podium.step-1", distance = 17, height = 0.7, pitch = -5, yaw = -8, mouse = 0, stick = 0, side = 3.7, spin = 1.2, solid = false }

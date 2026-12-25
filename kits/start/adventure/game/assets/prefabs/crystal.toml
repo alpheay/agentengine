@@ -1,0 +1,6 @@
+# A crystal that rings when a sword or an arrow meets it.
+spawned = true
+sprite = { image = "sprites/town/things.webp", frame = "crystal-blue", layer = 2, by_y = true, lighting = "unlit" }
+collider2 = { shape.ball.radius = 0.32, offset = [0, 0.3] }
+trigger = { kind = "crystal", stays = true, looks = ["crystal-blue", "crystal-pink"] }
+light2 = { color = "#8fc8ff", radius = 2.6, energy = 0.7, shadows = false }

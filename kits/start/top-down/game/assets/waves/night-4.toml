@@ -1,0 +1,30 @@
+# The fourth night: archers. They stay in the dark, so one has to go out to them.
+pause = 1
+most = 12
+every = 1.2
+shows = ""
+stays = 5
+safe = 0
+changes.enemy.hunts = "player"
+places = ["east", "north"]
+
+[[waves]]
+name = "Arrows"
+foes = [{ prefab = "valley/archer", count = 5, every = 1.5 }]
+
+[[waves]]
+name = "Bows and blades"
+pause = 4
+foes = [
+    { prefab = "valley/archer", count = 4 },
+    { prefab = "valley/thief", count = 6, after = 3 },
+]
+
+[[waves]]
+name = "Bows and teeth"
+pause = 4
+foes = [
+    { prefab = "valley/wolf", count = 7, every = 0.9, places = ["west"] },
+    { prefab = "valley/archer", count = 5, after = 3, every = 1.5 },
+    { prefab = "valley/thief", count = 5, after = 9, places = ["south"] },
+]

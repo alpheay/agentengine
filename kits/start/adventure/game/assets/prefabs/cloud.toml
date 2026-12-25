@@ -1,0 +1,4 @@
+# Shadows of clouds that go over the land.
+spawned = true
+transform2 = { scale = [2.4, 2.4] }
+sprite = { image = "sprites/stuff.webp", frame = "cloud", tint = "#10183000", layer = 3, order = 5 }

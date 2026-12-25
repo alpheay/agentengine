@@ -1,0 +1,6 @@
+# An axe that never cools. Who is hit burns on.
+extends = "blades/battle-axe"
+spawned = true
+blade = { to = [0, 1.1, 0], push = 6, kind = "fire", harm = 37, ailment = { kind = "fire", harm = 5, seconds = 3 } }
+trail = { from = [0, 0.5, 0], to = [0, 1.1, 0], color = "#ff8a3cd0" }
+light = { color = "#ff8a3c", energy = 0.9, range = 5 }

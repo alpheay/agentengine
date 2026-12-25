@@ -1,0 +1,5 @@
+name = "Pip"
+order = 1
+prefab = "ship/bee"
+color = "#ffd34a"
+skill = -0.03

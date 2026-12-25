@@ -1,0 +1,27 @@
+about = "Flames and a halo around a ball of fire that goes around."
+duration = 1
+warm_up = 1
+[emitters.halo]
+rate = 14
+speed = 0
+lifetime = 0.25
+size = { value = [1.5, 1.8], over_life = [0.85, 1] }
+color = "#ff7a1c"
+alpha = { value = 0.28, over_life = [0, 1, 0] }
+texture = "soft"
+blend = "add"
+local = true
+[emitters.flames]
+rate = 26
+shape = { sphere = { radius = 0.22 } }
+offset = [0, 0.16, 0]
+spread = 10
+lifetime = [0.3, 0.55]
+speed = [0.6, 1.2]
+size = { value = [0.65, 0.9], over_life = [1, 0.9, 0.3] }
+color = [[0, "#ffd060"], [0.4, "#ff8a1e"], [1, "#c02c06"]]
+alpha = { value = 0.75, over_life = [[0, 0], [0.15, 1], [0.6, 0.8], [1, 0]] }
+angle = [-14, 14]
+texture = "flame"
+local = true
+layer = 1

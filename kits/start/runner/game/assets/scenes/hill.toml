@@ -1,0 +1,19 @@
+# The second run: through the hill, and out of it into the evening.
+include = ["common"]
+[entities.music]
+music = { name = "platformer" }
+[entities.air]
+prefab = "ambience-meadow"
+
+[entities.course.course]
+long = 560
+speed = [6.6, 9.6]
+half = 400
+hour = 13
+day = 1700
+lands = ["meadow", "cave", "cave", "meadow"]
+each = 120
+dice = 5
+first = ["step-up", "spikes", "opossum"]
+pieces = ["hops", "hill", "up", "down", "step-up", "step-down", "ford", "pond", "spikes", "opossum", "crate", "frog", "stairs", "mushroom-wall", "cherry-high", "tunnel", "eagle"]
+medals = [60]

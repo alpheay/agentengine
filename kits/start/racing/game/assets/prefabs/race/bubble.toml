@@ -1,0 +1,4 @@
+# Around a car that nothing can touch for a while.
+spawned = true
+mesh.ball.radius = 1.45
+material = { color = "#8fd8ff30", finish = "glass", emission = "#3f9fe0", energy = 0.25, roughness = 0.05, shadow = false }

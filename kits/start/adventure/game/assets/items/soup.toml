@@ -1,0 +1,8 @@
+# A thing of the bag. `cell` is its picture in `sprites/items.webp`, column and row, and `worth` its price.
+name = "Noodle soup"
+text = "Heals three hearts. Nobody knows how it stays warm in the bag."
+kind = "food"
+cell = [4, 1]
+worth = 12
+stack = 3
+used = { sound = "world/drink", seconds = 0.8, heal = 60 }

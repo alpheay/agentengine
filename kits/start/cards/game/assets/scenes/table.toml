@@ -1,0 +1,99 @@
+# The table: 16 to 9 units, with the origin in the middle. What matters lies within 6.7 to each side: `width` of the
+# camera shows so much in every window.
+[entities.camera]
+at = [0, 0]
+camera2 = { height = 9, width = 13.4, background = "#2a1710", shake_size = 0.16 }
+
+[entities.light]                        # What is not near the candle.
+ambient2 = { color = "#ffd2a8", energy = 0.5 }
+[entities.lamp]                         # A lamp above the table.
+at = [0.6, 1.6]
+light2 = { color = "#fff0d8", energy = 0.66, radius = 9, falloff = 1.5, shadows = false }
+
+[entities.wood]
+at = [0, 0]
+sprite = { image = "sprites/holm/table.webp", size = [24, 12], layer = -10 }
+
+[entities.candle]
+at = [-7.05, 1.05]
+sprite = { image = "sprites/holm/candle.webp", size = [1.5, 0], pivot = [0.5, 0.1], layer = 5, lighting = "unlit" }
+[entities.glow]
+at = [-7.05, 2.35]
+light2 = { color = "#ffb45e", energy = 0.9, radius = 6.5, falloff = 1.8, shadows = false }
+[entities.flame]
+at = [-7.05, 2.42]
+sprite = { image = "sprites/platformer/things.webp", frame = "fireball", size = [0, 0.1], layer = 6, visible = false }
+emitter = { effect = "candle", layer = 7 }
+sound = { file = "fire", volume = 0.35 }
+
+[entities.coins]
+prefab = "board/coin"
+at = [6.95, 3.35]
+[entities.chip-1]
+prefab = "board/chip"
+at = [7.35, 2.75]
+sprite.tint = "#e8b84a"
+[entities.chip-2]
+prefab = "board/chip"
+at = [7.35, 2.86]
+sprite = { tint = "#e8b84a", order = 1 }
+[entities.chip-3]
+prefab = "board/chip"
+at = [6.6, 2.62]
+sprite.tint = "#7fae6a"
+[entities.die]
+prefab = "board/die"
+at = [-7.2, -1.35]
+[entities.gem]
+prefab = "board/gem"
+at = [-6.55, -1.1]
+sprite.tint = "#6fc4a4"
+
+# --- Cards. `flat/cards` says what a pile can do.
+[entities.deck]
+at = [-5.45, -3.35]
+pile = { size = 1.15, layer = 20 }
+[entities.hand]
+at = [-0.1, -3.27]
+pile = { form = "Fan", open = true, size = 1.5, wide = 6.9, grows = 1.6, rises = 0.62, layer = 40 }
+[entities.foe-deck]
+at = [5.55, 4.35]
+pile = { size = 0.95, layer = 20 }
+[entities.foe-hand]
+at = [0, 4.55]
+pile = { form = "Fan", size = 0.8, wide = 4, layer = 30 }
+[entities.stage]                        # The card of the foe, to be read.
+at = [-5.35, -0.05]
+pile = { open = true, size = 2.3, layer = 60 }
+[entities.look]                         # The card of a being that the pointer is over.
+at = [-5.35, -0.15]
+pile = { open = true, size = 2.3, layer = 60 }
+[entities.goes]                         # A card that is played flies to its cell and gets small.
+at = [0, 0]
+pile = { open = true, size = 0.3, layer = 60 }
+[entities.gifts]
+at = [0, 0.35]
+pile = { form = "Row", open = true, size = 2.3, wide = 9, grows = 1.12, layer = 80 }
+[entities.dim]
+at = [0, 0]
+shape2 = { form.rect.size = [40, 20], fill = "#1a0e0ac0", layer = 70, visible = false, lighting = "unlit" }
+
+# --- The foe at the table, and what it says.
+[entities.face-disc]
+at = [-5.35, 3.15]
+shape2 = { form.circle.radius = 0.92, fill = "#6b4a6e", edge = "#2b2630", edge_width = 0.09, layer = 8, lighting = "unlit" }
+[entities.face]
+at = [-5.35, 3.15]
+sprite = { image = "sprites/platformer/mouse.webp", layer = 9, stretch = [1.25, 1.25], lighting = "unlit" }
+[entities.face-name]
+at = [-5.35, 1.98]
+text2 = { text = "", size = 0.36, layer = 10, color = "#fff3dc", outline = "#2b2630", outline_width = 0.05 }
+[entities.bubble]
+at = [-3.0, 3.35]
+shape2 = { form.rect = { size = [2.65, 1.0], corner = 0.25 }, fill = "#fff3dc", edge = "#2b2630", edge_width = 0.05, layer = 32, visible = false, lighting = "unlit" }
+[entities.bubble-text]
+at = [-3.0, 3.35]
+text2 = { text = "", size = 0.225, wrap = 2.35, layer = 33, color = "#2b2630" }
+[entities.ghost]
+at = [0, 0]
+sprite = { image = "sprites/platformer/mouse.webp", layer = 35, visible = false }

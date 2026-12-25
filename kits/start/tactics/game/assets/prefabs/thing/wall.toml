@@ -1,0 +1,5 @@
+# A piece of an old wall.
+spawned = true
+[parts.wall]
+mesh.model.file = "models/dungeon/wall-broken.glb"
+transform.scale = [0.48, 0.5, 0.8]

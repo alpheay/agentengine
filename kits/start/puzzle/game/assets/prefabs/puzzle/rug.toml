@@ -1,0 +1,19 @@
+# A loose rug: it slides with whoever steps on it.
+spawned = true
+[on_grid]
+solid = false
+turns = false
+hop = 0
+seconds = 0.1
+offset = [0, 0.005, 0]            # Above the ice and the carpet of the dog.
+[parts.mat]
+mesh.rounded_box = { size = [1.36, 0.03, 1.14], radius = 0.012 }
+material = { like = "carpet-light", color = "#e0483e" }
+[parts.middle]
+at = [0, 0.004, 0]
+mesh.rounded_box = { size = [1.12, 0.03, 0.9], radius = 0.012 }
+material = { like = "carpet-light", color = "#ffd9a0" }
+[parts.heart]
+at = [0, 0.008, 0]
+mesh.rounded_box = { size = [0.8, 0.03, 0.58], radius = 0.012 }
+material = { like = "carpet-light", color = "#e0483e" }

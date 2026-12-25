@@ -1,0 +1,10 @@
+# Here somebody comes up at the end of the round.
+spawned = true
+
+[decal]
+picture = "textures/mark/ring.png"
+color = "#c07bffe8"
+size = [1.9, 1.9]
+depth = 0.35
+glow = 0.85
+priority = 2

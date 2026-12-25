@@ -1,0 +1,10 @@
+# What this strike will hit.
+spawned = true
+
+[decal]
+picture = "textures/mark/stripes.png"
+color = "#ffd21fff"
+size = [1.9, 1.9]
+depth = 0.35
+glow = 0.85
+priority = 6

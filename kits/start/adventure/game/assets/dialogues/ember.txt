@@ -1,0 +1,22 @@
+== hello
+if party:
+    ember: He asked what I do with a hammer. I said, noise. We understand each other.
+else if quest.blade.ready == "ember":
+    ember: There it is! Listen. It hums. Give me the ore, and your butter knife.
+    [sound world/hammer] [wait 0.4] [sound world/hammer] [wait 0.3] [sound world/hammer]
+    ember: There. Careful, now it *is* one.
+    -> end
+else if quest.blade.open:
+    ember: Violet, and it hums. It lies where the lava is, in the west.
+else if quest.blade.done:
+    ember: Does it still hum? Good. If it begins to sing, bring it back.
+else if bag.sword:
+    ember: Ah, one of Go's swords. He lends them to everybody. One can spread butter with it.
+    > Can you make it sharper?
+        ember: With violet ore I can. It lies below the old temple. My grandmother went there to get some.
+        you: And did she come back with it?
+        ember: No. With my grandfather.
+        [quest blade]
+    > I like butter. [bye]
+else:
+    ember: Mind the sparks. Mind the anvil. Mind me.

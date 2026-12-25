@@ -1,0 +1,7 @@
+# Tam. What they say is in assets/dialogues/tam.txt.
+extends = "town/old-man"
+spawned = true
+collider2 = { layers = "folk" }
+walks = { faces = "four", clips = ["idle", "walk"], walk = 2 }
+usable = { text = "Talk", at = [0, 0.8, 0], reach = 2.1 }
+speaker = { name = "Tam", talk = "tam", color = "#3f7f56", voice = "ui/letter", pitch = 0.85, portrait = "sprites/faces/tam.webp", head = 1.35 }

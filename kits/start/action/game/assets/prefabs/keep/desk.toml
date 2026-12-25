@@ -1,0 +1,16 @@
+# A small table where somebody has read: an open book, a candle, and a stool.
+spawned = true
+[parts.table]
+prefab = "dungeon/table-small"
+[parts.book]
+at = [-0.05, 0.86, 0]
+transform = { rotation = [90, 20, 0], scale = [0.9, 0.9, 0.9] }
+mesh.model.file = "models/staffs/open-book.glb"
+[parts.candle]
+prefab = "dungeon/candle"
+at = [0.27, 0.75, -0.24]
+transform.scale = [0.45, 0.45, 0.45]
+[parts.stool]
+prefab = "dungeon/stool"
+remove = ["collider"]
+at = [-0.1, 0, 0.85]

@@ -1,0 +1,5 @@
+name = "Warm cloak"
+about = "Isolde has 2 more hearts."
+icon = "heart"
+who = "mage"
+add = { "body/health" = 2 }

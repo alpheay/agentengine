@@ -1,0 +1,16 @@
+# The way without end, and another one each time.
+include = ["common"]
+[entities.music]
+music = { name = "platformer" }
+[entities.air]
+prefab = "ambience-meadow"
+
+[entities.course.course]
+speed = [6.8, 13]
+half = 700
+hour = 8
+day = 1300
+lands = ["meadow", "ruins", "meadow", "cave"]
+each = 180
+first = ["hop"]
+medals = [400, 900, 1600]                 # So many metres are a star.

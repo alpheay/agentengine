@@ -1,0 +1,5 @@
+# Behind the hero, a little farther than usual, so that one sees who comes from the side.
+extends = "camera-behind"
+spawned = true
+rig = { distance = 5, height = 1.95, side = 0.75, pitch = -15, pitch_limits = [-60, 32], layers = ["default"] }
+numbers = { team = "heroes" }          # His own losses are red.

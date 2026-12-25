@@ -1,0 +1,7 @@
+# An arrow on its way. It looks to -Z.
+spawned = true
+[parts.arrow]
+mesh.model.file = "models/bows/arrow.glb"
+transform.scale = [1.5, 1.5, 1.5]
+[parts.wake]
+emitter = { effect = "arrow-wake" }

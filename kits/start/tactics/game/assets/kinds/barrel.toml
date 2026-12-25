@@ -1,0 +1,13 @@
+name = "Powder"
+about = "Bursts when something hits it: 2 to all four beside it, and pushes them. Can be pushed."
+letter = "o"
+prefab = ["thing/powder"]
+body = { health = 1, bursts = true, burns = true }
+strike = { aim = "around", area = "cross", harm = 2, push = 1 }
+
+[show]
+icon = "boom"
+effect = "explosion"
+lands = "explosion-small"
+height = 1.4
+loose = true

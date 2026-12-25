@@ -1,0 +1,10 @@
+# The barbarian as the player moves him.
+extends = "barbarian"
+spawned = true
+health = { most = 135, team = "heroes", mercy = 24, poise = 8 }
+guard = { most = 30, parry = 7, heals = 10 }
+fighter = { player = true, dodge = 0, harm = 22, reach = 1.3, lunge = 4, heavy = 1.9, push = 5 }
+third_person = { player = true, aim_zoom = 1, aim_speed = 2.2, legs = { height = 0, low = 0, slide = 0, run = 4.4, sprint = 6, dodge = 2.8 } }
+taker = { reach = 1.5 }
+voice = "brute"
+bar = { on = false }     # His health stands at the edge of the picture.

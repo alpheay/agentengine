@@ -1,0 +1,10 @@
+# Where the chosen hero can go.
+spawned = true
+
+[decal]
+picture = "textures/mark/frame.png"
+color = "#58d0ffff"
+size = [1.9, 1.9]
+depth = 0.35
+glow = 0.85
+priority = 4

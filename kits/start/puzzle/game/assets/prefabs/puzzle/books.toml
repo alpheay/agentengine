@@ -1,0 +1,6 @@
+# A low cupboard full of books.
+spawned = true
+[parts]
+case = { prefab = "home/cabinet-small" }
+one = { prefab = "home/books", at = [0, 0.75, 0.05] }
+two = { prefab = "home/book", at = [0.02, 0.8, -0.22], transform.rotation = [90, 20, 0] }

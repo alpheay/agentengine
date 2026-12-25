@@ -1,0 +1,18 @@
+# A small sailing boat. It moves on the waves by `sway`.
+spawned = true
+[parts.hull]
+at = [0, 0.35, 0]
+mesh.rounded_box = { size = [2.2, 1.1, 6], radius = 0.5 }
+material = { color = "#f7f1e4", roughness = 0.5 }
+[parts.stripe]
+at = [0, 0.7, 0]
+mesh.rounded_box = { size = [2.26, 0.25, 6.06], radius = 0.12 }
+material = { color = "#d9483b", roughness = 0.5 }
+[parts.mast]
+at = [0, 4.6, -0.6]
+mesh.cylinder = { radius = 0.08, height = 8 }
+material = { color = "#8a5a34" }
+[parts.sail]
+at = [0, 4.9, 0.9]
+mesh.wedge.size = [0.08, 6, 2.8]
+material = { color = "#fff6e2", roughness = 0.9 }

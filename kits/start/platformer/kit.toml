@@ -1,0 +1,44 @@
+about = "A whole game of running and jumping, seen from the side: a small astronaut looks for the parts of a ship in eight levels, from meadows over a lake, caves and lava to snow, an avalanche and the king of the slimes. Levels are pictures out of letters, each with an idea of its own, hidden stars and a best time. Between them is a camp in which the ship grows. Three levels of difficulty, and a proof that every star can be reached."
+tags = ["start", "game", "platformer", "jump and run", "side view", "2d", "flat", "levels", "astronaut", "slime", "boss", "springs", "wind", "water", "keys", "wall jump", "dash", "checkpoint", "letters", "cute"]
+world = "flat"
+made = "The parts of the ship, the king, the avalanche and the icon by art/*.py."
+needs = [
+    "feel/hit",
+    "feel/numbers",
+    "feel/transition",
+    "flat/hero",
+    "flat/icons",
+    "flat/platformer",
+    "foe/flat-platformer",
+    "move/platformer",
+    "music/menu",
+    "music/platformer",
+    "music/victory",
+    "sound/ambience",
+    "sound/combat",
+    "sound/shots",
+    "sound/steps",
+    "sound/ui",
+    "sound/world",
+    "system/enemy-flat",
+    "system/health",
+    "system/menus",
+    "system/moves",
+    "system/saves",
+    "ui/adventure",
+    "ui/hud",
+    "ui/prompts",
+]
+use = """
+agentengine new my-game --start platformer     # Then read AGENTS.md of the new game: it has the map and the commands.
+
+// A level is a file, `assets/scenes/two.toml`: pictures of letters that stand side by side, and a land that says how it looks.
+//   ..@..!....o.o....s...     @ the hero, ! a sign, o a coin, s a slime, # ground, ~ water, ^ spikes, : air that rises,
+//   ########....########     [[[ a lift and ]]] where it goes. All others are in `assets/prefabs/land/any.toml`.
+// Without any code: levels, looks (`land/*.toml`), foes, the hero and his suits, words, how hard it is (`modes.toml`).
+// `dials.toml` has ten values to turn while it runs: `agentengine tune`.
+// `cargo test` plays every level and takes every star, so a level that cannot be won is told, with the place.
+"""
+
+[picture]
+script = "scene seven; set world/level.hero/transform2/position [60, 4]; hold right; step 141; press jump --for 14; step 9"

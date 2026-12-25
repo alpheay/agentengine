@@ -1,0 +1,5 @@
+# A bundle of wood that somebody has lost.
+extends = "nature/wood-pile"
+spawned = true
+remove = ["collider"]
+transform.scale = [0.45, 0.45, 0.45]

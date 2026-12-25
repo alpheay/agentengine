@@ -1,0 +1,5 @@
+name = "Vesper"
+order = 3
+prefab = "ship/shuttle"
+color = "#f28ad6"
+skill = 0.03

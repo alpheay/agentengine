@@ -1,0 +1,5 @@
+name = "Wide swing"
+about = "Hedda strikes three cells side by side."
+icon = "sword"
+who = "knight"
+add = { "strike/area" = "wide" }

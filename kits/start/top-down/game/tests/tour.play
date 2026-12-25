@@ -1,0 +1,30 @@
+# From the title through the first day and night, and through all pages. `agentengine critic tests/tour.play` judges it.
+step 60
+act title/entries/settings click; step 30; press escape; step 20
+act title/entries/play click
+step 90
+act cards/1 click
+step 60
+hold w; step 120; release w
+hold d; input pointer 900 200; step 60
+hold mouse left; step 90; release mouse left; release d
+press space; step 40
+press mouse right; step 60
+hold a; step 100; release a
+press escape; step 30; press escape; step 20
+# To the fire, and on to the evening.
+set world/player/transform/position [1.6, 6, 0.6]; step 40
+press e; step 120
+press e; step 5
+expect run/hurries
+until run/phase == Night --max 3000
+step 300
+set run/storm 1
+hold mouse left
+repeat 3 { input pointer 300 330; step 60; input pointer 420 200; step 60; input pointer 900 300; step 60; press q; input pointer 640 600; step 60 }
+press space; step 60; press mouse right; step 30
+release mouse left
+# Nobody helps the ranger now, so the end comes, and after it another try.
+until menus/outcome != null --max 9000
+step 200
+press enter; step 200

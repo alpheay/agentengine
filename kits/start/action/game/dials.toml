@@ -1,0 +1,82 @@
+# What is worth trying out by hand: `agentengine tune` opens the window with a slider for each. docs/Tuning.md of the
+# engine tells more.
+ask = "Fight the first four in the court. Do the blows have weight, and is a block in the last moment worth it?"
+
+[[dial]]
+name = "Speed of a run"
+path = "hero/third_person/legs/run"
+min = 3
+max = 7
+unit = "m/s"
+group = "The hero"
+
+[[dial]]
+name = "How far a dodge goes"
+path = "hero/third_person/legs/dodge"
+min = 1.5
+max = 6
+unit = "m"
+group = "The hero"
+
+[[dial]]
+name = "Step into a strike"
+path = "hero/fighter/lunge"
+min = 0
+max = 7
+unit = "m/s"
+hint = "He should arrive at the foe, and not go through him."
+group = "The hero"
+
+[[dial]]
+name = "A block in the last moment"
+path = "hero/guard/parry"
+min = 0
+max = 24
+unit = "ticks"
+hint = "So long before the blow the shield may come up. 10 is a sixth of a second."
+group = "The hero"
+
+[[dial]]
+name = "What a flask brings back"
+path = "rules.toml/flask"
+min = 0.1
+max = 1
+group = "How hard it is"
+
+[[dial]]
+name = "Foes who strike at once"
+path = "rules.toml/normal/attackers"
+min = 1
+max = 5
+group = "How hard it is"
+
+[[dial]]
+name = "Health of the hero"
+path = "rules.toml/normal/health"
+min = 0.4
+max = 2
+group = "How hard it is"
+
+[[dial]]
+name = "How far the camera is"
+path = "camera/rig/distance"
+min = 3
+max = 8
+unit = "m"
+group = "The picture"
+
+[[dial]]
+name = "Over the shoulder"
+path = "camera/rig/side"
+min = 0
+max = 1.6
+unit = "m"
+group = "The picture"
+
+[[dial]]
+name = "Light without lamps"
+path = "sky/sky/ambient"
+min = 0.2
+max = 4
+hint = "Below the ground. Less is darker between the torches."
+group = "The picture"

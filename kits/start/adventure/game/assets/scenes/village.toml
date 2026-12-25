@@ -1,0 +1,404 @@
+# Lilybank. `land` is the ground and `stands` is what is on it, one letter for each cell. Everything with a name is below:
+# houses, doors, people. The lower left letter is the cell from (0, 0) to (1, 1).
+[values]
+land = '''
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,#,,,,,,,##,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,#,,,,,,,##,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,#,,,,,,,##,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,#,,,,,,,##,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,#,,#############,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,#,,,,,,,#,,,,,,#,,#############,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,#,,,,,,,#,,,,,,#,,#############,,,,,,,,,,,,,,#,,,,,,,,,,,
+,,,,####################################################,,,,,,,,
+,,,,####################################################,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,############,,,,,,##,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,############,,,,,,##,,,,,,~~~~~~~~~~,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,##,,,~~~~~~~~~~~~~~~,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,##,~~~~~~~~~~~~~~~~~~
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,##~~~~~~~~~~~~~~~~~~~
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,##~~~~~~~~==~~~~~~~~~
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,##~~~~~~~~==~~~~~~~~~
+,,,,,,#,,,,,,,,,,,,,#,,,,,#,,,##,,,,,,,,,,,##~~~~~~~~==~~~~~~~~~
+,,,,,,######################################===========~~~~~~~~~
+,,,,,,######################################===========~~~~~~~~~
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,~~~~~~~~~~~==~~~~~~~~~
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,~~~~~~~~~~~==~~~~~~~~~
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,~~~~~~~~~~~==~~~~~~~~~
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,~~~~~~~~~~~~~~~~~~~~~~
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,~~~~~~~~~~~~~~~~~~~~~~
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,~~~~~~~~~~~~~~~~~~~~~~~
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,~~~~~~~~~~~~~~~~~~~~~~~
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,~~~~~~~~~~~~~~~~~~~~~~~
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,~~~~~~~~~~~~~~~~~~~~~~~
+'''
+stands = '''
+.........................e......................................
+b...............................................................
+.......N.........N..t......................N.........N..........
+..N.........N.........N..b............N..b......N..t......N.....
+b..tb.........e..e..t..................b...................e....
+pppppppppppppppppppppppppppppp..pppppppppppppppppppppppppppppppp
+..o.....................u.............d.....................t...
+.........................T.........s..d.........................
+......dt...................................t......d.............
+T......d.G.........t....................G...........G...........
+...G.......d.t.G.....................s........K.....u...c.G...C.
+..t.....t.u.....s...............tu.O.d................dt.e......
+....t......................stt......d.............C..c.t........
+..........d..c.........................O........................
+.............d...............t......tds.tT..O..O................
+.......O..ut...O............t....C.................t........K...
+..G.............................t....................C..........
+............................b..............u.................T..
+..................T....t...................d..O.................
+..T................ot....................d......................
+...........d......t......................c.s....................
+...............................................C................
+.t..c................u.........................t................
+ot...........................................................d.O
+..s......................................................O......
+c....u.........s...c................................err..r.r.oo.
+...........d........e.t........................................b
+t.........s..t..t..............................................r
+................................t.t.............................
+..............d.b...............eo..............................
+..G.......d.....................................................
+..............d..................t..............................
+...........t....................................................
+................................................................
+................................................................
+....................d....t...t....t...d.........................
+.fffffff..ffffffff............d..t......dr......................
+.f.........f.....f...........e.u..c..b...r......................
+.f.........f.....f..eseseses.b...b.t............................
+.f...............f..sesesese...........u........................
+.f.........f.....f..eseseses.....d.....dr.......................
+.f.........f.....f..sesesese.d.......t..........................
+.fffffffffffffffff.............t.......d........................
+....................td.t.ct......t......c.......................
+'''
+
+[entities.place]
+place = { name = "Lilybank", text = "A village at the end of the round", music = "explore", heat = 0.25, sky = true }
+ambient2 = { color = "#ffffff", energy = 1 }
+[entities.air]
+prefab = "ambience-meadow"
+
+[entities.camera]
+at = [50, 6]
+camera2 = { height = 11.25, background = "#aabd3e", pixel_perfect = "snap", smoothing = 0.1, limits = { position = [0, 0], size = [64, 44] } }
+
+[entities.land]
+solid = {}                              # For the water and the fences.
+[entities.land.tilemap]
+sets = ["sprites/town/tiles.webp"]
+[[entities.land.tilemap.layers]]
+cells = { at = [0, 0], rows = "$land", legend = { "," = "grass", "#" = "path", "~" = "water", "=" = "dock" } }
+[[entities.land.tilemap.layers]]        # The sword cuts what grows here. Letters without a tile are trees, see below.
+layer = 2
+by_y = true
+cells = { at = [0, 0], rows = "$stands", legend = { p = "palisade", f = "fence", d = "daisy", s = "sunflower", u = "poppy", t = "tuft", b = "bush", e = "fern", c = "clover", o = "stones", r = "reed", "*" = "." } }
+
+[entities.grove]
+prefab = "town/grove"
+at = { letter = "G", rows = "$stands", corner = [0.5, -0.5] }
+[entities.pines]
+prefab = "town/grove-pine"
+at = { letter = "N", rows = "$stands", corner = [0.5, -0.5] }
+[entities.blossoms]
+prefab = "town/grove-pink"
+at = { letter = "K", rows = "$stands", corner = [0.5, -0.5] }
+[entities.oak]
+prefab = "town/oak"
+at = { letter = "O", rows = "$stands", corner = [0, -0.5] }
+[entities.cherry]
+prefab = "town/cherry"
+at = { letter = "C", rows = "$stands", corner = [0, -0.5] }
+[entities.tree]
+prefab = "town/tree"
+at = { letter = "T", rows = "$stands", corner = [0.5, -0.5] }
+
+# ------------------------------------------------------------------------------------------------- houses and their doors
+[entities.hall-house]
+prefab = "town/longhouse"
+at = [23, 28]
+[entities.hall-door]
+prefab = "door"
+at = [22.5, 27.9]
+door = { to = "hall/out", leads = ["quill"] }
+[entities.inn-house]
+prefab = "town/inn"
+at = [38, 24]
+[entities.inn-door]
+prefab = "door"
+at = [37.5, 23.9]
+door = { to = "inn/out", leads = ["hilda"] }
+[entities.dojo-house]
+prefab = "town/dojo"
+at = [8, 23]
+[entities.dojo-door]
+prefab = "door"
+at = [7.5, 22.9]
+door = { to = "dojo/out", leads = ["master"] }
+[entities.smithy-house]
+prefab = "town/smithy"
+at = [15, 23]
+[entities.smithy-door]
+prefab = "door"
+at = [15.5, 22.9]
+door = { to = "smithy/out", leads = ["ember"] }
+[entities.oda-house]
+prefab = "town/cottage"
+at = [52.5, 22]
+[entities.oda-door]
+prefab = "door"
+at = [52.5, 21.9]
+door = { to = "oda/out", leads = ["oda"] }
+[entities.shop-house]
+prefab = "town/house-stone"
+at = [21, 12]
+[entities.shop-door]
+prefab = "door"
+at = [20.5, 11.9]
+door = { to = "shop/out" }
+[entities.kitchen]
+prefab = "town/kitchen"
+at = [26.5, 12]
+[entities.farm]
+prefab = "town/farm"
+at = [7, 12]
+[entities.finns-hut]
+prefab = "town/hut"
+at = [38.5, 13]
+[entities.empty-house]
+prefab = "town/house"
+at = [58, 24]
+usable = { text = "Knock", at = [-0.5, 0.2, 0], reach = 1.2 }
+speaker = { name = "A closed door", talk = "small/closed", voice = "", portrait = "" }
+
+[entities.wood]                         # Out of the village, in the north.
+prefab = "door"
+at = [31, 43]
+door = { to = "wood/village", size = [2, 1], sound = "", leads = ["temple", "broom"] }
+[entities.north-gate]
+prefab = "wood-gate"
+at = [31, 38]
+
+# ------------------------------------------------------------------------------------------------------ people and animals
+[entities.start]                        # Where the boat has brought him.
+at = [54.3, 10]
+tip = { key = "right+up", text = "Walk", size = [9, 9] }
+[entities.tip-journal]
+at = [30, 20]
+tip = { key = "journal", text = "Your tasks", size = [14, 12], when = "quest.round.open" }
+[entities.finn]
+prefab = "folk/finn"
+at = [51.7, 10.5]
+moved = { when = "party", at = [54.6, 9.6] }
+[entities.oda]
+prefab = "folk/oda"
+at = [45.4, 12.3]
+only = { when = "quest.answer.new or party" }
+moved = { when = "party", at = [49.6, 10.9] }
+[entities.tilly]
+prefab = "folk/tilly"
+at = [33.5, 17.8]
+moved = { when = "party", at = [45.8, 9] }
+[entities.nils]
+prefab = "folk/nils"
+at = [27.6, 18.4]
+moved = { when = "party", at = [46.9, 8.9] }
+[entities.nele]
+prefab = "folk/nele"
+at = [29.2, 17.6]
+moved = { when = "party", at = [48, 9] }
+[entities.moss]
+prefab = "folk/moss"
+at = [8.8, 9.6]
+moved = { when = "party", at = [47.1, 10.9] }
+[entities.yu]
+prefab = "folk/yu"
+at = [29.2, 11.2]
+moved = { when = "party", at = [54.5, 7.3] }
+# The feast. These people live elsewhere, and are here once `party` is true: assets/dialogues/quill.txt.
+[entities.feast]
+at = [53.7, 12]
+begins = { talk = "village/feast", size = [5, 4], when = "party and not seen.village/feast" }
+[entities.broom]
+prefab = "folk/broom"
+at = [49.8, 12.1]
+only = { when = "party" }
+[entities.quill]
+prefab = "folk/quill"
+at = [51.3, 10.9]
+only = { when = "party" }
+[entities.hilda]
+prefab = "folk/hilda"
+at = [46, 10.8]
+only = { when = "party" }
+[entities.master]
+prefab = "folk/master"
+at = [51.3, 9]
+only = { when = "party" }
+[entities.ember]
+prefab = "folk/ember"
+at = [53.5, 8.7]
+only = { when = "party" }
+[entities.tam]
+prefab = "folk/tam"
+at = [44.9, 10.9]
+only = { when = "party" }
+[entities.ansel]
+prefab = "folk/ansel"
+at = [44.7, 9.1]
+only = { when = "party" }
+[entities.rost]
+prefab = "folk/rost"
+at = [48.3, 10.8]
+only = { when = "party" }
+[entities.feast-table]
+at = [49.8, 8.9]
+sprite = { image = "sprites/stuff.webp", frame = "log-table", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [1.5, 0.8], offset = [0, 0.4] }
+only = { when = "party" }
+[entities.feast-cake]
+at = [49.8, 9.75]
+sprite = { image = "sprites/stuff.webp", frame = "cake", size = [1.5, 1.5], layer = 2, by_y = true, order = 1.4, lighting = "unlit" }
+light2 = { color = "#ffcf90", radius = 3, energy = 0.7, shadows = false }
+only = { when = "party" }
+[entities.lake-light]
+prefab = "lake-light"
+at = [[45.6, 7.4], [47, 5], [45.2, 3.4], [48.2, 2.4], [52, 3.2], [51, 6.8], [56.4, 4.6], [57, 11.4], [59.4, 6.4], [60.4, 2.8], [55.4, 2], [42.6, 6], [57, 13.4], [46.2, 13.4], [57.6, 14.2], [43.4, 1.8]]
+only = { when = "party" }
+
+[entities.hen]
+prefab = "hen"
+at = [[24.6, 7], [16.4, 14.8], [34.2, 26.4], [45.6, 24.6]]
+[entities.coop]
+at = [13.5, 4]
+coop = { size = [6, 5] }
+[entities.cow]
+prefab = "town/cow"
+at = [[4.2, 4.4], [7.6, 2.8]]
+walks = { faces = "two", clips = ["idle", "walk"], walk = 1 }
+stroll = { far = 1.5, speed = 0.6, rests = 7 }
+[entities.dog]
+prefab = "town/dog"
+at = [31.5, 21.4]
+walks = { faces = "two", clips = ["idle", "walk", "run"], walk = 1.2, run = 2.6 }
+stroll = { far = 4, speed = 2, rests = 3 }
+collider2.hits = "!hero"
+[entities.cat]
+prefab = "town/cat"
+at = [55.2, 21.4]
+
+# ----------------------------------------------------------------------------------------------------- things
+[entities.fountain]
+at = [30.5, 20]
+sprite = { image = "sprites/stuff.webp", frame = "fountain", layer = 2, by_y = true }
+collider2 = { shape.box.size = [2.6, 2], offset = [0, 1.2] }
+[entities.fountain-water]
+at = [30.5, 21.4]
+breeze = { clip = "glint", size = [1.6, 1], every = 0.4, ticks = 46 }
+sound = { file = "water", volume = 0.35, range = 9 }
+[entities.letterbox]
+prefab = "letterbox"
+at = [27.2, 21.8]
+[entities.notice]
+at = [34.4, 21.9]
+sprite = { image = "sprites/stuff.webp", frame = "notice", layer = 2, by_y = true }
+collider2 = { shape.box.size = [2.6, 0.5], offset = [0, 0.25] }
+usable = { text = "Read", at = [0, 0.5, 0], reach = 1.5 }
+speaker = { name = "Notice board", talk = "small/notice", color = "#a8722a", voice = "", portrait = "" }
+[entities.lantern]
+prefab = "lantern"
+at = [[24.6, 16.7], [36.6, 16.7], [24.6, 23.4], [29.4, 13], [42.6, 15.2], [45.7, 11.3], [12, 18.6], [49, 18.6], [29.5, 30], [32.5, 35]]
+[entities.dock-lantern]
+prefab = "lantern"
+at = [[53.3, 13.3], [53.3, 6.2]]
+[entities.window]
+prefab = "window"
+at = [[37.2, 25.6], [39.2, 25.6], [22.4, 29.4], [20.6, 13.4], [52, 23.2], [14.6, 24.2], [7.4, 24.2], [38, 14.2], [7, 14]]
+[entities.smoke]
+prefab = "smoke"
+at = [[16.4, 25.6], [27.3, 15.1]]
+[entities.boat]
+at = [57.7, 8.1]
+sprite = { image = "sprites/stuff.webp", frame = "boat", layer = 1, order = 0.5 }
+bob = { up = 0.07, seconds = 3 }
+[entities.sail]
+at = [57.5, 9.2]
+sprite = { image = "sprites/stuff.webp", frame = "sail", layer = 2 }
+bob = { up = 0.07, seconds = 3 }
+[entities.crane]
+at = [47.6, 10.9]
+sprite = { image = "sprites/stuff.webp", frame = "crane", layer = 2, by_y = true }
+[entities.goods]
+at = [48.9, 10.7]
+sprite = { image = "sprites/stuff.webp", frame = "boxes", layer = 2, by_y = true }
+[entities.box]
+prefab = "box"
+at = [[50.2, 10.6], [44.4, 11.2], [18.4, 12.3], [11.8, 23.2]]
+[entities.pot]
+prefab = "pot"
+at = [[18.2, 24], [11.2, 24.2], [23.6, 12.4], [24.2, 11.9], [35.4, 24.2], [40.6, 23.8], [4.4, 13.4], [54.6, 22.3], [40.6, 12.6]]
+[entities.stall]
+prefab = "town/stall"
+at = [28, 23.4]
+[entities.stall-2]
+prefab = "town/stall-2"
+at = [32.6, 23.4]
+[entities.flag]
+at = [[25.4, 24.4], [35.6, 24.4]]
+sprite = { image = "sprites/town/things.webp", layer = 2, by_y = true }
+sprite_animation = { clip = "flag-red" }
+[entities.laundry]
+at = [57.2, 20.6]
+sprite = { image = "sprites/stuff.webp", frame = "laundry", layer = 2, by_y = true }
+[entities.anvil]
+at = [17.6, 22.4]
+sprite = { image = "sprites/stuff.webp", frame = "anvil", layer = 2, by_y = true }
+collider2 = { shape.box.size = [0.8, 0.4], offset = [0, 0.2] }
+[entities.cart]
+at = [11.4, 13]
+sprite = { image = "sprites/stuff.webp", frame = "cart-full", layer = 2, by_y = true }
+collider2 = { shape.box.size = [1.4, 0.7], offset = [0, 0.35] }
+[entities.fish]
+at = [41.6, 13]
+sprite = { image = "sprites/stuff.webp", frame = "fish-rack", layer = 2, by_y = true }
+collider2 = { shape.box.size = [1.6, 0.4], offset = [0, 0.2] }
+[entities.scarecrow]
+at = [23.5, 6.4]
+sprite = { image = "sprites/stuff.webp", frame = "scarecrow", layer = 2, by_y = true }
+
+# ------------------------------------------------------------------------------------------------------------- small life
+[entities.clouds]
+breeze = { clip = "cloud", prefab = "cloud", size = [30, 18], every = 5, velocity = [0.8, 0], ticks = 900, fades = 0.16, follows = true }
+[entities.glints]
+at = [54, 7]
+breeze = { clip = "glint", size = [20, 14], every = 0.12, ticks = 46, on = "water" }
+[entities.petals]
+breeze = { clip = "petal", size = [22, 13], every = 0.55, velocity = [0.9, -0.5], ticks = 260, follows = true }
+[entities.jumping-fish]
+at = [[58.5, 12.5], [48.4, 4.6]]
+breeze = { clip = "splash", size = [6, 4], every = 7, ticks = 46, sound = "world/splash" }
+[entities.butterfly]
+prefab = "town/butterfly"
+at = [[23.4, 5], [48.6, 24], [12.4, 17]]
+stroll = { far = 2, speed = 1.1, rests = 0.3 }

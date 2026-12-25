@@ -1,0 +1,80 @@
+# Ember makes blades here.
+# In `plan` `#` is a wall and `,` the floor. `D` is the way out, and all other letters mark places for what is below.
+[values]
+plan = '''
+###############
+#,,,,,,,,,,,,,#
+#,,,,,,,,,,,,,#
+#,,,,,,,,,,,,,#
+#,,,,,,,,,,,,,#
+#,,,,,,,,,,,,,#
+#,,,,,,,,,,,,,#
+#,,,,,,,,,,,,,#
+#######D#######
+'''
+
+[entities.place]
+place = { name = "The Smithy", text = "Please touch nothing. It is all hot", music = "explore", heat = 0.55 }
+ambient2 = { color = "#ffd0b0", energy = 0.7 }
+[entities.air]
+at = [3, 6]
+sound = { file = "fire-big", volume = 0.5, range = 14 }
+[entities.camera]
+at = [7.5, 4.5]
+camera2 = { height = 11.25, background = "#1c1512", pixel_perfect = "snap", limits = { position = [-2.5, -1.125], size = [20, 11.25] } }
+
+[entities.land]
+solid = {}
+[entities.land.tilemap]
+sets = ["sprites/rooms.webp"]
+[[entities.land.tilemap.layers]]
+cells = { at = [0, 0], rows = "$plan", legend = { "#" = ".", "." = ".", "*" = "stones" } }
+[[entities.land.tilemap.layers]]
+layer = 1
+order = 0.1
+cells = { at = [0, 0], rows = "$plan", legend = { "#" = "wall-red", "*" = "." } }
+
+[entities.out]
+prefab = "door"
+at = [7.5, 0.35]
+door = { to = "village/smithy-door", way = [0, -1], sound = "world/door-close" }
+[entities.oven]
+at = [3, 6.6]
+sprite = { image = "sprites/stuff.webp", frame = "stove", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [2.4, 1.2], offset = [0, 0.6] }
+light2 = { color = "#ff8a3c", radius = 6.5, energy = 1.1, shadows = false }
+[entities.anvil]
+at = [6.2, 4.4]
+sprite = { image = "sprites/stuff.webp", frame = "anvil", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [0.8, 0.4], offset = [0, 0.2] }
+[entities.racks]
+at = [[7.6, 7.5], [10, 7.5]]
+sprite = { image = "sprites/stuff.webp", frame = "sword-rack", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [1.6, 0.5], offset = [0, 0.25] }
+[entities.wood]
+at = [12.8, 7]
+sprite = { image = "sprites/stuff.webp", frame = "wood-pile", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [1.8, 0.8], offset = [0, 0.4] }
+[entities.ore]
+at = [1.9, 2.2]
+sprite = { image = "sprites/stuff.webp", frame = "rubble", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [1.2, 0.6], offset = [0, 0.3] }
+[entities.barrel]
+at = [[12.8, 1.6], [11.6, 1.4]]
+sprite = { image = "sprites/town/things.webp", frame = "barrel", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [0.8, 0.5], offset = [0, 0.25] }
+[entities.table]
+at = [10.6, 3.6]
+sprite = { image = "sprites/stuff.webp", frame = "log-table", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [1.5, 0.8], offset = [0, 0.4] }
+[entities.ember]
+prefab = "folk/ember"
+at = [6.4, 5.4]
+stroll = { far = 0.8 }
+only = { when = "not party" }
+[entities.pot]
+prefab = "pot"
+at = [[13.3, 4.6], [1.6, 1.3]]
+[entities.sparks]
+at = [6.2, 5]
+breeze = { clip = "spark", size = [0.5, 0.3], every = 1.6, ticks = 20 }

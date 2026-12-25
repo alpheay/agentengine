@@ -1,0 +1,90 @@
+# The cabin. The windows shine when it is dark, and all of it fades for whoever stands behind it.
+spawned = true
+fades = {}
+surface = "wood"
+collider = { shape.box.size = [5.6, 3, 4.4], offset = [0, 1.5, 0] }
+[parts.walls]
+at = [0, 1.35, 0]
+mesh.box.size = [5.4, 2.7, 4.2]
+material = { like = "planks", color = "#b98a5a" }
+[parts.base]
+at = [0, 0.2, 0]
+mesh.box.size = [5.7, 0.6, 4.5]
+material = { like = "rock", color = "#8d8378" }
+[parts.gable-1]
+at = [0, 3.7, 1.05]
+mesh.wedge.size = [5.4, 2, 2.1]
+material = { like = "planks", color = "#b98a5a" }
+[parts.gable-2]
+at = [0, 3.7, -1.05]
+transform.rotation = [0, 180, 0]
+mesh.wedge.size = [5.4, 2, 2.1]
+material = { like = "planks", color = "#b98a5a" }
+[parts.roof-1]
+at = [0, 3.63, 1.3]
+transform.rotation = [43.603, 0, 0]
+mesh.box.size = [6.3, 0.18, 3.6]
+material = { like = "roof-clay", color = "#8f4a3a" }
+[parts.roof-2]
+at = [0, 3.63, -1.3]
+transform.rotation = [-43.603, 0, 0]
+mesh.box.size = [6.3, 0.18, 3.6]
+material = { like = "roof-clay", color = "#8f4a3a" }
+[parts.door]
+at = [-1.55, 1.12, 2.14]
+mesh.box.size = [1, 2.04, 0.12]
+material = { like = "planks", color = "#5d7a68" }
+[parts.frame-1]
+at = [-2.13, 1.2, 2.17]
+mesh.box.size = [0.16, 2.2, 0.18]
+material = { like = "planks", color = "#7a5535" }
+[parts.frame-2]
+at = [-0.97, 1.2, 2.17]
+mesh.box.size = [0.16, 2.2, 0.18]
+material = { like = "planks", color = "#7a5535" }
+[parts.lintel]
+at = [-1.55, 2.3, 2.17]
+mesh.box.size = [1.5, 0.18, 0.22]
+material = { like = "planks", color = "#7a5535" }
+[parts.step]
+at = [-1.55, 0.1, 2.7]
+mesh.box.size = [1.5, 0.2, 0.9]
+material = { like = "planks", color = "#7a5535" }
+[parts.window-1]
+at = [0.2, 1.6, 2.12]
+mesh.box.size = [0.95, 1.05, 0.06]
+material = { color = "#2c4257", roughness = 0.08, emission = "#ffb45c" }
+at_night = { glow = 1.9 }
+[parts.window-2]
+at = [1.75, 1.6, 2.12]
+mesh.box.size = [0.95, 1.05, 0.06]
+material = { color = "#2c4257", roughness = 0.08, emission = "#ffb45c" }
+at_night = { glow = 1.9 }
+[parts.bars-1]
+at = [0.2, 1.6, 2.17]
+mesh.box.size = [0.07, 1.1, 0.07]
+material = { like = "planks", color = "#7a5535" }
+[parts.bars-2]
+at = [1.75, 1.6, 2.17]
+mesh.box.size = [0.07, 1.1, 0.07]
+material = { like = "planks", color = "#7a5535" }
+[parts.sill-1]
+at = [0.2, 1.04, 2.19]
+mesh.box.size = [1.2, 0.13, 0.22]
+material = { like = "planks", color = "#7a5535" }
+[parts.sill-2]
+at = [1.75, 1.04, 2.19]
+mesh.box.size = [1.2, 0.13, 0.22]
+material = { like = "planks", color = "#7a5535" }
+[parts.chimney]
+at = [1.6, 4.3, -0.9]
+mesh.box.size = [0.7, 1.9, 0.7]
+material = { like = "rock", color = "#8d8378" }
+[parts.smoke]
+at = [1.6, 5.3, -0.9]
+emitter.effect = "smoke"
+transform.scale = [0.6, 0.6, 0.6]
+[parts.shine]                                   # The light that falls out of the windows.
+at = [1, 1.5, 3.2]
+light = { color = "#ffa850", range = 7 }
+at_night = { light = 1.6 }

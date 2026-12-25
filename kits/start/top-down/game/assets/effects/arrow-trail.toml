@@ -1,0 +1,14 @@
+about = "The line behind an arrow of the ranger, bright enough to be seen from above."
+
+[emitters.air]
+rate = 1
+burst = 1
+speed = 0
+lifetime = 6
+size = 0.11
+color = "#fff0cc"
+alpha = 0.75
+trail = { seconds = 0.2, points = 12, width = 1 }
+draw = "Nothing"
+texture = "soft"
+local = true

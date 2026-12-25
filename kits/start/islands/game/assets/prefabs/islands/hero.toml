@@ -1,0 +1,33 @@
+# The one whom the player moves. In place of the robot it can be anybody of `agentengine kits character` who jumps.
+extends = "robot"
+spawned = true
+look.colors = { paint = "#e8413c", glow = "#ffe9a0" }
+health = { team = "us", mercy = 80 }     # How many hearts: `assets/tune.toml`.
+# `below`: whoever is lower than this comes back to the last flag. `rest = 0`: the game says what comes after the last heart.
+jumper = { below = -9, harm = 1, rest = 0 }
+turns = { speed = 900, ease = 0.06 }
+
+[third_person]
+player = true
+[third_person.legs]
+run = 5.2
+gain = 55
+brake = 70
+turn = 90
+air = 26
+height = 2.3                    # Metres of a whole jump. A step of an island is 1 metre.
+least = 0.9                     # Of a short one.
+rise = 0.42                     # Seconds up,
+fall = 0.34                     # and down.
+fastest = 18
+coyote = 0.12                   # So long after an edge one can still jump,
+buffer = 0.15                   # and so long before the ground a press counts.
+air_jumps = 1
+heavy = 99
+low = 0
+slide = 0
+dodge = 0
+grounds = { snow = { speed = 1, grip = 1 }, sand = { speed = 1, grip = 1 } }
+
+[parts.mark]                    # The shadow where it will land.
+decal = { shape = "dot", color = "#0a1020c8", size = [1.35, 1.35], depth = 0.35, priority = 5, on = "everything" }

@@ -1,0 +1,17 @@
+name = "Bone archer"
+about = "Hits the first in a straight line for 2, friend or foe."
+letter = "a"
+prefab = ["skeleton-rogue"]
+side = "them"
+body = { health = 2, steps = 3 }
+strike = { aim = "line", far = [1, 9], harm = 2 }
+
+[show]
+icon = "bow"
+clip = "shoot"
+after = 0.45
+shot = "shot/arrow"
+sound = "bow-shoot"
+lands = "arrow-hit"
+voice = "bones"
+height = 2.0

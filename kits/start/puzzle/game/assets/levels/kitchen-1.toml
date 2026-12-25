@@ -1,0 +1,13 @@
+# Ice: whatever comes onto it glides until something is in the way, or until the ice ends.
+title = "Who left the freezer open?"
+best = 8
+tells = "On ice everything glides until something is in the way."
+rows = """
+########
+#23...1#
+#@.t~~T#
+#.~....#
+#.~..1.#
+#.k.K..#
+########
+"""

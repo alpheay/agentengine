@@ -1,0 +1,71 @@
+# Master Go teaches here, if he is not angry.
+# In `plan` `#` is a wall and `,` the floor. `D` is the way out, and all other letters mark places for what is below.
+[values]
+plan = '''
+#################
+#,,,,,,,,,,,,,,,#
+#,,,,,,,,,,,,,,,#
+#,,,,,,,,,,,,,,,#
+#,,,,,,,,,,,,,,,#
+#,,,,,,,,,,,,,,,#
+#,,,,,,,,,,,,,,,#
+#,,,,,,,,,,,,,,,#
+#######D#########
+'''
+
+[entities.place]
+place = { name = "The Dojo", text = "Shoes off, voices up", music = "explore", heat = 0.55 }
+ambient2 = { color = "#fff1d8", energy = 0.8 }
+
+[entities.camera]
+at = [8.5, 4.5]
+camera2 = { height = 11.25, background = "#1c1512", pixel_perfect = "snap", limits = { position = [-1.5, -1.125], size = [20, 11.25] } }
+
+[entities.land]
+solid = {}
+[entities.land.tilemap]
+sets = ["sprites/rooms.webp"]
+[[entities.land.tilemap.layers]]
+cells = { at = [0, 0], rows = "$plan", legend = { "#" = ".", "." = ".", "*" = "mats" } }
+[[entities.land.tilemap.layers]]
+layer = 1
+order = 0.1
+cells = { at = [0, 0], rows = "$plan", legend = { "#" = "wall-cream", "*" = "." } }
+
+[entities.out]
+prefab = "door"
+at = [7.5, 0.35]
+door = { to = "village/dojo-door", way = [0, -1], sound = "world/door-close" }
+[entities.racks]
+at = [[3, 7.5], [13.6, 7.5]]
+sprite = { image = "sprites/stuff.webp", frame = "sword-rack", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [1.6, 0.5], offset = [0, 0.25] }
+[entities.scroll]
+at = [8.4, 7.9]
+sprite = { image = "sprites/stuff.webp", frame = "notice", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [2.6, 0.4], offset = [0, 0.2] }
+usable = { text = "Read", at = [0, 0.3, 0], reach = 1.5 }
+speaker = { name = "A scroll", talk = "small/scroll", voice = "", portrait = "" }
+[entities.plant]
+at = [[1.6, 7.4], [15.4, 7.4]]
+sprite = { image = "sprites/stuff.webp", frame = "plant", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [0.6, 0.4], offset = [0, 0.2] }
+[entities.bell]
+at = [1.8, 4]
+sprite = { image = "sprites/stuff.webp", frame = "bell", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [0.8, 0.5], offset = [0, 0.25] }
+[entities.bonsai]
+at = [15.2, 1.6]
+sprite = { image = "sprites/town/things.webp", frame = "bonsai", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [0.8, 0.4], offset = [0, 0.2] }
+[entities.dummy]
+prefab = "dummy"
+at = [[12.4, 4.4], [12.4, 2.2]]
+tip = { key = "strike", text = "Strike", size = [5, 4] }
+[entities.master]
+prefab = "folk/master"
+at = [8.4, 5.6]
+only = { when = "not party" }
+[entities.candle]
+at = [[4, 6.6], [12.6, 6.6]]
+light2 = { color = "#ffc070", radius = 5, energy = 0.3, shadows = false }

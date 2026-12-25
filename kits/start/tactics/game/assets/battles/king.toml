@@ -1,0 +1,85 @@
+# The end of the road. `agentengine describe Field` says all that can stand here, and `assets/battles/ford.toml` has the letters.
+name = "The Bone King"
+text = "He was a king once. Now he only wants it dark."
+team = ["knight", "ranger", "mage", "rogue", "barbarian"]
+light = "night"
+below = "clouds"
+sounds = "dungeon"
+music = "fight-dark"
+goal = { fell = "king" }
+rounds = 8
+# Said when it begins.
+says = [
+    { who = "king", text = "It is late. Put out the light." },
+    { who = "knight", text = "You first." },
+]
+
+ground = """
+--::::--
+-::::::-
+::,::,::
+:,::::,:
+:,::::,:
+::,::,::
+-::::::-
+--::::--
+"""
+heights = """
+00233200
+01222210
+11111111
+11000011
+11000011
+11111111
+01000010
+00000000
+"""
+things = """
+--WkbW--
+-.g...w-
+A.o..o.B
+........
+.l....l.
+...l....
+-.1.2..-
+--345l--
+"""
+
+[[arrive]]
+round = 2
+at = "A"
+who = "bones"
+
+[[arrive]]
+round = 2
+at = "B"
+who = "archer"
+
+[[arrive]]
+round = 3
+at = "A"
+who = "guard"
+
+[[arrive]]
+round = 3
+at = "B"
+who = "bones"
+
+[[arrive]]
+round = 4
+at = "B"
+who = "witch"
+
+[[arrive]]
+round = 5
+at = "A"
+who = "bones"
+
+[[arrive]]
+round = 5
+at = "B"
+who = "bones"
+
+[[hints]]
+until = "end"
+text = "He gets up again once.\nWhen he falls, the blow that he has announced is off."

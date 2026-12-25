@@ -1,0 +1,13 @@
+# Water. Nobody walks there, and whoever is pushed in is gone.
+spawned = true
+[parts.water]
+at = [0, -0.32, 0]
+water = { size = [2, 2], kind = "stream", color = "#176a88", shallow = "#3fb4c4", clear = 0.55, waves = 0.02, foam = 0.12, flow = [0.7, 90] }
+[parts.bed]
+at = [0, -1.0, 0]
+mesh.box.size = [2, 0.7, 2]
+material = { like = "sand", color = "#c9b48a" }
+[parts.rock]
+at = [0, -2.1, 0]
+mesh.box.size = [1.99, 1.8, 1.99]
+material = { like = "cliff", color = "#b9a392" }

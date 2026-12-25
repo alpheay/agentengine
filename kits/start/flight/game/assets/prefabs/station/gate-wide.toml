@@ -1,0 +1,35 @@
+# A gate whose halves come from the sides. Closed, 14 m are left between them.
+spawned = true
+[parts.frame]
+at = [[0, 19, 0], [0, -17, 0]]
+mesh.rounded_box = { size = [50, 6, 7], radius = 0.6 }
+material = { color = "#66748f", roughness = 0.5 }
+solid = {}
+[parts.edge]
+at = [[0, 15.8, 3], [0, 15.8, -3]]
+mesh.box.size = [46, 0.7, 0.8]
+material = { color = "#201808", emission = "#ff8a3a", energy = 1.8, shadow = false }
+[parts.left]
+at = [-26, 1, 0]
+slides = { by = [9, 0, 0], seconds = 5.2 }
+body.kind = "kinematic"
+collider.shape.box.size = [20, 31, 2.4]
+[parts.left.parts.leaf]
+mesh.rounded_box = { size = [20, 31, 2.4], radius = 0.3 }
+material = { color = "#f0b63a", roughness = 0.5 }
+[parts.left.parts.lip]
+at = [9.6, 0, 0]
+mesh.box.size = [0.8, 30.6, 2.8]
+material = { color = "#201008", emission = "#ff5a3a", energy = 2, shadow = false }
+[parts.right]
+at = [26, 1, 0]
+slides = { by = [-9, 0, 0], seconds = 5.2 }
+body.kind = "kinematic"
+collider.shape.box.size = [20, 31, 2.4]
+[parts.right.parts.leaf]
+mesh.rounded_box = { size = [20, 31, 2.4], radius = 0.3 }
+material = { color = "#f0b63a", roughness = 0.5 }
+[parts.right.parts.lip]
+at = [-9.6, 0, 0]
+mesh.box.size = [0.8, 30.6, 2.8]
+material = { color = "#201008", emission = "#ff5a3a", energy = 2, shadow = false }

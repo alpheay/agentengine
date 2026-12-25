@@ -1,0 +1,4 @@
+extends = "platformer/spring"
+spawned = true
+sprite_animation = { clip = "spring" }
+spring = { size = [0.8, 0.5], offset = [0, 0.35], height = 6.4 }

@@ -1,0 +1,9 @@
+# The first of them.
+from 130
+often 1.5
+hint jump Jump over it, or on it
+
+.........o..........
+........o.o.........
+..............r.....
+####################

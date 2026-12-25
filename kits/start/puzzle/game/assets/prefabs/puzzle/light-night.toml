@@ -1,0 +1,20 @@
+# A clear night in winter. The room is lit from within, and snow lies around the house.
+spawned = true
+[sky]
+mood = "studio"
+picture = "skies/studio.jpg"
+fog = 0
+sun = [48, 215]                  # Degrees above the horizon, and around from the north by the east.
+sun_color = "#b9d0ff"
+sun_energy = 0.55
+ambient = 0.62
+exposure = 0
+glow = 0.3
+contrast = 1.05
+vignette = 0.22
+occlusion = 1
+smoothing = "best"
+tint_dark = "#7d86c8"
+[parts.lamp]
+at = [0, 5.2, 0.5]
+light = { color = "#ffcf94", energy = 9, range = 15 }

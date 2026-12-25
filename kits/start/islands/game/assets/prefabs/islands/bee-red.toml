@@ -1,0 +1,6 @@
+# Comes after the hero who is nearer than `foe.hunts` metres to its way.
+extends = "bee-red"
+spawned = true
+collider.hits = []                 # Nobody is stopped by it, and nobody can stand on it.
+foe = { to = [3, 0, 0], speed = 2.4, hunts = 4.5 }
+hurts = { harm = 1, size = [1, 0.9, 1], offset = [0, 0.45, 0], every = 1 }

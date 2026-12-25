@@ -1,0 +1,16 @@
+# Deep below, where the stones melt.
+extends = "land/any"
+spawned = true
+parts.camera.camera2 = { background = "#3a1c2c" }
+parts.camera.ambient2 = { color = "#ffb9a0", energy = 0.62 }
+parts.behind = { prefab = "platformer/behind-cave", at = [0, 5] }
+parts.place = { prefab = "ambience-cave" }
+parts.embers = { emitter = { effect = "embers", layer = -10 }, parallax = { factor = [0, 0] } }
+music = { name = "cheeky" }
+[stage]
+ground = "stone"
+hero = "player-lantern"
+[stage.haze]
+near = "#6b3440"
+roof = "#6b3440"
+far = "#542838"

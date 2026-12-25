@@ -1,0 +1,8 @@
+# A red moon.
+extends = "valley/night"
+spawned = true
+[sky]
+sun_energy = 1.15
+sun_color = "#ff9a78"
+ambient_color = "#6f68a4"
+tint_dark = "#9a6a9c"

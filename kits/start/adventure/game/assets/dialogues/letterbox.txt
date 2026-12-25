@@ -1,0 +1,24 @@
+# The letterboxes of the Silent Post. To write home heals, and saves the game.
+
+[set effort = "usual"]
+
+== hello
+[send rest] [sound ui/tick]
+in turn:
+    - : *"Dear Mum. I have arrived. The lake is lovely. Something under it is loud. Do not worry. Pip."*
+    - : *"Dear Mum. Yes, I wear the scarf. No, not while I roll. Pip."*
+    - : *"Dear Mum. Today I have carried a hen. It was a good day. Pip."*
+    - : *"Dear Mum. It is only a little dark here. Pip."*
+    - : *"Dear Mum. I have eaten. Your Pip."*
+if bag.bow and bag.arrows < 6:
+    : There is something for you in it. *"Dear Pip. You always run out of these. Mum."*
+    [give arrows 10]
+> That is all.  [bye]
+> How heavy is my bag? *(now: {effort})*
+    > Light as a feather. *(for the story)*
+        [send effort light]
+    > Just right. *(as it is meant)*
+        [send effort usual]
+    > Full of stones. *(for the fights)*
+        [send effort heavy]
+    : It counts from the next door on.

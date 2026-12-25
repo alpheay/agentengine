@@ -1,0 +1,9 @@
+# A thin moon. Whoever shoots stands in the dark.
+extends = "valley/night"
+spawned = true
+[sky]
+sun_energy = 0.6
+sun_color = "#86a2ff"
+ambient = 0.72
+ambient_color = "#4d5fae"
+tint_dark = "#5a68c8"

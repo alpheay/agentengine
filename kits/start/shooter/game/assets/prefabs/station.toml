@@ -1,0 +1,54 @@
+# The parts of every sector, and what the letters of its map mean, besides those of `base/set`: `#` is solid, `.` a floor,
+# `-` the open air of a hall in the storey above, `> < ^ v` are stairs of two letters, `=` a window, `'` a passage, and `Z`
+# beams that burn. Furniture: `w u d` consoles, computers and desks, `q p B D L S r g` servers, pipes, beds, lockers, racks,
+# benches and plants along a wall, `o` a column, `b c e` barrels, crates and skips, `t h n y i P O` things to stand in a room.
+# A scene adds letters of its own, or gives these another meaning, in `plan.legend`.
+spawned = true
+extends = "base/set"
+
+[plan]
+ceiling = true
+rail = "things/rail"
+
+[plan.more_floors.lawn]
+surface = "leaves"
+whole = { prefab = "garden/lawn", shift = [0, -0.06, 0] }
+
+[plan.more_letters]
+# Doors. A cue shuts and opens them by these digits: use each only once in a map. They need a wall on both sides.
+0 = { wall = "things/door", open = true }
+1 = { wall = "things/door", open = true }
+2 = { wall = "things/door", open = true }
+3 = { wall = "things/door", open = true }
+4 = { wall = "things/door", open = true }
+5 = { wall = "things/door", open = true }
+6 = { wall = "things/door", open = true }
+7 = { wall = "things/door", open = true }
+8 = { wall = "things/door", open = true }
+9 = { wall = "things/door", open = true }
+# Lamps: on a wall, under a ceiling of 3 metres, and for a hall of 6 metres.
+T = { hang = { prefab = "lamps/wall", shift = [0, 1.75, 0.16] } }
+l = "lamps/low"
+z = "lamps/high"
+# What helps: ammunition, repair, and both as a station on a wall.
+j = "pickups/ammo"
+f = "pickups/repair"
+U = { prefab = { prefab = "things/station-ammo", shift = [0, 0, -0.75] }, at = "wall" }
+V = { prefab = { prefab = "things/station-repair", shift = [0, 0, -0.75] }, at = "wall" }
+# A crate breaks and often has something inside. `x` is always a single one, such as before a secret.
+x = { prefab = "things/crate", at = "loose" }
+c = { prefab = ["things/crate", { prefab = "base/crates", share = 0.6 }], at = "loose" }
+# Places without anything, for cues and for people.
+A = {}
+C = {}
+E = {}
+F = {}
+G = {}
+H = {}
+J = {}
+K = {}
+N = {}
+Q = {}
+R = {}
+W = {}
+Y = {}

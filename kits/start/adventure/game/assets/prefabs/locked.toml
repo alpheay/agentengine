@@ -1,0 +1,5 @@
+# A gate that wants a key.
+extends = "gate"
+spawned = true
+gate = { lock = "key" }
+usable = { text = "Unlock", at = [0, 0.4, 0], reach = 1.5 }

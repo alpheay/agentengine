@@ -1,0 +1,84 @@
+# A battle. `agentengine describe battles` says all that can stand here, and `assets/kinds` has who can take part.
+# The three maps have the same size, and lie over each other. The row that is furthest away comes first.
+#   ground   . grass   / tall grass, burns well   , earth   : stone   s sand   * snow   = ice   _ planks over water
+#            ~ water   ^ lava   - nothing: whoever is pushed in is gone
+#   heights  0 to 3. One step can be climbed, two cannot. Whoever strikes from above takes 1 more.
+#   things   1 to 6 the heroes   l lantern   t tree   # rock   r crate   o powder   W old wall   x a marked cell
+#            b bones   g shield bearer   a archer   w witch   p powder bones   A to H where more come up, see `arrive`
+name = "The Ford"
+text = "The lanterns along the old road have gone out, one after the other. The first is beyond the ford."
+team = ["knight", "ranger", "mage"]                    # Who stands at 1, 2, 3 ..
+light = "golden"
+below = "sea"
+music = "fight"
+sounds = "meadow"
+goal = "defeat"
+rounds = 6
+# Said when it begins.
+says = [
+    { who = "knight", text = "There. The lantern by the water still burns." },
+    { who = "ranger", text = "And here come three who do not like that." },
+]
+
+ground = """
+--..,,.-
+-..,,...
+...,,./.
+~~~,,~~~
+~~~__~~~
+...,,...
+./.,,./.
+-..,,..-
+"""
+heights = """
+11110111
+11100011
+10000001
+00000000
+00000000
+00000001
+00000011
+00000011
+"""
+things = """
+--t...t-
+-.b...A.
+.l...b..
+...b....
+........
+.....l..
+t.1.2...
+-..3...-
+"""
+
+[[arrive]]
+round = 2
+at = "A"
+who = "bones"
+
+[[arrive]]
+round = 3
+at = "A"
+who = "bones"
+
+[[hints]]
+until = "walk"
+text = "Red cells: there the dead will strike, in the order of the numbers.\n{choose} on a blue cell to walk there."
+
+[[hints]]
+until = "strike"
+text = "{choose} on one of the dead who stands beside you. Hedda pushes:\noff the red cells, into each other, or into the water."
+
+[[hints]]
+until = "end"
+text = "Everybody walks once and then strikes once.\nWhen all are done, {end} ends the round, and the dead strike."
+
+[[hints]]
+until = "end"
+text = "{undo} takes a walk back."
+# ROAD {
+
+[[hints]]
+until = "end"
+text = "Each lantern that burns at the end is one more gift to choose from."
+# ROAD }

@@ -1,0 +1,5 @@
+# A kit that gives 25 points of health.
+spawned = true
+extends = "pickup"
+pickup = { what = "repair", look = "things/repair", height = 0.35, sound = "heal" }
+parts.shine.emitter.tint = "#5dffa0"

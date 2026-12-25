@@ -1,0 +1,7 @@
+# The grey one leads the pack. He is as large as a horse.
+extends = "wolf-dire"
+spawned = true
+health = { most = 560, team = "beasts", poise = 30 }
+fighter = { harm = 20, chain = ["strike"], reach = 1.6, thick = 0.4, lunge = 7, swing = "whoosh", trail = "#00000000" }
+enemy = { style = "rush", blocks = 0, dodges = 0, heavy = 0, chain = 1, walk = 1.6, run = 6, sight = 40, flees = 0 }
+walker = { radius = 0.4, moves = false, approach = true, reach = 0.3 }

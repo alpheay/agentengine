@@ -1,0 +1,35 @@
+# The deck with which the player begins, and how hard the game is. Cards that are won come on top of it.
+deck = { mouse = 3, slime = 2, frog = 2, bee = 1, snail = 1, ladybug = 1, spiky = 1, ogre = 1, courage = 1, map = 1 }
+
+# In the long evening every foe has so much more energy than the one before: 0.5 is one more for each second one.
+climb = 0.5
+
+# How long things are shown, in seconds. 1.6 for a card of the foe is long enough to read it.
+[seconds]
+foe_card = 1.6
+foe_known = 0.85    # One that the foe has played before.
+card = 0.3
+lands = 0.34
+takes = 0.3
+land = 0.16         # A cell that sinks.
+strength = 0.22
+draws = 0.13
+counts = 0.07       # Each being, when the island is counted at the end.
+round = 0.85
+
+# The player chooses one of these on the title page. The second one is the usual one.
+[[ease]]
+name = "Friendly"
+about = "They have less energy, and look away."
+errs = 7            # On top of the `errs` of the foe: how far off it judges its moves. 10 is worth a whole cell.
+more = -1           # Energy in each round, on top of the foe's own `more`. With more than you it draws a card more too.
+[[ease]]
+name = "Even"
+about = "Everybody plays well."
+errs = 0
+more = 0
+[[ease]]
+name = "Merciless"
+about = "They have more energy, and more cards."
+errs = -2
+more = 1

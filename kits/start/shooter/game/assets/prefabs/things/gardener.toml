@@ -1,0 +1,11 @@
+# A little robot that has got no new orders. It only wants to water the flowers.
+spawned = true
+extends = "robot"
+look.colors = { paint = "#7fd08a", metal = "#e8dcc0", glow = "#ffe27a" }
+build = { height = 0.74, width = 0.95, head = 1.3, legs = 0.85 }
+collider = { shape.capsule = { radius = 0.32, height = 1.25 }, offset = [0, 0.63, 0] }
+remove = ["character"]
+turns.at = { entity = "player" }
+obstacle = {}
+usable = { text = "Greet", name = "the gardener", at = [0, 1.1, 0], reach = 2.4 }
+animator.state = "talk"

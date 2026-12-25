@@ -1,0 +1,17 @@
+# A street lamp whose arm hangs over the road. It lights the ground below it.
+spawned = true
+[parts.post]
+at = [0, 3.4, 0]
+mesh.cylinder = { radius = 0.1, height = 6.8 }
+material = { color = "#262b38", roughness = 0.5 }
+[parts.arm]
+at = [0, 6.7, -1.2]
+mesh.box.size = [0.14, 0.14, 2.6]
+material = { color = "#262b38", roughness = 0.5 }
+[parts.head]
+at = [0, 6.55, -2.3]
+mesh.rounded_box = { size = [0.42, 0.16, 1.1], radius = 0.08 }
+material = { color = "#fff1cf", emission = "#ffcf86", energy = 6 }
+[parts.light]
+at = [0, 6.3, -2.3]
+light = { color = "#ffc27a", energy = 9, range = 16 }

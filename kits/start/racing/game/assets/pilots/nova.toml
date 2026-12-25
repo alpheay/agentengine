@@ -1,0 +1,16 @@
+name = "Nova"
+text = "Reads the road like a map of the stars."
+order = 6
+prefab = "car/prototype"
+color = "#5e72c9"
+motor = "car"
+
+top = 1.015
+pull = 0.93
+grip = 1.03
+drift = 0.8
+rough = 0.85
+mass = 900
+
+skill = 0.01
+lane = 0.0

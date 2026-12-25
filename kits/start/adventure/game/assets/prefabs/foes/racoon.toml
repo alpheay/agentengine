@@ -1,0 +1,12 @@
+# A racoon. It lowers its head, runs straight on, and a tree stuns it.
+spawned = true
+sprite = { image = "sprites/foes/racoon.webp", layer = 2, by_y = true, lighting = "shadowless" }
+sprite_animation = { clip = "idle" }
+character2 = { top_down = true, gravity_scale = 0 }
+collider2 = { shape.ball.radius = 0.3, offset = [0, 0.15], friction = 0, layers = "foe", hits = "!hero" }
+health = { most = 20, team = "foes" }
+enemy_flat = { does = "charges", speed = 1, fast = 6.2, sight = 6, harm = 14, push = 9, windup = 0.6, rest = 1.5, clips = ["idle", "walk", "hurt", "die"] }
+
+[parts.shadow]
+at = [0, 0.05]
+sprite = { image = "sprites/town/things.webp", frame = "shadow", layer = 1, tint = "#ffffff60" }

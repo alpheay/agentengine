@@ -1,0 +1,90 @@
+# Hold out: one hall, all weapons, and machines without an end. Who comes when is in `assets/waves/holdout.toml`.
+[values]
+map = """
+##==#==#M#M#==#==##
+#...pw...G...wp...#
+#.G.............G.#
+#...z......e..z...#
+#......c.........v#
+#.f..o...b...o..jv#
+#...A..a...a......#
+#U..b....Y.......V#
+TV.c...i.K.i...c.UT
+#.............b...#
+#......a...a..W...#
+#^j..o...@...o..f.#
+#^................#
+#...z..e....c.z...#
+#.G.............G.#
+#.....qL.G.Lq.....#
+##===####==###===##
+"""
+
+# The storey above: `-` is the open air of a high hall, and `.` a gallery.
+above = """
+##===============##
+#j..N.........N...#
+#.----------------#
+#.----------------#
+#.--------------- #
+#.--------------- #
+#.---------------.#
+#.---------------.#
+#.---------------.#
+#.---------------.#
+#.---------------.#
+# ---------------.#
+# ---------------.#
+#----------------.#
+#----------------.#
+#...N.........N..f#
+##===============##
+"""
+
+[entities.level]
+prefab = "station"
+plan.rows = "$map"
+plan.upper = ["$above"]
+plan.seed = 12
+plan.look.colors = { "#dedeea" = "#8f86ad", "#6972a0" = "#43306e", "#ffb449" = "#ff4f8b", "#555a73" = "#413c58", "#4a4d5b" = "#262036", "#a5adcf" = "#6d6096" }
+[entities.level.plan.legend]
+z = "lamps/high-violet"
+K = "things/core"
+o = "things/pillar"
+a = "things/block"
+A = "pickups/rifle"
+Y = "pickups/well"
+W = "pickups/minigun"
+
+[entities.player]
+prefab = "hero"
+at = { letter = "@", rows = "$map", step = 3 }
+arms.weapons = ["weapons/pistol", "weapons/shotgun"]
+
+[entities.eyes]
+prefab = "eyes"
+rig = { target = "player", yaw = 32 }
+
+[entities.sky]
+prefab = "light-base"
+sky = { ambient = 0.7, exposure = 0.2, glow = 1, contrast = 1.12, vignette = 0.34 }
+music = { name = "fight" }
+battle = { marks = false }
+hit_feel = { flash = "#ff7a3a30", flash_ticks = [2, 4] }
+
+[entities.outside]
+prefab = "things/moon"
+
+[entities.air]
+prefab = "ambience-machines"
+
+# They come from these places.
+[entities.gate]
+at = { letter = "G", rows = "$map", step = 3 }
+[entities.balcony]
+at = [[13.5, 3, -46.5], [43.5, 3, -46.5], [13.5, 3, -4.5], [43.5, 3, -4.5]]
+[entities.waves]
+waves = { file = "holdout", begins = 4 }
+
+[entities.hello]
+cue = { waits = 0.5, says = ["Ada: Nobody has ever left this hall as the last one standing. Show them!"] }

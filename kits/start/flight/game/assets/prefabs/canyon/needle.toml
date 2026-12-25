@@ -1,0 +1,7 @@
+# A tower of rock beside the way.
+spawned = true
+[parts.rock]
+prefab = "nature/crag-tall"
+at = [0, -22, 0]
+transform.scale = [5, 6, 5]
+look.tint = "#ffa06e"

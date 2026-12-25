@@ -1,0 +1,44 @@
+== hello
+if party:
+    if quest.answer.open:
+        quill: Everybody is here. If our guest is ready, *I have prepared a speech*.
+        quill: Please talk to him first. He listens to you.
+    -> end
+if quest.answer.open and quest.answer.oda:
+    -> cake
+if quest.answer.open:
+    quill: No BROOM this evening! What have you *done*?
+    you: Delivered a letter.
+    -> end
+if quest.below.open:
+    quill: The gate is in the north, behind my house. I shall be ... in front of it.
+    -> end
+if quest.round.finn and quest.round.hilda and quest.round.master and not quest.round.mayor:
+    -> signs
+quill: Welcome to Lilybank! We have a lake, a festival, and a small problem with noise.
+quill: When your round is done I shall sign for it. I *love* signing.
+
+== signs
+you: Three letters, all delivered. Would you sign for the round?
+quill: With pleasure. [sound ui/confirm] And the fourth?
+you: "To the Guardian, below the old temple. Personal delivery."
+quill: The *guardian*. The one who goes ... [wait 0.4] you know.
+quill: Tonight is our Lantern Festival. Each year the lanterns are lit, I begin my speech, and then he does it.
+quill: The lanterns go out. The cake falls. The children cry. Some of those children are fifty.
+quill: And look at this stamp! That letter is *sixty years old*!
+you: It lay behind a drawer. We are ... working on that, too.
+quill: Well. Personal delivery is personal delivery. The north gate is locked, so that nobody goes there.
+[quest round mayor] [give gate-key]
+quill: Here is the key. And if he opens his mouth, could you ask him to do it *less*?
+[quest below]
+
+== cake
+you: Mayor Quill? We need a larger cake.
+quill: How much larger?
+you: Think of a barn.
+quill: He is *coming*?! To the *festival*?!
+you: He was invited. Sixty years ago.
+quill: ... [wait 0.6] Then we should not let him wait any longer.
+[set party = true] [quest answer quill]
+quill: ^LIGHT THE LANTERNS!^
+[send sleep 20.6] [send go village/feast]

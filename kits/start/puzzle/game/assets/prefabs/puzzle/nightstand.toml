@@ -1,0 +1,4 @@
+# A painted cupboard for the side of a bed.
+spawned = true
+mesh.model.file = "models/home/cabinet-small.glb"
+look.colors = { "#a46149" = "#45b7a8", "#d7aa77" = "#f4e3b8" }

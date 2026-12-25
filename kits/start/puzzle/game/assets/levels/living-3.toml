@@ -1,0 +1,12 @@
+# The dog wakes up when something is put down on its rug. The robot is quiet enough.
+title = "Let sleeping dogs lie"
+best = 15
+tells = "The dog wakes up when something bumps down on its rug. You are quiet enough."
+rows = """
+########
+#z.5..2#
+#......#
+#....c.#
+#C..5@5#
+########
+"""

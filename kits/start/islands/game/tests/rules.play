@@ -1,0 +1,89 @@
+# What a fall, a bee, the stretch from the side and the clock do. `agentengine test` plays it in a game of its own.
+step 60
+send {menu: {play: meadow}}
+until menus/page == game --max 300
+step 30
+expect wounds == 0
+# Whoever comes down on a bee is thrown up. Whoever walks into it is stung.
+set world/land.bee-1/foe/speed 0
+set world/land.bee-1/transform/position [44, 5.4, -47]
+set world/hero/transform/position [44, 7.4, -47]
+until squashed == 1 --max 60
+step 8
+expect world/hero/character/velocity/y > 3
+expect wounds == 0
+step 60
+set world/land.bee-2/foe/speed 0
+set world/land.bee-2/transform/position [28, 5.4, -37]
+set world/hero/transform/position [28.4, 5.1, -37]
+until wounds == 1 --max 60
+step 100
+# After a fall the hero is at the beginning, or at the last flag, with a heart less.
+set world/hero/transform/position [0, -20, 0]
+step 30
+expect wounds == 2
+expect world/hero/transform/position/y > -1
+step 90
+set world/hero/transform/position [0, -20, 0]
+until menus/page == end --max 200
+expect menus/outcome/end == lost
+step 200
+act end/buttons/retry click
+step 30
+until menus/page == game --max 300
+expect wounds == 0
+# Whoever has lost gets one more heart.
+step 5
+expect world/hero/health/most == 4
+# In the ditch the camera goes up, because the ground hides the hero, and comes back.
+set world/hero/transform/position [28, 2.1, -29.5]
+step 90
+expect world/camera/rig/pitch < -50
+set world/hero/transform/position [25, 0.1, -3]
+step 120
+expect world/camera/rig/pitch > -25
+# After a fall one looks along the level again.
+set world/camera/rig/yaw 120
+set world/hero/transform/position [0, -20, 0]
+step 10
+expect world/camera/rig/yaw == 0
+# Along the cliff the hero stays on a line, however the stick is pushed.
+send {menu: title}
+step 90
+send {menu: {play: peak}}
+step 60
+until menus/page == game --max 300
+set world/hero/transform/position [37, 4.2, -41]
+step 10
+axis ahead 1
+step 60
+axis ahead 0
+expect world/hero/transform/position/z > -41.1
+expect world/hero/transform/position/z < -40.9
+# Against the clock one loses time and no hearts.
+send {menu: title}
+step 90
+send {menu: {entry: rush}}
+step 60
+until menus/page == game --max 300
+expect rush/left > 40
+set world/hero/transform/position [0, -20, 0]
+step 30
+expect wounds == 1
+expect world/hero/health/lost == 0
+expect rush/left < 41
+set rush/left 0.3
+until menus/page == end --max 200
+expect menus/outcome/end == lost
+# The shadow stays on the ground while the hero is in the air.
+send {menu: title}
+step 90
+send {menu: {play: meadow}}
+step 60
+until menus/page == game --max 300
+step 30
+hold jump
+step 20
+expect world/hero/transform/position/y > 1.5
+expect world/hero.mark/transform/position/y < -1.4
+release jump

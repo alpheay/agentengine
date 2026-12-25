@@ -1,0 +1,83 @@
+# What the panel (F1 in the window, or `agentengine tune`) offers first. The values themselves are in their own files.
+ask = "Drive two races in Breeze. Is it quick enough, do the others fight, and does a drift feel like a present?"
+
+[[dial]]
+group = "Speed"
+name = "All cars in Breeze"
+path = "rules.toml/classes/0/speed"
+min = 0.6
+max = 1.4
+hint = "Of everybody, from the next race on. The whole race gets quicker, also braking and jumps."
+
+[[dial]]
+group = "Speed"
+name = "Lens"
+path = "camera/camera/fov"
+min = 45
+max = 85
+unit = "degrees"
+hint = "Wide is fast and shows more of the road. With a boost it gets wider by itself."
+
+[[dial]]
+group = "Speed"
+name = "Camera behind the car"
+path = "camera/rig/distance"
+min = 4
+max = 10
+unit = "m"
+
+[[dial]]
+group = "Speed"
+name = "What the instrument shows"
+path = "rules.toml/dial"
+min = 1
+max = 3
+hint = "Times the real speed. Small cars feel faster than they are."
+
+[[dial]]
+group = "The others"
+name = "How well they drive in Breeze"
+path = "rules.toml/classes/0/skill"
+min = 0.5
+max = 1
+hint = "1 is as fast as their cars go. A good player wins against 0.9."
+
+[[dial]]
+group = "The others"
+name = "Between the best and the worst"
+path = "rules.toml/classes/0/spread"
+min = 0
+max = 0.3
+hint = "With 0 all of them come at once, with 0.3 it is a long line."
+
+[[dial]]
+group = "The others"
+name = "They wait and catch up"
+path = "rules.toml/classes/0/band"
+min = 0
+max = 0.15
+hint = "By at most this share of their speed. Above 0.1 one begins to see it."
+
+[[dial]]
+group = "The player"
+name = "Help at the edge of the road"
+path = "rules.toml/classes/0/help"
+min = 0
+max = 1
+hint = "The wheel turns by itself a little. 0 is all your own work."
+
+[[dial]]
+group = "The player"
+name = "First sparks of a drift"
+path = "rules.toml/drift/0"
+min = 0.3
+max = 1.5
+unit = "s"
+
+[[dial]]
+group = "The player"
+name = "What a coin is worth"
+path = "rules.toml/coin_speed"
+min = 0
+max = 0.02
+hint = "Ten of them count. 0.006 makes the car six percent faster in the end."

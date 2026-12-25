@@ -1,0 +1,6 @@
+# A light that floats on the lake.
+spawned = true
+transform2 = {}
+sprite = { image = "sprites/stuff.webp", frame = "candle", layer = 2, lighting = "unlit" }
+light2 = { color = "#ffcf8c", radius = 2.4, energy = 0.62, shadows = false }
+bob = { up = 0.1, seconds = 4.2 }

@@ -1,0 +1,8 @@
+# Where the storm of arrows will come down.
+shape.Ring = { width = 0.05, fill = 0.16 }
+color = "#ffd27aff"
+glow = 1
+depth = 2
+priority = 20
+life = 1.2
+fade = 0.4

@@ -1,0 +1,5 @@
+# It runs towards the runner. Jump over it, or on it.
+spawned = true
+sprite = { image = "sprites/pixel/opossum.webp", layer = 4, lighting = "unlit" }
+sprite_animation = { clip = "walk" }
+foe = { does = "walks", speed = 3, size = [0.7, 0.75] }

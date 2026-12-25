@@ -1,0 +1,111 @@
+# What the ranger can choose from in the morning and out of a chest: three of these, never the same twice.
+#
+# `adds` is added to the ranger. All of its fields: harm (0.25 is a quarter more), haste, arrows (more of them at once),
+# through (goes through so many), burns (harm in a second), chills (seconds), kills (health for each), run, health, herbs
+# (each morning), embers (more often), blast, storm (more arrows), loads (faster), logs (burn longer), light, fence, dog.
+# `most` is how often one can have it. `icon` is a picture of flat/icons. `needs = "dog"` waits until there is one.
+[[gifts]]
+name = "Second arrow"
+text = "One more arrow with every shot, half as hard."
+icon = "bow"
+most = 3
+adds = { arrows = 1 }
+
+[[gifts]]
+name = "Heavy heads"
+text = "Arrows hurt a quarter more."
+icon = "iron"
+most = 3
+adds = { harm = 0.25 }
+
+[[gifts]]
+name = "Quick hands"
+text = "The bow is drawn a fifth faster."
+icon = "hand"
+most = 3
+adds = { haste = 0.2 }
+
+[[gifts]]
+name = "Fire arrows"
+text = "Whoever is hit burns for three seconds."
+icon = "fire"
+most = 2
+adds = { burns = 7 }
+
+[[gifts]]
+name = "Frost arrows"
+text = "Whoever is hit is half as fast for a while."
+icon = "snow"
+most = 1
+adds = { chills = 2.5 }
+
+[[gifts]]
+name = "Long needles"
+text = "Arrows go through one more foe."
+icon = "target"
+most = 2
+adds = { through = 1 }
+
+[[gifts]]
+name = "Full pot"
+text = "Embers are ready sooner and burst wider."
+icon = "boom"
+most = 2
+adds = { embers = 0.35, blast = 0.25 }
+
+[[gifts]]
+name = "Dark clouds"
+text = "The storm has eight arrows more and is ready sooner."
+icon = "bolt"
+most = 2
+adds = { storm = 8, loads = 0.3 }
+
+[[gifts]]
+name = "Light boots"
+text = "You run a tenth faster and dodge further."
+icon = "boot"
+most = 2
+adds = { run = 0.1 }
+
+[[gifts]]
+name = "Thick coat"
+text = "25 more health."
+icon = "armour"
+most = 3
+adds = { health = 25 }
+
+[[gifts]]
+name = "Hunter's luck"
+text = "Every foe that falls gives 3 health."
+icon = "heart"
+most = 2
+adds = { kills = 3 }
+
+[[gifts]]
+name = "Oak logs"
+text = "The fire burns longer and shines further."
+icon = "log"
+most = 2
+adds = { logs = 0.35, light = 0.2 }
+
+[[gifts]]
+name = "Strong posts"
+text = "The fence takes twice as much, and is whole again."
+icon = "wall"
+most = 1
+adds = { fence = 1 }
+
+[[gifts]]
+name = "Herb bed"
+text = "One more herb each morning."
+icon = "potion"
+most = 2
+adds = { herbs = 1 }
+
+[[gifts]]
+name = "Sharp teeth"
+text = "Your dog bites twice as hard."
+icon = "eye"
+most = 2
+needs = "dog"
+adds = { dog = 1 }

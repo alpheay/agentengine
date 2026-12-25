@@ -1,0 +1,7 @@
+# Somebody of the station who hid from the machines. A cue with `by_hand = true` beside it counts who was found.
+spawned = true
+extends = "astronaut-orange"
+remove = ["character"]
+usable = { text = "Help", at = [0, 1.5, 0], reach = 2.2 }
+turns.at = { entity = "player" }
+obstacle = {}      # It moves, so machines walk around it. As a part of the ground each turn would make a new map of ways.

@@ -1,0 +1,4 @@
+# Smoke out of a chimney.
+spawned = true
+sprite = { image = "sprites/town/things.webp", layer = 3, tint = "#ffffffb0" }
+sprite_animation = { clip = "smoke" }

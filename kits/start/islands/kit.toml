@@ -1,0 +1,56 @@
+about = "A whole small game of jumping in three dimensions: a robot on islands in the sky, over springs, gliders, falling platforms, saws, lifts, balls on chains, fire that goes around and a carousel, one stretch of it seen from the side. Four islands drawn as text, three hidden stars on each, bees to jump on, flags to come back to, and a run over all of them against the clock. A test follows a third map through each island and proves every star."
+tags = ["start", "game", "platformer", "jump", "islands", "sky", "third-person", "3d", "levels", "coins", "stars", "bee", "robot", "springs", "checkpoint", "time attack", "family"]
+world = "space"
+made = "The icon is a picture of this game, taken with `agentengine shot`."
+needs = [
+    "camera/behind",
+    "camera/side",
+    "character/bee",
+    "character/crab",
+    "character/robot",
+    "feel/hit",
+    "level/nature",
+    "level/platforms",
+    "light/day",
+    "light/golden",
+    "light/night",
+    "light/sunset",
+    "move/third-person",
+    "music/explore",
+    "music/menu",
+    "music/platformer",
+    "sound/ambience",
+    "sound/ui",
+    "sound/world",
+    "system/health",
+    "system/menus",
+    "system/moves",
+    "system/saves",
+    "ui/hud",
+    "ui/prompts",
+]
+use = """
+agentengine new my-game --start islands      # Then read AGENTS.md of the new game: it has the map and the commands.
+
+# An island is a file, `assets/scenes/meadow.toml`, with maps of letters: the ground, and what stands on it.
+rows = '''
+.55..5555
+.33333333'''
+things = '''
+.F.......
+..o.o.e..'''
+# A third map, `guide`, is the way for the test: `cargo test each_island -- --nocapture` follows it past all stars.
+# `prefabs/islands/hero.toml` has the jump, `assets/tune.toml` the clock of the rush, `dials.toml` what a person tunes.
+"""
+
+[picture]
+script = """
+send {menu: {play: meadow}}
+step 60
+set world/hero/transform/position [33.6, 5.1, -39.2]
+step 46
+axis ahead 1
+step 4
+hold jump
+step 26
+"""

@@ -1,0 +1,6 @@
+# A thing of the bag. `cell` is its picture in `sprites/items.webp`, column and row, and `worth` its price.
+name = "Violet ore"
+text = "It hums when a hammer is near."
+kind = "treasure"
+rank = 2
+cell = [0, 2]

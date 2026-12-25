@@ -1,0 +1,26 @@
+about = "The flame of a candle that is about a third of a metre high."
+warm_up = 1
+
+[emitters.glow]
+rate = 6
+offset = [0, 0.16, 0]
+lifetime = [0.5, 0.9]
+speed = 0
+size = [1.5, 1.8]
+color = "#ff9a3a"
+alpha = { value = 0.16, over_life = [0, 1, 0] }
+blend = "add"
+
+[emitters.flame]
+rate = 26
+shape = { disc = { radius = 0.02 } }
+spread = 3
+lifetime = [0.35, 0.6]
+speed = [0.5, 0.72]
+size = { value = [0.26, 0.34], over_life = [0.7, 1, 0.8, 0.25] }
+color = [[0, "#fff0b0"], [0.35, "#ffc04a"], [0.75, "#ff7a1e"], [1, "#a03008"]]
+alpha = { value = 0.7, over_life = [[0, 0], [0.12, 1], [0.6, 0.85], [1, 0]] }
+angle = [-6, 6]
+texture = "flame"
+blend = "add"
+layer = 1

@@ -1,0 +1,12 @@
+# A gravestone of which only the lower half still stands.
+spawned = true
+[parts.stone]
+at = [-0.1, 0.28, 0]
+transform.rotation = [9, 8, -8]
+mesh.rounded_box = { size = [0.95, 0.7, 0.24], radius = 0.06 }
+material = { like = "rock", color = "#b4b6bf" }
+[parts.half]
+at = [0.3, 0.14, 0.62]
+transform.rotation = [78, 24, 0]
+mesh.cylinder = { radius = 0.42, height = 0.2 }
+material = { like = "rock", color = "#c3c2cd" }

@@ -1,0 +1,12 @@
+== hello
+if party:
+    tam: I have sold him a hat. It is a tent. He is *very* happy.
+    -> end
+if not seen.hello > 1:
+    tam: Tam. Useful Things. You must be the post. I have not heard you come in.
+in turn:
+    - tam: What is under the temple? Whoever goes there buys arrows. Whoever comes back buys soup.
+    - tam: Take a look. Looking is free. I have thought about that for a long time.
+> Show me.
+    [send shop]
+> Another time. [bye]

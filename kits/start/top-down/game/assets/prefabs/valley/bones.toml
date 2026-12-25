@@ -1,0 +1,5 @@
+# One of the old graves.
+extends = "foes/skeleton"
+spawned = true
+health.most = 50
+enemy.sight = 40

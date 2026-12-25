@@ -1,0 +1,85 @@
+# What a person tunes: `agentengine tune` shows these as sliders over the game. `describe dials` tells what can be said.
+ask = """
+Walk through the village, cut some grass, then go to the wood and fight three racoons. Does Pip feel light? Is each blow
+felt? Did you fall because of yourself, or because of the game?"""
+
+[[dial]]
+name = "How fast Pip runs"
+path = "pip.pip/flat_top_down/speed"
+min = 3
+max = 7
+unit = "m/s"
+hint = "In the houses it must not be too fast."
+group = "Pip"
+
+[[dial]]
+name = "How far he rolls"
+path = "pip.pip/flat_top_down/dash_length"
+min = 1.5
+max = 4.5
+unit = "m"
+hint = "Two spikes in the temple are one roll."
+group = "Pip"
+
+[[dial]]
+name = "Rest after a roll"
+path = "pip.pip/flat_top_down/dash_rest"
+min = 0
+max = 0.8
+unit = "s"
+group = "Pip"
+
+[[dial]]
+name = "Reach of the sword"
+path = "pip.pip/hero/reach"
+min = 1
+max = 2.2
+unit = "m"
+hint = "From the chest of Pip to the edge of a foe."
+group = "Pip"
+
+[[dial]]
+name = "Safe after a blow"
+path = "pip.pip/health/mercy"
+min = 0
+max = 120
+unit = "ticks"
+group = "Pip"
+
+[[dial]]
+name = "What blows take"
+path = "effort.toml/usual/harm"
+min = 0.3
+max = 2
+hint = "1 is what the prefabs say: a racoon takes most of a heart."
+group = "Foes"
+
+[[dial]]
+name = "What foes stand"
+path = "effort.toml/usual/health"
+min = 0.5
+max = 2
+group = "Foes"
+
+[[dial]]
+name = "How fast the guardian is"
+path = "effort.toml/usual/guardian"
+min = 0.6
+max = 1.6
+group = "Foes"
+
+[[dial]]
+name = "Luck with pots and grass"
+path = "effort.toml/usual/drops"
+min = 0
+max = 1
+group = "Foes"
+
+[[dial]]
+name = "How fast the day goes"
+path = "day.toml/speed"
+min = 0
+max = 3
+unit = "hours in a minute"
+hint = "The evening waits for the feast in any case."
+group = "World"

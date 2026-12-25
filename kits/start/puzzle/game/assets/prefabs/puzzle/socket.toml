@@ -1,0 +1,10 @@
+# Here a robot fills its battery.
+spawned = true
+[parts.plate]
+at = [0, 0, 0]
+mesh.cylinder = { radius = 0.62, height = 0.05 }
+material = { color = "#2f3d52", roughness = 0.4 }
+[parts.ring]
+at = [0, 0.02, 0]
+mesh.torus = { radius = 0.5, thickness = 0.06 }
+material = { color = "#1fae5c", emission = "#19d468", energy = 0.75 }

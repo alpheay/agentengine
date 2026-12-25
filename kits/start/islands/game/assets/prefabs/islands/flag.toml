@@ -1,0 +1,5 @@
+# A flag to come back to. Its cloth waves.
+extends = "platforms/flag"
+spawned = true
+flag.reach = 4.2                  # Nobody passes it by mistake.
+parts.cloth.sway = { amount = 0.16, speed = 2.6, toward = 200 }

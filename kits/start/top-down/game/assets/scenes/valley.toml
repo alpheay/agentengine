@@ -1,0 +1,228 @@
+# The valley, seen from above. North is up in the picture, -z. Everything stands on the land by itself (`on_ground`).
+# The camp is in the middle. Nobody gets further from it than `reach` in `assets/game.toml`.
+[entities.sky]
+prefab = "light-day"
+[entities.sky.clock]                            # `nights.rs` moves the hour.
+hour = 9
+minutes = 0
+lights = [
+    { at = 6, light = "light-golden" },
+    { at = 8.5, light = "light-day" },
+    { at = 16.8, light = "light-golden" },
+    { at = 19.2, light = "light-sunset", dark = 0.7 },
+    { at = 21.3, light = "valley/night", dark = 1 },
+]
+[entities.air]
+wind = { toward = 110, strength = 0.45 }
+
+[entities.land]
+terrain_look = { theme = "autumn", path = "dirt", shore = "gravel", cliff = "rock" }
+[entities.land.terrain]
+size = [170, 170]
+cell = 1
+kind = "hills"
+height = 9
+width = 60
+flat = 40
+rim = 16
+seed = 7
+stamps = [
+    # The brook and its pond.
+    { path = { points = [[-34, -85], [-30, -50], [-24, -26], [-20, -10], [-21, 4], [-26, 18], [-32, 30], [-34, 44]], width = 3.4, soft = 2.6, depth = 0.7, paint = "shore" } },
+    { dig = { at = [-34, 38], radius = 8, depth = 1, soft = 7 } },
+    { raise = { at = [-45, -36], radius = 16, height = 3 } },     # Else the water would stand in a hollow here.
+    # From the bridge through the camp to the old farm, to the pond, to the windfall and to the stones.
+    { path = { points = [[-70, -4], [-36, 2], [-21, 1], [-12, 1], [0, 3], [13, 1], [30, -5], [44, -4], [80, -14]], width = 1.9, soft = 1.6 } },
+    { path = { points = [[2, 4], [5, 14], [3, 26], [12, 40], [10, 84]], width = 1.7, soft = 1.6 } },
+    { path = { points = [[24, -3], [32, -18], [25, -33]], width = 1.4, soft = 1.6 } },
+    { path = { points = [[4, 24], [-6, 29], [-13, 32]], width = 1.2, soft = 1.6 } },
+    { paint = { at = [0, 0], radius = 6.5, soft = 5 } },
+    { paint = { at = [42, -4], radius = 6, soft = 5 } },
+    { flatten = { at = [42, -4], radius = 7, soft = 6 } },
+]
+[entities.brook]
+prefab = "water-river"
+at = [-27, 0, -5]
+on_ground = { offset = -0.38 }
+water = { size = [44, 130], flow = [0.9, 185] }
+
+# --- What grows. Near the paths every tree is an entity, so that it fades when it hides somebody. Another season is
+# another picture: textures/nature/winter.webp.
+[entities.woods]
+at = [0, 0, 0]
+scatter = { prefabs = ["valley/oak", "valley/oak-small", "valley/beech"], radius = 54, density = 5, spacing = 3.8, size = [0.65, 0.95], sink = 0.05, limits = { paths = 1.6, clumps = 0.6, clump_width = 22 } }
+[entities.firs]
+at = [0, 0, 0]
+scatter = { prefabs = ["valley/pine", "valley/pine-small", "valley/pine-big"], radius = 54, density = 6, spacing = 3, size = [0.65, 0.95], sink = 0.05, seed = 4, limits = { paths = 1.6, clumps = 0.8, clump_width = 28 } }
+[entities.hills]                                # Beyond, where nobody walks.
+parent = "land"
+look.texture = "textures/nature/summer.webp"
+scatter = { models = ["models/nature/pine-small.glb", "models/nature/pine.glb", "models/nature/pine-big.glb"], density = 2.4, spacing = 3.4, size = [0.8, 1.15], sink = 0.05, sway = 0.5, seed = 9 }
+[entities.bushes]
+parent = "land"
+look.texture = "textures/nature/autumn.webp"
+scatter = { models = ["models/nature/bush-small.glb", "models/nature/bush.glb", "models/nature/bush-flat.glb", "models/nature/bush-berries.glb", "models/nature/fern.glb", "models/nature/tall-grass.glb"], density = 3, spacing = 0.9, solid = false, sway = 0.5, seed = 2, distance = 60, limits = { clumps = 0.6, clump_width = 12, paths = 0.5 } }
+[entities.stones]
+parent = "land"
+scatter = { models = ["models/nature/rock.glb", "models/nature/rock-tall.glb", "models/nature/boulder.glb", "models/nature/stone.glb"], density = 0.25, spacing = 5, size = [0.5, 1.1], sink = 0.15, seed = 5, limits = { slope = [0, 60] } }
+[entities.grass]
+parent = "land"
+grass = { height = 0.26, width = 0.05, density = 20, color = "#94813a", tips = "#dcbd5c", dry = 0.4, flowers = 0.35, flower_colors = ["#f7f3e8", "#d9603c", "#b06ad0"], distance = 45, limits = { clumps = 0.5, clump_width = 12 } }
+[entities.clear-hills]
+at = [0, 0, 0]
+clearing = { radius = 54, soft = 1, of = ["hills"] }
+
+# --- The camp
+[entities.camp]
+at = [0, 0, 0]
+clearing = { radius = 14.5, soft = 2, of = ["woods", "firs", "bushes", "stones"] }
+[entities.fire]
+prefab = "valley/fire"
+at = [0, 0, 0]
+on_ground = {}
+[entities.fence]                                # 24 pieces around the fire. Those in `gates` are left out.
+at = [0, 0, 0]
+palisade = { radius = 11.46, pieces = 24, gates = [6, 12, 18] }
+[entities.cabin]
+prefab = "valley/cabin"
+at = [-3.4, 0, -6.6]
+transform.rotation = [0, 10, 0]
+on_ground = { offset = -0.05 }
+[entities.tent]
+prefab = "nature/tent"
+at = [5, 0, -6.4]
+transform.rotation = [0, 200, 0]
+on_ground = {}
+[entities.well]
+prefab = "nature/well"
+at = [7, 0, 5]
+transform.rotation = [0, 24, 0]
+on_ground = {}
+[entities.woodpile]
+prefab = "nature/wood-pile"
+at = [-8, 0, -3.2]
+transform.rotation = [0, 70, 0]
+on_ground = {}
+[entities.seat]
+prefab = "nature/log-seat"
+at = [[-3.5, 0, 1.3], [1.7, 0, -3.3], [3.6, 0, 1.2]]
+on_ground = {}
+[entities.block]
+prefab = "nature/stump"
+at = [-6.6, 0, 0.2]
+on_ground = {}
+[entities.lantern]
+prefab = "valley/lantern"
+at = [[-12.6, 0, 3.4], [12.6, 0, 3.6], [-1.4, 0, 12.9]]
+on_ground = {}
+[entities.bridge]
+prefab = "nature/bridge-long"
+at = [-20.9, 0, 1.2]
+transform.rotation = [0, 92, 0]
+on_ground = { offset = 0.55 }
+
+# --- The places. A find of the day lies at one of them.
+[entities.stones-place]
+at = [25, 0, -36]
+on_ground = {}
+clearing = { radius = 7, soft = 2, of = ["woods", "firs", "bushes", "stones"] }
+[entities.crag]
+prefab = "nature/crag-tall"
+at = [[21.5, 0, -39], [25.5, 0, -41], [29.5, 0, -38.5]]
+on_ground = { offset = -0.2 }
+[entities.crag-low]
+prefab = "nature/rock-tall"
+at = [[20, 0, -35], [30.8, 0, -34.5]]
+on_ground = { offset = -0.1 }
+[entities.farm-place]
+at = [43, 0, -5]
+on_ground = {}
+clearing = { radius = 9, soft = 2, of = ["woods", "firs", "bushes", "stones"] }
+[entities.ruin]
+prefab = "valley/cabin"
+at = [45.5, 0, -11]
+transform.rotation = [0, -14, 0]
+on_ground = { offset = -0.05 }
+remove = ["parts.smoke"]
+[entities.paddock]
+prefab = "nature/fence"
+at = [[37, 0, 0.6], [40.2, 0, 1.6], [43.4, 0, 2]]
+on_ground = {}
+[entities.paddock-old]
+prefab = "nature/fence-broken"
+at = [[46.7, 0, 1.4]]
+transform.rotation = [0, 14, 0]
+on_ground = {}
+[entities.pumpkins]
+prefab = "nature/pumpkin"
+at = [[38, 0, -9.5], [39.2, 0, -10.4], [37.2, 0, -10.8], [38.6, 0, -11.8], [40.4, 0, -9]]
+on_ground = {}
+[entities.sunflowers]
+prefab = "nature/sunflowers"
+at = [[36, 0, -12.4], [37.4, 0, -13.2], [39, 0, -13.4]]
+on_ground = {}
+[entities.cows]
+prefab = "valley/cow"
+at = [[40, 0, -3], [44.5, 0, -1.4]]
+on_ground = {}
+[entities.horse]
+prefab = "valley/horse"
+at = [-6.2, 0, 5.4]
+transform.rotation = [0, 130, 0]
+on_ground = {}
+[entities.pond-place]
+at = [-8, 0, 34]
+on_ground = {}
+clearing = { radius = 6, soft = 2, of = ["woods", "firs", "bushes", "stones"] }
+[entities.windfall-place]
+at = [11, 0, 40]
+on_ground = {}
+clearing = { radius = 8, soft = 2, of = ["woods", "firs", "bushes", "stones"] }
+[entities.den-place]
+at = [-38, 0, -14]
+on_ground = {}
+clearing = { radius = 6, soft = 2, of = ["woods", "firs", "bushes", "stones"] }
+
+# --- Wood lies here every morning, and herbs grow. `wild.rs` lets them come again.
+[entities.wood]
+at = [[15, 0, 8], [-15.5, 0, -8], [18, 0, -9], [-8, 0, 19], [25, 0, 9], [-13, 0, 27], [34, 0, -14], [38, 0, 6], [-32, 0, 9], [20, 0, -28], [-3, 0, -24], [22, 0, 30]]
+on_ground = {}
+[entities.trunk]
+at = [[8, 0, 38], [14.5, 0, 42], [9, 0, 43.5], [47, 0, -1], [-19, 0, 33], [-41, 0, -9]]
+on_ground = {}
+[entities.herb]
+at = [[-17, 0, 9], [-25, 0, 24], [-20, 0, -16], [29, 0, -30], [6, 0, 30], [40, 0, -11], [-29, 0, 33], [17, 0, 20]]
+on_ground = {}
+
+# --- From where they come at night.
+[entities.west]
+at = [[-31, 0, 3], [-30, 0, -9], [-29, 0, 14]]
+on_ground = {}
+[entities.east]
+at = [[31, 0, -4], [29, 0, 6], [29, 0, -15]]
+on_ground = {}
+[entities.south]
+at = [[3, 0, 31], [-8, 0, 29], [13, 0, 28]]
+on_ground = {}
+[entities.north]
+at = [[2, 0, -30], [-11, 0, -27], [15, 0, -27]]
+on_ground = {}
+[entities.grave]
+at = [[8, 0, 9], [-9, 0, 8], [13.5, 0, -9], [-15, 0, 5], [2, 0, 15], [15, 0, 3], [-6, 0, 5], [6, 0, -3.4]]
+on_ground = {}
+
+[entities.player]
+prefab = "ranger-forest"
+at = [0, 0, 3.4]
+on_ground = {}
+remove = ["parts.bow"]                          # The one below can shoot.
+top_down = { player = true, legs = { height = 0, slide = 0, dodge = 3.4 } }
+health = { most = 100, team = "us", mercy = 24 }
+taker = { reach = 1.4 }
+voice = "man"
+parts.glow = { at = [0, 2.4, 1.6], light = { color = "#ffdcb0", energy = 0, range = 6 }, at_night = { light = 1.1 } }
+parts.axe = { prefab = "tools/axe", hidden = {} }   # `ranger.rs` shows it while he chops.
+parts.bow = { prefab = "arms/longbow", gun = { flies = "valley/arrow", player = true, every = 6, harm = 26, head = 1, spread = 0 } }
+[entities.camera]
+prefab = "camera-top"
+rig = { target = "player", mouse = 0, distance = 19, wheel = [0.6, 1.3], damping = 0.3 }

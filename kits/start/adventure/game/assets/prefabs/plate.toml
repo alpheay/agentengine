@@ -1,0 +1,4 @@
+# A plate in the floor. The hero or a stone holds it down.
+spawned = true
+sprite = { image = "sprites/stuff.webp", frame = "plate", layer = 1, order = 0.2, lighting = "shadowless" }
+trigger = { kind = "plate", looks = ["plate", "plate-down"] }

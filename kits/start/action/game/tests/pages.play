@@ -1,0 +1,42 @@
+# The way through the pages, by mouse and then by gamepad: choose, begin, pause, save, fall, and go on from there.
+step 30
+expect menus/page == title
+act choice/mage click
+step 2
+act choice/easy click
+step 2
+expect choice/hero == mage
+expect choice/level == easy
+act title/entries/play click
+step 120
+expect menus/page == game
+expect menus/playing == courtyard
+expect run/choice/hero == mage
+axis ahead 1
+step 30
+axis ahead
+press pad start
+step 20
+expect menus/page == pause
+press pad down
+step 4
+press pad south
+step 20
+expect menus/page == save
+press pad south
+step 20
+press pad east
+step 20
+expect menus/page == pause
+press pad start
+step 20
+expect menus/page == game
+set world/hero/health/lost 1000
+until menus/page == end
+# The first press only shows the whole page at once, so that nobody who still strikes leaves it by accident.
+press pad south
+step 5
+press pad south
+step 60
+expect menus/page == game
+expect world/hero/health/lost == 0

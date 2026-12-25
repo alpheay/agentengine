@@ -1,0 +1,7 @@
+# Runs to and fro on level ground: `foe.to = [6, 0, 0]`.
+extends = "crab-blue"              # The hero is red.
+spawned = true
+collider.hits = []                 # Nobody is stopped by it, and nobody can stand on it.
+character.gravity_scale = 0
+foe = { to = [4, 0, 0], speed = 2.2 }
+hurts = { harm = 1, size = [1.1, 0.8, 1.1], offset = [0, 0.4, 0], every = 1 }

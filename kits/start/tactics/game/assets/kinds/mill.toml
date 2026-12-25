@@ -1,0 +1,11 @@
+name = "The mill"
+about = "It has to stand until the end."
+letter = "m"
+prefab = ["thing/mill"]
+body = { health = 6, heavy = true, burns = true }
+
+[show]
+icon = "house"
+effect = "splinters"
+lands = "crate-break"
+height = 4.2

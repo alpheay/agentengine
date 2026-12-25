@@ -1,0 +1,31 @@
+# From the title into a race, a pause, and to the page with the result. `agentengine test` plays it in a game of its own.
+step 60
+expect menus/page == title
+act title/entries/race click
+step 40
+act levels/class/pilot click
+step 5
+expect class == 1
+act levels/all/station click
+until menus/playing == station --max 300
+until race/clock > 0.5 --max 900
+axis steer 1
+step 10
+expect world/juno/flight/now/speed > 20
+axis steer 0
+press pause
+step 20
+expect menus/page == pause
+act pause/entries/resume click
+step 30
+expect menus/page == game
+# The last metres.
+set world/juno/flyer/way 4200
+set world/juno/flyer/next 35
+set world/juno/flyer/stuck 9
+until menus/page == end --max 900
+expect menus/outcome/end == won
+# The stars have to be there, or a click only shows them at once.
+step 360
+act end/buttons/leave click
+until menus/page == title --max 300

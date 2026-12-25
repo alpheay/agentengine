@@ -1,0 +1,13 @@
+# Lava. Nobody walks there, and whoever is pushed in is gone.
+spawned = true
+[parts.lava]
+at = [0, -0.4, 0]
+mesh.box.size = [2, 0.2, 2]
+material = "lava"
+[parts.glow]
+at = [0, 0.5, 0]
+light = { color = "#ff7a2a", energy = 0.8, range = 3 }
+[parts.rock]
+at = [0, -1.75, 0]
+mesh.box.size = [1.99, 2.5, 1.99]
+material = { like = "cliff", color = "#6d5a55" }

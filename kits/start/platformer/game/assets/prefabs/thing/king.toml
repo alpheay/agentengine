@@ -1,0 +1,6 @@
+# The Slime King. What his numbers mean is in src/boss.rs, and how much he takes in assets/modes.toml.
+spawned = true
+transform2 = {}
+king = { room = 13, speed = 10, height = 4.6, hops = 3, warns = 0.5, dizzy = 3.2, harm = 20, drops = "thing/engine" }
+sprite = { image = "sprites/home/king.webp", layer = 5 }
+sprite_animation = { clip = "idle" }

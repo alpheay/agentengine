@@ -1,0 +1,26 @@
+# Rooms from above, in tiles of 16 pixels. Floors that find their edges: `bricks`, `tiles`, `stones`, `parquet`, `mats`, `slate`, each
+# also without an edge, as `bricks-plain`. Walls: `wall-cream`, `wall-red`, `wall-wood`, `wall-green`. Draw a ring of wall around the
+# floor, one cell thick, and leave a gap for the door.
+pixels_per_unit = 16
+grid = { size = [16, 16] }
+terrains.bricks = { kind = "blob", tiles = "0-46" }
+terrains.bricks-plain = { kind = "one", tiles = [47] }
+terrains.tiles = { kind = "blob", tiles = "48-94" }
+terrains.tiles-plain = { kind = "one", tiles = [95] }
+terrains.stones = { kind = "blob", tiles = "96-142" }
+terrains.stones-plain = { kind = "one", tiles = [143] }
+terrains.parquet = { kind = "blob", tiles = "144-190" }
+terrains.parquet-plain = { kind = "one", tiles = [191] }
+terrains.mats = { kind = "blob", tiles = "192-238" }
+terrains.mats-plain = { kind = "one", tiles = [239] }
+terrains.slate = { kind = "blob", tiles = "240-286" }
+terrains.slate-plain = { kind = "one", tiles = [287] }
+terrains.wall-cream = { kind = "blob", tiles = "288-334", tags = ["solid"] }
+terrains.wall-red = { kind = "blob", tiles = "335-381", tags = ["solid"] }
+terrains.wall-wood = { kind = "blob", tiles = "382-428", tags = ["solid"] }
+terrains.wall-green = { kind = "blob", tiles = "429-475", tags = ["solid"] }
+
+
+
+[moving]
+

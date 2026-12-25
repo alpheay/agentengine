@@ -1,0 +1,7 @@
+# A large rock that comes down from above the way and goes back, and turns meanwhile.
+spawned = true
+[parts.swing]
+slides = { by = [0, -17, 0], seconds = 5, turn = [14, 22, 0] }
+[parts.swing.parts.rock]
+prefab = "space/asteroid-3"
+transform.scale = [2, 2, 2]

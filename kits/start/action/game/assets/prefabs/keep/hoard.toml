@@ -1,0 +1,14 @@
+# A part of the treasure of the king.
+spawned = true
+surface = "metal"
+mesh.model.file = "models/treasure/many-coins.glb"
+[parts.goblet]
+at = [0.35, 0.3, 0.2]
+transform.rotation = [0, 0, -24]
+mesh.model.file = "models/treasure/goblet.glb"
+[parts.gem]
+at = [-0.35, 0.42, -0.1]
+mesh.model.file = "models/treasure/gem.glb"
+[parts.glow]
+at = [0, 1.1, 0]
+light = { color = "#ffcf5a", energy = 0.7, range = 3.6 }

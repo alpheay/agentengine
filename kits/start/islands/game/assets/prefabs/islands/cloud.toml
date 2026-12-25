@@ -1,0 +1,4 @@
+# Only to look at. It drifts.
+spawned = true
+mesh.model.file = "models/platforms/cloud.glb"
+glides = { stops = [[14, 0, 4]], speed = 0.5, wait = 0 }

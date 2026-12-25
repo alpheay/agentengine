@@ -1,0 +1,53 @@
+# Somebody has to get through who cannot fight. Whoever is pushed slides on the ice. `agentengine describe Field` says all that can stand here, and `assets/battles/ford.toml` has the letters.
+name = "The Frozen Pass"
+text = "Berta carries the oil for the last lanterns. She is a cow, and she is not in a hurry."
+team = ["knight", "ranger", "mage", "rogue"]
+light = "day"
+below = "sea"
+sounds = "wind"
+music = "explore"
+goal = { escort = "cow" }
+rounds = 7
+# Said when it begins.
+says = [
+    { who = "knight", text = "This way, Berta. Berta. This way." },
+    { who = "ranger", text = "She has seen some grass." },
+]
+
+ground = """
+--**.*:-
+-***=*::
+***==***
+**===***
+***==***
+**==****
+-***=**.
+*****,..
+--***,--
+"""
+heights = """
+00222210
+02211110
+22100111
+21000112
+11000001
+11000012
+01000001
+00000000
+00000000
+"""
+things = """
+--#t.xx-
+-.a.gxx.
+.....w..
+#b.....g
+........
+t.lb..l.
+-....t..
+.l1c2.t.
+--34..--
+"""
+
+[[hints]]
+until = "end"
+text = "Berta has to reach a green ring.\nWhoever is pushed slides on over the ice."

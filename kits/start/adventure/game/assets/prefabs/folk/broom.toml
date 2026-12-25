@@ -1,0 +1,7 @@
+# The guest of honour. He sits in the lake, and may say his word: assets/dialogues/broom.txt.
+spawned = true
+sprite = { image = "sprites/broom.webp", layer = 2, by_y = true, lighting = "shadowless" }
+sprite_animation = { clip = "idle" }
+usable = { text = "Talk", at = [3.8, 0.8, 0], reach = 2.2, rank = 1 }
+speaker = { name = "Broom", talk = "broom", color = "#3f7d3a", voice = "combat/brute-hurt", pitch = 0.55, portrait = "sprites/faces/broom.webp", head = 3.6 }
+bob = { up = 0.05, seconds = 3.6 }

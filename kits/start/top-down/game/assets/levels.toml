@@ -1,0 +1,34 @@
+# How hard it is. The player chooses one of the three before the first day.
+#
+# foes: how much health they have, harm: how hard they hit, burns: how fast the fire burns down. These three are times as
+# much as in the files. rest: the health that comes back after each wave. battle: easy, normal or hard is how clever the
+# foes are.
+[[levels]]
+name = "Hunter"
+text = "They are slow and hit softer. For the first time in the valley."
+icon = "leaf"
+foes = 0.7
+harm = 0.45
+burns = 0.7
+rest = 35
+battle = "easy"
+
+[[levels]]
+name = "Ranger"
+text = "Clever foes, and nobody to help you. This is how it is meant."
+icon = "bow"
+foes = 1
+harm = 1
+burns = 1.25
+rest = 10
+battle = "normal"
+
+[[levels]]
+name = "Winter"
+text = "They come at you together. The fire is hungry."
+icon = "snow"
+foes = 1.2
+harm = 1.35
+burns = 1.5
+rest = 0
+battle = "hard"

@@ -1,0 +1,72 @@
+# Where the mayor signs things.
+# In `plan` `#` is a wall and `,` the floor. `D` is the way out, and all other letters mark places for what is below.
+[values]
+plan = '''
+###################
+#,,,,,,,,,,,,,,,,,#
+#,,,,,,,,,,,,,,,,,#
+#,,,,,,,,,,,,,,,,,#
+#,,,,,,,,,,,,,,,,,#
+#,,,,,,,,,,,,,,,,,#
+#,,,,,,,,,,,,,,,,,#
+#,,,,,,,,,,,,,,,,,#
+#########D#########
+'''
+
+[entities.place]
+place = { name = "The Hall", text = "Office hours: sometimes", music = "explore", heat = 0.55 }
+ambient2 = { color = "#ffeadb", energy = 0.8 }
+
+[entities.camera]
+at = [9.5, 4.5]
+camera2 = { height = 11.25, background = "#1c1512", pixel_perfect = "snap", limits = { position = [-0.5, -1.125], size = [20, 11.25] } }
+
+[entities.land]
+solid = {}
+[entities.land.tilemap]
+sets = ["sprites/rooms.webp"]
+[[entities.land.tilemap.layers]]
+cells = { at = [0, 0], rows = "$plan", legend = { "#" = ".", "." = ".", "*" = "bricks" } }
+[[entities.land.tilemap.layers]]
+layer = 1
+order = 0.1
+cells = { at = [0, 0], rows = "$plan", legend = { "#" = "wall-red", "*" = "." } }
+
+[entities.out]
+prefab = "door"
+at = [9.5, 0.35]
+door = { to = "village/hall-door", way = [0, -1], sound = "world/door-close" }
+[entities.desk]
+at = [9.5, 5.2]
+sprite = { image = "sprites/stuff.webp", frame = "counter", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [2.8, 0.7], offset = [0, 0.35] }
+[entities.books]
+at = [[2.4, 7.6], [4.6, 7.6], [14.4, 7.6], [16.6, 7.6]]
+sprite = { image = "sprites/stuff.webp", frame = "bookcase", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [1.9, 0.7], offset = [0, 0.35] }
+[entities.banner]
+at = [[7.4, 8.2], [11.6, 8.2]]
+sprite = { image = "sprites/town/things.webp", frame = "banner-red", layer = 2, lighting = "shadowless" }
+[entities.table]
+at = [[3.4, 3], [15.6, 3]]
+sprite = { image = "sprites/stuff.webp", frame = "log-table", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [1.5, 0.8], offset = [0, 0.4] }
+[entities.stool]
+at = [[2, 3.2], [4.9, 3.2], [14.2, 3.2], [17, 3.2]]
+sprite = { image = "sprites/stuff.webp", frame = "stool", layer = 2, by_y = true, lighting = "shadowless" }
+[entities.plant]
+at = [[1.6, 1.4], [17.4, 1.4]]
+sprite = { image = "sprites/stuff.webp", frame = "plant", layer = 2, by_y = true, lighting = "shadowless" }
+collider2 = { shape.box.size = [0.6, 0.4], offset = [0, 0.2] }
+[entities.letter]
+at = [10.4, 6]
+sprite = { image = "sprites/stuff.webp", frame = "letter", layer = 2, by_y = true, order = 0.9, lighting = "shadowless" }
+[entities.quill]
+prefab = "folk/quill"
+at = [9.5, 6.2]
+usable = { reach = 2.8 }   # Over the counter.
+stroll = { far = 0.5 }
+only = { when = "not party" }
+[entities.candle]
+at = [[5, 6.4], [14, 6.4], [9.5, 2]]
+light2 = { color = "#ffc070", radius = 5.5, energy = 0.33, shadows = false }

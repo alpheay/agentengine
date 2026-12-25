@@ -1,0 +1,6 @@
+# A cloud with a star on it.
+extends = "platforms/cloud"
+spawned = true
+[parts.star]
+at = [0, 2.1, 0]
+prefab = "platforms/star"

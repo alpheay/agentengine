@@ -1,0 +1,11 @@
+# The same mountains when the sun goes down.
+extends = "land/snow"
+spawned = true
+parts.camera.camera2.background = "#5a4a9c"
+parts.camera.ambient2 = { color = "#ffd6dc", energy = 1 }
+[stage.haze]
+near = "#a88fd8f0"
+middle = "#c98cc4f0"
+far = "#ee9fb0f0"
+clouds = "#ffc3a4f0"
+clouds-far = "#9a76bcf0"

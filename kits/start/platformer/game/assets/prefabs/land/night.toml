@@ -1,0 +1,26 @@
+# The castle of the king, after sunset.
+extends = "land/any"
+spawned = true
+parts.camera.camera2.background = "#151a3a"
+parts.camera.ambient2 = { color = "#a9b8ff", energy = 0.62 }
+parts.behind = { prefab = "platformer/behind-trees", at = [0, 4] }
+parts.place = { prefab = "ambience-night" }
+parts.stars = { emitter = { effect = "stars", layer = -100 }, parallax = { factor = [0, 0] } }
+music = { name = "cheeky" }
+[parts.moon]
+at = [5.2, 3.7]
+parallax = { factor = [0.02, 0.02] }
+shape2 = { form.circle.radius = 1.05, fill = "#fff6d6", layer = -86, lighting = "unlit" }
+parts.halo.shape2 = { form.circle.radius = 1.9, fill = "#fff6d61c", layer = -87, lighting = "unlit" }
+parts.shade = { at = [0.42, 0.24], shape2 = { form.circle.radius = 0.86, fill = "#3d4b83", layer = -85, lighting = "unlit" } }
+[stage]
+ground = "stone"
+hero = "player-lantern"
+plants = ["things:grass-purple", "things:mushroom"]
+wild = 0.1
+[stage.haze]
+near = "#1d264cf4"
+middle = "#27325ff4"
+far = "#323f72f4"
+clouds = "#3d4b83f4"
+clouds-far = "#2b3667f4"

@@ -1,0 +1,5 @@
+# Snow.
+spawned = true
+emitter.effect = "snow"
+sound = { file = "wind", volume = 0.5, range = 0 }
+weather = { fog = 75 }

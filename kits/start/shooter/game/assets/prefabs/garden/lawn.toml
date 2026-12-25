@@ -1,0 +1,4 @@
+# Grass on a floor, for one cell of the map.
+spawned = true
+mesh.box.size = [3, 0.12, 3]
+material = { like = "lawn", color = "#7fae74" }

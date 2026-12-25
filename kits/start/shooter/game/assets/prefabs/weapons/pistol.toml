@@ -1,0 +1,6 @@
+# The pistol of a pilot. It never runs out, and a shot in the head is worth two and a half.
+# All numbers of `gun`: `agentengine describe gun`, and of `weapon`: `agentengine describe weapon`.
+spawned = true
+extends = "arms/pistol"
+gun = { player = true, at = "Camera", harm = 15, head = 2.5, every = 9, spread = 0.15, recoil = 0.9, kick = [0.9, 0.3], loads = 55 }
+weapon = { name = "Pistol", place = 1, shell = "case-small", port = [0.03, 0.05, -0.1] }

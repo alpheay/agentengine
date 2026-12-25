@@ -1,0 +1,15 @@
+# The simplest of the dead.
+name = "Bones"
+about = "Strikes the cell beside it for 2."
+letter = "b"
+prefab = ["skeleton", "skeleton-cursed"]
+side = "them"
+body = { health = 2, steps = 3 }
+strike = { aim = "beside", harm = 2 }
+
+[show]
+icon = "sword"
+clip = "strike"
+sound = "swing"
+voice = "bones"
+height = 1.9

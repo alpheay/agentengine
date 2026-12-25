@@ -1,0 +1,31 @@
+# A lighthouse, 24 metres high.
+spawned = true
+collider = { shape.cylinder = { radius = 3.4, height = 24 }, offset = [0, 12, 0] }
+[parts.rock]
+at = [0, -1, 0]
+mesh.cylinder = { radius = 9, height = 4 }
+material = "cliff"
+[parts.foot]
+at = [0, 2, 0]
+mesh.cylinder = { radius = 3.6, height = 3 }
+material = "stone-wall"
+[parts.white]
+at = [[0, 5.5, 0], [0, 13.5, 0]]
+mesh.cylinder = { radius = 2.9, height = 4 }
+material = { like = "plaster", color = "#fbf6ea" }
+[parts.red]
+at = [[0, 9.5, 0], [0, 17.5, 0]]
+mesh.cylinder = { radius = 2.88, height = 4 }
+material = { like = "plaster", color = "#dc4b3e" }
+[parts.gallery]
+at = [0, 19.7, 0]
+mesh.cylinder = { radius = 3.7, height = 0.4 }
+material = { color = "#3a3f4a", roughness = 0.6 }
+[parts.lamp]
+at = [0, 21.3, 0]
+mesh.cylinder = { radius = 1.7, height = 3 }
+material = { color = "#ffe9b0", emission = "#ffc860", energy = 5 }
+[parts.cap]
+at = [0, 23.8, 0]
+mesh.cone = { radius = 2.6, height = 2.2 }
+material = { color = "#b93a30", roughness = 0.6 }

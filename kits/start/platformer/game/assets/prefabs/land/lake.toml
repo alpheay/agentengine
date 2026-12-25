@@ -1,0 +1,17 @@
+# Sand, cactuses far away, and much water, late in the afternoon.
+extends = "land/any"
+spawned = true
+parts.camera.camera2.background = "#ffb48f"
+parts.behind = { prefab = "platformer/behind-desert", at = [0, 4] }
+parts.place = { prefab = "ambience-sea" }
+music = { name = "cheeky" }
+[stage]
+ground = "sand"
+plants = ["things:cactus", "things:grass", "things:bush"]
+wild = 0.16
+[stage.haze]
+near = "#ff9f8cc0"
+middle = "#ffb49ae0"
+far = "#ffcbaee0"
+clouds = "#ffe6cfe0"
+clouds-far = "#ffcfa8f0"

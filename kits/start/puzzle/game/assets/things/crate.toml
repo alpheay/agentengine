@@ -1,0 +1,5 @@
+letter = "r"
+prefab = "puzzle/crate"
+size = 1.35
+turn = 180
+color = "#8f6bd6"

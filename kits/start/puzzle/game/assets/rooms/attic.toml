@@ -1,0 +1,19 @@
+# `living.toml` explains each line.
+title = "The attic"
+order = 6
+light = "puzzle/light-night"
+walls = "textures/home/home.webp"
+floor = { like = "wood-floor", color = "#c9c3d6" }
+rug = { like = "carpet-light", color = "#b9a3e0" }
+color = "#a58e8a"
+ground = { like = "snow", color = "#cfdcf5" }
+season = "winter"
+low = ["nature/bush-small", "nature/stone", "nature/rock"]
+high = ["nature/pine-small", "nature/pine", "nature/lantern-post"]
+hang = ["home/window", "", "puzzle/clock"]
+[heavy]
+1 = { prefab = "puzzle/pile", size = 1.4 }
+2 = { prefab = "home/bookcase", size = 0.85, tall = true }
+3 = { prefab = "puzzle/books", size = 1.5 }
+4 = { prefab = "home/sofa", wide = 2 }
+5 = { prefab = "home/table-small", size = 1.5 }

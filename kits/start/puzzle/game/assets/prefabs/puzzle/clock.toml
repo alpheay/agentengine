@@ -1,0 +1,12 @@
+# A clock whose red hand ticks. It hangs with its back at the origin and looks to -Z.
+spawned = true
+[parts.face]
+prefab = "home/clock"
+at = [0, 0.25, 0]
+[parts.hand]
+at = [0, 0.25, -0.075]
+hand = { seconds = 60 }
+[parts.hand.parts.needle]
+at = [0, 0.07, 0]
+mesh.box.size = [0.014, 0.24, 0.006]
+material = { color = "#e8503a" }

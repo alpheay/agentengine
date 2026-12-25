@@ -1,0 +1,55 @@
+# How everything over the running game looks. A running game takes changes over at once.
+
+# How large it is, beside the size that a player chooses for the interface.
+size = 1
+# From the edge of the window, and between two parts.
+margin = 24
+gap = 10
+# How long a message stays, in seconds, and how many there are at once.
+stays = 3.2
+most = 4
+
+[colors]
+# Behind texts, bars and the map. It is dark, so that white letters can be read over snow as over a cave.
+ground = "#0e131fc4"
+# Around letters that have nothing behind them.
+edge = "#0a0e18d8"
+text = "#ffffff"
+soft = "#d5dbe6"
+# What is good, what matters, and what is bad.
+good = "#63d98a"
+gold = "#ffcf4d"
+bad = "#ff5a55"
+# What a bar has just lost.
+trail = "#ffe9b8"
+# The ground on the map, its edges, and the way of a race.
+land = "#b9c6de62"
+wall = "#e4ecfac8"
+way = "#97a2b8"
+
+# Pictures and colours by name: for `hud.bar("health", ..)`, `hud.count("coin", ..)` and `hud.mark("flag", ..)`. A name
+# without a line here is a picture of flat/icons, in `text`.
+[looks]
+health = { icon = "heart", color = "#ff5d62" }
+try = { icon = "person", color = "#8fe08a" }
+heart = { icon = "heart", color = "#ff5d62" }
+guard = { icon = "shield", color = "#6bb8ff" }
+stamina = { icon = "bolt", color = "#ffcf4d" }
+mana = { icon = "drop", color = "#8d8bff" }
+air = { icon = "drop", color = "#7fe0ff" }
+fuel = { icon = "fire", color = "#ff9d4d" }
+coin = { icon = "coin", color = "#ffcf4d" }
+gem = { icon = "gem", color = "#6fe3d2" }
+star = { icon = "star", color = "#ffcf4d" }
+key = { icon = "key", color = "#ffcf4d" }
+foe = { icon = "skull", color = "#ff6a62" }
+goal = { icon = "flag", color = "#63d98a" }
+
+[words]
+lap = "Lap"
+# {n} is the number.
+places = ["1st", "2nd", "3rd", "{n}th"]
+go = "Go!"
+north = ["N", "E", "S", "W"]
+# Behind a distance.
+metres = "m"

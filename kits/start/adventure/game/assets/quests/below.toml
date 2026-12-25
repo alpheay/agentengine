@@ -1,0 +1,25 @@
+# Into the wood, down into the temple, and to whom the letter belongs.
+title = "Personal delivery"
+about = "\"To the Guardian, below the old temple.\" Whoever lives there is loud. But mail is mail."
+[[steps]]
+name = "wood"
+when = "map == \"wood\" or map == \"temple\""
+mark = "wood"
+text = "Through the north gate into the wood"
+[[steps]]
+name = "temple"
+when = "map == \"temple\""
+mark = "temple"
+text = "Find the old temple"
+[[steps]]
+name = "bow"
+when = "bag.bow"
+text = "Find something that reaches farther than a sword"
+[[steps]]
+name = "key"
+when = "bag.frog-key or great-door/gate/open"
+text = "The great door wants a key with a frog on it"
+[[steps]]
+name = "letter"
+mark = "broom"
+text = "Deliver the letter to the guardian"

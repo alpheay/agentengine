@@ -1,0 +1,82 @@
+# The road: a board like that of a battle, with stops on it. The company walks from stop to stop, and at each one waits
+# a battle. After it the lantern there burns.
+team = ["knight", "ranger", "mage"]     # Who begins it.
+end = "From the ford to the keep the lanterns burn, and nobody has to walk in the dark."
+end_light = "night"         # The road is seen once more then, with all of its lanterns.
+# Two entries of `assets/menus.toml` that are single battles by `src/dice.rs`. All others there that are no battle by
+# their name are this road.
+day = "Battle of the day"
+chance = "Any battle"
+
+[[stops]]
+at = "A"                    # Its letter in `things` of the map below.
+battle = "ford"             # A file of `assets/battles`.
+leads = ["B", "C"]          # Where one can go from here. The last stop leads nowhere.
+
+[[stops]]
+at = "B"
+battle = "mill"
+joins = ["rogue", "barbarian"]      # Who comes along after this battle: the first who is not there yet.
+leads = ["D", "E"]
+
+[[stops]]
+at = "C"
+battle = "bridge"
+joins = ["barbarian", "rogue"]
+leads = ["D", "E"]
+
+[[stops]]
+at = "D"
+battle = "graves"
+leads = ["F"]
+
+[[stops]]
+at = "E"
+battle = "pass"
+leads = ["F"]
+
+[[stops]]
+at = "F"
+battle = "keep"
+joins = ["rogue", "barbarian"]
+leads = ["G"]
+
+[[stops]]
+at = "G"
+battle = "king"
+
+[map]
+light = "day"
+below = "sea"
+sounds = "meadow"
+music = "explore"
+ground = """
+-...**..;;::--
+...,***,,;;:::
+.,.,,,,,.,;,::
+.,,..~~.,,,,::
+..,,~~~..,.::-
+,,,,~~..,,...-
+.,,,,,,,..//--
+-..-....//----
+"""
+heights = """
+01112221111200
+11112221111222
+10011111111122
+00000001111112
+00000000110110
+00000000110000
+00000000111100
+00000000110000
+"""
+things = """
+-t.t.t..#.W#--
+t....E...#.W.W
+...B...t.D..G.
+t....t...t....
+.t......t..F--
+23.A...C.....-
+.1...t....t.--
+-.t-.t..t.----
+"""

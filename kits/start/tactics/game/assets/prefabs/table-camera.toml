@@ -1,0 +1,7 @@
+# Looks at the whole board. `assets/board.toml` says from where, and the game turns it by quarters.
+extends = "camera-orbit"
+spawned = true
+camera = { fov = 28 }
+numbers = { bars = false, size = 46 }
+hit_feel = { pause = [3, 8], shake = [0.1, 0.35] }
+rig = { spin = 0, mouse = 0, stick = 0, height = 0, solid = false, wheel = [0.7, 1.3], pitch_limits = [-75, -5] }

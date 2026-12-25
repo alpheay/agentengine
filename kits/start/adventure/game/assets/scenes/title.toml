@@ -1,0 +1,85 @@
+# Behind the title: the lake in the evening.
+[values]
+land = '''
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,==,,,,,,,,,,,,,,,,,,,,,,
+~~~~==~~~~~~~~~~~~~~~~~~~~~~
+~~~~==~~~~~~~~~~~~~~~~~~~~~~
+~~~~==~~~~~~~~~~~~~~~~~~~~~~
+~~~~==~~~~~~~~~~~~~~~~~~~~~~
+~~~~==~~~~~~~~~~~~~~~~~~~~~~
+~~~~=====~~~~~~~~~~~~~~~~~~~
+~~~~=====~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~,,,,,,
+~~~~~~~~~~~~~~~~~~~~,,,,,,,,
+~~~~~~~~~~~~~~~~~~~,,,,,,,,,
+~~~~~~~~~~~~~~~~~~~,,,,,,,,,
+~~~~~~~~~~~~~~~~~~~,,,,,,,,,
+'''
+stands = '''
+............................
+............................
+.t.r....d..r....t.r...d.r.r.
+............................
+............................
+............................
+............................
+............................
+............................
+............................
+......................r.r...
+....................r..d....
+.......................t..t.
+....................d.......
+......................t.u..d
+'''
+
+[entities.place]
+place = { sky = true }
+ambient2 = {}
+[entities.air]
+prefab = "ambience-sea"
+sound.volume = 0.35
+[entities.camera]
+at = [14, 7.2]
+camera2 = { height = 11.25, background = "#31507c", pixel_perfect = "snap" }
+[entities.land.tilemap]
+sets = ["sprites/town/tiles.webp"]
+[[entities.land.tilemap.layers]]
+cells = { at = [0, 0], rows = "$land", legend = { "," = "grass", "#" = "path", "~" = "water", "=" = "dock" } }
+[[entities.land.tilemap.layers]]
+layer = 2
+by_y = true
+cells = { at = [0, 0], rows = "$stands", legend = { d = "daisy", u = "poppy", t = "tuft", r = "reed", "*" = "." } }
+[entities.cherry]
+prefab = "town/cherry"
+at = [23.4, 2.4]
+[entities.lantern]
+prefab = "lantern"
+at = [[4.4, 9.2], [21.2, 2.4]]
+[entities.pip]
+at = [7.3, 5.3]
+sprite = { image = "sprites/pip.webp", layer = 2, by_y = true }
+sprite_animation = { clip = "idle-side" }
+[entities.oda]
+at = [8.3, 5.4]
+sprite = { image = "sprites/oda.webp", layer = 2, by_y = true }
+sprite_animation = { clip = "idle-side" }
+[entities.boat]
+at = [21.6, 9]
+sprite = { image = "sprites/stuff.webp", frame = "boat", layer = 1, order = 0.5 }
+bob = { up = 0.08, seconds = 3.4 }
+[entities.sail]
+at = [21.4, 10.1]
+sprite = { image = "sprites/stuff.webp", frame = "sail", layer = 2 }
+bob = { up = 0.08, seconds = 3.4 }
+[entities.lights]                       # They float on the lake, as in each year.
+prefab = "lake-light"
+at = [[2.4, 8.4], [1.8, 4], [6.6, 2.4], [8.6, 10.2], [10.2, 3.2], [9.8, 7], [18.4, 10.6], [18.4, 6.4], [17.8, 2.8], [21.6, 6], [25.8, 7], [14, 1.9]]
+[entities.rings]
+at = [14, 6]
+breeze = { clip = "glint", size = [24, 9], every = 0.12, ticks = 46, on = "water" }
+[entities.petals]
+at = [20, 4]
+breeze = { clip = "petal", size = [16, 7], every = 0.45, velocity = [-0.9, -0.3], ticks = 260 }

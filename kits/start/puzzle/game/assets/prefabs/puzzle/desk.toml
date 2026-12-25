@@ -1,0 +1,6 @@
+# A desk with a lamp and books.
+spawned = true
+[parts]
+table = { prefab = "home/table-long" }
+lamp = { prefab = "home/lamp-small", at = [-0.75, 0.75, 0.3] }
+books = { prefab = "home/books", at = [0.7, 0.75, 0.35] }

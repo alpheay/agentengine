@@ -1,0 +1,24 @@
+# Hangs under the ceiling of a hall that is 6 metres high, and throws a round light on the floor.
+spawned = true
+[parts.arm]
+at = [0, 5.65, 0]
+mesh.cylinder = { radius = 0.05, height = 0.7 }
+material = { color = "#242a36", metallic = 0.5, roughness = 0.4 }
+[parts.shade]
+at = [0, 5.2, 0]
+mesh.cone = { radius = 0.62, height = 0.42 }
+material = { color = "#ff8a2e", roughness = 0.45 }
+[parts.panel]
+at = [0, 4.98, 0]
+mesh.cylinder = { radius = 0.5, height = 0.05 }
+material = { color = "#101418", emission = "#e4f0ff", energy = 6, shadow = false }
+[parts.light]
+at = [0, 4.9, 0]
+transform.rotation = [-90, 0, 0]
+light = { color = "#ffdfb8", energy = 13, range = 13, spot = 58, shadow = true }
+[parts.fill]
+at = [0, 3.6, 0]
+light = { color = "#8fb4ff", energy = 2, range = 11 }
+[parts.dust]
+at = [0, 2.4, 0]
+emitter.effect = "dust-in-light"

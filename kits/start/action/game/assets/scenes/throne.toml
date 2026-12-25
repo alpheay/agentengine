@@ -1,0 +1,153 @@
+# The last floor: his guard, his treasure, his hall, and the Bone King. The gate is shut while he fights.
+# `map` is what one walks on, and `top` and `high` are the storeys above. The letters are in `assets/prefabs/keep/set.toml`.
+[values]
+map = """
+     #F#FYF#FYF#F#
+     #hh.u...u..h#
+     F..o.....oh.F
+     #h..........#
+     T.....K....hT
+     #u.o.....o.u#
+     #...........#
+     F...........F
+     #..o.....o..#
+     Th..u...u..bT
+     ###FY#G#YF###
+       #.u...u.#
+  ###W#F...C...F#W#W#
+  #$h.b#..w.w..#b..c#
+  T..z.#.o...o.#..p.T
+  #hz..+...j...+...a#
+  T?.h.#.......#b.p.W
+  #####T.o...o.T#W###
+       #.......#
+       ##T#+#T##
+        #c....#
+        #..O..#
+        F.....F
+        #b.@.b#
+        ###E###
+"""
+top = """
+     #=#F#=F=#F#=#
+     #-----------#
+     #-----------#
+     F-----------F
+     #-----------#
+     #-----------#
+     T-----------T
+     #-----------#
+     #-----------#
+     #-----------#
+     #############
+       #-------#
+  ######-------######
+  #----F-------F----#
+  #----#-------#----#
+  #----#-------#----#
+  #----T-------T----#
+  ######-------######
+       #-------#
+       #########
+        #-----#
+        #-----#
+        #-----#
+        #-----#
+        #######
+"""
+high = """
+     #=#=#=#=#=#=#
+     #-----------#
+     #-----------#
+     #-----------#
+     #-----------#
+     #-----------#
+     #-----------#
+     #-----------#
+     #-----------#
+     #-----------#
+     #############
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+"""
+
+[entities.sky]
+prefab = "light-dungeon"
+sky = { shadows = false, sun_energy = 0, halo = 0.4, ambient = 1.9 }
+[entities.air]
+prefab = "ambience-dungeon"
+[entities.camera]
+prefab = "keep/camera"
+
+[entities.level]
+prefab = "keep/set"
+plan = { rows = "$map", upper = ["$top", "$high"], ceiling = true, look.tint = "#f0d8cc" }
+[entities.level.parts]
+gate.parts.bars.bars.foe = "king"
+
+[entities.begins]
+begins = {}
+at = { letter = "@", rows = "$map", step = 3 }
+[entities.fire]
+prefab = "keep/fire"
+at = { letter = "O", rows = "$map", step = 3 }
+
+[entities.king]
+prefab = "keep/king"
+at = { letter = "K", rows = "$map", step = 3 }
+transform.rotation = [0, 180, 0]
+[entities.throne]
+prefab = "keep/throne"
+at = [34.5, 0, -70.5]
+[entities.carpet]
+prefab = "keep/carpet"
+at = [34.5, 0, -56.4]
+[entities.crown-light]
+at = [34.5, 5, -69.9]
+light = { color = "#b48cff", energy = 9, range = 9 }
+[entities.lights]
+prefab = "keep/chandelier"
+at = [[34.5, 8.4, -64.5], [34.5, 8.4, -51.3]]
+
+[entities.guards]
+prefab = "foes/skeleton-warrior"
+at = { letter = "w", rows = "$map", step = 3 }
+holds = { loot = ["coin", "coins", "heart"], chance = 0.5 }
+[entities.archers]
+prefab = "foes/skeleton-archer"
+at = { letter = "a", rows = "$map", step = 3 }
+holds = { loot = ["coin", "coins", "heart"], chance = 0.5 }
+[entities.bombers]
+prefab = "foes/bomber"
+at = { letter = "p", rows = "$map", step = 3 }
+holds = { loot = ["coin", "coins", "heart"], chance = 0.5 }
+[entities.champions]
+prefab = "foes/skeleton-champion"
+at = { letter = "C", rows = "$map", step = 3 }
+holds = { loot = ["coin", "coins", "heart"], chance = 0.5 }
+[entities.buried]
+waits = { prefab = "foes/skeleton" }
+at = { letter = "z", rows = "$map", step = 3 }
+holds = { loot = ["coin", "coin"], chance = 0.5 }
+
+[entities.king-1]
+at = [34.5, 0, -10.5]
+tells = { who = "The Bone King", text = "You are late. My guard has kept a place for you.", reach = 5 }
+[entities.king-2]
+at = [34.5, 0, -40.5]
+tells = { who = "The Bone King", text = "Nobody has knelt here for a hundred years. Begin.", reach = 3.5 }
+[entities.note-1]
+at = [16.5, 0, -28.5]
+tells = { who = "A torn page", text = "He marks the ground before he strikes. Do not stand and stare, as I did.", reach = 3.4 }

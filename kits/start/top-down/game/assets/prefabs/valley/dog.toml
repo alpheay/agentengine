@@ -1,0 +1,9 @@
+# A lost dog. Whoever frees it has a friend who fights beside him.
+extends = "husky"
+spawned = true
+dog = {}
+health = { most = 70, team = "us", heals = 2, rest = 4 }
+fighter = { harm = 9, chain = ["strike"], reach = 1, thick = 0.3, lunge = 5, swing = "whoosh", trail = "#00000000" }
+enemy = { style = "rush", blocks = 0, dodges = 0, heavy = 0, chain = 1, walk = 2.4, run = 6.6, sight = 11, angle = 360, leash = 12, roams = 2, calls = 0 }
+walker = { radius = 0.35, moves = false, approach = true, reach = 0.25 }
+usable = { text = "Free the dog", reach = 2, at = [0, 0.8, 0], rank = 2 }

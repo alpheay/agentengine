@@ -1,0 +1,9 @@
+# No moon behind the clouds. The fire is all there is.
+extends = "valley/night"
+spawned = true
+[sky]
+sun_energy = 0.55
+sun_color = "#8fa6c8"
+ambient = 0.85
+ambient_color = "#5a6c92"
+tint_dark = "#6a7fb0"

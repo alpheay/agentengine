@@ -1,0 +1,11 @@
+# Bushes as high as a chest: they hide the small ones.
+spawned = true
+[parts.bush]
+at = [[-0.7, 0, -0.3], [0.7, 0, 0.4]]
+prefab = "nature/bush-big"
+[parts.berries]
+at = [0.2, 0, -0.9]
+prefab = "nature/bush-berries"
+[parts.reeds]
+at = [[-0.4, 0, 0.9], [1.1, 0, -0.6]]
+prefab = "nature/reeds"

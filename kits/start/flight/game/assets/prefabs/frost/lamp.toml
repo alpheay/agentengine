@@ -1,0 +1,15 @@
+# A lamp that floats beside the way and goes up and down a little.
+spawned = true
+[parts.float]
+slides = { by = [0, 2.4, 0], seconds = 5, turn = [0, 30, 0] }
+[parts.float.parts.light]
+mesh.ball.radius = 0.9
+material = { color = "#c8702a", emission = "#ff9a3c", energy = 1.1, shadow = false }
+[parts.float.parts.hoop]
+transform.rotation = [70, 0, 0]
+mesh.torus = { radius = 2.1, thickness = 0.28 }
+material = { color = "#e9edf4", metallic = 0.3, roughness = 0.35 }
+[parts.float.parts.cap]
+at = [[0, 1.5, 0], [0, -1.5, 0]]
+mesh.rounded_box = { size = [0.9, 1.2, 0.9], radius = 0.25 }
+material = { color = "#2b3340", metallic = 0.4, roughness = 0.4 }

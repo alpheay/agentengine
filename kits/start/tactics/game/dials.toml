@@ -1,0 +1,72 @@
+ask = "Play the first battle twice, once in a hurry. Is it clear what the dead will do, and is it shown quickly enough?"
+
+[[dial]]
+name = "Walk"
+path = "board.toml/walk"
+unit = "s"
+hint = "Seconds from one cell to the next."
+group = "Pace"
+
+[[dial]]
+name = "Rest"
+path = "board.toml/rest"
+unit = "s"
+hint = "After a blow, before the next one acts. Can you still follow it?"
+group = "Pace"
+
+[[dial]]
+name = "Faster"
+path = "board.toml/fast"
+hint = "While Shift is held, or after a click."
+group = "Pace"
+
+[[dial]]
+name = "How far the camera is"
+path = "board.toml/far"
+min = 3
+max = 6
+group = "Camera"
+
+[[dial]]
+name = "How steep it looks"
+path = "board.toml/pitch"
+min = -70
+max = -20
+unit = "degrees"
+hint = "Steeper shows the cells better, and flatter the figures."
+group = "Camera"
+
+[[dial]]
+name = "Leans in for a blow"
+path = "board.toml/lean"
+min = 0
+max = 0.5
+group = "Camera"
+
+[[dial]]
+name = "Clever, on Fair"
+path = "levels.toml/levels/1/clever"
+hint = "How often one of the dead does the best that it can think of. It counts from their next move on."
+group = "Hard"
+
+[[dial]]
+name = "More hearts for the dead, on Grim"
+path = "levels.toml/levels/2/theirs"
+min = 0
+max = 3
+hint = "Counts from the next battle on."
+group = "Hard"
+
+[[dial]]
+name = "Rewinds, on Fair"
+path = "levels.toml/levels/1/rewinds"
+min = 0
+max = 9
+hint = "Whole rounds to take back in one battle."
+group = "Hard"
+
+[[dial]]
+name = "Small things on the cells"
+path = "board.toml/often"
+hint = "Flowers and stones. Counts from the next battle on."
+group = "Look"

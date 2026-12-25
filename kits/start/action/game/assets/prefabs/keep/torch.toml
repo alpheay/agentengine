@@ -1,0 +1,4 @@
+# A torch of `level/dungeon` that shines softer, so that nobody beside it turns white.
+extends = "dungeon/torch"
+spawned = true
+parts.flame.light = { energy = 1.4, range = 13 }

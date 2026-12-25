@@ -1,0 +1,7 @@
+# For the hall of the reactor: little light, and that is red.
+spawned = true
+extends = "lamps/high"
+parts.panel.material.emission = "#ff7a4a"
+parts.light.light = { color = "#ff6a3a", energy = 7 }
+parts.fill.light.color = "#ff5a2a"
+parts.shade.material.color = "#7a3a24"

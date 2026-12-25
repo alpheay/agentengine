@@ -1,0 +1,10 @@
+# A small task.
+title = "Strings are no noodles"
+about = "Cook Yu has everything for the festival but the red caps."
+giver = "yu"
+reward = { soup = 2, coin = 15 }
+[[steps]]
+bring = "mushroom"
+count = 3
+to = "yu"
+text = "Bring three red caps from the wood to Cook Yu"

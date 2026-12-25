@@ -1,0 +1,5 @@
+name = "Thick skin"
+about = "1 less for Bjarn from every blow."
+icon = "armour"
+who = "barbarian"
+add = { "body/armour" = 1 }

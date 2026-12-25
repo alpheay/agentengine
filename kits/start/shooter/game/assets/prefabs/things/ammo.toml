@@ -1,0 +1,11 @@
+# A box of ammunition.
+spawned = true
+mesh.rounded_box = { size = [0.44, 0.26, 0.3], radius = 0.03 }
+material = { like = "metal-worn", color = "#7d8a5c" }
+[parts.band]
+mesh.box.size = [0.46, 0.09, 0.31]
+material = { color = "#1c1408", emission = "#ffb340", energy = 1.6 }
+[parts.handle]
+at = [0, 0.15, 0]
+mesh.box.size = [0.2, 0.04, 0.05]
+material = { color = "#2c3036", metallic = 0.6, roughness = 0.4 }
