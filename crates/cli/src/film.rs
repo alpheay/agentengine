@@ -1,6 +1,9 @@
-//! `film`: steps as one strip of pictures. The game chooses and draws them, see `film.rs` of `agentengine-game`.
+//! `film`: steps as one strip of pictures. The game chooses and draws them, see `film.rs` of `agentengine-game`. One that
+//! cannot do it is filmed from here, see `reel.rs`.
+use crate::games::folder;
 use crate::play::Player;
 use crate::problem::{Kind, Problem, Result};
+use crate::reel::Reel;
 use agentengine_remote::Answer;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -33,12 +36,21 @@ pub fn film(
     if wish["last"].is_u64() {
         start["clip"] = Value::Null;
         start["file"] = json!(file);
-        let (answer, video) = written(player, start, clip.as_deref())?;
+        let (answer, video) = written(player, start, clip.as_deref()).map_err(|problem| match films(&problem) {
+            true => problem,
+            false => {
+                Problem::no("this game does not remember its last seconds, as games made with `agentengine new` do")
+                    .fix("`film { step 300 }` shows the next ones")
+            }
+        })?;
         return told(player, answer, file, clip, video);
     }
     start["clip"] = clip.is_some().into();
     start["start"] = true.into();
-    player.call("film", start)?;
+    match player.call("film", start) {
+        Err(problem) if !films(&problem) => return by_hand(player, wish, &file, clip, play),
+        begun => begun?,
+    };
     let played = play(player);
     if played.as_ref().is_err_and(|problem| problem.kind != Kind::No) {
         // Or it would go on.
@@ -57,13 +69,50 @@ pub fn film(
     }
     let done = written(player, json!({"file": file}), clip.as_deref())
         .and_then(|(answer, video)| told(player, answer, file, clip, video));
-    match (failed, done) {
-        (None, done) => done,
-        (Some(mut problem), Ok(done)) => {
-            problem.cause = format!("{}\nuntil then:\n{}", problem.cause.trim_end(), done.text.join("\n"));
-            Err(problem)
-        }
-        (Some(problem), Err(_)) => Err(problem),
+    match failed {
+        None => done,
+        Some(problem) => Err(until_then(problem, done)),
+    }
+}
+
+/// Whether the game takes films at all. One with a frame of its own around the engine may not know the word.
+fn films(problem: &Problem) -> bool {
+    !problem.cause.contains("unknown verb `film`")
+}
+
+/// What there is of a film whose steps have failed belongs to the problem.
+fn until_then(mut problem: Problem, film: Result<Film>) -> Problem {
+    if let Ok(film) = film {
+        problem.cause = format!("{}\nuntil then:\n{}", problem.cause.trim_end(), film.text.join("\n"));
+    }
+    problem
+}
+
+/// The same for a game that does not film: it stands still for each picture.
+fn by_hand(
+    player: &mut Player,
+    wish: &Value,
+    file: &Path,
+    clip: Option<PathBuf>,
+    play: impl FnOnce(&mut Player) -> Result<()>,
+) -> Result<Film> {
+    let tick = player.call("pause", Value::Null)?.tick;
+    let own = folder(&player.game.root, "film")?.join(format!("{}-{tick}", std::process::id()));
+    std::fs::create_dir_all(&own).map_err(|e| Problem::file(&own, &e))?;
+    player.reel = Some(Reel::new(wish, tick, own, clip.as_deref()));
+    let played = player.seen_at(tick).and_then(|()| play(player));
+    let reel = player.reel.take().ok_or_else(|| Problem::no("the film is gone"))?;
+    match played {
+        Err(problem) if problem.kind != Kind::No || reel.ticks() == 0 => return Err(problem),
+        _ => {}
+    }
+    let tick = reel.tick();
+    let done = reel
+        .finish(file, |ask| player.call("shot", ask).map(drop))
+        .and_then(|(value, video)| told(player, Answer { tick, value }, file.to_owned(), clip, video));
+    match played {
+        Ok(()) => done,
+        Err(problem) => Err(until_then(problem, done)),
     }
 }
 
@@ -99,7 +148,7 @@ fn told(player: &mut Player, answer: Answer, file: PathBuf, clip: Option<PathBuf
         let number = |value: &Value| value.as_u64().unwrap_or(0);
         let (frames, rate) = (number(&value["clip"]["frames"]), number(&value["clip"]["rate"]).max(1));
         let (size, all) = (&value["clip"]["size"], number(&value["ticks"]));
-        let part = if frames < all { ", only the end of it, as far as the game remembers" } else { "" };
+        let part = if frames * 60 / rate < all { ", only the end of it, as far as the game remembers" } else { "" };
         text.push(format!(
             "video: {}, {}x{}, {:.1} s, {rate} a second, without sound{part}",
             clip.display(),

@@ -33,6 +33,7 @@ mod problem;
 mod process;
 mod recipe;
 mod recipes;
+mod reel;
 mod setup;
 mod sheets;
 mod show;

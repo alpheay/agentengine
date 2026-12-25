@@ -307,7 +307,9 @@ film --last 10s [FILE] ..     what has already happened
   plays in the window says \"look at what just happened\". The game remembers at least 30 seconds, a very large one
   too. `--last 600` is in ticks. If somebody has changed the game meanwhile, the answer says when. A window stands
   still while the pictures are made, for some seconds.
-  To film the same again, `back 5s` and play once more. `motion` measures what no picture shows."),
+  To film the same again, `back 5s` and play once more. `motion` measures what no picture shows.
+  A game that was not made with `agentengine new` may not film itself. Then its pictures are at even distances and
+  show all of it, a video has 30 a second, and there is no --last."),
     ("back", "\
 back TIME
   Brings the running game back to where it was: `back 5s`, or `back 300` in ticks. It goes on from there, and what
