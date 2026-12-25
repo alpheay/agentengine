@@ -52,6 +52,8 @@ one keeps it locked. The system gives the locks of a process back when it ends, 
 - When only the owner of a turn is killed, its cargo goes on with the tokens that it has, and nobody counts them.
 - Windows has no such pipes. There a build keeps the places that were free when it began.
 - Whoever types plain `cargo` takes no part and is not seen.
+- Do not read all files in `jobs` with one command. Some are the pipes, and each byte read from one is a job less for
+  that build. `agentengine turn` shows who is there.
 
 ## Tests
 
