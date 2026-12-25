@@ -48,13 +48,13 @@ Steps, alone as commands or in a SCRIPT:
   ui [WIDGET], act WIDGET ACTION [VALUE]     the widgets as text; use one
   inspect [--view NAME] [--at X,Y]   what is visible in the picture, as data; what is at one of its pixels
   describe [NAME [PART]]             commands and state, a component, a type of the code; describe Step sound
-  scenes, scene NAME, scenarios, scenario NAME, controls, reload
+  scenes, scene NAME, scenarios, scenario NAME, controls, reload, call VERB [name=x ..] of the game itself
   save [NAME], load [NAME], back 5s     keep the whole state, go back to it, or by 5 seconds
+  bot 10s [--skill NAME]             a bot plays on from here and tells what happened: film { bot 10s }
   tune [PATH]                        a panel with sliders in the window, for a person who tries out values
   tune PATH VALUE, --save, --changes     the same without a hand; it writes files, and `set` does not
   player [PATH VALUE]                volume, keys and progress of the player, which are in no saved game
   record start|stop [FILE], hash, stats, log [--since TICK] [--level warn], pause, resume, wait 0.5s
-  call VERB [name=x ..]              a verb of the game itself
 
 Everywhere: --json, --all or --lines N (longer answers), --timeout S (default 100), -C FOLDER,
   --game NAME|PROCESS (only when several run; or AGENTENGINE_GAME)
@@ -310,6 +310,15 @@ film --last 10s [FILE] ..     what has already happened
 back TIME
   Brings the running game back to where it was: `back 5s`, or `back 300` in ticks. It goes on from there, and what
   came after is gone; `save` before keeps it. For a state of your own choice there are `save` and `load`."),
+    ("bot", "\
+bot TIME [--skill beginner|average|good] [--seed N]
+  A bot plays the running game on for so long, `bot 10s` or `bot 600` in ticks, and tells what happened. What a
+  player would do says `Game::playtest`. As a step of a script it leads to a real fight, or shows one:
+    film { bot 10s } --around hero
+    while distance(player, boss) > 6 { bot 1s }; shot; repeat 5 { bot 2s; shot }
+  It ends early when the game is won or lost. The same seed (1) in the same state plays the same, and another one
+  another game. The next `bot` goes on with what it has learned. The keys are free after it.
+  `watch` tells a whole game from its start, `playtest` looks for what is broken."),
     ("sheet", "\
 sheet VIEW,VIEW,.. [FILE]
   Several views side by side in one picture, each with its name. `game+30` is 30 ticks later. Without the
@@ -373,7 +382,7 @@ watch [--scene NAME] [--skill good|average|beginner] [--seed N] [--set PATH=VALU
   --games N   no diary, but how N such games end, for each scene, skill and value: `--scene crypt,halls
               --skill all --set choice/hero=mage,knight`. With where they die, and the seeds that are worth a diary
   --set       the state at the first tick, as with the step `set`
-  --time      how long the bots may think. What is not finished then is told
+  --time      how long the bots may think: 30s for one game, and for --games what they need, 10m at most
   --limit     the longest game, in game time
   `playtest` looks for mistakes instead, and its `--compare` tells whether a value makes a difference."),
     ("press", "\

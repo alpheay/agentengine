@@ -32,6 +32,7 @@ pub const NAMES: &[&str] = &[
     "sheet",
     "film",
     "back",
+    "bot",
     "motion",
     "press",
     "hold",
@@ -143,6 +144,12 @@ pub enum Action {
     /// Bring the game back to where it was so many ticks ago.
     Back {
         ticks: u64,
+    },
+    /// Let a bot play for so many ticks, as `Game::playtest` says it.
+    Bot {
+        count: u64,
+        skill: Option<String>,
+        seed: Option<u64>,
     },
     /// Show what happens while these steps run, as one strip of pictures. With `last` in the wish there are none, and it
     /// is about what has happened already.
@@ -415,6 +422,11 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
         "back" => {
             let time = args.need("a time, such as `5s`, or a number of ticks")?.text;
             Action::Back { ticks: crate::wish::time(args, &time)? }
+        }
+        "bot" => {
+            let (skill, seed) = (args.text("--skill")?, args.number("--seed")?);
+            let time = args.need("a time, such as `10s`, or a number of ticks")?.text;
+            Action::Bot { count: crate::wish::time(args, &time)?, skill, seed }
         }
         "sheet" => {
             let views = args.need("names of views, such as `front,top`")?.text;
@@ -952,6 +964,10 @@ mod tests {
         assert!(one("film --last 5s { step 9 }").unwrap_err().cause.contains("`--last`"));
         assert!(one("film --last 0s").is_err() && one("film --last soon").is_err());
         assert!(matches!(one("back 5s"), Ok(Action::Back { ticks: 300 })) && one("back").is_err());
+        assert_eq!(one("bot 600"), one("bot 10s"));
+        let weak = Action::Bot { count: 90, skill: Some("beginner".into()), seed: Some(4) };
+        assert_eq!(one("bot 1.5s --skill beginner --seed 4"), Ok(weak));
+        assert!(one("bot").is_err());
     }
 
     #[test]

@@ -3,20 +3,20 @@
 //! the game itself says what a player would do.
 use super::checks::{many, show};
 use super::diary::{Diary, Told};
-use super::explore::{Explorer, Root, Shared, plan};
+use super::explore::{Explorer, Follower, Root, Shared, plan};
 use super::heads::{Closing, Heads};
 use super::moves::{Move, script};
 use super::player;
 use super::report::{clock, counted, spots, table};
 use super::runner::Runner;
-use super::skill::{Play, Run, SKILLS, Worth, split};
+use super::skill::{Play, Run, SKILLS, Worth, skill, split};
 use super::{Ground, Options, ground, rooted, together};
 use crate::base::Base;
 use crate::film::{Filming, Pick};
 use crate::game::Game;
 use crate::picture::encode_small;
 use agentengine_core::{Fault, Result, Vec3};
-use agentengine_reflect::{Value, closest, find, json, write};
+use agentengine_reflect::{Value, find, json, write};
 use agentengine_world::Random;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -51,13 +51,7 @@ impl Wish {
         let words = |all: &Value| -> Vec<String> {
             all.as_array().into_iter().flatten().filter_map(|one| Some(one.as_str()?.to_owned())).collect()
         };
-        let names = SKILLS.map(|skill| skill.name);
-        let skill = |name: String| {
-            let found = names.iter().position(|own| *own == name);
-            found
-                .ok_or_else(|| Fault::new(format!("there is no skill `{name}`")).fix(closest(&name, names.into_iter())))
-        };
-        let mut skills = words(&value["skills"]).into_iter().map(skill).collect::<Result<Vec<_>>>()?;
+        let mut skills = words(&value["skills"]).iter().map(|name| skill(name)).collect::<Result<Vec<_>>>()?;
         if skills.is_empty() {
             skills.push(SKILLS.len() - 1);
         }
@@ -413,7 +407,14 @@ impl<G: Game> Job<'_, G> {
                 }
                 let _closing = Closing(&heads);
                 bot.heads = heads.clone();
-                bot.follower = sender.lock().ok().and_then(|mut all| all.take());
+                let sender = sender.lock().ok().and_then(|mut all| all.take());
+                bot.follower = sender.map(|sender| -> Follower<G> {
+                    Box::new(move |moves, _, _| {
+                        // Whoever plays goes on alone, and the other one tells why it has stopped.
+                        let _ = sender.send(moves.to_vec());
+                        true
+                    })
+                });
                 let done = self.play(bot, kind, seed);
                 // The other one hears that this was all.
                 bot.follower = None;
@@ -491,8 +492,8 @@ impl<G: Game> Job<'_, G> {
             runner.host.warm();
         }
         let who = self.shared.who.read().ok().and_then(|who| Some(who.as_ref()?.0.clone()));
-        let mut diary = Diary::new(&runner, self.shared.paths.clone(), who);
-        diary.look(&runner, rules);
+        let mut diary = Diary::new(&runner.host, self.shared.paths.clone(), who);
+        diary.look(&runner.host, rules);
         runner.host.session.record()?;
         let (mut moves, mut end, mut replay): (Vec<Move>, Option<String>, _) = (Vec::new(), None, None);
         // States to go back to for the pictures, fewer when there are many.
@@ -501,6 +502,7 @@ impl<G: Game> Job<'_, G> {
             let mut now = Move { ticks: 1, ..one.clone() };
             let (mut ticks, mut act) = (0, one.act.clone());
             for _ in 0..one.ticks.max(1) {
+                diary.hands(&now);
                 let done = runner.play(&now);
                 // What the interface refuses has no effect here, and would end a script.
                 act = act.filter(|_| now.act.is_none() || !done.refused);
@@ -510,7 +512,7 @@ impl<G: Game> Job<'_, G> {
                     continue;
                 }
                 (ticks, tick) = (ticks + 1, tick + 1);
-                let said = diary.look(&runner, rules);
+                let said = diary.look(&runner.host, rules);
                 end = if let Some(fault) = done.broken {
                     Some(format!("the game breaks: {}", fault.cause))
                 } else if said.won == Some(true) {

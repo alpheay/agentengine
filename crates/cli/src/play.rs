@@ -260,6 +260,7 @@ impl<'a> Player<'a> {
                 text.extend(self.held());
                 Ok(Done { tick: answer.tick, value: answer.value, text, ..Done::default() })
             }
+            Action::Bot { count, skill, seed } => self.bot(*count, json!({"skill": skill, "seed": seed})),
             Action::Sheet { file, views } => {
                 let file = self.picture(file.as_deref(), "sheet")?;
                 let answer = self.call("sheet", json!({"file": file, "views": views}))?;
@@ -501,6 +502,43 @@ impl<'a> Player<'a> {
                 &format!("{done} of {count} steps are done, at tick {}", answer.tick),
                 &format!("`step {}` goes on", count - done),
             )?;
+        }
+    }
+
+    /// A bot plays, a part of the time after the other.
+    fn bot(&mut self, count: u64, mut ask: Value) -> Result<Done> {
+        // The world stands still between two parts, and after them, as with `step`.
+        self.call("pause", Value::Null)?;
+        self.waiting = false;
+        ask["ticks"] = count.into();
+        loop {
+            ask["ms"] = self.slice().into();
+            let answer = self.call("bot", ask)?;
+            let tick = answer.tick;
+            let mut value = answer.value;
+            if value["unfinished"] != true {
+                let text = value.as_object_mut().and_then(|all| all.shift_remove("text")).unwrap_or_default();
+                let mut text: Vec<String> =
+                    text.as_array().into_iter().flatten().filter_map(|line| Some(line.as_str()?.to_owned())).collect();
+                if let Some(first) = text.first_mut() {
+                    *first = format!("tick {tick}: {first}");
+                }
+                let quiet = value["quiet"] == true;
+                return Ok(Done { tick, value, text, quiet, ..Done::default() });
+            }
+            let done = value["steps"].as_u64().unwrap_or(0);
+            let late = self.context.go_on().and_then(|()| {
+                self.in_time(
+                    &format!("the bot has played {done} of {count} ticks, up to tick {tick}"),
+                    &format!("`bot {}` goes on", count - done.min(count)),
+                )
+            });
+            if late.is_err() {
+                // Or it would hold its keys for ever.
+                let _ = self.call("bot", json!({"stop": true}));
+            }
+            late?;
+            ask = json!({});
         }
     }
 

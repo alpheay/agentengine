@@ -10,6 +10,8 @@ use std::time::Duration;
 
 /// How long the bot may think when nobody says it. Most games are over long before.
 const USUAL: Duration = Duration::from_secs(30);
+/// The same for many games. Nobody has to know how long one takes: each ends at its `--limit`.
+const MANY: Duration = Duration::from_secs(600);
 /// The start, the pictures, a tick that never ends.
 const REST: Duration = Duration::from_secs(30);
 /// The one that plays, the one that tells, and those that think ahead.
@@ -23,8 +25,9 @@ struct Wish {
 }
 
 fn read(args: &mut Args) -> Result<Wish> {
-    let time = args.text("--time")?.map(|text| duration(&text)).transpose()?.unwrap_or(USUAL);
     let games = args.number::<usize>("--games")?;
+    let time = args.text("--time")?.map(|text| duration(&text)).transpose()?;
+    let time = time.unwrap_or(if games.is_some() { MANY } else { USUAL });
     let words = |text: Option<String>| -> Vec<String> { text.map(|text| list(&text)).unwrap_or_default() };
     let (scenes, mut skills) = (words(args.text("--scene")?), words(args.text("--skill")?));
     if skills == ["all"] {
@@ -140,6 +143,7 @@ mod tests {
         );
         assert_eq!(watch["set"], json!([["choice/hero", ["mage"]], ["at", ["[1, 2]"]]]));
         assert_eq!((&watch["games"], &watch["scenes"]), (&Value::Null, &json!(["crypt"])));
+        assert_eq!((one.time, wish("--games|4").unwrap().time), (USUAL, MANY));
         let many = wish("--games|4|--scene|a, b|--skill|all|--set|hero=mage,knight|--time|10s").unwrap();
         let watch = &many.options["watch"];
         assert_eq!(

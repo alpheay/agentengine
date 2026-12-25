@@ -139,7 +139,8 @@ pub fn remember(shared: &Shared, verb: &str, args: &Value) {
         "sheet",
         "pause",
     ];
-    if LOOKS.contains(&verb) {
+    // The parts in which a bot goes on say nothing either.
+    if LOOKS.contains(&verb) || verb == "bot" && args["ticks"].is_null() {
         return;
     }
     let args = args.as_object().filter(|args| !args.is_empty());

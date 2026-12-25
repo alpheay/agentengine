@@ -173,6 +173,22 @@ agentengine watch --scene crypt,throne --skill all --set choice/hero=knight,mage
 For something late in the game, go there once and keep it: `run "..; save .x/late.state"`, then `watch --state
 .x/late.state`. Without a plan (see above) the bot looks around first, which takes longer and may not lead to the end.
 
+### Let a bot play in a script
+
+`bot 10s` is a step: the same bot plays the running game on from where it is, and tells in a few lines what happened. So a
+picture of a real fight needs no script that fights:
+
+```sh
+agentengine run --scene arena "bot 20s; film { bot 5s } fight.png"
+agentengine do "while distance(hero, king) > 8 --max 60 { bot 1s }; repeat 4 { bot 2s; shot }"
+```
+
+It stops when the game is won or lost, `--skill beginner` and `--seed 2` play another game, and the same seed from the
+same state plays the same one. The keys are free again afterwards, and the settings of the player are as they were. `try
+"bot 30s"` puts all of it back.
+
+### By hand
+
 To try one thing by hand a script can look before it acts, and `distance(A, B)` stands where a path does. This one runs
 to the first slime, and jumps where a wall is in the way:
 
