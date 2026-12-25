@@ -1,0 +1,28 @@
+# The same kind of land in large triangles, like folded paper.
+[entities.sky]
+sky = { mood = "day", sun = [40, 220] }
+
+[entities.land]
+terrain = { size = [256, 256], cell = 3, kind = "hills", height = 32, width = 90, seed = 7, flat = 10, stamps = [
+  { path = { points = [[-120, 40], [-50, 20], [0, 6], [30, -30], [20, -120]], width = 4, soft = 4 } },
+  { dig = { at = [-40, -40], radius = 24, depth = 4, soft = 12 } },
+] }
+terrain_look = { theme = "autumn", faceted = true }
+
+[entities.trees]
+parent = "land"
+scatter = { plant = "tree", density = 0.8, spacing = 4, faceted = true, color = "#a8582c", tops = "#e8a13c", limits = { clumps = 0.7, paths = 2 } }
+[entities.pines]
+parent = "land"
+scatter = { plant = "pine", density = 0.7, spacing = 4, seed = 5, faceted = true, limits = { clumps = 0.7, paths = 2 } }
+[entities.rocks]
+parent = "land"
+scatter = { plant = "rock", density = 0.3, seed = 3, size = [0.4, 1.8], faceted = true }
+
+[entities.start]
+at = [0, 0, 6]
+clearing = { radius = 4 }
+
+[entities.player]
+prefab = "hiker"
+at = [0, 0, 6]

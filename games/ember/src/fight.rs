@@ -61,7 +61,7 @@ impl State {
             if own.heat >= 1. {
                 (own.heat, own.jammed) = (1., 85);
                 step.sound("hurt", muzzle).pitch = 0.5;
-                step.effect(&mut self.world, "smoke", muzzle);
+                step.effect_for(&mut self.world, "smoke", muzzle, 0.6);
             }
         }
         let pitch = 0.85 + self.random.unit() as f32 * 0.2;

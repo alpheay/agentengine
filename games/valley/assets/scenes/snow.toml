@@ -1,0 +1,24 @@
+# Mountains with snow on whatever is flat enough for it.
+[entities.sky]
+sky = { mood = "day", sun = [24, 215] }
+
+[entities.land]
+terrain = { size = [512, 512], cell = 1, kind = "mountains", height = 110, width = 220, seed = 5, flat = 16, stamps = [
+  { path = { points = [[-60, 200], [-20, 60], [0, 6], [30, -60], [10, -140]], width = 2.4, soft = 5 } },
+] }
+terrain_look = { theme = "snow" }
+
+[entities.pines]
+parent = "land"
+scatter = { plant = "pine", density = 1.1, spacing = 3.5, seed = 5, cover = 0.7, limits = { clumps = 0.7, clump_width = 70, slope = [0, 32], paths = 2 } }
+[entities.rocks]
+parent = "land"
+scatter = { plant = "rock", density = 0.25, seed = 3, size = [0.4, 2.2], cover = 0.6, limits = { slope = [0, 60] } }
+
+[entities.start]
+at = [0, 0, 6]
+clearing = { radius = 4 }
+
+[entities.player]
+prefab = "hiker"
+at = [0, 0, 6]

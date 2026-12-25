@@ -1,5 +1,7 @@
 # Ember
 
+![Ember](picture.jpg)
+
 Six waves of husks come out of the gates of a yard at night, and you keep them from the great fire with a caster that
 jams when it gets too hot. A 3D game over the shoulder, made by an agent with nothing but the documentation of the
 engine. Begin with [`src/state.rs`](src/state.rs), the state and the order of a tick.

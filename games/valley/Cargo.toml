@@ -1,0 +1,19 @@
+[package]
+name = "valley"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+default = ["agent"]
+# The socket through which `agentengine` sees and steers the game. The build for players does not have it.
+agent = ["agentengine-game/remote"]
+# For players, by `cargo run -- --export dist`: files from one pack, and saves in the folder of the player.
+packaged = ["agentengine-game/packaged"]
+
+[dependencies]
+agentengine-game = { workspace = true, features = ["physics"] }
+
+[lints]
+workspace = true

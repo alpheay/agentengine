@@ -291,6 +291,19 @@ impl Game for State {
         }
     }
 
+    /// For the bots of `agentengine playtest`.
+    fn playtest(&self, bot: &mut Bot) {
+        bot.won(self.phase == Phase::Won);
+        bot.lost(self.phase == Phase::Dead);
+        bot.score(self.score);
+        bot.progress(self.wave);
+        if let Some((entity, _, own)) = self.player() {
+            bot.player(entity, &self.world);
+            bot.value("health", own.health);
+        }
+        bot.plan(|bot| crate::bot::advise(self, bot));
+    }
+
     fn draw(&self, frame: &mut Frame) {
         self.show(frame);
     }
@@ -451,7 +464,7 @@ impl State {
             }
             self.world.despawn(entity);
             step.sound(if kind == Gift::Heart { "coin" } else { "power" }, at);
-            step.effect(&mut self.world, "healing", at - Vec3::UP * 0.6);
+            step.effect_for(&mut self.world, "healing", at - Vec3::UP * 0.6, 0.6);
         }
     }
 

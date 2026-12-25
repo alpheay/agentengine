@@ -1,0 +1,48 @@
+# A valley with woods, a meadow, a path and a lake.
+[entities.sky]
+sky = { mood = "day", sun = [34, 235], occlusion = 1, smoothing = "best" }
+[entities.air]
+wind = { toward = 70, strength = 0.35 }
+
+# Metres from the middle: x goes east and z goes south. The stamps shape the hills in this order.
+[entities.land]
+terrain = { size = [320, 320], cell = 1, kind = "hills", height = 34, width = 150, seed = 11, flat = 10, stamps = [
+  { dig = { at = [42, -44], radius = 30, depth = 4, soft = 16 } },
+  { path = { points = [[-150, 60], [-90, 34], [-40, 26], [0, 6], [4, -30], [-6, -70], [-30, -110], [-20, -158]], width = 2.6, soft = 6 } },
+] }
+terrain_look = { theme = "meadow" }
+
+# The middle of the lake lies 4 m below its shore.
+[entities.water]
+at = [42, 0, -44]
+on_ground = { offset = 3.1 }
+water = { size = [84, 84], kind = "calm", clear = 2.5, waves = 0.5 }
+
+[entities.meadow]
+parent = "land"
+grass = { flowers = 1.5 }
+
+[entities.trees]
+parent = "land"
+scatter = { plant = "tree", density = 0.9, spacing = 4, limits = { clumps = 0.8, clump_width = 60, paths = 3 } }
+[entities.birches]
+parent = "land"
+scatter = { plant = "birch", density = 0.3, spacing = 3, seed = 21, limits = { clumps = 0.8, clump_width = 40, paths = 2 } }
+[entities.pines]
+parent = "land"
+scatter = { plant = "pine", density = 1.4, spacing = 3, seed = 5, limits = { clumps = 0.85, clump_width = 80, paths = 3 } }
+[entities.bushes]
+parent = "land"
+scatter = { plant = "bush", density = 0.6, spacing = 1.5, seed = 9, limits = { clumps = 0.5, paths = 1 } }
+[entities.rocks]
+parent = "land"
+scatter = { plant = "rock", density = 0.22, spacing = 3, seed = 3, size = [0.3, 1.7], limits = { slope = [0, 60], paths = 0.5 } }
+
+# Nothing grows where the walk begins.
+[entities.start]
+at = [0, 0, 6]
+clearing = { radius = 4, of = ["trees", "birches", "pines", "bushes", "rocks"] }
+
+[entities.player]
+prefab = "hiker"
+at = [0, 0, 6]
