@@ -20,13 +20,11 @@ agentengine playtest                            # bots play it: crashes, traps, 
 
 `agentengine mcp` has the same abilities as eight tools (`game`, `play`, `look`, `picture`, `kits`, `recipes`, `check`,
 `test`). Pictures come back as pictures, and the commands of the game with its start. It ends the games that it started,
-except those in a window, when the client goes. Start it in the folder of the game, or name that in `folder`.
+except those in a window, when the client goes.
 
-| Client | Configuration |
-| --- | --- |
-| Claude Code | `claude mcp add game -- agentengine mcp` |
-| Codex, `~/.codex/config.toml` | `[mcp_servers.game]`, `command = "agentengine"`, `args = ["mcp"]`, each on its line |
-| Cursor, `.cursor/mcp.json` | `{"mcpServers": {"game": {"command": "agentengine", "args": ["mcp"]}}}` |
+`new` writes `.mcp.json` (Claude Code), `.cursor/mcp.json` and `.codex/config.toml` (read in a folder that Codex trusts),
+and `agentengine mcp --setup` does it elsewhere, such as at the top of a larger repository. What others have written into
+them stays. They call `agentengine` by its name, or by its path when it is not in the PATH. `doctor` tells if it is gone.
 
 ## Exit codes
 
@@ -69,6 +67,7 @@ them. `describe` with `about: commands` should return the commands alone.
 `new` writes `templates/common`, then `templates/flat` or `templates/space` over it: a file put there is in every new
 game. The ending `.template` is removed, and `{{name}}`, `{{engine}}` and others are filled in, see `src/new.rs`.
 `kits`, `add`, `new --start` and `recipes` find their files beside the engine of the game, by `cargo metadata`.
+A folder keeps what a repository has at its beginning: names with a dot, texts, a license.
 [kits](../../kits) and [docs/recipes](../../docs/recipes) have the rules, and share `src/kit.rs` and `src/recipe.rs`.
 
 ## Speed
@@ -89,10 +88,12 @@ Apple M5 Pro, release, against `tests/ball`, whole processes from outside; start
 The last two are ranges, with 8 jobs beside other builds (load 8 to 38 on 18 cores). `src/kept.rs` copies what
 the first game has compiled to `~/Library/Caches/agentengine` (`%LOCALAPPDATA%`, `~/.cache`), and the next one begins
 with it, also when somebody types `cargo run`. `doctor` tells its size and place, `AGENTENGINE_CACHE` changes that.
+Every new game has the physics of both kinds, so that one build fits all of them. After the first `run` of a new game
+`src/ahead.rs` builds what the first `check` and `test` need, at a low priority: every later build ends it first.
 
 ## Limits and tests
 
-- As a submodule the engine has to say the same in both games, to the last letter. The first game in two dimensions
-  after one in three compiles most of its crates (42 s). The first `check` compiles in another way.
+- As a submodule the engine has to say the same in both games, to the last letter.
+- A cargo typed by hand waits for the build that runs ahead, since only this program ends it.
 - On Windows it is only type checked: [docs/Windows.md](../../docs/Windows.md) has the way to prove it.
 - Where a stuck game is busy is only told on macOS with the developer mode (`DevToolsSecurity -status`).

@@ -9,9 +9,10 @@ use std::path::{Path, PathBuf};
 
 pub fn run(context: &mut Context, start: &Start, types_only: bool) -> Result<()> {
     // `cargo check` shares nothing with a build: the first one goes through all crates of the engine again. So the game
-    // and its tests are built, which `run` and `test` need anyway. With a program of many named, that would be all others.
+    // and its tests are built, which `run` and `test` need anyway, also when only the types are asked for. With a
+    // program of many named, that would be all others.
     let named = start.build.iter().any(|word| matches!(word.as_str(), "--package" | "--bin" | "--example"));
-    let mut args = vec![if types_only || named { "check" } else { "build" }, "--all-targets"];
+    let mut args = vec![if named { "check" } else { "build" }, "--all-targets"];
     args.extend(start.build.iter().map(String::as_str));
     let output = compile::cargo(context, &args)?;
     let found = compile::diagnostics(&output.messages);

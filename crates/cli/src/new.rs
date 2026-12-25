@@ -6,11 +6,11 @@
 //! for their own. In text, `{{name}}` and the others are filled in.
 use crate::engine::{self, Game};
 use crate::kept::{Kept, real};
-use crate::kit::{self, Kit, START, World};
+use crate::kit::{self, FEATURES, Kit, START, World};
 use crate::out::Context;
 use crate::problem::{Kind, Problem, Result};
 use crate::process::ask;
-use crate::{add, compile, kits};
+use crate::{add, ahead, compile, kits, setup};
 use serde_json::json;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -92,11 +92,6 @@ impl Start {
         // It was found among them.
         self.kits.iter().find(|kit| kit.name == self.name).unwrap_or(&self.kits[0])
     }
-    /// What it and its needs want of the engine.
-    fn features(&self) -> Vec<&'static str> {
-        let needs = kit::with_needs(&self.kits, std::slice::from_ref(&self.name));
-        kit::FEATURES.into_iter().filter(|one| needs.iter().any(|kit| kit.features.contains(one))).collect()
-    }
 }
 
 pub fn run(context: &mut Context, name: &str, wish: &Wish) -> Result<()> {
@@ -107,8 +102,9 @@ pub fn run(context: &mut Context, name: &str, wish: &Wish) -> Result<()> {
         return Err(Problem::usage(format!("`{name}` cannot name a game"))
             .fix("start with a letter, then letters, digits, - and _"));
     }
-    if fs::read_dir(&folder).is_ok_and(|mut files| files.next().is_some()) {
-        return Err(Problem::no(format!("{} is not empty", folder.display())).fix("choose another name"));
+    if let Some(file) = in_the_way(&folder) {
+        return Err(Problem::no(format!("{} is not empty: `{file}` is there", folder.display()))
+            .fix("choose another name. A repository with nothing but files such as README.md and .gitignore is fine"));
     }
     let made = !folder.exists();
     fs::create_dir_all(&folder).map_err(|e| Problem::file(&folder, &e))?;
@@ -157,13 +153,11 @@ fn fill_in(context: &mut Context, name: &str, folder: &Path, wish: &Wish) -> Res
         (Some(World::Space), _) => false,
         (_, flat) => flat.unwrap_or(false),
     };
-    let features = match &start {
-        Some(start) => start.features(),
-        None => vec![if flat { "physics-flat" } else { "physics" }],
-    };
     let mut values = values(name, folder, &engine);
     let kind = if flat { "flat" } else { "space" };
-    values.push(("physics", features.iter().map(|one| format!("{one:?}")).collect::<Vec<_>>().join(", ")));
+    // All of them in every game: then what one has built fits the next one, whatever its kind, and a piece that is added
+    // later makes nobody wait for the whole engine once more. Compared with one of them it costs 8 % of the first build.
+    values.push(("physics", FEATURES.map(|one| format!("{one:?}")).join(", ")));
     values.push(("parts", if flat { FLAT } else { SPACE }.trim_end().to_owned()));
     let begins = start.as_ref().map(|start| start.kit().game()).unwrap_or_default();
     // What is later replaces the first. A starting point with a state of its own needs no example.
@@ -172,7 +166,7 @@ fn fill_in(context: &mut Context, name: &str, folder: &Path, wish: &Wish) -> Res
     for part in ["common", kind].into_iter().take(1 + usize::from(example)) {
         for (path, content) in FILES {
             let Some(path) = path.strip_prefix(part).and_then(|path| path.strip_prefix('/')) else { continue };
-            files.push((path.strip_suffix(".template").unwrap_or(path).to_owned(), content.to_vec()));
+            put(&mut files, path.strip_suffix(".template").unwrap_or(path), content.to_vec());
         }
     }
     let value = |key: &str| values.iter().find(|(own, _)| *own == key).map_or("", |(_, value)| value.as_str());
@@ -183,7 +177,7 @@ fn fill_in(context: &mut Context, name: &str, folder: &Path, wish: &Wish) -> Res
         } else if file.to == "assets/menus.toml" {
             content = titled(&String::from_utf8_lossy(&content), value("title")).into_bytes();
         }
-        files.push((file.to, content));
+        put(&mut files, &file.to, content);
     }
     let mut count = 0;
     for (path, content) in files {
@@ -191,13 +185,18 @@ fn fill_in(context: &mut Context, name: &str, folder: &Path, wish: &Wish) -> Res
         if let Some(folder) = file.parent() {
             fs::create_dir_all(folder).map_err(|e| Problem::file(folder, &e))?;
         }
-        count += usize::from(!file.exists());
-        let filled = std::str::from_utf8(&content).map(|text| fill(text, &values).into_bytes());
-        fs::write(&file, filled.unwrap_or(content)).map_err(|e| Problem::file(&file, &e))?;
+        let mut filled = std::str::from_utf8(&content).map(|text| fill(text, &values).into_bytes()).unwrap_or(content);
+        match fs::read_to_string(&file) {
+            Ok(old) => filled = with(&old, &String::from_utf8_lossy(&filled), file.extension().is_some()).into_bytes(),
+            Err(_) => count += 1,
+        }
+        fs::write(&file, filled).map_err(|e| Problem::file(&file, &e))?;
     }
     // Here and not only before the first build, which can also be a `cargo run` typed by hand.
     let ready = Kept::here().and_then(|kept| kept.plant(folder, &["build"]));
-    let shown = folder.strip_prefix(&context.folder).unwrap_or(folder).display().to_string();
+    // `new .` makes it here.
+    let away = folder.strip_prefix(&context.folder).unwrap_or(folder).display().to_string();
+    let (shown, go) = if away.is_empty() { (name.to_owned(), away) } else { (away.clone(), format!("cd {away} && ")) };
     let source = match &engine {
         Engine::Path(path) => format!("the engine in {}", relative(folder, path)),
         Engine::Git { url, rev } => format!("{url} at {}", if rev.is_empty() { "its newest commit" } else { rev }),
@@ -212,7 +211,7 @@ fn fill_in(context: &mut Context, name: &str, folder: &Path, wish: &Wish) -> Res
     if let Some(start) = &start {
         let game = Game {
             root: folder.to_owned(),
-            features: features.iter().map(|one| (*one).to_owned()).collect(),
+            features: FEATURES.map(str::to_owned).into(),
             crates: vec![folder.join("src").join("main.rs")],
         };
         let own = std::slice::from_ref(&start.name);
@@ -229,15 +228,44 @@ fn fill_in(context: &mut Context, name: &str, folder: &Path, wish: &Wish) -> Res
     if start.is_none() {
         text.extend(others(&engine));
     }
-    text.push(format!(
-        "next: cd {shown} && agentengine run \"step 60; state\"    ({})",
-        begun(context, folder, wish, ready)
-    ));
+    text.extend(setup::write(folder).said());
+    if !wish.waits && Kept::here().is_some() {
+        ahead::plan(folder);
+    }
+    text.push(format!("next: {go}agentengine run \"step 60; state\"    ({})", begun(context, folder, wish, ready)));
     text.extend(claimed(folder).map(|(manifest, member)| {
         format!("fix: add \"{member}\" to `exclude` in {}, whose `members` would take it in", manifest.display())
     }));
     kits::whole(context, text, &value);
     Ok(())
+}
+
+/// A file that is more than a repository has before anything is in it: what a page of a service for Git puts there, the
+/// settings of an editor or an agent, texts. `new` writes over none of them.
+fn in_the_way(folder: &Path) -> Option<String> {
+    let mut names = fs::read_dir(folder).ok()?.flatten().map(|entry| entry.file_name().to_string_lossy().into_owned());
+    let fine = |name: &str| {
+        name.starts_with('.')
+            || ["LICENSE", "LICENCE", "COPYING", "README"].iter().any(|word| name.to_uppercase().starts_with(word))
+            || Path::new(name).extension().is_some_and(|end| end == "md")
+    };
+    names.find(|name| !fine(name))
+}
+
+/// A later file with the same name takes the place of the first.
+fn put(files: &mut Vec<(String, Vec<u8>)>, name: &str, content: Vec<u8>) {
+    match files.iter_mut().find(|(own, _)| own == name) {
+        Some((_, old)) => *old = content,
+        None => files.push((name.to_owned(), content)),
+    }
+}
+
+/// What somebody has written, and ours below it: a whole text, or the lines that a file such as `.gitignore` lacks.
+fn with(old: &str, ours: &str, text: bool) -> String {
+    let has = |line: &&str| !line.trim().is_empty() && old.lines().any(|old| old.trim() == line.trim());
+    let ours: Vec<&str> = ours.lines().filter(|line| text || !has(line)).collect();
+    let gap = if old.trim().is_empty() { "" } else { "\n\n" };
+    format!("{}{gap}{}\n", old.trim_end(), ours.join("\n")).trim_start().to_owned()
 }
 
 /// Begin with the first build while somebody still reads, and say how long it takes. `ready` is what a game before this
@@ -440,6 +468,20 @@ mod tests {
         assert_eq!(way("/no/games/ball", "/no/engine"), "../../engine");
         assert_eq!(way("/no/ball", "/no/ball/engine"), "engine");
         assert_eq!(way("/no/a/b/c/d/ball", "/no/engine"), "/no/engine");
+    }
+
+    #[test]
+    fn a_repository_keeps_what_is_in_it() {
+        let folder = tempfile::tempdir().unwrap();
+        for name in [".gitignore", "README.md", "LICENSE", "CLAUDE.md"] {
+            fs::write(folder.path().join(name), "").unwrap();
+        }
+        assert_eq!(in_the_way(folder.path()), None);
+        fs::write(folder.path().join("Cargo.toml"), "").unwrap();
+        assert_eq!(in_the_way(folder.path()).as_deref(), Some("Cargo.toml"));
+        assert_eq!(with("*.log\n/target/\n", "/target/\n/.x/\n", false), "*.log\n/target/\n\n/.x/\n");
+        assert_eq!(with("# Mine\n", "# Game\n\nText\n", true), "# Mine\n\n# Game\n\nText\n");
+        assert_eq!(with("", "/.x/\n", false), "/.x/\n");
     }
 
     #[test]

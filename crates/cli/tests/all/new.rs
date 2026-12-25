@@ -7,7 +7,7 @@ fn a_new_game_runs_at_once(kind: &str, walk: &str) {
     let engine = Path::new(CRATES).join("..");
     let said = place.good(&["new", "big-ball", kind, "--engine", &engine.to_string_lossy()]);
     says(&said, &["made big-ball, a game in ", "next: cd big-ball && agentengine run"]);
-    says(&place.bad(1, &["new", "big-ball"]), &["is not empty"]);
+    says(&place.bad(1, &["new", "big-ball"]), &["is not empty: `"]);
     let mut game = Project::empty();
     game.root = place.root.join("big-ball");
     game.lock();
@@ -95,6 +95,28 @@ fn a_new_game_from_each_starting_point_passes_its_own_tests() {
     for start in std::fs::read_dir(Path::new(CRATES).join("../kits/start")).unwrap().flatten() {
         a_start_is_a_whole_game(&place, &start.file_name().to_string_lossy());
     }
+}
+
+/// A repository with a page and the tools of an agent is a good place, and keeps both.
+#[test]
+fn a_game_in_a_repository_gives_agents_its_tools() {
+    let place = Project::empty();
+    place.write("README.md", "Mine.\n");
+    place.write(".mcp.json", "{\"mcpServers\": {\"docs\": {\"url\": \"https://example.com\"}}}");
+    let said = place.good(&["new", ".", "--engine", "https://example.com/engine#12"]);
+    says(&said, &["made ball, ", ".mcp.json, .cursor/mcp.json, .codex/config.toml", "next: agentengine run"]);
+    let read = |file: &str| std::fs::read_to_string(place.root.join(file)).unwrap();
+    assert_eq!(read("README.md"), "Mine.\n");
+    let servers: serde_json::Value = serde_json::from_str(&read(".mcp.json")).unwrap();
+    assert_eq!(servers["mcpServers"]["docs"]["url"], "https://example.com");
+    // By its name, because these tests have it in the PATH.
+    assert_eq!(servers["mcpServers"]["agentengine"]["command"], "agentengine");
+
+    // One that is gone is told, and named again.
+    place.edit(".mcp.json", "\"agentengine\",", "\"/no/agentengine\",");
+    says(&place.call(&["doctor"], "").1, &["BAD  mcp: .mcp.json: `/no/agentengine` is not there", "mcp --setup"]);
+    says(&place.good(&["mcp", "--setup"]), &[".mcp.json, "]);
+    says(&place.call(&["doctor"], "").1, &["ok   mcp: .mcp.json, .cursor/mcp.json, .codex/config.toml"]);
 }
 
 #[test]

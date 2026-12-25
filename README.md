@@ -39,7 +39,8 @@ agentengine tune                                         # sliders in the window
 agentengine test                                         # tests, scripts and recordings
 ```
 
-`agentengine help` is one page with all of it, and `agentengine mcp` offers the same as tools.
+`agentengine help` is one page with all of it. An agent that starts in the folder of a game finds the same as tools:
+`new` writes the files for MCP that Claude Code, Codex and Cursor read there.
 The times are from an Apple M5 Pro with nothing else to do. The first game on a computer takes half a minute to build
 there, and up to ten minutes where others build too, so `new` begins with it at once in the background. The next game,
 which begins with a copy of that, takes some seconds.

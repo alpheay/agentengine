@@ -1,6 +1,8 @@
 # {{title}}
 
 A game on Agent Engine. `agentengine help` is one page about the program that builds, runs, inspects and tests it.
+`.mcp.json`, `.cursor/mcp.json` and `.codex/config.toml` give an agent that starts here the same commands as tools (MCP).
+Its program may ask once for permission. The command line does the same without them.
 
 - `src/state.rs`: the state, its commands, one step of the game, and its panels. Everything in the state can be
   seen and set by path.

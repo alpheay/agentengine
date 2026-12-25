@@ -312,7 +312,7 @@ fn engine(manifest: &toml::Table) -> Option<toml::Value> {
     all.find(|(name, from)| name.starts_with("agentengine") && placed(from)).map(|(_, from)| from.clone())
 }
 /// The folder of the workspace, where cargo builds.
-fn root(folder: &Path) -> Option<PathBuf> {
+pub fn root(folder: &Path) -> Option<PathBuf> {
     let game = folder.ancestors().find(|folder| folder.join("Cargo.toml").is_file())?;
     let top = |above: &&Path| {
         let Some(table) = manifest(above) else { return false };

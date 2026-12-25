@@ -64,6 +64,8 @@ ladders, lifts, springs, water and wind. What you invent beside those it has to 
 
 ## Rules
 
+- Tools: `.mcp.json`, `.cursor/mcp.json` and `.codex/config.toml` give an agent that starts here the same commands over
+  MCP. Its program may ask once for permission. The command line does the same without them.
 - `step` depends on the state and the commands alone: no clock, no chance but a `Random` in the state.
 - What a player does is a `Command`, sent in `controls` or `ui`. Agents send the same: `send {move: {walk: [1, 0], jump: true}}`.
 - `f32::sin` differs between computers. `agentengine_game::math::real::sin` does not.

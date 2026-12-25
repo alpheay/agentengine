@@ -61,6 +61,8 @@ night has no end, only a best result. `agentengine help` is one page about the p
 
 ## Rules
 
+- Tools: `.mcp.json`, `.cursor/mcp.json` and `.codex/config.toml` give an agent that starts here the same commands over
+  MCP. Its program may ask once for permission. The command line does the same without them.
 - `step` depends on the state and the commands alone: no clock, no chance but `run.random`, nothing kept outside. Then a
   recording gives the same game again. Use `agentengine_game::math::real::sin`, not `f32::sin`.
 - What a player does becomes a `Command` in `controls` or `ui`. Agents, bots and recordings send the same.

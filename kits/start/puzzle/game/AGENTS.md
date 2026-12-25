@@ -59,6 +59,8 @@ The running game reads all of these again, and `agentengine check` tells what is
 
 ## Rules
 
+- Tools: `.mcp.json`, `.cursor/mcp.json` and `.codex/config.toml` give an agent that starts here the same commands over
+  MCP. Its program may ask once for permission. The command line does the same without them.
 - `step` depends on the state and the commands alone: no clock, no chance but a `Random` that is part of the state.
 - What a player does is a `Command` from `controls` or `ui`. Agents send the same: `send {go: up}`, `send undo`.
 - `f32::sin` differs between computers. `agentengine_game::math::real::sin` does not.

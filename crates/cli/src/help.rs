@@ -131,7 +131,7 @@ try SCRIPT [--diff PATH]
 check [--types]
   Compiles everything including tests and shows errors and warnings, parses every .toml file, then starts
   the game for a moment and lets it read its scenes and tables: all mistakes at once. It does not touch the
-  running game. --types leaves out the start of the game."),
+  running game. --types leaves out the start of the game. What it compiles, `run` and `test` need not compile."),
     ("critic", "\
 critic [SCRIPT | FILE] [--ticks N] [--sheet FILE.png] [--check] [--scene NAME] [--seed N] [--release]
   Judges the game as somebody would who plays it for the first time. Without a script the game plays itself for
@@ -205,11 +205,12 @@ quit [--all]
   Ends the game as a player would, also as the last step of a script. One that is stuck is ended by force, but
   only if this tool started it."),
     ("mcp", "\
-mcp
-  A server for the Model Context Protocol on stdin and stdout. Start it in the folder of the game.
-    Claude Code   claude mcp add game -- agentengine mcp
-    Codex         in ~/.codex/config.toml:  [mcp_servers.game]  command = \"agentengine\"  args = [\"mcp\"]
-    Cursor        in .cursor/mcp.json:  {\"mcpServers\": {\"game\": {\"command\": \"agentengine\", \"args\": [\"mcp\"]}}}"),
+mcp [--setup]
+  A server for the Model Context Protocol on stdin and stdout, for the game in this folder. `new` writes the
+  files with which agents start it by themselves: .mcp.json for Claude Code, .cursor/mcp.json for Cursor and
+  .codex/config.toml for Codex, which reads it only in a folder that it trusts. They may ask once.
+  --setup   write these files into this folder, or add the server to those that are there. A program that has
+            moved is named again"),
     ("step", "\
 step [N] [--watch PATH,..] [--every K] [--diff [PATH]]
   Computes N ticks (one without a number) as fast as it can and holds the world after them.

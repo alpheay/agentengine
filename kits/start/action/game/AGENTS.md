@@ -66,6 +66,8 @@ SKILL=average` for some of them).
 
 ## Rules
 
+- Tools: `.mcp.json`, `.cursor/mcp.json` and `.codex/config.toml` give an agent that starts here the same commands over
+  MCP. Its program may ask once for permission. The command line does the same without them.
 - `step` depends on the state and the commands alone: no clock, no chance but `Random` from the state, no `HashMap`.
 - What a player does becomes a `Command` in `controls` or `ui`. Agents send the same with `send`.
 - Scenes and prefabs need no build: `agentengine do "reload; scene halls; step 60; shot"`. After a change of code:
