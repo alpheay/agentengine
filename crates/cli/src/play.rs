@@ -19,6 +19,8 @@ use std::time::Duration;
 const SLICE: Duration = Duration::from_millis(1500);
 /// How many pictures and saves without a name of their own are kept.
 const PICTURES: usize = 200;
+/// The same of videos, which are larger.
+const CLIPS: usize = 30;
 
 /// What a step has to say.
 #[derive(Default)]
@@ -194,8 +196,15 @@ impl<'a> Player<'a> {
             Action::Shot { file, size, view, overlays, part } => self.shot(file.as_deref(), size, view, overlays, part),
             Action::Film { steps, file, wish } => {
                 let file = self.picture(file.as_deref(), "film")?;
-                let film = crate::film::film(self, wish, file, |player| player.steps(steps, false).map(drop))?;
+                let clip = self.clip(&wish["clip"], &file)?;
+                let film = crate::film::film(self, wish, file, clip, |player| player.steps(steps, false).map(drop))?;
                 Ok(Done { tick: film.tick, value: film.value, text: film.text, ..Done::default() })
+            }
+            Action::Back { ticks } => {
+                let answer = self.call("back", json!({"ticks": ticks}))?;
+                let mut text = vec![format!("tick {}, as it was {:.1} s before", answer.tick, *ticks as f64 / 60.)];
+                text.extend(self.held());
+                Ok(Done { tick: answer.tick, value: answer.value, text, ..Done::default() })
             }
             Action::Sheet { file, views } => {
                 let file = self.picture(file.as_deref(), "sheet")?;
@@ -231,9 +240,7 @@ impl<'a> Player<'a> {
                 }
                 let answer = self.call("load", json!({"file": file}))?;
                 let mut text = vec![format!("tick {}, loaded {name}", answer.tick)];
-                // The hands of the player are not a part of the state, which is easily forgotten.
-                let controls = self.call("controls", Value::Null).map_or(Value::Null, |answer| answer.value);
-                text.extend(show::held(&controls));
+                text.extend(self.held());
                 let quiet = text.len() == 1;
                 Ok(Done { tick: answer.tick, value: answer.value, text, quiet, ..Done::default() })
             }
@@ -779,6 +786,28 @@ impl<'a> Player<'a> {
         let numbered = |i: u32| if i == 1 { format!("{base}.png") } else { format!("{base}-{i}.png") };
         let free = (1..).map(|i| folder.join(numbered(i))).find(|file| !file.exists());
         Ok(free.unwrap_or_else(|| folder.join(numbered(1))))
+    }
+
+    /// Where a video goes: the name that was given, or that of the strip.
+    fn clip(&self, wish: &Value, strip: &Path) -> Result<Option<PathBuf>> {
+        let file = match wish {
+            Value::String(name) => self.context.folder.join(name),
+            Value::Bool(true) => strip.with_extension("mp4"),
+            _ => return Ok(None),
+        };
+        if let Some(folder) = file.parent() {
+            std::fs::create_dir_all(folder).map_err(|e| Problem::file(folder, &e))?;
+            if folder.ends_with(".x/shots") {
+                prune(folder, "mp4", CLIPS);
+            }
+        }
+        Ok(Some(file))
+    }
+
+    /// What the player holds is not a part of the state, which is easily forgotten.
+    fn held(&mut self) -> Option<String> {
+        let controls = self.call("controls", Value::Null).map_or(Value::Null, |answer| answer.value);
+        show::held(&controls)
     }
 
     /// `quick` is in `.x/saves`, and `a/b.state` is a file.

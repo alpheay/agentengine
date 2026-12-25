@@ -5,7 +5,7 @@ use crate::crash::{UNFINISHED, guard};
 use crate::files::Files;
 use crate::game::{Game, Mouse, Settings};
 use crate::host::Host;
-use crate::picture::{Pixels, Shot, read_back};
+use crate::picture::{Pixels, Shot};
 use crate::player::{self, Player};
 use crate::proof::Proof;
 use crate::recording::{again, play, same_scenes, was_won};
@@ -139,7 +139,10 @@ fn start<G: Game>(args: &Args, prepare: fn()) -> Result<bool> {
     if let Some(replay) = replay {
         session.play(replay)?;
     }
-    let host = Host::new(session);
+    let mut host = Host::new(session);
+    if cfg!(all(feature = "remote", not(feature = "packaged"))) && args.ticks.is_none() {
+        host.remember();
+    }
     match (args.headless, args.ticks) {
         (true, Some(ticks)) => Ok(sprint(host, ticks)),
         (true, None) => headless(host, args),
@@ -288,9 +291,8 @@ mod socket {
             let now = Instant::now();
             let speed = args.speed * pace(&host.session.state.game);
             for _ in 0..clock.advance((now - last).mul_f64(speed)).steps {
-                host.session.step();
+                host.step();
             }
-            host.take_unseen();
             last = now;
             // Short, so that nobody waits long for an answer.
             std::thread::sleep(clock.wait().div_f64(speed).min(Duration::from_millis(2)));
@@ -749,7 +751,7 @@ impl<G: Game> Screen<G> {
         output.blitter.copy(&output.gpu.device, &mut encoder, &shown, &target);
         output.gpu.submit(encoder)?;
         let wanted = self.proof.as_mut().is_some_and(|proof| proof.wants(size));
-        let shown = wanted.then(|| read_back(&output.gpu, &frame.texture)).transpose()?;
+        let shown = wanted.then(|| output.gpu.arrived(output.gpu.bring(&frame.texture)?)).transpose()?;
         output.gpu.queue.present(frame);
         if let (Some(mut rgba), Some(proof)) = (shown, &mut self.proof) {
             if matches!(output.config.format, wgpu::TextureFormat::Bgra8Unorm) {

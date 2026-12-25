@@ -6,6 +6,7 @@ mod args;
 mod brief;
 mod calls;
 mod check;
+mod clip;
 mod closest;
 mod compare;
 mod compile;

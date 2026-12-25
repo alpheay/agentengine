@@ -3,6 +3,7 @@
 
 /// Another word for a command or a step.
 const SAME: &[(&str, &[&str])] = &[
+    ("back", &["rewind"]),
     ("quit", &["stop", "kill", "exit", "end", "close", "shutdown"]),
     ("run", &["start", "launch"]),
     ("do", &["exec", "eval", "play", "script"]),
@@ -44,7 +45,10 @@ const OTHERWISE: &[(&[&str], &str)] = &[
     ),
     (&["despawn", "delete", "remove", "rm"], "`set world/NAME null` takes an entity out of the world"),
     (&["reset"], "`scenario start` begins the game anew; `scene NAME` begins one scene"),
-    (&["undo", "back", "rewind", "restore"], "`load` goes back to what `save` kept, and `try` puts all back by itself"),
+    (
+        &["undo", "restore"],
+        "`load` goes back to what `save` kept, `back 5s` by some seconds; `try` puts all back by itself",
+    ),
     (&["snapshot"], "`save` keeps the state, and `shot` takes a picture"),
     (&["watch", "trace", "monitor", "follow"], "`step 60 --watch PATH` shows how a value changes"),
     (&["build", "compile"], "`check` shows all mistakes, and `run` and `restart` build by themselves"),

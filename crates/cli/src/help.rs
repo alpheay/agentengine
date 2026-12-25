@@ -41,7 +41,7 @@ Steps, alone as commands or in a SCRIPT:
        [--around PATH | --crop X,Y,W,H] [--zoom N]     only this part of it, large and sharp
   sheet VIEW,VIEW [FILE]             several views in one picture; effect:, prefab:, model: or material:NAME alone
   film { STEPS } [FILE] [--around PATH | --whole] [--frames N | --every K | --at TICK,..]     play them: one strip
-                                     of pictures of what moves, large, each with its time. For what is fast
+  film --last 10s [--clip]           of pictures of what moves, or of what just happened, whoever played; a video
   motion { STEPS } [--plot [PNG]] [--check]     play them and measure what no picture shows: a camera or figure
                                      that trembles, sliding feet, the jump, late answers, late pictures
   press KEY [--for N], hold KEY, release KEY, axis NAME VALUE, click X Y, type TEXT, input ..     as a player does
@@ -49,7 +49,7 @@ Steps, alone as commands or in a SCRIPT:
   inspect [--view NAME] [--at X,Y]   what is visible in the picture, as data; what is at one of its pixels
   describe [NAME [PART]]             commands and state, a component, a type of the code; describe Step sound
   scenes, scene NAME, scenarios, scenario NAME, controls, reload
-  save [NAME], load [NAME]           keep the whole state, go back to it
+  save [NAME], load [NAME], back 5s     keep the whole state, go back to it, or by 5 seconds
   tune [PATH]                        a panel with sliders in the window, for a person who tries out values
   tune PATH VALUE, --save, --changes     the same without a hand; it writes files, and `set` does not
   player [PATH VALUE]                volume, keys and progress of the player, which are in no saved game
@@ -275,7 +275,8 @@ shot [FILE] [--view V] [--eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME
   `inspect` gives them in `rect`. Behind the path is the size, and about how many tokens it costs to look at it."),
     ("film", "\
 film { STEPS } [FILE] [--around PATH | --whole] [--frames 12 | --every K | --at TICK,..] [--view V] [--overlay ..]
-     alone: agentengine film \"send attack; step 40\"
+     [--clip [FILE.mp4]]     alone: agentengine film \"send attack; step 40\"
+film --last 10s [FILE] ..     what has already happened
   What happens while the steps are played, as one strip of pictures, each with its tick and the time since the
   start: a blow, a jump, an effect, a door, a menu. One `shot` misses it. The moments are those with the most
   change between them; what shows nothing new is left out.
@@ -283,8 +284,18 @@ film { STEPS } [FILE] [--around PATH | --whole] [--frames 12 | --every K | --at 
     --around PATH      this entity, with all that hangs on it. --whole: all of the picture
     --frames N         so many pictures at most. --every K: one each K ticks. --at 1362,+8: these ticks, +8 is
                        8 after the start
-  --view, --eye with --target and --overlay are those of `shot`. The game goes on from the end of the steps. To
-  film the same again, `save` before and `load` after. `motion` measures what no picture shows."),
+    --clip             also a video of all of it, 60 pictures a second in at most 1280x720, without sound. A Mac
+                       makes it by itself, another system needs `ffmpeg`. It is for a person, the strip for you
+  --view, --eye with --target and --overlay are those of `shot`. The game goes on from the end of the steps.
+  --last shows the last seconds of the running game without touching it, and tells what was pressed: a person who
+  plays in the window says \"look at what just happened\". The game remembers at least 30 seconds, a very large one
+  too. `--last 600` is in ticks. If somebody has changed the game meanwhile, the answer says when. A window stands
+  still while the pictures are made, for some seconds.
+  To film the same again, `back 5s` and play once more. `motion` measures what no picture shows."),
+    ("back", "\
+back TIME
+  Brings the running game back to where it was: `back 5s`, or `back 300` in ticks. It goes on from there, and what
+  came after is gone; `save` before keeps it. For a state of your own choice there are `save` and `load`."),
     ("sheet", "\
 sheet VIEW,VIEW,.. [FILE]
   Several views side by side in one picture, each with its name. `game+30` is 30 ticks later. Without the

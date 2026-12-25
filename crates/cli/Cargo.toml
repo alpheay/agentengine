@@ -22,6 +22,7 @@ path = "src/main.rs"
 agentengine-core.workspace = true
 agentengine-remote.workspace = true
 agentengine-turns.workspace = true
+agentengine-video.workspace = true
 png.workspace = true
 serde_json.workspace = true
 # Only to find mistakes in the syntax of files. What they mean, only the game knows.

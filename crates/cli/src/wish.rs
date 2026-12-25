@@ -26,11 +26,25 @@ pub fn part(args: &mut Args) -> Result<Map<String, Value>> {
     Ok(part)
 }
 
+/// `10s` or `600`: a number alone counts ticks, as everywhere in a script.
+pub fn time(args: &Args, text: &str) -> Result<u64> {
+    let ticks = match text.parse::<u64>() {
+        Ok(ticks) => ticks,
+        Err(_) => (crate::args::duration(text)?.as_secs_f64() * 60.).round() as u64,
+    };
+    if ticks == 0 {
+        return Err(args.wrong(format!("`{text}` is no time")).fix("such as `10s`, or `600` for as many ticks"));
+    }
+    Ok(ticks)
+}
+
 /// The options of `film`.
 pub fn film(args: &mut Args, view: Value, overlays: Vec<String>) -> Result<Value> {
     let (around, whole) = (args.text("--around")?, args.flag("--whole"));
     let (frames, every) = (args.number::<u64>("--frames")?, args.number::<u64>("--every")?);
     let at = args.list("--at")?;
+    let last = args.text("--last")?.map(|text| time(args, &text)).transpose()?;
+    let clip = args.flag("--clip");
     if around.is_some() && whole {
         return Err(args.wrong("`--around` and `--whole` exclude each other".into()));
     }
@@ -54,6 +68,8 @@ pub fn film(args: &mut Args, view: Value, overlays: Vec<String>) -> Result<Value
     add("frames", frames.into(), frames.is_some());
     add("every", every.into(), every.is_some());
     add("at", at.clone().into(), !at.is_empty());
+    add("last", last.into(), last.is_some());
+    add("clip", true.into(), clip);
     Ok(wish.into())
 }
 
@@ -68,21 +84,35 @@ pub fn ticks(steps: &[Step]) -> u64 {
     steps.iter().map(of).fold(0, u64::saturating_add)
 }
 
-/// The steps and the name of the file. As a command of its own the steps are in quotes, or not even there.
-pub fn script(args: &mut Args) -> Result<(String, Option<String>)> {
+/// The steps, and the names of the strip and of the video. As a command of its own the steps are in quotes, or not even
+/// there. What has happened already needs none.
+pub fn script(args: &mut Args, last: bool) -> Result<(String, Option<String>, Option<String>)> {
     let mut words: Vec<String> = args.rest()?.into_iter().map(|word| word.text).collect();
+    let is_file = |word: &String, ending: &str| word.ends_with(ending) && !word.contains([' ', ';']);
+    let clip = words.iter().position(|word| is_file(word, ".mp4")).map(|at| words.remove(at));
+    if last {
+        let steps = words.len() > 1 || words.iter().any(|word| word.contains([' ', ';', '{']));
+        if steps {
+            let cause = format!("`--last` shows what has happened already, so it has no use for `{}`", words[0].trim());
+            return Err(args.wrong(cause).fix("`film { STEPS }` plays steps and shows them"));
+        }
+        return Ok((String::new(), words.pop(), clip));
+    }
     let block = words.iter().position(|word| word.trim_start().starts_with('{'));
     // Beside a block there is only the name. Without one it is told by its ending.
     let file = match block {
         Some(at) if words.len() == 2 => Some(words.remove(1 - at)),
         Some(_) => None,
-        None => words.pop_if(|word| word.ends_with(".png") && !word.contains([' ', ';'])),
+        None => words.pop_if(|word| is_file(word, ".png")),
     };
     if words.is_empty() {
-        let problem = args.wrong("`film` needs steps to play".into());
-        return Err(problem.fix("such as `film { send jump; step 40 }`, or `film { step 30 } strip.png --around hero`"));
+        let problem = args.wrong("`film` needs steps to play, or `--last`".into());
+        return Err(problem.fix(
+            "such as `film { send jump; step 40 }`, `film { step 30 } strip.png --around hero`, or `film --last 10s` for \
+             what has just happened",
+        ));
     }
-    Ok((words.join(" "), file))
+    Ok((words.join(" "), file, clip))
 }
 
 /// Whether these steps take a film.

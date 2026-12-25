@@ -4,6 +4,7 @@ use super::world::{Part, Stream};
 use super::{Batch, Gpu, Graph, Layouts, OUTPUT, Quality, ScenePass, Stats, Submitted, materials};
 use crate::{LampQuality, LampReport, Scene, Target, Texture, View};
 use agentengine_core::{Fault, Result};
+use agentengine_gpu::Coming;
 use agentengine_gpu::wgpu::{self, util::TextureBlitter};
 use std::{
     collections::{BTreeMap, btree_map::Entry},
@@ -611,6 +612,10 @@ impl Renderer {
     }
     pub fn output(&self) -> Result<wgpu::TextureView> {
         Ok(self.last()?.output())
+    }
+    /// Begin to bring the last picture into main memory, see [`Gpu::bring`]. Its alpha means nothing.
+    pub fn bring(&self, gpu: &Gpu) -> Result<Coming> {
+        self.last()?.bring(gpu)
     }
     pub fn read_back(&self, gpu: &Gpu) -> Result<Vec<u8>> {
         self.last()?.read_back(gpu)

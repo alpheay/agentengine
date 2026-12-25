@@ -296,7 +296,7 @@ impl<G: Game> Play<G> {
         parts: &[crate::critic::Part],
         act: impl FnOnce(&mut Self),
     ) -> Result<crate::critic::Critique> {
-        self.host.tape = Some(Box::new(crate::critic::Tape::new()));
+        self.host.tape = Some(Box::new(crate::tape::Tape::new()));
         act(self);
         self.host.judge(parts)
     }

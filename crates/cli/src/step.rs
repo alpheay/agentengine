@@ -27,6 +27,7 @@ pub const NAMES: &[&str] = &[
     "shot",
     "sheet",
     "film",
+    "back",
     "motion",
     "press",
     "hold",
@@ -124,7 +125,12 @@ pub enum Action {
         /// Which part of it, and how large: `around`, `crop` and `zoom`.
         part: Map<String, Value>,
     },
-    /// Show what happens while these steps run, as one strip of pictures.
+    /// Bring the game back to where it was so many ticks ago.
+    Back {
+        ticks: u64,
+    },
+    /// Show what happens while these steps run, as one strip of pictures. With `last` in the wish there are none, and it
+    /// is about what has happened already.
     Film {
         steps: Vec<Step>,
         file: Option<String>,
@@ -351,13 +357,21 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
         "film" => {
             let (overlays, view) = (overlays(args)?, view(args)?);
             let mut wish = crate::wish::film(args, view, overlays)?;
-            let (text, file) = crate::wish::script(args)?;
-            let steps = block_of(args, inside(&text).unwrap_or(&text), line)?;
+            let last = wish["last"].is_u64();
+            let (text, file, clip) = crate::wish::script(args, last)?;
+            if let Some(clip) = clip {
+                wish["clip"] = clip.into();
+            }
+            let steps = if last { Vec::new() } else { block_of(args, inside(&text).unwrap_or(&text), line)? };
             wish["ticks"] = crate::wish::ticks(&steps).into();
             if crate::wish::is_in(&steps) {
                 return Err(args.wrong("a film cannot be taken in another one".into()));
             }
             Action::Film { steps, file, wish }
+        }
+        "back" => {
+            let time = args.need("a time, such as `5s`, or a number of ticks")?.text;
+            Action::Back { ticks: crate::wish::time(args, &time)? }
         }
         "sheet" => {
             let views = args.need("names of views, such as `front,top`")?.text;
@@ -863,6 +877,16 @@ mod tests {
         {
             assert!(one(&format!("film {wrong}")).is_err(), "{wrong}");
         }
+        // What has happened already needs no steps, and a name ending in `.mp4` is that of the video.
+        let (steps, file, wish) = read(one("film --last 5s --clip --around hero"));
+        assert_eq!((steps, file.as_str()), (0, ""));
+        assert_eq!(wish, json!({"around": "hero", "last": 300, "clip": true, "ticks": 0}));
+        let (_, file, wish) = read(one("film --last 90 --clip blow.mp4 blow.png"));
+        assert_eq!((file.as_str(), &wish["last"], &wish["clip"]), ("blow.png", &json!(90), &json!("blow.mp4")));
+        assert_eq!(read(words(&["press jump; step 9", "--clip", "a.mp4"])).2["clip"], "a.mp4");
+        assert!(one("film --last 5s { step 9 }").unwrap_err().cause.contains("`--last`"));
+        assert!(one("film --last 0s").is_err() && one("film --last soon").is_err());
+        assert!(matches!(one("back 5s"), Ok(Action::Back { ticks: 300 })) && one("back").is_err());
     }
 
     #[test]

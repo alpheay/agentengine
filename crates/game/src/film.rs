@@ -92,6 +92,10 @@ pub struct Strip {
     pub crop: Option<[u32; 4]>,
     /// What the reader has to know, if anything.
     pub note: String,
+    /// What was asked for.
+    pub wish: Filming,
+    /// If it is around somebody by name: the part of the picture that shows him, so many ticks after the start.
+    pub windows: Vec<(u64, Bounds)>,
 }
 
 /// One tick that can be drawn again.
@@ -119,7 +123,7 @@ pub struct Film<G: Game> {
     moments: Vec<Moment<G>>,
     /// Only every so many ticks one is kept.
     stride: u64,
-    ticks: u64,
+    pub(crate) ticks: u64,
     /// Of the small pictures.
     zoom: f64,
     fault: Option<Fault>,
@@ -155,6 +159,13 @@ impl<G: Game> Film<G> {
         if let Err(fault) = self.keep(host) {
             self.fault = Some(fault);
         }
+    }
+
+    /// Whom somebody wants to see, if nobody of this name was ever there.
+    pub fn lacks(&self) -> Option<String> {
+        let there =
+            |name: &String| self.moments.iter().any(|one| one.session.world().is_some_and(|w| w.find(name).is_some()));
+        self.wish.around.clone().filter(|name| !self.moments.is_empty() && !there(name))
     }
 
     fn keep(&mut self, host: &mut Host<G>) -> Result<()> {
@@ -450,6 +461,10 @@ impl<G: Game> Host<G> {
         if let Some(name) = &wish.around {
             self.entity(name)?;
         }
+        self.begin_film(wish)
+    }
+    /// The same without a look at whether everything is there that is asked for.
+    pub(crate) fn begin_film(&mut self, wish: Filming) -> Result<()> {
         let wish = Filming {
             pick: match wish.pick {
                 Pick::Most(most) => Pick::Most(most.clamp(1, MOST)),
@@ -551,7 +566,9 @@ impl<G: Game> Host<G> {
         let [left, top, right, bottom] = windows[0];
         let same = !film.wish.whole && windows.iter().all(|one| *one == windows[0]);
         let crop = same.then(|| [left, top, right - left, bottom - top].map(|v| v.round() as u32));
-        Ok(Strip { picture, frames, ticks: film.ticks, shows, crop, note })
+        let named = film.wish.around.is_some() && shows != WHOLE;
+        let windows = film.moments.iter().map(|one| one.after).zip(windows).filter(|_| named).collect();
+        Ok(Strip { picture, frames, ticks: film.ticks, shows, crop, note, wish: film.wish, windows })
     }
 
     /// Look at a moment as if it were now.
@@ -562,53 +579,63 @@ impl<G: Game> Host<G> {
         seen
     }
 
-    /// `film`: begin, or end that and write the strip.
+    /// What somebody has asked for. `+4` counts from the present tick.
+    pub(crate) fn filming(&self, args: &Value) -> Result<Filming> {
+        let whole = |value: &Value| value.as_u64().filter(|number| *number > 0);
+        let pick = match (&args["at"], &args["every"], &args["frames"]) {
+            (Value::Array(ticks), ..) => {
+                let now = self.session.tick.0;
+                let read = |tick: &Value| match tick.as_str().and_then(|text| text.strip_prefix('+')) {
+                    Some(after) => after.parse::<u64>().ok().map(|after| now + after),
+                    None => tick.as_u64(),
+                };
+                let ticks: Option<Vec<u64>> = ticks.iter().map(read).collect();
+                let ticks = ticks.filter(|ticks| !ticks.is_empty()).ok_or_else(|| {
+                    Fault::new("`at` is a list of ticks").fix("such as `--at 1362,1370`, or `--at +4,+12` from here")
+                })?;
+                if ticks.len() > MOST {
+                    return Err(Fault::new(format!("a strip has {MOST} pictures at most, not {}", ticks.len())));
+                }
+                Pick::At(ticks)
+            }
+            (_, every, _) if !every.is_null() => {
+                Pick::Every(whole(every).ok_or_else(|| Fault::new("`every` is a number of ticks from 1"))?)
+            }
+            (_, _, Value::Null) => Pick::Most(FRAMES),
+            (_, _, frames) => match whole(frames).map(|frames| frames as usize) {
+                Some(frames) if frames <= MOST => Pick::Most(frames),
+                _ => return Err(Fault::new(format!("`frames` is a number from 1 to {MOST}, not {frames}"))),
+            },
+        };
+        let names =
+            |list: &Value| list.as_array().into_iter().flatten().filter_map(Value::as_str).map(String::from).collect();
+        let sight = Sight::parse_optional(&args["view"], self.session.world())?;
+        if let Sight::Alone(what) = &sight {
+            return Err(only_drawn(what));
+        }
+        Ok(Filming {
+            sight,
+            overlays: names(&args["overlays"]),
+            around: args["around"].as_str().map(str::to_owned),
+            whole: args["whole"] == true,
+            pick,
+            ticks: args["ticks"].as_u64().unwrap_or(0),
+        })
+    }
+
+    /// `film`: begin, or end that and write the strip. With `last` it is about the ticks that have passed already.
     pub(crate) fn film_verb(&mut self, args: &Value) -> Result<Value> {
-        known(
-            args,
-            "film",
-            &["start", "stop", "file", "view", "overlays", "around", "whole", "frames", "every", "at", "ticks"],
-        )?;
+        const NAMES: [&str; 13] = [
+            "start", "stop", "file", "view", "overlays", "around", "whole", "frames", "every", "at", "ticks", "last",
+            "clip",
+        ];
+        known(args, "film", &NAMES)?;
         if args["start"] == true {
-            let whole = |value: &Value| value.as_u64().filter(|number| *number > 0);
-            let pick = match (&args["at"], &args["every"], &args["frames"]) {
-                (Value::Array(ticks), ..) => {
-                    // `+4` counts from here.
-                    let now = self.session.tick.0;
-                    let read = |tick: &Value| match tick.as_str().and_then(|text| text.strip_prefix('+')) {
-                        Some(after) => after.parse::<u64>().ok().map(|after| now + after),
-                        None => tick.as_u64(),
-                    };
-                    let ticks: Option<Vec<u64>> = ticks.iter().map(read).collect();
-                    let ticks = ticks.filter(|ticks| !ticks.is_empty()).ok_or_else(|| {
-                        Fault::new("`at` is a list of ticks")
-                            .fix("such as `--at 1362,1370`, or `--at +4,+12` from here")
-                    })?;
-                    if ticks.len() > MOST {
-                        return Err(Fault::new(format!("a strip has {MOST} pictures at most, not {}", ticks.len())));
-                    }
-                    Pick::At(ticks)
-                }
-                (_, every, _) if !every.is_null() => {
-                    Pick::Every(whole(every).ok_or_else(|| Fault::new("`every` is a number of ticks from 1"))?)
-                }
-                (_, _, Value::Null) => Pick::Most(FRAMES),
-                (_, _, frames) => match whole(frames).map(|frames| frames as usize) {
-                    Some(frames) if frames <= MOST => Pick::Most(frames),
-                    _ => return Err(Fault::new(format!("`frames` is a number from 1 to {MOST}, not {frames}"))),
-                },
-            };
-            let names = |list: &Value| {
-                list.as_array().into_iter().flatten().filter_map(Value::as_str).map(String::from).collect()
-            };
-            self.film(Filming {
-                sight: Sight::parse_optional(&args["view"], self.session.world())?,
-                overlays: names(&args["overlays"]),
-                around: args["around"].as_str().map(str::to_owned),
-                whole: args["whole"] == true,
-                pick,
-                ticks: args["ticks"].as_u64().unwrap_or(0),
-            })?;
+            let wish = self.filming(args)?;
+            self.film(wish)?;
+            if self.history.is_none() && args["clip"] == true {
+                self.remember();
+            }
             return Ok(json!({"filming": true}));
         }
         if args["stop"] == true {
@@ -619,7 +646,12 @@ impl<G: Game> Host<G> {
             let ticks = self.film.as_ref().map(|film| film.ticks);
             return Ok(json!({"filming": ticks.is_some(), "ticks": ticks}));
         };
-        let strip = self.filmed()?;
+        let (strip, pressed) = match args["last"].as_u64() {
+            Some(ticks) => {
+                self.film_last(ticks, &mut |host| host.filming(args)).map(|(one, told)| (one, Some(told)))?
+            }
+            None => (self.filmed()?, None),
+        };
         crate::picture::encode_small(&strip.picture, Path::new(file))?;
         let (first, last) = (strip.frames[0], strip.frames[strip.frames.len() - 1]);
         let mut text =
@@ -630,10 +662,22 @@ impl<G: Game> Host<G> {
         if !strip.note.is_empty() {
             text = format!("{text}; {}", strip.note);
         }
+        if let Some(pressed) = &pressed {
+            text = format!("{text}\n{pressed}");
+        }
         let frames: Vec<Value> = strip.frames.iter().map(|(tick, _)| (*tick).into()).collect();
         let mut value = json!({"text": text, "frames": frames, "ticks": strip.ticks});
         if let Some(crop) = strip.crop {
             value["crop"] = json!(crop);
+        }
+        if let Some(pressed) = pressed {
+            value["pressed"] = pressed.into();
+        }
+        if args["clip"].is_object() {
+            // The strip is there all the same.
+            value["clip"] = self
+                .clip(&strip, &args["clip"])
+                .unwrap_or_else(|fault| json!({"cause": fault.cause, "fix": fault.fix}));
         }
         Ok(value)
     }

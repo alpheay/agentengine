@@ -39,7 +39,9 @@ pub struct Host<G: Game> {
     /// Keeps the moments of a strip of pictures, see [`Host::film`].
     pub film: Option<Box<crate::film::Film<G>>>,
     /// Writes down what the player does, for the critic.
-    pub tape: Option<Box<crate::critic::Tape<G>>>,
+    pub tape: Option<Box<crate::tape::Tape<G>>>,
+    /// The last ticks, so that they can be seen again, see [`Host::remember`].
+    pub history: Option<Box<crate::tape::Tape<G>>>,
     graphics: Graphics,
     /// Of the window, or of a picture that names no size.
     pub size: [u32; 2],
@@ -65,6 +67,7 @@ impl<G: Game> Host<G> {
             watch: None,
             film: None,
             tape: None,
+            history: None,
             graphics: Graphics::Closed,
             size,
             ear: Ear::Nowhere,
@@ -116,6 +119,11 @@ impl<G: Game> Host<G> {
     pub fn step(&mut self) {
         if let Some(tape) = &mut self.tape {
             tape.before(&self.session);
+        }
+        if let Some(history) = &mut self.history {
+            // A film can ask for a video of all its ticks.
+            history.needs(self.film.as_ref().map_or(0, |film| film.ticks as usize + 1));
+            history.before(&self.session);
         }
         if let Some(mut watch) = self.watch.take() {
             watch.before(&mut self.session);
@@ -234,6 +242,18 @@ impl<G: Game> Host<G> {
         let Graphics::Open(painter) = &mut self.graphics else { return Err(Fault::new("there is no graphics card")) };
         let painted = painter.paint(picture, &mut self.composer, self.session.live(), false)?;
         painter.read(&painted, size)
+    }
+
+    /// The same, but the picture comes later, see [`arrived`](Self::arrived).
+    pub(crate) fn develop_ahead(&mut self, picture: Composed) -> Result<agentengine_gpu::Coming> {
+        crate::works();
+        self.painter()?;
+        let Graphics::Open(painter) = &mut self.graphics else { return Err(Fault::new("there is no graphics card")) };
+        let painted = painter.paint(picture, &mut self.composer, self.session.live(), false)?;
+        painter.bring(&painted)
+    }
+    pub(crate) fn arrived(&mut self, coming: agentengine_gpu::Coming) -> Result<Vec<u8>> {
+        self.painter()?.arrived(coming)
     }
 
     /// Draw another world than the one of the game.
@@ -401,6 +421,7 @@ impl<G: Game> Host<G> {
             "restart" => self.restart(args),
             "motion" => self.motion_verb(args),
             "film" => self.film_verb(args),
+            "back" => self.back_verb(args),
             "critic" => self.critic_verb(args),
             "player" => self.player(args),
             "tune" => self.tune_verb(args),

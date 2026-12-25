@@ -15,7 +15,6 @@ mod look;
 mod sheet;
 mod solid;
 mod sources;
-mod tape;
 #[cfg(test)]
 mod tests;
 mod text;
@@ -24,12 +23,12 @@ mod words;
 
 use crate::game::Game;
 use crate::host::{Host, known, whole};
+use crate::tape::{self, Tape};
 use agentengine_core::{Fault, Result};
 use agentengine_reflect::{Value, json};
 pub(crate) use events::says;
 use sources::Sources;
 use std::collections::BTreeSet;
-pub(crate) use tape::Tape;
 
 /// What is wrong with a game, found by [`Play::critic`](crate::Play::critic) and `agentengine critic`. It prints as a
 /// short report.
