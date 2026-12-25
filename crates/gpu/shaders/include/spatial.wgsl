@@ -1,6 +1,7 @@
 // Everything between a mesh and its material: vertex() and fragment() of a
 // material read and write the capitalized variables below.
 #include "frame.wgsl"
+#include "exit.wgsl"
 
 struct VertexIn {
     @builtin(vertex_index) vertex: u32,
@@ -172,13 +173,26 @@ fn fog_at(point: vec3f) -> vec4f {
     return vec4f(color, pow(depth, frame.fog_curve) * frame.fog_density);
 }
 
-fn unlit() -> vec4f {
-    var color = srgb_to_linear(max(ALBEDO, vec3f(0.0)));
+// A plain color, whatever the light.
+fn unlit_surface() -> SurfaceLight {
+    let albedo = srgb_to_linear(max(ALBEDO, vec3f(0.0)));
+    var color = albedo;
     if FOG && frame.fog > 0.0 {
         let fog = fog_at(VERTEX);
         color = mix(color, fog.rgb, fog.a);
     }
+    var out: SurfaceLight;
+    out.color = color;
+    out.alpha = ALPHA;
+    out.albedo = albedo;
+    out.normal = NORMAL;
+    out.roughness = 1.0;
+    out.occlusion = 1.0;
+    out.emission = albedo;
+    return out;
+}
+fn unlit() -> vec4f {
     // The two conversions are approximations and darken deep shades a little.
     // Colours that were chosen in Godot expect that, so convert without fog too.
-    return vec4f(linear_to_srgb(color), ALPHA);
+    return surface_exit(unlit_surface());
 }

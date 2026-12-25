@@ -49,6 +49,48 @@ fn prepared_surfaces_survive_until_the_view_owns_them() -> Result<()> {
     Ok(())
 }
 
+params! {struct Unshaded("standard_unshaded"){albedo:Color=Color::WHITE,}}
+params! {struct Glass("standard_glass"){albedo:Color=Color::WHITE,roughness:f32=1.,unshaded:bool=false,}}
+params! {struct Soft("soft"){
+    unshaded:bool=false,normal_scale:f32=0.,alone:bool=true,tint:Color=Color::from([1., 1., 1., 0.]),
+    surface:Color=Color::from([0., 1., 0., 0.]),
+    albedo_texture:Texture=white,normal_texture:Texture=white,metal_texture:Texture=white,
+}}
+#[test]
+fn every_surface_leaves_through_one_exit() -> Result<()> {
+    let gpu = Gpu::headless()?;
+    let folder = std::env::temp_dir().join(format!("agentengine-one-exit-{}", std::process::id()));
+    std::fs::create_dir_all(folder.join("include"))?;
+    // A file in the folder takes the place of that of the engine. This one shows what the surface is, and no light.
+    let own = agentengine_gpu::library("include/exit.wgsl").unwrap();
+    let shown = own.replacen("linear_to_srgb(s.color) + linear_to_srgb(s.sun)", "s.albedo", 1);
+    assert_ne!(own, shown);
+    std::fs::write(folder.join("include/exit.wgsl"), shown)?;
+    let mut graph = Graph::new(&gpu, 0)?;
+    let mut view = View::default();
+    view.environment.sun = Some(Directional::default());
+    view.environment.ambient_energy = 0.7;
+    let color = Color::rgb(1., 0., 1.);
+    for m in [
+        Material::new(Standard { albedo: color, ..Default::default() }),
+        Material::new(Glass { albedo: color, ..Default::default() }),
+        Material::new(Glass { albedo: color, unshaded: true, ..Default::default() }),
+        Material::new(Unshaded { albedo: color }),
+        Material::new(Soft { tint: Color::from([1., 0., 1., 0.]), ..Default::default() }),
+        Material::new(Soft { tint: Color::from([1., 0., 1., 0.]), unshaded: true, ..Default::default() }),
+    ] {
+        let mut r = Renderer::new(&gpu, &folder, Quality { size: [32, 32], shadow_size: 64, ..Default::default() })?;
+        let mut scene = Scene::new();
+        scene.add(triangle(&m)?);
+        r.draw(&gpu, &mut graph, &scene, &view)?.0.wait(&gpu)?;
+        let data = r.read_back(&gpu)?;
+        let center = (16 * 32 + 16) * 4;
+        assert_eq!(data[center..center + 3], [255, 0, 255], "{}", m.shader());
+    }
+    std::fs::remove_dir_all(folder)?;
+    Ok(())
+}
+
 #[test]
 fn two_scenes_share_a_view_texture() -> Result<()> {
     let gpu = Gpu::headless()?;

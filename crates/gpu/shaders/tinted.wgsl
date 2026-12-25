@@ -21,7 +21,8 @@ fn fs(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     // No light of its own: a part of that is where a solid surface has no use for the alpha.
     rich_surface(in);
     let alpha = in.mesh_color.a * m.tint.a;
-    let color = soft_lit(vec3f(0.0)).rgb;
+    var out = soft_surface(vec3f(0.0));
+    let color = surface_exit(out).rgb;
     let rim = pow(1.0 - saturate(dot(NORMAL, VIEW)), 3.0);
     let shine = saturate(max(color.r, max(color.g, color.b)) - 0.75) * 2.0;
     let seen = saturate(alpha + rim * 0.35 + shine);
@@ -43,5 +44,7 @@ fn fs(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     let paint = srgb_to_linear(ALBEDO);
     let through = sum.rgb / sum.a * mix(vec3f(1.0), paint / max(max(paint.r, max(paint.g, paint.b)), 1e-3),
                                         saturate(0.35 + alpha));
-    return vec4f(linear_to_srgb(mix(through, srgb_to_linear(color), seen)), 1.0);
+    out.color = mix(through, srgb_to_linear(color), seen);
+    out.alpha = 1.0;
+    return surface_exit(out);
 }
