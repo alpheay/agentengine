@@ -292,11 +292,13 @@ impl Frame {
         let (index, rx) = p.mapping.as_ref().expect("mapping requested");
         if block {
             gpu.wait(index.clone())?;
-        }
-        match rx.try_recv() {
-            Err(mpsc::TryRecvError::Empty) if !block => return Ok(None),
-            Err(e) => return Err(fault(e)),
-            Ok(r) => r.map_err(fault)?,
+            crate::delivered(rx)?.map_err(fault)?;
+        } else {
+            match rx.try_recv() {
+                Err(mpsc::TryRecvError::Empty) => return Ok(None),
+                Err(e) => return Err(fault(e)),
+                Ok(r) => r.map_err(fault)?,
+            }
         }
         let data = c.read.get_mapped_range(..).map_err(|e| gpu.failure(fault(e)))?;
         let ticks: &[u64] = bytemuck::cast_slice(&data);

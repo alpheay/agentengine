@@ -150,6 +150,10 @@ assert_eq!(play.game().height, 10);
 # }
 ```
 
+A tick that saves only copies the game, a few milliseconds for a large one. The text and the file are made beside the
+next ticks, one file after the other. `ui.saved()` lists it at once, and `step.load` and the end of the program wait for
+a file that is not yet written. Save when a level begins or at a checkpoint, not in every tick.
+
 `kits system/saves` has the page, the places, a sign for what was saved by itself, and the progress of a player.
 
 ## Where it lies

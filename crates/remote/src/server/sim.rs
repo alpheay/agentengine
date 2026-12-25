@@ -111,8 +111,9 @@ pub trait SimSide {
         None
     }
 
-    /// What happened after a tick, oldest first, as far as the game remembers.
-    fn log(&self, since: Tick) -> Vec<(Tick, Value)>;
+    /// What happened after a tick, oldest first, as far as the game remembers. Work that the game does beside its ticks
+    /// can be asked first how it went.
+    fn log(&mut self, since: Tick) -> Vec<(Tick, Value)>;
 
     /// How long the last ticks took to compute, as many as the game remembers.
     fn times(&self) -> Vec<Duration>;
@@ -669,7 +670,7 @@ mod tests {
         fn finish(&mut self) -> Result<Vec<u8>> {
             Ok(Vec::new())
         }
-        fn log(&self, _since: Tick) -> Vec<(Tick, Value)> {
+        fn log(&mut self, _since: Tick) -> Vec<(Tick, Value)> {
             Vec::new()
         }
         fn times(&self) -> Vec<Duration> {

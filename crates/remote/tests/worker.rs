@@ -59,7 +59,7 @@ impl SimSide for View<'_> {
     fn finish(&mut self) -> Result<Vec<u8>> {
         Ok(self.0.finish().unwrap().to_bytes())
     }
-    fn log(&self, _: Tick) -> Vec<(Tick, Value)> {
+    fn log(&mut self, _: Tick) -> Vec<(Tick, Value)> {
         Vec::new()
     }
     fn times(&self) -> Vec<Duration> {

@@ -18,7 +18,7 @@ use crate::player::{Kept, Player, Preferences};
 use crate::recording::{self, Begun, Course, same_scenes, unwrap, wrap};
 use crate::rig;
 use crate::rumble::{Rumble, RumbleCurve};
-use crate::saves::{self, Saves, shared};
+use crate::saves::{self, Make, Saved, Saves, shared};
 use crate::sound::{self, Around, Asked, Cue, Ear, Now};
 use crate::trail;
 use crate::view::{Eye, View};
@@ -726,12 +726,13 @@ impl<G: Game> Session<G> {
                     Ok(())
                 }
                 Ask::Save { name, about, picture } => {
-                    let bytes = self.to_file(Some(&about));
-                    let done = self.saves.borrow_mut().write(&name, bytes);
-                    if picture && done.is_ok() {
+                    let saved = Saved { name: name.clone(), about, when: saves::now(), ..Saved::default() };
+                    let make = self.to_save(&saved);
+                    self.saves.borrow_mut().write(saved, make);
+                    if picture {
                         self.unseen.push(name);
                     }
-                    done
+                    Ok(())
                 }
                 Ask::Delete(name) => self.saves.borrow_mut().delete(&name),
                 Ask::Load(name) => match self.read_save(&name) {
@@ -752,9 +753,15 @@ impl<G: Game> Session<G> {
                 self.fault(&fault);
             }
         }
+        self.look_at_saves(false);
     }
     fn read_save(&self, name: &str) -> Option<Vec<u8>> {
-        self.saves.borrow().read(name)
+        self.saves.borrow_mut().read(name)
+    }
+    /// Tell which saved games could not be written. They are written beside the ticks, and with `wait` all are done.
+    pub fn look_at_saves(&mut self, wait: bool) {
+        let faults = self.saves.borrow_mut().take_faults(wait);
+        faults.iter().for_each(|fault| self.fault(fault));
     }
     /// Nobody hears or feels what the ticks have asked for.
     pub fn forget_told(&mut self) {
@@ -774,6 +781,19 @@ impl<G: Game> Session<G> {
             self.log.pop_front();
         }
         self.log.push_back((self.tick, event));
+    }
+    /// What the game has told in the last tick, in short. Sounds and other details are left out.
+    pub fn told_last(&self) -> Vec<String> {
+        let last = self.log.iter().rev().take_while(|(tick, _)| *tick == self.tick).map(|(_, event)| event);
+        let loud = last.filter(|event| event["level"] != "debug");
+        let text = |event: &Value| event["text"].as_str().map_or_else(|| event.to_string(), str::to_owned);
+        let short = |text: String| match text.char_indices().nth(80) {
+            Some((end, _)) => format!("{}..", &text[..end]),
+            None => text,
+        };
+        let mut told: Vec<String> = loud.map(|event| short(text(event).replace('\n', " "))).collect();
+        told.reverse();
+        told
     }
     pub fn note(&mut self, text: &str) {
         self.remember(json!({"level": "info", "text": text}));
@@ -830,22 +850,31 @@ impl<G: Game> Session<G> {
 
     /// The state with its tick and what the game has kept for the player. [`load`](Self::load) and `--state` take it.
     pub fn save(&self) -> Vec<u8> {
-        self.to_file(None)
+        whole(self.head(None), &self.state.game)
     }
-    /// With `about` it is a saved game of the player, which takes nothing back that the game has kept since.
-    fn to_file(&self, about: Option<&Value>) -> Vec<u8> {
+    /// The same for a saved game of the player. Only a copy is made now, which takes a small part of the time.
+    fn to_save(&self, saved: &Saved) -> Make {
+        let head = self.head(Some(saved));
+        match agentengine_reflect::copy_with(&self.state.game, reader(&self.base().types)) {
+            Ok((game, _)) => Box::new(move || whole(head, &game)),
+            // Whoever loads it hears what is wrong with it.
+            Err(_) => {
+                let text = whole(head, &self.state.game);
+                Box::new(move || text)
+            }
+        }
+    }
+    /// What comes before the state. A game that a player has saved takes nothing back that the game has kept since.
+    fn head(&self, saved: Option<&Saved>) -> String {
         let scenes = format!("{:016x}", self.base().scenes.hash());
         let mut text = json!({"game": G::NAME, "tick": self.tick.0, "seed": self.seed, "scenes": scenes}).to_string();
         // Not through a value: a world can be large.
         text.pop();
-        match about {
-            Some(about) => text.push_str(&saves::head(about)),
+        match saved {
+            Some(saved) => text.push_str(&saves::head(&saved.about, saved.when)),
             None => text.push_str(&format!(",\"kept\":{}", self.state.kept.to_json())),
         }
-        text.push_str(",\"state\":");
-        text.push_str(&self.state.game.to_save().to_string());
-        text.push('}');
-        text.into_bytes()
+        text
     }
 
     fn can_jump(&self) -> Result<()> {
@@ -1304,6 +1333,14 @@ impl<G: Game> Session<G> {
             settings: Settings::of::<G>(),
         }
     }
+}
+
+/// The text of a file: what comes before the state, and the state.
+fn whole(mut head: String, game: &impl Game) -> Vec<u8> {
+    head.push_str(",\"state\":");
+    head.push_str(&game.to_save().to_string());
+    head.push('}');
+    head.into_bytes()
 }
 
 fn event_of(fault: &Fault) -> Value {
