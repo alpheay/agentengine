@@ -20,7 +20,7 @@ which your program may ask permission once.
 | let time pass | `step 60`, `until PATH == 1 --max 300` |
 | ask | `state`, `state world/player`, `expect menu == false`, `log`, `ui`, `inspect` (what is in the picture, as data) |
 | look | `shot`, `shot --overlay names,physics,nav`, `sheet game,game+30,game+60`, `sheet prefab:crate` |
-| change | `set PATH VALUE`, `scene two`, `save a`, `load a`. A PATH is as `state` shows it: `world/player/transform` |
+| change | `set PATH VALUE`, `scene main` (begins it anew), `save a`, `load a`. A PATH is as `state` shows it: `world/player` |
 
 `agentengine try "set ..; step 60; shot"` plays and takes all of it back. `run --window` is for a person.
 

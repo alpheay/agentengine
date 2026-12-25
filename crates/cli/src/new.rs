@@ -294,9 +294,9 @@ fn with(old: &str, ours: &str, text: bool) -> String {
 /// one has left.
 fn begun(context: &Context, folder: &Path, wish: &Wish, ready: Option<bool>) -> String {
     let long = match ready {
-        Some(true) => "the engine is built already, for a game before this one",
+        Some(true) => "the engine is there, from a game before this one",
         Some(false) => "a part of the first build is there, from a game before this one",
-        None => "the first build takes 1 to 3 minutes, and up to 10 when others work on this computer",
+        None => "it takes 1 to 3 minutes, and up to 10 when others work on this computer",
     };
     if wish.waits {
         return long.into();
@@ -304,7 +304,7 @@ fn begun(context: &Context, folder: &Path, wish: &Wish, ready: Option<bool>) -> 
     // It waits for no answer: the time is over at once, and cargo goes on alone.
     let at_once = context.part(folder.to_owned(), Some(Duration::ZERO));
     match compile::build(&at_once, &[]) {
-        Err(problem) if problem.kind == Kind::Late => format!("it is being built already; {long}"),
+        Err(problem) if problem.kind == Kind::Late => format!("its first build has begun; {long}"),
         _ => long.into(),
     }
 }

@@ -1,9 +1,7 @@
 # The calls of a game
 
-One program that uses what most games need, for what you do not find in `kits start` (whole games to begin with), `kits`
-(pieces) and `recipes`. The tests compile it, so take the lines that you need. `describe` lists the components and
-commands of a game, [agentengine-ui](../crates/ui) has all widgets, [Sound.md](Sound.md) rooms and music,
-[Player.md](Player.md) settings and keys. `critic`, `motion`, [`playtest`](Playtest.md) and [`tune`](Tuning.md) judge it.
+One program with the rarer calls too. What almost every game needs is in `AGENTS.md` of a new game, and `kits` and
+`recipes` have the rest. The tests compile it, so take the lines that you need.
 
 ```rust,no_run
 use agentengine_game::prelude::*;

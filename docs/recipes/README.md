@@ -56,7 +56,8 @@ Then the lines, in blocks:
 
 Rules:
 
-- 10 to 40 lines of code. What gets longer is a piece for `kits`, and the recipe says how to use it.
+- 10 to 40 lines of code. What gets longer is a piece for `kits`, and the recipe says how to use it. Only the two
+  `ten-things` are longer: `new` writes their lines into `AGENTS.md` of a bare game.
 - Whoever does nothing else than paste has a game that works. No `..` in the code, nothing left to the reader.
 - A recipe that a finished piece makes shorter begins with ``First `agentengine add NAME` ``. One that needs none names
   the pieces that do more, at the end.

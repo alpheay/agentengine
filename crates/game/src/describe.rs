@@ -322,8 +322,8 @@ pub fn describe<G: Game>(base: &Base, about: &str) -> Result<String> {
         );
         let _ = writeln!(
             out,
-            "\n# What the code can call\n\n{}\n`describe Step` lists the fields and functions of one, in this case. `describe code` shows the calls that most games\n\
-             need, in one program.",
+            "\n# What the code can call\n\n{}\n`describe Step` lists the fields and functions of one, in this case. `describe code` shows the rarer\n\
+             calls too, in one program.",
             crate::api::NAMES
         );
         return Ok(out);
