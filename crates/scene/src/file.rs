@@ -2,6 +2,7 @@
 use agentengine_core::Fault;
 use agentengine_reflect::{Value, closest};
 use agentengine_sim::StateHash;
+use agentengine_world::Spot;
 use indexmap::IndexMap;
 use std::collections::BTreeSet;
 use toml::Spanned;
@@ -104,7 +105,7 @@ impl Node {
         text
     }
     /// The same value at another place, where a `$name` stood.
-    fn moved(&self, key: u32, at: u32) -> Self {
+    pub fn moved(&self, key: u32, at: u32) -> Self {
         let data = match &self.data {
             Data::Table(table) => Data::Table(table.iter().map(|(k, node)| (k.clone(), node.moved(at, at))).collect()),
             Data::List(list) => Data::List(list.iter().map(|node| node.moved(at, at)).collect()),
@@ -238,6 +239,29 @@ impl File {
         let line = 1 + before.bytes().filter(|byte| *byte == b'\n').count() as u32;
         let start = before.rfind('\n').map_or(0, |newline| newline + 1);
         (line, 1 + before[start..].chars().count() as u32)
+    }
+    /// Where the mistake of a component is that begins at `node`, down to the letter in a text of several lines.
+    pub fn spot(&self, node: &Node, spot: &Spot) -> u32 {
+        let place = node.locate(&spot.path, None);
+        let Some((line, letter)) = spot.letter else { return place };
+        let rest = |at: u32| self.text.get(at as usize..).unwrap_or_default();
+        // The text itself can be one of the values.
+        let constant = rest(place).strip_prefix(['"', '\'']).and_then(|text| text.strip_prefix('$'));
+        let constant = constant.and_then(|text| text.split(['"', '\'']).next());
+        let constant = constant.and_then(|name| self.root.get("values")?.get(name)).map(|value| value.at);
+        let (start, text) = (constant.unwrap_or(place), rest(constant.unwrap_or(place)));
+        let long = text.strip_prefix("\"\"\"").or_else(|| text.strip_prefix("'''"));
+        let Some(mut inside) = long.or_else(|| text.strip_prefix(['"', '\''])) else { return place };
+        // A line break right after the quotes does not count.
+        inside =
+            long.map_or(inside, |long| long.strip_prefix('\n').or_else(|| long.strip_prefix("\r\n")).unwrap_or(long));
+        for _ in 0..line {
+            let Some((_, below)) = inside.split_once('\n') else { return place };
+            inside = below;
+        }
+        let line = inside.lines().next().unwrap_or_default();
+        let across = line.char_indices().nth(letter).map_or(line.len(), |(at, _)| at);
+        start + (text.len() - inside.len() + across) as u32
     }
     pub fn line(&self, line: u32) -> &str {
         self.text.lines().nth((line as usize).saturating_sub(1)).unwrap_or_default().trim()

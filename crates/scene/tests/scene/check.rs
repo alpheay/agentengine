@@ -207,6 +207,12 @@ health.now = "$tall"
 "#,
         ),
         (
+            "scenes/part.toml",
+            "[entities.hero]\nprefab = \"hero\"\n[entities.hero.parts]\ngum.gun.label = \"x\"\nhat = {}\nrun.gun.label = \"y\"\n[entities.two]\n\
+             parts.leg.health.now = 1\nparts.lag = { health.now = 1, at = [1, 0, 0] }\nparts.eye_l.health.now = 1\n\
+             parts.eye_r.health.now = 1",
+        ),
+        (
             "scenes/deep.toml",
             "floor = -600\n[entities.fish]\nat = [0, -500, 0]\n[entities.stone]\ntransform2.position = [0, -500]",
         ),
@@ -220,10 +226,27 @@ scenes/level.toml:9: warning: `b` is at the same place as `a` and looks the same
 scenes/level.toml:12: warning: hero/health/now is 80 without this too (column 8) (fix: leave it out)
 scenes/level.toml:13: warning: `hero` is far below the world, at a height of -500 (column 1) (fix: correct its place, or set `floor = -500` at the top of the scene)
 scenes/level.toml:16: warning: other.gun/gun: `gun.label` is empty without this too (column 21) (fix: leave it out)
+scenes/part.toml:4: warning: `gum` is a new part, and has only what another one has too (column 1) (fix: did you mean `gun`?)
 values.toml:2: warning: the value `wide` is not used (column 1) (fix: write `"$wide"`, or delete it)
 "##,
     );
     assert_eq!(told(&scenes, false), "");
+}
+
+/// It would be a world with holes, and each hole a mistake of its own.
+#[test]
+fn no_scene_is_made_with_a_prefab_that_cannot_be_read() {
+    let scenes = Scenes::from_texts([
+        ("prefabs/crate.toml", "health = { now = 1 }\nhealth.now = 2"),
+        ("prefabs/large.toml", "extends = \"crate\""),
+        ("scenes/level.toml", "[entities.a]\nprefab = \"large\""),
+        ("scenes/other.toml", "[entities.a]\nhealth.now = 1"),
+    ]);
+    let mut world = World::with_types(types());
+    let fault = scenes.load(&mut world, "level").map(drop).unwrap_err().to_string();
+    assert!(fault.starts_with("prefabs/crate.toml:2:"), "{fault}");
+    assert_eq!(told(&scenes, false).lines().count(), 1, "{}", told(&scenes, false));
+    scenes.load(&mut world, "other").unwrap();
 }
 
 #[test]

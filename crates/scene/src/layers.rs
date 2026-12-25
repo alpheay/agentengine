@@ -15,19 +15,37 @@ pub(crate) struct Layer<'a> {
 /// From the one that has the last word down to the prefab at the bottom. `path` is a scene or a
 /// prefab file, and the root of a prefab has the name `""`.
 pub(crate) fn layers<'a>(scenes: &'a Scenes, path: &str, entity: &str) -> Vec<Layer<'a>> {
-    let mut found = Vec::new();
     let steps: Vec<&str> = entity.split('.').filter(|step| !step.is_empty()).collect();
+    let mut lists = vec![false; steps.len()];
+    let found = search(scenes, path, &steps, &mut Lists { lists: &mut lists, all: false });
+    // A table that speaks of a whole list counts only where there is one.
+    if !lists.contains(&true) {
+        found
+    } else {
+        search(scenes, path, &steps, &mut Lists { lists: &mut lists, all: true })
+    }
+}
+
+/// For each step of a name, whether a list has made what it names.
+struct Lists<'l> {
+    lists: &'l mut [bool],
+    /// They are known, so that tables count which speak of all.
+    all: bool,
+}
+
+fn search<'a>(scenes: &'a Scenes, path: &str, steps: &[&str], lists: &mut Lists<'_>) -> Vec<Layer<'a>> {
+    let mut found = Vec::new();
     match Kind::of(path) {
         Some(Kind::Scene) => {
             for file in scene_files(scenes, path) {
                 if let Some(entities) = file.root.get("entities").filter(|_| !steps.is_empty()) {
-                    among(scenes, file, entities, &steps, 0, &mut found);
+                    among(scenes, file, entities, steps, 0, lists, &mut found);
                 }
             }
         }
         Some(Kind::Prefab) => {
             if let Some(file) = scenes.files.get(path) {
-                body(scenes, Layer { file, node: &file.root, copy: None }, &steps, 0, &mut found);
+                body(scenes, Layer { file, node: &file.root, copy: None }, steps, 0, lists, &mut found);
             }
         }
         _ => {}
@@ -76,6 +94,14 @@ pub(crate) fn makes_copies(node: &Node) -> bool {
     node.get("at").is_some_and(several)
 }
 
+/// Whether the table of an entity can speak of all of a list that another file makes: `[parts.shutter]` for `shutter-1`,
+/// `shutter-2` and so on. It says neither what they are nor where.
+pub(crate) fn means_all(node: &Node) -> bool {
+    let places = crate::look::PLACES.into_iter();
+    node.table().is_some_and(|table| !table.is_empty())
+        && ["prefab", "at"].into_iter().chain(places).all(|key| node.get(key).is_none())
+}
+
 /// More prefabs inside each other than this are a circle, which the builder tells of.
 const DEEPEST: usize = 64;
 
@@ -85,31 +111,43 @@ fn among<'a>(
     table: &'a Node,
     steps: &[&str],
     depth: usize,
+    lists: &mut Lists<'_>,
     found: &mut Vec<Layer<'a>>,
 ) {
     let Some((name, rest)) = steps.split_first() else { return };
     if let Some(node) = table.get(name).filter(|node| !makes_copies(node)) {
-        body(scenes, Layer { file, node, copy: None }, rest, depth, found);
+        body(scenes, Layer { file, node, copy: None }, rest, depth, lists, found);
     }
     if let Some((base, index)) = copy_number(name) {
         let makes_it = |node: &&Node| makes_copies(node) && node.get("at").is_some_and(|at| index < copies(at));
-        if let Some(node) = table.get(base).filter(makes_it) {
-            body(scenes, Layer { file, node, copy: Some(index) }, rest, depth, found);
+        let step = lists.lists.len() - steps.len();
+        let list = table.get(base).filter(makes_it);
+        lists.lists[step] |= list.is_some();
+        let all = table.get(base).filter(|node| lists.all && lists.lists[step] && means_all(node));
+        if let Some(node) = list.or(all) {
+            body(scenes, Layer { file, node, copy: Some(index) }, rest, depth, lists, found);
         }
     }
 }
 
-fn body<'a>(scenes: &'a Scenes, layer: Layer<'a>, rest: &[&str], depth: usize, found: &mut Vec<Layer<'a>>) {
+fn body<'a>(
+    scenes: &'a Scenes,
+    layer: Layer<'a>,
+    rest: &[&str],
+    depth: usize,
+    lists: &mut Lists<'_>,
+    found: &mut Vec<Layer<'a>>,
+) {
     if depth > DEEPEST {
         return;
     }
     if rest.is_empty() {
         found.push(layer);
     } else if let Some(parts) = layer.node.get("parts") {
-        among(scenes, layer.file, parts, rest, depth + 1, found);
+        among(scenes, layer.file, parts, rest, depth + 1, lists, found);
     }
     let base = layer.node.get("prefab").or_else(|| layer.node.get("extends")).and_then(Node::text);
     if let Some(file) = base.and_then(|name| scenes.files.get(&Kind::Prefab.path(name))) {
-        body(scenes, Layer { file, node: &file.root, copy: None }, rest, depth + 1, found);
+        body(scenes, Layer { file, node: &file.root, copy: None }, rest, depth + 1, lists, found);
     }
 }

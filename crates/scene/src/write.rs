@@ -114,7 +114,11 @@ impl Scenes {
     }
 }
 
-struct Writer<'a> {
+pub(crate) struct Writer<'a> {
+    /// The table that makes several copies is meant, and not a table for one of them.
+    pub common: bool,
+    /// Whatever a text says stays in it, also what would be the same without.
+    pub keeps: bool,
     world: &'a World,
     path: String,
     /// By name in the file.
@@ -136,7 +140,7 @@ struct Says {
 }
 
 impl<'a> Writer<'a> {
-    fn new(
+    pub fn new(
         scenes: &Scenes,
         world: &'a World,
         path: String,
@@ -148,7 +152,18 @@ impl<'a> Writer<'a> {
         scenes.template(world.types(), &path)?;
         let doc = text.parse::<DocumentMut>().map_err(|e| Fault::new(e.message().to_owned()).at(&path, 0))?;
         let names = living.iter().map(|(name, entity)| (*entity, name.clone())).collect();
-        Ok(Self { world, path, living, names, doc, scenes, needs: BTreeSet::new(), notes: Vec::new() })
+        Ok(Self {
+            common: false,
+            keeps: false,
+            world,
+            path,
+            living,
+            names,
+            doc,
+            scenes,
+            needs: BTreeSet::new(),
+            notes: Vec::new(),
+        })
     }
 
     fn template(&self) -> Result<std::sync::Arc<Template>> {
@@ -213,6 +228,21 @@ impl<'a> Writer<'a> {
         Ok(Written { path: self.path, text: self.doc.to_string(), notes: self.notes })
     }
 
+    /// Say only what one component of the only entity is like.
+    pub fn only(mut self, entity: Entity, now: AnyComponent) -> Result<Written> {
+        for _ in 0..3 {
+            let template = self.renew()?;
+            let Some(piece) = self.living.keys().next().and_then(|name| template.find(name)) else { break };
+            if same_component(Some(&now), piece.get(now.name())) {
+                self.scenes.template(self.world.types(), &self.path)?;
+                return Ok(Written { path: self.path, text: self.doc.to_string(), notes: self.notes });
+            }
+            self.component(piece, entity, now.name(), Some(now.clone()));
+        }
+        let label = self.world.label(entity);
+        Err(Fault::new(format!("this value of {label}/{} cannot be written exactly", now.name())).at(&self.path, 0))
+    }
+
     /// The keys that lead to the table of an entity.
     fn steps(&self, name: &str) -> Vec<String> {
         let mut steps = Vec::new();
@@ -256,7 +286,8 @@ impl<'a> Writer<'a> {
             let Some((last, around)) = steps.split_last() else { continue };
             let below = self.below(name);
             // Below it can be a prefab of its own, which goes with the table.
-            let by_others = below.iter().any(|layer| layer.copy.is_none() && self.made_elsewhere(name, layer));
+            let by_others = below.iter().any(|layer| layer.copy.is_none() && self.made_elsewhere(name, layer))
+                || template.is_made(piece);
             let copy = below.iter().any(|layer| layer.copy.is_some());
             if let Some(table) = self.table(around, false) {
                 table.remove(last);
@@ -425,7 +456,17 @@ impl<'a> Writer<'a> {
 
     /// Say what a component is like now.
     fn component(&mut self, piece: &Piece, entity: Entity, name: &'static str, now: Option<AnyComponent>) {
-        let (own, below) = (self.own_node(&piece.name).cloned(), self.below(&piece.name));
+        let table = crate::put::table_of_copies(&piece.name).filter(|_| self.common);
+        let (own, below) = match &table {
+            Some(table) => {
+                let root = self.scenes.files.get(&self.path).map(|file| &file.root);
+                let own = root.and_then(|root| self.steps(table).iter().try_fold(root, |node, step| node.get(step)));
+                let mut below = layers(&self.scenes, &self.path, &piece.name);
+                below.retain(|layer| own.is_none_or(|own| !std::ptr::eq(own, layer.node)));
+                (own.cloned(), below)
+            }
+            None => (self.own_node(&piece.name).cloned(), self.below(&piece.name)),
+        };
         let own_component = own.as_ref().and_then(|own| own.get(name));
         // `at` says the position, so the component does not have to.
         let position = now.as_ref().and_then(position_of);
@@ -477,7 +518,7 @@ impl<'a> Writer<'a> {
                 self.put(&piece.name, "at", &new);
             }
         }
-        self.say(&piece.name, name, own_component, says);
+        self.say(table.as_ref().unwrap_or(&piece.name), name, own_component, says);
     }
 
     /// The component of a living entity, with names in place of entities, as a template has it.
@@ -617,7 +658,7 @@ impl<'a> Writer<'a> {
             let made = self.read(base.cloned(), name, body, remove);
             made.is_some_and(|made| same(&made.item().to_save(), &goal))
         };
-        if base.is_some_and(|base| same(&base.item().to_save(), &goal)) {
+        if !(self.keeps && own.is_some()) && base.is_some_and(|base| same(&base.item().to_save(), &goal)) {
             return Some(Says { body: None, remove: Vec::new() });
         }
         let mut found = None;
@@ -663,6 +704,12 @@ impl<'a> Writer<'a> {
                     body.insert(key.clone(), old);
                 }
             }
+        }
+        // Somebody has written it, so it stays, also if it would be the same without. Only what is again as in the
+        // prefab goes.
+        if let Some(own) = own.filter(|_| self.keeps && gives(&body, &remove)) {
+            let wanted = if base.is_none() { &wanted } else { &Value::Null };
+            keep(&mut body, &own.value(), wanted, &mut Vec::new(), &|body| gives(body, &remove));
         }
         beautify(&mut body, &|body| gives(body, &remove));
         // A component that is new has to be named even if there is nothing to say about it.
@@ -907,6 +954,33 @@ fn at_mut<'v>(value: &'v mut Value, path: &[String]) -> Option<&'v mut Value> {
     })
 }
 
+/// Bring back every field that the text has, with its own value, or with that in `wanted` if it is another one now.
+fn keep(body: &mut Value, own: &Value, wanted: &Value, path: &mut Vec<String>, gives: &dyn Fn(&Value) -> bool) {
+    let Value::Object(own) = own else { return };
+    for (key, own) in own {
+        let Some(Value::Object(there)) = at_mut(body, path) else { return };
+        let old = there.clone();
+        if !old.contains_key(key) {
+            path.push(key.clone());
+            let new = value_at(wanted, path);
+            path.pop();
+            let inner = own.is_object().then(|| Value::Object(Map::new()));
+            let fits = [Some(own), new, inner.as_ref()].into_iter().flatten().any(|value| {
+                let Some(Value::Object(there)) = at_mut(body, path) else { return false };
+                there.insert(key.clone(), value.clone());
+                gives(body)
+            });
+            if !fits && let Some(Value::Object(there)) = at_mut(body, path) {
+                *there = old;
+                continue;
+            }
+        }
+        path.push(key.clone());
+        keep(body, own, wanted, path, gives);
+        path.pop();
+    }
+}
+
 /// Leave out every field that is the same without being named.
 fn shorten(body: &mut Value, path: &mut Vec<String>, gives: &dyn Fn(&Value) -> bool) {
     let steps: Vec<String> = match value_at(body, path) {
@@ -934,7 +1008,7 @@ fn shorten(body: &mut Value, path: &mut Vec<String>, gives: &dyn Fn(&Value) -> b
     }
 }
 
-fn short_number(n: f64) -> Value {
+pub(crate) fn short_number(n: f64) -> Value {
     let whole = n.fract() == 0. && n.abs() < 1e12 && !(n == 0. && n.is_sign_negative());
     if whole { (n as i64).into() } else { n.into() }
 }
@@ -993,7 +1067,7 @@ fn beautify(body: &mut Value, gives: &dyn Fn(&Value) -> bool) {
 }
 
 /// Shorter ways to write four numbers. Only one of them can be right, or none.
-fn looks([x, y, z, w]: [f32; 4]) -> Vec<Value> {
+pub(crate) fn looks([x, y, z, w]: [f32; 4]) -> Vec<Value> {
     let mut looks = Vec::new();
     if [x, y, z, w].iter().all(|n| (0. ..=1.).contains(n)) {
         let alpha = if w == 1. { String::new() } else { format!("{:02x}", (w * 255.).round() as u8) };
@@ -1049,7 +1123,7 @@ fn toml_value(value: &Value) -> Option<toml_edit::Value> {
 
 /// Change a value in a table, and keep as much of the text as is still right. `own` is what the
 /// text says now. `false` if there is no way to write it.
-fn merge(table: &mut dyn TableLike, key: &str, new: &Value, own: Option<&Value>) -> bool {
+pub(crate) fn merge(table: &mut dyn TableLike, key: &str, new: &Value, own: Option<&Value>) -> bool {
     if own.is_some_and(|own| same(own, new)) && table.contains_key(key) {
         return true;
     }

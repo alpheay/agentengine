@@ -5,16 +5,20 @@ mod layers;
 mod links;
 mod look;
 mod place;
+mod put;
 mod reload;
 mod schema;
 mod spawn;
+mod text;
 mod write;
 
 pub use agentengine_reflect::Change;
 pub use look::{Source, summary};
+pub use put::{Home, Put, Reach};
 pub use reload::Edits;
 pub use schema::{describe, schema};
 pub use spawn::{Changes, Loaded, Origin, adopt, loaded, unload, unload_one};
+pub use text::{line_of_text, notes_of_text, put_text, read_text};
 pub use write::Written;
 
 use agentengine_core::{Fault, Result};
@@ -136,6 +140,12 @@ impl Scenes {
     pub fn prefabs(&self) -> impl Iterator<Item = &str> {
         self.names_of(Kind::Prefab)
     }
+    /// The names of the scenes that others include.
+    pub fn included(&self) -> std::collections::BTreeSet<&str> {
+        let scenes = self.files.values().filter(|file| file.kind == Kind::Scene);
+        let all = scenes.flat_map(|file| layers::scene_files(self, &file.path).into_iter().map(move |own| (file, own)));
+        all.filter(|(file, own)| file.path != own.path).map(|(_, own)| short(&own.path)).collect()
+    }
     fn names_of(&self, kind: Kind) -> impl Iterator<Item = &str> {
         self.files.values().filter(move |file| file.kind == kind).map(|file| short(&file.path))
     }
@@ -185,7 +195,7 @@ impl Scenes {
                 faults.extend(self.lost_names(types, file, template, &everywhere));
             }
         }
-        faults.extend(self.unused());
+        faults.extend(self.unused(&templates));
         faults.sort_by(|a, b| (&a.file, a.line, &a.cause).cmp(&(&b.file, b.line, &b.cause)));
         faults.dedup_by(|a, b| (&a.file, a.line, &a.cause) == (&b.file, b.line, &b.cause));
         faults
@@ -224,13 +234,17 @@ impl Scenes {
     }
 
     /// Prefabs and shared values that nothing uses.
-    fn unused(&self) -> Vec<Fault> {
+    fn unused(&self, templates: &[Arc<Template>]) -> Vec<Fault> {
         let mut faults = Vec::new();
         // Nobody knows what a file with a mistake uses.
         if self.files.values().any(|file| file.is_broken) {
             return faults;
         }
-        let used: BTreeSet<&str> = self.files.values().flat_map(|file| file.prefabs()).collect();
+        let mut used: BTreeSet<&str> = self.files.values().flat_map(|file| file.prefabs()).collect();
+        // Those that a component has asked for stand in no file.
+        for template in templates {
+            used.extend(template.uses.iter().filter(|path| **path != template.file).map(|path| short(path)));
+        }
         for file in self.files.values().filter(|file| file.kind == Kind::Prefab) {
             if !self.is_spawned(file) && !used.contains(short(&file.path)) {
                 let cause = format!("{WARNING}no scene or prefab uses this one");

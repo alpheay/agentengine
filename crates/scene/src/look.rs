@@ -263,7 +263,7 @@ impl Scenes {
 }
 
 /// Where a layer decides a value, and whether nothing below it counts.
-fn says(layer: &Layer<'_>, component: &str, rest: &[&str]) -> (Option<u32>, bool) {
+pub(crate) fn says(layer: &Layer<'_>, component: &str, rest: &[&str]) -> (Option<u32>, bool) {
     let path = [&[component], rest].concat().join(".");
     let removed =
         layer.node.get("remove").into_iter().flat_map(|node| node.list().unwrap_or(std::slice::from_ref(node)));
@@ -302,14 +302,20 @@ fn tree(template: &Template, children: &[Vec<usize>], list: &[usize], depth: usi
     let looks = |i: usize| {
         let names: Vec<&str> = piece(i).components.iter().map(|c| c.name()).filter(|n| !PLACES.contains(n)).collect();
         let base = copy_number(&piece(i).name).map(|(base, _)| base.to_owned());
+        // A plan has hundreds of walls.
+        let base = if piece(i).made.is_some() { Some(String::new()) } else { base };
         (base, piece(i).prefab.clone(), names, inner(template, children, i))
     };
-    let mut rest = list;
+    let mut rest = list.to_vec();
     while let Some(first) = rest.first().copied() {
         let same = looks(first);
-        let count = if same.0.is_some() { rest.iter().take_while(|i| looks(**i) == same).count() } else { 1 };
-        let (group, others) = rest.split_at(count);
-        rest = others;
+        let group: Vec<usize> = if piece(first).made.is_some() {
+            rest.extract_if(.., |i| looks(*i) == same).collect()
+        } else {
+            let count = if same.0.is_some() { rest.iter().take_while(|i| looks(**i) == same).count() } else { 1 };
+            rest.drain(..count).collect()
+        };
+        let count = group.len();
         let around = piece(first).above().map_or("", |at| piece(at).name.as_str());
         // Inside of its entity a part is shown by the last word.
         let own = |i: usize| {

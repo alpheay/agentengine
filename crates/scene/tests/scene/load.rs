@@ -114,6 +114,43 @@ fn at_makes_copies_that_can_be_changed_one_by_one() {
 }
 
 #[test]
+fn a_name_without_a_number_means_all_of_a_list() {
+    let gate =
+        "[parts.bar]\nhealth = { now = 1, most = 2 }\nparts.lid.gun = {}\nat = [[0, 0, 0], [1, 0, 0], [2, 0, 0]]";
+    let red =
+        "extends = \"gate\"\nparts.bar-2.health.now = 9\nparts.bar.health.now = 7\nparts.bar.parts.lid.gun.damage = 3";
+    let level = "[entities.gate]\nprefab = \"red\"\nparts.bar.health.most = 50";
+    let scenes = more(&[("prefabs/gate.toml", gate), ("prefabs/red.toml", red), ("scenes/level.toml", level)]);
+    let mut world = loads(&scenes);
+    assert_eq!(names(&world), "gate gate.bar-1 gate.bar-1.lid gate.bar-2 gate.bar-2.lid gate.bar-3 gate.bar-3.lid");
+    // One of them can still differ, wherever that stands in the file.
+    let health = |world: &World, name: &str| (get::<Health>(world, name).now, get::<Health>(world, name).most);
+    assert_eq!(
+        ["gate.bar-1", "gate.bar-2", "gate.bar-3"].map(|name| health(&world, name)),
+        [(7, 50), (9, 50), (7, 50)]
+    );
+    assert_eq!(get::<Gun>(&world, "gate.bar-3.lid").damage, 3.);
+    let from = |path: &str| scenes.where_from(&world, path).unwrap().to_string();
+    assert!(from("gate.bar-3/health/now").contains("red.toml:3"), "{}", from("gate.bar-3/health/now"));
+    assert!(from("gate.bar-2/health/now").contains("red.toml:2"), "{}", from("gate.bar-2/health/now"));
+
+    // The program says it in the same way, and takes them away in the same way.
+    let changes = json!({"remove": ["parts.bar-1"], "parts": {"bar": {"health": {"now": 4}}}});
+    scenes.spawn(&mut world, "red", "other", changes).unwrap();
+    assert!(world.find("other.bar-1").is_none());
+    assert_eq!((health(&world, "other.bar-2").0, health(&world, "other.bar-3").0), (4, 4));
+    scenes.spawn(&mut world, "red", "bare", json!({"remove": ["parts.bar"]})).unwrap();
+    assert!(world.find("bare.bar-3").is_none() && world.find("bare").is_some());
+
+    // What has something of its own is a new part, and `check` says so.
+    let level = "[entities.gate]\nprefab = \"gate\"\nparts.bar.solid = {}";
+    let scenes = more(&[("prefabs/gate.toml", gate), ("scenes/level.toml", level)]);
+    assert!(loads(&scenes).find("gate.bar").is_some());
+    let told = told(&scenes, true);
+    assert!(told.contains("`gate.bar` is a new one beside `gate.bar-1`"), "{told}");
+}
+
+#[test]
 fn remove_and_values_and_flat_places() {
     let scenes = more(&[
         ("values.toml", "tall = 3\nspot = [4, 5]"),
