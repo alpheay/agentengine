@@ -1,5 +1,11 @@
 //! Small levels with one mistake each, and one without.
+use super::diary::Diary;
+use super::moves::Move;
+use super::rules::Rules;
+use super::runner::Runner;
 use super::{Options, playtest, program};
+use crate::base::Base;
+use crate::host::Host;
 use crate::prelude::*;
 use agentengine_reflect::Value;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
@@ -530,4 +536,105 @@ fn whoever_aims_with_a_camera_that_moves_plays_the_same_a_second_time() {
         let told = program::<Walk>(folder.path(), &options.to_string());
         assert!(told["won"] == true && told["same"] == true, "{skill}: {}", text(&told));
     }
+}
+
+/// A game that runs in one of the levels.
+fn running(level: &str, folder: &std::path::Path) -> Host<Hop> {
+    let base = Base::open::<Hop>(folder).unwrap();
+    Runner::begin(base, Some(level), 1).unwrap().host
+}
+/// The step `bot` of a script, in parts as long as `ms`.
+fn bot(host: &mut Host<Hop>, mut ask: Value, ms: Option<u64>) -> Value {
+    loop {
+        ask["ms"] = json!(ms);
+        let told = host.other("bot", &ask).unwrap().unwrap();
+        if told["unfinished"] != true {
+            return told;
+        }
+        ask = json!({});
+    }
+}
+
+#[test]
+fn a_bot_plays_on_in_a_game_that_runs() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut game = running("plan", folder.path());
+    let start = game.session.moment();
+    let told = bot(&mut game, json!({"ticks": 900}), None);
+    assert!(told["end"] == "won" && game.session.state.game.page == Page::Won, "{}", text(&told));
+    assert_eq!((&told["steps"], text(&told).contains("warning")), (&json!(game.session.tick.0), false), "{told}");
+    let (end, tick) = (game.session.hash(), game.session.tick);
+    // It lets go of what it has held, and gives the keys back.
+    assert!(game.session.controls.fingers().is_empty(), "{:?}", game.session.controls.fingers());
+
+    // In small parts it is the same game, and so it is with somebody new.
+    for mut other in [game, running("plan", folder.path())] {
+        other.session.back_to(&start);
+        let again = bot(&mut other, json!({"ticks": 900}), Some(1));
+        assert_eq!((text(&again), other.session.hash(), other.session.tick), (text(&told), end, tick));
+        // Whoever goes on after the end does not end again at once.
+        assert_eq!(bot(&mut other, json!({"ticks": 70}), None)["steps"], 70);
+    }
+
+    // One time after the other, with a look in between.
+    let halves = || {
+        let mut game = running("plan", folder.path());
+        let told = [0, 1, 2].map(|_| text(&bot(&mut game, json!({"ticks": 40, "skill": "average"}), None)));
+        (told, game.session.hash(), game.session.tick.0)
+    };
+    assert_eq!((halves(), halves().2), (halves(), 120));
+    let mut game = running("plan", folder.path());
+    let fault = |game: &mut Host<Hop>, ask: Value| game.other("bot", &ask).unwrap().unwrap_err();
+    assert!(fault(&mut game, json!({"ticks": 5, "skill": "god"})).fix.contains("good"));
+    assert!(fault(&mut game, json!({})).fix.contains("bot 10s"));
+}
+
+/// A bot tries the page of settings too. With a larger interface the next try would find other buttons.
+#[test]
+fn settings_go_back_with_the_moment() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut game = running("plan", folder.path());
+    let (start, usual) = (game.session.moment(), game.session.player.profile.clone());
+    game.session.change_player("preferences/interface", &json!(2)).unwrap();
+    game.session.change_player("keys/jump", &json!(["j"])).unwrap();
+    let changed = game.session.moment();
+    game.session.back_to(&start);
+    assert_eq!(game.session.player.profile, usual);
+    game.session.back_to(&changed);
+    assert_eq!((game.session.preferences().interface, game.session.player.profile.keys.len()), (2., 1));
+    game.session.settle(&usual);
+    assert_eq!(game.session.player.profile, usual);
+}
+
+/// The copy in which the bot thinks cannot know it, so the bot looks again at the game itself.
+#[test]
+fn a_bot_goes_on_where_the_game_is_and_not_where_it_thought() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut game = running("clock", folder.path());
+    let told = bot(&mut game, json!({"ticks": 200}), None);
+    assert_eq!(told["steps"], 200);
+    let said = text(&told);
+    assert!(said.contains("Something counts that is not in the state") && said.contains("only tries keys"), "{said}");
+}
+
+#[test]
+fn hands_that_do_nothing_are_told() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut game = running("good", folder.path());
+    let mut diary = Diary::new(&game, Default::default(), None);
+    diary.look(&game, &Rules::default());
+    // It holds a key for ten seconds, but for a moment now and then, and does nothing for nine.
+    let hold = |ticks| Move { held: vec!["wave".into()], ticks, ..Move::default() };
+    let jump = Move { taps: vec!["jump".into()], ticks: 1, ..Move::default() };
+    let moves = [hold(300), Move::wait(2), hold(298), jump.clone(), Move::wait(540), jump, Move::wait(200)];
+    for one in &moves {
+        for i in 0..one.ticks {
+            diary.hands(&if i == 0 { one.clone() } else { one.after() });
+            game.step();
+            diary.look(&game, &Rules::default());
+        }
+    }
+    let told = diary.finish("goes on".into(), usize::MAX);
+    let idle = told.lines.iter().map(super::diary::Line::what).filter(|what| what.contains("for"));
+    assert_eq!(idle.collect::<Vec<_>>(), ["only holds wave for 10 s", "does nothing for 9 s"]);
 }

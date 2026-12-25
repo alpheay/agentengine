@@ -3,15 +3,16 @@
 //! pages, doors, things that come and go, somebody who is hit.
 use super::checks::show;
 use super::explore::ask;
+use super::moves::Move;
 use super::player::Who;
 use super::report::{clock, number};
 use super::rules::Rules;
-use super::runner::Runner;
 use super::sense::{Code, Eyes, Facts, Id, Paths, get};
 use super::{HashMap, HashSet};
 use crate::bot::{Said, position};
 use crate::game::Game;
-use agentengine_core::{Tick, Vec3};
+use crate::host::Host;
+use agentengine_core::Vec3;
 use agentengine_reflect::{Reflect, Value, json};
 use agentengine_world::{Entity, World};
 use std::collections::BTreeSet;
@@ -25,6 +26,7 @@ pub enum Kind {
     Death,
     Told,
     Stuck,
+    Idle,
     Scene,
     Hurt,
     Progress,
@@ -45,6 +47,7 @@ impl Kind {
             Self::Death => "death",
             Self::Told => "told",
             Self::Stuck => "stuck",
+            Self::Idle => "idle",
             Self::Scene => "scene",
             Self::Hurt => "hurt",
             Self::Progress => "progress",
@@ -67,7 +70,7 @@ impl Kind {
             Self::End => 100.,
             Self::Fault => 95.,
             Self::Death => 90.,
-            Self::Stuck => 85.,
+            Self::Stuck | Self::Idle => 85.,
             Self::Told => 80.,
             Self::Hurt => 75.,
             Self::Scene => 65.,
@@ -124,6 +127,8 @@ impl Line {
                 format!("{name} {} -> {}", number(self.from), number(self.to))
             }
             Kind::Stuck => format!("no further for {long:.0} s"),
+            Kind::Idle if name.is_empty() => format!("does nothing for {long:.0} s"),
+            Kind::Idle => format!("only holds {name} for {long:.0} s"),
             _ => format!("{}{times}", self.text),
         }
     }
@@ -198,6 +203,8 @@ fn part(item: &dyn Reflect, key: &str) -> Option<f64> {
 }
 
 pub struct Diary {
+    /// The tick of the game that the first look is told as.
+    pub begins: u64,
     eyes: Eyes,
     paths: Arc<RwLock<Paths>>,
     who: Option<Who>,
@@ -219,6 +226,8 @@ pub struct Diary {
     wholes: HashMap<&'static str, Option<Whole>>,
     health: HashMap<Entity, f64>,
     flows: HashSet<String>,
+    /// What the hands do from a tick on, until they do something else: the keys that they hold. `None` is more than that.
+    hands: Vec<(u32, Option<String>)>,
     lines: Vec<Line>,
 }
 
@@ -234,11 +243,14 @@ const MASSES: usize = 12;
 const TOGETHER: u32 = 45;
 /// Whoever comes no further for so long is stuck.
 const STILL: u32 = 480;
+/// Hands that let go for no longer than this still do the same.
+const BRIEF: u32 = 3;
 
 impl Diary {
-    pub fn new<G: Game>(runner: &Runner<G>, paths: Arc<RwLock<Paths>>, who: Option<Who>) -> Self {
-        let eyes = Eyes::new(paths.clone(), runner.host.session.base());
+    pub fn new<G: Game>(host: &Host<G>, paths: Arc<RwLock<Paths>>, who: Option<Who>) -> Self {
+        let eyes = Eyes::new(paths.clone(), host.session.base());
         Self {
+            begins: 0,
             eyes,
             paths,
             who,
@@ -256,13 +268,23 @@ impl Diary {
             wholes: HashMap::default(),
             health: HashMap::default(),
             flows: HashSet::default(),
+            hands: Vec::new(),
             lines: Vec::new(),
         }
     }
 
+    /// What the hands do in the tick that comes. Tell it before [`look`](Self::look).
+    pub fn hands(&mut self, one: &Move) {
+        let is_more = one.act.is_some() || !one.taps.is_empty() || one.axes.iter().any(|(_, value)| *value != 0.);
+        let what = (!is_more).then(|| one.held.join(", "));
+        if self.hands.last().is_none_or(|(_, last)| *last != what) {
+            self.hands.push((self.looks.len() as u32, what));
+        }
+    }
+
     /// Look at the state after a tick, or at the first one.
-    pub fn look<G: Game>(&mut self, runner: &Runner<G>, rules: &Rules) -> &Said {
-        let game = runner.game();
+    pub fn look<G: Game>(&mut self, host: &Host<G>, rules: &Rules) -> &Said {
+        let game = &host.session.state.game;
         let tick = self.looks.len() as u32;
         let place = self.who.as_ref().and_then(|who| who.place(game));
         let (said, own) = ask(game, rules, place);
@@ -289,7 +311,7 @@ impl Diary {
         for text in said.tells.iter().filter(|text| !self.said.tells.contains(text)) {
             self.lines.push(Line::new(tick, at, Kind::Told, text.clone()));
         }
-        for (_, event) in runner.host.session.log(Tick(runner.tick())) {
+        for (_, event) in host.session.log(host.session.tick) {
             if let Some((kind, text)) = told(&event) {
                 self.lines.push(Line::new(tick, at, kind, text));
             }
@@ -597,8 +619,8 @@ impl Diary {
         }
     }
 
-    /// Where somebody came no further, although nothing else happened.
-    fn stuck(&mut self) {
+    /// How far somebody comes from each tick on in the time after which they are stuck, and how far that is mostly.
+    fn ways(&self) -> (Vec<Option<f64>>, Option<f64>) {
         let far = |from: usize| {
             let (a, b) = (self.looks[from].at?, self.looks.get(from + STILL as usize)?.at?);
             Some(a.distance_to(b))
@@ -606,7 +628,46 @@ impl Diary {
         let ways: Vec<Option<f64>> = (0..self.looks.len()).map(far).collect();
         let mut known: Vec<f64> = ways.iter().flatten().copied().collect();
         known.sort_by(f64::total_cmp);
-        let Some(usual) = known.get(known.len() * 9 / 10).copied() else { return };
+        let usual = known.get(known.len() * 9 / 10).copied();
+        (ways, usual)
+    }
+
+    /// Where the hands did nothing, or held the same keys, whatever happened around them. Whoever falls or drives all the
+    /// time has no need to press more.
+    fn idle(&mut self) {
+        let end = self.looks.len() as u32;
+        let near = self.ways().1.unwrap_or(0.) * 0.5;
+        let from = |i: usize| self.hands.get(i).map_or(end, |(tick, _)| *tick);
+        let (mut i, mut found) = (0, Vec::new());
+        while i < self.hands.len() {
+            let what = &self.hands[i].1;
+            let (mut last, mut next) = (i, i + 1);
+            // Whoever lets go for a moment and presses again does the same.
+            while let Some((_, then)) = self.hands.get(next) {
+                if then == what {
+                    last = next;
+                } else if then.as_deref() != Some("") || from(next + 1) - from(next) > BRIEF {
+                    break;
+                }
+                next += 1;
+            }
+            let (tick, until) = (from(i), from(last + 1) - 1);
+            if let Some(what) = what.as_ref().filter(|_| until - tick >= STILL) {
+                let at = self.at(tick);
+                let stays = |look: &Look| at.zip(look.at).is_none_or(|(a, b)| a.distance_to(b) <= near.max(0.05));
+                if self.looks[tick as usize..=until as usize].iter().all(stays) {
+                    found.push(Line { until, ..Line::new(tick, at, Kind::Idle, "").about(what, 0., 0.) });
+                }
+            }
+            i = last + 1;
+        }
+        self.lines.extend(found);
+    }
+
+    /// Where somebody came no further, although nothing else happened.
+    fn stuck(&mut self) {
+        let (ways, usual) = self.ways();
+        let Some(usual) = usual else { return };
         if usual <= 0.05 && self.lines.is_empty() {
             let end = self.looks.len() as u32 - 1;
             self.lines.push(Line { until: end, ..Line::new(0, self.at(0), Kind::Stuck, "") });
@@ -641,6 +702,7 @@ impl Diary {
         let known = self.numbers();
         self.facts(known);
         self.comings();
+        self.idle();
         self.stuck();
         let mut lines = std::mem::take(&mut self.lines);
         lines.sort_by_key(|line| (line.tick, line.kind));
@@ -664,8 +726,8 @@ impl Diary {
         }
         // Nobody hits a fire that burns down.
         lines.retain(|line| {
-            let long = line.until - line.tick;
-            line.kind != Kind::Hit || long < 120 || line.times * 5 < long
+            let burns = line.times >= 10 && line.times * 5 >= line.until - line.tick;
+            line.kind != Kind::Hit || !burns && number(line.from - line.to) != "0"
         });
         while lines.len() > most {
             let Some(least) = lines.iter().map(|line| line.kind).max() else { break };
@@ -690,7 +752,7 @@ impl Diary {
                 break;
             }
         }
-        Told { names: self.names, looks: self.looks, flows: self.flows, lines, left }
+        Told { begins: self.begins, names: self.names, looks: self.looks, flows: self.flows, lines, left }
     }
 }
 
@@ -762,6 +824,7 @@ fn told(event: &Value) -> Option<(Kind, String)> {
 
 /// A diary that is written.
 pub struct Told {
+    begins: u64,
     names: Vec<String>,
     looks: Vec<Look>,
     /// Numbers that change all the time, such as a clock.
@@ -799,7 +862,11 @@ impl Told {
 
     /// Whether the player never came away from the start, and nothing else happened either.
     pub fn is_empty(&self) -> bool {
-        self.lines.iter().all(|line| matches!(line.kind, Kind::End | Kind::Stuck))
+        self.lines.iter().all(|line| matches!(line.kind, Kind::End | Kind::Stuck | Kind::Idle))
+    }
+    /// Whether there is nothing at all to tell.
+    pub fn is_quiet(&self) -> bool {
+        self.lines.iter().all(|line| line.kind == Kind::End)
     }
 
     pub fn text(&self) -> Vec<String> {
@@ -813,7 +880,7 @@ impl Told {
             all.map(|(name, now)| format!("{name} {}", number(*now))).collect::<Vec<_>>().join(", ")
         };
         let first = self.looks.iter().take(SETTLES as usize + 1).find_map(|look| look.at);
-        rows.extend(start.map(|look| ["0".into(), clock(0.), place(first), "begins".into(), all(look)]));
+        rows.extend(start.map(|look| [self.begins.to_string(), clock(0.), place(first), "begins".into(), all(look)]));
         for (line, numbers) in self.lines.iter().zip(numbers) {
             let numbers = numbers.iter().filter(|(name, ..)| {
                 // The text of the line has these.
@@ -824,7 +891,7 @@ impl Told {
                 false => format!("{name} {} -> {}", number(*from), number(*to)),
             });
             let numbers = numbers.collect::<Vec<_>>().join(", ");
-            let tick = line.tick.to_string();
+            let tick = (self.begins + u64::from(line.tick)).to_string();
             match rows.last_mut().filter(|row| row[0] == tick) {
                 // What happens at the same time is one line.
                 Some(row) => {
@@ -862,7 +929,7 @@ impl Told {
             let look = &self.looks[(line.until as usize).min(self.looks.len() - 1)];
             let numbers = self.names.iter().zip(&look.numbers).filter(|(_, now)| !now.is_nan());
             json!({
-                "tick": line.tick, "until": line.until, "kind": line.kind.name(), "what": line.what(),
+                "tick": self.begins + u64::from(line.tick), "until": self.begins + u64::from(line.until), "kind": line.kind.name(), "what": line.what(),
                 "at": line.at.map(|at| [at.x, at.y, at.z].map(|one| (f64::from(one) * 1e3).round() / 1e3)),
                 "numbers": numbers.map(|(name, now)| (name.clone(), Value::from(*now))).collect::<Value>(),
             })
@@ -891,7 +958,7 @@ impl Told {
             let tick = match line.kind {
                 // One tick later the hero can be somewhere else again.
                 Kind::Death => line.tick.saturating_sub(1),
-                Kind::Stuck => line.tick.midpoint(line.until),
+                Kind::Stuck | Kind::Idle => line.tick.midpoint(line.until),
                 _ => line.tick,
             };
             all.push((worth, tick, line.what()));

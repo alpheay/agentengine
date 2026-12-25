@@ -21,6 +21,10 @@ pub struct Moment<G: Game> {
     loads: u32,
 }
 impl<G: Game> Moment<G> {
+    /// Of a game that somebody else plays, with what a bot has in its hands there.
+    pub fn of(host: &Host<G>, hands: Move, pointer: Vec2) -> Self {
+        Self { inner: host.session.moment(), hands, pointer, loads: 0 }
+    }
     pub fn game(&self) -> &G {
         &self.inner.game
     }
@@ -50,6 +54,10 @@ impl Pulse {
         if let Ok(mut own) = self.0.lock() {
             *own = since;
         }
+    }
+    /// Whether the present tick has lasted for longer than this.
+    pub fn lasts(&self, time: Duration) -> bool {
+        self.0.lock().is_ok_and(|since| since.is_some_and(|since| since.elapsed() > time))
     }
 }
 
@@ -86,6 +94,12 @@ impl<G: Game> Runner<G> {
             .map_err(|fault| Fault { cause: format!("{} in `Game::new`", fault.cause), ..fault })??;
         let mut runner = Self::around(game, base, seed)?;
         runner.host.session.begins(scene);
+        Ok(runner)
+    }
+    /// A copy of a game that has begun.
+    pub fn at(start: &Moment<G>, base: Base) -> Result<Self> {
+        let mut runner = Self::around(start.game().clone(), base, start.inner.seed)?;
+        runner.back_to(start);
         Ok(runner)
     }
     fn around(game: G, base: Base, seed: u64) -> Result<Self> {
@@ -180,7 +194,9 @@ impl<G: Game> Runner<G> {
     /// The hands do it, and the ticks pass.
     pub fn play(&mut self, one: &Move) -> Played {
         let mut played = Played::default();
-        if let Err(fault) = guard(|| self.begin_move(one, &mut played)).and_then(|done| done) {
+        if let Err(fault) = guard(|| begin(&mut self.host, &mut self.hands, &mut self.pointer, one, &mut played.sent))
+            .and_then(|done| done)
+        {
             // A panic of the interface has its place. What a widget refuses has none.
             if fault.cause.contains("panicked") || fault.cause.contains("Game::ui") {
                 played.broken = Some(fault);
@@ -222,40 +238,6 @@ impl<G: Game> Runner<G> {
         played
     }
 
-    fn begin_move(&mut self, one: &Move, played: &mut Played) -> Result<()> {
-        let before = std::mem::take(&mut self.hands);
-        self.hands = Move { axes: one.axes.clone(), held: one.held.clone(), ..Move::default() };
-        let host = &mut self.host;
-        for (name, _) in before.axes.iter().filter(|(name, _)| !one.axes.iter().any(|(own, _)| own == name)) {
-            host.session.controls.push(name, Some(0.))?;
-        }
-        for name in before.held.iter().filter(|name| !one.held.contains(name)) {
-            host.key(name, false, None)?;
-        }
-        let mut done = Ok(());
-        if let Some((path, act)) = &one.act {
-            match host.act(path, act.clone()) {
-                Ok(commands) => played.sent += commands.len(),
-                Err(fault) => done = Err(fault),
-            }
-        }
-        if let Some(at) = one.point {
-            self.pointer = at;
-            host.pointer(at)?;
-        }
-        for (name, value) in one.axes.iter().filter(|axis| !before.axes.contains(axis)) {
-            host.session.controls.push(name, Some(*value))?;
-        }
-        for name in one.held.iter().filter(|name| !before.held.contains(name)) {
-            host.key(name, true, None)?;
-        }
-        for name in &one.taps {
-            let answer = host.key(name, true, Some(1))?;
-            played.sent += answer["commands"].as_array().map_or(0, Vec::len);
-        }
-        done
-    }
-
     /// Several moves, up to the first that breaks the game. Returns the last answer.
     pub fn play_all(&mut self, moves: &[Move]) -> Played {
         let mut last = Played::default();
@@ -288,4 +270,45 @@ impl<G: Game> Runner<G> {
         }
         all
     }
+}
+
+/// The hands do what a move asks for, before its first tick. `hands` is what they did before, and `sent` counts the
+/// commands of the interface.
+pub fn begin<G: Game>(
+    host: &mut Host<G>,
+    hands: &mut Move,
+    pointer: &mut Vec2,
+    one: &Move,
+    sent: &mut usize,
+) -> Result<()> {
+    let before = std::mem::take(hands);
+    *hands = Move { axes: one.axes.clone(), held: one.held.clone(), ..Move::default() };
+    for (name, _) in before.axes.iter().filter(|(name, _)| !one.axes.iter().any(|(own, _)| own == name)) {
+        host.session.controls.push(name, Some(0.))?;
+    }
+    for name in before.held.iter().filter(|name| !one.held.contains(name)) {
+        host.key(name, false, None)?;
+    }
+    let mut done = Ok(());
+    if let Some((path, act)) = &one.act {
+        match host.act(path, act.clone()) {
+            Ok(commands) => *sent += commands.len(),
+            Err(fault) => done = Err(fault),
+        }
+    }
+    if let Some(at) = one.point {
+        *pointer = at;
+        host.pointer(at)?;
+    }
+    for (name, value) in one.axes.iter().filter(|axis| !before.axes.contains(axis)) {
+        host.session.controls.push(name, Some(*value))?;
+    }
+    for name in one.held.iter().filter(|name| !before.held.contains(name)) {
+        host.key(name, true, None)?;
+    }
+    for name in &one.taps {
+        let answer = host.key(name, true, Some(1))?;
+        *sent += answer["commands"].as_array().map_or(0, Vec::len);
+    }
+    done
 }

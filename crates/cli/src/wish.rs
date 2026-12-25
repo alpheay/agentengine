@@ -76,7 +76,10 @@ pub fn film(args: &mut Args, view: Value, overlays: Vec<String>) -> Result<Value
 /// How many ticks pass in these steps at least.
 pub fn ticks(steps: &[Step]) -> u64 {
     let of = |step: &Step| match &step.action {
-        Action::Step { count, .. } | Action::Press { count, .. } | Action::Send { count: Some(count), .. } => *count,
+        Action::Step { count, .. }
+        | Action::Bot { count, .. }
+        | Action::Press { count, .. }
+        | Action::Send { count: Some(count), .. } => *count,
         Action::Repeat { count, steps } => count.saturating_mul(ticks(steps)),
         Action::Motion { steps, .. } => ticks(steps),
         Action::If { then, other, .. } => ticks(then).min(ticks(other)),

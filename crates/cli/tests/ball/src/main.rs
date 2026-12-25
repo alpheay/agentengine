@@ -298,6 +298,15 @@ impl SimSide for Game {
                 Ok(json!({"errors": faults.collect::<Vec<_>>()}))
             }
             "controls" => Ok(json!(["space", "left", "right"])),
+            // It lets one tick pass, and then another one.
+            "bot" => {
+                self.step();
+                let text = ["a bot that is `good` has won after 0 s", "    3   0:00  won"];
+                Ok(match args["ticks"].is_null() {
+                    true => json!({"steps": 2, "end": "won", "quiet": false, "text": text}),
+                    false => json!({"steps": 1, "unfinished": true}),
+                })
+            }
             "where" => Ok(json!({"root": self.root, "given": args})),
             _ => return None,
         })

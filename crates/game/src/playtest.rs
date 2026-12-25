@@ -9,6 +9,7 @@ mod archive;
 mod checks;
 mod diary;
 mod explore;
+pub(crate) mod guest;
 mod heads;
 mod map;
 pub(crate) mod moves;
@@ -186,7 +187,7 @@ fn together<G: Game, T: Send>(
         while left.load(Relaxed) > 0 {
             std::thread::sleep(Duration::from_millis(20));
             for (me, pulse) in pulses.iter().enumerate() {
-                if pulse.0.lock().is_ok_and(|since| since.is_some_and(|since| since.elapsed() > FOREVER)) {
+                if pulse.lasts(FOREVER) {
                     hang(me);
                 }
             }
@@ -253,7 +254,6 @@ fn ground<G: Game>(folder: &Path, options: &Options) -> Result<Ground<G>> {
     // As at any other start.
     crate::files::Files::new(folder, &settings.tables).read(true);
     let base = Base::open::<G>(folder)?;
-    let paths: Arc<RwLock<Paths>> = Arc::default();
     let first = Runner::<G>::begin(base.clone(), options.scene.as_deref(), options.seed)?;
     let mut rules = Rules::default();
     for (own, text) in [
@@ -265,17 +265,20 @@ fn ground<G: Game>(folder: &Path, options: &Options) -> Result<Ground<G>> {
     ] {
         *own = text.as_ref().map(|text| Rule::parse(text, first.game())).transpose()?;
     }
-    let said = ask(first.game(), &Rules::default(), None).0;
+    let (rules, paths) = marks(first.game(), rules);
+    Ok(Ground { settings, base, rules, paths, first })
+}
+
+/// What counts in a game, as far as nobody has said it, and where its parts have their names.
+fn marks<G: Game>(game: &G, mut rules: Rules) -> (Rules, Arc<RwLock<Paths>>) {
+    let said = ask(game, &Rules::default(), None).0;
     rules.guess::<G>(&said);
-    if let (Some(world), Ok(mut paths)) = (first.game().world(), paths.write())
-        && let Some(place) = brief::place(first.game(), world)
-    {
+    let mut paths = Paths::default();
+    if let Some(place) = game.world().and_then(|world| brief::place(game, world)) {
         paths.world = format!("{place}/");
     }
-    if let Ok(mut paths) = paths.write() {
-        paths.without.extend(rules.deaths.iter().map(|rule| rule.path.clone()));
-    }
-    Ok(Ground { settings, base, rules, paths, first })
+    paths.without.extend(rules.deaths.iter().map(|rule| rule.path.clone()));
+    (rules, Arc::new(RwLock::new(paths)))
 }
 
 /// Play the game in all ways, and tell what came out.

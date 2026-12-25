@@ -879,6 +879,11 @@ impl Controls {
         self.motion += at - self.pointer;
         self.pointer = at;
     }
+    /// It was somewhere else only for a while, and that was no motion.
+    #[cfg(not(feature = "packaged"))]
+    pub(crate) fn put_pointer(&mut self, at: Vec2) {
+        self.pointer = at;
+    }
     /// The mouse moves by so many points while the game has captured it.
     pub(crate) fn turn(&mut self, by: Vec2) {
         self.motion += by;

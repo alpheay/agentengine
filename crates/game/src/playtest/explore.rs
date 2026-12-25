@@ -202,6 +202,10 @@ const FAR_AWAY: f32 = 1e6;
 /// A tick that takes this long is looked at again later.
 const SLOW: Duration = Duration::from_millis(5);
 
+/// Gets what the hands have done, the game after it, and whether [`Game::playtest`] has said what a player would do. It
+/// says whether it wants to hear more.
+pub type Follower<G> = Box<dyn FnMut(&[Move], &Runner<G>, bool) -> bool>;
+
 pub struct Explorer<'a, G: Game> {
     pub shared: &'a Shared<G>,
     me: usize,
@@ -216,8 +220,8 @@ pub struct Explorer<'a, G: Game> {
     played: (u64, u64),
     /// The game knows what to do, at least in some states.
     plans: bool,
-    /// Somebody who follows a game while it is played gets what the hands do.
-    pub follower: Option<std::sync::mpsc::Sender<Vec<Move>>>,
+    /// Somebody who follows a game while it is played.
+    pub follower: Option<Follower<G>>,
     /// Keys that only open a page, once somebody has asked.
     pub pages: Option<Vec<String>>,
     /// Where others can help it to think.
@@ -243,10 +247,14 @@ pub fn name_of(fault: &Fault) -> String {
 impl<'a, G: Game> Explorer<'a, G> {
     /// `me` is the number of the bot.
     pub fn new(shared: &'a Shared<G>, me: usize, seed: u64, pulse: Option<Arc<Pulse>>) -> Result<Self> {
-        let mut runner = Runner::begin(shared.base(), shared.roots[0].scene.as_deref(), shared.roots[0].seed)?;
+        let runner = Runner::begin(shared.base(), shared.roots[0].scene.as_deref(), shared.roots[0].seed)?;
+        Ok(Self::with(shared, me, runner, seed, pulse))
+    }
+    /// The same with a game that has begun.
+    pub fn with(shared: &'a Shared<G>, me: usize, mut runner: Runner<G>, seed: u64, pulse: Option<Arc<Pulse>>) -> Self {
         runner.pulse = pulse;
         let eyes = Eyes::new(shared.paths.clone(), runner.host.session.base());
-        Ok(Self {
+        Self {
             shared,
             me,
             runner,
@@ -260,7 +268,7 @@ impl<'a, G: Game> Explorer<'a, G> {
             follower: None,
             pages: None,
             heads: Arc::default(),
-        })
+        }
     }
 
     /// What the present state looks like.

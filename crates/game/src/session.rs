@@ -14,6 +14,8 @@ use crate::look::Flash;
 use crate::pages::Lent;
 use crate::places::Places;
 use crate::plane;
+#[cfg(not(feature = "packaged"))]
+use crate::player::Profile;
 use crate::player::{Kept, Player, Preferences};
 use crate::recording::{self, Begun, Course, same_scenes, unwrap, wrap};
 use crate::rig;
@@ -146,6 +148,8 @@ pub struct Moment<G: Game> {
     controls: std::sync::Mutex<Controls>,
     aimed: Option<Eye>,
     saves: Saves,
+    /// A page of settings can change it, and then the interface is another one.
+    profile: Profile,
 }
 
 /// What the graphics card needs beside a composed picture.
@@ -914,6 +918,7 @@ impl<G: Game> Session<G> {
             controls: std::sync::Mutex::new(self.controls.clone()),
             aimed: self.aimed,
             saves: self.saves.borrow().kept(),
+            profile: self.player.profile.clone(),
         }
     }
     /// Go on from there. For somebody who only plays: nothing is recorded, and saved games stay in memory.
@@ -929,6 +934,7 @@ impl<G: Game> Session<G> {
         }
         self.aimed = moment.aimed;
         self.saves = shared(moment.saves.clone());
+        self.player.profile.clone_from(&moment.profile);
         self.unseen.clear();
         self.edited();
         self.trail.begin(self.state.game.world(), self.tick);
@@ -1127,6 +1133,18 @@ impl<G: Game> Session<G> {
         let keys = self.usual.changes(bindings);
         self.player.change(|profile| profile.keys.clone_from(&keys));
         self.take_keys(keys);
+    }
+
+    /// Somebody else has played for a while, and the settings of the player are none of their business.
+    #[cfg(not(feature = "packaged"))]
+    pub(crate) fn settle(&mut self, settings: &Profile) {
+        if self.player.profile.preferences != settings.preferences {
+            self.player.change(|profile| profile.preferences = settings.preferences);
+        }
+        if self.player.profile.keys != settings.keys {
+            self.player.change(|profile| profile.keys.clone_from(&settings.keys));
+            self.take_keys(settings.keys.clone());
+        }
     }
 
     fn rebind(&mut self, changes: Vec<(String, Vec<String>)>) {

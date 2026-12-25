@@ -16,7 +16,7 @@ const SAME: &[(&str, &[&str])] = &[
     ("critic", &["criticise", "criticize", "critique", "judge", "review", "rate"]),
     ("test", &["tests"]),
     ("compare", &["diff"]),
-    ("playtest", &["bots", "bot", "fuzz", "explore", "balance", "monkey", "autoplay"]),
+    ("playtest", &["bots", "fuzz", "explore", "balance", "monkey", "autoplay"]),
     ("log", &["logs", "events", "output"]),
     ("step", &["tick", "ticks", "steps", "advance"]),
     ("state", &["get", "show", "print", "read", "query"]),

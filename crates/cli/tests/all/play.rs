@@ -142,6 +142,16 @@ fn a_script_decides_by_what_is_there() {
     );
 }
 
+#[test]
+fn a_bot_plays_as_a_step_of_a_script() {
+    let game = Project::new();
+    game.good(&["run"]);
+    // It answers in parts, and is no reason to say nothing of the others.
+    let said = game.good(&["do", "repeat 2 { bot 10s --skill good }; state ball/at"]);
+    says(&said, &["tick 2: a bot that is `good` has won after 0 s\n    3   0:00  won\ntick 4: a bot", "ball/at = 0"]);
+    says(&game.bad(2, &["bot soon"]), &["`soon`"]);
+}
+
 /// As in `agentengine do SCRIPT | head -1`.
 #[test]
 fn a_script_goes_on_when_nobody_reads_it() {

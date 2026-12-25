@@ -18,7 +18,7 @@ const TIMES: usize = 4;
 const NEAR: usize = 6;
 
 /// Such as `5 s` or `0.1 s`.
-fn seconds(ticks: usize) -> String {
+pub(crate) fn seconds(ticks: usize) -> String {
     format!("{} s", (ticks as f64 * Tick::DT * 10.).round() / 10.)
 }
 

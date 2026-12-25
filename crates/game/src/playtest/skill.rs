@@ -10,11 +10,19 @@ use super::sense::{Code, Id};
 use super::{HashMap, HashSet};
 use crate::bot::Plan;
 use crate::game::{Game, Mouse};
-use agentengine_core::{Result, Vec2, Vec3};
+use agentengine_core::{Fault, Result, Vec2, Vec3};
+use agentengine_reflect::closest;
 use agentengine_world::Random;
 use std::collections::BinaryHeap;
 use std::sync::Arc;
 use std::time::Instant;
+
+/// The number of a skill by its name.
+pub fn skill(name: &str) -> Result<usize> {
+    let names = SKILLS.map(|skill| skill.name);
+    let found = names.iter().position(|own| *own == name);
+    found.ok_or_else(|| Fault::new(format!("there is no skill `{name}`")).fix(closest(name, names.into_iter())))
+}
 
 /// How well somebody plays.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -853,6 +861,10 @@ const DEATH: f64 = 1500.;
 pub struct Play<'a, G: Game> {
     pub worth: &'a Worth,
     pub skill: Skill,
+    /// What they did last.
+    hands: Move,
+    /// It was won and lost before they came.
+    over: (bool, bool),
     /// Where this run was already, for a game in which nobody knows the way.
     been: HashMap<(u64, Option<[i32; 3]>), u32>,
     pressed: HashMap<Name, u32>,
@@ -866,6 +878,8 @@ pub struct Play<'a, G: Game> {
     /// Keys that load a level, and then also those that open a page. Nobody tries those in the head.
     slow: Vec<String>,
     knows_pages: bool,
+    /// Axes that lead nowhere, once somebody has asked: they turn the view up and down, or aim.
+    views: Option<Vec<String>>,
     /// For somebody who has a place to go to.
     walk: Walk,
     /// For so many ticks nothing has come of what the hands do.
@@ -881,9 +895,13 @@ impl<'a, G: Game> Play<'a, G> {
     pub fn new(worth: &'a Worth, skill: Skill, seen: &Seen) -> Self {
         let (been, pressed, slow, knows_pages, walk, idle, planned, is_there, given, since, turn, kind) =
             Default::default();
+        let (hands, over, views) = Default::default();
         Self {
             worth,
             skill,
+            hands,
+            over,
+            views,
             been,
             pressed,
             slow,
@@ -911,16 +929,34 @@ impl<'a, G: Game> Play<'a, G> {
         until: Instant,
     ) -> Result<Run> {
         explorer.runner.back_to(start);
-        let mut run = Run { skill: number, seed: start.inner.seed, ..Run::default() };
         let seen = explorer.look_well()?;
+        Self::sit(explorer, worth, skill, &seen).go(explorer, number, limit, Some(until))
+    }
+
+    /// Somebody who begins to play in the state that is seen.
+    pub fn sit(explorer: &Explorer<G>, worth: &'a Worth, skill: Skill, seen: &Seen) -> Self {
         let slow = explorer.shared.keys.lock().map(|keys| keys.slow()).unwrap_or_default();
-        let mut play = Self { slow, ..Self::new(worth, skill, &seen) };
-        let mut hands = Move::default();
+        Self { slow, ..Self::new(worth, skill, seen) }
+    }
+    /// They go on in a game that somebody else has begun, and know what they have learned. The keys are up. Where it is won
+    /// or lost already they have something else to do there.
+    pub fn again(&mut self, seen: Seen) -> &mut Self {
+        self.over = (seen.said.won == Some(true), seen.said.lost == Some(true));
+        self.last = seen;
+        self.turn.clear();
+        self
+    }
+
+    /// Play on from the present state, up to the end or for so many ticks.
+    pub fn go(&mut self, explorer: &mut Explorer<G>, number: usize, limit: u32, until: Option<Instant>) -> Result<Run> {
+        let (skill, worth) = (self.skill, self.worth);
+        let play = self;
+        let mut run = Run { skill: number, seed: explorer.runner.host.session.seed, ..Run::default() };
         let first = play.last.said.deaths.unwrap_or(0);
         let mut trail = 0;
         let mut level = explorer.shared.level(explorer.runner.game(), 1);
         while run.ticks < limit {
-            if Instant::now() > until {
+            if until.is_some_and(|until| Instant::now() > until) {
                 run.cut = true;
                 break;
             }
@@ -928,6 +964,7 @@ impl<'a, G: Game> Play<'a, G> {
             // The hands are still busy with what was decided before.
             let off = explorer.policy.random.whole(0, i64::from(skill.unsure) * 2) as u32;
             let delay = (skill.late + off).saturating_sub(skill.unsure);
+            let hands = play.hands.clone();
             let mut played = play.meanwhile(&hands, delay);
             // What is tried in the head has an interface of its own. The game that goes on keeps what has the focus there.
             // And what the pointer points to, because looking where to aim moves it.
@@ -973,10 +1010,13 @@ impl<'a, G: Game> Play<'a, G> {
                 ends |= done.broken.is_some() || done.quit;
             }
             run.moves.extend(played.iter().cloned());
-            if let Some(follower) = &explorer.follower {
-                let _ = follower.send(played.clone());
+            if let Some(mut follower) = explorer.follower.take() {
+                if !follower(&played, &explorer.runner, play.planned) {
+                    break;
+                }
+                explorer.follower = Some(follower);
             }
-            hands = played.pop().unwrap_or_default();
+            play.hands = played.pop().unwrap_or_default();
             let now = explorer.look_well()?;
             let deaths = now.said.deaths.unwrap_or(0).saturating_sub(first);
             if deaths > run.died {
@@ -1019,7 +1059,7 @@ impl<'a, G: Game> Play<'a, G> {
                 run.deaths.extend(before.filter(|_| new).map(|at| (level, at)));
                 run.died = run.died.max(1);
             }
-            if run.won || run.lost || ends {
+            if run.won && !play.over.0 || run.lost && !play.over.1 || ends {
                 break;
             }
         }
@@ -1101,6 +1141,10 @@ impl<'a, G: Game> Play<'a, G> {
         }
         let mut way = plan(explorer.runner.game(), self.last.place, &mut explorer.policy.random);
         self.planned |= !way.is_empty();
+        // Only somebody who gets on can tell which axes have a part in it.
+        if way.go.is_some() && self.views.is_none() && self.walk.fast > 0. {
+            self.views = Some(self.views(explorer));
+        }
         self.is_there = false;
         if way.says_how() {
             // The hands follow later, and everybody thinks of where they are then: whoever runs to an edge jumps there.
@@ -1173,7 +1217,7 @@ impl<'a, G: Game> Play<'a, G> {
         if let Some(goal) = plan.go
             && self.walk.goes_well(seen.place, goal, explorer.runner.tick())
         {
-            return Ok(with(Move { ticks: self.skill.every, ..free }, plan, aim));
+            return Ok(self.level(with(Move { ticks: self.skill.every, ..free }, plan, aim), plan));
         }
         // To walk to a place needs no thinking.
         let (count, ahead) = if plan.go.is_some() { (6, 16) } else { (usize::MAX, self.skill.ahead) };
@@ -1283,7 +1327,7 @@ impl<'a, G: Game> Play<'a, G> {
         if let Some((name, _)) = &one.act {
             *self.pressed.entry(name.clone()).or_default() += 1;
         }
-        Ok(one)
+        Ok(self.level(one, plan))
     }
 
     /// The buttons of a menu. Those that were not pressed in this run come first.
@@ -1333,6 +1377,46 @@ impl<'a, G: Game> Play<'a, G> {
             is_page
         };
         keys.filter(opens).cloned().collect()
+    }
+
+    /// Axes that turn only the view: they do something, and make no difference to where somebody comes, neither alone nor
+    /// with one of the others.
+    fn views(&self, explorer: &mut Explorer<G>) -> Vec<String> {
+        let axes = &self.last.heard.axes;
+        let from = explorer.runner.moment();
+        let mut goes = |hands: &[(&String, f64)]| {
+            let axes = hands.iter().map(|(name, value)| (name.as_str().into(), *value)).collect();
+            explorer.runner.play(&Move { axes, ..Move::wait(30) });
+            let end = (explorer.glance().place, explorer.runner.host.session.hash());
+            explorer.runner.back_to(&from);
+            end
+        };
+        let mut is_view = |axis: &&String| {
+            let mut held = vec![Vec::new()];
+            held.extend(axes.iter().filter(|own| own != axis).flat_map(|own| [vec![(own, 1.)], vec![(own, -1.)]]));
+            let (mut turns, mut leads) = (false, false);
+            for hands in held {
+                let without = goes(&hands);
+                for value in [1., -1.] {
+                    let with = goes(&[&hands[..], &[(*axis, value)]].concat());
+                    turns |= with.1 != without.1;
+                    leads |= with.0.zip(without.0).is_none_or(|(a, b)| a.distance_to(b) > 1e-3);
+                    if leads {
+                        return false;
+                    }
+                }
+            }
+            turns
+        };
+        axes.iter().filter(|axis| is_view(axis)).cloned().collect()
+    }
+    /// Whoever goes to a place does not need those, and would look at the sky all the way.
+    fn level(&self, mut one: Move, plan: &Plan) -> Move {
+        if let (Some(views), Some(_)) = (&self.views, plan.go) {
+            let is_view = |name: &Name| views.iter().any(|own| **own == **name);
+            one.axes.retain(|(name, _)| !is_view(name) || plan.push.iter().any(|(own, _)| **own == **name));
+        }
+        one
     }
 
     /// Something else than this.

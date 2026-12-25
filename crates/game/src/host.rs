@@ -42,6 +42,9 @@ pub struct Host<G: Game> {
     pub tape: Option<Box<crate::tape::Tape<G>>>,
     /// The last ticks, so that they can be seen again, see [`Host::remember`].
     pub history: Option<Box<crate::tape::Tape<G>>>,
+    /// The bot that plays for a while when a script says so.
+    #[cfg(not(feature = "packaged"))]
+    pub guest: Option<Box<crate::playtest::guest::Guest<G>>>,
     graphics: Graphics,
     /// Of the window, or of a picture that names no size.
     pub size: [u32; 2],
@@ -68,6 +71,8 @@ impl<G: Game> Host<G> {
             film: None,
             tape: None,
             history: None,
+            #[cfg(not(feature = "packaged"))]
+            guest: None,
             graphics: Graphics::Closed,
             size,
             ear: Ear::Nowhere,
@@ -391,6 +396,11 @@ impl<G: Game> Host<G> {
         at * (1. / crate::frame::scale(self.size, self.session.settings.canvas.into()))
     }
 
+    /// Where the pointer is, in pixels.
+    pub fn pixels_of_pointer(&self) -> Vec2 {
+        self.session.controls.pointer() * crate::frame::scale(self.size, self.session.settings.canvas.into())
+    }
+
     /// The verbs that belong to games made with this crate. `None` if it is none of them.
     pub fn other(&mut self, verb: &str, args: &Value) -> Option<Result<Value>> {
         Some(match verb {
@@ -419,6 +429,8 @@ impl<G: Game> Host<G> {
             "motion" => self.motion_verb(args),
             "film" => self.film_verb(args),
             "back" => self.back_verb(args),
+            #[cfg(not(feature = "packaged"))]
+            "bot" => self.bot_verb(args),
             "critic" => self.critic_verb(args),
             "player" => self.player(args),
             "tune" => self.tune_verb(args),
