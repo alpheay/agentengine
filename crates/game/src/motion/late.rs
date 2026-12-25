@@ -48,7 +48,7 @@ pub fn answers(log: &Log, findings: &mut Vec<Finding>) {
                 "the state was changed just before, and things may still fall or come to rest: let 30 ticks pass after \
                  `set`, and press then"
             } else if answer.busy {
-                "a blow, a fall or a strike went on just then. If the key shall count all the same, end that movement \
+                "a blow, a jump, a fall or a strike went on just then. If the key shall count all the same, end that movement \
                  with it, or keep the key until it is over"
             } else {
                 "do the first bit of it in the tick that gets the command: a pose, a speed, a sound. Look for a \

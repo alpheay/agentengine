@@ -385,7 +385,15 @@ impl<'a> Player<'a> {
                 })
             }
             Action::Call { verb, args } => {
-                let answer = self.call(verb, args.clone())?;
+                let answer = match self.call(verb, args.clone()) {
+                    // A game with a frame of its own around the engine knows keys, and not what holds them.
+                    Err(problem)
+                        if ["hold", "release"].contains(&verb.as_str()) && problem.cause.contains("unknown verb") =>
+                    {
+                        self.call("input", json!({"kind": "key", "name": args["name"], "down": verb == "hold"}))?
+                    }
+                    answer => answer?,
+                };
                 let show = match verb.as_str() {
                     "inspect" => show::seen,
                     "tune" if args["do"] == "changes" => show::changes,

@@ -177,7 +177,8 @@ test [NAME] [--jobs N]
     ("record", "\
 record FILE SCRIPT [--won] [--replace] [--scene NAME]
                                    play a script in the running game and keep it as a recording. It goes on from
-                                   where the game is, or begins anew in a scene
+                                   where the game is, or begins anew in a scene. A script with a line `start ..`
+                                   gets a new game with these options
 record --again [FILE ..]           play the commands of recordings again, in the game as it is now
 record start [FILE] | record stop [FILE]     the same as steps
   A recording holds the first state, every command and a hash of the state after the ticks. Written to

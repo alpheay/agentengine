@@ -78,6 +78,17 @@ platformer::show(&mut self.world, step, &told);         // Dust and sounds. Leav
 step.physics2(&mut self.world, &mut self.physics);
 health::step(&mut self.world);
 
+// --- For the bots of `playtest` and `watch`. Without a place to go to they only wander about near the start:
+fn playtest(&self, bot: &mut Bot) {
+    bot.won(self.won);
+    if let Some((player, _)) = self.world.all::<Platformer>().find(|(_, one)| one.player) {
+        bot.player(player, &self.world);
+        bot.progress(self.world.get::<Transform2>(player).map_or(0., |place| place.position.x));
+        bot.go(Vec2::new(60., 3.));          // The end of the level, or the next flag, key or door on the way there.
+    }
+}
+// They wait for no `lift`: a level that needs one is for the pilot below, and what bots say of it counts for little.
+
 # --- Your own feeling. The forces come out of these numbers:
 platformer = { player = true, speed = 7.5, height = 3.3, least = 1.1, rise = 0.4, fall = 0.33 }
 # `fall` makes it light or heavy: 0.4 floats, 0.33 falls 1.3 times as hard as it rises, 0.3 is heavier (1.6 times) and 0.27

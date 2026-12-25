@@ -325,7 +325,15 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
         }
         "set" => {
             let path = args.need("a path and a value")?.text;
-            Action::Set { path, text: joined(args)?.ok_or_else(|| args.wrong("`set` needs a value".into()))? }
+            let mut value = args.rest()?;
+            // Whoever writes `expect a == 1` also writes `set a = 1`.
+            if value.first().is_some_and(|word| !word.quoted && word.text == "=") && value.len() > 1 {
+                value.remove(0);
+            }
+            if value.is_empty() || !value[0].quoted && value[0].text == "=" {
+                return Err(args.wrong("`set` needs a value".into()));
+            }
+            Action::Set { path, text: together(&value) }
         }
         "send" => {
             let count = args.number("--for")?;
@@ -447,11 +455,19 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
         }
         "hold" | "release" => plain(name, json!({"name": key(args)?})),
         "axis" => {
-            let axis = args.need("the name of an axis and a number from -1 to 1")?.text;
-            let value = args.maybe()?.map(|word| {
-                word.text.parse::<f64>().map_err(|_| args.wrong(format!("`{}` is no number from -1 to 1", word.text)))
-            });
-            plain(name, json!({"name": axis, "value": value.transpose()?}))
+            let mut words = args.rest()?;
+            let last = words.last().map(|word| word.text.clone()).unwrap_or_default();
+            // The stick of a pad has a name of several words, as for `press`: `axis pad left x 1`.
+            let value = last.parse::<f64>().ok().filter(|_| words.len() > 1);
+            if value.is_some() {
+                words.pop();
+            } else if words.len() > 1 && words[0].text != "pad" {
+                return Err(args.wrong(format!("`{last}` is no number from -1 to 1")));
+            }
+            if words.is_empty() {
+                return Err(args.wrong("it needs the name of an axis and a number from -1 to 1".into()));
+            }
+            plain(name, json!({"name": together(&words).text, "value": value}))
         }
         "click" => {
             let button = args.text("--button")?.unwrap_or_else(|| "left".into());
@@ -822,6 +838,9 @@ mod tests {
         assert_eq!(one("release jump"), call("release", json!({"name": "jump"})));
         assert_eq!(one("axis right -0.5"), call("axis", json!({"name": "right", "value": -0.5})));
         assert_eq!(one("axis right"), call("axis", json!({"name": "right", "value": null})));
+        assert_eq!(one("axis pad left x 1"), call("axis", json!({"name": "pad left x", "value": 1.0})));
+        assert_eq!(one("axis pad left x"), call("axis", json!({"name": "pad left x", "value": null})));
+        assert!(one("axis right far").is_err() && one("axis").is_err());
         let input = json!({"kind": "key", "name": "pad right", "down": true});
         assert_eq!(one("input key pad right down"), call("input", input));
         assert!(one("press").is_err() && one("axis right much").is_err() && one("input key down").is_err());
@@ -854,6 +873,20 @@ mod tests {
         assert_eq!(one("player keys/jump [j]"), call(json!({"path": "keys/jump", "value": ["j"]})));
         assert_eq!(one("player kept/level null"), call(json!({"path": "kept/level", "value": null})));
         assert!(one("player kept/level").unwrap_err().cause.contains("needs a value"));
+    }
+
+    #[test]
+    fn values_are_set() {
+        let set = |path: &str, text: &str| Ok(Action::Set { path: path.into(), text: text.into() });
+        for text in ["set a/b 2.5", "set a/b = 2.5"] {
+            assert_eq!(one(text), set("a/b", "2.5"), "{text}");
+        }
+        assert_eq!(one("set a/b = [1, 2]"), set("a/b", "[1, 2]"));
+        assert_eq!(
+            one("set a/b \"=\""),
+            Ok(Action::Set { path: "a/b".into(), text: Word { text: "=".into(), quoted: true } })
+        );
+        assert!(one("set a/b =").is_err() && one("set a/b").is_err());
     }
 
     #[test]

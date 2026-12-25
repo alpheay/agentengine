@@ -6,7 +6,7 @@ use crate::out::Context;
 use crate::problem::{Problem, Result, closest};
 use crate::{calls, suite, turn};
 use serde_json::{Value, json};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// How long the bot may think when nobody says it. Most games are over long before.
 const USUAL: Duration = Duration::from_secs(30);
@@ -94,6 +94,7 @@ pub fn run(context: &mut Context, args: &mut Args) -> Result<()> {
     }
     wish.options["watch"]["all"] = (context.most == usize::MAX).into();
     let built = compile::build(context, &wish.target)?;
+    let began = Instant::now();
     // Whoever says how long the bot thinks has said how long to wait.
     let mut patient = context.part(context.folder.clone(), Some(wish.time + REST));
     patient.json = context.json;
@@ -121,6 +122,10 @@ pub fn run(context: &mut Context, args: &mut Args) -> Result<()> {
     if let Some(file) = answer["picture"].as_str() {
         text.push(format!("               {file}"));
         context.pictures.push(built.root.join(file));
+    }
+    let took = began.elapsed().as_secs();
+    if !is_one && took >= 30 && wish.options["limit"].is_null() {
+        text.push(format!("It took {took} s. `--limit 3m` ends each game sooner, and `--time 45s` all of them"));
     }
     answer.as_object_mut().into_iter().for_each(|all| drop(all.remove("text")));
     context.answer(text, &answer, "`--all` shows all, `--json` has every number");
