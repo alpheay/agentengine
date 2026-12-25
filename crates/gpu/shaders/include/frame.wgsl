@@ -170,7 +170,8 @@ fn lamp_cell(point: vec3f) -> vec2u {
     }
     let grid = frame.lamp_grid.xyz;
     let w = frame.clip[2].w * point.z + frame.clip[3].w;
-    let picture = vec2f(frame.clip[0].x * point.x, -frame.clip[1].y * point.y) / w * 0.5 + 0.5;
+    let at = vec2f(frame.clip[0].x, frame.clip[1].y) * point.xy + frame.clip[2].xy * point.z + frame.clip[3].xy;
+    let picture = at * vec2f(1.0, -1.0) / w * 0.5 + 0.5;
     let slice = log2(max(depth, 1e-6)) * frame.lamp_depth.x + frame.lamp_depth.y;
     let cell = vec3u(clamp(vec3f(picture * vec2f(grid.xy), slice), vec3f(0.0), vec3f(grid) - 1.0));
     let index = (cell.z * grid.y + cell.y) * grid.x + cell.x;

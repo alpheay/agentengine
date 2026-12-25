@@ -14,6 +14,8 @@ struct Material {
     dark: vec4f,
     bright: vec4f,
     halo: f32,
+    // Where in a larger picture this one begins, and how large it is there.
+    part: vec4f,
 }
 @group(1) @binding(0) var<storage, read> materials: array<Material>;
 
@@ -46,7 +48,7 @@ fn even(uv: vec2f, level: i32) -> vec3f {
 // It is as wide in every resolution: what lies between two levels is a mixture of both. The root of each gives a small
 // light a halo that looks like that of a large one, only smaller.
 fn halo(uv: vec2f) -> vec3f {
-    let fit = -log2(frame.pixel.y * 1080.0);
+    let fit = -log2(frame.pixel.y * materials[MATERIAL].part.w * 1080.0);
     let start = i32(floor(fit));
     let last = i32(textureNumLevels(early_second)) - 1;
     var sum = vec3f(0.0);
@@ -91,7 +93,7 @@ fn fragment() {
         let light = clamp(dot(color, vec3f(0.299, 0.587, 0.114)), 0.0, 1.0);
         color *= 1.0 + (1.0 - light) * (1.0 - light) * (m.dark.rgb - 1.0) + light * light * (m.bright.rgb - 1.0);
     }
-    let edge = UV - 0.5;
+    let edge = m.part.xy + UV * m.part.zw - 0.5;
     color *= 1.0 - m.vignette * 2.0 * dot(edge, edge);
     COLOR = vec4f(clamp(color, vec3f(0.0), vec3f(1.0)), 1.0);
 }

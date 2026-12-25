@@ -73,7 +73,7 @@ F1 has [sliders](../../docs/Tuning.md) for all values. `cargo run -- --export di
 
 All verbs of `agentengine-remote`, `ui` and `act`, and: `inspect` (what is visible, where, how much, what hides it, and
 what is heard; `at = [x, y]` for one point), `press`, `hold`, `release`, `axis`, `point`, `controls`, `particles`,
-`player`, `restart`, `marks`, `motion`, `critic`, `drawn` (triangles, draw calls). Views of `shot` and `sheet`: `game`,
+`player`, `restart`, `marks`, `motion`, `film`, `critic`, `drawn` (triangles, draw calls). Views of `shot` and `sheet`: `game`,
 `game+30` (30 ticks later), `all`, `top`, `front`, … or `eye` and `target`, and `effect:fire`, `prefab:coin`: only that,
 on a plain ground. Overlays: `names bounds axes physics nav bones lights grid`, flat `cells collision`. In a window F3
 shows them, F8 is slow, F9 stands still, F10 is one tick, F11 the whole screen, F12 a picture. `--help` tells more.

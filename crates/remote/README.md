@@ -64,7 +64,7 @@ beside it. A line is one JSON object:
 | `stats` | | `ticks`, and `median`, `p99`, `worst` in ms |
 | `quit` | | comes before the game ends |
 | `alive`, `kill` | also when the simulation is stuck | `tick`, `moves`, `requests`; the end of the process |
-| `shot` | `file`, and `size`, `view`, `overlays` if wanted | `file` |
+| `shot` | `file`; if wanted `size`, `view`, `overlays`, and for a part `around` or `crop`, `zoom` | `file` |
 | `sheet` | `file`, `views` | `file` |
 | `reload` | | `errors`: what failed and keeps its old contents |
 | `frame` | | list of `pass`, `ms` |

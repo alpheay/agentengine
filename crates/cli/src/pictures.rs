@@ -1,7 +1,8 @@
 //! Puts pictures side by side, each with its name.
 use crate::problem::{Problem, Result};
+use agentengine_core::sheet::{Grid, tokens};
 use std::fs;
-use std::io::BufWriter;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use zune_jpeg::JpegDecoder;
 use zune_jpeg::zune_core::bytestream::ZCursor;
@@ -11,19 +12,19 @@ use zune_jpeg::zune_core::options::DecoderOptions;
 /// The letters from space to `~`, each in the middle of a cell, drawn once from the font of the engine.
 const LETTERS: &[u8] = include_bytes!("letters.png");
 const LETTER: usize = 20;
-const LABEL: usize = 26;
-const GAP: usize = 8;
+const LABEL: u32 = 26;
+const GAP: u32 = 8;
 const BACK: [u8; 3] = [24, 26, 32];
 
 pub struct Picture {
-    width: usize,
-    height: usize,
+    pub width: usize,
+    pub height: usize,
     /// Red, green and blue.
-    pixels: Vec<u8>,
+    pub pixels: Vec<u8>,
 }
 
 impl Picture {
-    fn read(file: &Path) -> Result<Self> {
+    pub fn read(file: &Path) -> Result<Self> {
         let bytes = fs::read(file).map_err(|e| Problem::file(file, &e))?;
         let wrong = |cause: String| {
             let mut problem = Problem::no(cause);
@@ -97,13 +98,46 @@ impl Picture {
     }
 
     pub fn write(&self, file: &Path) -> Result<()> {
-        let out = fs::File::create(file).map_err(|e| Problem::file(file, &e))?;
-        let mut encoder = png::Encoder::new(BufWriter::new(out), self.width as u32, self.height as u32);
+        fs::write(file, self.png()?).map_err(|e| Problem::file(file, &e))
+    }
+
+    fn png(&self) -> Result<Vec<u8>> {
+        let mut bytes = Vec::new();
+        let mut encoder = png::Encoder::new(&mut bytes, self.width as u32, self.height as u32);
         encoder.set_color(png::ColorType::Rgb);
         encoder.set_depth(png::BitDepth::Eight);
         let written = encoder.write_header().and_then(|mut writer| writer.write_image_data(&self.pixels));
-        written.map_err(|e| Problem::no(format!("{}: {e}", file.display())))
+        written.map_err(|e| Problem::no(e.to_string()))?;
+        Ok(bytes)
     }
+
+    /// As a PNG of no more than so many bytes, for which it gets smaller if that is needed.
+    pub fn bytes(&self, most: usize) -> Result<Vec<u8>> {
+        let mut bytes = self.png()?;
+        let mut size = [self.width, self.height];
+        while bytes.len() > most && size[0].min(size[1]) > 16 {
+            size = size.map(|side| side * 4 / 5);
+            let [width, height] = size;
+            bytes = Self { width, height, pixels: self.whole(width, height) }.png()?;
+        }
+        Ok(bytes)
+    }
+}
+
+/// How large a picture is, without reading all of it.
+pub fn size(file: &Path) -> Option<[u32; 2]> {
+    let mut start = [0; 24];
+    fs::File::open(file).and_then(|mut file| file.read_exact(&mut start)).ok()?;
+    let side = |at: usize| start[at..].first_chunk::<4>().map(|side| u32::from_be_bytes(*side));
+    start.starts_with(b"\x89PNG").then(|| Some([side(16)?, side(20)?])).flatten()
+}
+/// The path of a picture with what stands behind it.
+pub fn named(file: &Path) -> String {
+    format!("{}{}", file.display(), size(file).map(cost).unwrap_or_default())
+}
+/// What stands behind the path of a picture: how large it is, and what a model pays to look at it.
+pub fn cost([width, height]: [u32; 2]) -> String {
+    format!(" ({width}x{height}, ~{} tokens)", tokens([width, height]))
 }
 
 /// The colour of a picture that shows nothing else, such as `#000000`.
@@ -120,21 +154,21 @@ pub fn plain(file: &Path) -> Option<String> {
     same.then(|| format!("#{:02x}{:02x}{:02x}", first[0], first[1], first[2]))
 }
 
-/// The pictures in rows, as large as their number allows. They fill their places, or are there as a `whole`.
+/// The pictures in rows, as large as a model can see so many of them. They fill their places, or are there as a `whole`.
 pub fn sheet(pictures: &[(&str, PathBuf)], whole: bool) -> Result<Picture> {
-    let (columns, width, height) = match pictures.len() {
-        0..2 => (1, 960, 540),
-        2..5 => (2, 640, 360),
-        5..10 => (3, 480, 270),
-        _ => (4, 368, 207),
-    };
-    let rows = pictures.len().div_ceil(columns);
-    let (wide, high) = (columns * (width + GAP) + GAP, rows * (height + LABEL + GAP) + GAP);
+    let all: Vec<Picture> = pictures.iter().map(|(_, file)| Picture::read(file)).collect::<Result<_>>()?;
+    // The shape that most have.
+    let mut shapes: Vec<[usize; 2]> = all.iter().map(|one| [one.width, one.height]).collect();
+    shapes.sort_by_key(|[width, height]| width * 1000 / height.max(&1));
+    let shape = shapes.get(shapes.len() / 2).copied().unwrap_or([1280, 720]).map(|side| side as f64);
+    let grid = Grid::new(all.len(), shape, 1., GAP, LABEL);
+    let [wide, high] = grid.size(all.len(), GAP, LABEL).map(|side| side as usize);
+    let ([width, height], columns) = (grid.cell.map(|side| side as usize), grid.columns);
+    let (gap, label) = (GAP as usize, LABEL as usize);
     let mut sheet = Picture { width: wide, height: high, pixels: BACK.repeat(wide * high) };
     let letters = Letters::read()?;
-    for (i, (name, file)) in pictures.iter().enumerate() {
-        let (left, top) = (GAP + i % columns * (width + GAP), GAP + i / columns * (height + LABEL + GAP));
-        let picture = Picture::read(file)?;
+    for (i, ((name, _), picture)) in pictures.iter().zip(&all).enumerate() {
+        let (left, top) = (gap + i % columns * (width + gap), gap + i / columns * (height + label + gap));
         let picture = if whole { picture.whole(width, height) } else { picture.scaled(width, height) };
         for (row, line) in picture.chunks_exact(width * 3).enumerate() {
             let at = ((top + row) * wide + left) * 3;
@@ -232,6 +266,7 @@ mod tests {
     #[test]
     fn names_can_be_read() {
         let letters = Letters::read().unwrap();
+        const LABEL: usize = super::LABEL as usize;
         let mut sheet = Picture { width: 200, height: LABEL, pixels: BACK.repeat(200 * LABEL) };
         letters.write(&mut sheet, "feel/i", 0, 0, 200);
         let light = |x: usize| (0..LABEL).any(|y| sheet.pixels[(y * 200 + x) * 3] > 150);

@@ -531,7 +531,7 @@ mod tests {
         Shape { pose: Pose { origin: at, ..Default::default() }, near: far / 64., far, cone: None }
     }
     fn camera(eye: V3) -> Frustum {
-        Frustum::new(&Pose { origin: eye, ..Default::default() }, 1.2, 0.7, 0.05, 500., false)
+        Frustum::new(&Pose { origin: eye, ..Default::default() }, 1.2, 0.7, [0.; 2], 0.05, 500., false)
     }
     fn wanted(ids: &[NodeId], shape: impl Fn(usize) -> Shape, pixels: impl Fn(usize) -> f64) -> Vec<Wanted> {
         ids.iter().enumerate().map(|(i, id)| Wanted::new(*id, shape(i), pixels(i), 0.01)).collect()

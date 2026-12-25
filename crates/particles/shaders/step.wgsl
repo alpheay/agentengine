@@ -266,10 +266,10 @@ fn touch(m: ptr<function, Move>, before: vec3f, h: f32, plane: vec4f, radius: f3
 fn unproject(ndc: vec2f, z: f32) -> vec3f {
     let c = seen.clip;
     if c[2].w == 0.0 {
-        return vec3f(ndc.x / c[0].x, ndc.y / c[1].y, (z - c[3].z) / c[2].z);
+        return vec3f((ndc - c[3].xy) / vec2f(c[0].x, c[1].y), (z - c[3].z) / c[2].z);
     }
     let far = -c[3].z / (z + c[2].z);
-    return vec3f(ndc.x * -far / c[0].x, ndc.y * -far / c[1].y, far);
+    return vec3f((ndc + c[2].xy) * -far / vec2f(c[0].x, c[1].y), far);
 }
 fn seen_at(pixel: vec2i) -> vec3f {
     let at = clamp(pixel, vec2i(0), vec2i(seen.size) - 1);

@@ -215,7 +215,7 @@ fn tell(
         ));
     }
     lines.extend(text.as_str().unwrap_or_default().trim_end().lines().map(str::to_owned));
-    lines.push(format!("the numbers are on {}", sheet.display()));
+    lines.push(format!("the numbers are on {}", crate::pictures::named(sheet)));
     if !script.is_empty() {
         lines.push(format!("it has played by itself: {script}"));
         lines.push(

@@ -1,0 +1,95 @@
+//! What a shot or a film shall show, read from its options.
+use crate::args::Args;
+use crate::problem::Result;
+use crate::step::{Action, Step};
+use serde_json::{Map, Value, json};
+
+/// `--around PATH`, `--crop X,Y,W,H` and `--zoom N` of a shot.
+pub fn part(args: &mut Args) -> Result<Map<String, Value>> {
+    let mut part = Map::new();
+    let (around, zoom, crop) = (args.text("--around")?, args.number::<f64>("--zoom")?, args.text("--crop")?);
+    if around.is_some() && crop.is_some() {
+        return Err(args.wrong("`--around` and `--crop` exclude each other".into()));
+    }
+    part.extend(around.map(|name| ("around".to_owned(), name.into())));
+    part.extend(zoom.map(|zoom| ("zoom".to_owned(), zoom.into())));
+    if let Some(text) = crop {
+        let sides: Vec<f64> = text.split([',', 'x']).filter_map(|side| side.trim().parse().ok()).collect();
+        if sides.len() != 4 || text.split([',', 'x']).count() != 4 {
+            let cause = format!("`--crop` needs left, top, width and height in pixels, not `{text}`");
+            return Err(args
+                .wrong(cause)
+                .fix("such as `--crop 400,200,320,180`; `inspect` tells the `rect` of each entity"));
+        }
+        part.insert("crop".into(), sides.into());
+    }
+    Ok(part)
+}
+
+/// The options of `film`.
+pub fn film(args: &mut Args, view: Value, overlays: Vec<String>) -> Result<Value> {
+    let (around, whole) = (args.text("--around")?, args.flag("--whole"));
+    let (frames, every) = (args.number::<u64>("--frames")?, args.number::<u64>("--every")?);
+    let at = args.list("--at")?;
+    if around.is_some() && whole {
+        return Err(args.wrong("`--around` and `--whole` exclude each other".into()));
+    }
+    if usize::from(frames.is_some()) + usize::from(every.is_some()) + usize::from(!at.is_empty()) > 1 {
+        return Err(args.wrong("only one of `--frames`, `--every` and `--at` can choose the pictures".into()));
+    }
+    let tick = |text: &String| match text.strip_prefix('+') {
+        Some(after) if after.parse::<u64>().is_ok() => Ok(json!(text)),
+        None if text.parse::<u64>().is_ok() => Ok(json!(text.parse::<u64>().unwrap_or_default())),
+        _ => Err(args
+            .wrong(format!("`{text}` is no tick"))
+            .fix("write `--at 1362,1370`, or `--at +4,+12` from the start")),
+    };
+    let at = at.iter().map(tick).collect::<Result<Vec<_>>>()?;
+    let mut wish = Map::new();
+    let mut add = |key: &str, value: Value, given: bool| wish.extend(given.then(|| (key.to_owned(), value)));
+    add("view", view.clone(), !view.is_null());
+    add("overlays", overlays.clone().into(), !overlays.is_empty());
+    add("around", around.clone().into(), around.is_some());
+    add("whole", true.into(), whole);
+    add("frames", frames.into(), frames.is_some());
+    add("every", every.into(), every.is_some());
+    add("at", at.clone().into(), !at.is_empty());
+    Ok(wish.into())
+}
+
+/// How many ticks pass in these steps at least.
+pub fn ticks(steps: &[Step]) -> u64 {
+    let of = |step: &Step| match &step.action {
+        Action::Step { count, .. } | Action::Press { count, .. } | Action::Send { count: Some(count), .. } => *count,
+        Action::Repeat { count, steps } => count.saturating_mul(ticks(steps)),
+        Action::Motion { steps, .. } => ticks(steps),
+        _ => 0,
+    };
+    steps.iter().map(of).fold(0, u64::saturating_add)
+}
+
+/// The steps and the name of the file. As a command of its own the steps are in quotes, or not even there.
+pub fn script(args: &mut Args) -> Result<(String, Option<String>)> {
+    let mut words: Vec<String> = args.rest()?.into_iter().map(|word| word.text).collect();
+    let block = words.iter().position(|word| word.trim_start().starts_with('{'));
+    // Beside a block there is only the name. Without one it is told by its ending.
+    let file = match block {
+        Some(at) if words.len() == 2 => Some(words.remove(1 - at)),
+        Some(_) => None,
+        None => words.pop_if(|word| word.ends_with(".png") && !word.contains([' ', ';'])),
+    };
+    if words.is_empty() {
+        let problem = args.wrong("`film` needs steps to play".into());
+        return Err(problem.fix("such as `film { send jump; step 40 }`, or `film { step 30 } strip.png --around hero`"));
+    }
+    Ok((words.join(" "), file))
+}
+
+/// Whether these steps take a film.
+pub fn is_in(steps: &[Step]) -> bool {
+    steps.iter().any(|step| match &step.action {
+        Action::Film { .. } => true,
+        Action::Repeat { steps, .. } | Action::Motion { steps, .. } => is_in(steps),
+        _ => false,
+    })
+}

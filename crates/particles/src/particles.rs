@@ -881,22 +881,22 @@ impl Guest for Particles {
         let c = sight.clip;
         // The sides of the picture through the camera, or beside it in a parallel projection.
         let parallel = c[2][3] == 0.;
-        let side = |scale: f32, axis: usize, sign: f32| {
-            let mut plane = [0.; 4];
+        let side = |axis: usize, sign: f32| {
+            let (mut plane, scale) = ([0.; 4], c[axis][axis]);
             if parallel {
                 plane[axis] = sign;
-                plane[3] = 1. / scale;
+                plane[3] = (1. + sign * c[3][axis]) / scale;
             } else {
-                let long = (scale * scale + 1.).sqrt();
-                (plane[axis], plane[2]) = (sign * scale / long, -1. / long);
+                let back = sign * c[2][axis] - 1.;
+                let long = (scale * scale + back * back).sqrt();
+                (plane[axis], plane[2]) = (sign * scale / long, back / long);
             }
             plane
         };
-        let (x, y) = (c[0][0], c[1][1]);
         let eye = Eye {
             view: matrix(&view),
             clip: c,
-            sides: [side(x, 0, 1.), side(x, 0, -1.), side(y, 1, 1.), side(y, 1, -1.)],
+            sides: [side(0, 1.), side(0, -1.), side(1, 1.), side(1, -1.)],
             size: sight.size.map(|v| v as f32),
             plane: 0,
             nearest: sight.near as f32,

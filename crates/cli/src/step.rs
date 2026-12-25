@@ -26,6 +26,7 @@ pub const NAMES: &[&str] = &[
     "repeat",
     "shot",
     "sheet",
+    "film",
     "motion",
     "press",
     "hold",
@@ -120,6 +121,14 @@ pub enum Action {
         size: Value,
         view: Value,
         overlays: Vec<String>,
+        /// Which part of it, and how large: `around`, `crop` and `zoom`.
+        part: Map<String, Value>,
+    },
+    /// Show what happens while these steps run, as one strip of pictures.
+    Film {
+        steps: Vec<Step>,
+        file: Option<String>,
+        wish: Value,
     },
     Sheet {
         file: Option<String>,
@@ -329,23 +338,26 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
             Action::Motion { steps, plot, rate, check }
         }
         "shot" => {
-            let (overlays, size) = (args.list("--overlay")?, args.text("--size")?);
-            let overlays = [overlays, args.list("--overlays")?].concat();
-            let (view, eye, target) = (args.word("--view")?, args.text("--eye")?, args.text("--target")?);
-            let view = match (view, eye) {
-                (Some(view), None) => words::json(&view)?,
-                (None, Some(eye)) => {
-                    json!({"eye": point(&eye)?, "target": point(target.as_deref().unwrap_or("0,0,0"))?})
-                }
-                (None, None) => Value::Null,
-                (Some(_), Some(_)) => return Err(args.wrong("`--view` and `--eye` exclude each other".into())),
-            };
+            let (overlays, size, view) = (overlays(args)?, args.text("--size")?, view(args)?);
+            let part = crate::wish::part(args)?;
             Action::Shot {
                 file: args.maybe()?.map(|word| word.text),
                 size: size.map_or(Ok(Value::Null), |s| side(&s))?,
                 view,
                 overlays,
+                part,
             }
+        }
+        "film" => {
+            let (overlays, view) = (overlays(args)?, view(args)?);
+            let mut wish = crate::wish::film(args, view, overlays)?;
+            let (text, file) = crate::wish::script(args)?;
+            let steps = block_of(args, inside(&text).unwrap_or(&text), line)?;
+            wish["ticks"] = crate::wish::ticks(&steps).into();
+            if crate::wish::is_in(&steps) {
+                return Err(args.wrong("a film cannot be taken in another one".into()));
+            }
+            Action::Film { steps, file, wish }
         }
         "sheet" => {
             let views = args.need("names of views, such as `front,top`")?.text;
@@ -495,6 +507,20 @@ fn tune(args: &mut Args) -> Result<Value> {
     // A colour such as #ffaa00 is a text without quotes.
     let value = value.map(|word| words::json(&word).unwrap_or(word.text.into()));
     Ok(json!({"do": what, "path": path, "value": value, "every": every}))
+}
+
+/// From where a picture is taken.
+fn view(args: &mut Args) -> Result<Value> {
+    let (view, eye, target) = (args.word("--view")?, args.text("--eye")?, args.text("--target")?);
+    match (view, eye) {
+        (Some(view), None) => words::json(&view),
+        (None, Some(eye)) => Ok(json!({"eye": point(&eye)?, "target": point(target.as_deref().unwrap_or("0,0,0"))?})),
+        (None, None) => Ok(Value::Null),
+        (Some(_), Some(_)) => Err(args.wrong("`--view` and `--eye` exclude each other".into())),
+    }
+}
+fn overlays(args: &mut Args) -> Result<Vec<String>> {
+    Ok([args.list("--overlay")?, args.list("--overlays")?].concat())
 }
 
 /// What stands in `{ }`.
@@ -816,12 +842,42 @@ mod tests {
     }
 
     #[test]
+    fn a_film_has_steps_in_it() {
+        let read = |action| match action {
+            Ok(Action::Film { steps, file, wish }) => (steps.len(), file.unwrap_or_default(), wish),
+            other => panic!("{other:?}"),
+        };
+        let (steps, file, wish) = read(one("film { press jump --for 3; step 40 }"));
+        // How long it will be, as far as somebody can say it before.
+        assert_eq!((steps, file.as_str(), wish), (2, "", json!({"ticks": 43})));
+        let (_, file, wish) = read(one("film a.png --around hero --frames 6 { repeat 5 { step 2 } } --view top"));
+        assert_eq!((file.as_str(), &wish["around"], &wish["frames"]), ("a.png", &json!("hero"), &json!(6)));
+        assert_eq!((&wish["view"], &wish["ticks"]), (&json!("top"), &json!(10)));
+        assert_eq!(read(one("film { step } --at 1362,+8")).2["at"], json!([1362, "+8"]));
+        // As a command of its own.
+        let words = |words: &[&str]| action("film", words.iter().map(|word| (*word).into()).collect(), 1);
+        assert_eq!(read(words(&["press jump; step 9", "a.png", "--whole"])).1, "a.png");
+        assert!(one("film").unwrap_err().fix.contains("film {"));
+        for wrong in
+            ["{ film { step } }", "{ step } --around a --whole", "{ step } --every 2 --frames 3", "{ step } --at x"]
+        {
+            assert!(one(&format!("film {wrong}")).is_err(), "{wrong}");
+        }
+    }
+
+    #[test]
     fn pictures() {
         let shot = one("shot a.png --size 640x360 --eye 0,2,5 --overlay physics,names").unwrap();
         let view = json!({"eye": [0.0, 2.0, 5.0], "target": [0.0, 0.0, 0.0]});
         let overlays = vec!["physics".to_owned(), "names".to_owned()];
-        assert_eq!(shot, Action::Shot { file: Some("a.png".into()), size: json!([640, 360]), view, overlays });
+        let (file, size) = (Some("a.png".into()), json!([640, 360]));
+        assert_eq!(shot, Action::Shot { file, size, view, overlays, part: Map::new() });
         assert!(one("shot --size big").is_err() && one("shot --eye 1,2").is_err());
+        let part =
+            |text: &str| if let Ok(Action::Shot { part, .. }) = one(text) { Value::from(part) } else { json!(null) };
+        assert_eq!(part("shot --around player/head --zoom 3"), json!({"around": "player/head", "zoom": 3.0}));
+        assert_eq!(part("shot --crop 40,8,320,180 a.png"), json!({"crop": [40.0, 8.0, 320.0, 180.0]}));
+        assert!(one("shot --crop 40,8,320").is_err() && one("shot --crop 1,2,3,4 --around player").is_err());
     }
 
     #[test]

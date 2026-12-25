@@ -649,7 +649,7 @@ mod tests {
         assert!(filled(&look(&mut host, "prefab:post", [192, 192]).unwrap()[0]) > 0.02);
         assert!(filled(&look(&mut host, "material:red", [192, 192]).unwrap()[0]) > 0.3);
         let sheet = host.sheet(&["effect:puff".into(), "prefab:post".into(), "model:mannequin".into()]).unwrap();
-        assert_eq!((sheet.width, sheet.height), (1920, 1440));
+        assert_eq!((sheet.width, sheet.height), (2200, 1650));
         for (view, text) in [
             ("effect:puf", "`puff`"),
             ("prefab:pots", "`post`"),

@@ -21,6 +21,9 @@ mod problem;
 #[path = "../../../../crates/cli/src/step.rs"]
 mod step;
 #[allow(dead_code)]
+#[path = "../../../../crates/cli/src/wish.rs"]
+mod wish;
+#[allow(dead_code)]
 #[path = "../../../../crates/cli/src/words.rs"]
 mod words;
 

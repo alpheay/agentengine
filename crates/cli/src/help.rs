@@ -37,8 +37,11 @@ Steps, alone as commands or in a SCRIPT:
   expect PATH [OP VALUE] [--within X]     fail unless every match is so
   let NAME PATH; ... $NAME           keep a value, to compare with it later
   repeat N { STEPS }
-  shot [FILE] [--view NAME | --eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME,..]     prints the path
+  shot [FILE] [--view NAME | --eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME,..]     prints the path.
+       [--around PATH | --crop X,Y,W,H] [--zoom N]     only this part of it, large and sharp
   sheet VIEW,VIEW [FILE]             several views in one picture; effect:, prefab:, model: or material:NAME alone
+  film { STEPS } [FILE] [--around PATH | --whole] [--frames N | --every K | --at TICK,..]     play them: one strip
+                                     of pictures of what moves, large, each with its time. For what is fast
   motion { STEPS } [--plot [PNG]] [--check]     play them and measure what no picture shows: a camera or figure
                                      that trembles, sliding feet, the jump, late answers, late pictures
   press KEY [--for N], hold KEY, release KEY, axis NAME VALUE, click X Y, type TEXT, input ..     as a player does
@@ -261,11 +264,27 @@ let NAME PATH
     ("repeat", "repeat N { STEPS }\n  `repeat 5 { send jump; until player/on_floor }`. The steps in it can be on lines of their own."),
     ("shot", "\
 shot [FILE] [--view V] [--eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME,..]
+     [--around PATH | --crop X,Y,W,H] [--zoom N]
   Draws the present state and prints the path of the PNG, .x/shots/t<TICK>.png without a FILE. A view is a
   place to look from: `front`, `iso`, `top`, `all`, the name of an entity, `plan` for the rooms around the player
   from above without their ceilings (`plan:door` around another), or in a flat game a part of it,
   --view '{\"center\": [40, 8], \"height\": 20}', which shows a level well with `--size 1600x400`. An overlay
-  draws on top what is else invisible, such as `physics` or `names`."),
+  draws on top what is else invisible, such as `physics` or `names`.
+  A part of the picture is drawn anew as large as it is useful, or N times, and not blown up: `--around hero` is
+  an entity with all that hangs on it, `--crop 400,200,320,180` a rectangle in the pixels of the whole picture, as
+  `inspect` gives them in `rect`. Behind the path is the size, and about how many tokens it costs to look at it."),
+    ("film", "\
+film { STEPS } [FILE] [--around PATH | --whole] [--frames 12 | --every K | --at TICK,..] [--view V] [--overlay ..]
+     alone: agentengine film \"send attack; step 40\"
+  What happens while the steps are played, as one strip of pictures, each with its tick and the time since the
+  start: a blow, a jump, an effect, a door, a menu. One `shot` misses it. The moments are those with the most
+  change between them; what shows nothing new is left out.
+  It shows large what moves, or whom a moving camera follows. A clock or a health bar does not count.
+    --around PATH      this entity, with all that hangs on it. --whole: all of the picture
+    --frames N         so many pictures at most. --every K: one each K ticks. --at 1362,+8: these ticks, +8 is
+                       8 after the start
+  --view, --eye with --target and --overlay are those of `shot`. The game goes on from the end of the steps. To
+  film the same again, `save` before and `load` after. `motion` measures what no picture shows."),
     ("sheet", "\
 sheet VIEW,VIEW,.. [FILE]
   Several views side by side in one picture, each with its name. `game+30` is 30 ticks later. Without the

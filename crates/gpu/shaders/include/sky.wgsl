@@ -37,7 +37,8 @@ fn fs(in: SkyIn) -> @location(0) vec4f {
     if AT_CUBEMAP_PASS {
         EYEDIR = normalize(cube_direction(in.at, in.face));
     } else {
-        let ray = vec3f(in.at.x / frame.clip[0][0], in.at.y / frame.clip[1][1], -1.0);
+        let c = frame.clip;
+        let ray = vec3f((in.at + c[2].xy - c[3].xy) / vec2f(c[0].x, c[1].y), -1.0);
         EYEDIR = normalize(mat3_from4(frame.inv_view) * ray);
     }
     sky();

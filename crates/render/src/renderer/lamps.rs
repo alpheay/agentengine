@@ -154,6 +154,7 @@ impl Lamps {
         let lens = Lens {
             width: view.width as f32,
             height: view.height as f32,
+            shift: view.shift.map(|v| v as f32),
             parallel: view.parallel,
             near: view.near as f32,
             far: view.far as f32,

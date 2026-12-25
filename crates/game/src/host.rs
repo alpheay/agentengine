@@ -9,6 +9,7 @@ use crate::session::Session;
 use crate::sound::{Ear, Now};
 use crate::tune::{Panel, Tune};
 use crate::view::{Sight, moment};
+use agentengine_core::sheet::Grid;
 use agentengine_core::{Fault, Result, Vec2};
 use agentengine_gpu::Gpu;
 use agentengine_reflect::{Value, closest, json};
@@ -35,6 +36,8 @@ pub struct Host<G: Game> {
     ahead: bool,
     /// Looks at how everything moves, see [`step`](Self::step).
     pub watch: Option<Box<crate::motion::Watch<G>>>,
+    /// Keeps the moments of a strip of pictures, see [`Host::film`].
+    pub film: Option<Box<crate::film::Film<G>>>,
     /// Writes down what the player does, for the critic.
     pub tape: Option<Box<crate::critic::Tape<G>>>,
     graphics: Graphics,
@@ -60,6 +63,7 @@ impl<G: Game> Host<G> {
             panel: Panel::default(),
             ahead: false,
             watch: None,
+            film: None,
             tape: None,
             graphics: Graphics::Closed,
             size,
@@ -123,6 +127,10 @@ impl<G: Game> Host<G> {
             self.session.step();
         }
         self.tune.stepped(&mut self.session);
+        if let Some(mut film) = self.film.take() {
+            film.after(self);
+            self.film = Some(film);
+        }
         self.take_unseen();
     }
     /// The pictures of the games that were just saved. A test without any picture opens no graphics card for them.
@@ -192,16 +200,16 @@ impl<G: Game> Host<G> {
         }
         let began = Instant::now();
         let mut picture = self.compose(shot)?;
-        let composed = began.elapsed();
+        let (composed, size) = (began.elapsed(), picture.size);
         self.tell(std::mem::take(&mut picture.faults));
-        if shot.sight == Sight::Game && !shot.bare {
+        if shot.sight == Sight::Game && !shot.bare && shot.part.is_none() {
             (self.session.controls.eye, self.session.controls.flat) = (picture.eye, picture.flat);
         }
         self.painter()?;
         let Graphics::Open(painter) = &mut self.graphics else { return Err(Fault::new("there is no graphics card")) };
         let painted = painter.paint(picture, &mut self.composer, self.session.live(), false)?;
         let recorded = began.elapsed() - composed;
-        let pixels = painter.read(&painted, shot.size)?;
+        let pixels = painter.read(&painted, size)?;
         self.spent = vec![("compose (processor)".into(), composed), ("record (processor)".into(), recorded)];
         self.spent.extend(painter.times());
         let faults = self.composer.library.take_faults();
@@ -263,22 +271,14 @@ impl<G: Game> Host<G> {
     /// Several views or moments side by side, each with its name.
     pub fn sheet(&mut self, views: &[String]) -> Result<Pixels> {
         let alone: Vec<_> = views.iter().map(|view| Alone::parse(view)).collect();
-        let count = alone.iter().map(|view| view.as_ref().map_or(1, Alone::count)).sum();
-        let columns = match count {
-            0..=3 => count.max(1),
-            _ if count > views.len() => 4,
-            4 => 2,
-            5..=9 => 3,
-            _ => 4,
+        let count: usize = alone.iter().map(|view| view.as_ref().map_or(1, Alone::count)).sum();
+        // Nothing says that things alone are as wide as the window.
+        let shape = if alone.iter().all(Option::is_some) { [640.; 2] } else { self.size.map(f64::from) };
+        // The moments of one thing stay in a row.
+        let Grid { columns, cell: size } = match count > views.len() {
+            true => Grid::in_columns(count.min(4), count, shape, 1., 0, 0),
+            false => Grid::new(count, shape, 1., 0, 0),
         };
-        // Four large pictures side by side are as much as anybody can look at.
-        let width = (1920 / columns).min(960) as u32;
-        let height = (f64::from(width) * f64::from(self.size[1]) / f64::from(self.size[0].max(1))).round();
-        let mut size = [width, (height as u32).max(1)];
-        if alone.iter().all(Option::is_some) {
-            // Nothing says that these are as wide as the window.
-            size = [width.min(640); 2];
-        }
         let mut jobs = Vec::new();
         for (i, name) in views.iter().enumerate() {
             if alone[i].is_some() {
@@ -400,6 +400,7 @@ impl<G: Game> Host<G> {
             "act" => self.act_verb(args),
             "restart" => self.restart(args),
             "motion" => self.motion_verb(args),
+            "film" => self.film_verb(args),
             "critic" => self.critic_verb(args),
             "player" => self.player(args),
             "tune" => self.tune_verb(args),

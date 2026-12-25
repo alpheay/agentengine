@@ -3,7 +3,7 @@ use crate::library::Library;
 use crate::look::{Detail, Mood, Sky};
 use crate::skies::{Light, Skies, brightness};
 use crate::view::Eye;
-use agentengine_core::{Aabb, Color, Transform3D, Vec3};
+use agentengine_core::{Aabb, Color, Transform3D, Vec3, Vec4};
 use agentengine_render::library::{Grade, GradientSky};
 use agentengine_render::{
     Directional, Environment, Fog, Material, Occlusion, OcclusionQuality, Shadows, Texture, params,
@@ -254,6 +254,8 @@ pub struct Weather {
     grade: Material,
     /// A lens that changes nothing.
     plain: Material,
+    /// That of a part of a picture.
+    cut: Material,
     /// What they were last set to.
     known: Option<Sky>,
     /// Made when a scene has one.
@@ -269,6 +271,7 @@ impl Default for Weather {
             studio: Material::new(Studio::default()),
             grade: Material::new(Grade::default()),
             plain: Material::new(Grade::default()),
+            cut: Material::new(Grade::default()),
             known: None,
             picture: None,
             skies: Skies::default(),
@@ -298,6 +301,15 @@ impl Weather {
             sun: Some(Directional { energy: 0., ..lamp }),
             fill: Some(Directional { layers: 0, ..lamp }),
             ..Environment::default()
+        }
+    }
+
+    /// The same light for a part of a picture, whose edges are not those that the lens darkens. `part` is where it begins
+    /// and how large it is, from 0 to 1.
+    pub fn cut(&self, lit: &mut Lit, part: Vec4) {
+        let Some(grade) = lit.environment.lens.as_ref().and_then(Material::get::<Grade>) else { return };
+        if self.cut.set(Grade { part, ..grade }).is_ok() {
+            lit.environment.lens = Some(self.cut.clone());
         }
     }
 
@@ -347,6 +359,7 @@ impl Weather {
                 dark: sky.tint_dark.map_or(Color::WHITE, even),
                 bright: sky.tint_bright.map_or(Color::WHITE, even),
                 halo: sky.halo,
+                ..Grade::default()
             };
             // They have the types that they were made with.
             let _ = set.and_then(|()| self.grade.set(grade));

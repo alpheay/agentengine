@@ -187,7 +187,11 @@ fn pictures_can_be_compared() {
         "run",
         "shot a --size 640x360; shot b.png --size 640x360 --overlay physics; shot c --eye 3,0,0; sheet ball,far",
     ]);
-    says(&said, &["/a.png\n", "/b.png\n", "/c.png\n", "/t0-sheet.png\n"]);
+    let same = "(640x360, ~299 tokens)\n";
+    says(
+        &said,
+        &[&format!("/a.png {same}"), &format!("/b.png {same}"), "/c.png (", "/t0-sheet.png (320x360, ~156 tokens)\n"],
+    );
     says(&game.good(&["compare", "a.png", "a.png"]), &["equal"]);
     says(&game.bad(1, &["compare", "a.png", "b.png", "--out", "d.png"]), &["pixels differ", "/d.png"]);
     says(&game.bad(1, &["compare", "a.png", "c.png"]), &["640", "320"]);

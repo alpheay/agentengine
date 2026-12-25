@@ -256,9 +256,35 @@ pub struct View2 {
     pub pixel_perfect: PixelPerfect,
     /// Pixels of the art in one unit.
     pub(crate) grid: f32,
+    /// Of a [`part`](Self::part): the size of the whole picture, and where in it this one begins.
+    whole: Option<([u32; 2], [u32; 2])>,
 }
 
 impl View2 {
+    /// Only what lies in a rectangle of this picture, as it is there, also on the grid of the art. In pixels.
+    pub fn part(self, corner: [u32; 2], size: [u32; 2]) -> Self {
+        let (whole, first) = self.whole.unwrap_or((self.size, [0; 2]));
+        Self { size, whole: Some((whole, [first[0] + corner[0], first[1] + corner[1]])), ..self }
+    }
+    /// The same picture, so many times as large. If its pixels shall fit those of the art, that has to be a whole number.
+    pub fn enlarge(self, times: f64, size: [u32; 2]) -> Self {
+        Self { size, scale: (f64::from(self.scale) * times) as f32, ..self }
+    }
+    /// How large a pixel of the art is, if all of them shall be equally large.
+    pub fn grain(&self) -> Option<f64> {
+        (self.pixel_perfect != PixelPerfect::Off).then(|| f64::from(self.enlarged()))
+    }
+    fn uncut(&self) -> ([u32; 2], [u32; 2]) {
+        self.whole.unwrap_or((self.size, [0; 2]))
+    }
+    /// What of the world lies in the middle of the picture. For a part of one that is not `center`.
+    pub fn focus(&self) -> Vec2 {
+        match self.whole {
+            Some(_) => self.to_world(Vec2::new(self.size[0] as f32, self.size[1] as f32) * 0.5),
+            None => self.center,
+        }
+    }
+
     /// Without a camera in the world.
     pub fn new(center: Vec2, height: f32, size: [u32; 2]) -> Self {
         let camera = Camera2 { height, ..Camera2::default() };
@@ -323,13 +349,16 @@ impl View2 {
             background: camera.background,
             pixel_perfect: camera.pixel_perfect,
             grid,
+            whole: None,
         }
     }
 
     /// The place in the picture that everything counts from. On whole pixels, if the art shall be.
     pub(crate) fn middle(&self) -> Vec2 {
-        let half = Vec2::new(self.size[0] as f32 * 0.5, self.size[1] as f32 * 0.5);
-        if self.pixel_perfect == PixelPerfect::Off { half } else { half.floor() }
+        let (size, corner) = self.uncut();
+        let half = Vec2::new(size[0] as f32 * 0.5, size[1] as f32 * 0.5);
+        let half = if self.pixel_perfect == PixelPerfect::Off { half } else { half.floor() };
+        half - Vec2::new(corner[0] as f32, corner[1] as f32)
     }
     /// The place in the world that lies there.
     pub(crate) fn middle_of_world(&self) -> Vec2 {
@@ -383,15 +412,16 @@ impl View2 {
     /// of the large one.
     pub(crate) fn small(&self) -> (Self, [i32; 2]) {
         let times = self.enlarged();
+        let (whole, corner) = self.uncut();
         // One more at every side, because the large picture can begin within a pixel of the art.
-        let size = self.size.map(|n| ((n as f32 / times).ceil() as u32 + 3).next_multiple_of(2));
+        let size = whole.map(|n| ((n as f32 / times).ceil() as u32 + 3).next_multiple_of(2));
         let center = self.on_grid(self.center);
-        let small = Self { size, center, scale: self.grid, pixel_perfect: PixelPerfect::Snap, ..*self };
+        let small = Self { size, center, scale: self.grid, pixel_perfect: PixelPerfect::Snap, whole: None, ..*self };
         let turned = Transform2D::from_rotation(-f64::from(self.degrees).to_radians(), Vec2::ZERO);
         let rest = turned.basis_xform(self.center - center) * f64::from(self.scale);
         let start = |axis: usize, rest: f32| {
-            let middle = (self.size[axis] / 2) as f32;
-            (size[axis] / 2) as i32 * times as i32 - middle as i32 + rest.round() as i32
+            let middle = (whole[axis] / 2) as i32 - corner[axis] as i32;
+            (size[axis] / 2) as i32 * times as i32 - middle + rest.round() as i32
         };
         (small, [start(0, rest.x), start(1, -rest.y)])
     }
@@ -404,6 +434,21 @@ mod tests {
 
     fn close(a: Vec2, b: Vec2) {
         assert!((a - b).length() < 1e-3, "{a:?} is not {b:?}");
+    }
+
+    #[test]
+    fn a_part_keeps_every_place() {
+        for pixel_perfect in [PixelPerfect::Off, PixelPerfect::Snap, PixelPerfect::Retro] {
+            let camera = Camera2 { height: 10., pixel_perfect, pixels_per_unit: 16., ..Camera2::default() };
+            let whole = View2::through(&camera, None, Vec2::new(5.03, 2.01), 8., [801, 401], 1.);
+            let part = whole.part([500, 30], [160, 121]);
+            for place in [Vec2::ZERO, Vec2::new(7., 3.)] {
+                close(part.to_screen(place), whole.to_screen(place) - Vec2::new(500., 30.));
+            }
+            close(part.to_screen(part.focus()), Vec2::new(80., 60.5));
+            let ((small, start), (same, from)) = (whole.small(), part.small());
+            assert!(small == same && from == [start[0] + 500, start[1] + 30]);
+        }
     }
 
     #[test]

@@ -4,6 +4,7 @@
 //! another thread does the work, one call after the other. A line is one JSON-RPC message.
 use crate::games::{self, Record};
 use crate::out::Context;
+use crate::pictures::Picture;
 use crate::problem::{Problem, Result, closest};
 use crate::words::Word;
 use crate::{help, launch, show};
@@ -25,9 +26,9 @@ const ALONE: &str = "2026-07-28";
 const META: &str = "io.modelcontextprotocol";
 /// Some clients give up after a minute. It is better to say before that how far it is.
 const PATIENCE: Duration = Duration::from_secs(50);
-/// How many pictures one answer holds, and how large one of them can be.
+/// So many pictures come one by one, more in one sheet. And how large one of them can be, in bytes.
 const PICTURES: usize = 4;
-const PICTURE: u64 = 3_700_000;
+const PICTURE: usize = 3_700_000;
 /// A picture of this size shows enough and costs little to look at.
 const SIZE: &str = "1024x576";
 /// How many lines of the commands of the game an answer or a description holds.
@@ -36,7 +37,9 @@ const COMMANDS: usize = 60;
 const INSTRUCTIONS: &str = "\
 Builds, runs, inspects and tests a game made with Agent Engine. One round is one call: change the code, then \
 `game` with action `restart` and a script such as `until player/on_floor; send jump; step 20; state player; shot`. \
-Pictures of a script come back with its answer. The game stands still between calls. `kits` has finished pieces of \
+Pictures of a script come back with its answer. No single one shows a blow, a jump or an effect: \
+`film` in `play` gives the script as one strip of what moves, and `around` in `picture` a sharp part. \
+The game stands still between calls. `kits` has finished pieces of \
 many kinds: look there before you make a character, a camera, a movement, a level or a system yourself. `recipes` \
 tells how something is done, with the lines to copy, also by the words of Unity, Godot and Unreal. `check` with \
 `critic` tells what players would criticise: use it before you call something finished. A person feels better than you \
@@ -322,7 +325,7 @@ fn checked(name: &str, args: &Value) -> Result<()> {
         })
     };
     if several {
-        clash("views", &["view", "eye", "target", "overlays", "size"])?;
+        clash("views", &["view", "eye", "target", "overlays", "size", "around", "crop", "zoom"])?;
     }
     if name == "kits" {
         for (one, others) in [("add", &["words", "sheet"][..]), ("update", &["add", "force", "words", "sheet"])] {
@@ -333,6 +336,12 @@ fn checked(name: &str, args: &Value) -> Result<()> {
     }
     if args["motion"] == true {
         clash("motion", &["try", "record"])?;
+    }
+    if args["film"] == true {
+        clash("film", &["motion", "try", "record"])?;
+    }
+    if given(&args["crop"]) {
+        clash("crop", &["around"])?;
     }
     if name == "check" && args["critic"] == true {
         clash("critic", &["types"])?;
@@ -387,7 +396,9 @@ fn command(name: &str, args: &Value) -> Result<(String, Vec<Word>)> {
         }
         "play" => {
             let script = text("script").ok_or_else(|| Problem::usage("`play` needs a `script`"))?;
-            let command = if args["motion"] == true {
+            let command = if args["film"] == true {
+                "film"
+            } else if args["motion"] == true {
                 "motion"
             } else if args["try"] == true {
                 "try"
@@ -429,7 +440,11 @@ fn command(name: &str, args: &Value) -> Result<(String, Vec<Word>)> {
                 option(&mut words, "--view", views.first().cloned().or_else(|| text("view")));
                 option(&mut words, "--eye", numbers("eye"));
                 option(&mut words, "--target", numbers("target"));
-                option(&mut words, "--size", text("size").or_else(|| Some(SIZE.into())));
+                let part = [("--around", text("around")), ("--crop", numbers("crop")), ("--zoom", text("zoom"))];
+                // The pixels of a part are those that `inspect` tells, in a picture of the usual size.
+                let usual = part.iter().all(|(_, value)| value.is_none()).then(|| SIZE.into());
+                part.into_iter().for_each(|(name, value)| option(&mut words, name, value));
+                option(&mut words, "--size", text("size").or(usual));
                 option(&mut words, "--overlay", numbers("overlays").filter(|names| !names.is_empty()));
                 "shot".into()
             }
@@ -492,17 +507,43 @@ fn content(context: &mut Context, problem: Option<Problem>) -> Value {
         text.push_str(&problem.to_string());
     }
     let mut pictures = Vec::new();
-    let hidden = context.pictures.len().saturating_sub(PICTURES);
-    for file in &context.pictures[hidden..] {
-        if file.metadata().is_ok_and(|data| data.len() > PICTURE) {
-            text += &format!("\n{} is too large to come with this answer: ask for a smaller `size`", file.display());
-        } else if let Ok(bytes) = std::fs::read(file) {
-            let kind = if bytes.starts_with(b"\xff\xd8") { "image/jpeg" } else { "image/png" };
-            pictures.push(json!({"type": "image", "data": base64(&bytes), "mimeType": kind}));
+    let mut add = |bytes: Vec<u8>| {
+        let kind = if bytes.starts_with(b"\xff\xd8") { "image/jpeg" } else { "image/png" };
+        pictures.push(json!({"type": "image", "data": base64(&bytes), "mimeType": kind}));
+    };
+    let mut files = std::mem::take(&mut context.pictures);
+    if files.len() > PICTURES {
+        // Shots go into one sheet. Films and sheets are some already, and would be too small to read in another.
+        let shots: Vec<(String, PathBuf)> = std::mem::take(&mut context.shots);
+        let (one, rest): (Vec<_>, Vec<_>) =
+            files.into_iter().partition(|file| shots.iter().any(|(_, shot)| shot == file));
+        files = rest;
+        let named: Vec<(&str, PathBuf)> = shots.iter().map(|(name, file)| (name.as_str(), file.clone())).collect();
+        if !one.is_empty() {
+            match crate::pictures::sheet(&named, true).and_then(|sheet| sheet.bytes(PICTURE)) {
+                Ok(bytes) => {
+                    add(bytes);
+                    text += &format!("\nthe {} shots come as one sheet; each file is as large as it was", one.len());
+                }
+                Err(problem) => text += &format!("\nthe shots do not come with this answer: {}", problem.cause),
+            }
         }
     }
-    if hidden > 0 {
-        text += &format!("\nonly the last {PICTURES} pictures come with this answer");
+    for file in &files {
+        // One that is too large for a client gets smaller.
+        let large = file.metadata().is_ok_and(|data| data.len() > PICTURE as u64);
+        let bytes = if large {
+            Picture::read(file).and_then(|picture| picture.bytes(PICTURE))
+        } else {
+            std::fs::read(file).map_err(|e| Problem::file(file, &e))
+        };
+        match bytes {
+            Ok(bytes) => add(bytes),
+            Err(problem) => text += &format!("\n{} does not come with this answer: {}", file.display(), problem.cause),
+        }
+        if large {
+            text += &format!("\n{} is smaller here than its file, which is too large to send", file.display());
+        }
     }
     let parts: Vec<Value> = [json!({"type": "text", "text": text.trim_end()})].into_iter().chain(pictures).collect();
     json!({"content": parts, "isError": problem.is_some()})
@@ -561,6 +602,7 @@ fn tools(commands: &str) -> Value {
         tool("play", format!("Run steps in the game, separated by ; or lines, up to the first that fails. Pictures of `shot` come back too.\n{steps}{known}"), false, &["script"], json!({
             "script": text("Such as: send jump; step 20; expect player/on_floor == false; state player; shot"),
             "try": flag("Put everything back afterwards, and tell what the script has changed"),
+            "film": flag("Show what happens meanwhile as one strip of pictures with their ticks: the moments that differ most, and only where something moves. The step `film` has options"),
             "motion": flag("Measure how it all moves meanwhile: trembling, sliding feet, jumps, late answers. No picture shows that"),
             "record": text("Keep it as a recording in this file, such as tests/jump.replay"),
             "replace": flag("With `record`, when there is already such a file"),
@@ -581,6 +623,9 @@ fn tools(commands: &str) -> Value {
             "target": list("number", "and the place to look at"),
             "views": list("string", "Several views side by side in one picture"),
             "overlays": list("string", "What to draw on top, such as `physics` or `names`"),
+            "around": text("Only what is around this entity, large and sharp"),
+            "crop": list("number", "Only this part, large and sharp: left, top, width and height in a picture of 1280x720, as in `rect` of `inspect`"),
+            "zoom": number("So many times as large, for a part"),
             "size": text("1024x576 without it"),
         })),
         tool("kits", "Finished pieces for a game: characters, cameras, movements, materials, levels, sounds, systems, starting points. One line each; a name tells all about one with its picture and how to use it; `add` copies pieces into the game, where they can be changed.".into(), false, &[], json!({
@@ -638,6 +683,8 @@ mod tests {
         bad("look", json!({"what": "log", "paths": ["ball"]}), ["only for `state`", "`log` does not use it"]);
         bad("picture", json!({"views": ["a", "b"], "size": "9x9"}), ["`views`", "`size`"]);
         bad("picture", json!({"eye": [1, "2", 3]}), ["`eye`", "each a number"]);
+        bad("picture", json!({"crop": [1, 2, 3, 4], "around": "hero"}), ["`crop`", "`around`"]);
+        bad("play", json!({"script": "step", "film": true, "motion": true}), ["`film`", "`motion`"]);
         bad("game", json!({"action": "restart", "seed": 5}), ["`seed` is only for `run`", "`restart`"]);
         bad("kits", json!({"add": ["knight"], "words": "sword"}), ["`add`", "`words`"]);
         bad("kits", json!({"update": true, "add": ["knight"]}), ["`update`", "`add`"]);
@@ -661,18 +708,34 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let mut context = Context::new(folder.path().into(), None, PATIENCE);
         context.collect();
-        for i in 0..=PICTURES {
-            let file = folder.path().join(format!("{i}.png"));
-            // The third is too large to send.
-            std::fs::File::create(&file).unwrap().set_len(if i == 2 { PICTURE + 1 } else { 3 }).unwrap();
-            context.pictures.push(file);
+        let shot = Picture { width: 64, height: 36, pixels: vec![90; 64 * 36 * 3] };
+        let seen = |context: &mut Context| {
+            let content = content(context, None)["content"].as_array().unwrap().clone();
+            (content.len() - 1, content[0]["text"].as_str().unwrap().to_owned())
+        };
+        for count in [PICTURES, PICTURES + 3] {
+            for i in 0..count {
+                let file = folder.path().join(format!("{i}.png"));
+                shot.write(&file).unwrap();
+                context.pictures.push(file.clone());
+                context.shots.push((format!("tick {i}"), file));
+            }
+            // A film stays by itself, and one file is none.
+            let (film, none) = (folder.path().join("film.png"), folder.path().join("none.png"));
+            shot.write(&film).unwrap();
+            context.pictures.extend([film, none]);
+            let (pictures, text) = seen(&mut context);
+            assert!(pictures == 2 && text.contains(&format!("the {count} shots come as one sheet")), "{text}");
+            assert!(text.contains("none.png does not come"), "{text}");
         }
-        let content = content(&mut context, None)["content"].as_array().unwrap().clone();
-        let text = content[0]["text"].as_str().unwrap();
-        assert!(
-            content.len() == PICTURES && text.contains("2.png is too large") && text.contains("the last 4"),
-            "{text}"
-        );
+        // What no client takes gets smaller.
+        let mut seed = 1_u32;
+        let mut noise = || {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 24) as u8
+        };
+        let large = Picture { width: 200, height: 100, pixels: (0..60_000).map(|_| noise()).collect() };
+        assert!(large.bytes(20_000).unwrap().len() <= 20_000 && large.bytes(200_000).unwrap().len() > 50_000);
     }
 
     #[test]
@@ -687,6 +750,7 @@ mod tests {
         );
         assert_eq!(line("play", json!({"script": "step", "try": true})), "try|step\n");
         assert_eq!(line("play", json!({"script": "step", "motion": true})), "motion|step\n");
+        assert_eq!(line("play", json!({"script": "step", "film": true})), "film|step\n");
         assert_eq!(line("check", json!({"critic": true, "script": "step"})), "critic|step\n");
         assert_eq!(line("check", json!({"critic": true})), "critic");
         assert!(checked("check", &json!({"script": "step"})).is_err());
@@ -700,6 +764,8 @@ mod tests {
             "shot|--eye|0,2,5.5|--size|1024x576|--overlay|physics"
         );
         assert_eq!(line("picture", json!({"views": ["a", "b"]})), "sheet|a,b");
+        assert_eq!(line("picture", json!({"around": "hero", "zoom": 2})), "shot|--around|hero|--zoom|2");
+        assert_eq!(line("picture", json!({"crop": [4, 8, 32, 18]})), "shot|--crop|4,8,32,18");
         assert_eq!(line("kits", json!({"words": "sword fight", "sheet": true})), "kits|--sheet|sword|fight");
         assert_eq!(line("kits", json!({"add": ["a/b", "c"], "force": true})), "add|--force|a/b|c");
         assert_eq!(line("kits", json!({"update": true})), "add");

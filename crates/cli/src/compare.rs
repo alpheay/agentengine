@@ -152,7 +152,7 @@ fn pictures(context: &mut Context, files: (&Path, &Path), out: Option<&Path>) ->
         "{count} pixels differ ({}%), by up to {most} of 255, between {left},{top} and {right},{bottom}",
         show::brief(&json!((share * 1000.0).round() / 1000.0))
     );
-    let file = out.map_or_else(String::new, |out| format!("\n{}", out.display()));
+    let file = out.map_or_else(String::new, |out| format!("\n{}", crate::pictures::named(out)));
     if context.json {
         context.answer(Vec::new(), &value, "");
     }

@@ -124,7 +124,7 @@ fn starts(context: &mut Context, shelf: &Shelf) -> Result<()> {
     let shown = pictures(&all);
     let sheet =
         (!shown.is_empty()).then(|| draw(context, shelf, &shown[..shown.len().min(CELLS)], None)).transpose()?;
-    text.extend(sheet.as_ref().map(|file| format!("{}  their pictures", file.display())));
+    text.extend(sheet.as_ref().map(|file| format!("{}  their pictures", crate::pictures::named(file))));
     context.pictures.extend(sheet.clone());
     let values: Vec<Value> = all.iter().map(|kit| value(shelf, kit)).collect();
     whole(context, text, &json!({"engine": shelf.engine.folder, "kits": values, "picture": sheet}));
@@ -411,8 +411,12 @@ pub fn sheet(context: &mut Context, words: &[String], out: Option<&str>) -> Resu
     }
     let more = shown.len().saturating_sub(CELLS);
     let file = draw(context, &shelf, &shown[..shown.len() - more], out)?;
-    let mut text =
-        vec![format!("{}  {} of {}", file.display(), many(shown.len() - more, "picture"), many(all.len(), "piece"))];
+    let mut text = vec![format!(
+        "{}  {} of {}",
+        crate::pictures::named(&file),
+        many(shown.len() - more, "picture"),
+        many(all.len(), "piece")
+    )];
     if more > 0 {
         let names: Vec<&str> = shown[CELLS..].iter().map(|(name, _)| *name).collect();
         text.push(format!("not on it: {}. A group or words show fewer at once", names.join(", ")));

@@ -175,8 +175,41 @@ pub enum Projection {
     Orthographic {
         height: f64,
     },
-    /// Column-major, with depth from -1 to 1.
+    /// Column-major, with depth from -1 to 1. Its middle may be off the axis of the camera: then the picture is a part of
+    /// a larger one, as [`part`](Self::part) gives it.
     Matrix([[f64; 4]; 4]),
+}
+impl Projection {
+    /// Of a picture of `size` only the part that begins at `corner` and is `part` large, all in pixels. What is in it
+    /// looks as in the whole picture.
+    pub fn part(self, size: [f64; 2], corner: [f64; 2], part: [f64; 2]) -> Self {
+        let (width, height, parallel, shift) = self.shape(size[0] / size[1]);
+        let half = [width * part[0] / size[0], height * part[1] / size[1]];
+        let middle: [f64; 2] = std::array::from_fn(|i| (2. * corner[i] + part[i]) / size[i] - 1.);
+        let shift = [shift[0] + middle[0] * width, shift[1] - middle[1] * height];
+        let mut all = [[0.; 4]; 4];
+        (all[0][0], all[1][1]) = (1. / half[0], 1. / half[1]);
+        for i in 0..2 {
+            all[if parallel { 3 } else { 2 }][i] = if parallel { -shift[i] } else { shift[i] } / half[i];
+        }
+        all[if parallel { 3 } else { 2 }][3] = if parallel { 1. } else { -1. };
+        Self::Matrix(all)
+    }
+    /// Half its width and height at distance 1, whether it is parallel, and there also its middle.
+    pub(crate) fn shape(&self, aspect: f64) -> (f64, f64, bool, [f64; 2]) {
+        match *self {
+            Self::Perspective { fov_y } => {
+                let h = agentengine_core::real::tan(fov_y.to_radians() * 0.5);
+                (h * aspect, h, false, [0.; 2])
+            }
+            Self::Orthographic { height } => (height * aspect * 0.5, height * 0.5, true, [0.; 2]),
+            Self::Matrix(p) => {
+                let parallel = p[3][3] != 0.;
+                let shift = [0, 1].map(|i| if parallel { -p[3][i] } else { p[2][i] } / p[i][i]);
+                (1. / p[0][0], 1. / p[1][1], parallel, shift)
+            }
+        }
+    }
 }
 #[derive(Clone, Debug, Default)]
 pub enum Target {

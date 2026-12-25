@@ -8,8 +8,8 @@ cargo install --path crates/cli      # or: cargo install --git <address of this 
 agentengine new comet --flat && cd comet
 agentengine run "until player/on_floor; send jump; step 20; state player; shot"
 agentengine restart "step 20; state player; shot"   # after a change of the code: the same situation again
-agentengine test
-agentengine playtest                            # bots play it: crashes, traps, dead ends, how hard it is
+agentengine film "send jump; step 60"               # what moves, large, as one strip of pictures
+agentengine test && agentengine playtest            # its tests; bots play it: crashes, dead ends, how hard it is
 ```
 
 `agentengine help` is the page to read, and `help NAME` has the details. A step such as `step 60` is a command too.
@@ -35,7 +35,7 @@ A program that serves `agentengine-remote` and knows these options: `--headless`
 `--window`, `--hold`, `--seed N`, `--state FILE`, `--scene NAME`, `--speed X`, `--root FOLDER` for `.x/run`, and
 `--replay FILE`, which ends with 0 or 1 and a line of JSON, and with `--again NEW` writes what the same commands do
 now. `tests/ball` is a small one. Beyond the verbs of `remote` this program knows `ui`, `act`, `scenes`, `scene`,
-`reload_scenes`, `inspect`, `log` with `level`, `marks`, `controls`, `motion` and `critic`. A game can lack any of
+`reload_scenes`, `inspect`, `log` with `level`, `marks`, `controls`, `motion`, `film` and `critic`. A game can lack any of
 them. `describe` with `about: commands` should return the commands alone.
 
 ## Invariants

@@ -22,7 +22,8 @@ pub trait RenderSide {
 
     /// Like [`shot`](Self::shot), from another place or with more to see.
     fn picture(&mut self, file: &mut File, picture: &Picture) -> Result<()> {
-        if picture.view.is_some() || !picture.overlays.is_empty() {
+        let plain = Picture { size: picture.size, ..Picture::default() };
+        if *picture != plain {
             return Err(Fault::new("this game only takes pictures as the player sees it"));
         }
         self.shot(file, picture.size)
@@ -57,6 +58,12 @@ pub struct Picture {
     pub view: Option<Value>,
     /// What is drawn on top, such as `physics` or `names`. The game knows which there are.
     pub overlays: Vec<String>,
+    /// Only what is around this entity.
+    pub around: Option<String>,
+    /// Only this rectangle: left, top, width and height, in the pixels of a picture of that size.
+    pub crop: Option<[f64; 4]>,
+    /// So many times as large as in that picture. Without one a part is as large as it is useful.
+    pub zoom: Option<f64>,
 }
 
 /// Something a player does with a keyboard or a pointer.
@@ -141,7 +148,17 @@ fn shot(request: &Request, game: &mut impl RenderSide) -> Result<Value> {
     };
     let view = Some(&request.args()["view"]).filter(|view| !view.is_null()).cloned();
     let overlays = if request.args()["overlays"].is_null() { Vec::new() } else { request.texts("overlays")? };
-    draw(&file, |new| game.picture(new, &Picture { size, view, overlays }))
+    let around = &request.args()["around"];
+    let around = (!around.is_null()).then(|| request.text("around").map(str::to_owned)).transpose()?;
+    let zoom = (!request.args()["zoom"].is_null()).then(|| request.number("zoom")).transpose()?;
+    let crop = &request.args()["crop"];
+    let sides: Vec<f64> = crop.as_array().into_iter().flatten().filter_map(Value::as_f64).collect();
+    let crop = match sides[..] {
+        [x, y, w, h] => Some([x, y, w, h]),
+        _ if crop.is_null() => None,
+        _ => return Err(Fault::new(format!("`crop` is a list of left, top, width and height, not {crop}"))),
+    };
+    draw(&file, |new| game.picture(new, &Picture { size, view, overlays, around, crop, zoom }))
 }
 
 /// Let the game write a new file and then give it the name of the old one. A

@@ -137,7 +137,8 @@ fn view_position(at: vec4f) -> vec3f {
     let c = frame.clip;
     let z = (at.z * c[3].w - c[3].z) / (c[2].z - at.z * c[2].w);
     let picture = vec2f(-1.0, 1.0) + at.xy * frame.pixel * vec2f(2.0, -2.0);
-    return vec3f(picture * (c[2].w * z + c[3].w) / vec2f(c[0].x, c[1].y), z);
+    let flat = picture * (c[2].w * z + c[3].w) - c[2].xy * z - c[3].xy;
+    return vec3f(flat / vec2f(c[0].x, c[1].y), z);
 }
 
 fn load_fragment(draw: u32, clip: vec4f, view_position: vec3f, front: bool) {

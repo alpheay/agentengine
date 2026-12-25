@@ -26,6 +26,8 @@ pub struct Lens {
     /// Half extents of the picture at distance 1.
     pub width: f32,
     pub height: f32,
+    /// Its middle there.
+    pub shift: [f32; 2],
     pub parallel: bool,
     pub near: f32,
     pub far: f32,
@@ -81,22 +83,22 @@ impl Grid {
                 let (a1, b1) = if lens.parallel { (1., 1.) } else { (a, b) };
                 // The lines of one direction between which the lamp lies, and how far each of the
                 // strips between two lines is from its centre.
-                let strips = |at: f32, half: f32, count: usize| {
-                    let place = |v: f32| (v * 0.5 + 0.5) * count as f32;
+                let strips = |at: f32, half: f32, middle: f32, count: usize| {
+                    let place = |v: f32| ((v - middle) / half * 0.5 + 0.5) * count as f32;
                     let (low, high) = (at - radius, at + radius);
-                    let low = place((low / (half * a1)).min(low / (half * b1))) - SLACK;
-                    let high = place((high / (half * a1)).max(high / (half * b1))) + SLACK;
+                    let low = place((low / a1).min(low / b1)) - SLACK;
+                    let high = place((high / a1).max(high / b1)) + SLACK;
                     let range = low.max(0.) as usize..(high.max(0.).ceil() as usize).min(count);
                     let bounds = move |i: usize| {
-                        let line = |v: f32| (v / count as f32 * 2. - 1.) * half;
+                        let line = |v: f32| middle + (v / count as f32 * 2. - 1.) * half;
                         let (low, high) = (line(i as f32 - SLACK), line(i as f32 + 1. + SLACK));
                         [(low * a1).min(low * b1), (high * a1).max(high * b1)]
                     };
                     (range, bounds)
                 };
-                let (across, wide) = strips(x, lens.width, columns);
+                let (across, wide) = strips(x, lens.width, lens.shift[0], columns);
                 // Rows count from the top.
-                let (down, tall) = strips(-y, lens.height, rows);
+                let (down, tall) = strips(-y, lens.height, -lens.shift[1], rows);
                 let square = |v: f32| v * v;
                 for row in down {
                     let [top, bottom] = tall(row);
@@ -163,7 +165,8 @@ mod tests {
         let w = if lens.parallel { 1. } else { depth };
         let place = |v: f32, count: usize| ((v * 0.5 + 0.5) * count as f32).clamp(0., count as f32 - 1.) as usize;
         let slice = (depth.log2() * grid.depth[0] + grid.depth[1]).clamp(0., CELLS[2] as f32 - 1.) as usize;
-        let (x, y) = (place(p[0] / w / lens.width, CELLS[0]), place(-p[1] / w / lens.height, CELLS[1]));
+        let [x, y] = [p[0] / w - lens.shift[0], lens.shift[1] - p[1] / w];
+        let (x, y) = (place(x / lens.width, CELLS[0]), place(y / lens.height, CELLS[1]));
         let cell = (slice * CELLS[1] + y) * CELLS[0] + x;
         let list = grid.words[cell]..grid.words[cell + 1];
         list.map(|i| grid.words[(i / 2) as usize] >> (16 * (i & 1)) & 0xffff).collect()
@@ -175,9 +178,9 @@ mod tests {
             seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
             low + (high - low) * (seed >> 8) as f32 / 16_777_216.
         };
-        for parallel in [false, true] {
+        for (parallel, shift) in [(false, [0.; 2]), (true, [0.; 2]), (false, [0.6, -0.4]), (true, [7., 5.])] {
             let size = if parallel { 12. } else { 1. };
-            let lens = Lens { width: 1.2 * size, height: 0.7 * size, parallel, near: 0.1, far: 90. };
+            let lens = Lens { width: 1.2 * size, height: 0.7 * size, shift, parallel, near: 0.1, far: 90. };
             let mut lamps = vec![];
             for i in 0..300 {
                 let center = [random(-30., 30.), random(-9., 9.), random(-80., 10.)];
@@ -195,7 +198,8 @@ mod tests {
             for _ in 0..20_000 {
                 let depth = random(0.1, 1.).powi(2) * 90.;
                 let w = if parallel { 1. } else { depth };
-                let p = [random(-1., 1.) * lens.width * w, random(-1., 1.) * lens.height * w, -depth];
+                let [x, y] = [lens.width, lens.height].map(|half| random(-1., 1.) * half);
+                let p = [(shift[0] + x) * w, (shift[1] + y) * w, -depth];
                 let found = at(&grid, &lens, p);
                 assert!(found.is_sorted());
                 listed += found.len();
@@ -213,7 +217,7 @@ mod tests {
     }
     #[test]
     fn a_picture_without_lamps_has_empty_cells() {
-        let lens = Lens { width: 1., height: 1., parallel: false, near: 0.05, far: 4000. };
+        let lens = Lens { width: 1., height: 1., shift: [0.; 2], parallel: false, near: 0.05, far: 4000. };
         let mut grid = Grid::default();
         grid.fill(lens, &[]);
         assert_eq!(grid.words.len(), CELLS.iter().product::<usize>() + 1);

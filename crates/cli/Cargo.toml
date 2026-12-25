@@ -19,6 +19,7 @@ path = "src/main.rs"
 
 # Keep this list short: the program has to build in seconds.
 [dependencies]
+agentengine-core.workspace = true
 agentengine-remote.workspace = true
 agentengine-turns.workspace = true
 png.workspace = true
@@ -32,6 +33,5 @@ zune-jpeg = "0.5"
 windows-sys = { version = "0.61", features = ["Win32_Foundation"] }
 
 [dev-dependencies]
-agentengine-core.workspace = true
 agentengine-sim.workspace = true
 tempfile.workspace = true

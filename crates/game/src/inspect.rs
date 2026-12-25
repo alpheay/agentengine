@@ -11,7 +11,7 @@ use crate::{Flat, frame::fonts};
 use agentengine_canvas::{Align, Draw};
 use agentengine_core::{Transform2D, Transform3D, Vec2, Vec3};
 use agentengine_reflect::{Value, json};
-use agentengine_world::{Transform2, World};
+use agentengine_world::{Entity, Transform2, World};
 
 const ROWS: usize = 180;
 const NOBODY: u32 = u32::MAX;
@@ -185,6 +185,23 @@ pub fn look(stage: &Stage, eye: &Eye, size: [u32; 2]) -> (Vec<Seen>, usize) {
         seen.rect = seen.rect.map(|v| (f64::from(v) * scale) as f32);
     }
     (all, width * height)
+}
+
+/// The box in the picture of all items that are `wanted`: left, top, right and bottom in pixels, also beyond its edges.
+/// Nothing is drawn for it, so what stands in front does not matter.
+pub fn outline(stage: &Stage, eye: &Eye, size: [u32; 2], wanted: impl Fn(Entity) -> bool) -> Option<[f32; 4]> {
+    let grid = Vec2::new(size[0] as f32, size[1] as f32);
+    let lens = Lens { eye, into: eye.place.orthonormalized().inverse(), grid };
+    let mut all: Option<[f32; 4]> = None;
+    for shell in stage.surfaces().iter().filter(|shell| wanted(stage.items[shell.owner].entity)) {
+        lens.triangles(shell, |triangle| {
+            for [x, y, _] in triangle {
+                let [left, top, right, bottom] = all.unwrap_or([x, y, x, y]);
+                all = Some([left.min(x), top.min(y), right.max(x), bottom.max(y)]);
+            }
+        });
+    }
+    all
 }
 
 /// Rounded for people.
@@ -376,7 +393,7 @@ fn flat_entities(world: &World, places: &Places, picture: &Composed, flat: Flat,
 }
 
 /// What can be read, from the first drawn to the last.
-fn texts(composer: &mut Composer, picture: &Composed) -> Value {
+pub fn texts(composer: &mut Composer, picture: &Composed) -> Value {
     let Ok(all_fonts) = composer.fonts() else { return Value::Null };
     let mut place = picture.place;
     let mut list = Vec::new();
