@@ -24,6 +24,11 @@ fn a_command_has_its_own_answer() {
     let spare = spare.env("AGENTENGINE_TURN", "long").env_remove("CARGO_MAKEFLAGS").stdout(Stdio::piped()).spawn();
     let out = finish(spare.unwrap(), &["turn"]);
     says(&String::from_utf8(out.stdout).unwrap(), &["spare -j --jobserver-fds=fifo:"]);
+    // Its words are its own, also those that this program knows.
+    for words in [&["turn", "--", "echo"][..], &["turn", "echo"], &["-C", ".", "turn", "--long", "echo"]] {
+        let said = project.good(&[words, &["fmt", "--all", "--json", "-C", "there", "--lines", "5"]].concat());
+        assert!(said.ends_with("fmt --all --json -C there --lines 5\n"), "{words:?}: {said}");
+    }
     says(&project.bad(2, &["turn", "--lng", "ls"]), &["no option `--lng`", "`agentengine turn --long -- cargo test"]);
     says(&project.bad(2, &["turn", "there-is-no-such-program"]), &["there is no `there-is-no-such-program`"]);
     says(&project.good(&["turn"]), &["nobody builds or tests in turns"]);

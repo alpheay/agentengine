@@ -90,8 +90,27 @@ fn main() -> ExitCode {
     ExitCode::from(problem.kind as u8)
 }
 
+/// How many of the words are for this program. What follows `--`, or the name of a program after `turn`, belongs to that
+/// one: `turn cargo fmt --all`.
+fn own(words: &[Word]) -> usize {
+    if let Some(dashes) = words.iter().position(|word| !word.quoted && word.text == "--") {
+        return dashes;
+    }
+    let (mut at, mut turn) = (0, false);
+    while let Some(word) = words.get(at) {
+        match word.text.as_str() {
+            "-C" | "--timeout" | "--lines" | "--game" => at += 2,
+            option if option.starts_with('-') => at += 1,
+            "turn" if !turn => (at, turn) = (at + 1, true),
+            _ => break,
+        }
+    }
+    if turn { at.min(words.len()) } else { words.len() }
+}
+
 /// Take the options that every command knows, and the name of the command.
-fn settings(words: Vec<Word>) -> Result<(Context, String, Vec<Word>)> {
+fn settings(mut words: Vec<Word>) -> Result<(Context, String, Vec<Word>)> {
+    let others = words.split_off(own(&words));
     let mut args = Args::new("", words);
     let here = std::env::current_dir().map_err(|e| Problem::usage(format!("there is no working folder: {e}")))?;
     let timeout = args.text("--timeout")?.map(|text| duration(&text)).transpose()?;
@@ -121,6 +140,7 @@ fn settings(words: Vec<Word>) -> Result<(Context, String, Vec<Word>)> {
     if command == "quit" && context.most == usize::MAX {
         rest.push("--all".into());
     }
+    rest.extend(others);
     Ok((context, command, rest))
 }
 
