@@ -166,7 +166,9 @@ if self.boss.is_awake() {
 `--games 4` tells no diary, but how so many games end, for each scene, skill and value that is named. It says which games
 the time was not enough for, and which value makes no difference:
 
-    agentengine watch --scene crypt,throne --skill all --set choice/hero=knight,mage --games 4 --time 3m
+```sh
+agentengine watch --scene crypt,throne --skill all --set choice/hero=knight,mage --games 4 --time 3m
+```
 
 For something late in the game, go there once and keep it: `run "..; save .x/late.state"`, then `watch --state
 .x/late.state`. Without a plan (see above) the bot looks around first, which takes longer and may not lead to the end.
