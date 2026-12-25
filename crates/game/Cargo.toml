@@ -12,7 +12,9 @@ description = "The loop of a game: window or none, state, scenes, pictures and t
 workspace = true
 
 [features]
-default = ["remote"]
+# All that the tests and examples here need. A crate that asked itself for more under `dev-dependencies` would be built
+# twice for its tests, one after the other. A game says `default-features = false` and takes what it needs.
+default = ["remote", "physics", "physics-flat"]
 # The socket for agents.
 remote = ["dep:agentengine-remote"]
 # Bodies and colliders in space and in the plane. Each takes some seconds of a clean build, so a game takes what it needs.
@@ -74,5 +76,4 @@ harness = false
 required-features = ["remote"]
 
 [dev-dependencies]
-agentengine-game = { path = ".", features = ["physics", "physics-flat"] }
 tempfile.workspace = true
