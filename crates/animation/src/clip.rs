@@ -1,8 +1,9 @@
 //! Recorded movements.
 use crate::skeleton::{Pose, Skeleton};
-use crate::space::{between, mix, unit};
+use crate::space::{By, between, mix, unit};
 use agentengine_assets::{Interpolation, Model, Path};
 use agentengine_core::{Quat, Vec3, math::real};
+use std::sync::Arc;
 
 /// A recorded movement of the bones of one skeleton. It begins at 0 even if its file did not.
 #[derive(Clone, Debug, PartialEq)]
@@ -12,11 +13,31 @@ pub struct Clip {
     pub length: f32,
     /// Sorted by time.
     pub events: Vec<Event>,
-    /// The keys that several tracks share.
+    /// Every skeleton that plays this clip has the same ones.
+    keys: Arc<Keys>,
+    /// How another skeleton than that of the keys uses them.
+    seat: Option<Arc<Seat>>,
+}
+
+/// The numbers of a clip.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Keys {
+    /// The times that several tracks share.
     times: Vec<Vec<f32>>,
     /// Sorted by their times.
     tracks: Vec<Track>,
     values: Vec<f32>,
+}
+
+/// How a skeleton uses the keys of another one with the same bones, perhaps of other lengths.
+#[derive(Debug, PartialEq)]
+pub(crate) struct Seat {
+    /// For each bone of the keys the one that it moves here.
+    pub bones: Vec<Option<usize>>,
+    /// For each bone of the keys where it rests there and here. Empty if that is the same.
+    pub rests: Vec<(Vec3, Vec3)>,
+    /// How much larger a way is here.
+    pub size: f32,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -66,16 +87,13 @@ impl Clip {
         let start = animation.channels.iter().map(|c| keys[c.times as usize]).fold(f32::INFINITY, f32::min);
         let start = if start.is_finite() { start } else { 0.0 };
         let mut clip = Self {
-            name: animation.name.clone(),
             length: (animation.length - start).max(0.0),
             events: animation
                 .events
                 .iter()
                 .map(|e| Event { time: (e.time - start).max(0.0), name: e.name.clone() })
                 .collect(),
-            times: Vec::new(),
-            tracks: Vec::new(),
-            values: Vec::new(),
+            ..Self::empty(&animation.name, 0.0)
         };
         for channel in &animation.channels {
             let (target, width) = match channel.path {
@@ -92,7 +110,7 @@ impl Clip {
             let values = slice(channel.values, channel.count as usize * width * parts);
             clip.push(times, target, channel.path, channel.interpolation, values, width);
         }
-        clip.tracks.sort_by_key(|track| track.times);
+        Arc::make_mut(&mut clip.keys).tracks.sort_by_key(|track| track.times);
         clip
     }
 
@@ -113,35 +131,32 @@ impl Clip {
             times.truncate(1);
             interpolation = Interpolation::Step;
         }
-        let known = self.times.iter().position(|known| *known == times);
+        let keys = Arc::make_mut(&mut self.keys);
+        let known = keys.times.iter().position(|known| *known == times);
         let times = known.unwrap_or_else(|| {
-            self.times.push(times);
-            self.times.len() - 1
+            keys.times.push(times);
+            keys.times.len() - 1
         });
-        let first = self.values.len();
-        self.values.extend(values);
-        self.tracks.push(Track { times, target, path, interpolation, first, width });
+        let first = keys.values.len();
+        keys.values.extend(values);
+        keys.tracks.push(Track { times, target, path, interpolation, first, width });
     }
 
-    /// The same clip for a skeleton with the same bones in other places. Morph targets stay behind.
-    pub(crate) fn moved_to(&self, place: impl Fn(usize) -> Option<usize>) -> Self {
-        let mut clip = self.clone();
-        clip.tracks.retain_mut(|track| {
-            let target = place(track.target).filter(|_| track.path != Path::Weights);
-            track.target = target.unwrap_or_default();
-            target.is_some()
-        });
-        clip
+    /// The same keys for another skeleton. Morph targets stay behind.
+    pub(crate) fn seated(&self, seat: &Arc<Seat>) -> Self {
+        Self { seat: Some(seat.clone()), ..self.clone() }
     }
 
     pub(crate) fn empty(name: &str, length: f32) -> Self {
-        Self {
-            name: name.into(),
-            length,
-            events: Vec::new(),
-            times: Vec::new(),
-            tracks: Vec::new(),
-            values: Vec::new(),
+        Self { name: name.into(), length, events: Vec::new(), keys: Arc::default(), seat: None }
+    }
+
+    /// The bone that a track moves here. Morph targets belong to the model of the keys.
+    fn bone(&self, track: &Track) -> Option<usize> {
+        match &self.seat {
+            _ if track.path == Path::Weights => None,
+            None => Some(track.target),
+            Some(seat) => seat.bones.get(track.target).copied().flatten(),
         }
     }
 
@@ -149,9 +164,9 @@ impl Clip {
     /// [`Skeleton::rest`]. A time outside of the clip gives its first or last pose.
     pub fn sample(&self, time: f32, pose: &mut Pose) {
         let mut found = (usize::MAX, 0, 0.0, 0.0);
-        for track in &self.tracks {
+        for track in &self.keys.tracks {
             if found.0 != track.times {
-                let times = &self.times[track.times];
+                let times = &self.keys.times[track.times];
                 let next = times.partition_point(|t| *t <= time);
                 let (i, part, step) = if next == 0 {
                     (0, 0.0, 0.0)
@@ -171,17 +186,18 @@ impl Clip {
     fn apply(&self, track: &Track, i: usize, part: f32, step: f32, pose: &mut Pose) {
         let width = track.width;
         if track.path == Path::Weights {
-            for k in 0..width {
+            for k in 0..if self.seat.is_none() { width } else { 0 } {
                 if let Some(weight) = pose.morphs.get_mut(track.target + k) {
                     *weight = self.number(track, i, part, step, k);
                 }
             }
             return;
         }
-        let Some(bone) = pose.bones.get_mut(track.target) else { return };
+        let Some(bone) = self.bone(track).and_then(|bone| pose.bones.get_mut(bone)) else { return };
+        let values = &self.keys.values;
         let at = |i: usize| track.first + i * width;
         let vector = |i: usize| {
-            let v = &self.values[at(i)..at(i) + 3];
+            let v = &values[at(i)..at(i) + 3];
             Vec3::new(v[0], v[1], v[2])
         };
         match (track.path, track.interpolation) {
@@ -191,7 +207,7 @@ impl Clip {
             }
             (Path::Rotation, kind) => {
                 let turn = |i: usize| {
-                    let q = &self.values[at(i)..at(i) + 4];
+                    let q = &values[at(i)..at(i) + 4];
                     Quat::new(q[0], q[1], q[2], q[3])
                 };
                 bone.rotation = if part == 0.0 || kind == Interpolation::Step {
@@ -209,7 +225,15 @@ impl Clip {
                 } else {
                     mix(vector(i), vector(i + 1), part)
                 };
-                if path == Path::Scale { bone.scale = value } else { bone.position = value }
+                if path == Path::Scale {
+                    bone.scale = value;
+                    return;
+                }
+                bone.position =
+                    match self.seat.as_ref().and_then(|seat| Some((seat.rests.get(track.target)?, seat.size))) {
+                        Some(((there, here), size)) => *here + (value - *there).by(size),
+                        None => value,
+                    };
             }
         }
     }
@@ -219,7 +243,7 @@ impl Clip {
         let width = track.width;
         match track.interpolation {
             Interpolation::Cubic => {
-                let at = |i: usize, part: usize| self.values[track.first + (i * 3 + part) * width + k];
+                let at = |i: usize, part: usize| self.keys.values[track.first + (i * 3 + part) * width + k];
                 if t == 0.0 {
                     return at(i, 1);
                 }
@@ -230,7 +254,7 @@ impl Clip {
                     + step * (t3 - t2) * at(i + 1, 0)
             }
             kind => {
-                let at = |i: usize| self.values[track.first + i * width + k];
+                let at = |i: usize| self.keys.values[track.first + i * width + k];
                 if t == 0.0 || kind == Interpolation::Step { at(i) } else { at(i) + (at(i + 1) - at(i)) * t }
             }
         }
@@ -238,13 +262,13 @@ impl Clip {
 
     /// Whether the clip moves this bone.
     pub fn moves(&self, bone: usize) -> bool {
-        self.tracks.iter().any(|track| track.target == bone && track.path != Path::Weights)
+        self.keys.tracks.iter().any(|track| self.bone(track) == Some(bone))
     }
 
     /// The bone that carries the figure: of those whose position changes the one with the most below it.
     pub(crate) fn carrier(&self, skeleton: &Skeleton) -> Option<usize> {
-        let moving = self.tracks.iter().filter(|track| track.path == Path::Translation);
-        let moving = moving.filter(|track| self.times[track.times].len() > 1).map(|track| track.target);
+        let moving = self.keys.tracks.iter().filter(|track| track.path == Path::Translation);
+        let moving = moving.filter(|track| self.keys.times[track.times].len() > 1).filter_map(|track| self.bone(track));
         let size = |bone: usize| (bone..skeleton.len()).filter(|other| skeleton.is_below(*other, bone)).count();
         moving.max_by_key(|bone| (size(*bone), std::cmp::Reverse(*bone)))
     }
@@ -275,6 +299,27 @@ impl Clip {
 
     /// How many tracks and keys it has, for a description.
     pub fn size(&self) -> (usize, usize) {
-        (self.tracks.len(), self.tracks.iter().map(|track| self.times[track.times].len()).sum())
+        let Keys { times, tracks, .. } = &*self.keys;
+        (tracks.len(), tracks.iter().map(|track| times[track.times].len()).sum())
+    }
+
+    /// The times of all its keys, sorted, each once.
+    pub fn times(&self) -> Vec<f32> {
+        let mut all: Vec<f32> = self.keys.times.iter().flatten().copied().collect();
+        all.sort_by(f32::total_cmp);
+        all.dedup();
+        all
+    }
+
+    /// Whether another clip has the very same keys in memory.
+    pub fn shares_keys_with(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.keys, &other.keys)
+    }
+
+    /// The bytes of its keys, and a number that is the same for all clips that share them.
+    pub(crate) fn memory(&self) -> (usize, usize) {
+        let Keys { times, tracks, values } = &*self.keys;
+        let numbers = values.capacity() + times.iter().map(Vec::capacity).sum::<usize>();
+        (Arc::as_ptr(&self.keys) as usize, 4 * numbers + tracks.capacity() * size_of::<Track>())
     }
 }

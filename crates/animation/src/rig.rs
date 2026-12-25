@@ -1,19 +1,23 @@
 //! A model as far as movement is concerned: skeleton, clips, and what can be learned from them.
 use crate::clip::{Clip, Travel};
 use crate::skeleton::{Pose, Skeleton, plain};
-use crate::space::{self, join};
+use crate::space::{self, By, join};
 use agentengine_assets::{Joint, Model};
+use agentengine_core::math::real;
 use agentengine_core::{Transform3D, Vec3};
+use std::sync::Arc;
 
-/// The skeleton of a model and the clips that it can play.
+/// The skeleton of a model and the clips that it can play. A copy shares both.
 #[derive(Clone, Debug)]
 pub struct Rig {
-    pub skeleton: Skeleton,
-    pub clips: Vec<Clip>,
+    pub skeleton: Arc<Skeleton>,
+    pub clips: Vec<Arc<Clip>>,
     pub(crate) facts: Vec<Facts>,
     /// The two ankles, left and right, if it has feet.
     pub(crate) feet: Option<[Foot; 2]>,
-    joints: Vec<Joint>,
+    /// The other two of somebody who goes on four, such as `forefoot.l` and `forefoot.r` beside `foot.l` and `foot.r`.
+    pub(crate) others: Option<[Foot; 2]>,
+    pub(crate) joints: Arc<[Joint]>,
 }
 
 /// What the keys of a clip tell.
@@ -47,20 +51,30 @@ pub struct Shown {
 impl Rig {
     pub fn of(model: &Model) -> Self {
         let mut rig = Self {
-            skeleton: Skeleton::of(model),
+            skeleton: Arc::new(Skeleton::of(model)),
             clips: Vec::new(),
             facts: Vec::new(),
             feet: None,
-            joints: model.joints(),
+            others: None,
+            joints: model.joints().into(),
         };
-        rig.feet = feet(&rig.skeleton);
+        [rig.feet, rig.others] = feet(&rig.skeleton);
         Clip::of(model).into_iter().for_each(|clip| rig.add_clip(clip));
         rig
+    }
+
+    /// Two feet or four, the left one of a pair before the right one.
+    pub(crate) fn all_feet(&self) -> impl Iterator<Item = Foot> + '_ {
+        self.feet.into_iter().chain(self.others.filter(|_| self.feet.is_some())).flatten()
     }
 
     /// Add a clip for this skeleton. One with the same name is replaced.
     pub fn add_clip(&mut self, clip: Clip) {
         let facts = self.learn(&clip);
+        self.put(Arc::new(clip), facts);
+    }
+
+    pub(crate) fn put(&mut self, clip: Arc<Clip>, facts: Facts) {
         if let Some(i) = self.clips.iter().position(|known| known.name == clip.name) {
             (self.clips[i], self.facts[i]) = (clip, facts);
         } else {
@@ -78,7 +92,7 @@ impl Rig {
     }
 
     pub fn clip(&self, name: &str) -> Option<&Clip> {
-        self.find_clip(name).map(|i| &self.clips[i])
+        self.find_clip(name).map(|i| &*self.clips[i])
     }
 
     /// The pose of a clip at a time in seconds.
@@ -95,20 +109,71 @@ impl Rig {
         Shown { matrices: self.joints.iter().map(matrix).collect(), morphs: pose.morphs.clone() }
     }
 
-    fn learn(&self, clip: &Clip) -> Facts {
+    pub(crate) fn learn(&self, clip: &Clip) -> Facts {
         let travel = clip.travel(&self.skeleton);
         let gait = is_gait(&clip.name);
         let speed = space::length(travel.distance) / clip.length.max(1e-3);
-        let pace = if speed > 0.0 { Some(speed) } else { self.pace(clip) };
-        Facts { travel, carrier: clip.carrier(&self.skeleton), pace: pace.filter(|_| gait), gait }
+        let pace = match speed {
+            _ if !gait => None,
+            speed if speed > 0.0 => Some(speed),
+            _ => self.measure(clip),
+        };
+        Facts { travel, carrier: clip.carrier(&self.skeleton), pace, gait }
     }
 
-    /// How fast the ground moves below the feet of a clip that walks in place.
-    fn pace(&self, clip: &Clip) -> Option<f32> {
-        const STEPS: usize = 96;
+    /// The speed over the ground that suits a clip, in the units of the model per second, if it walks or runs.
+    pub fn pace(&self, clip: &str) -> Option<f32> {
+        self.facts[self.find_clip(clip)?].pace
+    }
+
+    /// When a foot comes down in a clip, in seconds: the left one, and the right one.
+    pub fn steps(&self, clip: &Clip) -> [Vec<f32>; 2] {
+        let step = clip.length / STEPS as f32;
+        self.toes(clip).unwrap_or_default().map(|path| {
+            let near = near_ground(&path);
+            let high = path.iter().map(|p| p.y).fold(f32::NEG_INFINITY, f32::max);
+            // A foot that trembles near the ground has not been lifted. The clip begins again after its end, so the
+            // first round only tells where the foot is.
+            let (mut lifted, mut steps) = (false, Vec::new());
+            for i in 0..2 * STEPS {
+                let y = path.get(i % STEPS).map_or(near, |p| p.y);
+                if y <= near {
+                    if lifted && i >= STEPS {
+                        steps.push(step * (i - STEPS) as f32);
+                    }
+                    lifted = false;
+                } else if y > near + (high - near) * 0.25 {
+                    lifted = true;
+                }
+            }
+            steps
+        })
+    }
+
+    /// The part of a clip, from 0 to 1, at which the left foot carries the body: the middle of the time in which it is
+    /// low and moves against `way`.
+    pub(crate) fn stance(&self, clip: &Clip, way: Vec3) -> f64 {
+        let Some([left, _]) = self.toes(clip) else { return 0.0 };
+        let way = space::direction(way, Vec3::ZERO);
+        let low = left.iter().map(|p| p.y).fold(f32::INFINITY, f32::min);
+        let high = left.iter().map(|p| p.y).fold(f32::NEG_INFINITY, f32::max);
+        let (mut x, mut y) = (0.0, 0.0);
+        for (i, w) in left.windows(2).enumerate() {
+            let against = space::dot(w[0] - w[1], way).max(0.0);
+            let deep = 1.0 - ((w[0].y - low) / (high - low).max(1e-6)).min(1.0);
+            let weight = f64::from(against * deep * deep * deep);
+            // The clip is a circle, and so is its middle.
+            let angle = std::f64::consts::TAU * (i as f64 + 0.5) / STEPS as f64;
+            x += weight * real::cos(angle);
+            y += weight * real::sin(angle);
+        }
+        (real::atan2(y, x) / std::f64::consts::TAU).rem_euclid(1.0)
+    }
+
+    /// The ways of both toes, in even steps.
+    fn toes(&self, clip: &Clip) -> Option<[Vec<Vec3>; 2]> {
         let feet = self.feet.filter(|_| clip.length > 0.0)?;
         let step = clip.length / STEPS as f32;
-        let mut speeds = Vec::new();
         let mut pose = self.skeleton.rest.clone();
         let mut path = [const { Vec::new() }; 2];
         for i in 0..=STEPS {
@@ -117,16 +182,56 @@ impl Rig {
                 path.push(pose.position(&self.skeleton, foot.toe));
             }
         }
-        for path in &path {
-            let low = path.iter().map(|p| p.y).fold(f32::INFINITY, f32::min);
-            let high = path.iter().map(|p| p.y).fold(f32::NEG_INFINITY, f32::max);
-            let near = low + (high - low) * 0.12;
+        Some(path)
+    }
+
+    /// How a clip walks over the ground, in the units of the model per second: the way opposite to that of the feet
+    /// that stand. `None` if it does not walk.
+    pub(crate) fn way(&self, clip: &Clip) -> Option<Vec3> {
+        let travel = clip.travel(&self.skeleton).distance;
+        let length = clip.length.max(1e-3);
+        if space::length(travel) / length > 0.05 {
+            return Some(travel.by(1.0 / length));
+        }
+        let step = clip.length / STEPS as f32;
+        let mut ways = [const { Vec::new() }; 2];
+        for path in &self.toes(clip)? {
+            let near = near_ground(path);
+            for w in path.windows(2).filter(|w| w[0].y <= near && w[1].y <= near) {
+                ways[0].push((w[0].x - w[1].x) / step);
+                ways[1].push((w[0].z - w[1].z) / step);
+            }
+        }
+        let [x, z] = ways.map(|mut all| {
+            all.sort_by(f32::total_cmp);
+            all.get(all.len() / 2).copied().unwrap_or(0.0)
+        });
+        let way = Vec3::new(x, 0.0, z);
+        (space::length(way) > 0.05).then_some(way)
+    }
+
+    /// How fast the ground moves below the feet of a clip that walks in place.
+    fn measure(&self, clip: &Clip) -> Option<f32> {
+        let step = clip.length / STEPS as f32;
+        let mut speeds = Vec::new();
+        for path in &self.toes(clip)? {
+            let near = near_ground(path);
             let on_ground = path.windows(2).filter(|w| w[0].y <= near && w[1].y <= near);
             speeds.extend(on_ground.map(|w| space::length(Vec3::new(w[1].x - w[0].x, 0.0, w[1].z - w[0].z)) / step));
         }
         speeds.sort_by(f32::total_cmp);
         speeds.get(speeds.len() / 2).copied().filter(|speed| *speed > 0.05)
     }
+}
+
+/// How many moments of a clip are looked at to learn what its feet do.
+const STEPS: usize = 96;
+
+/// Below this height a toe is on the ground.
+fn near_ground(path: &[Vec3]) -> f32 {
+    let low = path.iter().map(|p| p.y).fold(f32::INFINITY, f32::min);
+    let high = path.iter().map(|p| p.y).fold(f32::NEG_INFINITY, f32::max);
+    low + (high - low) * 0.12
 }
 
 /// Whether the name of a clip says that it goes on foot, so that its steps can run along with others.
@@ -163,16 +268,16 @@ pub(crate) fn side(name: &str) -> Option<usize> {
     }
 }
 
-/// The feet by their names.
-fn feet(skeleton: &Skeleton) -> Option<[Foot; 2]> {
-    let mut found = [None; 2];
+/// The feet by their names: the first of each side, and the first other pair if one is in front of the other.
+fn feet(skeleton: &Skeleton) -> [Option<[Foot; 2]>; 2] {
+    let mut found = [const { Vec::new() }; 2];
     for (i, bone) in skeleton.bones.iter().enumerate() {
         let name = plain(&bone.name);
         let is_foot = (name.contains("foot") || name.contains("ankle")) && !name.contains("ik");
         // A leg has a shin and a thigh above.
         let has_leg = bone.parent.and_then(|shin| skeleton.bones[shin].parent).is_some();
         if let Some(side) = side(&bone.name).filter(|_| is_foot && has_leg) {
-            found[side] = found[side].or(Some(i));
+            found[side].push((i, name.contains("fore") || name.contains("front")));
         }
     }
     let foot = |ankle: usize| {
@@ -182,7 +287,13 @@ fn feet(skeleton: &Skeleton) -> Option<[Foot; 2]> {
         });
         Foot { ankle, toe: toe.unwrap_or(ankle) }
     };
-    Some([foot(found[0]?), foot(found[1]?)])
+    let [left, right] = found;
+    let pair = |fits: &dyn Fn(bool) -> bool| {
+        let first = |side: &[(usize, bool)]| side.iter().find(|(_, front)| fits(*front)).map(|(bone, _)| foot(*bone));
+        Some([first(&left)?, first(&right)?])
+    };
+    let first = left.first().zip(right.first()).filter(|(left, right)| left.1 == right.1);
+    [pair(&|_| true), first.and_then(|((_, front), _)| pair(&|other| other != *front))]
 }
 
 #[test]

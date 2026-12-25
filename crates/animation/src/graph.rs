@@ -4,7 +4,7 @@ use crate::value::{Amount, Beginning, Names, Spot, Times};
 use agentengine_core::Fault;
 use agentengine_core::table::{self, Problems};
 use agentengine_reflect::{Reader, Reflect, Value, closest};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// The states of a figure and the ways between them.
 #[derive(Clone, Debug, Default, PartialEq, Reflect)]
@@ -13,7 +13,7 @@ pub struct Graph {
     /// The first state. Without it, the first in the alphabet.
     pub start: String,
     /// What the game tells the graph: `speed = 0.0`, `grounded = true`, `jump = "trigger"`. A trigger is on
-    /// for one step.
+    /// for one step. What is `"told"` the step of the game writes by itself, see `describe graphs`.
     pub parameters: BTreeMap<String, Beginning>,
     pub states: BTreeMap<String, State>,
     /// In each step the first one whose condition holds is taken.
@@ -22,6 +22,9 @@ pub struct Graph {
     pub layers: BTreeMap<String, Layer>,
     /// What the files of the clips do not say.
     pub clips: BTreeMap<String, ClipRules>,
+    /// Models whose clips the figure plays beside its own, such as `["person.glb"]`. The bones belong together by
+    /// their names, and all figures share one copy. Nothing else is needed in a graph to play them by their names.
+    pub clips_from: Names,
     pub figure: Figure,
 }
 
@@ -39,13 +42,22 @@ pub struct State {
     #[reflect(min = 0)]
     pub speed: f64,
     /// The parameter with the speed over the ground in metres per second. The steps become quicker or
-    /// slower so that the feet do not slide.
-    pub pace: String,
+    /// slower so that the feet do not slide. Two, `["side", "ahead"]`, are the speed to the right and to the front
+    /// of the figure: then the hips turn too, so that the feet are right in every direction between the clips.
+    pub pace: Names,
     /// Play it once and stay at its end, or go on to `then`.
     pub once: bool,
     pub then: String,
     /// The layer it belongs to, or empty for the whole body.
     pub layer: String,
+    /// What is left of the speed at which the figure walks: 0 stands still during a blow, and does not jump.
+    #[reflect(min = 0, max = 1)]
+    pub walk: f64,
+    /// The parameter with the degrees up to which chest, arms and head bend, to aim at something higher or lower.
+    pub pitch: String,
+    /// Nothing leads out of it but a transition that names it in `from` and `animator.stand_up`: for death. Layers
+    /// end, and whatever else the figure should play is ignored.
+    pub stays: bool,
 }
 
 impl Default for State {
@@ -56,10 +68,13 @@ impl Default for State {
             blend: String::new(),
             blend_y: String::new(),
             speed: 1.0,
-            pace: String::new(),
+            pace: Names::default(),
             once: false,
             then: String::new(),
             layer: String::new(),
+            walk: 1.0,
+            pitch: String::new(),
+            stays: false,
         }
     }
 }
@@ -73,7 +88,7 @@ pub struct Transition {
     /// A state, or `"none"` to end a layer.
     pub to: String,
     /// Such as `speed > 0.1 and grounded`. `time` is the seconds in the state, `finished` says that its
-    /// clip is through.
+    /// clip is through, and the name of a window of a clip that it is open: `strike and cancel`.
     pub when: String,
     /// Seconds for the change.
     #[reflect(min = 0, max = 10)]
@@ -103,11 +118,24 @@ pub struct Layer {
     pub weight: Amount,
     /// The first state, or empty to begin with nothing.
     pub start: String,
+    /// The part looks where its own clip looks, whatever the hips below it do: for arms that strike or aim while the
+    /// legs run to the side. Without it the part hangs on the body as it is, and turns and sways with it.
+    pub steady: bool,
+    /// States of the whole body during which the part can be seen, or empty for always: hands that hold a rifle while
+    /// somebody walks, and let it go where another movement needs them. The part goes on when the figure gets up again.
+    pub during: Names,
 }
 
 impl Default for Layer {
     fn default() -> Self {
-        Self { mask: Names::default(), additive: false, weight: Amount::Number(1.0), start: String::new() }
+        Self {
+            mask: Names::default(),
+            additive: false,
+            weight: Amount::Number(1.0),
+            start: String::new(),
+            steady: false,
+            during: Names::default(),
+        }
     }
 }
 
@@ -117,6 +145,10 @@ impl Default for Layer {
 pub struct ClipRules {
     /// Times in seconds by name: `events = { footstep = [0.1, 0.6] }`. They replace those of the file.
     pub events: BTreeMap<String, Times>,
+    /// Times from and to in seconds by name: `windows = { hit = [0.3, 0.45], cancel = [0.6, 1] }`. While one is open
+    /// `animator.is_in("hit")` is true. It begins with the event `hit` and ends with `hit.end`, also if something else
+    /// cuts the clip short.
+    pub windows: BTreeMap<String, [f64; 2]>,
     /// What to do with a movement along the ground that the clip contains.
     pub root: Root,
     /// Steps of walking and running run side by side in a change. Known from the name if not given.
@@ -131,7 +163,7 @@ pub struct ClipRules {
 /// What to do with a movement along the ground that a clip contains.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Reflect)]
 pub enum Root {
-    /// `lock` for a clip that repeats, else `keep`.
+    /// `keep` for a clip whose own table says `once = true`, else `lock`. The `once` of a state does not count.
     #[default]
     Auto,
     /// Show it. The entity stays behind.
@@ -186,6 +218,18 @@ impl Graph {
         }
     }
 
+    /// The clip, the name and the times of each window.
+    fn windows(&self) -> impl Iterator<Item = (&str, &str, [f64; 2])> {
+        self.clips.iter().flat_map(|(clip, rules)| {
+            rules.windows.iter().map(move |(name, times)| (clip.as_str(), name.as_str(), *times))
+        })
+    }
+
+    /// The parameters that the step of the game writes.
+    pub fn told(&self) -> impl Iterator<Item = &str> {
+        self.parameters.iter().filter(|(_, first)| **first == Beginning::Told).map(|(name, _)| name.as_str())
+    }
+
     /// Everything that can be wrong without knowing the model.
     fn check(&self, problems: &mut Problems) {
         let states = || self.states.keys().map(String::as_str);
@@ -212,6 +256,18 @@ impl Graph {
                 "choose another name",
             );
         }
+        let mut windows = BTreeSet::new();
+        for (clip, name, [from, to]) in self.windows() {
+            if from >= to {
+                let fix = "write the seconds from and to, `[0.3, 0.45]`";
+                problems.at(format!("clips.{clip}.windows"), format!("`{name}` ends before it begins"), fix);
+            }
+            if self.parameters.contains_key(name) {
+                let cause = format!("`{name}` is a parameter too");
+                problems.at(format!("clips.{clip}.windows"), cause, "choose another name");
+            }
+            windows.insert(name);
+        }
         if !self.start.is_empty() {
             state(problems, "start".into(), &self.start, Some(""));
         }
@@ -231,10 +287,15 @@ impl Graph {
                     "give the parameter that chooses",
                 );
             }
-            for (field, name) in [("blend", &own.blend), ("blend_y", &own.blend_y), ("pace", &own.pace)] {
+            for (field, name) in [("blend", &own.blend), ("blend_y", &own.blend_y), ("pitch", &own.pitch)] {
                 if !name.is_empty() {
                     parameter(problems, key(field), name);
                 }
+            }
+            own.pace.0.iter().filter(|name| !name.is_empty()).for_each(|name| parameter(problems, key("pace"), name));
+            if own.pace.0.len() > 2 {
+                let fix = "write `pace = \"speed\"`, or `pace = [\"side\", \"ahead\"]` for all directions";
+                problems.at(key("pace"), "`pace` takes one or two parameters", fix);
             }
             if !own.then.is_empty() && own.then != NONE {
                 state(problems, key("then"), &own.then, Some(&own.layer));
@@ -266,6 +327,7 @@ impl Graph {
                 Ok(condition) => {
                     let mut names = Vec::new();
                     condition.names(&mut names);
+                    names.retain(|name| !windows.contains(*name));
                     names.into_iter().for_each(|name| parameter(problems, key("when"), name));
                     if condition == Condition::Always {
                         let fix = "add `when = \"finished\"`, or a comparison";
@@ -277,6 +339,9 @@ impl Graph {
         for (name, layer) in &self.layers {
             if !layer.start.is_empty() {
                 state(problems, format!("layers.{name}.start"), &layer.start, Some(name));
+            }
+            for whole in &layer.during.0 {
+                state(problems, format!("layers.{name}.during"), whole, Some(""));
             }
             if let Amount::Parameter(weight) = &layer.weight {
                 parameter(problems, format!("layers.{name}.weight"), weight);
