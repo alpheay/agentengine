@@ -143,6 +143,10 @@ pub fn run(context: &mut Context, words: &[String]) -> Result<()> {
         return Ok(());
     }
     if let Some(recipe) = book.named(words) {
+        // `ten-things` has another one with the lines of the other world.
+        let other = format!("{}-in-space", recipe.name);
+        let other = book.recipes.iter().find(|recipe| world == Some("space") && recipe.name == other);
+        let recipe = other.unwrap_or(recipe);
         if recipe.name == TABLE && !is_all && !book.rows.is_empty() {
             whole(context, book.theirs(), &json!({"recipes": [value(recipe, true)]}));
             return Ok(());
