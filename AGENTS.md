@@ -16,25 +16,29 @@ make a small one in the test.
 1. Keep the engine general. A rule that only one game has belongs in that game. Give the engine the
    hook, and let the game pass a value, a shader or a closure.
 2. No crate here may depend on a crate outside this repository, other than those on crates.io.
-3. The state layer (`core`, `sim`, `reflect`, `world`, `scene`, `physics`, `nav`, `animation`) never reaches
-   the GPU, the window or a clock. The same commands give the same state on every computer. Use
+3. The state layer (`core`, `sim`, `reflect`, `world`, `scene`, `physics`, `nav`, `land`, `animation`) never
+   reaches the GPU, the window or a clock. The same commands give the same state on every computer. Use
    `math::real`, never `f64::sin`.
 4. Report a problem as a `Fault` with a cause and a fix that the reader can act on, and with the closest
    name that exists. Do not panic on the content of a file.
 5. After `finish_loading` nothing compiles a shader. Prepare a new pipeline while loading.
 6. Test behaviour with small tests, next to those that exist. A test that draws must also work
    without a window.
+7. A finished thing for games, such as a character, a camera or a system, is a piece in [kits](kits) and no
+   crate. The README there has the rules.
 
 ## Before a commit
 
 ```sh
-cargo fmt --all --check
+cargo fmt --all --check                    # for the code of pieces: rustfmt --edition 2024 --check kits/*/*/*/*.rs
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
+cargo test -p agentengine-cli --test all -- --ignored   # before a merge: a game from every starting point
 ```
 
-Type check the other platform when you touch `gpu`, `platform` or `audio`. The tests need a graphics
-card with Metal or Direct3D 12. `AGENTENGINE_GPU=software` uses WARP on Windows.
+Type check the other platform when you touch `gpu`, `platform`, `audio` or `cli`: `sh tools/check-windows.sh` on a Mac.
+[docs/Windows.md](docs/Windows.md) proves the rest on a PC. The tests need a graphics card with Metal or Direct3D 12.
+`AGENTENGINE_GPU=software` uses WARP on Windows.
 
 The version of Rust is pinned in `rust-toolchain.toml`. Keep a crate README below 100 lines.
 
