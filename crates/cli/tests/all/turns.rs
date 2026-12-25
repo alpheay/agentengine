@@ -37,9 +37,12 @@ fn who_waits_says_for_whom_and_comes_when_that_one_is_killed() {
         command.env_remove("AGENTENGINE_TURN").stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap()
     };
     let jobs = || project.good(&["turn"]);
-    // They end by themselves when this test does not come to its end.
-    let mut held = [long("read a; sleep 60"), long("sleep 60")];
-    wait_until("both run", || jobs().matches(": long, ").count() == 2);
+    let running = |count| jobs().matches(": long, ").count() == count;
+    // They end by themselves when this test does not come to its end. The second starts later, or it can come first.
+    let first = long("read a; sleep 60");
+    wait_until("the first runs", || running(1));
+    let mut held = [first, long("sleep 60")];
+    wait_until("both run", || running(2));
     // The processors are not free, so nobody else may begin.
     let all = std::thread::available_parallelism().unwrap().get();
     let mut places = agentengine_turns::Line::at(&project.root.with_file_name("line"), all).unwrap().places();
