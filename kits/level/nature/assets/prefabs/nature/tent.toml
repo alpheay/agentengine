@@ -1,0 +1,5 @@
+# A tent for two, open at its front, -Z.
+spawned = true
+mesh.model.file = "models/nature/tent.glb"
+surface = "carpet"
+solid = {}

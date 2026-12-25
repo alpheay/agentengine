@@ -1,0 +1,6 @@
+# A bowl of stew.
+spawned = true
+mesh.model.file = "models/home/stew.glb"
+surface = "stone"
+collider = { shape.box.size = [0.43, 0.17, 0.43], offset = [0, 0.08, 0] }
+body = { mass = 0.6 }

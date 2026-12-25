@@ -1,0 +1,104 @@
+# The bridge of a station, with a window to the stars.
+[entities.sky]
+prefab = "light-base"
+[entities.eye]
+at = [1.6, 1.95, 6.4]
+transform.rotation = [-4, 10, 0]
+camera.fov = 50
+
+[entities.floor]
+at = [0, -0.1, 0]
+solid = {}
+mesh.box.size = [14, 0.2, 16]
+material = "deck"
+
+[entities.below]
+at = [0, 0.5, -5]
+mesh.box.size = [14, 1, 0.4]
+material = "hull"
+
+[entities.above]
+at = [0, 3.65, -5]
+mesh.box.size = [14, 0.9, 0.4]
+material = "hull"
+
+[entities.post]
+at = [[-6.2, 2.1, -5], [-2.1, 2.1, -5], [2.1, 2.1, -5], [6.2, 2.1, -5]]
+mesh.box.size = [0.5, 2.4, 0.44]
+material = { like = "hull", color = "#8b98a8" }
+
+[entities.side]
+at = [[-6.6, 2, 0], [6.6, 2, 0]]
+mesh.box.size = [0.3, 4.2, 16]
+material = "hull"
+
+[entities.stripe]
+at = [[-6.42, 1.1, 0], [6.42, 1.1, 0]]
+mesh.box.size = [0.05, 0.22, 16]
+material = { like = "hull", color = "#e8803a" }
+
+[entities.planet]
+at = [-14, 6, -60]
+mesh.ball.radius = 9
+material = { color = "#c98a5e", roughness = 0.9, over = { by = "patches", color = "#e7c79a", amount = 0.5 } }
+
+[entities.planet-ring]
+at = [-14, 6, -60]
+transform.rotation = [24, 0, 14]
+mesh.torus = { radius = 14, thickness = 0.7 }
+material = { color = "#b9a48c", roughness = 1 }
+transform.scale = [1, 0.05, 1]
+
+[entities.lamp]
+at = [[-3.4, 3.35, -4.7], [3.4, 3.35, -4.7], [0, 3.35, -4.7]]
+mesh.box.size = [2.4, 0.1, 0.1]
+material = { color = "#101418", emission = "#d6eeff", energy = 2.2 }
+
+[entities.desk]
+at = [-2.7, 0.5, -3.6]
+mesh.box.size = [3.4, 1, 0.9]
+material = { like = "hull", color = "#66768a" }
+
+[entities.screen]
+at = [[-3.7, 1.32, -3.65], [-2.7, 1.32, -3.65], [-1.7, 1.32, -3.65]]
+transform.rotation = [-14, 0, 0]
+mesh.box.size = [0.86, 0.5, 0.05]
+material = { color = "#04141c", emission = "#46c8e8", energy = 1.1 }
+
+[entities.core]
+at = [3.1, 1.35, -3.2]
+mesh.cylinder = { radius = 0.42, height = 1.9 }
+material = "glass"
+
+[entities.core-light]
+at = [3.1, 1.35, -3.2]
+mesh.cylinder = { radius = 0.16, height = 1.7 }
+material = { color = "#04141c", emission = "#57f0c0", energy = 1.6 }
+light = { color = "#57f0c0", energy = 1.4, range = 5 }
+
+[entities.core-foot]
+at = [[3.1, 0.2, -3.2], [3.1, 2.45, -3.2]]
+mesh.cylinder = { radius = 0.6, height = 0.4 }
+material = "steel"
+
+[entities.ball]
+at = [5.1, 0.45, -1.4]
+mesh.ball.radius = 0.45
+material = "silver"
+
+[entities.case]
+at = [5.3, 0.4, -2.7]
+transform.rotation = [0, 14, 0]
+mesh.box.size = [0.9, 0.8, 0.9]
+material = "metal-tread"
+
+[entities.pilot]
+prefab = "astronaut"
+at = [-0.9, 0, -0.6]
+transform.rotation = [0, 150, 0]
+animator.state = "talk"
+
+[entities.friend]
+prefab = "astronaut-blue"
+at = [0.9, 0, -0.9]
+transform.rotation = [0, 212, 0]

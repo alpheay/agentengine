@@ -1,0 +1,7 @@
+# A desk with a chair, a lamp and books. Its back is at the origin.
+spawned = true
+[parts]
+table = { prefab = "home/table-long", at = [0, 0, -0.8] }
+chair = { prefab = "home/chair", at = [0.2, 0, -1.75], transform.rotation = [0, 180, 0] }
+lamp = { prefab = "home/lamp-small", at = [-0.8, 0.75, -0.4] }
+books = { prefab = "home/books", at = [0.75, 0.75, -0.35] }

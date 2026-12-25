@@ -1,0 +1,12 @@
+# A lamp for a table.
+spawned = true
+mesh.model.file = "models/home/lamp-small.glb"
+surface = "metal"
+collider = { shape.cylinder = { radius = 0.18, height = 0.7 }, offset = [0, 0.35, 0] }
+switch = {}
+[parts.shade]
+mesh.model.file = "models/home/lamp-small-shade.glb"
+material = { color = "#fbe6c2", emission = "#ffcf8c", energy = 0.3 }
+[parts.light]
+at = [0, 0.5, 0]
+light = { color = "#ffc98c", energy = 0.7, range = 5 }

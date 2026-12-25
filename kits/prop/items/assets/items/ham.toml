@@ -1,0 +1,16 @@
+name = "Ham"
+text = "Smoked for a winter. Eaten in a minute."
+kind = "food"
+cell = [7, 5]
+stack = 5
+worth = 18
+weight = 2
+prefab = "food/ham"
+lies = { position = [-0.068, 0.011, 0.0], rotation = [0, 0, 20] }
+
+[used]
+play = "drink"
+sound = "eat"
+effect = "item-crumbs"
+seconds = 0.8
+heal = 40

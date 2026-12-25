@@ -1,0 +1,8 @@
+# An open journal.
+spawned = true
+mesh.model.file = "models/tools/journal.glb"
+
+[attached]
+bone = "handslot.l"
+rotation = [0, 180, 0]
+position = [0, 0, -0.1]

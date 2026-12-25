@@ -1,0 +1,5 @@
+# A sign with an arrow, as high as a person.
+spawned = true
+mesh.model.file = "models/platforms/arrow-sign.glb"
+surface = "metal"
+collider = { shape.box.size = [0.7, 1.8, 0.2], offset = [0, 0.9, 0.05] }

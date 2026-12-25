@@ -1,0 +1,15 @@
+about = "The light of a photographer on a plain grey ground. For menus, a choice of figures, and a look at one thing."
+tags = ["light", "lighting", "menu", "show", "product", "plain", "indoors"]
+world = "space"
+made = "The picture by `art/room.py`, from nothing."
+use = """
+# In a scene, in place of its `[entities.sky]`. One line, and the scene has its light, its sky and its colors:
+[entities.sky]
+prefab = "light-studio"
+
+# Any field can be changed beside it:
+sky.sun = [48, 130]             # The strongest lamp from the other side.
+"""
+
+[picture]
+script = "step 90"

@@ -1,0 +1,11 @@
+# A machine that does something important.
+spawned = true
+mesh.model.file = "models/base/server.glb"
+surface = "metal"
+collider = { shape.box.size = [1.8, 1.15, 1.2], offset = [0, 0.575, 0.05] }
+
+[parts.screen]
+at = [0, 0.84, -0.195]
+transform = { rotation = [45, 0, 0], scale = [0.52, 0.42, 1] }
+mesh.model.file = "models/base/screen.glb"
+material = { color = "#04080c", emission = "#ffb75e", emission_texture = "textures/base-screen-text.webp", energy = 1.6, roughness = 0.3 }

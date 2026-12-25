@@ -1,0 +1,9 @@
+# A leather pack with a blanket on it, for the back.
+spawned = true
+mesh.model.file = "models/wear/backpack.glb"
+
+[attached]
+bone = "chest"
+fits = 0.34
+position = [0, -0.14, -0.3]
+rotation = [0, 180, 0]

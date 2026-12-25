@@ -1,0 +1,4 @@
+# A gold coin with a star on both sides. It lies flat, and stands up in a hand or on `treasure/pickup`.
+spawned = true
+mesh.model.file = "models/treasure/coin.glb"
+attached = { bone = "handslot.r", rotation = [90, 0, 0], position = [0, 0.1, 0] }

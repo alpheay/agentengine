@@ -1,0 +1,7 @@
+# 3 x 3 metres, with its top at the origin. It goes wherever `glides.stops` says, and takes along whoever stands on it.
+spawned = true
+mesh.model.file = "models/platforms/platform.glb"
+surface = "metal"
+collider = { shape.box.size = [3, 0.75, 3], offset = [0, -0.375, 0] }
+body.kind = "kinematic"
+glides = {}                                     # `glides = { stops = [[6, 0, 0]], speed = 2.5 }`

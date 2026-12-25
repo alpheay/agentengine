@@ -1,0 +1,11 @@
+name = "Fur Hood"
+text = "The bear did not agree. Now it keeps the winter out."
+kind = "wear"
+cell = [4, 2]
+rank = 1
+worth = 95
+weight = 2
+prefab = "wear/fur-hat"
+lies = { position = [0.0, -0.471, -0.076], scale = 0.89 }
+place = "head"
+adds = { armour = 2, health = 15 }

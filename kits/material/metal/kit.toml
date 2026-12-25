@@ -1,0 +1,46 @@
+about = "Metal: gold, silver, copper and steel, worn plates, tread plate, rust, and the hull and deck of a space ship."
+tags = ["gold", "silver", "copper", "steel", "rust", "plates", "space", "hull", "deck", "sci-fi", "texture", "material"]
+world = "space"
+made = "`hull` and `deck` by `art/panel.py`, from nothing. The others by `../ground/art/paint.py`."
+use = """
+# In a scene. The names: copper, deck, gold, hull, metal-tread, metal-worn, rust, silver and steel.
+[entities.ball]
+at = [0, 1, -3]
+mesh.ball.radius = 1
+material = "gold"
+
+# With a change, `like` brings the rest. The hull takes any color:
+material = { like = "hull", color = "#e08a4f" }
+
+# Metal shows what is around it. It looks best under a sky with a picture, such as `light-base` or `light-day`.
+"""
+
+[picture]
+script = "step 60"
+
+[[from]]
+files = ["assets/textures/metal-tread/"]
+title = "DiamondPlate008C"
+author = "ambientCG"
+licence = "CC0-1.0"
+source = "https://ambientcg.com/a/DiamondPlate008C"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/metal-worn/"]
+title = "MetalPlates013"
+author = "ambientCG"
+licence = "CC0-1.0"
+source = "https://ambientcg.com/a/MetalPlates013"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/rust/"]
+title = "Rust Coarse 01"
+author = "Dimitrios Savva, Rico Cilliers"
+licence = "CC0-1.0"
+source = "https://polyhaven.com/a/rust_coarse_01"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"

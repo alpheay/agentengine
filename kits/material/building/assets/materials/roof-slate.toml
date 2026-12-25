@@ -1,0 +1,7 @@
+# Tiles of slate on a roof.
+texture = "textures/roof-slate/color.webp"
+normal = "textures/roof-slate/normal.jpg"
+tile = 2.9
+roughness = 0.6
+mapping = "world"
+vary = "tone"

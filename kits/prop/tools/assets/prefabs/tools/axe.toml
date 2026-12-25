@@ -1,0 +1,4 @@
+# An axe for wood: `chop`.
+spawned = true
+mesh.model.file = "models/tools/axe.glb"
+attached.bone = "handslot.r"

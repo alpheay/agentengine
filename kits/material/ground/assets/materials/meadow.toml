@@ -1,0 +1,8 @@
+# Dry grass with earth between, as in late summer.
+texture = "textures/meadow/color.webp"
+normal = "textures/meadow/normal.jpg"
+height = "textures/meadow/height.webp"           # For `wet`, and for a layer `over` it.
+tile = 2.1
+roughness = 0.9
+mapping = "world"
+vary = "turn"

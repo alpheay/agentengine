@@ -1,0 +1,4 @@
+# A steak from the pan.
+spawned = true
+mesh.model.file = "models/food/steak.glb"
+attached = { bone = "handslot.r", position = [0, 0.02, 0.02], rotation = [90, 0, 0] }

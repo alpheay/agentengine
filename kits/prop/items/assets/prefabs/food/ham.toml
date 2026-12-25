@@ -1,0 +1,4 @@
+# A smoked ham with its bone.
+spawned = true
+mesh.model.file = "models/food/ham.glb"
+attached = { bone = "handslot.r", position = [0, 0.02, 0.02], rotation = [0, 90, 0] }

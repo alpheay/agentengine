@@ -1,0 +1,5 @@
+# A bookcase, 2.2 metres high. Its back is at the origin.
+spawned = true
+mesh.model.file = "models/home/bookcase.glb"
+surface = "wood"
+collider = { shape.box.size = [1.68, 2.17, 0.48], offset = [0, 1.08, -0.23] }

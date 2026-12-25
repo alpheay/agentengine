@@ -1,0 +1,4 @@
+# A gold cup with stones.
+spawned = true
+mesh.model.file = "models/treasure/goblet.glb"
+attached = { bone = "handslot.r", position = [0, -0.07, 0] }

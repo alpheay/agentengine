@@ -1,0 +1,23 @@
+# Rooms and corridors by chance, made of the parts of `level/dungeon`. `demo.rs` sends somebody through one after the other.
+[entities.sky]
+prefab = "light-dungeon"
+sky = { lamps = 200, fog = 0, ambient = 2.6, shadows = false }
+
+[entities.level]
+prefab = "dungeon/set"
+plan.random.seed = 5
+plan.random.size = [22, 15]
+plan.random.rooms = 7
+plan.random.foes = 6
+plan.random.walls = { T = 5, F = 12 }
+plan.random.things = { b = 14, c = 14, o = 22, "%" = 26 }
+plan.legend = { "!" = "skeleton", X = "dungeon/trophy" }
+
+[entities.hero]
+at = [0, 0, 0]
+prefab = "knight"
+
+[entities.camera]
+at = [32.5, 41, 0]
+transform.rotation = [-64.5, 0, 0]
+camera.fov = 50

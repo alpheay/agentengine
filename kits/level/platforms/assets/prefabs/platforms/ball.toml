@@ -1,0 +1,21 @@
+# A ball with spikes that swings to the left and to the right below a frame. One goes through along Z.
+spawned = true
+mesh.model.file = "models/platforms/frame.glb"
+surface = "wood"
+[collider.shape.compound]
+parts = [
+    { shape.box.size = [0.24, 4.2, 0.24], offset = [0, 2.1, 1.5] },
+    { shape.box.size = [0.24, 4.2, 0.24], offset = [0, 2.1, -1.5] },
+]
+
+[parts.chain]
+at = [0, 3.85, 0]
+mesh.model.file = "models/platforms/chain.glb"
+transform.scale = [1, 0.8, 1]
+swings = { angle = 55, seconds = 2.6 }
+
+[parts.chain.parts.ball]
+at = [0, -3, 0]
+transform.scale = [1, 1.25, 1]
+mesh.model.file = "models/platforms/ball.glb"
+hurts = { harm = 1, size = [1, 1, 1], every = 1 }

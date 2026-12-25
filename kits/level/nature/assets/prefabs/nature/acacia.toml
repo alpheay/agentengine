@@ -1,0 +1,7 @@
+# An acacia with flat crowns, 4.6 metres high. Only its trunk is solid.
+spawned = true
+mesh.model.file = "models/nature/acacia.glb"
+sway = { amount = 0.07 }
+fades = { crown = true }
+surface = "wood"
+collider = { shape.cylinder = { radius = 0.50, height = 2.39 }, offset = [-0.04, 1.19, 0] }

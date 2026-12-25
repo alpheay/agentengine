@@ -1,0 +1,5 @@
+# A red flag, 5.5 metres high.
+spawned = true
+mesh.model.file = "models/track/flag-red.glb"
+surface = "metal"
+collider = { shape.cylinder = { radius = 0.1, height = 5.4 }, offset = [0, 2.7, 0] }

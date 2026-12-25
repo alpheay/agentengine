@@ -1,0 +1,10 @@
+name = "Gold"
+text = "Round, so that it goes around."
+kind = "treasure"
+cell = [5, 4]
+stack = 999
+worth = 1
+weight = 0
+purse = true
+prefab = "treasure/coin"
+lies = { position = [0.0, -0.004, -0.021], rotation = [80, 0, 0], scale = 1.2 }

@@ -1,0 +1,5 @@
+# A small cupboard with drawers, for the side of a bed.
+spawned = true
+mesh.model.file = "models/home/cabinet-small.glb"
+surface = "wood"
+collider = { shape.box.size = [0.75, 0.75, 0.75], offset = [0, 0.38, 0] }

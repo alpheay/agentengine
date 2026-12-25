@@ -1,0 +1,4 @@
+# A grey moon with craters. About 100 m large: `transform.scale` makes it a small one near by or a large one far away.
+spawned = true
+mesh.model.file = "models/space/planet-moon.glb"
+solid = {}

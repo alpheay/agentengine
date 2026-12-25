@@ -1,0 +1,13 @@
+# Three bolts for a crossbow, to pick up.
+spawned = true
+[parts.one]
+at = [0.045, 0, 0]
+transform.rotation = [0, 9, 0]
+mesh.model.file = "models/bows/bolt.glb"
+[parts.two]
+at = [-0.045, 0, 0.02]
+transform.rotation = [0, -9, 0]
+mesh.model.file = "models/bows/bolt.glb"
+[parts.three]
+at = [0, 0.05, -0.03]
+mesh.model.file = "models/bows/bolt.glb"

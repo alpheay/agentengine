@@ -1,0 +1,21 @@
+# A doorway with a door that opens for everybody who comes near, away from them, and closes behind them.
+# The component `opens` of `level/doors` says how. A locked one:
+# parts.leaf = { remove = "obstacle", opens = { by = "hand", key = "red" } }
+spawned = true
+mesh.model.file = "models/dungeon/doorway.glb"
+surface = "stone"
+[collider.shape.compound]
+parts = [
+    { shape.box.size = [0.75, 3, 0.75], offset = [-1.12, 1.5, 0] },
+    { shape.box.size = [0.75, 3, 0.75], offset = [1.12, 1.5, 0] },
+    { shape.box.size = [1.5, 0.9, 0.75], offset = [0, 2.55, 0] },
+]
+# Its origin is at the hinge.
+[parts.leaf]
+at = [0.62, 0, 0]
+mesh.model.file = "models/dungeon/door.glb"
+surface = "wood"
+body.kind = "kinematic"
+collider = { shape.box.size = [1.48, 2.04, 0.16], offset = [-0.62, 1.02, 0] }
+obstacle = { radius = 0, height = 0 }   # Walkers plan their way through it: it opens for them. Remove this if it is locked.
+opens = { by = "near", turn = [0, 105, 0], away = true, sounds = ["door-open", "door-close"] }

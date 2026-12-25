@@ -1,0 +1,9 @@
+# A table for two, with plates.
+spawned = true
+[parts]
+table = { prefab = "home/table", at = [0, 0, 0] }
+one = { prefab = "home/chair", at = [0, 0, 1.05] }
+two = { prefab = "home/chair", at = [0, 0, -1.05], transform.rotation = [0, 180, 0] }
+plate = { prefab = "home/dinner", at = [0, 0.75, 0.4] }
+plate2 = { prefab = "home/stew", at = [0, 0.75, -0.4] }
+cactus = { prefab = "home/cactus-small", at = [0.52, 0.75, 0] }

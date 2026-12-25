@@ -1,0 +1,6 @@
+# A bed for two between two lamps. Its back is at the origin.
+spawned = true
+[parts]
+bed = { prefab = "home/bed-double", at = [0, 0, -1.17] }
+left = { prefab = "home/bedside", at = [1.6, 0, -0.42] }
+right = { prefab = "home/bedside", at = [-1.6, 0, -0.42] }

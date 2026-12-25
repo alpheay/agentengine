@@ -1,0 +1,8 @@
+# The surface of a street.
+texture = "textures/asphalt/color.webp"
+normal = "textures/asphalt/normal.jpg"
+height = "textures/asphalt/height.webp"           # For `wet`, and for a layer `over` it.
+tile = 2.0
+roughness = 0.85
+mapping = "world"
+vary = "turn"

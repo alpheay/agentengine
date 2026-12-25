@@ -1,0 +1,77 @@
+about = "Draw a map as text, one letter for a cell, and it becomes a level: walls that know their neighbours, doors, windows, floors, ceilings, stairs and storeys, things and foes, with colliders for physics and walkers. Without a line of code, from any set of parts. Also rooms and corridors by chance, on one storey or several with stairs, which can all be reached."
+tags = ["level", "map", "text", "tiles", "grid", "room", "corridor", "maze", "dungeon", "generator", "procedural", "random", "roguelike", "walls", "floor", "stairs", "storey", "indoors", "build"]
+world = "space"
+use = '''
+# In a scene, and no code is needed. `#` is a wall, `.` a floor, `+` a door, and a space is nothing at all.
+[values]
+map = """
+#########
+#@..#...#
+#...+.!.#
+#..s#..X#
+#########
+"""
+[entities.level]                        # Take the `ground` of the scene away, or lift this with `at = [0, 0.05, 0]`.
+plan.rows = "$map"                      # Plain boxes, to try a map. With `prefab = "dungeon/set"` of `level/dungeon`,
+plan.legend = { s = "crate" }           # `base/set` of `level/base` or `home/set` of `level/home`, it gets its looks and
+                                        # many more letters. `plan.look.tint = "#c8d8ff"` gives all walls other colours.
+
+# Letters of your own are prefabs: `"!" = "skeleton"`, or `T = { hang = "torch" }` on a wall,
+# or `s = { prefab = ["crate", "barrel"], at = "loose" }`, one or the other, anywhere in the cell.
+# Somebody stands where a letter is. A cell is 3 metres wide. Of several with one letter the names are guard-1, guard-2 ..,
+# counted as one reads: row by row from the top, and in a row from the left.
+[entities.player]
+at = { letter = "@", rows = "$map", step = 3 }
+
+# A storey above, over the lowest one. `>>` are stairs that rise to the right, and above them the map is empty.
+# `-` is the open air of a hall that is two storeys high, and `;` the same without a rail beside it. `plan.ceiling = true`
+# is for a game that is seen from inside, and `plan.high = 2` makes all rooms of a plan with one storey twice as high:
+# plan.upper = ["""..."""]
+
+# Or rooms by chance, instead of `rows`. Another seed is another level, with `@` where it starts, `X` where it ends,
+# `!` for foes and `?` for treasure, and all of it can be reached:
+# plan.random = { seed = 7, size = [26, 18], rooms = 7, foes = 5, treasure = 3, walls = { T = 7 }, things = { s = 12 } }
+# `storeys = 3` digs three above each other, with stairs between them, `@` in the lowest and `X` in the uppermost.
+# plan.opens = true      # With `camera/top`: storeys and ceilings above the player are gone, with all who are there.
+
+# Your own set of parts is a prefab, `assets/prefabs/castle/set.toml`. A wall is 3 m wide, stands on its origin and runs
+# along X, a corner reaches to the right and to the front, and `turn` helps if yours do not:
+# spawned = true
+# [plan.walls]
+# straight = ["models/wall.glb", { prefab = "models/wall-cracked.glb", share = 0.2 }]
+# corner = { prefab = "models/corner.glb", turn = 90 }
+# t = "models/wall-t.glb"
+# cross = "models/wall-cross.glb"
+# end = "models/wall-end.glb"
+# skin = "models/boards.glb"            # Half a cell wide: covers walls outside, where no room is.
+# [plan.floors.stone]
+# whole = "models/floor.glb"
+# [plan.letters]
+# "+" = { wall = "castle/door", open = true }
+# Or take a finished set and add to it: `extends = "base/set"`, and below it
+# plan.more_letters = { N = { wall = "my-door", open = true } }     # And `plan.more_floors`.
+# `agentengine describe plan` has the rest.
+
+// From code. In src/state.rs, at the top:
+use crate::kit::plan::{self, Dig, Plan};
+
+// Where a letter stands, such as all places for foes, in `new` or in `step`:
+for place in plan::find(&self.world, '!') {
+    step.spawn(&mut self.world, "crate", "", place.at);
+}
+
+// Another level while the game runs, in `step`. A map that has a mistake says so, with its row and its column:
+if let Some(old) = self.world.find("level") {
+    self.world.despawn(old);
+}
+let random = Some(Dig { seed: step.tick.0, ..Dig::default() });
+if let Err(fault) = plan::build(&mut self.world, step, &Plan { set: "dungeon/set".into(), random, ..Plan::default() }) {
+    step.log(fault.to_string());
+}
+if let (Some(start), Some(player)) = (plan::find(&self.world, '@').first(), self.world.find("player")) {
+    self.world.insert(player, Transform::at(start.at));
+}
+'''
+
+[picture]
+script = "step 100"

@@ -1,0 +1,8 @@
+# Rock in layers, for cliffs and the sides of mountains.
+texture = "textures/cliff/color.webp"
+normal = "textures/cliff/normal.jpg"
+height = "textures/cliff/height.webp"           # For `wet`, and for a layer `over` it.
+tile = 3.0
+roughness = 0.85
+mapping = "world"
+vary = "tone"

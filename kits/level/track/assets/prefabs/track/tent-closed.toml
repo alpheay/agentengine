@@ -1,0 +1,13 @@
+# A long blue tent with walls, 10 metres wide, open to the front, -Z.
+spawned = true
+mesh.model.file = "models/track/tent-closed.glb"
+surface = "wood"
+[collider.shape.compound]
+parts = [
+    { shape.box.size = [0.15, 2.4, 5], offset = [4.9, 1.2, 0] },
+    { shape.box.size = [0.15, 2.4, 5], offset = [-4.9, 1.2, 0] },
+    { shape.box.size = [10, 2.4, 0.15], offset = [0, 1.2, 2.4] },
+    { shape.box.size = [1.6, 2.4, 0.15], offset = [4.2, 1.2, -2.4] },
+    { shape.box.size = [1.6, 2.4, 0.15], offset = [-4.2, 1.2, -2.4] },
+    { shape.box.size = [10, 0.6, 5], offset = [0, 2.8, 0] },
+]

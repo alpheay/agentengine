@@ -1,0 +1,6 @@
+# Large polished tiles of marble.
+texture = "textures/marble/color.webp"
+normal = "textures/marble/normal.jpg"
+orm = "textures/marble/orm.webp"
+tile = 3.0
+mapping = "world"

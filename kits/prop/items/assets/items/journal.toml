@@ -1,0 +1,15 @@
+name = "Journal"
+text = "Notes of somebody who did not come back for them."
+kind = "book"
+cell = [7, 6]
+worth = 10
+weight = 0.5
+prefab = "tools/journal"
+lies = { position = [0.0, 0.029, -0.059] }
+stays = true
+
+[used]
+play = "interact"
+sound = "page"
+seconds = 0.4
+tells = "Day 9. The third stone turns. Do not turn it."

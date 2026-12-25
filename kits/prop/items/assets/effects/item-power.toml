@@ -1,0 +1,33 @@
+about = "A turning rise of sparks around somebody who becomes faster, stronger or wiser."
+duration = 0.4
+loop = false
+
+[emitters.ring]
+burst = 1
+speed = 0
+lifetime = 0.45
+offset = [0, 0.9, 0]
+size = { value = 1.8, over_life = [[0, 0.25], [0.5, 0.9], [1, 1]] }
+alpha = [[0, 0.7], [1, 0]]
+color = "#a9c8ff"
+texture = "ring"
+blend = "add"
+soft = 0
+layer = 2
+
+[emitters.sparks]
+burst = 10
+rate = 70
+shape = { disc = { radius = 0.5, hole = 0.9 } }
+direction = [0, 1, 0]
+spread = 6
+speed = [1.4, 2.9]
+drag = 1.2
+lifetime = [0.4, 0.8]
+size = { value = [0.05, 0.1], over_life = [1, 0.7, 0] }
+color = ["#eef4ff", "#7fb0ff"]
+draw = { stretched = { by_speed = 0.06 } }
+texture = "spark"
+blend = "add"
+brightness = 1.6
+layer = 3

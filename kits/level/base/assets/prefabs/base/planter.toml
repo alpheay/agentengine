@@ -1,0 +1,12 @@
+# Vegetables in a trough, below a lamp that lets them grow.
+spawned = true
+mesh.model.file = "models/base/planter.glb"
+collider = { shape.box.size = [1.8, 0.64, 0.75], offset = [0, 0.32, 0] }
+
+[parts.panel]
+at = [0, 1.59, 0.13]
+mesh.box.size = [1.6, 0.04, 0.3]
+material = { color = "#101418", emission = "#ff9df0", energy = 2, shadow = false }
+[parts.light]
+at = [0, 1.45, 0]
+light = { color = "#ffb4f0", energy = 1.4, range = 3.5 }

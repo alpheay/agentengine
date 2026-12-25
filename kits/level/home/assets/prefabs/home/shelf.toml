@@ -1,0 +1,5 @@
+# A shelf with books for a wall. Its back is at the origin, so hang it at a height of 1.6.
+spawned = true
+mesh.model.file = "models/home/shelf.glb"
+surface = "wood"
+collider = { shape.box.size = [1.5, 0.54, 0.38], offset = [0, 0.27, -0.19] }

@@ -1,0 +1,5 @@
+# A table for eight.
+spawned = true
+mesh.model.file = "models/base/table-large.glb"
+surface = "metal"
+collider = { shape.box.size = [2.8, 0.8, 1.8], offset = [0, 0.4, 0] }

@@ -1,0 +1,6 @@
+# Oak laid in a herringbone.
+texture = "textures/parquet/color.webp"
+normal = "textures/parquet/normal.jpg"
+tile = 3.4
+roughness = 0.35
+mapping = "world"

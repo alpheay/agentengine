@@ -1,0 +1,7 @@
+# A box of cardboard that a car sends flying.
+spawned = true
+mesh.model.file = "models/track/box.glb"
+surface = "wood"
+collider = { shape.box.size = [1, 1, 1], offset = [0, 0.5, 0] }
+body = { mass = 6 }
+sounds = {}

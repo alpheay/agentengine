@@ -1,0 +1,8 @@
+# Boards of a shed, a pier or a bridge.
+texture = "textures/planks/color.webp"
+normal = "textures/planks/normal.jpg"
+height = "textures/planks/height.webp"           # For `wet`, and for a layer `over` it.
+tile = 1.0
+roughness = 0.8
+mapping = "world"
+vary = "tone"

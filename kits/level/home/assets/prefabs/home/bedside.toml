@@ -1,0 +1,5 @@
+# A small cupboard with a lamp, for the side of a bed.
+spawned = true
+[parts]
+cabinet = { prefab = "home/cabinet-small", at = [0, 0, 0] }
+lamp = { prefab = "home/lamp-small", at = [0, 0.75, 0.05] }

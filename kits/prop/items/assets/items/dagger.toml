@@ -1,0 +1,12 @@
+name = "Dagger"
+text = "Short and quick. You have to stand close to be impolite."
+kind = "weapon"
+cell = [2, 0]
+worth = 25
+weight = 1
+prefab = "blades/dagger"
+lies = { position = [-0.172, -0.219, 0.0], rotation = [0, 0, -35] }
+place = "hand"
+graph = "fighter"
+harm = 11
+with.blade = { to = [0, 0.6, 0], thick = 0.1, push = 1.5 }

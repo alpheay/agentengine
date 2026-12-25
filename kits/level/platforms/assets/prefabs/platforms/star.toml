@@ -1,0 +1,4 @@
+# A star, for something that is hard to reach.
+spawned = true
+mesh.model.file = "models/platforms/star.glb"
+prize = { kind = "star", worth = 1, sound = "power", turns = 90 }

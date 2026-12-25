@@ -1,0 +1,9 @@
+# A gold ring with a stone.
+spawned = true
+mesh.model.file = "models/treasure/ring.glb"
+attached.bone = "handslot.r"
+
+[parts.stone]
+at = [0, 0.186, 0]
+mesh.model.file = "models/treasure/ring-gem.glb"
+material = { color = "#e0324a", emission = "#d01838", energy = 0.5, roughness = 0.08 }

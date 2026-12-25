@@ -1,0 +1,8 @@
+# A bath, a basin below a mirror and a toilet, 4.4 metres wide. Its back is at the origin.
+spawned = true
+[parts]
+tub = { prefab = "home/tub", at = [1.2, 0, -0.55] }
+stand = { prefab = "home/washstand", at = [-0.45, 0, 0] }
+toilet = { prefab = "home/toilet", at = [-1.6, 0, 0] }
+mat = { prefab = "home/mat", at = [-0.45, 0, -1.1] }
+towels = { prefab = "home/towels", at = [1.2, 1.7, 0] }

@@ -1,0 +1,8 @@
+# Turns and rises whatever `parts.thing` is: `parts.thing.prefab = "treasure/gem"`, or `blades/sword`. No code needed.
+spawned = true
+animator = { model = "models/treasure/pickup.glb", graph = "pickup" }  # `play("appear", 0.)`, `play("take", 0.)`.
+
+[parts.shine]                                   # Leave it out for something that is not worth much.
+at = [0, 0.75, 0]
+emitter.effect = "shine"
+light = { color = "#ffd890", energy = 0.45, range = 2.5 }

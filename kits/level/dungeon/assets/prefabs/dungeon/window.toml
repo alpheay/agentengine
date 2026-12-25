@@ -1,0 +1,11 @@
+# A window with a wooden frame. One can look and shoot through it.
+spawned = true
+mesh.model.file = "models/dungeon/window.glb"
+surface = "stone"
+[collider.shape.compound]
+parts = [
+    { shape.box.size = [3, 1, 0.75], offset = [0, 0.5, 0] },
+    { shape.box.size = [0.95, 1.2, 0.75], offset = [-1.02, 1.6, 0] },
+    { shape.box.size = [0.95, 1.2, 0.75], offset = [1.02, 1.6, 0] },
+    { shape.box.size = [3, 0.8, 0.75], offset = [0, 2.6, 0] },
+]

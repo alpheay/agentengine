@@ -1,0 +1,18 @@
+# Dry land with acacias and yellow grass.
+# Make it a part of the ground: `parts.forest.prefab = "nature/savanna"`.
+spawned = true
+
+[parts.trees]
+look.texture = "textures/nature/autumn.webp"
+scatter = { models = ["models/nature/acacia-small.glb", "models/nature/acacia.glb", "models/nature/acacia-big.glb"], density = 0.5, spacing = 8, size = [0.85, 1.2], sink = 0.05, sway = 0.5, limits = { paths = 2, clumps = 0.4 } }
+
+[parts.bushes]
+look.texture = "textures/nature/autumn.webp"
+scatter = { models = ["models/nature/bush-flat.glb", "models/nature/tall-grass.glb", "models/nature/tall-grass.glb"], density = 2.5, spacing = 0.7, solid = false, sway = 0.5, seed = 2, distance = 70, limits = { clumps = 0.6, clump_width = 11, paths = 0.4 } }
+
+[parts.stones]
+look.texture = "textures/nature/autumn.webp"
+scatter = { models = ["models/nature/rock.glb", "models/nature/rock-tall.glb", "models/nature/boulder.glb"], density = 0.12, spacing = 7, size = [0.5, 1.1], sink = 0.15, limits = { slope = [0, 60] }, seed = 5 }
+
+[parts.grass]
+grass = { height = 0.4, width = 0.045, density = 60, color = "#7d7433", tips = "#c9b04f", dry = 0.6, flowers = 0.5, flower_colors = ["#f7f3e8", "#e8a23c"], limits = { clumps = 0.55, clump_width = 14 }, distance = 60 }

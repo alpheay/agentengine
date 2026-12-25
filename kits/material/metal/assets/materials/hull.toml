@@ -1,0 +1,6 @@
+# Plates of a space ship, for walls. `color` paints it.
+texture = "textures/hull/color.webp"
+normal = "textures/hull/normal.jpg"
+orm = "textures/hull/orm.webp"
+tile = 4.0
+mapping = "world"

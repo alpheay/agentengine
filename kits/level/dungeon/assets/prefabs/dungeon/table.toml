@@ -1,0 +1,5 @@
+# A square table.
+spawned = true
+mesh.model.file = "models/dungeon/table.glb"
+surface = "wood"
+collider = { shape.box.size = [1.5, 0.75, 1.5], offset = [0, 0.38, 0] }

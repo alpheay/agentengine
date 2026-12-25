@@ -1,0 +1,19 @@
+name = "Steak"
+text = "Makes strong, for as long as one can smell it."
+kind = "food"
+cell = [0, 6]
+rank = 1
+stack = 5
+worth = 22
+weight = 1
+prefab = "food/steak"
+lies = { position = [-0.001, -0.027, -0.032], rotation = [50, 0, 0] }
+
+[used]
+play = "drink"
+sound = "eat"
+effect = "item-crumbs"
+seconds = 0.8
+heal = 30
+lasts = 60
+adds = { harm = 3 }

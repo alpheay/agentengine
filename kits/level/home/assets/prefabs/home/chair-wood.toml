@@ -1,0 +1,10 @@
+# A chair of wood.
+spawned = true
+mesh.model.file = "models/home/chair-wood.glb"
+surface = "wood"
+seat = { places = [[0, 0, -0.36]] }
+[collider.shape.compound]
+parts = [
+    { shape.box.size = [0.52, 0.38, 0.54], offset = [0, 0.19, -0.01] },
+    { shape.box.size = [0.52, 0.94, 0.12], offset = [0, 0.47, 0.27] },
+]

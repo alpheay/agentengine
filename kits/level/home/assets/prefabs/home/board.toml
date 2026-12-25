@@ -1,0 +1,6 @@
+# A board with a knife.
+spawned = true
+mesh.model.file = "models/home/board.glb"
+surface = "stone"
+collider = { shape.box.size = [0.91, 0.1, 0.45], offset = [0.12, 0.05, 0] }
+body = { mass = 0.6 }

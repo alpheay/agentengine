@@ -1,0 +1,8 @@
+# Dark rock, for boulders and caves.
+texture = "textures/rock/color.webp"
+normal = "textures/rock/normal.jpg"
+height = "textures/rock/height.webp"           # For `wet`, and for a layer `over` it.
+tile = 3.0
+roughness = 0.8
+mapping = "world"
+vary = "tone"

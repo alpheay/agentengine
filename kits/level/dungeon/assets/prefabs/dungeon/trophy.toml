@@ -1,0 +1,3 @@
+# A shield with two swords, for a wall. Its origin is its middle.
+spawned = true
+mesh.model.file = "models/dungeon/trophy.glb"

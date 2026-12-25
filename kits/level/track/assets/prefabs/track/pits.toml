@@ -1,0 +1,12 @@
+# A garage of the pits, 7.5 metres wide, open to the front, -Z.
+spawned = true
+mesh.model.file = "models/track/pits.glb"
+surface = "stone"
+[collider.shape.compound]
+parts = [
+    { shape.box.size = [0.7, 5.2, 8], offset = [3.4, 2.6, 0] },
+    { shape.box.size = [0.7, 5.2, 8], offset = [-3.4, 2.6, 0] },
+    { shape.box.size = [7.5, 5.2, 0.5], offset = [0, 2.6, 3.8] },
+    { shape.box.size = [7.5, 1.4, 8], offset = [0, 4.5, 0] },
+    { shape.box.size = [0.7, 5.2, 0.7], offset = [0, 2.6, -3.3] },
+]

@@ -1,0 +1,11 @@
+# A tall bottle with a blue drink, such as one for spells. Another colour: `parts.drink.material`.
+spawned = true
+mesh.model.file = "models/treasure/potion-tall.glb"
+attached = { bone = "handslot.r", position = [0, -0.12, 0] }
+
+[parts.drink]
+mesh.model.file = "models/treasure/potion-tall-drink.glb"
+material = { color = "#1f62e0", emission = "#1f6cff", energy = 0.7, roughness = 0.3 }
+[parts.glass]
+mesh.model.file = "models/treasure/potion-tall-glass.glb"
+material = { color = "#dff2ff40", finish = "glass", roughness = 0.05, shadow = false }

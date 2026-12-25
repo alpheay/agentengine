@@ -1,0 +1,133 @@
+# A hall below the earth, with torches, a treasure and a crystal.
+[entities.sky]
+prefab = "light-dungeon"
+[entities.eye]
+at = [0.6, 2.3, 7.2]
+transform.rotation = [-6, 3, 0]
+camera.fov = 46
+
+[entities.floor]
+at = [0, -0.5, -2]
+solid = {}
+mesh.box.size = [16, 1, 20]
+material = { like = "cobblestone", over = { by = "low", color = "#3f4a38", amount = 0.3 } }
+
+[entities.back]
+at = [[-4.7, 2.2, -6], [4.7, 2.2, -6]]
+mesh.box.size = [6.6, 4.4, 0.8]
+material = { like = "castle", color = "#c4c8d4" }
+
+[entities.arch]
+at = [0, 3.7, -6]
+mesh.box.size = [2.9, 1.5, 0.8]
+material = { like = "castle", color = "#c4c8d4" }
+
+[entities.side]
+at = [[-7.6, 2.2, -1], [7.6, 2.2, -1]]
+mesh.box.size = [0.8, 4.4, 14]
+material = { like = "castle", color = "#c4c8d4" }
+
+[entities.beyond]
+at = [0, 1.8, -10]
+mesh.box.size = [6, 4.5, 0.6]
+material = { like = "castle", color = "#8f96a8" }
+
+[entities.beyond-side]
+at = [[-2.4, 1.8, -8], [2.4, 1.8, -8]]
+mesh.box.size = [0.6, 4.5, 4]
+material = { like = "castle", color = "#8f96a8" }
+
+[entities.pillar]
+at = [[-3.9, 2.1, -2.9], [3.9, 2.1, -2.9]]
+mesh.cylinder = { radius = 0.42, height = 4.2 }
+material = { like = "stone-wall", color = "#d5d9e6" }
+
+[entities.foot]
+at = [[-3.9, 0.2, -2.9], [3.9, 0.2, -2.9], [-3.9, 4.1, -2.9], [3.9, 4.1, -2.9]]
+mesh.box.size = [1.15, 0.4, 1.15]
+material = "rock"
+
+[entities.jamb]
+at = [[-1.6, 1.5, -5.75], [1.6, 1.5, -5.75]]
+mesh.box.size = [0.4, 3, 0.6]
+material = "rock"
+
+[entities.torch-stick]
+at = [-2.4, 1.88, -5.45]
+transform.rotation = [18, 0, 0]
+mesh.cylinder = { radius = 0.04, height = 0.5 }
+material = "planks"
+
+[entities.torch]
+at = [-2.4, 2.2, -5.35]
+transform.scale = [0.5, 0.5, 0.5]
+emitter.effect = "fire"
+light = { color = "#ff9a4a", energy = 4, range = 9, shadow = true }
+
+[entities.torch-2-stick]
+at = [2.4, 1.88, -5.45]
+transform.rotation = [18, 0, 0]
+mesh.cylinder = { radius = 0.04, height = 0.5 }
+material = "planks"
+
+[entities.torch-2]
+at = [2.4, 2.2, -5.35]
+transform.scale = [0.5, 0.5, 0.5]
+emitter.effect = "fire"
+light = { color = "#ff9a4a", energy = 4, range = 9, shadow = true }
+
+# What somebody behind the eye carries.
+[entities.lantern]
+at = [1.9, 1.7, 4.2]
+light = { color = "#ffb469", energy = 1.6, range = 7 }
+
+[entities.crystal]
+at = [0, 0.75, -8.2]
+mesh.cone = { radius = 0.3, height = 1.5 }
+material = { color = "#0a1a22", emission = "#49d6ff", energy = 1.1 }
+light = { color = "#49d6ff", energy = 3, range = 7 }
+
+[entities.crystal-2]
+at = [0.45, 0.4, -8]
+transform.rotation = [0, 0, -18]
+mesh.cone = { radius = 0.2, height = 0.8 }
+material = { color = "#0a1a22", emission = "#49d6ff", energy = 1.1 }
+
+[entities.chest]
+at = [2.5, 0.3, -3.6]
+transform.rotation = [0, -20, 0]
+mesh.box.size = [1.1, 0.6, 0.7]
+material = "planks"
+
+[entities.chest-band]
+at = [[2.2, 0.32, -3.5], [2.8, 0.32, -3.7]]
+transform.rotation = [0, -20, 0]
+mesh.box.size = [0.1, 0.64, 0.74]
+material = "gold"
+
+[entities.coins]
+at = [[1.6, 0.04, -2.9], [1.85, 0.06, -2.7], [1.75, 0.09, -2.85], [1.5, 0.03, -2.6], [2.05, 0.03, -2.65], [1.35, 0.03, -2.85]]
+mesh.cylinder = { radius = 0.13, height = 0.05 }
+material = "gold"
+
+[entities.crate]
+at = [[-5.6, 0.45, -4.6], [-4.65, 0.45, -4.9], [-5.2, 1.3, -4.75]]
+transform.rotation = [0, 12, 0]
+mesh.box.size = [0.88, 0.88, 0.88]
+material = "planks"
+
+[entities.barrel]
+at = [[-6.3, 0.55, -3.2], [-6.2, 0.55, -2.2]]
+mesh.cylinder = { radius = 0.42, height = 1.1 }
+material = "planks"
+
+[entities.hero]
+prefab = "knight"
+at = [-0.85, 0, 1.2]
+transform.rotation = [0, 200, 0]
+
+[entities.friend]
+prefab = "mage-fire"
+at = [0.95, 0, 0.4]
+transform.rotation = [0, 165, 0]
+animator.state = "hold"

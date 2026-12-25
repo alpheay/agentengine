@@ -1,0 +1,7 @@
+wooden-sword sword dagger rapier axe mace greatsword battle-axe
+spear bow crossbow crystal-staff arrows bolts wooden-shield round-shield
+kite-shield tower-shield helmet wizard-hat fur-hat crown amulet ruby-ring
+emerald-ring boots backpack torch lantern pickaxe shovel fishing-rod
+hammer healing-potion antidote speed-potion strength-potion coin gem emerald
+crystal goblet key gold-key apple bread cheese ham
+steak carrot tomato stew mug spellbook map journal

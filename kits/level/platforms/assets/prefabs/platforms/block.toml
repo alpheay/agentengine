@@ -1,0 +1,5 @@
+# A block with a question mark, 1.2 metres.
+spawned = true
+mesh.model.file = "models/platforms/block.glb"
+surface = "metal"
+collider = { shape.box.size = [1.2, 1.2, 1.2], offset = [0, 0.6, 0] }

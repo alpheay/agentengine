@@ -1,0 +1,12 @@
+name = "Axe"
+text = "Fells trees, and what hides behind them."
+kind = "weapon"
+cell = [4, 0]
+worth = 45
+weight = 4
+prefab = "blades/axe"
+lies = { position = [-0.127, -0.271, 0.0], rotation = [0, 0, -35], scale = 0.86 }
+place = "hand"
+graph = "fighter"
+harm = 18
+with.blade = { to = [0, 0.9, 0], thick = 0.16, push = 4 }

@@ -1,0 +1,12 @@
+name = "Wooden Sword"
+text = "For practice. It has won more arguments than fights."
+kind = "weapon"
+cell = [0, 0]
+worth = 8
+weight = 1.5
+prefab = "blades/wooden-sword"
+lies = { position = [-0.172, -0.258, 0.0], rotation = [0, 0, -35], scale = 0.76 }
+place = "hand"
+graph = "fighter"
+harm = 8
+with.blade = { to = [0, 0.9, 0], thick = 0.12, push = 3 }

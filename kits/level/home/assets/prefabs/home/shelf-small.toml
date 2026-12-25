@@ -1,0 +1,5 @@
+# A small shelf with a plant for a wall. Its back is at the origin.
+spawned = true
+mesh.model.file = "models/home/shelf-small.glb"
+surface = "wood"
+collider = { shape.box.size = [0.75, 0.68, 0.43], offset = [0, 0.34, -0.21] }

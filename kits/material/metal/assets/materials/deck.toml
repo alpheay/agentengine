@@ -1,0 +1,6 @@
+# Plates of a space ship, for floors.
+texture = "textures/deck/color.webp"
+normal = "textures/deck/normal.jpg"
+orm = "textures/deck/orm.webp"
+tile = 4.0
+mapping = "world"

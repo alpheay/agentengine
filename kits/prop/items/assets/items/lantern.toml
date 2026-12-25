@@ -1,0 +1,9 @@
+name = "Lantern"
+text = "Burns all night, and wind cannot read it a story."
+kind = "tool"
+cell = [4, 3]
+worth = 35
+weight = 2
+prefab = "tools/lantern"
+lies = { position = [0.0, -0.188, 0.0] }
+place = "other"

@@ -1,0 +1,21 @@
+about = "The rooms of a space ship or a laboratory: clean light from a ceiling that metal mirrors, and stars behind the windows."
+tags = ["light", "lighting", "space", "ship", "station", "laboratory", "sci-fi", "indoors"]
+world = "space"
+made = "The picture by `../studio/art/room.py`, from nothing."
+use = """
+# In a scene, in place of its `[entities.sky]`. One line, and the scene has its light, its sky and its colors:
+[entities.sky]
+prefab = "light-base"
+
+# Any field can be changed beside it:
+sky.sun_color = "#ffd9d0"       # An alarm.
+
+# A window: whatever is not built shows the stars. A lamp in a wall:
+[entities.lamp]
+at = [2, 2, 0]
+mesh.box.size = [1.5, 0.1, 0.1]
+material = { color = "#101418", emission = "#bfe4ff", energy = 2 }
+"""
+
+[picture]
+script = "step 90"

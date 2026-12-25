@@ -1,0 +1,79 @@
+# All parts of the base for `plan`: draw a map, and it becomes a level. The letters are below, and `# . ^ v < > @ X ! ?`
+# mean what they mean in every set. `legend` in the scene adds letters or changes them.
+# Here a `#` is solid, and the walls stand inside of the rooms, along their edges. So a door is a passage of one cell.
+spawned = true
+
+[plan]
+cell = 3
+storey = 3
+floor = "deck"
+stairs = "base/stairs"
+flight = 2
+rail = "base/rail"
+roof = { prefab = "models/base/ceiling.glb", shift = [0, -0.02, 0] }
+
+[plan.walls]
+style = "edges"
+thick = 0.53
+round = 1.85
+surface = "metal"
+straight = ["models/base/wall.glb", { prefab = "models/base/wall-detail.glb", share = 0.16 }]
+corner = "models/base/corner.glb"
+outer = "models/base/outer.glb"
+
+[plan.floors.deck]
+surface = "metal"
+whole = [
+    "models/base/floor.glb",
+    { prefab = "models/base/floor-panel.glb", share = 0.16 },
+    { prefab = "models/base/floor-vent.glb", share = 0.1 },
+]
+[plan.floors.plain]
+surface = "metal"
+whole = "models/base/floor.glb"
+[plan.floors.vent]
+surface = "metal"
+whole = "models/base/floor-vent.glb"
+
+[plan.letters]
+# In the walls. What is `open` lets people through.
+"+" = { wall = "base/door", open = true }
+"'" = { wall = "base/doorway", open = true }
+"G" = { wall = "base/door-heavy", open = true }
+"Z" = { wall = "base/lasers", open = true }
+"=" = { wall = "base/window" }
+# On the walls, on each side that has a room.
+"T" = { hang = { prefab = "base/wall-lamp", shift = [0, 1.75, 0.16] } }
+"I" = { hang = { prefab = "base/switch", shift = [0, 1.25, 0.16] } }
+"M" = { hang = { prefab = "base/display-wide", shift = [0, 1.15, 0.2] } }
+"m" = { hang = { prefab = "base/display", shift = [0, 1.15, 0.2] } }
+# On the floor, with the back to the wall beside it.
+"w" = { prefab = { prefab = "base/console", shift = [0, 0, -0.55] }, at = "wall" }
+"u" = { prefab = { prefab = "base/computer", shift = [0, 0, -0.5] }, at = "wall" }
+"d" = { prefab = { prefab = "base/desk", shift = [0, 0, -0.55] }, at = "wall" }
+"q" = { prefab = { prefab = "base/server", shift = [0, 0, -0.8] }, at = "wall" }
+"p" = { prefab = { prefab = "base/pipes", shift = [0, 0, -0.3] }, at = "wall" }
+"B" = { prefab = { prefab = "base/bed", shift = [0, 0, -1.05] }, at = "wall" }
+"D" = { prefab = { prefab = "base/bed-double", shift = [0, 0, -1.05] }, at = "wall" }
+"L" = { prefab = { prefab = "base/locker", shift = [0, 0, -0.33] }, at = "wall" }
+"S" = { prefab = { prefab = "base/rack", shift = [0, 0, -0.37] }, at = "wall" }
+"r" = { prefab = { prefab = "base/bench", shift = [0, 0, -0.42] }, at = "wall" }
+"g" = { prefab = { prefab = "base/planter", shift = [0, 0, -0.42] }, at = "wall" }
+# On the floor.
+"l" = "base/lamp"
+"o" = "base/column"
+"b" = { prefab = ["base/barrel", "base/tank", "base/barrel-wide"], at = "loose" }
+"c" = { prefab = ["base/crate", { prefab = "base/crates", share = 0.6 }], at = "loose" }
+"a" = { prefab = ["base/capsule", "base/capsule-open"] }
+"t" = "base/table"
+"n" = "base/counter"
+"y" = "base/plant"
+"i" = "base/tube"
+"e" = { prefab = ["base/skip-full", { prefab = "base/skip", share = 0.4 }], at = "loose" }
+"P" = "base/table-map"
+"O" = "base/table-planet"
+"h" = "base/chair"
+"k" = "base/card"
+"?" = "base/case"
+"%" = { prefab = "base/cables", floor = "plain" }
+":" = { floor = "vent" }

@@ -1,0 +1,4 @@
+# A coin that turns in the air. A `jumper` takes it.
+spawned = true
+mesh.model.file = "models/platforms/coin.glb"
+prize = { kind = "coin", worth = 1, sound = "coin" }

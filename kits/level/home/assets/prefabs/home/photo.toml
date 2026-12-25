@@ -1,0 +1,3 @@
+# A photo in a frame, for a table.
+spawned = true
+mesh.model.file = "models/home/photo.glb"

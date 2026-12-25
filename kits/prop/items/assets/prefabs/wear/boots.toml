@@ -1,0 +1,3 @@
+# A pair of boots. They stand on the ground, and nobody can wear them: feet have no bones for them.
+spawned = true
+mesh.model.file = "models/wear/boots.glb"

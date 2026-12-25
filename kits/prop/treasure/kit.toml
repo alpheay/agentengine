@@ -1,0 +1,68 @@
+about = "A chest that opens, coins, cut stones, keys, potions that shine, a bag of money, a goblet, a ring and a crown that fits a head. `treasure/pickup` turns and shines whatever lies around for somebody."
+tags = ["treasure", "chest", "coin", "gold", "gem", "key", "potion", "crown", "ring", "heart", "star", "pickup", "loot", "item", "reward"]
+world = "space"
+made = "Everything else by art/make.py, with shapes.py beside it."
+use = """
+# In a scene:
+[entities.chest]
+prefab = "treasure/chest-gold"              # Or treasure/chest, which is empty.
+at = [0, 0, -3]
+
+[entities.found]                            # Turns, rises and shines by itself.
+prefab = "treasure/pickup"
+at = [2, 0, 0]
+parts.thing.prefab = "treasure/gem"         # Or what a hand can hold: `blades/sword`, `guns/pistol`, `shields/round`.
+
+# The others: treasure/coin, coins, many-coins, emerald, crystal, ring, key, gold-key, keyring, bag, goblet, crown,
+# heart, star, potion, potion-tall, potion-small. A person takes them as `parts.tool.prefab = "treasure/potion"` in the
+# hand, and the crown goes to the head. `parts.drink.material.emission` is the colour of a potion.
+
+// In `step`, when somebody opens the chest:
+self.world.get_mut::<Animator>(chest).unwrap().play("open", 0.);    // Or `close`, or `locked`, which shakes the lid.
+
+// In `step`, after `step.physics`: the player takes what is near, and it is gone when it has flown up.
+if let Some(player) = self.world.find("player") {
+    let me = self.world.global(player).origin;
+    let mut gone = Vec::new();
+    self.world.each::<(&Transform, &mut Animator)>(|entity, (place, animator)| {
+        if animator.graph == "pickup" && animator.state != "take" && (place.position - me).length() < 1. {
+            animator.play("take", 0.);
+        }
+        if animator.has_fired("taken") {
+            gone.push(entity);
+        }
+    });
+    for entity in gone {
+        self.world.despawn(entity);
+    }
+}
+"""
+
+[picture]
+scene = "demo"
+script = "step 40"
+
+[[from]]
+files = [
+    "assets/models/treasure/chest.glb",
+    "assets/models/treasure/key.glb",
+    "assets/models/treasure/keyring.glb",
+]
+title = "KayKit Dungeon Pack 1.1"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/kaykit-dungeon-pack"
+date = "2026-12-24"
+changed = "scaled for the persons, one mesh, a picture of 128 texels; the chest has five movements"
+
+[[from]]
+files = [
+    "assets/models/treasure/heart.glb",
+    "assets/models/treasure/star.glb",
+]
+title = "KayKit Platformer Pack 1.0"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/kaykit-platformer"
+date = "2026-12-24"
+changed = "scaled for the persons, one mesh, a picture of 128 texels; the chest has five movements"

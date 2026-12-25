@@ -1,0 +1,5 @@
+# Three boards that point somewhere: to the right, to the left and back.
+spawned = true
+mesh.model.file = "models/nature/signpost.glb"
+surface = "wood"
+collider = { shape.cylinder = { radius = 0.10, height = 2.20 }, offset = [0, 1.1, 0] }

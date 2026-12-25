@@ -1,0 +1,12 @@
+# A fountain with water, 3.6 metres wide.
+spawned = true
+mesh.model.file = "models/nature/fountain.glb"
+surface = "stone"
+[collider.shape.compound]
+parts = [
+    { shape.cylinder = { radius = 1.72, height = 0.5 }, offset = [0, 0.25, 0] },
+    { shape.cylinder = { radius = 0.25, height = 1.4 }, offset = [0, 0.7, 0] },
+]
+[parts.water]
+at = [0, 0.36, 0]
+water = { size = [2.9, 2.9], round = true, color = "#2f8fae", shallow = "#7fd6e2", clear = 0.6, foam = 0.06 }

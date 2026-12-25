@@ -1,0 +1,113 @@
+# All parts of the dungeon for `plan`: draw a map, and it becomes a level. The letters are below, and `# . ^ v < > @ X ! ?`
+# mean what they mean in every set. `legend` in the scene adds letters or changes them.
+spawned = true
+
+[plan]
+cell = 3
+storey = 3
+floor = "stone"
+stairs = "dungeon/stairs"
+flight = 2
+rail = "dungeon/rail"
+post = "models/dungeon/rail-post.glb"
+roof = { prefab = "models/dungeon/ceiling.glb", shift = [0, -0.13, 0] }
+
+[plan.walls]
+style = "middle"
+thick = 0.75
+surface = "stone"
+straight = [
+    "models/dungeon/wall.glb",
+    { prefab = "models/dungeon/wall-cracked.glb", share = 0.14 },
+    { prefab = "models/dungeon/wall-pillar.glb", share = 0.1 },
+    { prefab = "models/dungeon/wall-arched.glb", share = 0.08 },
+]
+corner = "models/dungeon/wall-corner.glb"
+t = "models/dungeon/wall-t.glb"
+cross = "models/dungeon/wall-cross.glb"
+end = "models/dungeon/wall-end.glb"
+single = "dungeon/pillar"
+
+# Kinds of floor. `split` is how much of it is made of small tiles, with cracks and moss here and there.
+[plan.floors.stone]
+surface = "stone"
+split = 0.45
+whole = "models/dungeon/floor.glb"
+quarter = [
+    "models/dungeon/floor-small.glb",
+    { prefab = "models/dungeon/floor-small-worn.glb", share = 0.2 },
+    { prefab = "models/dungeon/floor-small-broken.glb", share = 0.12 },
+    { prefab = "models/dungeon/floor-small-weeds.glb", share = 0.04 },
+    { prefab = "models/dungeon/floor-small-moss.glb", share = 0.03 },
+]
+
+[plan.floors.dirt]
+surface = "gravel"
+split = 0.4
+whole = ["models/dungeon/dirt.glb", { prefab = "models/dungeon/dirt-rocks.glb", share = 0.2 }]
+quarter = [
+    "models/dungeon/dirt-small.glb",
+    "models/dungeon/dirt-small-b.glb",
+    "models/dungeon/dirt-small-c.glb",
+    { prefab = "models/dungeon/dirt-small-weeds.glb", share = 0.6 },
+]
+
+[plan.floors.wood]
+surface = "wood"
+whole = "models/dungeon/wood.glb"
+quarter = "models/dungeon/wood-small.glb"
+
+[plan.floors.dark]
+surface = "wood"
+whole = "models/dungeon/wood-dark.glb"
+quarter = "models/dungeon/wood-small-dark.glb"
+
+[plan.floors.grate]
+surface = "metal"
+whole = "models/dungeon/floor-grate.glb"
+
+[plan.floors.rubble]
+surface = "gravel"
+whole = "models/dungeon/floor-rocks.glb"
+
+# For what brings its own floor, such as a trap.
+[plan.floors.none]
+surface = "metal"
+
+[plan.letters]
+# In the walls. What is `open` lets people through.
+"+" = { wall = "dungeon/door", open = true }
+"'" = { wall = "dungeon/doorway", open = true }
+"G" = { wall = "dungeon/gate", open = true }
+"=" = { wall = "models/dungeon/window-arched.glb" }
+"H" = { wall = "models/dungeon/wall-barred.glb" }
+"R" = { wall = "models/dungeon/wall-broken.glb" }
+# On the walls, on each side that has a room.
+"T" = { hang = { prefab = "dungeon/torch", shift = [0, 1.5, 0] } }
+"I" = { hang = { prefab = "dungeon/lever", shift = [0, 1.2, 0] } }
+"F" = { hang = [
+    { prefab = "dungeon/banner-red", shift = [0, 0, 0.37] },
+    { prefab = "dungeon/banner-shield-red", shift = [0, 0, 0.37] },
+] }
+"L" = { hang = { prefab = "dungeon/banner-long-blue", shift = [0, 0, 0.37] } }
+"S" = { hang = [
+    { prefab = "dungeon/shelves", shift = [0, 0, 0.37] },
+    { prefab = "dungeon/shelf", shift = [0, 1.4, 0] },
+] }
+# Kinds of floor.
+"," = { floor = "dirt" }
+"_" = { floor = "wood" }
+"~" = { floor = "dark" }
+":" = { floor = "grate" }
+# On the floor.
+"o" = "dungeon/pillar"
+"b" = { prefab = ["dungeon/barrel", "dungeon/barrels", { prefab = "dungeon/keg", share = 0.5 }], at = "loose" }
+"c" = { prefab = ["dungeon/crates", "dungeon/boxes", "dungeon/crate-large"], at = "loose" }
+"%" = { prefab = "dungeon/rubble", floor = "rubble" }
+"k" = "dungeon/key"
+"?" = { prefab = "dungeon/chest" }
+"$" = { prefab = "dungeon/chest-gold" }
+"t" = { prefab = ["dungeon/table-long-set", "dungeon/table-feast"] }
+"r" = { prefab = "dungeon/table-small-set" }
+"B" = { prefab = { prefab = "dungeon/bed", shift = [0, 0, -1.2] }, at = "wall" }
+"x" = { prefab = "dungeon/spikes", floor = "none" }

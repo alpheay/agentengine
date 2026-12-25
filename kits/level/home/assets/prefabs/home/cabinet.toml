@@ -1,0 +1,5 @@
+# A cupboard with drawers, 1.5 metres wide and 0.75 high.
+spawned = true
+mesh.model.file = "models/home/cabinet.glb"
+surface = "wood"
+collider = { shape.box.size = [1.5, 0.75, 0.75], offset = [0, 0.38, 0] }

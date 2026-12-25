@@ -1,0 +1,7 @@
+# A pumpkin with a face that shines. It looks to -Z.
+spawned = true
+mesh.model.file = "models/nature/pumpkin-face.glb"
+collider = { shape.cylinder = { radius = 0.42, height = 0.70 }, offset = [0, 0.35, 0] }
+[parts.candle]
+at = [0, 0.4, -0.55]
+light = { color = "#ff9d3c", energy = 1.4, range = 4 }

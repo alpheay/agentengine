@@ -1,0 +1,12 @@
+# An arch of stone over a way, 2.3 metres wide inside.
+spawned = true
+mesh.model.file = "models/nature/arch.glb"
+surface = "stone"
+[collider.shape.compound]
+parts = [
+    { shape.box.size = [0.44, 2, 0.5], offset = [-1.34, 1, 0] },
+    { shape.box.size = [0.44, 2, 0.5], offset = [1.34, 1, 0] },
+    { shape.box.size = [1.3, 0.4, 0.45], offset = [-0.95, 2.45, 0], rotation = [0, 0, 50] },
+    { shape.box.size = [1.3, 0.4, 0.45], offset = [0.95, 2.45, 0], rotation = [0, 0, -50] },
+    { shape.box.size = [1, 0.45, 0.5], offset = [0, 2.95, 0] },
+]

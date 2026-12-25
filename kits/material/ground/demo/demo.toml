@@ -1,0 +1,81 @@
+# Each kind of ground, and what grows there.
+[entities.sky]
+prefab = "light-day"
+[entities.eye]
+at = [0, 5.7, 10]
+transform.rotation = [-28.5, 0, 0]
+camera.fov = 42
+
+[entities.table]
+at = [0, -0.9, 0]
+mesh.box.size = [80, 1, 80]
+material = { color = "#7f9bb3", roughness = 0.9 }
+
+[entities.grass]
+at = [-5.7, 0.55, -1.9]
+mesh.rounded_box = { size = [2.6, 0.9, 2.6], radius = 0.12 }
+material = "grass"
+scatter = { plant = "tree", density = 90, spacing = 2, size = [0.42, 0.42], radius = 0.9 }
+
+[entities.lawn]
+at = [-2.85, 0.55, -1.9]
+mesh.rounded_box = { size = [2.6, 0.9, 2.6], radius = 0.12 }
+material = "lawn"
+scatter = { plant = "bush", density = 90, spacing = 0.8, size = [0.5, 0.8], radius = 1 }
+
+[entities.meadow]
+at = [0, 0.55, -1.9]
+mesh.rounded_box = { size = [2.6, 0.9, 2.6], radius = 0.12 }
+material = "meadow"
+scatter = { plant = "birch", density = 90, spacing = 1.1, size = [0.3, 0.36], radius = 1 }
+
+[entities.forest-floor]
+at = [2.85, 0.55, -1.9]
+mesh.rounded_box = { size = [2.6, 0.9, 2.6], radius = 0.12 }
+material = "forest-floor"
+scatter = { plant = "pine", density = 120, spacing = 0.95, size = [0.24, 0.42], radius = 1 }
+
+[entities.snow]
+at = [5.7, 0.55, -1.9]
+mesh.rounded_box = { size = [2.6, 0.9, 2.6], radius = 0.12 }
+material = "snow"
+scatter = { plant = "pine", density = 120, spacing = 1, size = [0.24, 0.4], radius = 1, color = "#5d7f8c", tops = "#eef4fb" }
+
+[entities.bark]
+at = [-5.7, 0, 1.1]
+mesh.rounded_box = { size = [2.6, 0.9, 2.6], radius = 0.12 }
+material = "bark"
+
+[entities.dirt]
+at = [-2.85, 0, 1.1]
+solid = {}
+mesh.rounded_box = { size = [2.6, 0.9, 2.6], radius = 0.12 }
+material = "dirt"
+
+[entities.mud]
+at = [0, 0, 1.1]
+mesh.rounded_box = { size = [2.6, 0.9, 2.6], radius = 0.12 }
+material = { like = "mud", wet = 0.55 }
+
+[entities.gravel]
+at = [2.85, 0, 1.1]
+mesh.rounded_box = { size = [2.6, 0.9, 2.6], radius = 0.12 }
+material = "gravel"
+scatter = { plant = "rock", density = 110, spacing = 0.7, size = [0.3, 0.7], radius = 1 }
+
+[entities.sand]
+at = [5.7, 0, 1.1]
+mesh.rounded_box = { size = [2.6, 0.9, 2.6], radius = 0.12 }
+material = "sand"
+scatter = { plant = "cactus", density = 90, spacing = 1, size = [0.4, 0.7], radius = 1, seed = 4 }
+
+[entities.log]
+at = [[-6.05, 0.72, 1.1], [-5.35, 0.72, 1.1], [-5.7, 1.28, 1.1]]
+transform.rotation = [90, 0, 0]
+mesh.cylinder = { radius = 0.33, height = 2.1 }
+material = { like = "bark", tile = 1.2, mapping = "own" }
+
+[entities.person]
+prefab = "ranger"
+at = [-2.85, 0.45, 1.2]
+transform.rotation = [0, 190, 0]

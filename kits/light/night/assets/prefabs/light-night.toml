@@ -1,0 +1,16 @@
+# A night with a moon and stars. Lamps and windows look warm in it.
+spawned = true              # Without it there is a warning as long as no scene uses this one.
+
+[sky]
+mood = "night"
+picture = "skies/night.jpg"
+sun = [42, 235]             # Degrees above the horizon, and around from the north by the east.
+sun_energy = 1.9            # How strong it is, compared to the one in the picture.
+sun_color = "#b9d0ff"
+ambient = 2.3               # The light from all sides, compared to the picture.
+fog = 260                   # Where things vanish, in metres. Less is thicker.
+glow = 0.7
+contrast = 1.04
+vignette = 0.2
+occlusion = 1
+smoothing = "best"

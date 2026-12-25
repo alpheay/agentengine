@@ -1,0 +1,10 @@
+name = "Helmet"
+text = "Everybody laughs at the dent, except whoever was under it."
+kind = "wear"
+cell = [2, 2]
+worth = 80
+weight = 3
+prefab = "wear/helmet"
+lies = { position = [0.0, -0.353, -0.019], scale = 0.87 }
+place = "head"
+adds = { armour = 4 }

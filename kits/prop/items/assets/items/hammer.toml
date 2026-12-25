@@ -1,0 +1,12 @@
+name = "Hammer"
+text = "Everything looks like a nail for a while."
+kind = "tool"
+cell = [0, 4]
+worth = 20
+weight = 2
+prefab = "tools/hammer"
+lies = { position = [-0.127, -0.145, 0.0], rotation = [0, 0, -35] }
+place = "hand"
+graph = "fighter"
+harm = 10
+with.blade = { to = [0, 0.6, 0], thick = 0.14, push = 3 }

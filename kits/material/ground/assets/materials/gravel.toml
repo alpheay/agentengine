@@ -1,0 +1,8 @@
+# Small stones, for paths and courtyards.
+texture = "textures/gravel/color.webp"
+normal = "textures/gravel/normal.jpg"
+height = "textures/gravel/height.webp"           # For `wet`, and for a layer `over` it.
+tile = 2.0
+roughness = 0.9
+mapping = "world"
+vary = "turn"

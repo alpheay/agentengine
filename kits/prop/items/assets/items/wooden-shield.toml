@@ -1,0 +1,10 @@
+name = "Wooden Shield"
+text = "Boards with a handle. Better than an elbow."
+kind = "shield"
+cell = [6, 1]
+worth = 20
+weight = 3
+prefab = "shields/wooden"
+lies = { position = [0.0, 0.0, -0.017] }
+place = "other"
+adds = { armour = 1, guard = 10 }

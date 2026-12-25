@@ -1,0 +1,4 @@
+# A planet of sand with long seas. About 100 m large: `transform.scale` makes it a small one near by or a large one far away.
+spawned = true
+mesh.model.file = "models/space/planet-desert.glb"
+solid = {}

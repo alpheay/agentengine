@@ -1,0 +1,5 @@
+# A tall pile of crates and barrels.
+spawned = true
+mesh.model.file = "models/dungeon/boxes.glb"
+surface = "wood"
+collider = { shape.box.size = [2.21, 2.18, 2.33], offset = [0.01, 1.09, -0.03] }

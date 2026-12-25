@@ -1,0 +1,86 @@
+# All parts of a house for `plan`: draw a map, and it becomes rooms with paper on the walls, floors, doors and furniture.
+# The letters are below, and `# . ^ v < > @ X ! ?` mean what they mean in every set. `legend` in the scene adds letters or
+# changes them. `plan.look.texture = "textures/home/sea.webp"` gives walls and floors other colours: `rose`, `sage`, `sea`.
+# Outside, where no room is, walls have boards.
+spawned = true
+
+[plan]
+cell = 3
+storey = 3
+floor = "planks"
+stairs = "home/stairs"
+flight = 2
+rail = "home/rail"
+post = "models/home/rail-post.glb"
+roof = "models/home/ceiling.glb"
+
+[plan.walls]
+style = "middle"
+thick = 0.3
+surface = "wood"
+straight = "models/home/wall.glb"
+corner = "models/home/wall-corner.glb"
+t = "models/home/wall-t.glb"
+cross = "models/home/wall-cross.glb"
+end = "models/home/wall-end.glb"
+single = "models/home/post.glb"
+skin = "models/home/skin.glb"
+
+[plan.floors.planks]
+surface = "wood"
+still = true
+whole = ["models/home/floor-planks.glb", "models/home/floor-planks-b.glb"]
+quarter = "models/home/floor-planks-small.glb"
+[plan.floors.tiles]
+surface = "stone"
+still = true
+whole = "models/home/floor-tiles.glb"
+quarter = "models/home/floor-tiles-small.glb"
+[plan.floors.bath]
+surface = "stone"
+still = true
+whole = "models/home/floor-bath.glb"
+quarter = "models/home/floor-bath-small.glb"
+[plan.floors.carpet]
+surface = "carpet"
+still = true
+whole = "models/home/floor-carpet.glb"
+quarter = "models/home/floor-carpet-small.glb"
+
+[plan.letters]
+# In the walls. What is `open` lets people through. The first door and the windows look outside with their back.
+"+" = { wall = "home/door", open = true }
+"D" = { wall = "home/door-front", open = true }
+"'" = { wall = "home/archway", open = true }
+"=" = { wall = "home/window" }
+# On the walls, on each side that has a room.
+"P" = { hang = { prefab = "home/picture", shift = [0, 1.75, 0] } }
+"H" = { hang = { prefab = "home/shelf", shift = [0, 1.6, 0] } }
+"C" = { hang = { prefab = "home/clock", shift = [0, 2.05, 0] } }
+# Kinds of floor.
+"," = { floor = "tiles" }
+"~" = { floor = "bath" }
+"_" = { floor = "carpet" }
+# With the back to the wall beside it.
+"S" = { prefab = "home/sitting", at = "wall" }
+"F" = { prefab = "home/fireside", at = "wall" }
+"V" = { prefab = "home/television-set", at = "wall" }
+"K" = { prefab = "home/bookcase", at = "wall" }
+"W" = { prefab = "home/wardrobe", at = "wall" }
+"d" = { prefab = "home/desk", at = "wall" }
+"B" = { prefab = "home/bed-set", at = "wall" }
+"b" = { prefab = { prefab = "home/bed", shift = [0, 0, -1.17] }, at = "wall" }
+"s" = { prefab = "home/kitchen-sink", at = "wall", floor = "tiles" }
+"o" = { prefab = "home/kitchen-stove", at = "wall", floor = "tiles" }
+"f" = { prefab = "home/kitchen-fridge", at = "wall", floor = "tiles" }
+"u" = { prefab = { prefab = "home/tub", shift = [0, 0, -0.55] }, at = "wall", floor = "bath" }
+"q" = { prefab = "home/bath", at = "wall", floor = "bath" }
+"n" = { prefab = "home/washstand", at = "wall", floor = "bath" }
+"w" = { prefab = "home/toilet", at = "wall", floor = "bath" }
+# In the middle.
+"T" = "home/dining"
+"t" = "home/table-set"
+"r" = "home/rug"
+"L" = "home/lamp"
+"l" = { prefab = { prefab = "home/pendant", shift = [0, 3, 0] } }
+"p" = "home/plant"

@@ -1,0 +1,6 @@
+# A rail along the edge of a floor, 3 m along X.
+spawned = true
+mesh.model.file = "models/base/rail.glb"
+surface = "metal"
+# Only on the side of the floor: whoever walks up the stairs below its other side does not hit the head.
+collider = { shape.box.size = [3, 1.1, 0.08], offset = [0, 0.55, 0.04] }

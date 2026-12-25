@@ -1,0 +1,8 @@
+# Iron that has rusted for a long time.
+texture = "textures/rust/color.webp"
+normal = "textures/rust/normal.jpg"
+tile = 2.15
+roughness = 0.8
+metallic = 0.2
+mapping = "world"
+vary = "tone"

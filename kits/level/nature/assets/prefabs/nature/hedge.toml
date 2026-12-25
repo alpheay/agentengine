@@ -1,0 +1,5 @@
+# A hedge, 1.5 metres long and 1.1 high, along X.
+spawned = true
+mesh.model.file = "models/nature/hedge.glb"
+surface = "leaves"
+collider = { shape.box.size = [1.4, 1.13, 1.02], offset = [0, 0.56, 0] }

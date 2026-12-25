@@ -1,0 +1,7 @@
+# A fireplace below a picture. Its back is at the origin.
+spawned = true
+[parts]
+fireplace = { prefab = "home/fireplace", at = [0, 0, 0] }
+picture = { prefab = "home/picture", at = [0, 1.95, 0] }
+photo = { prefab = "home/photo", at = [0.7, 1.25, -0.3] }
+cactus = { prefab = "home/cactus-small", at = [-0.7, 1.25, -0.3] }

@@ -1,0 +1,65 @@
+# All parts of the set, to choose from.
+[entities.sky]
+prefab = "light-day"
+[entities.camera]
+camera = { fov = 42 }
+at = [17, 14, 21]
+transform.rotation = [-31, 0, 0]
+[entities.dummy]
+at = [15, 0, -1.4]
+animator = { model = "dummy.glb", graph = "adventurer" }
+[entities.ground]
+[entities.ground.island]
+kind = "candy"
+deco = 0
+rows = """
+00000000000000000
+00000000000000000
+00000000000000000
+00000000000000000
+00000000000000000
+00000000000000000
+"""
+things = """
+.................
+W....a...o..r..C.
+.................
+.p.k.q.i.j.F..y..
+.................
+c.g.G.R.*.h.K.f.s
+"""
+[entities.ground.island.legend]
+W = { prefab = "platforms/tower", at = [3, 0, 0] }
+a = "platforms/ball"
+r = { prefab = "platforms/pipe", at = [0, 0, 0] }
+C = "platforms/cloud"
+p = "platforms/block"
+k = "platforms/bricks"
+q = "platforms/crate"
+i = "platforms/sign"
+j = "platforms/hoop"
+y = "platforms/spikes"
+G = "platforms/gem-green"
+R = "platforms/gem-pink"
+K = "platforms/key"
+[entities.platform]
+prefab = "platforms/platform"
+at = [2, 0, 3]
+[entities.platform-small]
+prefab = "platforms/platform-small"
+at = [6, 0, 3]
+[entities.platform-long]
+prefab = "platforms/platform-long"
+at = [10.5, 0, 3]
+[entities.platform-lift]
+prefab = "platforms/platform-lift"
+at = [16, 0, 3]
+[entities.platform-falls]
+prefab = "platforms/platform-falls"
+at = [20, 0, 3]
+[entities.planks]
+prefab = "platforms/planks"
+at = [24, 0, 3]
+[entities.planks-long]
+prefab = "platforms/planks-long"
+at = [29, 0, 3]

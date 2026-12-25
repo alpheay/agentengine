@@ -1,0 +1,111 @@
+# A small park in spring: hedges around a square with a fountain.
+[entities.sky]
+prefab = "light-day"
+
+[entities.ground]
+terrain = { size = [130, 130], height = 8, width = 45, flat = 26, rim = 8, stamps = [
+    { paint = { at = [0, 0], radius = 6.2, soft = 0.8 } },
+    { path = { points = [[0, -60], [0, 0], [0, 60]], width = 2.6, soft = 1 } },
+    { path = { points = [[-60, 0], [0, 0], [60, 0]], width = 2.6, soft = 1 } },
+] }
+terrain_look = { theme = "meadow", path = { color = "#d8bf92", second = "#c6a878", grain = "sand" } }
+parts.meadow.prefab = "nature/meadow-spring"
+
+[entities.square]
+at = [0, 0, 0]
+on_ground = {}
+clearing = { size = [27, 27], of = ["ground.meadow.trees", "ground.meadow.bushes", "ground.meadow.stones"] }
+
+[entities.square.parts]
+fountain.prefab = "nature/fountain"
+hedge-corner-1 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge-corner", at = [-12, 0, -12], transform.rotation = [0, 0, 0] }
+hedge-long-2 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge-long", at = [-9, 0, -12], transform.rotation = [0, 0, 0] }
+hedge-long-3 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge-long", at = [-12, 0, -9], transform.rotation = [0, 90, 0] }
+hedge-long-4 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge-long", at = [-6, 0, -12], transform.rotation = [0, 0, 0] }
+hedge-long-5 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge-long", at = [-12, 0, -6], transform.rotation = [0, 90, 0] }
+hedge-6 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge", at = [-3.75, 0, -12], transform.rotation = [0, 0, 0] }
+hedge-7 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge", at = [-12, 0, -3.75], transform.rotation = [0, 90, 0] }
+lamp-8 = { prefab = "nature/lamp", at = [-2.1, 0, -8.4], transform.rotation = [0, 0, 0] }
+beech-9 = { look.texture = "textures/nature/spring.webp", prefab = "nature/beech", at = [-7.6, 0, -7.6], transform.rotation = [0, -40, 0] }
+pillar-10 = { prefab = "nature/pillar", at = [-2.4, 0, -12], transform.rotation = [0, 0, 0] }
+pillar-11 = { prefab = "nature/pillar", at = [-12, 0, -2.4], transform.rotation = [0, 0, 0] }
+tulips-12 = { prefab = "nature/tulips", at = [-4.4, 0, -9.6], transform.rotation = [0, 0, 0] }
+daisies-13 = { prefab = "nature/daisies", at = [-5.3, 0, -9.3], transform.rotation = [0, 30, 0] }
+bluebells-14 = { prefab = "nature/bluebells", at = [-9.6, 0, -4.6], transform.rotation = [0, 60, 0] }
+tulips-15 = { prefab = "nature/tulips", at = [-9.2, 0, -5.5], transform.rotation = [0, 90, 0] }
+sunflowers-16 = { prefab = "nature/sunflowers", at = [-5.6, 0, -10.2], transform.rotation = [0, 120, 0] }
+hedge-corner-17 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge-corner", at = [-12, 0, 12], transform.rotation = [0, 90, 0] }
+hedge-long-18 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge-long", at = [-9, 0, 12], transform.rotation = [0, 0, 0] }
+hedge-long-19 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge-long", at = [-12, 0, 9], transform.rotation = [0, 90, 0] }
+hedge-long-20 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge-long", at = [-6, 0, 12], transform.rotation = [0, 0, 0] }
+hedge-long-21 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge-long", at = [-12, 0, 6], transform.rotation = [0, 90, 0] }
+hedge-22 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge", at = [-3.75, 0, 12], transform.rotation = [0, 0, 0] }
+hedge-23 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge", at = [-12, 0, 3.75], transform.rotation = [0, 90, 0] }
+lamp-24 = { prefab = "nature/lamp", at = [-2.1, 0, 8.4], transform.rotation = [0, 0, 0] }
+oak-25 = { look.texture = "textures/nature/spring.webp", prefab = "nature/oak", at = [-7.6, 0, 7.6], transform.rotation = [0, -40, 0] }
+pillar-26 = { prefab = "nature/pillar", at = [-2.4, 0, 12], transform.rotation = [0, 0, 0] }
+pillar-27 = { prefab = "nature/pillar", at = [-12, 0, 2.4], transform.rotation = [0, 0, 0] }
+tulips-28 = { prefab = "nature/tulips", at = [-4.4, 0, 9.6], transform.rotation = [0, 0, 0] }
+daisies-29 = { prefab = "nature/daisies", at = [-5.3, 0, 9.3], transform.rotation = [0, 30, 0] }
+bluebells-30 = { prefab = "nature/bluebells", at = [-9.6, 0, 4.6], transform.rotation = [0, 60, 0] }
+tulips-31 = { prefab = "nature/tulips", at = [-9.2, 0, 5.5], transform.rotation = [0, 90, 0] }
+sunflowers-32 = { prefab = "nature/sunflowers", at = [-5.6, 0, 10.2], transform.rotation = [0, 120, 0] }
+hedge-corner-33 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge-corner", at = [12, 0, -12], transform.rotation = [0, 270, 0] }
+hedge-long-34 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge-long", at = [9, 0, -12], transform.rotation = [0, 0, 0] }
+hedge-long-35 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge-long", at = [12, 0, -9], transform.rotation = [0, 90, 0] }
+hedge-long-36 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge-long", at = [6, 0, -12], transform.rotation = [0, 0, 0] }
+hedge-long-37 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge-long", at = [12, 0, -6], transform.rotation = [0, 90, 0] }
+hedge-38 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge", at = [3.75, 0, -12], transform.rotation = [0, 0, 0] }
+hedge-39 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge", at = [12, 0, -3.75], transform.rotation = [0, 90, 0] }
+lamp-40 = { prefab = "nature/lamp", at = [2.1, 0, -8.4], transform.rotation = [0, 0, 0] }
+oak-41 = { look.texture = "textures/nature/spring.webp", prefab = "nature/oak", at = [7.6, 0, -7.6], transform.rotation = [0, 40, 0] }
+pillar-42 = { prefab = "nature/pillar", at = [2.4, 0, -12], transform.rotation = [0, 0, 0] }
+pillar-43 = { prefab = "nature/pillar", at = [12, 0, -2.4], transform.rotation = [0, 0, 0] }
+tulips-44 = { prefab = "nature/tulips", at = [4.4, 0, -9.6], transform.rotation = [0, 0, 0] }
+daisies-45 = { prefab = "nature/daisies", at = [5.3, 0, -9.3], transform.rotation = [0, 30, 0] }
+bluebells-46 = { prefab = "nature/bluebells", at = [9.6, 0, -4.6], transform.rotation = [0, 60, 0] }
+tulips-47 = { prefab = "nature/tulips", at = [9.2, 0, -5.5], transform.rotation = [0, 90, 0] }
+sunflowers-48 = { prefab = "nature/sunflowers", at = [5.6, 0, -10.2], transform.rotation = [0, 120, 0] }
+hedge-corner-49 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge-corner", at = [12, 0, 12], transform.rotation = [0, 180, 0] }
+hedge-long-50 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge-long", at = [9, 0, 12], transform.rotation = [0, 0, 0] }
+hedge-long-51 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge-long", at = [12, 0, 9], transform.rotation = [0, 90, 0] }
+hedge-long-52 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge-long", at = [6, 0, 12], transform.rotation = [0, 0, 0] }
+hedge-long-53 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge-long", at = [12, 0, 6], transform.rotation = [0, 90, 0] }
+hedge-54 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge", at = [3.75, 0, 12], transform.rotation = [0, 0, 0] }
+hedge-55 = { look.texture = "textures/nature/spring.webp", prefab = "nature/hedge", at = [12, 0, 3.75], transform.rotation = [0, 90, 0] }
+lamp-56 = { prefab = "nature/lamp", at = [2.1, 0, 8.4], transform.rotation = [0, 0, 0] }
+beech-57 = { look.texture = "textures/nature/spring.webp", prefab = "nature/beech", at = [7.6, 0, 7.6], transform.rotation = [0, 40, 0] }
+pillar-58 = { prefab = "nature/pillar", at = [2.4, 0, 12], transform.rotation = [0, 0, 0] }
+pillar-59 = { prefab = "nature/pillar", at = [12, 0, 2.4], transform.rotation = [0, 0, 0] }
+tulips-60 = { prefab = "nature/tulips", at = [4.4, 0, 9.6], transform.rotation = [0, 0, 0] }
+daisies-61 = { prefab = "nature/daisies", at = [5.3, 0, 9.3], transform.rotation = [0, 30, 0] }
+bluebells-62 = { prefab = "nature/bluebells", at = [9.6, 0, 4.6], transform.rotation = [0, 60, 0] }
+tulips-63 = { prefab = "nature/tulips", at = [9.2, 0, 5.5], transform.rotation = [0, 90, 0] }
+sunflowers-64 = { prefab = "nature/sunflowers", at = [5.6, 0, 10.2], transform.rotation = [0, 120, 0] }
+bench-65 = { prefab = "nature/bench", at = [3.7, 0, 3.7], transform.rotation = [0, 45, 0] }
+bench-66 = { prefab = "nature/bench", at = [-3.7, 0, 3.7], transform.rotation = [0, -45, 0] }
+bench-67 = { prefab = "nature/bench", at = [-3.7, 0, -3.7], transform.rotation = [0, -135, 0] }
+bench-68 = { prefab = "nature/bench", at = [3.7, 0, -3.7], transform.rotation = [0, 135, 0] }
+
+[entities.knight]
+prefab = "knight-blue"
+at = [1.4, 0, 5.4]
+transform.rotation = [0, 30, 0]
+on_ground = {}
+
+[entities.mage]
+prefab = "mage"
+at = [2.7, 0, 4.4]
+transform.rotation = [0, 215, 0]
+on_ground = {}
+animator.state = "talk"
+
+[entities.air]
+wind = { strength = 0.3 }
+parts.birds.prefab = "ambience-meadow"
+
+[entities.eye]
+at = [-1, 0, 11.4]
+on_ground = { offset = 2.4 }
+transform.rotation = [-5, -8, 0]
+camera = { fov = 58 }

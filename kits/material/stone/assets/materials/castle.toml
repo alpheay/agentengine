@@ -1,0 +1,7 @@
+# Large blocks of a castle or a dungeon.
+texture = "textures/castle/color.webp"
+normal = "textures/castle/normal.jpg"
+tile = 2.0
+roughness = 0.9
+mapping = "world"
+vary = "tone"

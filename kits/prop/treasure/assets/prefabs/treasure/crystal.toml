@@ -1,0 +1,5 @@
+# Crystals as they grow. Another colour: `material = { color = "..", emission = "..", energy = 0.5, roughness = 0.08 }`.
+spawned = true
+mesh.model.file = "models/treasure/crystal.glb"
+attached.bone = "handslot.r"
+material = { color = "#9a5cf0", emission = "#6a22d8", energy = 0.5, roughness = 0.08 }

@@ -1,0 +1,8 @@
+# A bucket that hangs from the hand.
+spawned = true
+mesh.model.file = "models/tools/bucket.glb"
+
+[attached]
+bone = "handslot.r"
+rotation = [0, 0, 90]
+position = [0.45, 0, 0]

@@ -1,0 +1,6 @@
+# A stone rail, 3 metres long. A plan puts it along the edge of an upper floor.
+spawned = true
+mesh.model.file = "models/dungeon/rail.glb"
+surface = "stone"
+# Only on the side of the floor: whoever walks up the stairs below its other side does not hit the head.
+collider = { shape.box.size = [3, 0.83, 0.2], offset = [0, 0.41, 0.1] }

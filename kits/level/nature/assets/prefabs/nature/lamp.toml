@@ -1,0 +1,8 @@
+# A street lamp, 3.2 metres high.
+spawned = true
+mesh.model.file = "models/nature/lamp.glb"
+surface = "metal"
+collider = { shape.cylinder = { radius = 0.14, height = 3.00 }, offset = [0, 1.5, 0] }
+[parts.bulb]
+at = [0, 2.62, 0]
+light = { color = "#ffcf8a", energy = 1.8, range = 10 }

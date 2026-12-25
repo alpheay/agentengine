@@ -1,0 +1,5 @@
+# Three boards with boxes and tins.
+spawned = true
+mesh.model.file = "models/base/rack.glb"
+surface = "metal"
+collider = { shape.box.size = [2.03, 2.03, 0.69], offset = [0, 1.015, 0] }

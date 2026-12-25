@@ -1,0 +1,13 @@
+# A lump of two rocks, about 7 m large. Its colour is that of both parts: `parts.above.look.colors`, `parts.below..`.
+spawned = true
+[parts.above]
+at = [0, -1.7, 0]
+mesh.model.file = "models/space/rock-1.glb"
+look.colors = { "#844c23" = "#8b8178" }
+solid = {}
+[parts.below]
+at = [0.3, 1.7, -0.2]
+transform.rotation = [180, 40, 0]
+mesh.model.file = "models/space/rock-2.glb"
+look.colors = { "#844c23" = "#8b8178" }
+solid = {}

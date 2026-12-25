@@ -1,0 +1,31 @@
+# A sliding door that opens for everybody who comes near, and closes behind them: `opens` of `level/doors`.
+spawned = true
+mesh.model.file = "models/base/gate.glb"
+surface = "metal"
+[collider.shape.compound]
+parts = [
+    { shape.box.size = [0.66, 3, 1.05], offset = [-1.17, 1.5, 0] },
+    { shape.box.size = [0.66, 3, 1.05], offset = [1.17, 1.5, 0] },
+    { shape.box.size = [1.68, 0.6, 1.05], offset = [0, 2.7, 0] },
+]
+
+[parts.left]
+mesh.model.file = "models/base/door-left.glb"
+surface = "metal"
+body.kind = "kinematic"
+collider = { shape.box.size = [0.9, 2.42, 0.3], offset = [-0.45, 1.21, 0] }
+obstacle = { radius = 0, height = 0 }   # Walkers plan their way through it: it opens for them.
+opens = { by = "near", reach = 2.3, shift = [-0.86, 0, 0], seconds = 0.45, sounds = ["slide-open", "slide-close"] }
+
+[parts.right]
+mesh.model.file = "models/base/door-right.glb"
+surface = "metal"
+body.kind = "kinematic"
+collider = { shape.box.size = [0.9, 2.42, 0.3], offset = [0.45, 1.21, 0] }
+obstacle = { radius = 0, height = 0 }
+opens = { by = "near", reach = 2.3, shift = [0.86, 0, 0], seconds = 0.45 }
+
+[parts.sign]
+at = [0, 2.62, 0]
+mesh.box.size = [0.7, 0.07, 1.1]
+material = { color = "#05080a", emission = "#7fe0ff", energy = 2 }

@@ -1,0 +1,7 @@
+# An oak, 5.2 metres high. Only its trunk is solid.
+spawned = true
+mesh.model.file = "models/nature/oak.glb"
+sway = { amount = 0.08 }
+fades = { crown = true }
+surface = "wood"
+collider = { shape.cylinder = { radius = 0.38, height = 2.60 }, offset = [0.05, 1.3, 0] }

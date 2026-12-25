@@ -1,0 +1,4 @@
+# A fishing rod: `fish_cast`, `fish`, `fish_reel`, `fish_catch`. Its tip is at `[0, 1.55, 0.05]`.
+spawned = true
+mesh.model.file = "models/tools/fishing-rod.glb"
+attached.bone = "handslot.r"

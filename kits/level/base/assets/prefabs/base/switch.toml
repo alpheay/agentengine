@@ -1,0 +1,16 @@
+# A switch on a wall. Everything with the same `opens.group` opens and closes with it: give both a name in the scene,
+# here for `parts.lever`. Its origin is at the wall.
+spawned = true
+mesh.box.size = [0.34, 0.5, 0.08]
+material = { color = "#8f97b8", roughness = 0.5 }
+
+[parts.lamp]
+at = [0, 0.19, -0.04]
+mesh.box.size = [0.2, 0.05, 0.03]
+material = { color = "#101418", emission = "#ffb75e", energy = 3, shadow = false }
+[parts.lever]
+at = [0, -0.06, -0.04]
+transform.rotation = [-30, 0, 0]
+mesh.box.size = [0.08, 0.08, 0.3]
+material = { color = "#ffb02e", roughness = 0.5 }
+opens = { by = "hand", turn = [60, 0, 0], seconds = 0.2, sounds = ["switch", "switch"] }

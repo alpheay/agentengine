@@ -1,0 +1,6 @@
+# A book.
+spawned = true
+mesh.model.file = "models/home/book.glb"
+surface = "wood"
+collider = { shape.box.size = [0.19, 0.37, 0.27], offset = [0, 0.19, 0] }
+body = { mass = 0.6 }

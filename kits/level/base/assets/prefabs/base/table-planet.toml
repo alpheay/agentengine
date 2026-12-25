@@ -1,0 +1,9 @@
+# A small stand with a planet above it.
+spawned = true
+mesh.model.file = "models/base/table-planet.glb"
+surface = "metal"
+collider = { shape.box.size = [1, 0.45, 1], offset = [0, 0.225, 0] }
+
+[parts.light]
+at = [0, 1, 0]
+light = { color = "#7fe0ff", energy = 0.6, range = 3 }

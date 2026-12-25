@@ -1,0 +1,7 @@
+# It waits until somebody stands on it, goes to the last of its `glides.stops`, and comes back.
+spawned = true
+mesh.model.file = "models/platforms/platform-arrow.glb"
+surface = "metal"
+collider = { shape.box.size = [3, 0.75, 3], offset = [0, -0.375, 0] }
+body.kind = "kinematic"
+glides = { stops = [[0, 4, 0]], called = true, wait = 1 }

@@ -1,0 +1,4 @@
+# A hammer: `hammer`.
+spawned = true
+mesh.model.file = "models/tools/hammer.glb"
+attached.bone = "handslot.r"

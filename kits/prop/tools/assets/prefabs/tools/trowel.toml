@@ -1,0 +1,4 @@
+# A small shovel for the garden.
+spawned = true
+mesh.model.file = "models/tools/trowel.glb"
+attached.bone = "handslot.r"

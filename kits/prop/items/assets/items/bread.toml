@@ -1,0 +1,16 @@
+name = "Bread"
+text = "Still warm, if you hurry."
+kind = "food"
+cell = [5, 5]
+stack = 10
+worth = 5
+weight = 0.5
+prefab = "food/bread"
+lies = { position = [0.0, -0.017, 0.0] }
+
+[used]
+play = "drink"
+sound = "eat"
+effect = "item-crumbs"
+seconds = 0.8
+heal = 15

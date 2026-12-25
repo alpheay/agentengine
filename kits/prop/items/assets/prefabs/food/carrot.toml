@@ -1,0 +1,4 @@
+# A carrot with its leaves.
+spawned = true
+mesh.model.file = "models/food/carrot.glb"
+attached = { bone = "handslot.r", position = [0, 0.02, 0.02] }

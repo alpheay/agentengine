@@ -1,0 +1,12 @@
+name = "Amulet of the Brook"
+text = "Cold and clear. One feels light with it."
+kind = "wear"
+cell = [6, 2]
+rank = 3
+worth = 420
+weight = 0.3
+prefab = "wear/amulet"
+lies = { position = [0.0, 0.047, -0.004] }
+place = "neck"
+adds = { health = 20 }
+times = { jump = 1.25 }

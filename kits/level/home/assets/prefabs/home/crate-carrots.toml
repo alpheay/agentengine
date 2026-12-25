@@ -1,0 +1,5 @@
+# A crate of carrots.
+spawned = true
+mesh.model.file = "models/home/crate-carrots.glb"
+surface = "wood"
+collider = { shape.box.size = [0.9, 0.42, 0.9], offset = [0, 0.21, 0] }

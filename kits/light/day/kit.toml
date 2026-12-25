@@ -1,0 +1,26 @@
+about = "A sunny day with white clouds. The first choice for a game outside."
+tags = ["light", "sky", "sun", "lighting", "clouds", "blue", "sunny"]
+world = "space"
+made = "The picture by `art/sky.py` from the panorama of its author."
+use = """
+# In a scene, in place of its `[entities.sky]`. One line, and the scene has its light, its sky and its colors:
+[entities.sky]
+prefab = "light-day"
+
+# Any field can be changed beside it:
+sky.fog = 150                   # More haze.
+
+# From one light to another, such as day to night, there is the piece `light/clock`.
+"""
+
+[picture]
+script = "step 90"
+
+[[from]]
+files = ["assets/skies/day.jpg"]
+title = "Kloofendal 48d Partly Cloudy (Pure Sky)"
+author = "Greg Zaal, Jarod Guest"
+licence = "CC0-1.0"
+source = "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky"
+date = "2026-12-24"
+changed = "brightness and colors, 2048 texels, JPEG"

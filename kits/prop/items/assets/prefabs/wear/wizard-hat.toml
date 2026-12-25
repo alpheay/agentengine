@@ -1,0 +1,4 @@
+# The wide hat of a mage, for any person.
+spawned = true
+mesh.model.file = "models/wear/wizard-hat.glb"
+attached = { bone = "head", grows = true, fits = 0.84 }

@@ -1,0 +1,9 @@
+name = "Arrows"
+text = "Goose feathers, ash wood and good wishes."
+kind = "ammunition"
+cell = [4, 1]
+stack = 60
+worth = 1
+weight = 0.05
+prefab = "bows/arrows"
+lies = { position = [-0.05, -0.057, -0.012], rotation = [0, 0, -35] }

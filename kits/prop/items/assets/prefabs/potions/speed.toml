@@ -1,0 +1,4 @@
+# A tall bottle with a yellow drink that makes quick.
+extends = "treasure/potion-tall"
+spawned = true
+parts.drink.material = { color = "#e8a41c", emission = "#ffb01e" }

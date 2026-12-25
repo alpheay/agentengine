@@ -1,0 +1,9 @@
+# A card that opens a door, at the height of a hand. `doors::touch` takes the names of the keys that somebody has.
+spawned = true
+
+[parts.card]
+at = [0, 1.05, 0]
+transform.rotation = [0, 25, 12]
+mesh.box.size = [0.3, 0.2, 0.02]
+material = { color = "#101418", emission = "#7fe0ff", energy = 2, shadow = false }
+light = { color = "#7fe0ff", energy = 0.6, range = 2 }

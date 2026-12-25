@@ -1,0 +1,5 @@
+# A column from the floor to the ceiling.
+spawned = true
+mesh.model.file = "models/base/column.glb"
+surface = "metal"
+collider = { shape.cylinder = { radius = 0.5, height = 3 }, offset = [0, 1.5, 0] }

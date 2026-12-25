@@ -1,0 +1,174 @@
+# A flat from above: living room, hall, kitchen, bath and cellar.
+[entities.sky]
+prefab = "light-day"
+sky.sun = [52, 215]
+[entities.eye]
+at = [0.4, 8.6, 7.4]
+transform.rotation = [-50, 2, 0]
+camera.fov = 42
+
+[entities.around]
+at = [0, -0.7, 0]
+mesh.box.size = [60, 1, 60]
+material = "lawn"
+scatter = { plant = "bush", density = 9, spacing = 1.2, seed = 4, size = [0.5, 1] }
+
+[entities.living]
+at = [-3.5, -0.1, 0.2]
+solid = {}
+mesh.box.size = [5, 0.2, 6]
+material = "wood-floor"
+clearing = { radius = 9.5, of = ["around"] }
+
+[entities.hall]
+at = [0.5, -0.1, 0.2]
+solid = {}
+mesh.box.size = [3, 0.2, 6]
+material = "marble"
+
+[entities.dining]
+at = [4.5, -0.1, -1.4]
+mesh.box.size = [5, 0.2, 2.8]
+material = "checker"
+
+[entities.study]
+at = [4.5, -0.1, 1.6]
+solid = {}
+mesh.box.size = [5, 0.2, 3.2]
+material = "parquet"
+
+[entities.bed]
+at = [-3.5, -0.1, -4.2]
+mesh.box.size = [5, 0.2, 2.8]
+material = "carpet-light"
+
+[entities.cellar]
+at = [2.5, -0.1, -4.2]
+mesh.box.size = [7, 0.2, 2.8]
+material = "concrete-floor"
+
+[entities.rug]
+at = [-3.4, 0.02, 0.7]
+mesh.box.size = [2.9, 0.05, 2.2]
+material = "carpet"
+
+[entities.wall-side]
+at = [[-6.1, 0.5, -1.2], [7.1, 0.5, -1.2]]
+mesh.box.size = [0.2, 1.2, 9]
+material = "plaster"
+
+[entities.wall-back]
+at = [0.5, 0.5, -5.7]
+mesh.box.size = [13.4, 1.2, 0.2]
+material = "plaster"
+
+[entities.wall-long]
+at = [[-4.6, 0.5, -2.8], [0.9, 0.5, -2.8], [5.3, 0.5, -2.8]]
+mesh.box.size = [2.8, 1.2, 0.16]
+material = "plaster"
+
+[entities.wall-cross]
+at = [[-1, 0.5, -1.5], [-1, 0.5, 2.5], [2, 0.5, -1.7], [2, 0.5, 2.4]]
+mesh.box.size = [0.16, 1.2, 1.5]
+material = "plaster"
+
+[entities.wall-mid]
+at = [5.2, 0.5, 0]
+mesh.box.size = [3.6, 1.2, 0.16]
+material = "plaster"
+
+[entities.wall-low]
+at = [-1, 0.5, -4.2]
+mesh.box.size = [0.16, 1.2, 2.8]
+material = "plaster"
+
+[entities.sofa]
+at = [-3.4, 0.32, 2.35]
+mesh.box.size = [2.2, 0.55, 0.8]
+material = { like = "carpet-light", color = "#d98a5a" }
+
+[entities.sofa-back]
+at = [-3.4, 0.65, 2.75]
+mesh.box.size = [2.2, 0.8, 0.25]
+material = { like = "carpet-light", color = "#d98a5a" }
+
+[entities.low-table]
+at = [-3.4, 0.32, 0.8]
+mesh.box.size = [1.2, 0.12, 0.7]
+material = "planks"
+
+[entities.legs]
+at = [[-3.85, 0.14, 0.8], [-2.95, 0.14, 0.8]]
+mesh.box.size = [0.1, 0.28, 0.5]
+material = "planks"
+
+[entities.shelf]
+at = [-5.75, 0.55, 0.5]
+mesh.box.size = [0.5, 1.3, 2.2]
+material = "planks"
+
+[entities.bed-frame]
+at = [-4.4, 0.22, -4.4]
+mesh.box.size = [1.7, 0.4, 2.1]
+material = "planks"
+
+[entities.blanket]
+at = [-4.4, 0.5, -4.15]
+mesh.box.size = [1.66, 0.2, 1.5]
+material = { like = "carpet-light", color = "#cf5a4c" }
+
+[entities.pillow]
+at = [-4.4, 0.5, -5.15]
+mesh.box.size = [1.1, 0.18, 0.45]
+material = "plaster"
+
+[entities.counter]
+at = [6.6, 0.5, -1.5]
+mesh.box.size = [0.8, 1, 2.3]
+material = { like = "plaster", color = "#8fb8b0" }
+
+[entities.counter-top]
+at = [6.58, 1.03, -1.5]
+mesh.box.size = [0.9, 0.08, 2.4]
+material = "marble"
+
+[entities.round]
+at = [4, 0.75, -1.5]
+mesh.cylinder = { radius = 0.6, height = 0.08 }
+material = "planks"
+
+[entities.foot]
+at = [4, 0.36, -1.5]
+mesh.cylinder = { radius = 0.09, height = 0.72 }
+material = "steel"
+
+[entities.desk]
+at = [5.8, 0.72, 1]
+mesh.box.size = [1.6, 0.08, 0.8]
+material = "planks"
+
+[entities.desk-side]
+at = [[5.1, 0.35, 1], [6.5, 0.35, 1]]
+mesh.box.size = [0.08, 0.7, 0.7]
+material = "planks"
+
+[entities.crate]
+at = [[4.7, 0.4, -5], [5.6, 0.4, -4.9], [5.1, 1.15, -5]]
+mesh.box.size = [0.8, 0.8, 0.8]
+material = "planks"
+
+[entities.barrel]
+at = [[0.2, 0.55, -5], [1.1, 0.55, -5.1]]
+mesh.cylinder = { radius = 0.36, height = 1.1 }
+material = "rust"
+
+[entities.person]
+prefab = "rogue"
+at = [0.6, 0, 1.4]
+transform.rotation = [0, 205, 0]
+remove = ["parts.dagger", "parts.second"]
+
+[entities.friend]
+prefab = "mage"
+at = [3, 0, 2.1]
+transform.rotation = [0, 150, 0]

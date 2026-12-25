@@ -1,0 +1,5 @@
+# A grate in the floor, with a dark shaft below.
+spawned = true
+mesh.model.file = "models/dungeon/floor-grate.glb"
+surface = "metal"
+collider = { shape.box.size = [3, 0.3, 3], offset = [0, -0.15, 0] }

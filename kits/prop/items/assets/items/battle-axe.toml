@@ -1,0 +1,14 @@
+name = "Battle Axe"
+text = "Two blades, so that nobody has to wait for the way back."
+kind = "weapon"
+cell = [7, 0]
+rank = 2
+worth = 240
+weight = 9
+prefab = "blades/battle-axe"
+lies = { position = [-0.219, -0.238, 0.0], rotation = [0, 0, -35], scale = 0.67 }
+place = "hand"
+both = true
+graph = "brute"
+harm = 38
+with.blade = { to = [0, 1.3, 0], thick = 0.24, push = 6 }

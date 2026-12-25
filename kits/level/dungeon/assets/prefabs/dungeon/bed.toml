@@ -1,0 +1,5 @@
+# A bed with a table and a lamp beside it.
+spawned = true
+mesh.model.file = "models/dungeon/bed.glb"
+surface = "wood"
+collider = { shape.box.size = [1.95, 0.58, 2.29], offset = [-0.41, 0.29, 0.02] }

@@ -1,0 +1,13 @@
+# A round table for four, with food.
+spawned = true
+[parts]
+table = { prefab = "home/table-round", at = [0, 0, 0] }
+one = { prefab = "home/chair-wood", at = [0, 0, 1.35] }
+two = { prefab = "home/chair-wood", at = [1.35, 0, 0], transform.rotation = [0, 90, 0] }
+three = { prefab = "home/chair-wood", at = [0, 0, -1.35], transform.rotation = [0, 180, 0] }
+four = { prefab = "home/chair-wood", at = [-1.35, 0, 0], transform.rotation = [0, 270, 0] }
+stew = { prefab = "home/stew", at = [0, 0.75, 0.62] }
+burger = { prefab = "home/burger", at = [0.62, 0.75, 0] }
+dinner = { prefab = "home/dinner", at = [-0.62, 0.75, 0] }
+sauces = { prefab = "home/sauces", at = [0.05, 0.75, 0.02] }
+plate = { prefab = "home/plate", at = [0, 0.75, -0.62] }

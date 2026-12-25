@@ -1,0 +1,80 @@
+# A belt of asteroids between planets.
+floor = -1000
+
+[entities.sky]
+sky = { mood = "space", smoothing = "best", sun = [28, 128], ambient = 5, occlusion = 1 }
+
+[entities.green]
+prefab = "space/planet-green"
+at = [-250, -130, -620]
+transform.rotation = [0, 200, 14]
+transform.scale = [4, 4, 4]
+[entities.moon]
+prefab = "space/planet-moon"
+at = [52, 48, -190]
+transform.scale = [0.32, 0.32, 0.32]
+transform.rotation = [10, 30, 0]
+[entities.ringed]
+prefab = "space/planet-ringed"
+at = [190, 60, -330]
+transform.rotation = [12, 30, 8]
+[entities.ember]
+prefab = "space/planet-ember"
+at = [100, -58, -230]
+transform.rotation = [0, 0, 0]
+transform.scale = [0.55, 0.55, 0.55]
+[entities.violet]
+prefab = "space/planet-violet"
+at = [-170, 120, -330]
+transform.rotation = [0, 40, 20]
+transform.scale = [0.6, 0.6, 0.6]
+[entities.giant]
+prefab = "space/planet-giant"
+at = [380, -120, -700]
+transform.rotation = [0, 0, 18]
+transform.scale = [3, 3, 3]
+[entities.desert]
+prefab = "space/planet-desert"
+at = [10, 190, -480]
+transform.rotation = [0, 0, 18]
+
+[entities.belt-1]
+prefab = "space/asteroid-1"
+at = [-4, -9, -34]
+transform.rotation = [30, 10, 50]
+[entities.belt-2]
+prefab = "space/asteroid-2"
+at = [13, -5, -42]
+transform.rotation = [80, 40, 20]
+[entities.belt-3]
+prefab = "space/asteroid-3"
+at = [28, 2, -50]
+transform.rotation = [10, 100, 70]
+[entities.belt-4]
+prefab = "space/asteroid-4"
+at = [46, 12, -70]
+transform.rotation = [60, 0, 110]
+[entities.belt-5]
+prefab = "space/asteroid-2"
+at = [5, 3, -62]
+transform.rotation = [200, 60, 40]
+transform.scale = [0.5, 0.5, 0.5]
+[entities.belt-6]
+prefab = "space/asteroid-1"
+at = [20, -14, -58]
+transform.rotation = [120, 90, 40]
+transform.scale = [0.7, 0.7, 0.7]
+[entities.belt-7]
+prefab = "space/asteroid-3"
+at = [36, -6, -72]
+transform.rotation = [20, 210, 140]
+transform.scale = [0.6, 0.6, 0.6]
+[entities.belt-8]
+prefab = "space/asteroid-4"
+at = [-20, -15, -52]
+transform.rotation = [90, 210, 140]
+transform.scale = [0.8, 0.8, 0.8]
+
+[entities.camera]
+camera = { fov = 55, far = 6000 }
+at = [10, 0, 6]

@@ -1,0 +1,18 @@
+# Open land in summer, with a few trees, bushes and flowers in groups.
+# Make it a part of the ground: `parts.forest.prefab = "nature/meadow"`.
+spawned = true
+
+[parts.trees]
+scatter = { models = ["models/nature/oak-small.glb", "models/nature/oak.glb", "models/nature/oak-big.glb", "models/nature/beech.glb"], density = 0.35, spacing = 6, size = [0.9, 1.25], sink = 0.05, sway = 0.6, limits = { paths = 2.5, clumps = 0.5, clump_width = 40 }, seed = 4 }
+
+[parts.bushes]
+scatter = { models = ["models/nature/bush-small.glb", "models/nature/bush.glb", "models/nature/bush-flat.glb"], density = 0.4, spacing = 0.7, solid = false, sway = 0.5, seed = 2, distance = 70, limits = { clumps = 0.6, clump_width = 11, paths = 0.4 } }
+
+[parts.flowers]
+scatter = { models = ["models/nature/daisies.glb", "models/nature/sunflowers.glb", "models/nature/tulips.glb", "models/nature/bluebells.glb"], density = 9, spacing = 0.7, solid = false, sway = 0.8, seed = 3, distance = 70, limits = { clumps = 0.8, clump_width = 16, paths = 0.3 } }
+
+[parts.stones]
+scatter = { models = ["models/nature/rock.glb", "models/nature/rock-tall.glb", "models/nature/boulder.glb"], density = 0.12, spacing = 7, size = [0.5, 1.1], sink = 0.15, limits = { slope = [0, 60] }, seed = 5 }
+
+[parts.grass]
+grass = { height = 0.34, width = 0.045, density = 70, color = "#4f8a35", tips = "#9ccb52", dry = 0.2, flowers = 1.2, flower_colors = ["#f7f3e8", "#f2c14e", "#d96c8a", "#8a7fd6"], limits = { clumps = 0.55, clump_width = 14 }, distance = 60 }

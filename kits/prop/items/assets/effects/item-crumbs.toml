@@ -1,0 +1,18 @@
+about = "Crumbs that fall from a mouth."
+duration = 0.35
+loop = false
+
+[emitters.crumbs]
+rate = 34
+offset = [0, 1.25, -0.35]
+shape = { sphere = { radius = 0.06 } }
+direction = [0, 0.4, -1]
+spread = 45
+speed = [0.3, 1]
+gravity = 6
+lifetime = [0.35, 0.6]
+size = { value = [0.025, 0.05], over_life = [1, 1, 0.6] }
+angle = [0, 360]
+color = ["#e2b877", "#b98548"]
+lit = true
+texture = "disc"

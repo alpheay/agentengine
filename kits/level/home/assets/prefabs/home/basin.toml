@@ -1,0 +1,5 @@
+# A basin for a bath. Its back is at the origin.
+spawned = true
+mesh.model.file = "models/home/basin.glb"
+surface = "stone"
+collider = { shape.box.size = [0.7, 1.02, 0.52], offset = [0, 0.51, -0.27] }

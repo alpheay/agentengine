@@ -1,0 +1,63 @@
+about = "56 things for a bag, each a file with its numbers, its prefab and its icon: weapons, shields, hats, rings, tools, potions, treasure, food and books."
+tags = ["item", "icon", "food", "potion", "loot", "inventory", "hat", "ring", "boots", "backpack", "treasure"]
+world = "any"
+needs = ["system/inventory", "prop/tools", "prop/treasure", "weapon/blades", "weapon/bows", "weapon/shields", "weapon/staffs"]
+made = "The icons by art/icons.py from the models. Apple, bread, boots, backpack and amulet by art/make.py."
+use = """
+# In a scene. The name is enough, in a bag of `system/inventory` or on the ground:
+[entities.player]
+bag = { player = true, things = ["sword", { item = "apple", count = 3 }], worn = { head = "helmet" } }
+taker = {}
+[entities.found]
+prefab = "pickup"
+at = [2, 0, 0]
+pickup = { what = "healing-potion", count = 2 }
+[entities.meal]
+prefab = "food/bread"                   # The models alone are prefabs too, as for a table.
+at = [2, 0, 3]
+
+# In the hand: sword, dagger, rapier, axe, mace, wooden-sword, and for both hands greatsword, battle-axe, spear,
+# crystal-staff, bow, crossbow, with arrows and bolts. In the other: wooden-shield, round-shield, kite-shield,
+# tower-shield, torch, lantern. To wear: helmet, wizard-hat, fur-hat, crown, amulet, ruby-ring, emerald-ring, boots,
+# backpack. To use: healing-potion, antidote, speed-potion, strength-potion, apple, bread, cheese, ham, steak, carrot,
+# tomato, stew, mug, spellbook, map, journal. To have: coin, gem, emerald, crystal, goblet, key, gold-key, pickaxe,
+# shovel, hammer, fishing-rod.
+
+# Another price or another text is a change of its file in `assets/items`. An icon in a flat world:
+# `sprite = { image = "sprites/items.webp", frame = "apple" }`, on a page:
+# `inventory::icon(canvas, inventory::item(&items, "apple"), rect, 1.)`.
+# Icons for your own things, drawn from their models: `art/icons.py` of this piece in the engine.
+"""
+
+[picture]
+scene = "demo"
+script = "step 40"
+
+[[from]]
+files = [
+    "assets/models/food/carrot.glb",
+    "assets/models/food/cheese.glb",
+    "assets/models/food/ham.glb",
+    "assets/models/food/steak.glb",
+    "assets/models/food/stew.glb",
+    "assets/models/food/tomato.glb",
+]
+title = "KayKit Restaurant Bits 1.0"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/restaurant-bits"
+date = "2026-12-24"
+changed = "scaled to 0.4, a picture of 128 texels"
+
+[[from]]
+files = [
+    "assets/models/wear/fur-hat.glb",
+    "assets/models/wear/helmet.glb",
+    "assets/models/wear/wizard-hat.glb",
+]
+title = "KayKit Adventurers 2.0"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/kaykit-adventurers"
+date = "2026-12-24"
+changed = "files of their own, scaled to 0.8, a picture of 256 texels"

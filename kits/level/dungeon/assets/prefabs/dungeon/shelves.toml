@@ -1,0 +1,5 @@
+# Two shelves above each other, for a wall. Their origin is at the foot of the wall.
+spawned = true
+mesh.model.file = "models/dungeon/shelves.glb"
+surface = "wood"
+collider = { shape.box.size = [1.5, 1.46, 0.38], offset = [0, 1.29, -0.38] }

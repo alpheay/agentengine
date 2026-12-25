@@ -1,0 +1,4 @@
+# A mug that is full: `drink`.
+spawned = true
+mesh.model.file = "models/tools/mug.glb"
+attached.bone = "handslot.r"

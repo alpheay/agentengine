@@ -1,0 +1,12 @@
+# A burning torch. It leans up in a hand that hangs down.
+spawned = true
+mesh.model.file = "models/tools/torch.glb"
+
+[attached]
+bone = "handslot.r"
+rotation = [0, 0, 50]
+
+[parts.fire]                                    # Without this part it is out.
+at = [0, 0.68, 0]
+emitter = { effect = "fire", scale = 0.35 }
+light = { color = "#ff9a40", energy = 2.5, range = 8 }

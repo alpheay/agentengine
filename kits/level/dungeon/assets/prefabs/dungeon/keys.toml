@@ -1,0 +1,3 @@
+# Keys on a ring, which lie on a table or on the ground.
+spawned = true
+mesh.model.file = "models/dungeon/keys.glb"

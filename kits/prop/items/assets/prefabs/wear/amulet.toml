@@ -1,0 +1,13 @@
+# An amulet on a chain, with a stone. Another colour: `parts.stone.material`.
+spawned = true
+mesh.model.file = "models/wear/amulet.glb"
+
+[attached]
+bone = "chest"
+fits = 0.34
+position = [0, 0.12, 0.2]
+rotation = [-12, 0, 0]
+
+[parts.stone]
+mesh.model.file = "models/wear/amulet-stone.glb"
+material = { color = "#2fa7e0", emission = "#1d8fe8", energy = 0.5, roughness = 0.1 }

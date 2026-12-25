@@ -1,0 +1,4 @@
+# A wrench.
+spawned = true
+mesh.model.file = "models/tools/wrench.glb"
+attached.bone = "handslot.r"

@@ -1,0 +1,4 @@
+# A hood of fur with ears, for any person.
+spawned = true
+mesh.model.file = "models/wear/fur-hat.glb"
+attached = { bone = "head", grows = true, fits = 0.84 }

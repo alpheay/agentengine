@@ -1,0 +1,4 @@
+# The sea, with waves that break at the shore. It can be as large as you like.
+spawned = true  # Without it there is a warning as long as no scene uses this one.
+
+water = { size = [600, 600], kind = "choppy", color = "#0f4a6e", shallow = "#3fc1bd", clear = 2.6, waves = 0.32, foam = 0.5 }

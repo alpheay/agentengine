@@ -1,0 +1,117 @@
+about = "Islands for 3D platform games, drawn as text: blocks of grass, sand, snow and candy with edges, slopes and stones below. With platforms that glide, fall and lift, springs, spikes, saws, a ball on a chain, coins, gems, flags to come back to, clouds and a goal."
+tags = ["platformer", "platform", "jump", "island", "level", "moving-platform", "lift", "spring", "spikes", "saw", "coin", "gem", "star", "flag", "checkpoint", "cloud", "grass", "sand", "snow", "respawn"]
+world = "space"
+made = "The ground of the islands, the spring, the spikes, the chain and its frame: drawn by art/make.py."
+needs = ["level/doors", "system/health", "sound/world"]
+use = """
+# In the scene: an island from two maps that lie over each other. A cell is 2 metres, the lower left corner is at `at`.
+# `rows`: `0` to `9` is ground so many metres high, `^ v < >` a slope that rises by one metre in that direction, `.` a
+# hole. `things`: `c` coin, `g` gem, `*` star, `h` heart, `s` spring, `x` spikes, `o` saw, `b` crate, `f` flag, `F` the
+# goal, `n` cloud, and what the `legend` adds.
+[entities.meadow]
+at = [0, 0, 0]
+[entities.meadow.island]
+kind = "grass"                              # Or sand, snow, candy.
+rows = \"\"\"
+333.111.
+333.1^00
+00000000
+.000000.
+\"\"\"
+things = \"\"\"
+*.g..c..
+....c...
+.s...x.f
+........
+\"\"\"
+legend = { t = "platforms/crate" }          # A prefab, or a table: `{ prefab = "..", at = [0, 1, 0], high = 3, .. }`.
+
+# What moves, takes along whoever stands on it. `stops` are seen from its place.
+[entities.ferry]
+prefab = "platforms/platform"               # Or platform-small, platform-long. `platform-lift` waits for somebody.
+at = [18.2, 0, -3]
+glides = { stops = [[8, 0, 0]], speed = 2.6, wait = 1 }
+[entities.loose]
+prefab = "platforms/platform-falls"         # Red: it trembles and falls. `falls = { after = 0.7, back = 4 }`
+at = [29, 0, -3]
+
+# The player, any entity with `character`: takes what lies around, and comes back to the last flag after a fall. The
+# steps of the ground are 1 metre: with this gravity a jump of 8.5 m/s is 1.6 m high. `move/third-person` has a better one.
+[entities.player]
+at = [5, 0.1, -1]
+character = { gravity_scale = 2.3 }         # Beside what else the player has, such as `player = { jump = 8.5 }`.
+health = { most = 3, mercy = 70 }           # `mercy` is in ticks. Spikes, saws and falls take one point.
+jumper = { below = -9, harm = 1 }
+
+# The others: platforms/planks, planks-long, ball, block, bricks, cloud-small, pipe, tower, hoop, sign, gem-green,
+# gem-pink, key. `level/nature` has trees that fit. Another height for a spring: `springs.height = 7`.
+# For things of your own: the components glides, falls, springs, spins, swings, prize, flag and jumper.
+
+// In src/state.rs, at the top:
+use crate::kit::{doors, health, platforms};
+
+// In `step`, after what moves the player and before `step.physics(..)`:
+health::step(&mut self.world);
+doors::step(&mut self.world, step, &self.physics);
+let done = platforms::step(&mut self.world, step, &self.physics);
+for prize in &done.taken {
+    step.log(format!("took {} {}", prize.worth, prize.kind));    // `coin`, `gem`, `star`, `heart`, `key`.
+}
+if done.won.is_some() {
+    step.log("won");
+}
+
+// `done` also tells what was `thrown`, `reached` and `returned`. What somebody has is in the world and is saved with it:
+// `self.world.get::<platforms::Jumper>(player).unwrap().has.get("coin")`.
+"""
+
+[picture]
+script = "step 40"
+
+[[from]]
+files = [
+    "assets/models/platforms/arrow-sign.glb",
+    "assets/models/platforms/flag.glb",
+    "assets/models/platforms/flag-pole.glb",
+    "assets/models/platforms/goal.glb",
+    "assets/models/platforms/hoop.glb",
+    "assets/models/platforms/planks.glb",
+    "assets/models/platforms/planks-long.glb",
+    "assets/models/platforms/platform.glb",
+    "assets/models/platforms/platform-arrow.glb",
+    "assets/models/platforms/platform-long.glb",
+    "assets/models/platforms/platform-red.glb",
+    "assets/models/platforms/platform-small.glb",
+]
+title = "KayKit Platformer Pack"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/kaykit-platformer"
+date = "2026-12-24"
+changed = "smaller, in the colours of this set, with the top of each platform at its origin. `art/make.py` does it"
+
+[[from]]
+files = [
+    "assets/models/platforms/ball.glb",
+    "assets/models/platforms/block.glb",
+    "assets/models/platforms/bricks.glb",
+    "assets/models/platforms/cloud.glb",
+    "assets/models/platforms/cloud-small.glb",
+    "assets/models/platforms/coin.glb",
+    "assets/models/platforms/crate.glb",
+    "assets/models/platforms/gem-blue.glb",
+    "assets/models/platforms/gem-green.glb",
+    "assets/models/platforms/gem-pink.glb",
+    "assets/models/platforms/heart.glb",
+    "assets/models/platforms/key.glb",
+    "assets/models/platforms/pipe.glb",
+    "assets/models/platforms/saw.glb",
+    "assets/models/platforms/star.glb",
+    "assets/models/platforms/tower.glb",
+]
+title = "Ultimate Platformer Pack"
+author = "Quaternius"
+licence = "CC0-1.0"
+source = "https://quaternius.com/packs/ultimateplatformer.html"
+date = "2026-12-24"
+changed = "other sizes and the colours of this set, lighter at the top. `art/make.py` does it"

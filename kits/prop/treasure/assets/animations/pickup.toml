@@ -1,0 +1,15 @@
+# The stand for things that lie around: it turns and rises. `play("appear", 0.)` when something drops, and
+# `play("take", 0.)` when somebody has it. When that is over it tells `taken`, and the game can remove it.
+start = "turn"
+
+[states.turn]
+clip = "turn"
+[states.appear]
+clip = "appear"
+once = true
+then = "turn"
+[states.take]
+clip = "take"
+once = true
+[clips.take]
+events = { taken = 0.38 }

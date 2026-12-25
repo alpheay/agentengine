@@ -1,0 +1,8 @@
+# Wooden stairs up to the next storey on 4.5 metres. They begin at the origin and rise to the front, -Z.
+spawned = true
+mesh.model.file = "models/dungeon/stairs-wood.glb"
+surface = "wood"
+[collider.shape.compound]
+parts = [
+    { shape.hull.points = [[-1.24, 0, 0], [-1.24, 3, -4.5], [-1.24, 0, -4.5], [1.24, 0, 0], [1.24, 3, -4.5], [1.24, 0, -4.5]] },
+]

@@ -1,0 +1,5 @@
+# A keg on a stand, with mugs.
+spawned = true
+mesh.model.file = "models/dungeon/keg.glb"
+surface = "wood"
+collider = { shape.box.size = [2.64, 1.54, 1.5], offset = [0.04, 0.77, -0.02] }

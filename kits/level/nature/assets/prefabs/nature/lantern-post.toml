@@ -1,0 +1,8 @@
+# A lantern that hangs from a post, 2.5 metres high.
+spawned = true
+mesh.model.file = "models/nature/lantern-post.glb"
+surface = "wood"
+collider = { shape.box.size = [0.26, 2.45, 0.26], offset = [0, 1.22, 0] }
+[parts.bulb]
+at = [0, 1.52, -0.75]
+light = { color = "#ffcf8a", energy = 1.4, range = 9 }

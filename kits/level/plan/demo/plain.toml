@@ -1,0 +1,28 @@
+# The same without a set: plain boxes, to try a map before it gets its looks.
+[values]
+map = """
+##########
+#...#....#
+#.@.+..#.#
+#...#....#
+##+##.####
+ #.#...#
+ #.......X
+ #########
+"""
+
+[entities.sky]
+sky = { mood = "day", occlusion = 1, smoothing = "best" }
+
+[entities.level]
+plan.rows = "$map"
+
+[entities.hero]
+at = { letter = "@", rows = "$map", step = 3 }
+mesh.capsule = { radius = 0.35, height = 1.8 }
+material.color = "#e07a3a"
+
+[entities.camera]
+at = [15, 26, 8]
+transform.rotation = [-60, 0, 0]
+camera.fov = 45

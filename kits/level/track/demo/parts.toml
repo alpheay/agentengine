@@ -1,0 +1,81 @@
+# All that stands beside a track, to choose from, and a small track of each kind.
+[entities.sky]
+prefab = "light-day"
+[entities.camera]
+camera = { fov = 40 }
+at = [0, 19, 46]
+transform.rotation = [-24, 0, 0]
+[entities.ground]
+mesh.plane.size = [400, 400]
+material = { color = "#8fc46a" }
+solid = {}
+[entities.dummy]
+at = [0, 0, 14]
+animator = { model = "dummy.glb", graph = "adventurer" }
+
+[entities.gate]
+prefab = "track/gate"
+at = [-9, 0, -6]
+[entities.arch]
+prefab = "track/arch"
+at = [9, 0, -6]
+[entities.stand]
+prefab = "track/stand"
+at = [-24, 0, -4]
+transform.rotation = [0, 180, 0]
+[entities.stand-covered]
+prefab = "track/stand-covered"
+at = [24, 0, -4]
+transform.rotation = [0, 180, 0]
+[entities.pits]
+prefab = "track/pits"
+at = [-18, 0, 7]
+transform.rotation = [0, 180, 0]
+[entities.tent]
+prefab = "track/tent"
+at = [-10, 0, 7]
+transform.rotation = [0, 180, 0]
+[entities.tent-closed]
+prefab = "track/tent-closed"
+at = [-0.5, 0, 6]
+transform.rotation = [0, 180, 0]
+[entities.flag]
+prefab = "track/flag"
+at = [7, 0, 7]
+[entities.flag-red]
+prefab = "track/flag-red"
+at = [8.6, 0, 7]
+[entities.flag-green]
+prefab = "track/flag-green"
+at = [10.2, 0, 7]
+[entities.lights]
+prefab = "track/lights"
+at = [12, 0, 7]
+[entities.fence]
+prefab = "track/fence"
+at = [16, 0, 7]
+[entities.barrier]
+prefab = "track/barrier"
+at = [6, 0, 14]
+[entities.tyres]
+prefab = "track/tyres"
+at = [11.5, 0, 14]
+[entities.cone]
+prefab = "track/cone"
+at = [-2, 0, 14]
+[entities.box]
+prefab = "track/box"
+at = [-4, 0, 14]
+[entities.item-box]
+prefab = "track/item-box"
+at = [-6.5, 0.5, 14]
+
+[entities.toy]
+at = [-26, 0, -30]
+track = { way = "short, 2 tight left, straight, 2 tight left, short", kind = "toy", rails = "all", signs = false }
+[entities.dirt]
+at = [8, 0, -30]
+track = { way = "short, 2 tight left, straight, 2 tight left, short", kind = "dirt", signs = false }
+[entities.ice]
+at = [42, 0, -30]
+track = { way = "short, 2 tight left, straight, 2 tight left, short", kind = "ice", signs = false }

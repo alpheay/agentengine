@@ -1,0 +1,4 @@
+# A golden key. `jumper.has.key` says how many somebody has.
+spawned = true
+mesh.model.file = "models/platforms/key.glb"
+prize = { kind = "key", worth = 1, sound = "keys", turns = 90 }

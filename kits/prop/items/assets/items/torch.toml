@@ -1,0 +1,10 @@
+name = "Torch"
+text = "Light for one hand. The dark does not like it."
+kind = "tool"
+cell = [3, 3]
+stack = 5
+worth = 4
+weight = 1
+prefab = "tools/torch"
+lies = { position = [-0.179, -0.242, 0.001], rotation = [0, 0, -35] }
+place = "other"

@@ -1,0 +1,8 @@
+# Round stones of an old street.
+texture = "textures/cobblestone/color.webp"
+normal = "textures/cobblestone/normal.jpg"
+height = "textures/cobblestone/height.webp"           # For `wet`, and for a layer `over` it.
+tile = 2.0
+roughness = 0.75
+mapping = "world"
+vary = "tone"

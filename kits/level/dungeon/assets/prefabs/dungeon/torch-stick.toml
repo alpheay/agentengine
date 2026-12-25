@@ -1,0 +1,3 @@
+# A torch that nobody has lit, to carry or to lie around.
+spawned = true
+mesh.model.file = "models/dungeon/torch-stick.glb"

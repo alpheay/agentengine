@@ -1,0 +1,5 @@
+# A key of gold.
+spawned = true
+mesh.model.file = "models/treasure/key.glb"
+look.colors = { "#7b858a" = "#f7b83a", "#a0adb3" = "#ffdc7a" }
+attached = { bone = "handslot.r", rotation = [0, 0, 90] }

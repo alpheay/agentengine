@@ -1,0 +1,5 @@
+# Six logs for the fire.
+spawned = true
+mesh.model.file = "models/nature/wood-pile.glb"
+surface = "wood"
+collider = { shape.box.size = [1.36, 0.76, 0.84], offset = [0, 0.38, 0] }

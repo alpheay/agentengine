@@ -1,0 +1,5 @@
+# A table, 2.3 metres long.
+spawned = true
+mesh.model.file = "models/home/table-long.glb"
+surface = "wood"
+collider = { shape.box.size = [2.25, 0.75, 1.5], offset = [0, 0.38, 0] }

@@ -1,0 +1,5 @@
+# A heap of rocks, 3 metres wide. It begins at its origin and goes to the left.
+spawned = true
+mesh.model.file = "models/dungeon/rubble-half.glb"
+surface = "stone"
+collider = { shape.box.size = [2.7, 1.83, 1.75], offset = [-1.5, 0.91, 0.01] }

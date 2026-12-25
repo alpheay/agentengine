@@ -1,0 +1,5 @@
+# A board on a post. It looks to -Z. Words on it: a part with `text3` or `label` in front of it.
+spawned = true
+mesh.model.file = "models/nature/sign.glb"
+surface = "wood"
+collider = { shape.box.size = [0.3, 1.5, 0.2], offset = [0, 0.75, 0] }

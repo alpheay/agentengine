@@ -1,0 +1,81 @@
+about = "A dungeon of stone: draw a map as text and it becomes halls, corridors and cellars, with doors, gates, levers, windows, stairs, galleries, torches, banners, barrels and crates that break, chests, tables, shelves and spikes. 78 prefabs of one family, also to place by hand."
+tags = ["level", "dungeon", "castle", "cellar", "crypt", "hall", "indoors", "fantasy", "medieval", "room", "corridor", "wall", "floor", "door", "gate", "window", "stairs", "torch", "banner", "barrel", "crate", "chest", "table", "trap", "spikes", "pillar"]
+world = "space"
+needs = ["level/plan", "level/doors", "system/health", "sound/world"]
+made = "art/convert.py turns, scales and splits the models, and takes lids, doors and spikes apart."
+use = '''
+# In a scene. `#` is a wall and `.` a floor, and all other letters are below:
+[values]
+map = """
+##T#F#T##  #####
+#.......####$..#
+#@.o.o..+.x+...T
+#..c.b..####.!.I
+##T#G#T##  #####
+   #.#
+   #X#
+   ###
+"""
+[entities.level]
+prefab = "dungeon/set"
+plan.rows = "$map"
+plan.ceiling = true                     # Not for a game that is seen from above.
+# at = [0, 0.05, 0]                     # Over a `ground` of your own, so that the two do not lie in one another.
+plan.legend = { "!" = "crate" }         # Letters of your own, such as "!" = "skeleton" of `character/skeleton`.
+
+# The lever `I` opens the gate `G`. The parts have the names of their prefabs, and `gate-1`, `gate-2` if there are more:
+[entities.level.parts]
+gate.parts.bars.opens = { group = "way out" }
+lever.parts.handle.opens = { group = "way out" }
+
+# Whoever stands at a letter. A cell is 3 metres wide:
+[entities.player]
+at = { letter = "@", rows = "$map", step = 3 }
+
+# The light, in place of the `sky` that the scene has. It comes with `agentengine add light/dungeon`. Up to 100
+# torches shine at once: a hall with 20 of them takes 4.4 ms of an M5 Pro in 1280 x 720. If all cast shadows it is 7.2, and
+# up to 9 while people move among them.
+[entities.sky]
+prefab = "light-dungeon"
+sky = { shadows = false, sun_energy = 0 }
+
+# In the walls:  + door   ' arch   G gate   = window   H iron bars   R broken wall
+# On the walls:  T torch   I lever   F red banner   L long blue banner   S shelves
+# Kinds of floor:  , earth   _ boards   ~ dark boards   : grate   % rubble   x spikes, which come and go
+# On the floor:  o pillar   b barrels   c crates   k key   ? chest   $ chest of gold   t long table   r small table   B bed
+# In every plan:  @ start   X end   ! a foe   ^ v < > stairs, 2 cells long   - open air above a hall, in `plan.upper`
+
+// Doors, chests, spikes and what breaks need these lines. In src/state.rs, at the top:
+use crate::kit::{doors, health, pickup};
+// In `step`, before `step.physics(..)`:
+doors::step(&mut self.world, step, &self.physics);
+health::step(&mut self.world);
+// To use a lever or a chest: in `enum Command`:
+Use,
+// In `settings`: pickup::keys(&mut settings.bindings);
+// In `controls`:
+if input.pressed("use") {
+    send.push(Command::Use);
+}
+// In `step`, with the other commands:
+Command::Use => {
+    if let Some(player) = self.world.find("player") {
+        pickup::touch(&mut self.world, player);
+    }
+}
+// In `ui`: `pickup::prompt(&self.world, player, ui)` shows the key above whatever is nearest.
+// `level/doors` tells more: keys, what a chest gives, who is hurt. Give the player `health = { most = 100, team = "us" }`.
+'''
+
+[picture]
+scene = "hall"
+script = "step 60"
+
+[[from]]
+files = ["assets/models/dungeon", "assets/textures/dungeon.webp"]
+title = "KayKit Dungeon Pack 1.1"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/kaykit-dungeon-pack"
+date = "2026-12-24"
+changed = "0.75 of its size, turned to look to -Z, doors, lids and spikes apart from their frames, one shared picture"

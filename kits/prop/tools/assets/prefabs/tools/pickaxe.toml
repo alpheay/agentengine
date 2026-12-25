@@ -1,0 +1,4 @@
+# A pickaxe: `mine`.
+spawned = true
+mesh.model.file = "models/tools/pickaxe.glb"
+attached.bone = "handslot.r"

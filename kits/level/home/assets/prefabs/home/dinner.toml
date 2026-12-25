@@ -1,0 +1,6 @@
+# A plate with meat and vegetables.
+spawned = true
+mesh.model.file = "models/home/dinner.glb"
+surface = "stone"
+collider = { shape.box.size = [0.47, 0.41, 0.43], offset = [0, 0.2, 0] }
+body = { mass = 0.6 }

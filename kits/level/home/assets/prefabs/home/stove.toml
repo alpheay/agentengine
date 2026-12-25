@@ -1,0 +1,5 @@
+# A stove with four burners.
+spawned = true
+mesh.model.file = "models/home/stove.glb"
+surface = "metal"
+collider = { shape.box.size = [1.5, 0.84, 1.6], offset = [0, 0.42, 0] }

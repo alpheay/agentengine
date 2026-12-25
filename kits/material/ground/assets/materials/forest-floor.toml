@@ -1,0 +1,8 @@
+# Leaves on the ground of a wood.
+texture = "textures/forest-floor/color.webp"
+normal = "textures/forest-floor/normal.jpg"
+height = "textures/forest-floor/height.webp"           # For `wet`, and for a layer `over` it.
+tile = 2.3
+roughness = 0.85
+mapping = "world"
+vary = "turn"

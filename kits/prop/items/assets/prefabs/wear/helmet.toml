@@ -1,0 +1,4 @@
+# The helmet of a knight, for any person.
+spawned = true
+mesh.model.file = "models/wear/helmet.glb"
+attached = { bone = "head", grows = true, fits = 0.84 }

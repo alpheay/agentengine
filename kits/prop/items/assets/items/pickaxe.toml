@@ -1,0 +1,12 @@
+name = "Pickaxe"
+text = "Opens mountains, one crumb after the other."
+kind = "tool"
+cell = [5, 3]
+worth = 40
+weight = 5
+prefab = "tools/pickaxe"
+lies = { position = [-0.307, -0.304, 0.0], rotation = [0, 0, -35], scale = 0.86 }
+place = "hand"
+graph = "fighter"
+harm = 12
+with.blade = { to = [0, 0.9, 0], thick = 0.16, push = 3 }

@@ -1,0 +1,87 @@
+# A small station among the stars. Somebody wakes up in the cabin on the left and wants to get to the bridge, whose door
+# wants a card. `demo.rs` lets you walk through it.
+[values]
+map = """
+    ##=====##
+    #w..l..w#
+    =...X...=
+    =.h.P.h.=
+    #ly...yl#
+#####M##G##M##===####
+#@.u#T.....T#q.l.q.p#
+#Ll.+...%...+.......#
+#B.d#rl...lr#.>>.:::#
+#####T##Z##T#....:::#
+    #ce....b#l...:::#
+    =..l.k..#bS.S..d#
+    #cc.?.Sb#########
+    #########
+"""
+
+[entities.sky]
+prefab = "light-base"
+sky = { shadows = false, exposure = -0.1 }
+
+[entities.level]
+prefab = "base/set"
+plan.ceiling = true
+plan.rows = "$map"
+plan.upper = ["""
+
+
+
+
+
+            ##==I=###
+            #--.l.gg#
+            #--.....=
+            #-  ....=
+            #------.#
+            #------.#
+            #---?.y.#
+            #########
+"""]
+
+[entities.level.parts]
+door-heavy.parts.left.opens = { by = "hand", key = "card", group = "bridge" }
+door-heavy.parts.right.opens = { group = "bridge" }
+lasers.parts.beams.opens = { by = "wish", group = "power", stays = true }
+switch.parts.lever.opens = { group = "power" }
+
+# The reactor, two storeys high.
+[entities.core]
+at = [52.5, 3, -12]
+mesh.cylinder = { radius = 0.9, height = 5.9 }
+material = { color = "#06222c", emission = "#4fdcff", energy = 1.3 }
+collider.shape.cylinder = { radius = 1.4, height = 6 }
+light = { color = "#6fe4ff", energy = 7, range = 11 }
+[entities.ring]
+at = [[52.5, 0.3, -12], [52.5, 2, -12], [52.5, 4, -12], [52.5, 5.7, -12]]
+mesh.cylinder = { radius = 1.35, height = 0.35 }
+material = { color = "#4a5478", metallic = 0.6, roughness = 0.4 }
+
+# What the windows show.
+[entities.planet]
+at = [12, 10, -150]
+transform.scale = [0.45, 0.45, 0.45]
+prefab = "space/planet-ringed"
+
+[entities.hero]
+prefab = "astronaut"
+at = { letter = "@", rows = "$map", step = 3 }
+health = { most = 100, team = "us", mercy = 40 }
+
+# Who works on the bridge, and who does not get tired.
+[entities.mate]
+prefab = "astronaut-blue"
+at = [21.9, 0, -31.6]
+transform.rotation = [0, 230, 0]
+animator.state = "talk"
+[entities.robot]
+prefab = "robot-white"
+at = [27.6, 0, -32.4]
+transform.rotation = [0, 150, 0]
+
+[entities.camera]
+camera = { fov = 65 }
+rig = { kind = "behind", target = "hero", distance = 3.2 }

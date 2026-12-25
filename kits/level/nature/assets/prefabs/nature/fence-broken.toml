@@ -1,0 +1,9 @@
+# A fence with a broken rail, 3 metres long, along X. Somebody can climb over it on the right.
+spawned = true
+mesh.model.file = "models/nature/fence-broken.glb"
+surface = "wood"
+[collider.shape.compound]
+parts = [
+    { shape.box.size = [1.6, 1, 0.16], offset = [-0.7, 0.5, 0.03] },
+    { shape.box.size = [1.4, 0.5, 0.16], offset = [0.8, 0.25, 0.03] },
+]

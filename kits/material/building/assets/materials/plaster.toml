@@ -1,0 +1,7 @@
+# White plaster. `color` paints it.
+texture = "textures/plaster/color.webp"
+normal = "textures/plaster/normal.jpg"
+tile = 2.0
+roughness = 0.9
+mapping = "world"
+vary = "tone"

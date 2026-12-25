@@ -1,0 +1,4 @@
+# Green water that nobody sees through.
+spawned = true  # Without it there is a warning as long as no scene uses this one.
+
+water = { size = [14, 10], round = true, kind = "calm", color = "#2f3a1c", shallow = "#6d7a3a", clear = 0.35, waves = 0.02, foam = 0 }

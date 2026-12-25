@@ -1,0 +1,14 @@
+# A lantern that hangs from the hand, and stands on a table too.
+spawned = true
+mesh.model.file = "models/tools/lantern.glb"
+
+[attached]
+bone = "handslot.r"
+rotation = [0, 0, 90]
+position = [0.37, 0, 0]
+
+[parts.flame]                                   # Without this part it is out.
+at = [0, 0.13, 0]
+mesh.ball = { radius = 0.035 }
+material = { color = "#000000", emission = "#ff9c35", energy = 2.2 }
+light = { color = "#ffb060", energy = 2.2, range = 6 }

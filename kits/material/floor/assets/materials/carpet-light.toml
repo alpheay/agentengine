@@ -1,0 +1,6 @@
+# A light carpet of thick wool.
+texture = "textures/carpet-light/color.webp"
+normal = "textures/carpet-light/normal.jpg"
+tile = 1.7
+roughness = 1.0
+mapping = "world"

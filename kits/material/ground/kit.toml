@@ -1,0 +1,111 @@
+about = "Ten materials for the ground outside: grass, a meadow, leaves, earth, mud, sand, snow, gravel and bark, painted to fit plain figures. For floors and for the layers of a terrain."
+tags = ["grass", "lawn", "meadow", "leaves", "dirt", "earth", "mud", "sand", "snow", "gravel", "bark", "terrain", "texture", "material"]
+world = "space"
+made = "`art/paint.py` turns the photographs of the authors into painted surfaces, with the numbers for each name."
+use = """
+# In a scene. The names: bark, dirt, forest-floor, grass, gravel, lawn, meadow, mud, sand and snow.
+[entities.field]
+at = [0, 0.05, 0]
+mesh.box.size = [10, 0.1, 10]
+material = "grass"
+
+# With a change, `like` brings the rest. `wet` makes puddles, and `over` lays a second one on top:
+material = { like = "dirt", wet = 0.6 }
+material = { like = "gravel", over = { like = "snow", by = "up", amount = 0.7 } }
+
+# As the layers of a terrain. What it leaves out comes from its theme:
+terrain_look = { ground = "meadow", path = "dirt", shore = "sand" }
+"""
+
+[picture]
+script = "step 60"
+
+[[from]]
+files = ["assets/textures/bark/"]
+title = "Pine Bark"
+author = "Dimitrios Savva"
+licence = "CC0-1.0"
+source = "https://polyhaven.com/a/pine_bark"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/dirt/"]
+title = "Brown Mud Dry"
+author = "Rob Tuytel"
+licence = "CC0-1.0"
+source = "https://polyhaven.com/a/brown_mud_dry"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/forest-floor/"]
+title = "Forest Leaves 03"
+author = "Rob Tuytel, Dimitrios Savva"
+licence = "CC0-1.0"
+source = "https://polyhaven.com/a/forest_leaves_03"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/grass/"]
+title = "Grass004"
+author = "ambientCG"
+licence = "CC0-1.0"
+source = "https://ambientcg.com/a/Grass004"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/gravel/"]
+title = "Gravel Floor 02"
+author = "Jenelle van Heerden, Dimitrios Savva"
+licence = "CC0-1.0"
+source = "https://polyhaven.com/a/gravel_floor_02"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/lawn/"]
+title = "Grass005"
+author = "ambientCG"
+licence = "CC0-1.0"
+source = "https://ambientcg.com/a/Grass005"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/meadow/"]
+title = "Ground037"
+author = "ambientCG"
+licence = "CC0-1.0"
+source = "https://ambientcg.com/a/Ground037"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/mud/"]
+title = "Brown Mud 03"
+author = "Rob Tuytel"
+licence = "CC0-1.0"
+source = "https://polyhaven.com/a/brown_mud_03"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/sand/"]
+title = "Ground080"
+author = "ambientCG"
+licence = "CC0-1.0"
+source = "https://ambientcg.com/a/Ground080"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"
+
+[[from]]
+files = ["assets/textures/snow/"]
+title = "Snow010A"
+author = "ambientCG"
+licence = "CC0-1.0"
+source = "https://ambientcg.com/a/Snow010A"
+date = "2026-12-24"
+changed = "evened, painted, 512 texels"

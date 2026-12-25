@@ -1,0 +1,4 @@
+# A bowl of stew. It stands on a table too.
+spawned = true
+mesh.model.file = "models/food/stew.glb"
+attached = { bone = "handslot.r", position = [0, 0, 0.06] }

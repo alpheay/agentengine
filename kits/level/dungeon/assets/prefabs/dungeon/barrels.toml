@@ -1,0 +1,5 @@
+# Three small barrels in a pile.
+spawned = true
+mesh.model.file = "models/dungeon/barrels.glb"
+surface = "wood"
+collider = { shape.box.size = [1.39, 1.33, 0.75], offset = [0, 0.66, 0] }

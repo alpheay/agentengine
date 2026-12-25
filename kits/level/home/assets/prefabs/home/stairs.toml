@@ -1,0 +1,5 @@
+# Stairs up to the next storey: 3 metres high, 6 long. They begin at the origin and rise to the front, -Z.
+spawned = true
+mesh.model.file = "models/home/stairs.glb"
+surface = "wood"
+collider.shape.hull.points = [[-1.4, 0, 0.3], [-1.4, 3, -6], [-1.4, 0, -6], [1.4, 0, 0.3], [1.4, 3, -6], [1.4, 0, -6]]

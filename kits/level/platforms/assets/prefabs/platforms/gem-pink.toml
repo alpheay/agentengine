@@ -1,0 +1,4 @@
+# A pink gem.
+spawned = true
+mesh.model.file = "models/platforms/gem-pink.glb"
+prize = { kind = "gem", worth = 1, sound = "gem" }

@@ -1,0 +1,5 @@
+# A small chair.
+spawned = true
+mesh.model.file = "models/base/stool.glb"
+surface = "metal"
+collider = { shape.box.size = [0.6, 0.7, 0.6], offset = [0, 0.35, 0] }

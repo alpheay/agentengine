@@ -1,0 +1,5 @@
+# A pile of crates, as high as a person.
+spawned = true
+mesh.model.file = "models/dungeon/crates.glb"
+surface = "wood"
+collider = { shape.box.size = [1.47, 1.61, 1.59], offset = [0.03, 0.8, 0.02] }

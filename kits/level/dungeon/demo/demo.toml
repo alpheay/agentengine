@@ -1,0 +1,54 @@
+# A small dungeon with a hall of two storeys. `demo.rs` lets you walk through it, and puts a skeleton at each `!`.
+[values]
+map = """
+##T#  ##T#F#T#   ##S###
+#B.#  #...!..#   #S__c#
+#@.####o....o#####____T
+#..+.x+......'...+_t__#
+#T##T##......T####___b#
+      #o....o#   #+T###
+      F.>>...#   #.#
+      #####G##   T.#
+          #.#  ###'###
+          #$T  #,%,,.T
+          ###  #,!o,!#
+               I,,,,,G.X
+               #####T#
+"""
+
+[entities.sky]
+prefab = "light-dungeon"
+sky = { shadows = false, sun_energy = 0 }
+
+[entities.level]
+prefab = "dungeon/set"
+plan.ceiling = true
+plan.legend = { k = { prefab = "dungeon/key", floor = "wood" } }
+plan.rows = "$map"
+plan.upper = ["""
+      #F#T##F#   ######
+      #......#   #?_b$#
+      #.----.#####____T
+      #.----.+...+_k_?#
+      #.----.#####____#
+      T.----.#   ######
+      #-  ...#
+      ########
+"""]
+
+# The gate below the hall opens with a lever in the cellar, and the last one wants the key from the room upstairs.
+[entities.level.parts]
+gate-1.parts.bars.opens = { group = "vault" }
+lever.parts.handle.opens = { group = "vault" }
+gate-2.parts.bars.opens = { by = "hand", key = "key" }
+
+[entities.hero]
+at = { letter = "@", rows = "$map", step = 3 }
+prefab = "knight"
+health = { most = 100, team = "us", mercy = 40 }
+fighter = { player = true, harm = 12 }
+voice = "man"
+
+[entities.camera]
+camera = { fov = 65 }
+rig = { kind = "behind", target = "hero", distance = 3.4 }

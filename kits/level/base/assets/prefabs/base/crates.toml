@@ -1,0 +1,19 @@
+# Three crates, one on the others.
+spawned = true
+mesh.model.file = "models/base/crate.glb"
+surface = "metal"
+collider = { shape.box.size = [1.1, 1.05, 1.1], offset = [0, 0.525, 0] }
+
+[parts.beside]
+at = [1.18, 0, 0.08]
+transform.rotation = [0, 8, 0]
+mesh.model.file = "models/base/crate.glb"
+surface = "metal"
+collider = { shape.box.size = [1.1, 1.05, 1.1], offset = [0, 0.525, 0] }
+
+[parts.above]
+at = [0.5, 1.05, 0.05]
+transform.rotation = [0, 24, 0]
+mesh.model.file = "models/base/crate.glb"
+surface = "metal"
+collider = { shape.box.size = [1.1, 1.05, 1.1], offset = [0, 0.525, 0] }

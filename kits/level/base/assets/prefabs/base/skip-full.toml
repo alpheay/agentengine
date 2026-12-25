@@ -1,0 +1,4 @@
+# A container full of ore.
+extends = "base/skip"
+spawned = true
+mesh.model.file = "models/base/skip-full.glb"

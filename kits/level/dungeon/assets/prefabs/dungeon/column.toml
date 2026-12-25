@@ -1,0 +1,5 @@
+# A stump of a column, half as high as a person.
+spawned = true
+mesh.model.file = "models/dungeon/column.glb"
+surface = "stone"
+collider = { shape.box.size = [0.53, 1.05, 0.53], offset = [0, 0.53, 0] }

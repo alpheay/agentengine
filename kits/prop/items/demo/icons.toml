@@ -1,0 +1,297 @@
+# Written by art/icons.py, which takes the icons from it: every thing in a cell of one metre.
+[entities.sky]
+sky = { mood = "studio", sun = [42, 205], ambient = 1, glow = 0, saturation = 1.2, contrast = 1.08, vignette = 0, occlusion = 1, smoothing = "best" }
+[entities.camera]
+at = [0, 0, 20]
+camera = { ortho = 7, near = 1, far = 200 }
+[entities.back]                                 # Black for one picture, white for the other.
+at = [0, 0, -60]
+mesh.box.size = [40, 40, 0.1]
+material = { color = "#000000", emission = "#000000", shadow = false }
+[entities.edge]                                 # Cold light from behind draws the outline.
+at = [6, 6, -6]
+light = { color = "#bcd4ff", energy = 40, range = 30 }
+[entities.wooden-sword]
+transform = { position = [-3.6842, 2.7353, 0], rotation = [0, 0, 0], scale = [0.8385, 0.8385, 0.8385] }
+parts.thing.prefab = "blades/wooden-sword"
+parts.thing.transform.rotation = [0, 30, -40]
+parts.thing.attached.bone = ""
+[entities.sword]
+transform = { position = [-2.6826, 2.7406, 0], rotation = [0, 0, 0], scale = [0.8385, 0.8385, 0.8385] }
+parts.thing.prefab = "blades/sword"
+parts.thing.transform.rotation = [0, 30, -40]
+parts.thing.attached.bone = ""
+[entities.dagger]
+transform = { position = [-1.7110, 2.7492, 0], rotation = [0, 0, 0], scale = [1.2613, 1.2613, 1.2613] }
+parts.thing.prefab = "blades/dagger"
+parts.thing.transform.rotation = [0, 30, -40]
+parts.thing.attached.bone = ""
+[entities.rapier]
+transform = { position = [-0.7141, 2.7073, 0], rotation = [0, 0, 0], scale = [0.7215, 0.7215, 0.7215] }
+parts.thing.prefab = "blades/rapier"
+parts.thing.transform.rotation = [0, 30, -40]
+parts.thing.attached.bone = ""
+[entities.axe]
+transform = { position = [0.3335, 2.7126, 0], rotation = [0, 0, 0], scale = [0.9421, 0.9421, 0.9421] }
+parts.thing.prefab = "blades/axe"
+parts.thing.transform.rotation = [0, 0, -45]
+parts.thing.attached.bone = ""
+[entities.mace]
+transform = { position = [1.3092, 2.8071, 0], rotation = [0, 0, 0], scale = [1.0131, 1.0131, 1.0131] }
+parts.thing.prefab = "blades/mace"
+parts.thing.transform.rotation = [0, 25, -45]
+parts.thing.attached.bone = ""
+[entities.greatsword]
+transform = { position = [2.2905, 2.7038, 0], rotation = [0, 0, 0], scale = [0.6320, 0.6320, 0.6320] }
+parts.thing.prefab = "blades/greatsword"
+parts.thing.transform.rotation = [0, 30, -40]
+parts.thing.attached.bone = ""
+[entities.battle-axe]
+transform = { position = [3.2438, 2.7505, 0], rotation = [0, 0, 0], scale = [0.7379, 0.7379, 0.7379] }
+parts.thing.prefab = "blades/battle-axe"
+parts.thing.transform.rotation = [0, 0, -45]
+parts.thing.attached.bone = ""
+[entities.spear]
+transform = { position = [-3.6590, 1.8410, 0], rotation = [0, 0, 0], scale = [0.5247, 0.5247, 0.5247] }
+parts.thing.prefab = "blades/spear"
+parts.thing.transform.rotation = [0, 0, -45]
+parts.thing.attached.bone = ""
+[entities.bow]
+transform = { position = [-2.3354, 2.1646, 0], rotation = [0, 0, 45], scale = [0.8226, 0.8226, 0.8226] }
+parts.thing.prefab = "bows/bow"
+parts.thing.transform.rotation = [90, 0, 0]
+parts.thing.attached.bone = ""
+[entities.crossbow]
+transform = { position = [-1.7650, 1.7350, 0], rotation = [0, 0, -45], scale = [1.2025, 1.2025, 1.2025] }
+parts.thing.prefab = "bows/crossbow"
+parts.thing.transform.rotation = [58, 0, 0]
+parts.thing.attached.bone = ""
+[entities.crystal-staff]
+transform = { position = [-0.6091, 1.8909, 0], rotation = [0, 0, 0], scale = [0.6977, 0.6977, 0.6977] }
+parts.thing.prefab = "staffs/crystal-staff"
+parts.thing.transform.rotation = [0, 0, -45]
+parts.thing.attached.bone = ""
+[entities.arrows]
+transform = { position = [0.4402, 1.9307, 0], rotation = [0, 0, 0], scale = [1.1727, 1.1727, 1.1727] }
+parts.thing.prefab = "bows/arrows"
+parts.thing.transform.rotation = [0, 0, -45]
+parts.thing.attached.bone = ""
+[entities.bolts]
+transform = { position = [1.5535, 2.0413, 0], rotation = [0, 0, -45], scale = [1.7276, 1.7276, 1.7276] }
+parts.thing.prefab = "items/bolts"
+parts.thing.transform.rotation = [90, 0, 0]
+parts.thing.attached.bone = ""
+[entities.wooden-shield]
+transform = { position = [2.4813, 2.0000, 0], rotation = [0, 0, 0], scale = [1.3176, 1.3176, 1.3176] }
+parts.thing.prefab = "shields/wooden"
+parts.thing.transform.rotation = [0, -22, 0]
+parts.thing.attached.bone = ""
+[entities.round-shield]
+transform = { position = [3.4813, 2.0000, 0], rotation = [0, 0, 0], scale = [1.3176, 1.3176, 1.3176] }
+parts.thing.prefab = "shields/round"
+parts.thing.transform.rotation = [0, -22, 0]
+parts.thing.attached.bone = ""
+[entities.kite-shield]
+transform = { position = [-3.5177, 1.0797, 0], rotation = [0, 0, 0], scale = [0.8784, 0.8784, 0.8784] }
+parts.thing.prefab = "shields/kite"
+parts.thing.transform.rotation = [0, -22, 0]
+parts.thing.attached.bone = ""
+[entities.tower-shield]
+transform = { position = [-2.5143, 0.9990, 0], rotation = [0, 0, 0], scale = [0.9731, 0.9731, 0.9731] }
+parts.thing.prefab = "shields/tower"
+parts.thing.transform.rotation = [0, -22, 0]
+parts.thing.attached.bone = ""
+[entities.helmet]
+transform = { position = [-1.4581, 0.6704, 0], rotation = [0, 0, 0], scale = [0.8630, 0.8630, 0.8630] }
+parts.thing.prefab = "wear/helmet"
+parts.thing.transform.rotation = [8, -28, 0]
+parts.thing.attached.bone = ""
+[entities.wizard-hat]
+transform = { position = [-0.4725, 0.5873, 0], rotation = [0, 0, 0], scale = [0.5986, 0.5986, 0.5986] }
+parts.thing.prefab = "wear/wizard-hat"
+parts.thing.transform.rotation = [12, -30, 0]
+parts.thing.attached.bone = ""
+[entities.fur-hat]
+transform = { position = [0.5414, 0.4395, 0], rotation = [0, 0, 0], scale = [1.0343, 1.0343, 1.0343] }
+parts.thing.prefab = "wear/fur-hat"
+parts.thing.transform.rotation = [6, -28, 0]
+parts.thing.attached.bone = ""
+[entities.crown]
+transform = { position = [1.4592, 0.7556, 0], rotation = [0, 0, 0], scale = [1.5735, 1.5735, 1.5735] }
+parts.thing.prefab = "treasure/crown"
+parts.thing.transform.rotation = [16, 20, 0]
+parts.thing.attached.bone = ""
+[entities.amulet]
+transform = { position = [2.5063, 1.0976, 0], rotation = [0, 0, 0], scale = [2.0832, 2.0832, 2.0832] }
+parts.thing.prefab = "wear/amulet"
+parts.thing.transform.rotation = [0, 14, 0]
+parts.thing.attached.bone = ""
+[entities.ruby-ring]
+transform = { position = [3.4545, 0.5362, 0], rotation = [0, 0, 0], scale = [4.5809, 4.5809, 4.5809] }
+parts.thing.prefab = "treasure/ring"
+parts.thing.transform.rotation = [12, 35, 0]
+parts.thing.attached.bone = ""
+[entities.emerald-ring]
+transform = { position = [-3.5455, -0.4638, 0], rotation = [0, 0, 0], scale = [4.5809, 4.5809, 4.5809] }
+parts.thing.prefab = "items/emerald-ring"
+parts.thing.transform.rotation = [12, 35, 0]
+parts.thing.attached.bone = ""
+[entities.boots]
+transform = { position = [-2.5126, -0.2843, 0], rotation = [0, 0, 0], scale = [2.3267, 2.3267, 2.3267] }
+parts.thing.prefab = "wear/boots"
+parts.thing.transform.rotation = [18, 145, 0]
+parts.thing.attached.bone = ""
+[entities.backpack]
+transform = { position = [-1.5416, -0.4638, 0], rotation = [0, 0, 0], scale = [1.7284, 1.7284, 1.7284] }
+parts.thing.prefab = "wear/backpack"
+parts.thing.transform.rotation = [12, 25, 0]
+parts.thing.attached.bone = ""
+[entities.torch]
+transform = { position = [-0.8222, -0.3499, 0], rotation = [0, 0, 0], scale = [0.7985, 0.7985, 0.7985] }
+parts.thing.prefab = "tools/torch"
+parts.thing.transform.rotation = [0, 25, -45]
+parts.thing.attached.bone = ""
+[entities.lantern]
+transform = { position = [0.4662, -0.4437, 0], rotation = [0, 0, 0], scale = [2.4237, 2.4237, 2.4237] }
+parts.thing.prefab = "tools/lantern"
+parts.thing.transform.rotation = [8, 30, 0]
+parts.thing.attached.bone = ""
+[entities.pickaxe]
+transform = { position = [1.1783, -0.3217, 0], rotation = [0, 0, 0], scale = [0.8910, 0.8910, 0.8910] }
+parts.thing.prefab = "tools/pickaxe"
+parts.thing.transform.rotation = [0, 0, -45]
+parts.thing.attached.bone = ""
+[entities.shovel]
+transform = { position = [2.5305, 0.0367, 0], rotation = [0, 0, 0], scale = [0.8784, 0.8784, 0.8784] }
+parts.thing.prefab = "tools/shovel"
+parts.thing.transform.rotation = [0, 25, -45]
+parts.thing.attached.bone = ""
+[entities.fishing-rod]
+transform = { position = [3.1509, -0.3491, 0], rotation = [0, 0, 0], scale = [0.7395, 0.7395, 0.7395] }
+parts.thing.prefab = "tools/fishing-rod"
+parts.thing.transform.rotation = [0, 0, -45]
+parts.thing.attached.bone = ""
+[entities.hammer]
+transform = { position = [-3.7163, -1.2159, 0], rotation = [0, 0, 0], scale = [1.5547, 1.5547, 1.5547] }
+parts.thing.prefab = "tools/hammer"
+parts.thing.transform.rotation = [0, 0, -45]
+parts.thing.attached.bone = ""
+[entities.healing-potion]
+transform = { position = [-2.4392, -1.4186, 0], rotation = [0, 0, 0], scale = [3.0814, 3.0814, 3.0814] }
+parts.thing.prefab = "treasure/potion"
+parts.thing.transform.rotation = [8, 0, 14]
+parts.thing.attached.bone = ""
+parts.thing.parts.glass.material.color = "#cfe8ff10"
+[entities.antidote]
+transform = { position = [-1.4023, -1.4403, 0], rotation = [0, 0, 0], scale = [3.0608, 3.0608, 3.0608] }
+parts.thing.prefab = "treasure/potion-small"
+parts.thing.transform.rotation = [8, 0, 14]
+parts.thing.attached.bone = ""
+parts.thing.parts.glass.material.color = "#cfe8ff10"
+[entities.speed-potion]
+transform = { position = [-0.4873, -1.3911, 0], rotation = [0, 0, 0], scale = [2.7146, 2.7146, 2.7146] }
+parts.thing.prefab = "potions/speed"
+parts.thing.transform.rotation = [8, 0, 14]
+parts.thing.attached.bone = ""
+parts.thing.parts.glass.material.color = "#cfe8ff10"
+[entities.strength-potion]
+transform = { position = [0.5608, -1.4186, 0], rotation = [0, 0, 0], scale = [3.0814, 3.0814, 3.0814] }
+parts.thing.prefab = "potions/strength"
+parts.thing.transform.rotation = [8, 0, 14]
+parts.thing.attached.bone = ""
+parts.thing.parts.glass.material.color = "#cfe8ff10"
+[entities.coin]
+transform = { position = [1.4815, -1.0238, 0], rotation = [0, 0, 0], scale = [3.1827, 3.1827, 3.1827] }
+parts.thing.prefab = "treasure/coin"
+parts.thing.transform.rotation = [65, 20, 0]
+parts.thing.attached.bone = ""
+[entities.gem]
+transform = { position = [2.5000, -0.9364, 0], rotation = [0, 0, 0], scale = [3.1939, 3.1939, 3.1939] }
+parts.thing.prefab = "treasure/gem"
+parts.thing.transform.rotation = [22, 15, 0]
+parts.thing.attached.bone = ""
+[entities.emerald]
+transform = { position = [3.4989, -1.0011, 0], rotation = [0, 0, 0], scale = [3.3767, 3.3767, 3.3767] }
+parts.thing.prefab = "treasure/emerald"
+parts.thing.transform.rotation = [70, 25, 10]
+parts.thing.attached.bone = ""
+[entities.crystal]
+transform = { position = [-3.5985, -2.3566, 0], rotation = [0, 0, 0], scale = [2.5297, 2.5297, 2.5297] }
+parts.thing.prefab = "treasure/crystal"
+parts.thing.transform.rotation = [10, 20, -12]
+parts.thing.attached.bone = ""
+[entities.goblet]
+transform = { position = [-2.5673, -2.4071, 0], rotation = [0, 0, 0], scale = [2.7511, 2.7511, 2.7511] }
+parts.thing.prefab = "treasure/goblet"
+parts.thing.transform.rotation = [14, 25, 0]
+parts.thing.attached.bone = ""
+[entities.key]
+transform = { position = [-1.7287, -2.2046, 0], rotation = [0, 0, 0], scale = [1.9943, 1.9943, 1.9943] }
+parts.thing.prefab = "treasure/key"
+parts.thing.transform.rotation = [0, 0, 45]
+parts.thing.attached.bone = ""
+[entities.gold-key]
+transform = { position = [-0.7287, -2.2046, 0], rotation = [0, 0, 0], scale = [1.9943, 1.9943, 1.9943] }
+parts.thing.prefab = "treasure/gold-key"
+parts.thing.transform.rotation = [0, 0, 45]
+parts.thing.attached.bone = ""
+[entities.apple]
+transform = { position = [0.4805, -2.0596, 0], rotation = [0, 0, 0], scale = [4.4708, 4.4708, 4.4708] }
+parts.thing.prefab = "food/apple"
+parts.thing.transform.rotation = [8, 20, 0]
+parts.thing.attached.bone = ""
+[entities.bread]
+transform = { position = [1.4947, -2.0237, 0], rotation = [0, 0, 0], scale = [3.0953, 3.0953, 3.0953] }
+parts.thing.prefab = "food/bread"
+parts.thing.transform.rotation = [32, 55, 0]
+parts.thing.attached.bone = ""
+[entities.cheese]
+transform = { position = [2.4111, -2.1954, 0], rotation = [0, 0, 0], scale = [2.1800, 2.1800, 2.1800] }
+parts.thing.prefab = "food/cheese"
+parts.thing.transform.rotation = [26, 35, 0]
+parts.thing.attached.bone = ""
+[entities.ham]
+transform = { position = [3.3920, -1.9857, 0], rotation = [0, 0, 0], scale = [1.7277, 1.7277, 1.7277] }
+parts.thing.prefab = "food/ham"
+parts.thing.transform.rotation = [18, 20, 25]
+parts.thing.attached.bone = ""
+[entities.steak]
+transform = { position = [-3.5136, -3.0597, 0], rotation = [0, 0, 0], scale = [2.3215, 2.3215, 2.3215] }
+parts.thing.prefab = "food/steak"
+parts.thing.transform.rotation = [52, 20, 0]
+parts.thing.attached.bone = ""
+[entities.carrot]
+transform = { position = [-2.5637, -3.0668, 0], rotation = [0, 0, 0], scale = [2.3163, 2.3163, 2.3163] }
+parts.thing.prefab = "food/carrot"
+parts.thing.transform.rotation = [0, 0, -45]
+parts.thing.attached.bone = ""
+[entities.tomato]
+transform = { position = [-1.5309, -3.4033, 0], rotation = [0, 0, 0], scale = [3.1164, 3.1164, 3.1164] }
+parts.thing.prefab = "food/tomato"
+parts.thing.transform.rotation = [16, 20, 0]
+parts.thing.attached.bone = ""
+[entities.stew]
+transform = { position = [-0.5000, -3.1546, 0], rotation = [0, 0, 0], scale = [2.4486, 2.4486, 2.4486] }
+parts.thing.prefab = "food/stew"
+parts.thing.transform.rotation = [34, 0, 0]
+parts.thing.attached.bone = ""
+[entities.mug]
+transform = { position = [0.4298, -3.0391, 0], rotation = [0, 0, 0], scale = [2.6126, 2.6126, 2.6126] }
+parts.thing.prefab = "tools/mug"
+parts.thing.transform.rotation = [16, 30, 0]
+parts.thing.attached.bone = ""
+[entities.spellbook]
+transform = { position = [1.4624, -2.9770, 0], rotation = [0, 0, 0], scale = [1.6545, 1.6545, 1.6545] }
+parts.thing.prefab = "staffs/book"
+parts.thing.transform.rotation = [25, 30, -12]
+parts.thing.attached.bone = ""
+[entities.map]
+transform = { position = [2.4834, -3.0487, 0], rotation = [0, 0, 0], scale = [1.0514, 1.0514, 1.0514] }
+parts.thing.prefab = "tools/map"
+parts.thing.transform.rotation = [60, 15, 0]
+parts.thing.attached.bone = ""
+[entities.journal]
+transform = { position = [3.4301, -2.9349, 0], rotation = [0, 0, 0], scale = [1.5214, 1.5214, 1.5214] }
+parts.thing.prefab = "tools/journal"
+parts.thing.transform.rotation = [25, 30, -12]
+parts.thing.attached.bone = ""

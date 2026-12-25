@@ -1,0 +1,14 @@
+# A lamp under the ceiling, 3 m above the floor on which its origin stands. It casts no shadows, because that is dear.
+spawned = true
+
+[parts.frame]
+at = [0, 3, 0]
+mesh.model.file = "models/base/lamp.glb"
+
+[parts.panel]
+at = [0, 2.86, 0]
+mesh.box.size = [1.36, 0.1, 0.36]
+material = { color = "#101418", emission = "#dcefff", energy = 2.2, shadow = false }
+[parts.light]
+at = [0, 2.5, 0]
+light = { color = "#dcefff", energy = 3.6, range = 9 }

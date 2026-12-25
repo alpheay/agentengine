@@ -1,0 +1,7 @@
+# A sink and a counter, 3 metres wide. Its back is at the origin.
+spawned = true
+[parts]
+sink = { prefab = "home/sink", at = [0.75, 0, -0.79] }
+counter = { prefab = "home/counter", at = [-0.75, 0, -0.79] }
+dishes = { prefab = "home/dishes", at = [-1.05, 0.75, -0.5] }
+jars = { prefab = "home/jars", at = [-0.4, 0.75, -0.3] }

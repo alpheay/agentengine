@@ -1,0 +1,7 @@
+# Grass, thick and uneven. Seen from near and far.
+texture = "textures/grass/color.webp"
+normal = "textures/grass/normal.jpg"
+tile = 1.4
+roughness = 0.85
+mapping = "world"
+vary = "turn"

@@ -1,0 +1,10 @@
+# Stairs up to the next storey on 3 metres. They begin at the origin and rise to the front, -Z.
+spawned = true
+mesh.model.file = "models/dungeon/stairs-steep.glb"
+surface = "stone"
+[collider.shape.compound]
+parts = [
+    { shape.hull.points = [[-1.5, 0, 0], [-1.5, 3, -3], [-1.5, 0, -3], [1.5, 0, 0], [1.5, 3, -3], [1.5, 0, -3]] },
+    { shape.hull.points = [[-1.5, 0, 0], [-1.5, 0.82, 0], [-1.5, 3.82, -3], [-1.5, 0, -3], [-1.13, 0, 0], [-1.13, 0.82, 0], [-1.13, 3.82, -3], [-1.13, 0, -3]] },
+    { shape.hull.points = [[1.13, 0, 0], [1.13, 0.82, 0], [1.13, 3.82, -3], [1.13, 0, -3], [1.5, 0, 0], [1.5, 0.82, 0], [1.5, 3.82, -3], [1.5, 0, -3]] },
+]

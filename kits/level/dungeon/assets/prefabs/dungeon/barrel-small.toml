@@ -1,0 +1,7 @@
+# A small barrel. Blows that take its `health` break it, and `breaks.loot = ["NAME"]` is what it leaves.
+spawned = true
+mesh.model.file = "models/dungeon/barrel-small.glb"
+surface = "wood"
+collider = { shape.cylinder = { radius = 0.38, height = 0.76 }, offset = [0, 0.38, 0] }
+health = { most = 15 }
+breaks = {}

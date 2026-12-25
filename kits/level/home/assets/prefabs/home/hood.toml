@@ -1,0 +1,9 @@
+# A hood for the wall above a stove. Its origin is on the floor below it.
+spawned = true
+mesh.model.file = "models/home/hood.glb"
+surface = "metal"
+[collider.shape.compound]
+parts = [
+    { shape.box.size = [1.5, 0.45, 1.2], offset = [0, 1.72, -0.6] },
+    { shape.box.size = [0.8, 1, 0.8], offset = [0, 2.45, -0.4] },
+]

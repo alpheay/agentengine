@@ -1,0 +1,7 @@
+# A saw: `saw`.
+spawned = true
+mesh.model.file = "models/tools/saw.glb"
+
+[attached]
+bone = "handslot.r"
+rotation = [0, 180, 0]

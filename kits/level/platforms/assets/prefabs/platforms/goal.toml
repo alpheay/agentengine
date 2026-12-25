@@ -1,0 +1,10 @@
+# The end of a level. `platforms::step` tells in `won` who has reached it.
+spawned = true
+mesh.model.file = "models/platforms/goal.glb"
+surface = "metal"
+flag = { goal = true, reach = 1.8, sound = "coins" }
+[collider.shape.compound]
+parts = [
+    { shape.box.size = [0.25, 3.8, 0.25], offset = [2.1, 1.9, 0] },
+    { shape.box.size = [0.25, 3.8, 0.25], offset = [-2.1, 1.9, 0] },
+]

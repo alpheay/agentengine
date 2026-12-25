@@ -1,0 +1,24 @@
+about = "A pond, a river, the sea and a swamp with waves, foam and mirrors, and lava that runs and glows."
+tags = ["pond", "lake", "river", "sea", "ocean", "swamp", "lava", "waves", "foam", "surface", "material"]
+world = "space"
+made = "`lava` by `art/lava.py`, from nothing."
+use = """
+# In a scene. The names: water-pond, water-river, water-sea and water-swamp. Put the ground some way below
+# the water.
+[entities.pond]
+prefab = "water-pond"
+at = [0, 0.1, -6]
+water.size = [9, 6]
+
+# Lava is a material:
+[entities.lava]
+at = [0, 0.05, 6]
+mesh.box.size = [8, 0.1, 5]
+material = "lava"
+
+# What floats takes its height from the waves, in `step`:
+if let Some(point) = step.water(&self.world, place) { /* point.height, point.normal, point.flow */ }
+"""
+
+[picture]
+script = "step 90"

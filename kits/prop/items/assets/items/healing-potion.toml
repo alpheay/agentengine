@@ -1,0 +1,17 @@
+name = "Healing Potion"
+text = "Tastes of cherries and iron."
+kind = "potion"
+cell = [1, 4]
+rank = 1
+stack = 10
+worth = 25
+weight = 0.5
+prefab = "treasure/potion"
+lies = { position = [0.0, -0.18, 0.0], scale = 1.24 }
+
+[used]
+play = "drink"
+sound = "drink"
+effect = "item-heal"
+seconds = 0.9
+heal = 45

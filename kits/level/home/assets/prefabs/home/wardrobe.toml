@@ -1,0 +1,5 @@
+# A wardrobe, 2.2 metres high. Its back is at the origin.
+spawned = true
+mesh.model.file = "models/home/wardrobe.glb"
+surface = "wood"
+collider = { shape.box.size = [1.62, 2.2, 0.73], offset = [0, 1.1, -0.35] }

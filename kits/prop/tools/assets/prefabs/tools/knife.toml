@@ -1,0 +1,4 @@
+# A knife for the kitchen or the wood.
+spawned = true
+mesh.model.file = "models/tools/knife.glb"
+attached.bone = "handslot.r"

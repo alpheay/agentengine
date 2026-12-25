@@ -1,0 +1,6 @@
+# Small tiles in two colours, polished.
+texture = "textures/checker/color.webp"
+normal = "textures/checker/normal.jpg"
+tile = 2.1
+roughness = 0.12
+mapping = "world"

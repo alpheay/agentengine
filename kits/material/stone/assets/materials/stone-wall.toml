@@ -1,0 +1,8 @@
+# A wall of fitted stones without mortar.
+texture = "textures/stone-wall/color.webp"
+normal = "textures/stone-wall/normal.jpg"
+height = "textures/stone-wall/height.webp"           # For `wet`, and for a layer `over` it.
+tile = 1.85
+roughness = 0.85
+mapping = "world"
+vary = "tone"

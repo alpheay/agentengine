@@ -1,0 +1,10 @@
+name = "Round Shield"
+text = "Oak with a rim of iron, and paint that somebody was proud of."
+kind = "shield"
+cell = [7, 1]
+worth = 70
+weight = 4
+prefab = "shields/round"
+lies = { position = [0.0, 0.0, -0.017] }
+place = "other"
+adds = { armour = 2, guard = 25 }

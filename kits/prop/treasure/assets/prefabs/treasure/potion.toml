@@ -1,0 +1,11 @@
+# A round bottle with a red drink, such as one that heals. Another colour: `parts.drink.material`.
+spawned = true
+mesh.model.file = "models/treasure/potion.glb"
+attached = { bone = "handslot.r", position = [0, -0.1, 0] }
+
+[parts.drink]
+mesh.model.file = "models/treasure/potion-drink.glb"
+material = { color = "#d81e3a", emission = "#ff1c3c", energy = 0.7, roughness = 0.3 }
+[parts.glass]
+mesh.model.file = "models/treasure/potion-glass.glb"
+material = { color = "#dff2ff40", finish = "glass", roughness = 0.05, shadow = false }

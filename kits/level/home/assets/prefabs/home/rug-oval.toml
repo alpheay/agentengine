@@ -1,0 +1,3 @@
+# A round rug, 2.3 by 1.5 metres.
+spawned = true
+mesh.model.file = "models/home/rug-oval.glb"

@@ -1,0 +1,5 @@
+# A white cupboard for the wall above a counter. Its origin is on the floor below it.
+spawned = true
+mesh.model.file = "models/home/cupboard.glb"
+surface = "wood"
+collider = { shape.box.size = [1.5, 1.5, 0.78], offset = [0, 2.19, -0.39] }

@@ -1,0 +1,8 @@
+# Wet earth, dark and shining.
+texture = "textures/mud/color.webp"
+normal = "textures/mud/normal.jpg"
+orm = "textures/mud/orm.webp"
+height = "textures/mud/height.webp"           # For `wet`, and for a layer `over` it.
+tile = 1.25
+mapping = "world"
+vary = "turn"

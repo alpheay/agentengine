@@ -1,0 +1,5 @@
+# A trunk that stays closed.
+spawned = true
+mesh.model.file = "models/dungeon/trunk.glb"
+surface = "wood"
+collider = { shape.box.size = [1.13, 0.75, 0.97], offset = [0, 0.37, 0] }

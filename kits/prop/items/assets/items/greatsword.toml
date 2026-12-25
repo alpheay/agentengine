@@ -1,0 +1,14 @@
+name = "Greatsword"
+text = "Wants both of your hands, and most of the room."
+kind = "weapon"
+cell = [6, 0]
+rank = 1
+worth = 170
+weight = 7
+prefab = "blades/greatsword"
+lies = { position = [-0.193, -0.287, 0.0], rotation = [0, 0, -35], scale = 0.57 }
+place = "hand"
+both = true
+graph = "brute"
+harm = 32
+with.blade = { to = [0, 1.6, 0], thick = 0.14, push = 5 }

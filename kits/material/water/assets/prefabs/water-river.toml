@@ -1,0 +1,4 @@
+# A river. `flow` is how fast it runs, in metres a second, and where to: 90 is the east.
+spawned = true  # Without it there is a warning as long as no scene uses this one.
+
+water = { size = [30, 5], kind = "stream", color = "#20586b", shallow = "#69b9b4", clear = 1.2, flow = [1.4, 90], foam = 0.16 }

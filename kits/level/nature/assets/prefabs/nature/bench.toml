@@ -1,0 +1,9 @@
+# A bench for two. It looks to -Z.
+spawned = true
+mesh.model.file = "models/nature/bench.glb"
+surface = "wood"
+[collider.shape.compound]
+parts = [
+    { shape.box.size = [1.44, 0.45, 0.6], offset = [0, 0.23, -0.08] },
+    { shape.box.size = [1.44, 0.6, 0.18], offset = [0, 0.72, 0.3] },
+]

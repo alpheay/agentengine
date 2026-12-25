@@ -1,0 +1,62 @@
+about = "Tools for the hand: axe, pickaxe, shovel, hammer, saw, fishing rod and more, a torch that burns and a lantern that shines. The movements for them are in `animation/person`: `chop`, `mine`, `dig`, `hammer`, `saw`, `fish`."
+tags = ["tool", "axe", "pickaxe", "shovel", "hammer", "saw", "fishing", "torch", "lantern", "light", "bucket", "map", "craft", "farm", "mining"]
+world = "space"
+made = "The fishing rod and its float by art/make.py."
+use = """
+# In the hand of a person, in a scene or prefab. It knows its place:
+[entities.hero]
+prefab = "rogue"
+remove = ["parts.dagger", "parts.second"]   # What the rogue has in the hands already.
+parts.tool.prefab = "tools/pickaxe"
+
+# The others: tools/axe, shovel, hammer, mallet, saw, knife, trowel, wrench, bucket, mug, map, magnifying-glass,
+# fishing-rod with tools/float, and journal in the left hand.
+
+# Light, in the other hand, on the ground, or on a wall:
+[entities.light]
+prefab = "tools/lantern"                    # Or tools/torch. Out: `remove = ["parts.flame"]`, or `["parts.fire"]`.
+at = [1, 0, 0]
+
+// In `step`, to work with it. These clips repeat, and `play("ground", 0.2)` ends them:
+self.world.get_mut::<Animator>(hero).unwrap().play("mine", 0.2);    // Or `chop`, `dig`, `hammer`, `saw`, `fish`.
+"""
+
+[picture]
+scene = "demo"
+script = "step 30"
+
+[[from]]
+files = [
+    "assets/models/tools/axe.glb",
+    "assets/models/tools/pickaxe.glb",
+    "assets/models/tools/shovel.glb",
+    "assets/models/tools/hammer.glb",
+    "assets/models/tools/mallet.glb",
+    "assets/models/tools/saw.glb",
+    "assets/models/tools/knife.glb",
+    "assets/models/tools/trowel.glb",
+    "assets/models/tools/wrench.glb",
+    "assets/models/tools/torch.glb",
+    "assets/models/tools/lantern.glb",
+    "assets/models/tools/bucket.glb",
+    "assets/models/tools/magnifying-glass.glb",
+    "assets/models/tools/map.glb",
+    "assets/models/tools/journal.glb",
+]
+title = "KayKit RPG Tools Bits 1.0"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/rpg-tools-bits"
+date = "2026-12-24"
+changed = "turned, scaled for the persons, one mesh, a picture of 128 texels"
+
+[[from]]
+files = [
+    "assets/models/tools/mug.glb",
+]
+title = "KayKit Adventurers 2.0"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/kaykit-adventurers"
+date = "2026-12-24"
+changed = "turned, scaled for the persons, one mesh, a picture of 128 texels"

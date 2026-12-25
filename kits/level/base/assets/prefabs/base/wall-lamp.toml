@@ -1,0 +1,12 @@
+# A lamp on a wall. Its origin is at the wall.
+spawned = true
+mesh.box.size = [0.26, 0.6, 0.1]
+material = { color = "#8f97b8", roughness = 0.5 }
+
+[parts.panel]
+at = [0, 0, -0.05]
+mesh.box.size = [0.14, 0.48, 0.06]
+material = { color = "#101418", emission = "#ffd9a8", energy = 2.4, shadow = false }
+[parts.light]
+at = [0, 0, -0.8]
+light = { color = "#ffcf9e", energy = 1.6, range = 7 }

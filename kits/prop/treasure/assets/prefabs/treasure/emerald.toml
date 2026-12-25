@@ -1,0 +1,5 @@
+# A long cut stone. Another colour: `material = { color = "..", emission = "..", energy = 0.5, roughness = 0.08 }`.
+spawned = true
+mesh.model.file = "models/treasure/emerald.glb"
+attached.bone = "handslot.r"
+material = { color = "#2fc070", emission = "#0c8a42", energy = 0.5, roughness = 0.08 }

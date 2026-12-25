@@ -1,0 +1,5 @@
+# An arched window with iron bars. One can look through it.
+spawned = true
+mesh.model.file = "models/dungeon/window-barred.glb"
+surface = "stone"
+collider = { shape.box.size = [3, 3, 0.75], offset = [0, 1.5, 0] }

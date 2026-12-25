@@ -1,0 +1,9 @@
+# A table that shows a ship above it, for a bridge.
+spawned = true
+mesh.model.file = "models/base/table-map.glb"
+surface = "metal"
+collider = { shape.box.size = [2.4, 0.85, 1.5], offset = [0, 0.425, 0] }
+
+[parts.light]
+at = [0, 1.4, 0]
+light = { color = "#7fe0ff", energy = 1.2, range = 4 }

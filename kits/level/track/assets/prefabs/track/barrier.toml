@@ -1,0 +1,5 @@
+# A barrier, 6 metres wide.
+spawned = true
+mesh.model.file = "models/track/barrier.glb"
+surface = "metal"
+collider = { shape.box.size = [6, 0.8, 0.7], offset = [0, 0.4, 0] }

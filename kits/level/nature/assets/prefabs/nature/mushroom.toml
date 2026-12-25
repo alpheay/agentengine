@@ -1,0 +1,3 @@
+# A red mushroom with white dots.
+spawned = true
+mesh.model.file = "models/nature/mushroom.glb"
