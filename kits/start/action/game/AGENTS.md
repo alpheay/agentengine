@@ -42,6 +42,9 @@ Bone King.
   `assets/scenes/title.toml`.
 - **Change the colours of somebody.** `look.colors = { "#d93e43" = "#2060c0" }` in his prefab, for a hero in
   `assets/prefabs/heroes`. `agentengine describe models/knight.glb` lists the colours that a model has.
+- **See the hero in a crowd.** `rig` in `assets/prefabs/keep/camera.toml`: `distance = 6` and `pitch = -22` look over the
+  heads. Between pillars and walls `fades = 0.7` lets things before him fade, but no people, and `over` is how far it
+  looks down at a wall. `agentengine describe Rig --all` has the rest.
 - **Say something.** `tells = { who = "A torn page", text = ".." }` once, `tells = { action = "block", text = ".." }`
   with the key as long as somebody is near and has not tried it.
 - **Open a gate.** `opens.group = "x"` on the bars and on the handle of a lever, and the camera shows how it

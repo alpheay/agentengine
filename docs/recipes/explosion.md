@@ -49,6 +49,7 @@ for (bomb, place) in due {
 ```
 
 After a second the crates fly apart. Whoever flies up lands with a sound, because `sounds = {}` hears it.
+In space `explosive-barrel` is shorter: it hurts too, and stops at walls.
 
 ```sh
 agentengine run "set world/player/transform2/position [21.5, 3]; step 40; let y = world/crate-1/transform2/position/y; step 26; shot; expect world/bomb gone; expect world/crate-1/transform2/position/x > 24.6"

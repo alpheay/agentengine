@@ -3,10 +3,12 @@ use crate::kit::fight::{self, Fighter, Rival};
 #[cfg(test)]
 use crate::kit::health::Outcome;
 use crate::kit::health::{self, Health, Hit, Voice};
-#[cfg(test)]
-use crate::kit::shoot::Shot;
 use crate::kit::shoot::{self, Gun, Mode, Wish};
+#[cfg(test)]
+use crate::kit::shoot::{Blast, Shot};
 use crate::kit::{hit, moves, numbers};
+#[cfg(test)]
+use agentengine_game::physics::{Body, Collider, Shape};
 use agentengine_game::physics::{Character, Filter, Physics};
 use agentengine_game::prelude::*;
 use agentengine_game::{Gaze, Hidden, Sounds, Surface, View};
@@ -384,6 +386,41 @@ fn a_grenade_explodes_near_several_and_not_through_a_wall() -> Result<()> {
     play.set("world/bones/transform/position", json!([0, 0, -13]))?;
     play.press("shoot").step(200);
     assert_eq!(taken(&play).len(), 1);
+    play.check()
+}
+
+#[test]
+fn a_barrel_sets_off_the_next_throws_what_is_loose_and_hurts_nobody_behind_a_wall() -> Result<()> {
+    let mut play = range()?;
+    let world = &mut play.game_mut().world;
+    let mut stand = |at: Vec3| {
+        let one = world.spawn("barrel");
+        world.insert(one, Transform::at(at));
+        world.insert(one, Collider { shape: Shape::Cylinder { radius: 0.35, height: 1. }, ..Collider::default() });
+        one
+    };
+    let [first, next, hidden, loose] =
+        [[2.5, 0.5, -8.], [4.5, 0.5, -8.], [2.5, 0.5, -13.], [2.5, 0.5, -5.5]].map(|[x, y, z]| stand(vec3(x, y, z)));
+    for one in [first, next, hidden] {
+        world.insert(one, Health::new(20., ""));
+        world.insert(one, Blast::default());
+    }
+    world.insert(loose, Body::default());
+    play.step(10);
+    let world = &mut play.game_mut().world;
+    assert!(world.global(loose).origin.distance_to(vec3(2.5, 0.5, -5.5)) < 0.05, "it stands");
+    health::hurt(world, health::Blow { to: Some(first), harm: 50., ..Default::default() });
+    play.step(3);
+    assert!(play.game().world.contains(first), "the fuse still burns");
+    play.step(5);
+    let world = &play.game().world;
+    assert!(!world.contains(first) && world.contains(next), "one after the other");
+    play.step(60);
+    let world = &play.game().world;
+    assert!(!world.contains(next) && world.get::<Health>(hidden).is_some_and(|own| own.lost == 0.));
+    let of = |name: &str| play.game().hits.iter().filter(|hit| hit.blow.to == world.find(name)).count();
+    assert_eq!((of("bones"), of("hero")), (1, 0), "{:?}", play.game().hits);
+    assert!(world.global(loose).origin.distance_to(vec3(2.5, 0.5, -5.5)) > 1., "it flew");
     play.check()
 }
 

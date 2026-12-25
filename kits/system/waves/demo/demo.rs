@@ -460,6 +460,8 @@ fn the_last_one_that_nobody_finds_comes_again() -> Result<()> {
     play.until(1200, |game| last(game).is_some_and(|now| now.coming.is_empty()))?;
     let here = last(play.game()).expect("the first wave is on").here;
     let world = &mut play.game_mut().world;
+    let names: Vec<String> = here.iter().map(|who| world.label(*who)).collect();
+    assert_eq!(names, ["skeleton", "skeleton-2", "skeleton-3"], "a script can name them");
     for who in &here[1..] {
         world.despawn(*who);
     }

@@ -51,7 +51,8 @@ for event in waves::step(&mut self.world, step) {
 // In `draw`, for the name of each wave:
 waves::draw(&self.world, frame);
 
-// A key for whoever does not want to wait. In `settings`:
+// A key for whoever does not want to wait. `rests` is `None` before the first wave, which comes by itself: ask
+// `waves::next` alone there, it works too. In `settings`:
 waves::keys(&mut settings.bindings);                        // N, and up on the cross of a pad, as the action `next`.
 // In `enum Command`, in `controls` and in `step`:
 NextWave,
@@ -60,6 +61,7 @@ Command::NextWave => drop(waves::next(&mut self.world)),
 // With `ui/hud`, beside its other lines:
 if let Some(rest) = waves::rests(&self.world) { self.hud.hint("next", &format!("Next wave now ({rest:.0})")); }
 
+// Who comes is called after the prefab: `world/skeleton`, `world/skeleton-2` and so on. A free name is used again.
 // Call `step` after `Won` too: it also takes away who has fallen, a while later.
 // One of the last three that is caught somewhere for `strays` seconds, 20 of them, comes again from another place.
 // `Event::Came(who)` and `Event::Fell(who)` tell of each single one. `waves::next` lets the next wave come at once, and
