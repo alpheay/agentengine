@@ -360,8 +360,10 @@ impl<'a> Player<'a> {
                 if let Ok(drawn) = self.optional("drawn")? {
                     let count = |key: &str| drawn[key].as_u64().unwrap_or(0) as usize;
                     if !drawn["triangles"].is_null() {
+                        let made = count("pipelines");
+                        let made = if made > 0 { format!(" with {}", many(made, "pipeline")) } else { String::new() };
                         text.push(format!(
-                            "{} in {}, and {} for the shadows, on {}",
+                            "{} in {}, and {} for the shadows{made}, on {}",
                             many(count("triangles"), "triangle"),
                             many(count("draws"), "draw call"),
                             count("shadow_triangles"),

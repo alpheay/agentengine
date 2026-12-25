@@ -35,6 +35,7 @@ turn() { cargo run -q -p agentengine-cli -- turn "$@"; }    # on Windows an inst
 turn --long -- cargo clippy --workspace --all-targets -- -D warnings
 turn --long -- cargo test --workspace
 turn --long -- cargo test -p agentengine-cli --test all -- --ignored   # before a merge: a game from every start
+cargo run --release -p agentengine-game --example pace -- --against FILE   # is it slower? `--write FILE` before the change
 ```
 
 Others may build on this computer too. In a [turn](crates/turns) all share its processors: `--long` for what takes

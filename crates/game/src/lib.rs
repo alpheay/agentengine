@@ -43,6 +43,7 @@ mod materials;
 mod menu;
 pub mod motion;
 mod names;
+mod pace;
 mod pages;
 #[cfg(test)]
 mod parts;

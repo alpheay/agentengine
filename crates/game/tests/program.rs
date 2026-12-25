@@ -118,11 +118,15 @@ fn agents_steer_a_game_without_a_window(root: &Path) {
     let file = root.join("a.png");
     ask("shot", json!({"file": file, "size": [320, 180]}));
     assert_eq!(agentengine_testkit::Image::read_png(&file).unwrap().width, 320);
+    assert!(ask("drawn", json!({}))["pipelines"].as_u64() > Some(0));
     assert_eq!(ask("motion", json!({"start": true}))["watching"], true);
     ask("send", json!({"command": {"add": 1}}));
     ask("step", json!({"count": 20}));
     let moved = ask("motion", json!({}));
     assert_eq!((&moved["good"], &moved["answers"][0]["first"]["ticks"]), (&json!(true), &json!(1)), "{moved}");
+    let times = ask("pace", json!({"count": 2, "size": [64, 64]}));
+    let known = |one: &Value| one["tick"].is_number() && one["frame"][0]["pass"] == "compose (processor)";
+    assert!(times.as_array().is_some_and(|all| all.len() == 2 && all.iter().all(known)), "{times}");
     ask("restart", json!({}));
     assert_eq!(ask("state", json!({"paths": ["count"]}))["count"], 0);
     ask("quit", json!({}));
