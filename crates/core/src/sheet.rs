@@ -1,4 +1,5 @@
 //! How large pictures can be side by side, so that a model that looks at them sees all of them as they are.
+use crate::math::real;
 use std::ops::RangeInclusive;
 
 /// The long side of the largest picture that a model gets as it is. It makes larger ones smaller first.
@@ -39,7 +40,7 @@ impl Grid {
                 let [width, height] = grid.size(count, gap, label);
                 let fits = width.max(height) <= SIDE && tokens([width, height]) <= TOKENS;
                 // Few empty places, and rather wide than high.
-                let form = (f64::from(width) / f64::from(height) / 1.6).ln().abs();
+                let form = real::log(f64::from(width) / f64::from(height) / 1.6).abs();
                 fits.then_some((f64::from(tokens([width, height])) * (1. + 0.15 * form), grid))
             });
             match grids.min_by(|a, b| a.0.total_cmp(&b.0)) {
