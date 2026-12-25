@@ -1,0 +1,38 @@
+# Three mages from one model.
+[entities.sky]
+prefab = "light-dungeon"
+[entities.yard]
+prefab = "dungeon/set"
+at = [-13.5, 0, 8.5]
+plan.rows = """
+##S#T#S##
+#.......#
+#.......#
+#.......#
+#.......#
+"""
+[entities.lamp-1]
+at = [-2, 3, 4]
+light = { color = "#ffe2c0", energy = 2, range = 9 }
+[entities.lamp-2]
+at = [3, 2.5, -2]
+light = { color = "#7a8cff", energy = 3, range = 8 }
+[entities.camera]
+at = [0, 1.5, 6.0]
+transform.rotation = [-8, 0, 0]
+camera.fov = 34
+
+[entities.mage]
+prefab = "mage"
+at = [-0.4, 0, 1.4]
+transform.rotation = [0, 195, 0]
+animator.state = "cast_raise"
+[entities.mage-fire]
+prefab = "mage-fire"
+at = [1.6, 0, 0.4]
+transform.rotation = [0, 150, 0]
+animator.state = "cast"
+[entities.mage-elder]
+prefab = "mage-elder"
+at = [-2.35, 0, -0.7]
+transform.rotation = [0, 165, 0]

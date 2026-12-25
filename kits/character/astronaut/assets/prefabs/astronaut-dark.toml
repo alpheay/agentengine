@@ -1,0 +1,9 @@
+# From the other side.
+extends = "astronaut"
+spawned = true
+look.colors = { "#747e82" = "#3a4152", "#a6b3b8" = "#59637a", "#995842" = "#b5333c", "#41484c" = "#22262f", "#ca2b34" = "#b5333c" }
+parts.head.mesh.model.file = "models/astronaut-head-3.glb"
+parts.collar.material.color = "#b5333c"
+parts.pack.material.color = "#59637a"
+parts.pack.parts.tank-1.material.color = "#b5333c"
+parts.pack.parts.tank-2.material.color = "#b5333c"

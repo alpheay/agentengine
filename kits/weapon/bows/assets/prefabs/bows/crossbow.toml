@@ -1,0 +1,7 @@
+# A small crossbow for one hand. Looks to -Z.
+spawned = true
+mesh.model.file = "models/bows/crossbow.glb"
+
+[attached]
+bone = "handslot.r"
+rotation = [0, -90, 0]

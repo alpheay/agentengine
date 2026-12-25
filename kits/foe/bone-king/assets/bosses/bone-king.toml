@@ -1,0 +1,95 @@
+# The king of the bones. His attacks have three parts: he marks the ground, he strikes, and then he stands open.
+name = "The Bone King"
+
+# --- What he does, by how much of his health is left
+
+[[phases]]
+until = 0.66
+attacks = ["sweep", "charge", "slam"]
+rest = [1.8, 2.8]
+
+[[phases]]
+until = 0.33
+says = "Rise, my guard!"
+begins = "guard"
+attacks = ["leap", "sweep", "bones", "charge", "slam"]
+rest = [1.4, 2.2]
+
+[[phases]]
+says = "Now you die"
+begins = "waves"
+speed = 1.2
+shuffled = true
+attacks = ["leap", "waves", "sweep", "bones", "charge", "guard"]
+rest = [0.9, 1.6]
+
+# --- How he does it
+
+# Half a circle before him. Behind him it is safe.
+[attacks.sweep]
+warns = 0.95
+moves = ["heavy", "strike"]
+far = [0, 5]
+rests = 0.7
+sound = "brute-strike"
+areas = [{ shape.cone = { radius = 4.4, angle = 170 }, harm = 22, push = 9, sound = "swing-heavy", effect = "", shake = 0.15 }]
+
+# He strikes the ground: away from him. The wave after it runs further, and then it is safe near him.
+[attacks.slam]
+warns = 1.1
+moves = ["strike_3", "heavy"]
+far = [0, 6]
+rests = 1.2
+sound = "brute-strike"
+areas = [
+    { shape.circle.radius = 3.6, harm = 26, sound = "thud-stone", shake = 0.6 },
+    { shape.ring = { inner = 3.6, radius = 7 }, after = 0.55, harm = 16, effect = "boss-wave", sound = "rumble", shake = 0.35 },
+]
+
+# He runs where he looks. To the side!
+[attacks.charge]
+warns = 1.05
+moves = ["thrust", "strike"]
+far = [4, 14]
+rests = 1.3
+sound = "brute-strike"
+areas = [{ shape.line = { length = 10, width = 2.2 }, goes = true, harm = 26, push = 10, sound = "swing-heavy", effect = "", shake = 0.3 }]
+
+# He comes down where one stood when he set out.
+[attacks.leap]
+warns = 1.15
+moves = ["strike_3", "heavy"]
+far = [3, 13]
+rests = 1
+sound = "brute-strike"
+areas = [{ shape.circle.radius = 3, at = "foe", goes = true, harm = 28, sound = "thud-stone", shake = 0.7 }]
+
+# They break out of the ground under one's feet, one after the other: do not stop.
+[attacks.bones]
+warns = 0.85
+moves = ["taunt", "cheer"]
+rests = 0.8
+sound = "mystery"
+areas = [
+    { shape.circle.radius = 1.5, at = "foe", count = 5, every = 0.4, harm = 15, push = 4, effect = "boss-bones", sound = "bones-hurt", shake = 0.2 },
+    { shape.circle.radius = 1.5, at = "foe", spread = 6, count = 6, every = 0.3, harm = 15, push = 4, effect = "boss-bones", shake = 0 },
+]
+
+# Three rings, one after the other. Whoever steps in after the first is through.
+[attacks.waves]
+warns = 1.2
+moves = ["strike_3", "heavy"]
+rests = 1.4
+sound = "brute-strike"
+areas = [
+    { shape.circle.radius = 3, harm = 24, sound = "thud-stone", shake = 0.6 },
+    { shape.ring = { inner = 3, radius = 6 }, after = 0.6, harm = 20, effect = "boss-wave", sound = "thud-stone", shake = 0.4 },
+    { shape.ring = { inner = 6, radius = 9 }, after = 1.2, harm = 20, effect = "boss-wave", sound = "rumble", shake = 0.3 },
+]
+
+[attacks.guard]
+warns = 1.2
+moves = ["taunt", "cheer"]
+rests = 0.5
+sound = "mystery"
+calls = [{ prefab = "foes/skeleton", count = 2, most = 2 }]

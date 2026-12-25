@@ -1,0 +1,5 @@
+# A block that sleeps below the ceiling, and falls on whoever comes below it. One can stand on it. Its origin is its middle.
+extends = "platformer/crusher"
+spawned = true
+health = { most = 1000, takes = { "" = 0 }, team = "foes" }
+enemy_flat = { does = "falls", harm = 40, sight = 9, windup = 0.28, rest = 0.9, speed = 2, clips = ["idle", "sleep", "wake", "fall", "land"] }

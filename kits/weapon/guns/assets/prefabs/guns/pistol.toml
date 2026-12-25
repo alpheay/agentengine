@@ -1,0 +1,8 @@
+# A pistol for one hand. The barrel looks to -Z.
+spawned = true
+mesh.model.file = "models/guns/pistol.glb"
+
+[attached]
+bone = "handslot.r"
+rotation = [0, -90, 0]
+position = [0.11, 0.16, 0]

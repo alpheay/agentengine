@@ -1,0 +1,55 @@
+# Four skeletons. Their eyes shine.
+[entities.sky]
+prefab = "light-night"
+[entities.land]
+terrain = { size = [150, 150], height = 9, width = 55, flat = 15, seed = 3 }
+terrain_look.theme = "forest"
+parts.forest.prefab = "nature/dead-forest"
+[entities.glade]
+at = [0, 0, 1]
+clearing.radius = 5
+[entities.fence]
+prefab = "nature/iron-fence"
+at = [-3.2, 0, -3]
+transform.rotation = [0, 6, 0]
+on_ground = {}
+[entities.fence-2]
+prefab = "nature/iron-fence-broken"
+at = [0, 0, -3.2]
+on_ground = {}
+[entities.fence-3]
+prefab = "nature/iron-fence"
+at = [3.1, 0, -2.9]
+transform.rotation = [0, -8, 0]
+on_ground = {}
+[entities.lamp-1]
+at = [-2.5, 3, 3.5]
+light = { color = "#c9d6ff", energy = 3, range = 9 }
+[entities.camera]
+at = [0, 0, 6.0]
+on_ground = { offset = 1.4 }
+transform.rotation = [-5, 0, 0]
+camera.fov = 34
+
+[entities.skeleton]
+prefab = "skeleton"
+at = [-0.8, 0, 1.6]
+transform.rotation = [0, 200, 0]
+animator.state = "strike"
+on_ground = {}
+[entities.skeleton-burnt]
+prefab = "skeleton-burnt"
+at = [0.95, 0, 0.8]
+transform.rotation = [0, 168, 0]
+on_ground = {}
+[entities.skeleton-cursed]
+prefab = "skeleton-cursed"
+at = [-2.5, 0, -0.8]
+transform.rotation = [0, 165, 0]
+on_ground = {}
+[entities.skeleton-rogue]
+prefab = "skeleton-rogue"
+at = [2.6, 0, -0.9]
+transform.rotation = [0, 200, 0]
+animator.state = "aim"
+on_ground = {}

@@ -1,0 +1,67 @@
+[entities.sky]
+sky = { mood = "day", occlusion = 1, smoothing = "best" }
+[entities.land]
+terrain = { size = [120, 120], kind = "flat", rough = 0, rim = 12, seed = 7 }
+terrain_look = { theme = "meadow" }
+[entities.meadow]
+parent = "land"
+grass = { height = 0.22, width = 0.03, density = 70, flowers = 1.5, radius = 8 }
+[entities.trees]
+parent = "land"
+at = [0, 0, -30]
+scatter = { plant = "tree", density = 1.0, spacing = 5, radius = 20 }
+
+# Large flowers. A petal is a flat ball.
+[entities.stem]
+at = [[-0.2, 0.55, -0.55], [2.1, 0.4, -0.35], [-2.75, 0.5, -1.7], [3.6, 0.6, -2.6]]
+mesh.cylinder = { radius = 0.045, height = 1.2 }
+material.color = "#4f9142"
+[entities.middle]
+at = [[-0.2, 1.17, -0.55], [2.1, 1.02, -0.35], [-2.75, 1.12, -1.7], [3.6, 1.22, -2.6]]
+mesh.ball.radius = 0.19
+transform.scale = [1, 0.5, 1]
+material = { color = "#f2b632", roughness = 0.9 }
+[entities.petal-pink]
+at = [[0.1, 1.13, -0.55], [-0.05, 1.13, -0.29], [-0.35, 1.13, -0.29], [-0.5, 1.13, -0.55], [-0.35, 1.13, -0.81], [-0.05, 1.13, -0.81]]
+mesh.ball.radius = 0.18
+transform.scale = [1, 0.22, 1]
+material = { color = "#ff7fae", roughness = 0.7 }
+[entities.petal-white]
+at = [[2.4, 0.98, -0.35], [2.25, 0.98, -0.09], [1.95, 0.98, -0.09], [1.8, 0.98, -0.35], [1.95, 0.98, -0.61], [2.25, 0.98, -0.61]]
+mesh.ball.radius = 0.18
+transform.scale = [1, 0.22, 1]
+material = { color = "#f6f4ff", roughness = 0.7 }
+[entities.petal-lilac]
+at = [[-2.45, 1.08, -1.7], [-2.6, 1.08, -1.44], [-2.9, 1.08, -1.44], [-3.05, 1.08, -1.7], [-2.9, 1.08, -1.96], [-2.6, 1.08, -1.96]]
+mesh.ball.radius = 0.18
+transform.scale = [1, 0.22, 1]
+material = { color = "#a78bff", roughness = 0.7 }
+[entities.petal-red]
+at = [[3.9, 1.18, -2.6], [3.75, 1.18, -2.34], [3.45, 1.18, -2.34], [3.3, 1.18, -2.6], [3.45, 1.18, -2.86], [3.75, 1.18, -2.86]]
+mesh.ball.radius = 0.18
+transform.scale = [1, 0.22, 1]
+material = { color = "#ff6a55", roughness = 0.7 }
+
+[entities.bee]
+prefab = "bee"
+at = [-0.95, 0.75, 0.55]
+transform.rotation = [0, 222, 0]
+[entities.eats]
+prefab = "bee"
+at = [2.75, 1.0, -0.15]
+transform.rotation = [0, 108, 0]
+animator.state = "eat"
+[entities.blue]
+prefab = "bee-blue"
+at = [0.75, 1.65, -1.9]
+transform.rotation = [0, 150, 0]
+animator.state = "cheer"
+[entities.red]
+prefab = "bee-red"
+at = [-2.6, 1.35, -0.95]
+transform.rotation = [0, 150, 0]
+
+[entities.camera]
+at = [0, 1.75, 5.0]
+transform.rotation = [-5, 0, 0]
+camera.fov = 40

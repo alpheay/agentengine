@@ -1,0 +1,7 @@
+# A bee that hovers, until somebody is below it. Then it swoops down.
+extends = "platformer/bee"
+spawned = true
+collider2 = { layers = "foe", hits = "!hero" }
+sprite.tint = "#ffb3a0"
+health = { most = 10, team = "foes" }
+enemy_flat = { does = "swoops", speed = 1.4, height = 0.5, range = 1.5, clips = ["idle", "walk", "strike", "hurt", "die"] }

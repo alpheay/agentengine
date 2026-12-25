@@ -1,0 +1,8 @@
+# An orc that throws fire, and keeps away.
+extends = "flat-dungeon/orc-shaman"
+spawned = true
+health = { most = 25, team = "foes" }
+enemy_flat = { does = "shoots", speed = 1.5, sight = 8, harm = 8, windup = 0.6, rest = 1.6, shot.speed = 5.5, shot.harm = 14, clips = ["idle", "walk", "run", "strike", "hurt", "die"] }
+[parts.weapon]
+transform2 = { position = [0.4, 0.4], degrees = -6 }
+sprite = { image = "sprites/dungeon/things.webp", frame = "red-magic-staff", layer = 2, by_y = true, order = 0.4, lighting = "shadowless" }

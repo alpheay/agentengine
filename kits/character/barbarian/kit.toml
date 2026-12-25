@@ -1,0 +1,34 @@
+about = "A barbarian with a bearskin and an axe for both hands. Two more from the same model: a younger one with a hammer and a giant with a club."
+tags = ["person", "barbarian", "melee", "fantasy", "human", "brute", "viking", "hero", "enemy"]
+world = "space"
+needs = ["animation/person", "weapon/blades"]
+use = """
+# In a scene. The player of a new game becomes one with this `prefab` in place of its `character`, `animator`, `turns`
+# and `sounds`.
+[entities.hero]
+prefab = "barbarian"                           # Or `barbarian-red`, `barbarian-chief`.
+at = [0, 0, 0]
+look.colors = { "#8e5340" = "#35507a" }   # Your colours: `agentengine describe models/barbarian.glb` lists them.
+build = { height = 1.05, head = 0.95 }      # Your proportions.
+
+// In `step`, before `step.physics`. It turns, walks, jumps and lands by itself, with the sounds of its feet:
+if let Some(hero) = self.world.find("hero") {
+    self.world.get_mut::<Character>(hero).unwrap().walk = Vec3::new(0., 0., -4.);    // Metres per second.
+}
+
+// When it does something, once, by a name of the graph `brute`:
+self.world.get_mut::<Animator>(hero).unwrap().play("strike", 0.1);
+"""
+
+[picture]
+scene = "demo"
+script = "step 14"
+
+[[from]]
+files = ["assets/models"]
+title = "KayKit Adventurers 2.0"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/kaykit-adventurers"
+date = "2026-12-24"
+changed = "turned to -Z, scaled to 0.8, one mesh, fewer bones, no clips, a picture of 256 texels; hats and eyes are files of their own"

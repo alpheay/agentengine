@@ -1,0 +1,25 @@
+about = "Six dead ones to fight: a skeleton with a sword, a warrior behind a shield, an archer that keeps away, a mage whose magic seeks you, a champion that light blows do not stop, and one that runs in with a bomb."
+tags = ["enemy", "skeleton", "undead", "monster", "melee", "archer", "mage", "bomber", "champion", "dungeon", "fantasy", "combat"]
+world = "space"
+needs = ["system/enemy", "character/skeleton", "character/skeleton-warrior", "character/skeleton-mage", "weapon/arsenal", "sound/combat"]
+use = """
+# In a scene, in a game that has the lines of `system/enemy`:
+[entities.skeleton]
+prefab = "foes/skeleton"
+at = [[-2, 0, -12], [2, 0, -12]]
+transform.rotation = [0, 180, 0]              # To the player of a new game. Without it they look to -Z.
+[entities.warrior]
+prefab = "foes/skeleton-warrior"
+at = [0, 0, -14]
+health.most = 100                             # Other numbers stand beside it, and so does its patrol:
+enemy = { level = "hard", patrol = [[0, 0, -14], [8, 0, -14]] }
+
+# foes/skeleton, skeleton-warrior, skeleton-archer, skeleton-mage, skeleton-champion, bomber. All are of the team "foes".
+# In a file of `system/waves`: foes = [{ prefab = "foes/skeleton", count = 3 }, { prefab = "foes/bomber", after = 5 }]
+
+// From code:
+step.spawn(&mut self.world, "foes/skeleton", "skeleton", Transform::at(at));
+"""
+
+[picture]
+script = "step 8"

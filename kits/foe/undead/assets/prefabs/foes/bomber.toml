@@ -1,0 +1,21 @@
+# A burnt skeleton that carries a bomb. It runs in, lights the fuse and bursts. Kill it before, or run.
+extends = "skeleton-burnt"
+spawned = true
+remove = ["parts.sword"]
+health = { most = 26, team = "foes" }
+enemy = { style = "burst", run = 4.4, calls = 4, bomb = { harm = 30, fuse = 1.1 } }
+surface = "bone"
+voice = "bones"
+[parts.bomb]
+mesh.ball.radius = 0.27
+material = { color = "#23252b", roughness = 0.35, metallic = 0.6 }
+attached = { bone = "chest", position = [0, 0.28, 0.42] }
+[parts.cap]
+mesh.cylinder = { radius = 0.07, height = 0.1 }
+material = { color = "#b0793a", roughness = 0.5, metallic = 0.5 }
+attached = { bone = "chest", position = [0, 0.56, 0.42] }
+[parts.spark]
+material = { color = "#000000", emission = "#ffb347", energy = 9 }
+mesh.ball.radius = 0.035
+light = { color = "#ff9a3c", energy = 0.7, range = 2.2 }
+attached = { bone = "chest", position = [0, 0.64, 0.42] }

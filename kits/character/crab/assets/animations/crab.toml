@@ -1,0 +1,157 @@
+# How a crab moves: `animator = { model = "models/crab.glb", graph = "crab" }`. The step of the game writes the
+# parameters that it knows, so a `character` or a `walker` is all that somebody needs who only walks around.
+# Code calls the rest: `animator.play("strike", 0.1)`. Also `strike_2`, `heavy`, `block`, `blocked`, `hurt`, `die`,
+# `squash`, `taunt`, `look`, `dance`, `sleep` and `rise`.
+start = "ground"
+
+[parameters]
+speed = 0.0                                   # Metres per second over the ground.
+ahead = "told"                                # The same to where it looks. Below 0 it goes backwards.
+side = "told"                                 # To its right. It is quickest there.
+turning = "told"                              # Degrees per second to the right.
+rising = "told"                               # Metres per second up.
+grounded = true
+patience = 6                                  # After so many seconds it looks around. Give each of a group another one.
+
+# The clips fit 1.3 metres per second to the front and 1.5 to the side. Its tips do not slide up to twice as much.
+[states.ground]
+blend = "side"
+blend_y = "ahead"
+clips = { idle = [0, 0], walk = [0, 0.52], walk_back = [0, -0.47], walk_left = [-0.59, 0], walk_right = [0.59, 0] }
+pace = ["side", "ahead"]
+[states.turn]                                 # On the spot.
+blend = "turning"
+clips = { turn_left = -144, turn_right = 144 }
+pace = "turning"
+
+[states.look]
+clip = "look"
+once = true
+then = "ground"
+[states.taunt]                                # High claws that snap twice.
+clip = "taunt"
+once = true
+then = "ground"
+walk = 0
+[states.dance]                                # Until it walks or is told something else.
+clip = "dance"
+[states.sleep]                                # Like a stone, until `rise`.
+clip = "sleep"
+once = true
+then = "sleeping"
+walk = 0
+[states.sleeping]
+clip = "sleeping"
+walk = 0
+[states.rise]                                 # It jumps up with open claws.
+clip = "rise"
+once = true
+then = "ground"
+walk = 0
+
+[states.strike]                               # The right claw, and `strike_2` the left one.
+clip = "strike"
+once = true
+then = "ground"
+walk = 0.3
+[states.strike_2]
+clip = "strike_2"
+once = true
+then = "ground"
+walk = 0.3
+[states.heavy]                                # Both claws from above.
+clip = "heavy"
+once = true
+then = "ground"
+walk = 0
+[states.block]                                # Behind its claws, until something else is played.
+clip = "block"
+walk = 0
+[states.blocked]                              # A blow on its claws.
+clip = "blocked"
+once = true
+then = "block"
+walk = 0
+[states.hurt]
+clip = "hurt"
+once = true
+then = "ground"
+walk = 0.3
+[states.die]                                  # On its back.
+clip = "die"
+once = true
+stays = true                                  # Until `animator.stand_up("ground", 0.3)`.
+walk = 0
+[states.squash]                               # Somebody jumped on it. Take it away after half a second or so.
+clip = "squash"
+once = true
+stays = true
+walk = 0
+
+[states.jump]
+clip = "jump"
+once = true
+then = "fall"
+[states.fall]
+clip = "fall"
+[states.land]
+clip = "land"
+once = true
+then = "ground"
+
+[clips.turn_left]
+pace = 144
+gait = true
+[clips.turn_right]
+pace = 144
+gait = true
+[clips.strike]
+windows = { hit = [0.22, 0.36], cancel = [0.42, 0.64] }
+events = { swing = 0.17 }
+[clips.strike_2]
+windows = { hit = [0.22, 0.36], cancel = [0.42, 0.64] }
+events = { swing = 0.17 }
+[clips.heavy]
+windows = { hit = [0.54, 0.68], cancel = [0.84, 1.14] }
+events = { swing = 0.50 }
+
+[[transitions]]                               # The first one whose condition holds.
+from = ["ground", "turn", "look", "taunt", "dance"]
+to = "jump"
+when = "not grounded and rising > 0.5"
+fade = 0.06
+[[transitions]]
+from = ["ground", "turn", "look", "taunt", "dance"]
+to = "fall"
+when = "not grounded and rising < -2"
+fade = 0.2
+[[transitions]]
+from = ["jump", "fall"]
+to = "land"
+when = "grounded and time > 0.05"
+fade = 0.04
+[[transitions]]
+from = "land"
+to = "ground"
+when = "speed > 0.3 and time > 0.1"
+fade = 0.1
+[[transitions]]
+from = ["look", "dance"]
+to = "ground"
+when = "speed > 0.2"
+fade = 0.15
+[[transitions]]
+from = ["ground", "look"]
+to = "turn"
+when = "(turning > 60 or turning < -60) and speed < 0.2"
+fade = 0.1
+[[transitions]]
+from = "turn"
+to = "ground"
+when = "(turning < 30 and turning > -30) or speed > 0.3"
+fade = 0.12
+[[transitions]]
+from = "ground"
+to = "look"
+when = "speed < 0.1 and time > patience"
+fade = 0.3

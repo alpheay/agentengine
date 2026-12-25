@@ -1,0 +1,9 @@
+# A third taller than the others, with an axe for two hands. Light blows do not stop it.
+extends = "skeleton-champion"
+spawned = true
+sounds.events.swing = "swing-heavy"
+health = { most = 130, team = "foes", armour = 2, poise = 20 }
+fighter = { harm = 13, reach = 1.5, lunge = 3.5, push = 5 }
+enemy = { blocks = 0, dodges = 0, heavy = 0.3, windup = 0.7, walk = 1.3, run = 3.2, keep = [3, 4.4] }
+surface = "bone"
+voice = "brute"

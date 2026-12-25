@@ -1,0 +1,8 @@
+# A short pistol with a wide mouth. The barrel looks to -Z.
+spawned = true
+mesh.model.file = "models/guns/hand-cannon.glb"
+
+[attached]
+bone = "handslot.r"
+rotation = [0, -90, 0]
+position = [0.18, 0.10, 0]

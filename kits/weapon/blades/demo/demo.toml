@@ -1,0 +1,67 @@
+# All blades, hammers and spears, from the longest to the shortest.
+[entities.sky]
+sky = { mood = "night", sun = [38, 205], ambient = 0.55, occlusion = 1, smoothing = "best" }
+[entities.camera]
+at = [0, 0, 9.3]
+camera.fov = 28
+[entities.board]
+at = [0, 0, -0.1]
+mesh.box.size = [40, 30, 0.2]
+material = { like = "planks", color = "#7a5a40" }
+[entities.lamp]
+at = [-2.47, 2.54, 5.29]
+light = { color = "#ffe6c8", energy = 24.75, range = 18.4 }
+[entities.giant-sword]
+prefab = "blades/giant-sword"
+at = [-3.18, -0.10, 0.15]
+[entities.spear]
+prefab = "blades/spear"
+at = [-2.49, 0.43, 0.16]
+[entities.halberd]
+prefab = "blades/halberd"
+at = [-1.53, 0.51, 0.18]
+[entities.greatsword]
+prefab = "blades/greatsword"
+at = [-0.57, 0.23, 0.16]
+[entities.katana]
+prefab = "blades/katana"
+at = [0.08, 0.35, 0.12]
+[entities.rapier]
+prefab = "blades/rapier"
+at = [0.70, 0.30, 0.22]
+[entities.battle-axe]
+prefab = "blades/battle-axe"
+at = [1.70, 0.52, 0.16]
+[entities.longsword]
+prefab = "blades/longsword"
+at = [2.66, 0.44, 0.11]
+[entities.sword]
+prefab = "blades/sword"
+at = [3.33, 0.44, 0.11]
+[entities.wooden-sword]
+prefab = "blades/wooden-sword"
+at = [-2.90, -1.87, 0.11]
+[entities.mace]
+prefab = "blades/mace"
+at = [-2.18, -1.68, 0.33]
+[entities.club]
+prefab = "blades/club"
+at = [-1.52, -1.85, 0.25]
+[entities.bone-sword]
+prefab = "blades/bone-sword"
+at = [-0.88, -1.79, 0.15]
+[entities.stiletto]
+prefab = "blades/stiletto"
+at = [-0.19, -1.81, 0.10]
+[entities.axe]
+prefab = "blades/axe"
+at = [0.74, -1.73, 0.13]
+[entities.bone-axe]
+prefab = "blades/bone-axe"
+at = [1.45, -1.75, 0.17]
+[entities.dagger]
+prefab = "blades/dagger"
+at = [2.16, -1.75, 0.12]
+[entities.war-hammer]
+prefab = "blades/war-hammer"
+at = [2.82, -1.59, 0.24]

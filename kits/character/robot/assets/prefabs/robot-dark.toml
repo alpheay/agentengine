@@ -1,0 +1,4 @@
+# One of the enemy.
+extends = "robot"
+spawned = true
+look.colors = { paint = "#3d4250", metal = "#7a3038", glow = "#ff4030" }

@@ -1,0 +1,4 @@
+# A golden dog of the farm.
+extends = "husky"
+spawned = true
+look.colors = { fur = "#d99f55", light = "#f7e2bd" }

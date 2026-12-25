@@ -1,0 +1,96 @@
+# A drone with four rotors, made of simple shapes. It stands still like scenery until `move/flight` flies it.
+spawned = true
+body = { kind = "fixed", mass = 12 }
+collider = { friction = 0.1, restitution = 0.3, shape.hull.points = [
+  [-1.05, 0.02, -0.55], [-1.05, 0.26, -0.55], [1.05, 0.02, -0.55], [1.05, 0.26, -0.55],
+  [-1.05, 0.02, 0.6], [-1.05, 0.26, 0.6], [1.05, 0.02, 0.6], [1.05, 0.26, 0.6],
+  [-0.6, 0.02, -1], [-0.6, 0.26, -1], [0.6, 0.02, -1], [0.6, 0.26, -1],
+  [-0.6, 0.02, 1.05], [-0.6, 0.26, 1.05], [0.6, 0.02, 1.05], [0.6, 0.26, 1.05],
+  [-0.3, -0.36, -0.35], [0.3, -0.36, -0.35], [-0.3, -0.36, 0.35], [0.3, -0.36, 0.35],
+  [-0.25, 0.36, -0.4], [0.25, 0.36, -0.4], [-0.25, 0.36, 0.4], [0.25, 0.36, 0.4],
+] }
+
+[parts.body]
+mesh.rounded_box = { size = [0.72, 0.4, 1.2], radius = 0.18 }
+material = { color = "#f2f0ea", roughness = 0.45 }
+
+[parts.body.parts.roof]
+at = [0, 0.16, 0.06]
+mesh.rounded_box = { size = [0.5, 0.22, 0.8], radius = 0.1 }
+material = { color = "#ff7a2f", roughness = 0.45 }
+
+# The camera looks ahead and a little down.
+[parts.body.parts.eye]
+at = [0, -0.05, -0.56]
+mesh.ball.radius = 0.2
+material = { color = "#22262e", roughness = 0.2 }
+[parts.body.parts.lens]
+at = [0, -0.07, -0.69]
+mesh.ball.radius = 0.1
+material = { color = "#0f2a33", emission = "#49d6ff", energy = 1.6 }
+
+[parts.body.parts.arm]
+at = [[-0.42, 0.04, -0.36], [0.42, 0.04, 0.4]]
+transform.rotation = [0, -42, 0]
+mesh.rounded_box = { size = [0.13, 0.11, 0.9], radius = 0.05 }
+material = { color = "#343a45", roughness = 0.6 }
+[parts.body.parts.arm-other]
+at = [[0.42, 0.04, -0.36], [-0.42, 0.04, 0.4]]
+transform.rotation = [0, 42, 0]
+mesh.rounded_box = { size = [0.13, 0.11, 0.9], radius = 0.05 }
+material = { color = "#343a45", roughness = 0.6 }
+
+[parts.body.parts.motor]
+at = [[-0.64, 0.09, -0.58], [0.64, 0.09, -0.58], [-0.64, 0.09, 0.62], [0.64, 0.09, 0.62]]
+mesh.cylinder = { radius = 0.1, height = 0.2 }
+material = { color = "#22262e", roughness = 0.4 }
+
+# The guards: orange in front, so that one sees where it looks.
+[parts.body.parts.guard-front]
+at = [[-0.64, 0.14, -0.58], [0.64, 0.14, -0.58]]
+mesh.torus = { radius = 0.42, thickness = 0.04 }
+material = { color = "#ff7a2f", roughness = 0.45 }
+[parts.body.parts.guard-back]
+at = [[-0.64, 0.14, 0.62], [0.64, 0.14, 0.62]]
+mesh.torus = { radius = 0.42, thickness = 0.04 }
+material = { color = "#343a45", roughness = 0.6 }
+
+[parts.body.parts.rotor-front-left]
+at = [-0.64, 0.21, -0.58]
+transform.rotation = [0, 30, 0]
+mesh.rounded_box = { size = [0.74, 0.02, 0.085], radius = 0.01 }
+material = { color = "#22262e", roughness = 0.5 }
+[parts.body.parts.rotor-front-right]
+at = [0.64, 0.21, -0.58]
+transform.rotation = [0, -50, 0]
+mesh.rounded_box = { size = [0.74, 0.02, 0.085], radius = 0.01 }
+material = { color = "#22262e", roughness = 0.5 }
+[parts.body.parts.rotor-back-left]
+at = [-0.64, 0.21, 0.62]
+transform.rotation = [0, -20, 0]
+mesh.rounded_box = { size = [0.74, 0.02, 0.085], radius = 0.01 }
+material = { color = "#22262e", roughness = 0.5 }
+[parts.body.parts.rotor-back-right]
+at = [0.64, 0.21, 0.62]
+transform.rotation = [0, 65, 0]
+mesh.rounded_box = { size = [0.74, 0.02, 0.085], radius = 0.01 }
+material = { color = "#22262e", roughness = 0.5 }
+
+[parts.body.parts.leg]
+at = [[-0.27, -0.25, 0], [0.27, -0.25, 0]]
+mesh.rounded_box = { size = [0.06, 0.06, 0.75], radius = 0.03 }
+material = { color = "#343a45", roughness = 0.6 }
+[parts.body.parts.foot]
+at = [[-0.25, -0.18, -0.2], [0.25, -0.18, -0.2], [-0.25, -0.18, 0.2], [0.25, -0.18, 0.2]]
+mesh.rounded_box = { size = [0.06, 0.16, 0.06], radius = 0.03 }
+material = { color = "#343a45", roughness = 0.6 }
+
+# Lights: green on the right, red on the left.
+[parts.body.parts.light-left]
+at = [-0.3, 0.02, 0.5]
+mesh.ball.radius = 0.05
+material = { color = "#ff3b30", emission = "#ff3b30", energy = 2 }
+[parts.body.parts.light-right]
+at = [0.3, 0.02, 0.5]
+mesh.ball.radius = 0.05
+material = { color = "#35e06a", emission = "#35e06a", energy = 2 }

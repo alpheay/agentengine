@@ -1,0 +1,5 @@
+# A demon with horns. It charges, and a wall stuns it.
+extends = "flat-dungeon/chort"
+spawned = true
+health = { most = 40, team = "foes" }
+enemy_flat = { does = "charges", speed = 1.1, fast = 7.5, harm = 22, push = 12, windup = 0.6, rest = 1.5, clips = ["idle", "walk", "run", "strike", "hurt", "die"] }

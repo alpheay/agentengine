@@ -1,0 +1,4 @@
+# The white stag that nobody has ever caught.
+extends = "stag"
+spawned = true
+look.colors = { fur = "#eceae6", light = "#ffffff", dark = "#c9c0b4", antlers = "#e8bd52" }

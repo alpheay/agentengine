@@ -1,0 +1,19 @@
+# A bow: hold to draw it, and let go to shoot. The longer, the harder.
+spawned = true
+extends = "bows/bow"
+
+[gun]
+graph = "archer"
+sound = "bow-shoot"
+flash = ""
+glow = "#00000000"
+flies = "shots/arrow"
+mode.Drawn = 32
+muzzle = [0, 0, -0.1]
+harm = 40
+every = 24
+push = 1.5
+spread = 0.1
+recoil = 0
+kick = [0.4, 0]
+magazine = 0

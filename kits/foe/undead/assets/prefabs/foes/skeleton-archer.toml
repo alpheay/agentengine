@@ -1,0 +1,11 @@
+# A skeleton with a hood and a crossbow. It keeps away, and needs a while to load.
+extends = "skeleton-rogue"
+spawned = true
+remove = ["parts.sword"]
+health = { most = 35, team = "foes" }
+enemy = { walk = 1.7, run = 3.8 }
+surface = "bone"
+voice = "bones"
+[parts.gun]
+prefab = "arms/crossbow"
+gun = { harm = 10, spread = 0.4, head = 1 }

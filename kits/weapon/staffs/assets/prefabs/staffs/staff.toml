@@ -1,0 +1,8 @@
+# A staff with a green stone.
+spawned = true
+mesh.model.file = "models/staffs/staff.glb"
+attached.bone = "handslot.r"
+
+[parts.gem]                                     # It shines by itself. Another colour: `parts.gem.material.emission`.
+mesh.model.file = "models/staffs/staff-gem.glb"
+material = { color = "#3f9a5c", emission = "#2fc46a", energy = 0.6, roughness = 0.25 }

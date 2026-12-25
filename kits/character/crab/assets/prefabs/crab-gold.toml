@@ -1,0 +1,4 @@
+# One that is worth something.
+extends = "crab"
+spawned = true
+look.colors = { shell = "#ffc32e", dark = "#b86a14" }

@@ -1,0 +1,6 @@
+# A slime with a spike. Jumping on it hurts, so jump over it.
+extends = "platformer/spiky"
+spawned = true
+collider2 = { layers = "foe", hits = "!hero" }
+health = { most = 10, team = "foes" }
+enemy_flat = { does = "walks", speed = 1.2, stomp = 0, clips = ["idle", "walk", "jump", "hurt", "die"] }

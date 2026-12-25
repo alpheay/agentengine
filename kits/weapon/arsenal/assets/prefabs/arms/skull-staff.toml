@@ -1,0 +1,24 @@
+# A staff that throws balls of fire. They burst, and whoever stood near burns on.
+spawned = true
+extends = "staffs/skull-staff"
+
+[gun]
+graph = "caster"
+shows = "cast"
+aims = ""
+sound = "fireball"
+flash = ""
+glow = "#ff9a3c"
+flies = "shots/fire"
+kind = "fire"
+ailment = { kind = "fire", harm = 5, seconds = 3 }
+muzzle = [0, 0.8, -0.2]
+mode = "Automatic"
+harm = 22
+head = 1
+every = 46
+push = 2.5
+spread = 0
+recoil = 0
+kick = [0.4, 0]
+magazine = 0

@@ -1,0 +1,20 @@
+about = "Two machines to fight: a drone that hovers above you and shoots three times when its light has charged, and a robot whose fists come slowly and whom light blows do not stop."
+tags = ["enemy", "drone", "robot", "machine", "flying", "laser", "science fiction", "space station", "shooter", "combat"]
+world = "space"
+needs = ["system/enemy", "character/drone", "character/robot", "sound/combat", "sound/shots"]
+use = """
+# In a scene, in a game that has the lines of `system/enemy`:
+[entities.robot]
+prefab = "foes/robot"
+at = [0, 0, -12]
+transform.rotation = [0, 180, 0]              # To the player of a new game. Without it it looks to -Z.
+[entities.drone]
+prefab = "foes/drone"
+at = [[-5, 1.4, -14], [5, 1.4, -14]]          # 1.4 metres above the ground. In a fight it finds its height by itself.
+enemy = { hovers = 3 }                        # Higher above you than the others.
+
+# They are of the team "machines". `foes/drone` is best met with a gun or a bow: `system/shoot`, `weapon/arsenal`.
+"""
+
+[picture]
+script = "step 8"

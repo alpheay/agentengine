@@ -1,0 +1,10 @@
+# Another skeleton, with a hood and a crossbow, which has the movements of a pistol.
+extends = "skeleton"
+spawned = true
+remove = ["parts.sword"]
+animator = { model = "models/skeleton-rogue.glb", graph = "gunner" }
+parts.eyes.mesh.model.file = "models/skeleton-rogue-eyes.glb"
+parts.sword.prefab = "bows/bone-crossbow"
+[parts.hood]
+mesh.model.file = "models/skeleton-hood.glb"
+attached = { bone = "head", grows = true }

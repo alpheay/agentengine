@@ -1,0 +1,4 @@
+# The same rogue with the hood over the head: another model with the same bones.
+extends = "rogue"
+spawned = true
+animator.model = "models/rogue-hooded.glb"

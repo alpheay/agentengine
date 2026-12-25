@@ -1,0 +1,8 @@
+# A crab as large as a dog. It goes sideways, pinches with both claws, and hides behind them.
+extends = "crab"
+spawned = true
+health = { most = 45, team = "beasts", armour = 2 }
+guard = { most = 26 }
+fighter = { harm = 7, chain = ["strike", "strike_2"], reach = 1.05, thick = 0.28, lunge = 0.8, trail = "#00000000" }
+enemy = { blocks = 0.7, dodges = 0, heavy = 0.35, walk = 1.6, run = 3, sight = 9, keep = [2.2, 3.2], roams = 3 }
+surface = "stone"

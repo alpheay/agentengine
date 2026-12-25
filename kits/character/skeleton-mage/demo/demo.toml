@@ -1,0 +1,46 @@
+# Three skeletons that cast spells. Their eyes shine.
+[entities.sky]
+prefab = "light-night"
+[entities.land]
+terrain = { size = [150, 150], height = 9, width = 55, flat = 15, seed = 5 }
+terrain_look.theme = "forest"
+parts.forest.prefab = "nature/dead-forest"
+[entities.glade]
+at = [0, 0, 1]
+clearing.radius = 5
+[entities.pumpkin]
+prefab = "nature/pumpkin-face"
+at = [0.65, 0, 0.2]
+transform.rotation = [0, 175, 0]
+on_ground = {}
+[entities.pumpkin-2]
+prefab = "nature/pumpkin-face"
+at = [-3.2, 0, -1.6]
+transform.rotation = [0, 160, 0]
+on_ground = {}
+[entities.lamp-1]
+at = [-2.5, 3, 3.5]
+light = { color = "#c9d6ff", energy = 3, range = 9 }
+[entities.camera]
+at = [0, 0, 6.0]
+on_ground = { offset = 1.4 }
+transform.rotation = [-5, 0, 0]
+camera.fov = 34
+
+[entities.skeleton-mage]
+prefab = "skeleton-mage"
+at = [-0.4, 0, 1.4]
+transform.rotation = [0, 195, 0]
+animator.state = "cast_raise"
+on_ground = {}
+[entities.skeleton-necromancer]
+prefab = "skeleton-necromancer"
+at = [1.65, 0, 0.4]
+transform.rotation = [0, 160, 0]
+animator.state = "cast"
+on_ground = {}
+[entities.skeleton-frost]
+prefab = "skeleton-frost"
+at = [-2.3, 0, -0.8]
+transform.rotation = [0, 165, 0]
+on_ground = {}

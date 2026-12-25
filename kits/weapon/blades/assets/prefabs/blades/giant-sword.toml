@@ -1,0 +1,5 @@
+# A sword as long as its owner, for both hands.
+spawned = true
+mesh.model.file = "models/blades/giant-sword.glb"
+attached.bone = "handslot.r"
+trail = { from = [0, 0.5, 0], to = [0, 2.24, 0], color = "#ffffff99" }

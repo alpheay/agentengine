@@ -1,0 +1,5 @@
+# One that helps.
+extends = "drone"
+spawned = true
+look.colors = { paint = "#3f86d6", glow = "#6fe4ff" }
+parts.light.light.color = "#6fe4ff"

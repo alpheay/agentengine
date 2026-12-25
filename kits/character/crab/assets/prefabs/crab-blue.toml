@@ -1,0 +1,4 @@
+# One from deeper water.
+extends = "crab"
+spawned = true
+look.colors = { shell = "#3c97e8", dark = "#21438c" }

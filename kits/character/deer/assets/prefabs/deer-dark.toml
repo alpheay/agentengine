@@ -1,0 +1,4 @@
+# A darker one, so that a herd is not all alike.
+extends = "deer"
+spawned = true
+look.colors = { fur = "#9a5c36", light = "#ecd3b0", dark = "#6f432a" }

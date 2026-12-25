@@ -1,0 +1,6 @@
+# The arms of a ranger alone, as somebody sees his own. White sleeves and bracers of leather.
+spawned = true
+animator = { model = "models/hands/ranger-hands.glb", graph = "archer" }
+
+[transform]
+position = [0, -1.2, -0.25]                     # Seen from the eye: a little too high, so that one sees what they do.

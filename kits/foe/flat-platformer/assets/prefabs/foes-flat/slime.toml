@@ -1,0 +1,6 @@
+# A slime that goes to and fro. Jump on it.
+extends = "platformer/slime"
+spawned = true
+collider2 = { layers = "foe", hits = "!hero" }
+health = { most = 10, team = "foes" }
+enemy_flat = { does = "walks", speed = 1.2, clips = ["idle", "walk", "jump", "hurt", "die"] }

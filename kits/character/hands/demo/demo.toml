@@ -1,0 +1,36 @@
+# A knight in a hall below the earth, seen through his eyes, and who comes to meet him.
+[entities.sky]
+prefab = "light-dungeon"
+[entities.hall]
+prefab = "dungeon/set"
+at = [-7.5, 0, 3]
+plan.ceiling = true
+plan.rows = """
+##T##T##
+#c....b#
+T......T
+#..oo..#
+#......#
+T......T
+########
+"""
+[entities.camera]
+at = [-0.4, 1.62, -0.2]
+transform.rotation = [-4, 0, 0]
+camera = { fov = 66, near = 0.04 }
+[entities.hands]
+prefab = "hands/knight"
+parent = "camera"
+at = [0.24, -1.19, -0.2]
+transform.rotation = [-6, -3, 13]
+animator.layers.arms.state = "pistol_aim"
+parts.sword = { prefab = "blades/sword" }
+[entities.warrior]
+prefab = "skeleton-warrior"
+at = [-0.9, 0, -3.9]
+transform.rotation = [0, 188, 0]
+animator.layers.arms.state = "block"
+[entities.minion]
+prefab = "skeleton"
+at = [-3.6, 0, -6.4]
+transform.rotation = [0, 210, 0]

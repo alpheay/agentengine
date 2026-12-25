@@ -1,0 +1,62 @@
+# Four robots in a store room of a base.
+[entities.sky]
+prefab = "light-base"
+sky.exposure = -0.05
+[entities.room]
+at = [-10.5, 0, 12]
+prefab = "base/set"
+plan.rows = """
+##Z#=##
+#.....#
+#.....#
+#.....#
+#.....#
+#.....#
+#######
+"""
+[entities.crates]
+prefab = "base/crates"
+at = [-3.5, 0, -4.4]
+transform.rotation = [0, 12, 0]
+[entities.crate]
+prefab = "base/crate"
+at = [[4.6, 0, -3.4]]
+transform.rotation = [0, -20, 0]
+[entities.rack]
+prefab = "base/rack"
+at = [0.9, 0, -5.3]
+[entities.barrel]
+prefab = "base/barrel"
+at = [[3.4, 0, -4.6], [2.7, 0, -5]]
+[entities.lamp]
+at = [[-3, 2.7, 0.5], [3, 2.7, -1.5]]
+light = { color = "#dfeaff", energy = 2.6, range = 9 }
+[entities.key]
+at = [1.5, 2.4, 4.2]
+light = { color = "#fff0dc", energy = 3.4, range = 8, shadow = true }
+
+[entities.robot]
+prefab = "robot"
+at = [-0.35, 0, 0.7]
+transform.rotation = [0, -160, 0]
+animator = { state = "wave", layers.face.state = "happy" }
+[entities.white]
+prefab = "robot-white"
+at = [1.75, 0, -0.9]
+transform.rotation = [0, 165, 0]
+animator = { state = "cheer", layers.face.state = "surprised" }
+[entities.rusty]
+prefab = "robot-rusty"
+at = [-3.05, 0, -1.55]
+transform.rotation = [0, -150, 0]
+animator = { state = "sitting", layers.face.state = "bored" }
+[entities.dark]
+prefab = "robot-dark"
+at = [3.75, 0, -1.9]
+transform.rotation = [0, 150, 0]
+animator = { state = "ground", layers.face.state = "angry" }
+
+[entities.camera]
+at = [0.2, 1.5, 6.4]
+transform.rotation = [-5, 0, 0]
+camera = { fov = 34 }

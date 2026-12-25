@@ -1,0 +1,8 @@
+# A crab as large as a dog. It looks to -Z, and its legs stand at y = 0. `agentengine describe models/crab.glb` lists its
+# movements.
+spawned = true
+animator = { model = "models/crab.glb", graph = "crab" }
+character = { acceleration = 25, step_height = 0.25, mass = 14 }   # The game says where it goes: `character.walk`.
+collider = { shape.capsule = { radius = 0.36, height = 0.8 }, offset = [0, 0.4, 0] }
+turns = { speed = 400, ease = 0.1 }             # Looks where it walks. With `turns.at` it walks to the side like a crab.
+sounds = { jump = "", events = { swing = "whoosh" }, volume = 0.3 }

@@ -1,0 +1,8 @@
+# An ogre with a hammer. Nothing small stops it.
+extends = "flat-dungeon/ogre"
+spawned = true
+health = { most = 120, poise = 25, team = "foes" }
+enemy_flat = { does = "hunts", speed = 0.8, fast = 2.3, reach = 1.5, harm = 32, windup = 0.85, rest = 1.5, push = 15, clips = ["idle", "walk", "run", "strike", "hurt", "die"] }
+[parts.weapon]
+transform2 = { position = [0.7, 0.5], degrees = -20 }
+sprite = { image = "sprites/dungeon/things.webp", frame = "big-hammer", layer = 2, by_y = true, order = 0.4, lighting = "shadowless" }

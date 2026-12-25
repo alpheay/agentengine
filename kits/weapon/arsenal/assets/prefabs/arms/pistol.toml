@@ -1,0 +1,12 @@
+# A pistol: one shot for each pull, and good for everything.
+spawned = true
+extends = "guns/pistol"
+
+[gun]
+graph = "pistol"
+sound = "shoot"
+muzzle = [0, 0.02, -0.31]
+harm = 12
+every = 11
+magazine = 12
+shots = 12

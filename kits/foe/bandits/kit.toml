@@ -1,0 +1,24 @@
+about = "Three people to fight: a barbarian who is slow and hits hard, a ranger who aims at where you run to, and a rogue with two daggers who jumps out of the way."
+tags = ["enemy", "bandit", "human", "barbarian", "ranger", "archer", "rogue", "melee", "bow", "robber", "fantasy", "combat"]
+world = "space"
+needs = ["system/enemy", "character/barbarian", "character/ranger", "character/rogue", "weapon/arsenal", "sound/combat"]
+use = """
+# In a scene, in a game that has the lines of `system/enemy`:
+[entities.barbarian]
+prefab = "foes/barbarian"
+at = [0, 0, -12]
+transform.rotation = [0, 180, 0]              # To the player of a new game. Without it he looks to -Z.
+[entities.ranger]
+prefab = "foes/ranger"
+at = [[-5, 0, -16], [5, 0, -16]]
+enemy = { level = "easy" }                    # Other numbers stand beside the prefab.
+[entities.rogue]
+prefab = "foes/rogue"
+at = [8, 0, -10]
+enemy = { roams = 5 }                         # Strolls around there until he sees somebody.
+
+# All are of the team "foes", as the dead of `foe/undead` are. To let them fight each other: health.team = "bandits"
+"""
+
+[picture]
+script = "step 16"

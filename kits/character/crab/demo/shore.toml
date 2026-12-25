@@ -1,0 +1,46 @@
+# `demo.rs` lets them walk about here. It is a small platform game that plays itself.
+[entities.sky]
+sky = { mood = "day", occlusion = 1, smoothing = "best" }
+[entities.land]
+terrain = { size = [160, 160], kind = "flat", rough = 0.06, height = 6, cell = 0.7, flat = 7, seed = 3, stamps = [
+    { dig = { at = [0, -57], radius = 48, depth = 3, soft = 9 } },
+    { raise = { at = [26, -58], radius = 16, height = 7 } },
+    { raise = { at = [-34, -62], radius = 20, height = 5 } },
+] }
+terrain_look = { theme = "desert", ground = { color = "#f0d7a4", second = "#e6c78e" } }
+[entities.sea]
+at = [0, -0.45, -90]
+water = { size = [400, 180], kind = "choppy", waves = 0.1, color = "#0b6c92", shallow = "#58cdc6", clear = 1.0 }
+
+[entities.crab]
+prefab = "crab"
+at = [3.5, 0, 0]
+transform.rotation = [0, 180, 0]
+turns.at.point = [0, 0, 40]                   # To the camera, so it walks to the side.
+character.walk = [-1.2, 0, 0]
+[entities.crab-blue]
+prefab = "crab-blue"
+at = [-2.5, 0, 0]
+transform.rotation = [0, 180, 0]
+turns.at.point = [0, 0, 40]
+character.walk = [1.5, 0, 0]
+[entities.crab-gold]
+prefab = "crab-gold"
+at = [6, 0, 0]
+transform.rotation = [0, 180, 0]
+turns.at.point = [0, 0, 40]
+character.walk = [-0.8, 0, 0]
+[entities.bee]
+prefab = "bee-red"
+at = [1, 2.2, 0]
+turns.at.entity = "hero"
+[entities.hero]
+prefab = "rogue"
+at = [-6.5, 0, 0]
+transform.rotation = [0, 270, 0]
+character = { walk = [2.6, 0, 0] }
+
+[entities.camera]
+at = [0, 2.6, 10.5]
+transform.rotation = [-7, 0, 0]
+camera.fov = 40

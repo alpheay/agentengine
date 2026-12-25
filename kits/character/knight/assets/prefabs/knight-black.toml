@@ -1,0 +1,10 @@
+# An enemy that nobody forgets: taller, in black steel, with a sword as long as itself.
+extends = "knight"
+spawned = true
+remove = ["parts.shield", "parts.sword"]
+animator.graph = "brute"
+look.colors = { "#d93e43" = "#5b2a86", "#747e82" = "#33363f", "#a5b2b8" = "#565b69", "#41484c" = "#1d1f25" }
+build = { height = 1.12, width = 1.05 }
+parts.helmet.look.colors = { "#7a8489" = "#33363f" }
+parts.visor.look.colors = { "#848f94" = "#3f434e" }
+parts.sword.prefab = "blades/giant-sword"

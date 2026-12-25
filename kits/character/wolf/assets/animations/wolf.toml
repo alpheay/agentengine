@@ -1,0 +1,172 @@
+# How a wolf moves: `animator = { model = "models/wolf.glb", graph = "wolf" }`. The step of the game writes the parameters
+# that it knows, so a `character` or a `walker` is all that somebody needs who only walks around.
+# Code calls the rest: `animator.play("strike", 0.1)`. Also `eat`, `look`, `howl`, `sit`, `hurt`, `hurt_hard`, `die`.
+start = "ground"
+
+[parameters]
+speed = 0.0                                   # Metres per second over the ground.
+ahead = "told"                                # The same to where it looks. Below 0 it goes backwards.
+turning = "told"                              # Degrees per second to the right.
+rising = "told"                               # Metres per second up.
+grounded = true
+patience = 8                                  # After so many seconds it looks around. Give each of a group another one.
+
+# Each way to walk is a state of its own, because the legs move in another order. The clips fit 0.79, 1.8 and 4.95 metres
+# per second, and run from half as fast to twice as fast without a paw that slides.
+[states.ground]
+blend = "ahead"
+clips = { walk_back = -0.32, idle = 0, walk = 0.32 }
+pace = "ahead"
+[states.trot]
+clip = "trot"
+pace = "speed"
+[states.gallop]
+clip = "gallop"
+pace = "speed"
+[states.turn]                                 # On the spot.
+blend = "turning"
+clips = { turn_left = -90, turn_right = 90 }
+pace = "turning"
+
+[states.look]
+clip = "look"
+once = true
+then = "ground"
+[states.eat]                                  # Until it walks or is told something else.
+clip = "eat"
+[states.howl]
+clip = "howl"
+once = true
+then = "ground"
+walk = 0
+[states.sit]
+clip = "sit"
+once = true
+then = "sitting"
+[states.sitting]
+clip = "sitting"
+
+[states.strike]                               # It rises, comes down on its forepaws and bites.
+clip = "strike"
+once = true
+then = "ground"
+walk = 0
+[states.hurt]
+clip = "hurt"
+once = true
+then = "ground"
+walk = 0.3
+[states.hurt_hard]
+clip = "hurt_hard"
+once = true
+then = "ground"
+walk = 0
+[states.die]
+clip = "die"
+once = true
+stays = true                                  # Until `animator.stand_up("ground", 0.3)`.
+walk = 0
+
+[states.jump]
+clip = "jump"
+once = true
+then = "fall"
+[states.fall]
+clip = "fall"
+[states.land]
+clip = "land"
+once = true
+then = "ground"
+
+# It bends into a curve: neck, head and tail, on top of whatever the legs do.
+[layers.bend]
+additive = true
+start = "bend"
+[states.bend]
+layer = "bend"
+blend = "turning"
+clips = { bend_left = -160, bend_none = 0, bend_right = 160 }
+once = true
+
+[clips.turn_left]
+pace = 90
+gait = true
+[clips.turn_right]
+pace = 90
+gait = true
+[clips.strike]
+windows = { hit = [0.48, 0.76], cancel = [0.95, 1.33] }
+events = { swing = 0.4 }
+[clips.howl]
+events = { howl = 0.55 }                       # Its sound is in `sounds` of the prefab.
+
+[[transitions]]                               # The first one whose condition holds.
+from = ["ground", "trot", "gallop", "turn", "look", "eat", "howl", "sit", "sitting"]
+to = "jump"
+when = "not grounded and rising > 0.5"
+fade = 0.08
+[[transitions]]
+from = ["ground", "trot", "gallop", "turn", "look", "eat", "howl", "sit", "sitting"]
+to = "fall"
+when = "not grounded and rising < -2"
+fade = 0.2
+[[transitions]]                               # Whoever goes on running does not stop to land.
+from = ["jump", "fall"]
+to = "gallop"
+when = "grounded and speed > 3.2 and time > 0.05"
+fade = 0.12
+[[transitions]]
+from = ["jump", "fall"]
+to = "ground"
+when = "grounded and speed > 0.3 and speed < 1.4 and time > 0.05"
+fade = 0.12
+[[transitions]]
+from = ["jump", "fall"]
+to = "land"
+when = "grounded and time > 0.05"
+fade = 0.06
+[[transitions]]
+from = "land"
+to = "ground"
+when = "speed > 0.3 and time > 0.1"
+fade = 0.2
+[[transitions]]
+from = ["ground", "trot"]
+to = "gallop"
+when = "speed > 3.5"
+fade = 0.2
+[[transitions]]
+from = "ground"
+to = "trot"
+when = "speed > 1.4 and ahead > 0"
+fade = 0.2
+[[transitions]]
+from = "gallop"
+to = "trot"
+when = "speed < 3"
+fade = 0.25
+[[transitions]]
+from = "trot"
+to = "ground"
+when = "speed < 1.1 or ahead < 0"
+fade = 0.25
+[[transitions]]
+from = ["ground", "look", "eat"]
+to = "turn"
+when = "speed < 0.15 and (turning > 30 or turning < -30)"
+fade = 0.15
+[[transitions]]
+from = "turn"
+to = "ground"
+when = "speed > 0.2 or (turning < 15 and turning > -15)"
+fade = 0.25
+[[transitions]]
+from = "ground"
+to = "look"
+when = "speed < 0.05 and time > patience"
+fade = 0.4
+[[transitions]]
+from = ["look", "eat", "sit", "sitting"]
+to = "ground"
+when = "speed > 0.15"
+fade = 0.3

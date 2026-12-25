@@ -1,0 +1,6 @@
+# An eagle. It hovers, swoops at whoever is below it, and flies home again. Its origin is its middle.
+extends = "pixel/eagle"
+spawned = true
+collider2 = { layers = "foe", hits = "!hero" }
+health = { most = 10, team = "foes" }
+enemy_flat = { does = "swoops", speed = 1.6, fast = 9, windup = 0.55, sight = 6, range = 2.5, height = 0.8, leash = 10, clips = ["idle", "walk", "strike", "hurt", "die"] }

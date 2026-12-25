@@ -1,0 +1,43 @@
+# All shields.
+[entities.sky]
+sky = { mood = "night", sun = [38, 205], ambient = 0.55, occlusion = 1, smoothing = "best" }
+[entities.camera]
+at = [0, 0, 5.7]
+camera.fov = 28
+[entities.board]
+at = [0, 0, -0.1]
+mesh.box.size = [40, 30, 0.2]
+material = { like = "planks", color = "#7a5a40" }
+[entities.lamp]
+at = [-1.62, 1.69, 3.47]
+light = { color = "#ffe6c8", energy = 12, range = 12.0 }
+[entities.heater]
+prefab = "shields/heater"
+at = [-1.96, 0.71, 0.18]
+[entities.round]
+prefab = "shields/round"
+at = [-1.03, 0.68, 0.18]
+[entities.kite]
+prefab = "shields/kite"
+at = [-0.05, 0.77, 0.18]
+[entities.spikes]
+prefab = "shields/spikes"
+at = [0.98, 0.71, 0.18]
+[entities.tower]
+prefab = "shields/tower"
+at = [1.96, 0.68, 0.18]
+[entities.wall]
+prefab = "shields/wall"
+at = [-1.78, -0.68, 0.19]
+[entities.buckler]
+prefab = "shields/buckler"
+at = [-0.85, -0.63, 0.18]
+[entities.wooden]
+prefab = "shields/wooden"
+at = [0.03, -0.68, 0.18]
+[entities.skull]
+prefab = "shields/skull"
+at = [0.95, -0.68, 0.20]
+[entities.worn]
+prefab = "shields/worn"
+at = [1.86, -0.68, 0.10]

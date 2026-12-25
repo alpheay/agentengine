@@ -1,0 +1,7 @@
+# A shield of the undead with a skull on it.
+spawned = true
+mesh.model.file = "models/shields/skull.glb"
+
+[attached]
+bone = "handslot.l"
+position = [0, 0, 0.15]

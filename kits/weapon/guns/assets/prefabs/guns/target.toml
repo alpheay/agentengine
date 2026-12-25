@@ -1,0 +1,4 @@
+# A target to hang up. It is seen from both sides, along X.
+spawned = true
+mesh.model.file = "models/guns/target.glb"
+solid = {}

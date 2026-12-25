@@ -1,0 +1,20 @@
+[package]
+name = "kits"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Shows and tests the finished pieces that games can take. No crate and no game depends on it"
+
+[dependencies]
+agentengine-game = { workspace = true, features = ["remote", "physics", "physics-flat"] }
+image.workspace = true
+toml.workspace = true
+
+[build-dependencies]
+toml.workspace = true
+
+# Not those of the workspace: the pieces become a part of games that allow nothing.
+[lints.rust]
+unsafe_code = "deny"
+unused_must_use = "deny"

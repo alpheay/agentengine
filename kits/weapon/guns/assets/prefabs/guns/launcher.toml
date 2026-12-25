@@ -1,0 +1,10 @@
+# A thick tube for grenades, for both hands. The barrel looks to -Z.
+spawned = true
+mesh.model.file = "models/guns/launcher.glb"
+
+[attached]
+bone = "handslot.r"
+rotation = [0, -90, 0]
+position = [0.31, 0.11, 0]
+second = "hand.l"                               # Holds on here, whatever the clip does.
+second_at = [0, -0.12, -0.1]

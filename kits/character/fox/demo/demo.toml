@@ -1,0 +1,35 @@
+# A fox and its variants on a meadow.
+[entities.sky]
+sky = { mood = "day", occlusion = 1, smoothing = "best" }
+[entities.land]
+terrain = { size = [160, 160], kind = "flat", rough = 0, rim = 14, seed = 4 }
+terrain_look = { theme = "meadow" }
+[entities.meadow]
+parent = "land"
+grass = { height = 0.08, width = 0.03, density = 90, flowers = 2.0, radius = 14 }
+[entities.trees]
+parent = "land"
+at = [0, 0, -34]
+scatter = { plant = "birch", density = 1.2, spacing = 4.5, radius = 22 }
+[entities.camera]
+at = [0.05, 0, 2.55]
+on_ground = { offset = 0.62 }
+transform.rotation = [-7, 0, 0]
+camera.fov = 30
+[entities.fox]
+prefab = "fox"
+at = [0.0, 0, 0.35]
+transform.rotation = [0, -128, 0]
+on_ground = {}
+[entities.fox-white]
+prefab = "fox-white"
+at = [-0.95, 0, -0.75]
+transform.rotation = [0, -172, 0]
+on_ground = {}
+animator.state = "sitting"
+[entities.fox-dark]
+prefab = "fox-dark"
+at = [1.05, 0, -0.95]
+transform.rotation = [0, 150, 0]
+on_ground = {}
+animator.state = "eat"

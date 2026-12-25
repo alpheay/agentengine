@@ -1,0 +1,4 @@
+# A brown cow with a light face and legs.
+extends = "cow"
+spawned = true
+look.colors = { fur = "#c98750", patches = "#b06f3e", muzzle = "#e6b39b" }

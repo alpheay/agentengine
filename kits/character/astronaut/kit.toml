@@ -1,0 +1,37 @@
+about = "Somebody in a suit for space: a ball of glass over the head, air on the back, and a face that is seen. Walks, runs, jumps, works, waves and shoots as all persons do. Three more colours: blue, orange and a dark one for the other side."
+tags = ["person", "astronaut", "space", "sci-fi", "suit", "helmet", "human", "hero", "station", "moon"]
+world = "space"
+needs = ["animation/person"]
+use = """
+# In a scene. The player of a new game becomes one with this `prefab` in place of its `character`, `animator`, `turns`
+# and `sounds`.
+[entities.hero]
+prefab = "astronaut"                        # Or `astronaut-blue`, `astronaut-orange`, `astronaut-dark`.
+at = [0, 0, 0]
+# Another head under the glass, 1 to 4: `parts.head.mesh.model.file = "models/astronaut-head-2.glb"`.
+# Your colours: `agentengine describe models/astronaut.glb` lists them for `look.colors`. The collar, the pack and its
+# tanks have a `material.color` of their own: `parts.pack.parts.tank.material.color = "#40b070"`.
+# On a moon everybody falls slowly: `character.gravity_scale = 0.3`.
+
+// In `step`, before `step.physics`. It turns, walks, jumps and lands by itself, with the sounds of its feet:
+if let Some(hero) = self.world.find("hero") {
+    self.world.get_mut::<Character>(hero).unwrap().walk = Vec3::new(0., 0., -4.);    // Metres per second.
+}
+
+// When it does something, once, by a name of the graph `adventurer`: `wave`, `dig`, `interact`, `pick_up`, `jump`:
+self.world.get_mut::<Animator>(hero).unwrap().play("wave", 0.15);
+
+# With a gun of `weapon/guns` it has another graph: `animator.graph = "gunner"` and `parts.gun.prefab = "guns/rifle"`.
+"""
+
+[picture]
+script = "step 30"
+
+[[from]]
+files = ["assets/models"]
+title = "KayKit Adventurers 2.0"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/kaykit-adventurers"
+date = "2026-12-24"
+changed = "the knight without cloak and helmet, and four heads, turned to -Z, scaled to 0.8, fewer bones, no clips, pictures of 128 texels"

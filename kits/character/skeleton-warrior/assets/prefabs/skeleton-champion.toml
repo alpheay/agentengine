@@ -1,0 +1,13 @@
+# A leader: a third taller, in gold and blue, with blue eyes.
+extends = "skeleton-warrior"
+spawned = true
+remove = ["parts.shield", "parts.axe"]
+animator.graph = "brute"
+look.colors = { "#717272" = "#c79a3e", "#979d9e" = "#ecd07a", "#66233b" = "#25406e" }
+build = { height = 1.33, width = 1.05, head = 0.9 }
+collider.shape.capsule = { radius = 0.45, height = 2.2 }
+collider.offset = [0, 1.1, 0]
+parts.eyes.material.emission = "#4ab8ff"
+parts.glow.light.color = "#4ab8ff"
+parts.helmet.look.colors = { "#646565" = "#c79a3e", "#6d233c" = "#25406e" }
+parts.axe.prefab = "blades/battle-axe"

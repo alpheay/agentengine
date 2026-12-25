@@ -1,0 +1,6 @@
+# A frog that hops towards whoever it sees.
+extends = "platformer/frog"
+spawned = true
+collider2 = { layers = "foe", hits = "!hero" }
+health = { most = 10, team = "foes" }
+enemy_flat = { does = "hops", height = 1.9, rest = 0.9, clips = ["idle", "walk", "jump", "fall", "land", "hurt", "die"] }

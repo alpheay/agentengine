@@ -1,0 +1,61 @@
+# Blasters from the longest to the shortest, grenades and a target.
+[entities.sky]
+sky = { mood = "night", sun = [38, 205], ambient = 0.55, occlusion = 1, smoothing = "best" }
+[entities.camera]
+at = [0, 0, 5.85]
+camera.fov = 28
+[entities.board]
+at = [0, 0, -0.1]
+mesh.box.size = [40, 30, 0.2]
+material = { like = "hull", color = "#6f7d92" }
+[entities.lamp]
+at = [-1.62, 1.44, 3.47]
+light = { color = "#ffe6c8", energy = 12, range = 12.0 }
+[entities.sniper]
+prefab = "guns/sniper"
+at = [-1.36, 0.67, 0.16]
+transform.rotation = [0, 90, 0]
+[entities.rifle]
+prefab = "guns/rifle"
+at = [0.27, 0.67, 0.16]
+transform.rotation = [0, 90, 0]
+[entities.minigun]
+prefab = "guns/minigun"
+at = [1.63, 0.67, 0.16]
+transform.rotation = [0, 90, 0]
+[entities.launcher]
+prefab = "guns/launcher"
+at = [-1.89, -0.06, 0.16]
+transform.rotation = [0, 90, 0]
+[entities.shotgun]
+prefab = "guns/shotgun"
+at = [-0.78, -0.06, 0.16]
+transform.rotation = [0, 90, 0]
+[entities.smg]
+prefab = "guns/smg"
+at = [0.27, -0.07, 0.15]
+transform.rotation = [0, 90, 0]
+[entities.hand-cannon]
+prefab = "guns/hand-cannon"
+at = [1.22, -0.07, 0.16]
+transform.rotation = [0, 90, 0]
+[entities.pistol]
+prefab = "guns/pistol"
+at = [2.12, -0.01, 0.15]
+transform.rotation = [0, 90, 0]
+[entities.grenade]
+prefab = "guns/grenade"
+at = [-0.96, -0.86, 0.20]
+[entities.canister]
+prefab = "guns/canister"
+at = [-0.43, -0.88, 0.17]
+[entities.magazine]
+prefab = "guns/magazine"
+at = [-0.01, -0.89, 0.15]
+[entities.dart]
+prefab = "guns/dart"
+at = [0.34, -0.76, 0.08]
+[entities.target]
+prefab = "guns/target"
+at = [0.86, -0.73, 0.12]
+transform.rotation = [0, 90, 0]

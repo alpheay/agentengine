@@ -1,0 +1,6 @@
+# A bee that flies to and fro, up and down.
+extends = "platformer/bee"
+spawned = true
+collider2 = { layers = "foe", hits = "!hero" }
+health = { most = 10, team = "foes" }
+enemy_flat = { does = "waves", speed = 2.2, height = 1.6, range = 4, clips = ["idle", "walk", "strike", "hurt", "die"] }

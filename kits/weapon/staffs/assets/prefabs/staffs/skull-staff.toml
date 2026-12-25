@@ -1,0 +1,7 @@
+# A staff of the undead with the skull of a goat.
+spawned = true
+mesh.model.file = "models/staffs/skull-staff.glb"
+
+[attached]
+bone = "handslot.r"
+rotation = [0, 180, 0]

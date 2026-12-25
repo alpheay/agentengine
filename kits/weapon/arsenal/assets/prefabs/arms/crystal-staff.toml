@@ -1,0 +1,23 @@
+# A staff that throws slow balls of magic. They seek the nearest enemy.
+spawned = true
+extends = "staffs/crystal-staff"
+
+[gun]
+graph = "caster"
+shows = "cast"
+aims = ""
+sound = "spell"
+flash = ""
+glow = "#a97cff"
+flies = "shots/magic"
+kind = "magic"
+muzzle = [0, 0.8, -0.2]
+mode = "Automatic"
+harm = 28
+head = 1
+every = 34
+push = 2
+spread = 0
+recoil = 0
+kick = [0.3, 0]
+magazine = 0

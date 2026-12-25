@@ -1,0 +1,4 @@
+# One from the cold.
+extends = "bee"
+spawned = true
+look.colors = { fur = "#59c6ee", stripes = "#22304f" }

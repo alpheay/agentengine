@@ -1,0 +1,107 @@
+# A car park with one of each, and some in other colors.
+[entities.sky]
+prefab = "light-day"
+sky.sun = [42, 140]
+
+[entities.ground]
+at = [0, -0.5, 0]
+mesh.box.size = [120, 1, 120]
+material = "lawn"
+solid = {}
+
+[entities.asphalt]
+at = [0, -0.44, 0]
+mesh.box.size = [30, 1, 15]
+material = "asphalt"
+solid = {}
+surface = "stone"
+
+[entities.line]
+at = { line = 11, from = [-13.75, 0.065, 4.2], to = [13.75, 0.065, 4.2] }
+mesh.box.size = [0.12, 0.01, 5.4]
+material.color = "#e8e6dc"
+[entities.line-back]
+at = { line = 6, from = [-13.75, 0.065, -3.6], to = [13.75, 0.065, -3.6] }
+mesh.box.size = [0.12, 0.01, 5.4]
+material.color = "#e8e6dc"
+
+[entities.kerb]
+at = [[0, 0.06, 7.6], [0, 0.06, -7.6]]
+mesh.rounded_box = { size = [30.4, 0.36, 0.4], radius = 0.06 }
+material.color = "#cfcabd"
+[entities.kerb-side]
+at = [[-15.1, 0.06, 0], [15.1, 0.06, 0]]
+mesh.rounded_box = { size = [0.4, 0.36, 15.6], radius = 0.06 }
+material.color = "#cfcabd"
+
+[entities.racer]
+prefab = "car/racer"
+at = [-12.4, 0.06, 4.4]
+[entities.prototype]
+prefab = "car/prototype"
+at = [-9.6, 0.06, 4.4]
+[entities.coupe]
+prefab = "car/coupe"
+at = [-6.9, 0.06, 4.4]
+[entities.police]
+prefab = "car/police"
+at = [-4.1, 0.06, 4.4]
+[entities.taxi]
+prefab = "car/taxi"
+at = [-1.4, 0.06, 4.4]
+[entities.pickup]
+prefab = "car/pickup"
+at = [1.4, 0.06, 4.4]
+[entities.blue]
+prefab = "car/coupe"
+at = [4.1, 0.06, 4.4]
+parts.body.look.colors = { "#ef6545" = "#3f7fd6" }
+[entities.green]
+prefab = "car/racer"
+at = [6.9, 0.06, 4.4]
+parts.body.look.colors = { "#e35e49" = "#3fa66b" }
+[entities.white]
+prefab = "car/pickup"
+at = [9.6, 0.06, 4.4]
+parts.body.look.colors = { "#41ab7b" = "#e9e4d8" }
+[entities.yellow]
+prefab = "car/prototype"
+at = [12.4, 0.06, 4.4]
+parts.body.look.colors = { "#5e72c9" = "#f0b93a" }
+
+[entities.kart]
+prefab = "car/kart"
+at = [-11, 0.06, -3.4]
+[entities.oodi]
+prefab = "car/kart-oodi"
+at = [-5.5, 0.06, -3.4]
+[entities.ooli]
+prefab = "car/kart-ooli"
+at = [0, 0.06, -3.4]
+[entities.oopi]
+prefab = "car/kart-oopi"
+at = [5.5, 0.06, -3.4]
+[entities.oozi]
+prefab = "car/kart-oozi"
+at = [11, 0.06, -3.4]
+
+[entities.trees]
+parent = "ground"
+scatter = { plant = "tree", density = 0.5, spacing = 5 }
+[entities.bushes]
+parent = "ground"
+scatter = { plant = "bush", density = 0.5, spacing = 2, seed = 4 }
+[entities.lot]
+clearing = { size = [36, 26] }
+
+[entities.camera]
+camera = { fov = 36 }
+at = [-12.5, 3.4, -12.5]
+transform.rotation = [-11, 214, 0]
+
+# Somebody who cannot decide.
+[entities.buyer]
+prefab = "ranger"
+at = [-3, 0.06, -4.6]
+transform.rotation = [0, 40, 0]
+animator.state = "wave"

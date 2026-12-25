@@ -1,0 +1,79 @@
+about = "Eighteen things to strike with: swords from a dagger to one as long as its owner, axes, hammers, a mace, a club, a spear, a halberd, and two worn blades of the undead. Each is ready for a hand and for the ground."
+tags = ["sword", "axe", "dagger", "hammer", "mace", "spear", "halberd", "katana", "rapier", "melee", "weapon", "fantasy"]
+world = "space"
+use = """
+# In the hand of a person, in a scene or prefab. It knows its place, `handslot.r`:
+[entities.hero]
+prefab = "knight"
+remove = ["parts.sword"]                    # The one that the knight has already.
+parts.sword.prefab = "blades/axe"
+
+# The others: blades/sword, longsword, katana, rapier, wooden-sword, dagger, stiletto, bone-sword, axe, bone-axe, mace,
+# club, war-hammer. For both hands, with the graph `brute`: blades/greatsword, giant-sword, battle-axe, halberd, spear.
+
+# Each strike leaves a soft streak in the air, `trail`, from the hand to the tip. Another colour, or none:
+# `parts.sword = { prefab = "blades/axe", trail.color = "#7fd0ffcc" }`, `remove = ["trail"]`.
+
+# On the ground:
+[entities.found]
+prefab = "blades/axe"
+at = [2, 0.1, 0]
+transform.rotation = [90, 0, 0]
+
+// In `step`, to take it into the hand: as a part of the figure it goes to its place by itself.
+if let (Some(hero), Some(found)) = (self.world.find("hero"), self.world.find("found")) {
+    self.world.attach(found, Some(hero)).unwrap();
+}
+"""
+
+[picture]
+scene = "demo"
+script = "step 30"
+
+[[from]]
+files = [
+    "assets/models/blades/sword.glb",
+    "assets/models/blades/greatsword.glb",
+    "assets/models/blades/dagger.glb",
+    "assets/models/blades/axe.glb",
+    "assets/models/blades/battle-axe.glb",
+]
+title = "KayKit Adventurers 2.0"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/kaykit-adventurers"
+date = "2026-12-24"
+changed = "turned, scaled for the persons, one mesh, a picture of 128 texels"
+
+[[from]]
+files = [
+    "assets/models/blades/wooden-sword.glb",
+    "assets/models/blades/longsword.glb",
+    "assets/models/blades/katana.glb",
+    "assets/models/blades/rapier.glb",
+    "assets/models/blades/giant-sword.glb",
+    "assets/models/blades/stiletto.glb",
+    "assets/models/blades/war-hammer.glb",
+    "assets/models/blades/mace.glb",
+    "assets/models/blades/club.glb",
+    "assets/models/blades/spear.glb",
+    "assets/models/blades/halberd.glb",
+]
+title = "KayKit Fantasy Weapons Bits 1.0"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/fantasy-weapons-bits"
+date = "2026-12-24"
+changed = "turned, scaled for the persons, one mesh, a picture of 128 texels"
+
+[[from]]
+files = [
+    "assets/models/blades/bone-sword.glb",
+    "assets/models/blades/bone-axe.glb",
+]
+title = "KayKit Skeletons 1.1"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/kaykit-skeletons"
+date = "2026-12-24"
+changed = "turned, scaled for the persons, one mesh, a picture of 128 texels"

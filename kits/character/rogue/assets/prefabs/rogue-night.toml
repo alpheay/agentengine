@@ -1,0 +1,8 @@
+# For work at night. `agentengine describe models/rogue-hooded.glb` lists its colours.
+extends = "rogue-hooded"
+spawned = true
+remove = ["parts.dagger", "parts.second"]
+look.colors = { "#009357" = "#4a3f78", "#a05e46" = "#4b4148", "#65574e" = "#35323c" }
+build = { width = 0.94, legs = 1.04 }
+parts.dagger.prefab = "blades/stiletto"
+parts.second.prefab = "blades/stiletto"

@@ -1,0 +1,17 @@
+about = "A finished boss, twice as tall as a man, with three phases and seven attacks that one can see coming: a sweep, a slam, a charge, a leap, bones out of the ground, rings to run through, and his guard."
+tags = ["boss", "enemy", "skeleton", "king", "undead", "dungeon", "phase", "telegraph", "fantasy", "combat"]
+world = "space"
+needs = ["system/boss", "foe/undead", "feel/numbers", "sound/combat", "sound/ui", "sound/world"]
+use = """
+# In a scene, in a game that has the lines of `system/enemy` and of `system/boss`:
+[entities.king]
+prefab = "foes/bone-king"
+at = [0, 0, -14]
+
+# He begins when he has noticed somebody. What he does is in assets/bosses/bone-king.toml: every number of it is yours to
+# change. For a harder fight: enemy = { level = "hard" } and health.most = 800
+# He needs about 14 by 12 metres of flat ground. A hall of `level/dungeon`: plan.legend = { K = "foes/bone-king" }
+"""
+
+[picture]
+script = "step 16"

@@ -1,0 +1,4 @@
+# One that is angry.
+extends = "bee"
+spawned = true
+look.colors = { fur = "#f0502c", stripes = "#2b1a24", wings = "#ffd9c4" }

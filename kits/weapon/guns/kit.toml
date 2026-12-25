@@ -1,0 +1,44 @@
+about = "Eight chunky blasters from a pistol to a gun with many barrels, two grenades, a magazine, a dart and a target. Those for both hands keep the left hand in its place."
+tags = ["gun", "blaster", "pistol", "rifle", "shotgun", "sniper", "minigun", "grenade", "shooter", "ranged", "weapon", "toy"]
+world = "space"
+use = """
+# In the hand of a person, in a scene or prefab. The barrel looks to -Z:
+[entities.hero]
+prefab = "ranger"
+animator.graph = "gunner"                   # Has the movements: `aim`, `shoot`, `reload`.
+remove = ["parts.bow", "parts.quiver"]
+parts.gun.prefab = "guns/rifle"             # Both hands. Also guns/shotgun, sniper, minigun, launcher.
+# For one hand: guns/pistol, hand-cannon, smg. To throw: guns/grenade, canister.
+# Other colours: `parts.gun.look.colors = { "#875dd3" = "#4a5a3a" }`. `agentengine describe` lists them.
+
+# In front of the eyes of the player. The camera is the one that is there already:
+[entities.camera]
+parts.gun = { prefab = "guns/rifle", remove = ["attached"], at = [0.34, -0.42, -0.85] }
+"""
+
+[picture]
+scene = "demo"
+script = "step 30"
+
+[[from]]
+files = [
+    "assets/models/guns/pistol.glb",
+    "assets/models/guns/hand-cannon.glb",
+    "assets/models/guns/smg.glb",
+    "assets/models/guns/rifle.glb",
+    "assets/models/guns/shotgun.glb",
+    "assets/models/guns/sniper.glb",
+    "assets/models/guns/minigun.glb",
+    "assets/models/guns/launcher.glb",
+    "assets/models/guns/grenade.glb",
+    "assets/models/guns/canister.glb",
+    "assets/models/guns/magazine.glb",
+    "assets/models/guns/dart.glb",
+    "assets/models/guns/target.glb",
+]
+title = "Blaster Kit 2.1"
+author = "Kenney"
+licence = "CC0-1.0"
+source = "https://kenney-assets.itch.io/blaster-kit"
+date = "2026-12-24"
+changed = "turned, scaled for the persons, one mesh, a picture of 128 texels"

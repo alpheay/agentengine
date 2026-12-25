@@ -1,0 +1,55 @@
+about = "How people move: walking in all directions, jumps, dodges, strikes, blocks, bows, guns, spells, work and rest. 134 clips in one file for all figures with the same bones, nine graphs that share their names, and a dummy to try them on."
+tags = ["person", "clips", "graph", "walk", "run", "strike", "dodge", "fight", "human", "movement"]
+world = "space"
+made = "The clips by art/person.py, person.toml and `tidy`, the graphs by art/graphs.py."
+use = """
+# In a scene or prefab. The graphs: adventurer, fighter (sword and shield), brute (both hands on one weapon), rogue (a
+# dagger in each hand), archer, gunner (a rifle), pistol, caster (a staff), skeleton. Good speeds: 1.2 crouched, 1.6
+# walking, 4 running, 6 sprinting. The `character` and `turns` tell the figure how to walk, jump and land.
+[entities.hero]
+character = {}
+animator = { model = "dummy.glb", graph = "fighter" }
+turns = { at = "camera", ease = 0.12 }          # Looks where the camera does. Without `at` where it goes.
+feet = { stay = true }
+sounds = {}
+
+// In src/state.rs, in `step`, once when it should happen. All graphs know `roll`, `punch`, `die` ..:
+let hero = self.world.find("hero").unwrap();
+let animator = self.world.get_mut::<Animator>(hero).unwrap();
+animator.play("strike", 0.08);                  // The whole body, and back by itself. Then `strike_2` and `strike_3`.
+animator.play_on("arms", "block", 0.1);         // The arms alone, while the legs walk, until `stop_on("arms", 0.15)`.
+animator.play_once_on("arms", "hurt", 0.05);    // The arms alone, once.
+// `animator.is_in("hit")` while a blow counts, "cancel" when the next may begin, "safe" in a dodge, "release" for an
+// arrow. In a dodge the game moves the body: about 7 metres per second while it is "safe", 6 in a `roll`.
+// The files in assets/animations name all states, and say what the game has to do for climbing, swimming and sitting.
+"""
+
+[picture]
+script = "step 131"
+
+[[from]]
+files = ["assets/animations/person.glb", "assets/models/dummy.glb"]
+title = "KayKit Character Animations 1.1"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/kaykit-character-animations"
+date = "2026-12-24"
+changed = "other names, turned to -Z, scaled to 0.8, blows that come sooner, walks to the side, fewer keys"
+
+[[from]]
+files = ["assets/animations/person.glb"]
+title = "Universal Animation Library"
+author = "Quaternius"
+licence = "CC0-1.0"
+source = "https://quaternius.com/packs/universalanimationlibrary.html"
+date = "2026-12-24"
+changed = "crouching, swimming, rolling, pushing, talking and dancing, brought onto these bones"
+
+[[from]]
+files = ["assets/animations/person.glb"]
+title = "Universal Animation Library 2"
+author = "Quaternius"
+licence = "CC0-1.0"
+source = "https://quaternius.com/packs/universalanimationlibrary2.html"
+date = "2026-12-24"
+changed = "strikes, a parry, slides, falls, carrying and work on a field, brought onto these bones"

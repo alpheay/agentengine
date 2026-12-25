@@ -1,0 +1,8 @@
+# Green eyes and mossy bones, and no weapon. `agentengine describe models/skeleton.glb` lists its colours.
+extends = "skeleton"
+spawned = true
+remove = ["parts.sword"]
+look.colors = { "#deba96" = "#a9b98a", "#f5e9dd" = "#d5e0bd", "#ab6c4f" = "#5d6b45" }
+build = { height = 0.94, head = 1.08, arms = 1.06 }
+parts.eyes.material.emission = "#62ff5a"
+parts.glow.light.color = "#62ff5a"

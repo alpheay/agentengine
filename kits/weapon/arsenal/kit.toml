@@ -1,0 +1,31 @@
+about = "Fourteen weapons that shoot as they should, each with its numbers, movements, sound and light: pistol, hand cannon, smg, rifle, shotgun, sniper, minigun, launcher, two bows, two crossbows, and staffs of magic and fire."
+tags = ["gun", "pistol", "rifle", "shotgun", "sniper", "minigun", "grenade launcher", "bow", "crossbow", "staff", "magic", "weapon", "ammunition", "shooter", "ranged", "loadout"]
+world = "space"
+needs = ["system/shoot", "weapon/guns", "weapon/bows", "weapon/staffs"]
+use = """
+# In a scene. `system/shoot` says which lines of code make them shoot: `agentengine kits system/shoot`.
+[entities.hero]
+prefab = "ranger"                       # Or another person of `character/..`. Take the weapon out that it has already.
+remove = ["parts.bow"]
+parts.gun = { prefab = "arms/rifle", gun = { player = true, at = "Camera" } }
+[entities.guard]
+prefab = "skeleton"
+at = [0, 0, -12]
+remove = ["parts.sword"]
+health = { most = 40, team = "bones" }
+parts.gun = { prefab = "arms/crossbow", gun.at = { Entity = "hero" } }
+
+# arms/pistol, hand-cannon, smg, rifle, shotgun, sniper, minigun, launcher, bow, longbow, crossbow, heavy-crossbow,
+# crystal-staff, skull-staff. Each brings its movements along, so `animator.graph` needs no change.
+# Other numbers stand beside it: `gun = { harm = 20, mode.Burst = 3, spare = 60 }`.
+# Harm of a hit, and in a second for whoever always hits, before it has to be loaded:
+#   pistol 12, 65        hand-cannon 34, 78   smg 6, 90            rifle 10, 100          minigun 4, 120
+#   shotgun 63, 90 near  sniper 80, 69        launcher 70, 84      crystal-staff 28, 49   skull-staff 22, 29 and fire
+#   bow 40, 43           longbow 65, 50       crossbow 45, 44      heavy-crossbow 90, 50
+
+// Change the weapon in the game. The old one is put away and keeps its shots:
+shoot::take(&mut self.world, step, hero, "arms/shotgun");
+"""
+
+[picture]
+script = "step 66"

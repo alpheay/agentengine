@@ -1,0 +1,7 @@
+# A small shield of iron.
+spawned = true
+mesh.model.file = "models/shields/buckler.glb"
+
+[attached]
+bone = "handslot.l"
+position = [0, 0, 0.15]

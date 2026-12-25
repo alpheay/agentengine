@@ -1,0 +1,14 @@
+# A fox. It looks to -Z, and its feet stand at y = 0. `agentengine describe models/fox.glb` lists its movements.
+spawned = true
+animator = { model = "models/fox.glb", graph = "fox" }
+character = { acceleration = 14, step_height = 0.25, mass = 8 }   # The game says where it goes: `character.walk`.
+feet = {}                                       # All four stand on slopes, and the body tilts with them.
+turns = { speed = 300, ease = 0.12 }            # Looks where it walks, at most so many degrees in a second.
+sounds = { jump = "", volume = 0.25 }
+
+# Its legs, and its body from the rump to the nose. So its head goes through no wall.
+[collider.shape.compound]
+parts = [
+    { shape.capsule = { radius = 0.18, height = 0.55 }, offset = [0, 0.275, 0] },
+    { shape.capsule = { radius = 0.1, height = 0.883 }, offset = [0, 0.37, -0.14], rotation = [-85, 0, 0] },
+]

@@ -1,0 +1,7 @@
+# What a rifle is loaded with.
+spawned = true
+mesh.model.file = "models/guns/magazine.glb"
+
+[attached]
+bone = "handslot.r"
+position = [0, -0.1, 0]

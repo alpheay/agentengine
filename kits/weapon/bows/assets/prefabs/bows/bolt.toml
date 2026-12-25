@@ -1,0 +1,8 @@
+# A bolt for a crossbow. It looks to -Z when it flies.
+spawned = true
+mesh.model.file = "models/bows/bolt.glb"
+
+[attached]
+bone = "handslot.r"
+rotation = [90, 0, 0]
+position = [0, 0.2, 0]

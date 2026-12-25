@@ -1,0 +1,8 @@
+# A rogue with two daggers. He jumps out of the way, and strikes often and lightly.
+extends = "rogue"
+spawned = true
+sounds.events.swing = "swing"
+health = { most = 50, team = "foes" }
+fighter = { harm = 7, reach = 0.8, lunge = 5 }
+enemy = { blocks = 0, dodges = 0.9, heavy = 0, chain = 4, walk = 2, run = 5, flees = 0.25 }
+voice = "man"

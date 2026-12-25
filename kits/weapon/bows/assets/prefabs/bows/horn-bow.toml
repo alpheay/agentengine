@@ -1,0 +1,22 @@
+# A bow of horn with blades on it. The left hand holds it.
+# The string and the arrow follow the right hand while the graph `archer` draws and aims.
+spawned = true
+mesh.model.file = "models/bows/horn-bow.glb"
+
+[attached]
+bone = "handslot.l"
+rotation = [0, -90, 0]
+
+[parts.string]
+mesh.model.file = "models/bows/string.glb"
+material = { color = "#e3d6bd", roughness = 0.8 }
+spans = { bone = "handslot.r", during = ["string", "aim"], to = [-0.61, 0, -0.157], rest = [0, 0, -0.157], stretches = true }
+[parts.string-low]
+mesh.model.file = "models/bows/string.glb"
+material = { color = "#e3d6bd", roughness = 0.8 }
+spans = { bone = "handslot.r", during = ["string", "aim"], to = [0.61, 0, -0.157], rest = [0, 0, -0.157], stretches = true }
+[parts.arrow]
+spans = { bone = "handslot.r", during = ["arrow", "aim"], to = [0, 0, 0.02] }
+[parts.arrow.parts.shaft]                        # Another one: `parts.arrow.parts.shaft.mesh.model.file = ..`.
+at = [0, 0, -0.48]
+mesh.model.file = "models/bows/arrow.glb"

@@ -1,0 +1,8 @@
+# A robot. It looks to -Z, and its feet stand at y = 0. `agentengine describe models/robot.glb` lists its movements.
+spawned = true
+animator = { model = "models/robot.glb", graph = "robot" }
+character = { acceleration = 20, mass = 120 }   # The game says where it goes: `character.walk`.
+collider = { shape.capsule = { radius = 0.38, height = 1.7 }, offset = [0, 0.85, 0] }
+feet = {}                                       # They stand on slopes and stairs.
+turns = { speed = 360, ease = 0.12 }            # Looks where it walks, at most so many degrees in a second.
+sounds = { events = { swing = "swing" } }

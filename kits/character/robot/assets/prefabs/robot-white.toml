@@ -1,0 +1,4 @@
+# A clean white one, for a ship or a laboratory.
+extends = "robot"
+spawned = true
+look.colors = { paint = "#e8edf2", metal = "#5f6b7c", glow = "#54b9ff" }

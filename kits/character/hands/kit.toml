@@ -1,0 +1,46 @@
+about = "The arms of the persons alone, as they see them themselves: knight, ranger, mage, rogue, barbarian and skeleton. For a game through the eyes of the player: they hold what he holds, and shoot, load, draw, strike and block as he does."
+tags = ["hands", "arms", "first-person", "fps", "viewmodel", "weapon", "eyes", "person"]
+world = "space"
+needs = ["animation/person"]
+use = """
+# In a scene, with `move/first-person`, which says which lines of code it needs. Whatever the player holds is seen in these
+# hands too, and all that he does with it. No line of code is needed for that.
+[entities.player]
+prefab = "knight"
+first_person = { player = true }
+[entities.camera]
+prefab = "camera-eyes"
+rig.target = "player"
+parts.hands = { prefab = "hands/knight", hands = {} }
+
+# hands/knight, ranger, mage, rogue, barbarian, skeleton. Your colours, as those of the person: `look.colors`.
+# Another place: `parts.hands = { prefab = "hands/knight", at = [0, -1.25, -0.3], hands = {} }`.
+
+# Without that piece they are a figure like any other, which plays a movement of the arms:
+[entities.view]
+prefab = "hands/mage"
+parent = "camera"
+animator.layers.arms.state = "pistol_aim"            # One hand before the eye: for a sword, a staff, a lamp.
+parts.lamp = { mesh.box.size = [0.06, 0.3, 0.06], material.color = "#e0a030", attached = { bone = "handslot.r" } }
+"""
+
+[picture]
+script = "step 40"
+
+[[from]]
+files = ["assets/models/hands"]
+title = "KayKit Adventurers 2.0"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/kaykit-adventurers"
+date = "2026-12-24"
+changed = "the arms alone, turned to -Z, scaled to 0.8, a picture of 128 texels"
+
+[[from]]
+files = ["assets/models/hands/skeleton-hands.glb"]
+title = "KayKit Skeletons 1.1"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/kaykit-skeletons"
+date = "2026-12-24"
+changed = "the arms alone, turned to -Z, scaled to 0.8, a picture of 128 texels"

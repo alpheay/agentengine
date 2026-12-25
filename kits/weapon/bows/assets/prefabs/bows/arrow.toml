@@ -1,0 +1,8 @@
+# An arrow. It looks to -Z when it flies.
+spawned = true
+mesh.model.file = "models/bows/arrow.glb"
+
+[attached]
+bone = "handslot.r"
+rotation = [90, 0, 0]
+position = [0, 0.42, 0]

@@ -1,0 +1,14 @@
+# A husky. It looks to -Z, and its feet stand at y = 0. `agentengine describe models/husky.glb` lists its movements.
+spawned = true
+animator = { model = "models/husky.glb", graph = "husky" }
+character = { acceleration = 16, step_height = 0.3, mass = 25 }   # The game says where it goes: `character.walk`.
+feet = {}                                       # All four stand on slopes, and the body tilts with them.
+turns = { speed = 300, ease = 0.12 }            # Looks where it walks, at most so many degrees in a second.
+sounds = { jump = "", volume = 0.3 }
+
+# Its legs, and its body from the rump to the nose. So its head goes through no wall.
+[collider.shape.compound]
+parts = [
+    { shape.capsule = { radius = 0.23, height = 0.85 }, offset = [0, 0.425, 0] },
+    { shape.capsule = { radius = 0.14, height = 1.176 }, offset = [0, 0.635, -0.18], rotation = [-79, 0, 0] },
+]

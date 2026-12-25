@@ -1,0 +1,4 @@
+# A closed book of spells.
+spawned = true
+mesh.model.file = "models/staffs/book.glb"
+attached.bone = "handslot.l"

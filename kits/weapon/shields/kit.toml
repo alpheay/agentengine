@@ -1,0 +1,63 @@
+about = "Ten shields: round, of a knight, high, with spikes, of iron and wood, and two of the undead. Each is ready for the left hand and for the ground."
+tags = ["shield", "buckler", "block", "defence", "armour", "weapon", "fantasy"]
+world = "space"
+use = """
+# In the left hand of a person, in a scene or prefab. It knows its place, `handslot.l`:
+[entities.hero]
+prefab = "knight"
+remove = ["parts.shield"]                   # The one that the knight has already.
+parts.shield = { prefab = "shields/round", look.colors = { "#d43940" = "#2f62b8" } }
+
+# The others: shields/heater, kite, spikes, tower, buckler, wooden, wall, skull, worn. The coloured ones can be painted
+# with `look`: `agentengine describe models/shields/tower.glb` lists their colours.
+
+# On the ground:
+[entities.found]
+prefab = "shields/round"
+at = [2, 0.1, 0]
+transform.rotation = [-90, 0, 0]
+"""
+
+[picture]
+scene = "demo"
+script = "step 30"
+
+[[from]]
+files = [
+    "assets/models/shields/round.glb",
+    "assets/models/shields/wooden.glb",
+    "assets/models/shields/heater.glb",
+    "assets/models/shields/spikes.glb",
+    "assets/models/shields/tower.glb",
+]
+title = "KayKit Adventurers 2.0"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/kaykit-adventurers"
+date = "2026-12-24"
+changed = "turned, scaled for the persons, one mesh, a picture of 128 texels"
+
+[[from]]
+files = [
+    "assets/models/shields/buckler.glb",
+    "assets/models/shields/kite.glb",
+    "assets/models/shields/wall.glb",
+]
+title = "KayKit Fantasy Weapons Bits 1.0"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/fantasy-weapons-bits"
+date = "2026-12-24"
+changed = "turned, scaled for the persons, one mesh, a picture of 128 texels"
+
+[[from]]
+files = [
+    "assets/models/shields/skull.glb",
+    "assets/models/shields/worn.glb",
+]
+title = "KayKit Skeletons 1.1"
+author = "Kay Lousberg"
+licence = "CC0-1.0"
+source = "https://kaylousberg.itch.io/kaykit-skeletons"
+date = "2026-12-24"
+changed = "turned, scaled for the persons, one mesh, a picture of 128 texels"

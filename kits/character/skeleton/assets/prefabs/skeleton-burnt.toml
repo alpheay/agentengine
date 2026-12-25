@@ -1,0 +1,9 @@
+# Black bones and red eyes, taller, with an axe.
+extends = "skeleton"
+spawned = true
+remove = ["parts.sword"]
+look.colors = { "#deba96" = "#4a4348", "#f5e9dd" = "#7d7277", "#ab6c4f" = "#5a2220", "#bf8f62" = "#3a3438" }
+build = { height = 1.08, head = 0.95 }
+parts.eyes.material.emission = "#ff3a1e"
+parts.glow.light.color = "#ff3a1e"
+parts.sword.prefab = "blades/bone-axe"

@@ -1,0 +1,7 @@
+# `cargo run --release -p agentengine-animation --example tidy -- person.toml`, after person.py has written this file.
+files = ["person.glb"]
+out = "../assets/animations/person.glb"
+shapes = false
+scale = 0.8
+error = 1.0
+footsteps = true

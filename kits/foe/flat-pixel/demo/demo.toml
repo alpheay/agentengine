@@ -1,0 +1,70 @@
+# The three of them at night, on ground with heights. Nobody moves them here: that takes the lines of `system/enemy-flat`.
+[values]
+plan = '''
+........................
+........................
+........................
+.................P......
+..................g.....
+....e........../#######.
+..........f.../(#######.
+............./(#########
+T..g..L.....#(##########
+########^^^#############
+########################
+##s######p######s#######
+########################
+'''
+[entities.camera]
+at = [10, 6.6]
+camera2 = { height = 11.25, background = "#10183c", pixel_perfect = "snap" }
+[entities.moonlight]
+ambient2 = { color = "#a5b4ff", energy = 0.62 }
+[entities.behind]
+prefab = "pixel/behind-night"
+at = [0, 3]
+
+[entities.level]
+solid = {}
+[entities.level.tilemap]
+sets = ["sprites/pixel/tiles.webp"]
+[[entities.level.tilemap.layers]]
+cells = { at = [0, 0], rows = "$plan", legend = { "*" = ".", "#" = "ground", "/" = "up", "(" = "up-foot", "^" = "spikes", s = "stones", p = "pebbles", g = "grass" } }
+[entities.ledges]
+solid = {}
+collider2.one_way = true
+[entities.ledges.tilemap]
+sets = ["sprites/pixel/tiles.webp"]
+[[entities.ledges.tilemap.layers]]
+cells = { at = [0, 0], rows = "$plan", legend = { "<" = "ledge", "=" = "ledge", ">" = "ledge", "*" = "." } }
+
+[entities.opossum]
+prefab = "foes-pixel/opossum"
+at = [5, 4]
+[entities.frog]
+prefab = "foes-pixel/frog"
+at = { letter = "f", rows = "$plan", corner = [0, 0.4] }
+sprite.flip_x = true
+sprite_animation.clip = "jump"
+[entities.eagle]
+prefab = "foes-pixel/eagle"
+at = { letter = "e", rows = "$plan", corner = [3, 0.6] }
+sprite_animation.clip = "strike"
+[entities.fox]
+prefab = "pixel/fox"
+at = [18.6, 8]
+collider2.layers = "hero"
+sprite.flip_x = true
+[entities.fox.parts.lantern]
+at = [-0.55, 0.7]
+sprite = { image = "sprites/pixel/night.webp", frame = "lantern", layer = 6, lighting = "unlit" }
+light2 = { color = "#ffc27a", energy = 1.3, radius = 7 }
+[entities.lamp]
+prefab = "pixel/lamp"
+at = { letter = "L", rows = "$plan", corner = [0, -0.5] }
+[entities.pine]
+at = { letter = "P", rows = "$plan", corner = [0, -0.5] }
+sprite = { image = "sprites/pixel/things.webp", frame = "pine", layer = -3 }
+[entities.tree]
+at = { letter = "T", rows = "$plan", corner = [0, -0.5] }
+sprite = { image = "sprites/pixel/things.webp", frame = "tree", layer = -3 }

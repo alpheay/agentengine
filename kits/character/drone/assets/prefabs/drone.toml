@@ -1,0 +1,17 @@
+# A drone. It looks to -Z, and the air below it is 0.35 m high: at y = 1 its body is 1.6 m above the ground.
+# `agentengine describe models/drone.glb` lists its movements.
+spawned = true
+animator = { model = "models/drone.glb", graph = "drone" }
+character = { gravity_scale = 0, air_acceleration = 7, mass = 30 }     # `character.walk` counts in every direction.
+collider = { shape.capsule = { radius = 0.38, height = 0.96 }, offset = [0, 0.48, 0] }   # Down to y = 0, where it lies.
+turns = { speed = 260, ease = 0.2 }             # Looks where it flies. For an enemy: `turns.at = { entity = "player" }`.
+sound = { file = "hum", volume = 0.12, pitch = 1.6, range = 12 }
+
+[parts.light]
+light = { color = "#ff5533", energy = 1.5, range = 3 }
+attached = { bone = "eye", position = [0, 0, -0.2] }
+[parts.jet]
+emitter.effect = "drone-jet"
+attached.bone = "jet"
+[parts.muzzle]                                  # Where a shot begins, and where it goes: its -Z.
+attached.bone = "muzzle"

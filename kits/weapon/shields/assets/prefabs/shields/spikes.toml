@@ -1,0 +1,7 @@
+# A shield with a spike in the middle.
+spawned = true
+mesh.model.file = "models/shields/spikes.glb"
+
+[attached]
+bone = "handslot.l"
+position = [0, 0, 0.15]

@@ -1,0 +1,34 @@
+# A wolf and its variants on a meadow.
+[entities.sky]
+sky = { mood = "day", occlusion = 1, smoothing = "best" }
+[entities.land]
+terrain = { size = [160, 160], kind = "flat", rough = 0, rim = 14, seed = 4 }
+terrain_look = { theme = "meadow" }
+[entities.meadow]
+parent = "land"
+grass = { height = 0.13, width = 0.03, density = 90, flowers = 2.0, radius = 14 }
+[entities.trees]
+parent = "land"
+at = [0, 0, -34]
+scatter = { plant = "birch", density = 1.2, spacing = 4.5, radius = 22 }
+[entities.camera]
+at = [0.1, 0, 4.6]
+on_ground = { offset = 1.05 }
+transform.rotation = [-7, 0, 0]
+camera.fov = 30
+[entities.wolf]
+prefab = "wolf"
+at = [-0.35, 0, 0.75]
+transform.rotation = [0, -140, 0]
+on_ground = {}
+[entities.wolf-white]
+prefab = "wolf-white"
+at = [1.45, 0, -0.5]
+transform.rotation = [0, -165, 0]
+on_ground = {}
+animator.state = "howl"
+[entities.wolf-black]
+prefab = "wolf-black"
+at = [-1.7, 0, -1.2]
+transform.rotation = [0, -165, 0]
+on_ground = {}

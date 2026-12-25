@@ -1,0 +1,31 @@
+# A pickup that carries things on its back. It stands still like scenery until `move/car` drives it.
+spawned = true
+body = { kind = "fixed", mass = 1200 }
+# Upright sides around the middle of its height: walls do not turn it over, and cars do not climb over each other.
+collider = { friction = 0.1, offset = [0, 0.85, 0.03], shape.hull.points = [
+  [-0.9, -0.55, -1.88], [-0.9, -0.55, 1.88], [0.9, -0.55, -1.88], [0.9, -0.55, 1.88],
+  [-0.9, 0.55, -1.88], [-0.9, 0.55, 1.88], [0.9, 0.55, -1.88], [0.9, 0.55, 1.88],
+  [-1.05, -0.5, -1.83], [-1.05, -0.5, 1.83], [1.05, -0.5, -1.83], [1.05, -0.5, 1.83],
+  [-1.05, -0.05, -1.83], [-1.05, -0.05, 1.83], [1.05, -0.05, -1.83], [1.05, -0.05, 1.83],
+  [-0.7, -0.35, -2.18], [-0.7, -0.35, 2.18], [0.7, -0.35, -2.18], [0.7, -0.35, 2.18],
+  [-0.7, -0.05, -2.18], [-0.7, -0.05, 2.18], [0.7, -0.05, -2.18], [0.7, -0.05, 2.18],
+] }
+
+[parts.body]
+mesh.model = { file = "models/car/pickup.glb", part = "body" }
+
+[parts.wheel-front-left]
+at = [-0.45, 0.45, -1.29]
+mesh.model = { file = "models/car/pickup.glb", part = "wheel-front-left" }
+
+[parts.wheel-front-right]
+at = [0.45, 0.45, -1.29]
+mesh.model = { file = "models/car/pickup.glb", part = "wheel-front-right" }
+
+[parts.wheel-back-left]
+at = [-0.45, 0.45, 1.14]
+mesh.model = { file = "models/car/pickup.glb", part = "wheel-back-left" }
+
+[parts.wheel-back-right]
+at = [0.45, 0.45, 1.14]
+mesh.model = { file = "models/car/pickup.glb", part = "wheel-back-right" }

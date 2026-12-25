@@ -1,0 +1,8 @@
+# A hunter with dark hair, a red cape and a crossbow, which has the movements of a pistol.
+extends = "ranger"
+spawned = true
+remove = ["parts.quiver", "parts.bow"]
+animator.graph = "pistol"
+look.colors = { "#268dc9" = "#a33a34", "#8d5a47" = "#3f342f", "#eec3a3" = "#a9714c" }
+build = { width = 1.06, legs = 0.95 }
+parts.bow.prefab = "bows/crossbow"

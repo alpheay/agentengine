@@ -1,0 +1,8 @@
+# A giant in white fur, with a club.
+extends = "barbarian"
+spawned = true
+remove = ["parts.axe"]
+look.colors = { "#796e66" = "#c9ccd2", "#554740" = "#8b8f99", "#8e5340" = "#3f4a63" }
+build = { height = 1.2, width = 1.1, head = 0.92, arms = 1.08 }
+parts.hat.look.colors = { "#6b5c53" = "#c9ccd2" }
+parts.axe.prefab = "blades/club"

@@ -1,0 +1,227 @@
+# How a robot moves: `animator = { model = "models/robot.glb", graph = "robot" }`. The step of the game writes the
+# parameters that it knows, so a `character` or a `walker` is all that somebody needs who only walks around.
+# Code calls the rest: `animator.play("wave", 0.2)`. Also `strike`, `strike_2`, `heavy`, `hurt`, `hurt_hard`, `die`,
+# `cheer`, `yes`, `no`, `talk`, `look`, `interact`, `dance`, `sit`, `sleep` and `rise`. Its face is a layer of its own:
+# `animator.play_on("face", "happy", 0.1)`, and `calm`, `angry`, `sad`, `surprised` or `bored`.
+start = "ground"
+
+[parameters]
+speed = 0.0                                   # Metres per second over the ground.
+ahead = "told"                                # The same to where it looks. Below 0 it goes backwards.
+turning = "told"                              # Degrees per second to the right.
+rising = "told"                               # Metres per second up.
+grounded = true
+patience = 9                                  # After so many seconds it looks around. Give each of a group another one.
+
+# The clips fit 1.6 and 2.9 metres per second, and a foot does not slide at any speed from 0 to 5.5.
+[states.ground]
+blend = "ahead"
+clips = { walk_back = -0.64, idle = 0, walk = 0.64 }
+pace = "ahead"
+[states.run]
+clip = "run"
+pace = "speed"
+[states.turn]                                 # On the spot.
+blend = "turning"
+clips = { turn_left = -120, turn_right = 120 }
+pace = "turning"
+
+[states.look]
+clip = "look"
+once = true
+then = "ground"
+[states.talk]                                 # Until it walks or is told something else, like the next one.
+clip = "talk"
+[states.dance]
+clip = "dance"
+[states.wave]
+clip = "wave"
+once = true
+then = "ground"
+[states.cheer]                                # A thumb up.
+clip = "cheer"
+once = true
+then = "ground"
+[states.yes]
+clip = "yes"
+once = true
+then = "ground"
+[states.no]
+clip = "no"
+once = true
+then = "ground"
+[states.interact]                             # Pushes a button that is before it, 1.1 metres high.
+clip = "interact"
+once = true
+then = "ground"
+walk = 0
+
+[states.sit]                                  # On the ground, until `rise`.
+clip = "sit"
+once = true
+then = "sitting"
+walk = 0
+[states.sitting]
+clip = "sitting"
+walk = 0
+[states.sleep]                                # It switches itself off, until `rise`.
+clip = "sleep"
+once = true
+then = "sleeping"
+walk = 0
+[states.sleeping]
+clip = "sleeping"
+walk = 0
+[states.rise]
+clip = "rise"
+once = true
+then = "ground"
+walk = 0
+
+[states.strike]                               # With the right, and `strike_2` with the left.
+clip = "strike"
+once = true
+then = "ground"
+walk = 0
+[states.strike_2]
+clip = "strike_2"
+once = true
+then = "ground"
+walk = 0
+[states.heavy]                                # Both arms like a hammer.
+clip = "heavy"
+once = true
+then = "ground"
+walk = 0
+[states.hurt]
+clip = "hurt"
+once = true
+then = "ground"
+walk = 0.3
+[states.hurt_hard]
+clip = "hurt_hard"
+once = true
+then = "ground"
+walk = 0
+[states.die]                                  # It falls to pieces, and the light goes out.
+clip = "die"
+once = true
+stays = true                                  # Until `animator.stand_up("ground", 0.3)`.
+walk = 0
+
+[states.jump]
+clip = "jump"
+once = true
+then = "fall"
+[states.fall]
+clip = "fall"
+[states.land]
+clip = "land"
+once = true
+then = "ground"
+
+# The face, on top of whatever the rest does.
+[layers.face]
+additive = true
+start = "calm"
+[states.calm]
+layer = "face"
+clip = "calm"
+once = true
+[states.happy]
+layer = "face"
+clip = "happy"
+once = true
+[states.angry]
+layer = "face"
+clip = "angry"
+once = true
+[states.sad]
+layer = "face"
+clip = "sad"
+once = true
+[states.surprised]
+layer = "face"
+clip = "surprised"
+once = true
+[states.bored]
+layer = "face"
+clip = "bored"
+once = true
+
+[clips.turn_left]
+pace = 120
+gait = true
+[clips.turn_right]
+pace = 120
+gait = true
+[clips.strike]
+windows = { hit = [0.20, 0.34], cancel = [0.45, 0.83] }
+events = { swing = 0.16 }
+[clips.strike_2]
+windows = { hit = [0.20, 0.36], cancel = [0.44, 0.70] }
+events = { swing = 0.17 }
+[clips.heavy]
+windows = { hit = [0.47, 0.60], cancel = [0.78, 1.05] }
+events = { swing = 0.44 }
+
+[[transitions]]                               # The first one whose condition holds.
+from = ["ground", "run", "turn", "look", "talk", "dance", "wave", "cheer", "yes", "no"]
+to = "jump"
+when = "not grounded and rising > 0.5"
+fade = 0.08
+[[transitions]]
+from = ["ground", "run", "turn", "look", "talk", "dance", "wave", "cheer", "yes", "no"]
+to = "fall"
+when = "not grounded and rising < -2"
+fade = 0.2
+[[transitions]]                               # Whoever goes on running does not stop to land.
+from = ["jump", "fall"]
+to = "run"
+when = "grounded and speed > 2.2 and time > 0.05"
+fade = 0.12
+[[transitions]]
+from = ["jump", "fall"]
+to = "ground"
+when = "grounded and speed > 0.3 and time > 0.05"
+fade = 0.12
+[[transitions]]
+from = ["jump", "fall"]
+to = "land"
+when = "grounded and time > 0.05"
+fade = 0.06
+[[transitions]]
+from = "land"
+to = "ground"
+when = "speed > 0.3 and time > 0.1"
+fade = 0.2
+[[transitions]]
+from = "ground"
+to = "run"
+when = "speed > 2.3 and ahead > 0"
+fade = 0.2
+[[transitions]]
+from = "run"
+to = "ground"
+when = "speed < 1.9 or ahead < 0"
+fade = 0.2
+[[transitions]]
+from = ["ground", "look"]
+to = "turn"
+when = "speed < 0.15 and (turning > 30 or turning < -30)"
+fade = 0.12
+[[transitions]]
+from = "turn"
+to = "ground"
+when = "speed > 0.2 or (turning < 15 and turning > -15)"
+fade = 0.2
+[[transitions]]
+from = "ground"
+to = "look"
+when = "speed < 0.05 and time > patience"
+fade = 0.3
+[[transitions]]
+from = ["look", "talk", "dance", "wave", "cheer", "yes", "no"]
+to = "ground"
+when = "speed > 0.15"
+fade = 0.2

@@ -1,0 +1,5 @@
+# A thin blade that thrusts.
+spawned = true
+mesh.model.file = "models/blades/rapier.glb"
+attached.bone = "handslot.r"
+trail = { from = [0, 0.3, 0], to = [0, 1.35, 0], color = "#ffffff99" }

@@ -1,0 +1,21 @@
+about = "Nine enemies for a game seen from above, in the pictures of flat/dungeon: goblin, orc, skeleton and ogre with weapons, a zombie, a shaman and a necromancer that shoot, a demon that charges and a slug that hops."
+tags = ["enemy", "top-down", "2d", "pixel", "dungeon", "goblin", "orc", "ogre", "skeleton", "zombie", "necromancer", "demon", "roguelike", "monster"]
+world = "flat"
+needs = ["system/enemy-flat", "flat/dungeon"]
+use = """
+# In a flat scene, in a game that has the lines of `system/enemy-flat`, and where nothing falls down the picture:
+# physics.gravity = Vec2::ZERO, as `move/flat-top-down` says.
+[entities.goblin]
+prefab = "foes-flat/goblin"
+at = [[5, 3], [6, 1]]
+[entities.shaman]
+prefab = "foes-flat/shaman"
+at = [8, 2]
+
+# foes-flat/goblin, skeleton, orc, ogre, zombie, shaman, necromancer, chort, slug. All are of the team "foes".
+# In a level of letters: at = { letter = "g", rows = "$plan", corner = [0, -0.5] }
+# Other numbers stand beside the prefab: enemy_flat = { sight = 12, level = "hard" }
+"""
+
+[picture]
+script = "step 1"

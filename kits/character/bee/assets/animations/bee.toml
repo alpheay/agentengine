@@ -1,0 +1,99 @@
+# How a bee flies: `animator = { model = "models/bee.glb", graph = "bee" }`. The step of the game writes the parameters
+# that it knows, so a `character` with `gravity_scale = 0` that has somewhere to go is all that it needs. Code calls
+# the rest: `animator.play("strike", 0.1)`. Also `thrust`, `hurt`, `hurt_hard`, `die`, `squash`, `look`, `eat`, `cheer`,
+# `sleep` and `rise`.
+start = "air"
+
+[parameters]
+ahead = "told"                                # Metres per second to where it looks. Below 0 it flies backwards.
+side = "told"                                 # To its right.
+speed = 0.0
+patience = 7                                  # After so many seconds it looks around. Give each of a group another one.
+
+[states.air]                                  # It hovers, and tilts the more the faster it flies.
+blend = "ahead"
+clips = { fly_back = -3, hover = 0, fly = 4 }
+[states.look]
+clip = "look"
+once = true
+then = "air"
+[states.eat]                                  # It dips its mouth into a flower before it.
+clip = "eat"
+once = true
+then = "air"
+[states.cheer]                                # The dance of the bees: an eight, and the tail wags.
+clip = "cheer"
+once = true
+then = "air"
+
+[states.sleep]                                # It sets itself down, until `rise`. The ground is at its origin.
+clip = "sleep"
+once = true
+then = "sleeping"
+walk = 0
+[states.sleeping]
+clip = "sleeping"
+walk = 0
+[states.rise]
+clip = "rise"
+once = true
+then = "air"
+walk = 0
+
+[states.strike]                               # It bites.
+clip = "strike"
+once = true
+then = "air"
+walk = 0.3
+[states.thrust]                               # With its sting.
+clip = "thrust"
+once = true
+then = "air"
+walk = 0.2
+[states.hurt]
+clip = "hurt"
+once = true
+then = "air"
+walk = 0.3
+[states.hurt_hard]                            # It spins around.
+clip = "hurt_hard"
+once = true
+then = "air"
+walk = 0
+[states.die]                                  # It falls on its back. High up `character.gravity_scale = 1` lets it fall.
+clip = "die"
+once = true
+stays = true                                  # Until `animator.stand_up("air", 0.3)`.
+walk = 0
+[states.squash]                               # Somebody jumped on it. Take it away after half a second or so.
+clip = "squash"
+once = true
+stays = true
+walk = 0
+
+[layers.lean]
+additive = true
+start = "lean"
+[states.lean]
+layer = "lean"
+blend = "side"
+clips = { lean_left = -3, lean_none = 0, lean_right = 3 }
+once = true
+
+[clips.strike]
+windows = { hit = [0.21, 0.36], cancel = [0.46, 0.64] }
+events = { swing = 0.17 }
+[clips.thrust]
+windows = { hit = [0.42, 0.58], cancel = [0.70, 0.92] }
+events = { swing = 0.38 }
+
+[[transitions]]
+from = "air"
+to = "look"
+when = "speed < 0.2 and time > patience"
+fade = 0.4
+[[transitions]]
+from = ["look", "eat", "cheer"]
+to = "air"
+when = "speed > 0.6"
+fade = 0.3

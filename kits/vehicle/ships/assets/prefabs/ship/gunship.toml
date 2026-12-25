@@ -1,0 +1,28 @@
+# A broad ship with a gun on each shoulder and one wide engine. It stands still like scenery until `move/flight` flies it.
+spawned = true
+body = { kind = "fixed", mass = 5200 }
+collider = { friction = 0.1, restitution = 0.3, shape.hull.points = [
+  [0.8, -0.6, -1.2], [-0.8, -0.6, -1.2], [0.9, 0.4, -1.1], [-0.9, 0.4, -1.1], [1.4, -0.3, -0.8], [-1.4, -0.3, -0.8],
+  [3.58, -0.52, 0.3], [-3.58, -0.52, 0.3], [3.58, -0.4, 0.85], [-3.58, -0.4, 0.85], [1.6, 1.1, -0.3], [-1.6, 1.1, -0.3],
+  [1.6, 1.1, 1], [-1.6, 1.1, 1], [0.8, -0.75, -0.5], [-0.8, -0.75, -0.5], [0.8, -0.6, 1.2], [-0.8, -0.6, 1.2],
+  [0.8, 0.7, 1.3], [-0.8, 0.7, 1.3],
+] }
+
+[parts.body]
+mesh.model.file = "models/ship/gunship.glb"
+look.colors = { "#476527" = "#6d9a35", "#bf6e22" = "#f08d30" }
+
+[parts.body.parts.engine]
+at = [0, 0.21, 1.04]
+mesh.rounded_box = { size = [1.28, 0.82, 0.1], radius = 0.02 }
+material = { color = "#15181d", emission = "#a6ff7a", energy = 1.2, shadow = false }
+[parts.body.parts.engine.parts.core]
+at = [0, 0, 0.03]
+mesh.rounded_box = { size = [1, 0.54, 0.1], radius = 0.02 }
+material = { color = "#15181d", emission = "#dfffd0", energy = 1.5, shadow = false }
+
+[parts.body.parts.tip-left]
+at = [-3.5, -0.45, 0.86]
+
+[parts.body.parts.tip-right]
+at = [3.5, -0.45, 0.86]

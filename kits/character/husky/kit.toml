@@ -1,0 +1,49 @@
+about = "A dog, a husky, 0.9 m high with its ears. It walks, trots, gallops, turns on the spot, jumps, sits, barks, eats, looks around, bites, gets hurt and dies. Also a red one and a golden one."
+tags = ["animal", "dog", "husky", "pet", "companion", "sled"]
+world = "space"
+made = "The model by art/creature.py of `character/fox` from the file of the artist, and then by `tidy`."
+use = """
+# In a scene. It walks up to 1.3 metres per second, trots up to 3.1 and then gallops, at best below 9.
+# It has 2,300 triangles. What its picture costs is the meadow.
+[entities.husky]
+prefab = "husky"                               # Or `husky-red` or `husky-gold`.
+at = [0, 0, 0]
+walker = { speed = 1.1, radius = 0.23 }     # Only if it finds its own way. Without it, set `character.walk`.
+# look.colors = { fur = "#c0562e" }       # Your own colors. `agentengine describe models/husky.glb` has their names.
+
+// It has no mind of its own. In `step`, before `step.navigate`: all with a `walker` wander and stop to eat.
+for one in self.world.having::<(&Walker, &Animator)>() {
+    if self.world.get::<Animator>(one).unwrap().graph != "husky" {
+        continue;
+    }
+    let mut random = Random::new(step.tick.0 * 977 + one.to_bits());    // The same for a replay.
+    let goal = random.direction2() * random.range(0., 10.);     // Around the middle of the world.
+    match random.whole(0, 600) {                            // A new idea every five seconds or so.
+        0 => self.world.get_mut::<Walker>(one).unwrap().go(Vec3::new(goal.x, 0., goal.y)),
+        1 => {
+            self.world.get_mut::<Walker>(one).unwrap().stop();
+            self.world.get_mut::<Animator>(one).unwrap().play("eat", 0.4);
+        }
+        _ => {}
+    }
+}
+
+// Whatever else it does, by its name, once when something happens and not in each step (it would never walk):
+// `strike`, `call`, `eat`, `look`, `sit`, `hurt`, `hurt_hard`, `die`.
+if let Some(husky) = self.world.find("husky") {
+    self.world.get_mut::<Animator>(husky).unwrap().play("call", 0.2);     // For good: `die`, then `stand_up("ground", 0.3)`.
+}
+"""
+
+[picture]
+scene = "demo"
+script = "step 30"
+
+[[from]]
+files = ["assets/models/husky.glb"]
+title = "Ultimate Animated Animals"
+author = "Quaternius"
+licence = "CC0-1.0"
+source = "https://quaternius.com/packs/ultimateanimatedanimals.html"
+date = "2026-12-24"
+changed = "rounder shapes, other proportions and colors, shining eyes, paws that do not slide, and new clips: trot, turns, a curve, backwards, call, sit"

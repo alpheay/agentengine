@@ -1,0 +1,9 @@
+# A drone. It hovers above you, its light charges, and it shoots three times.
+extends = "drone"
+spawned = true
+health = { most = 32, team = "machines" }
+enemy = { run = 4.5, walk = 2.4, calls = 14, angle = 200 }
+surface = "metal"
+[parts.gun]
+attached.bone = "muzzle"
+gun = { mode.Burst = 3, every = 9, harm = 5, muzzle = [0, 0, -0.05], spread = 1.2, recoil = 0.3, magazine = 0, sound = "laser", flash = "", glow = "#ff5533", shows = "shoot", aims = "", head = 1 }

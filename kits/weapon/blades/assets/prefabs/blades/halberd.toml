@@ -1,0 +1,5 @@
+# A blade on a long staff, for both hands.
+spawned = true
+mesh.model.file = "models/blades/halberd.glb"
+attached.bone = "handslot.r"
+trail = { from = [0, 1.02, 0], to = [0, 1.43, 0], color = "#ffffff99" }

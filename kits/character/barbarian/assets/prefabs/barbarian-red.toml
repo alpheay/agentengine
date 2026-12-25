@@ -1,0 +1,7 @@
+# A younger one with a red beard and no hat. `agentengine describe models/barbarian.glb` lists its colours.
+extends = "barbarian"
+spawned = true
+remove = ["parts.hat", "parts.axe"]
+look.colors = { "#a09b95" = "#b5532a", "#796e66" = "#7a4b32" }
+build = { width = 0.94, height = 0.97 }
+parts.axe.prefab = "blades/war-hammer"

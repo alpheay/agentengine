@@ -1,0 +1,510 @@
+# Somebody with a rifle in both hands.
+# `play_on("arms", "aim", 0.15)`, `play_on("arms", "shoot", 0.03)`, `stop_on("arms", 0.2)`. For a gun that
+# points along its Z: `attached.rotation = [0, 90, 0]`.
+clips_from = "animations/person.glb"            # The movements of all persons. Each clip can be played by its name.
+start = "ground"
+
+[parameters]                                    # The step of the game writes them for whoever has a `character`.
+ahead = "told"                                  # Metres per second to the front, and to the right.
+side = "told"
+speed = 0.0
+grounded = true
+rising = "told"
+turning = "told"
+crouched = "told"
+aim = "told"                                    # Degrees up to what `turns.at` names.
+
+# Arms, chest and head alone, while the legs walk: `play_once_on("arms", "wave", 0.15)`.
+[layers.arms]
+mask = ["spine"]
+steady = true                                   # They point where their clip does, whatever the hips do to walk.
+
+# --- On foot. Good speeds: walk 1.6, run 4, sprint 6 metres per second, 1.2 when crouched.
+
+[states.ground]
+blend = "side"
+blend_y = "ahead"
+pace = ["side", "ahead"]
+[states.ground.clips]                           # At which speed to the right and to the front each clip is shown.
+idle = [0, 0]
+walk = [0, 1.2]
+run = [0, 3]
+sprint = [0, 5.6]
+walk_back = [0, -0.9]
+run_back = [0, -2.6]
+walk_left = [-1.2, 0]
+run_left = [-2.8, 0]
+walk_right = [1.2, 0]
+run_right = [2.8, 0]
+
+[states.crouch]                                 # While the collider is lower than it was.
+blend = "side"
+blend_y = "ahead"
+pace = ["side", "ahead"]
+[states.crouch.clips]
+crouch = [0, 0]
+crouch_walk = [0, 0.7]
+crouch_walk_back = [0, -0.7]
+crouch_walk_left = [-0.7, 0]
+crouch_walk_right = [0.7, 0]
+
+[[transitions]]
+from = ["ground", "land"]
+to = "crouch"
+when = "crouched"
+fade = 0.15
+[[transitions]]
+from = "crouch"
+to = "ground"
+when = "not crouched"
+fade = 0.15
+
+# --- In the air
+
+[states.jump]
+clip = "jump"
+once = true
+then = "fall"
+[states.fall]                                   # Poses for going up, the top and falling, then those of a runner.
+blend = "rising"
+blend_y = "ahead"
+[states.fall.clips]
+leap = [3, 0]
+hover = [0, 0]
+fall = [-5, 0]
+bound_up = [3, 3.5]
+bound = [0, 3.5]
+bound_down = [-5, 3.5]
+[states.land]
+clip = "land"
+once = true
+then = "ground"
+
+[[transitions]]
+from = ["ground", "crouch", "land"]
+to = "jump"
+when = "not grounded and rising > 1"
+fade = 0.06
+[[transitions]]                                 # A step down is no fall.
+from = ["ground", "crouch", "land"]
+to = "fall"
+when = "not grounded and rising < -2.5"
+fade = 0.25
+[[transitions]]                                 # Who runs goes on running.
+from = ["jump", "fall"]
+to = "ground"
+when = "grounded and speed > 1 and time > 0.1"
+fade = 0.12
+[[transitions]]
+from = ["jump", "fall"]
+to = "land"
+when = "grounded and time > 0.1"
+fade = 0.06
+[[transitions]]
+from = "land"
+to = "ground"
+when = "speed > 0.5"
+fade = 0.15
+
+# --- Out of the way. The game moves the body: about 7 metres per second as long as `safe` lasts.
+
+[states.dodge]
+clip = "dodge"
+once = true
+then = "ground"
+[clips.dodge]
+root = "lock"
+windows = { safe = [0.02, 0.3], cancel = [0.28, 0.4] }
+[states.dodge_back]
+clip = "dodge_back"
+once = true
+then = "ground"
+[clips.dodge_back]
+root = "lock"
+windows = { safe = [0.02, 0.3], cancel = [0.28, 0.4] }
+[states.dodge_left]
+clip = "dodge_left"
+once = true
+then = "ground"
+[clips.dodge_left]
+root = "lock"
+windows = { safe = [0.02, 0.3], cancel = [0.28, 0.4] }
+[states.dodge_right]
+clip = "dodge_right"
+once = true
+then = "ground"
+[clips.dodge_right]
+root = "lock"
+windows = { safe = [0.02, 0.3], cancel = [0.28, 0.4] }
+[states.roll]                                   # Goes 3 metres in half a second.
+clip = "roll"
+once = true
+then = "ground"
+[clips.roll]
+root = "lock"
+windows = { safe = [0.04, 0.46], cancel = [0.5, 0.85] }
+[[transitions]]                                 # Who goes on afterwards does not stand up first.
+from = "roll"
+to = "ground"
+when = "speed > 1 and time > 0.5"
+fade = 0.12
+[[transitions]]
+from = ["dodge", "dodge_back", "dodge_left", "dodge_right"]
+to = "ground"
+when = "speed > 1 and time > 0.3"
+fade = 0.12
+
+[layers.armed]                                  # The hands stay on what they hold, unless a movement needs them. `arms`
+mask = ["upperarm.l", "upperarm.r"]         # covers this layer.
+start = "hold"
+during = ["ground", "crouch", "jump", "fall", "land"]
+[states.hold]
+clip = "rifle_hold"
+layer = "armed"
+
+# --- The rifle
+
+[states.aim]
+clip = "rifle_aim"
+layer = "arms"
+pitch = "aim"
+[states.shoot]
+clip = "rifle_shoot"
+once = true
+then = "aim"
+layer = "arms"
+pitch = "aim"
+[clips.rifle_shoot]
+windows = { release = [0.0, 0.05], cancel = [0.3, 0.6] }
+[states.reload]
+clip = "rifle_reload"
+once = true
+then = "aim"
+layer = "arms"
+
+# --- Blows without a weapon for it
+
+[states.strike]
+clip = "punch"
+once = true
+then = "ground"
+walk = 0
+[clips.punch]
+windows = { hit = [0.16, 0.3], cancel = [0.36, 0.7] }
+events = { swing = 0.13 }
+[states.strike_2]
+clip = "punch_2"
+once = true
+then = "ground"
+walk = 0
+[clips.punch_2]
+root = "keep"
+windows = { hit = [0.19, 0.31], cancel = [0.42, 0.82] }
+events = { swing = 0.16 }
+[states.strike_3]
+clip = "kick"
+once = true
+then = "ground"
+walk = 0
+[clips.kick]
+windows = { hit = [0.18, 0.34], cancel = [0.42, 0.72] }
+events = { swing = 0.15 }
+
+# --- With bare hands
+
+[states.punch]
+clip = "punch"
+once = true
+then = "ground"
+walk = 0
+[states.punch_2]
+clip = "punch_2"
+once = true
+then = "ground"
+walk = 0
+[states.kick]
+clip = "kick"
+once = true
+then = "ground"
+walk = 0
+
+# --- Hurt. `play_once_on("arms", "hurt", 0.05)` lets the legs go on. `stand_up("rise", 0.3)` ends a death.
+
+[states.hurt]
+clip = "hurt"
+once = true
+then = "ground"
+[clips.hurt]
+windows = { cancel = [0.22, 0.66] }
+[states.hurt_hard]
+clip = "hurt_hard"
+once = true
+then = "ground"
+walk = 0
+[clips.hurt_hard]
+windows = { cancel = [0.5, 0.86] }
+[states.knocked]                                # Flung on the back. `stand_up("rise_back", 0.1)`.
+clip = "knocked"
+once = true
+stays = true
+[clips.knocked]
+root = "keep"
+[states.die]
+clip = "die"
+once = true
+stays = true
+[clips.die]
+root = "keep"
+[states.die_back]
+clip = "die_back"
+once = true
+stays = true
+[clips.die_back]
+root = "keep"
+[states.rise]
+clip = "rise"
+once = true
+then = "ground"
+walk = 0
+[clips.rise]
+root = "keep"
+[states.rise_back]
+clip = "rise_back"
+once = true
+then = "ground"
+walk = 0
+[clips.rise_back]
+root = "keep"
+
+# --- Where nobody walks. The game moves the body and says when: `play("climb", 0.2)`, later `play("ground", 0.2)`.
+
+[states.slide]                                  # Goes on as `slide_on` until `play("slide_up", 0.1)` or a slow end.
+clip = "slide"
+once = true
+then = "slide_on"
+[clips.slide]
+root = "keep"
+[states.slide_on]
+clip = "slide_on"
+[states.slide_up]
+clip = "slide_up"
+once = true
+then = "ground"
+[clips.slide_up]
+root = "keep"
+[[transitions]]
+from = "slide_on"
+to = "slide_up"
+when = "speed < 1.5"
+fade = 0.1
+[states.push]                                   # Hands on something 0.6 metres ahead. About 0.7 metres per second.
+blend = "ahead"
+pace = "ahead"
+clips = { push_idle = 0, push = 0.3 }
+[clips.push]
+gait = true
+[states.crawl]
+clip = "crawl"
+[states.swim]                                   # The surface is 0.9 metres above the feet of the character.
+blend = "speed"
+clips = { swim_idle = 0, swim = 0.8 }
+[states.climb]                                  # The wall is 0.35 metres ahead. A round is two rungs of 0.3.
+blend = "rising"
+pace = "rising"
+clips = { climb_down = -0.3, climb_hold = 0, climb = 0.3 }
+[clips.climb]
+gait = true
+pace = 0.75
+[clips.climb_down]
+gait = true
+pace = 0.75
+[states.hang]                                   # The edge is 1.15 metres above the feet, and 0.25 ahead.
+clip = "hang"
+[states.pull_up]                                # The game moves the body: 1.15 metres up from 0.05 to 0.55 seconds, and
+clip = "pull_up"                                # 0.45 ahead from 0.4 to 0.8. Then it stands on the edge.
+once = true
+then = "ground"
+
+# --- Rest: `play("sit", 0.2)`, and later `play("sit_up", 0.2)`. The same with `sit_floor`.
+# A chair is 0.45 metres high and right behind the figure.
+
+[states.sit]
+clip = "sit_down"
+once = true
+then = "sitting"
+walk = 0
+[clips.sit_down]
+root = "keep"
+[states.sitting]
+clip = "sit"
+walk = 0
+[states.sit_up]
+clip = "sit_up"
+once = true
+then = "ground"
+walk = 0
+[clips.sit_up]
+root = "keep"
+[states.sit_floor]
+clip = "sit_floor_down"
+once = true
+then = "sitting_floor"
+walk = 0
+[states.sitting_floor]
+clip = "sit_floor"
+walk = 0
+[states.sit_floor_up]
+clip = "sit_floor_up"
+once = true
+then = "ground"
+walk = 0
+[states.sleep]
+clip = "lie_down"
+once = true
+then = "sleeping"
+walk = 0
+[clips.lie_down]
+root = "keep"
+[states.sleeping]
+clip = "sleep"
+walk = 0
+[states.wake]
+clip = "wake"
+once = true
+then = "ground"
+walk = 0
+[clips.wake]
+root = "keep"
+
+# --- Work and other deeds. Those that nothing leads out of go on until the game says `play("ground", 0.2)`.
+
+[states.pick_up]
+clip = "pick_up"
+once = true
+then = "ground"
+walk = 0
+[clips.pick_up]
+events = { take = 0.5 }
+[states.interact]
+clip = "interact"
+once = true
+then = "ground"
+walk = 0
+[clips.interact]
+events = { touch = 0.45 }
+[states.open]
+clip = "open"
+once = true
+then = "ground"
+walk = 0
+[clips.open]
+events = { touch = 0.6 }
+[states.drink]
+clip = "drink"
+once = true
+then = "ground"
+[clips.drink]
+events = { drink = 0.6 }
+[states.throw]
+clip = "throw"
+once = true
+then = "ground"
+[clips.throw]
+windows = { release = [0.32, 0.37], cancel = [0.5, 0.95] }
+[states.carry]                                  # `play_on("arms", "carry", 0.2)`, `stop_on("arms", 0.2)`.
+clip = "carry"
+layer = "arms"
+[states.dig]
+clip = "dig"
+walk = 0
+[clips.dig]
+events = { work = [0.45] }
+[states.chop]
+clip = "chop"
+walk = 0
+[clips.chop]
+events = { work = [0.35] }
+[states.mine]
+clip = "mine"
+walk = 0
+[clips.mine]
+events = { work = [0.2, 2.05] }
+[states.hammer]
+clip = "hammer"
+walk = 0
+[clips.hammer]
+events = { work = [0.12, 1.45] }
+[states.saw]
+clip = "saw"
+walk = 0
+[clips.saw]
+events = { work = [0.1, 0.45] }
+[states.water]
+clip = "water"
+walk = 0
+[clips.water]
+events = { work = [1.4] }
+[states.fish]
+clip = "fish"
+walk = 0
+[states.plant]
+clip = "plant"
+once = true
+then = "ground"
+walk = 0
+[clips.plant]
+events = { work = 1.3 }
+[states.harvest]
+clip = "harvest"
+once = true
+then = "ground"
+walk = 0
+[clips.harvest]
+events = { take = 1.1 }
+[states.fish_cast]
+clip = "fish_cast"
+once = true
+then = "fish"
+walk = 0
+[clips.fish_cast]
+events = { swing = 0.95 }
+[states.fish_reel]
+clip = "fish_reel"
+walk = 0
+[states.fish_catch]
+clip = "fish_catch"
+once = true
+then = "ground"
+walk = 0
+
+# --- With others. While walking: `play_once_on("arms", "yes", 0.15)`.
+
+[states.wave]
+clip = "wave"
+once = true
+then = "ground"
+[states.cheer]
+clip = "cheer"
+once = true
+then = "ground"
+[states.yes]
+clip = "yes"
+once = true
+then = "ground"
+[states.no]
+clip = "no"
+once = true
+then = "ground"
+[states.taunt]
+clip = "taunt"
+once = true
+then = "ground"
+walk = 0
+[clips.taunt]
+root = "keep"
+[states.talk]
+clip = "talk"
+[states.wait]
+clip = "wait"
+[states.dance]
+clip = "dance"

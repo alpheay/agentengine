@@ -1,0 +1,21 @@
+# Many barrels and no patience: thirty shots in a second that go everywhere.
+spawned = true
+extends = "guns/minigun"
+
+[gun]
+graph = "gunner"
+sound = "smg"
+muzzle = [0, 0.04, -0.51]
+mode = "Automatic"
+harm = 4
+every = 2
+push = 0.5
+range = 70
+full = 20
+spread = 1.8
+recoil = 0.15
+worst = 4.5
+kick = [0.16, 0.24]
+magazine = 200
+shots = 200
+loads = 180

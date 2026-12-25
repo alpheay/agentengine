@@ -1,0 +1,14 @@
+# A stag. It looks to -Z, and its feet stand at y = 0. `agentengine describe models/stag.glb` lists its movements.
+spawned = true
+animator = { model = "models/stag.glb", graph = "stag" }
+character = { acceleration = 14, step_height = 0.45, mass = 180 }   # The game says where it goes: `character.walk`.
+feet = {}                                       # All four stand on slopes, and the body tilts with them.
+turns = { speed = 220, ease = 0.18 }            # Looks where it walks, at most so many degrees in a second.
+sounds = { jump = "", volume = 0.45 }
+
+# Its legs, and its body from the rump to the nose. So its head goes through no wall.
+[collider.shape.compound]
+parts = [
+    { shape.capsule = { radius = 0.36, height = 1.5 }, offset = [0, 0.75, 0] },
+    { shape.capsule = { radius = 0.24, height = 2.289 }, offset = [0, 1.315, -0.315], rotation = [-73, 0, 0] },
+]

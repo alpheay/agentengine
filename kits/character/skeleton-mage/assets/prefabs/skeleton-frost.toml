@@ -1,0 +1,9 @@
+# Blue cloth, pale bones and eyes like ice, without a hat.
+extends = "skeleton-mage"
+spawned = true
+remove = ["parts.hat", "parts.staff"]
+look.colors = { "#dcb792" = "#c4d3df", "#f3e7da" = "#eef6fb", "#78243e" = "#2f6d9e", "#6e6057" = "#5f7486" }
+build = { height = 0.95, head = 1.06 }
+parts.eyes.material.emission = "#58e0ff"
+parts.glow.light.color = "#58e0ff"
+parts.staff.prefab = "staffs/crystal-staff"

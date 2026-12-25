@@ -1,0 +1,9 @@
+# A skeleton with an old sword. It strikes fast and has no shield.
+extends = "skeleton"
+spawned = true
+sounds.events.swing = "swing"
+health = { most = 55, team = "foes" }
+fighter = { harm = 9 }
+enemy = { blocks = 0, dodges = 0.25 }
+surface = "bone"
+voice = "bones"
