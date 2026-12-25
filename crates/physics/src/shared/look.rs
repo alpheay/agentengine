@@ -6,9 +6,7 @@ use super::physics::{Link, Physics, State};
 use crate::codec;
 use crate::common::{BodyKind, Problem};
 use agentengine_core::{Color, Vec3};
-use agentengine_reflect::{
-    Kind, Part, Reader, Reflect, Shape, Shapes, StateHash, Value, Wall, json, lend, lent, whole,
-};
+use agentengine_reflect::{Kind, Part, Reader, Reflect, Shape, Shapes, StateHash, Value, Wall, json, whole};
 use agentengine_world::Entity;
 use std::collections::BTreeMap;
 
@@ -173,10 +171,6 @@ impl Reflect for Physics {
         whole(self, false)
     }
     fn to_save(&self) -> Value {
-        // The clone shares the shapes.
-        if let Some(value) = lend(self) {
-            return value;
-        }
         let bytes = codec::encode(&*self.state);
         let state = json!({ "format": FORMAT, "sum": checksum(&bytes), "data": codec::pack(&bytes) });
         json!({
@@ -241,9 +235,6 @@ impl Reflect for Physics {
         });
     }
     fn from_value(value: &Value, reader: &mut Reader) -> Option<Self> {
-        if let Some(physics) = lent(value) {
-            return Some(physics);
-        }
         let map = reader.map(NAME, &FIELDS, false, value)?;
         let mut new = Self::new();
         new.unit = reader.field(&map, "unit", &[], || Some(new.unit))?;
@@ -254,6 +245,10 @@ impl Reflect for Physics {
             reader.within("state", |reader| new.restore(state, reader));
         }
         Some(new)
+    }
+    /// It shares the shapes.
+    fn copy_state(&self, _: &mut Reader) -> Option<Self> {
+        Some(self.clone())
     }
     /// A scene does not have to mention the physics.
     fn when_absent(_: bool) -> Option<Self> {

@@ -1,10 +1,10 @@
 #![doc = include_str!("../README.md")]
 extern crate self as agentengine_reflect;
 
+mod copy;
 mod diff;
 mod fields;
 mod implement;
-mod lent;
 mod look;
 mod reader;
 mod roles;
@@ -12,11 +12,11 @@ mod shape;
 
 pub use agentengine_reflect_derive::{Component, Key, Reflect};
 pub use agentengine_sim::StateHash;
+pub use copy::copy_with;
 pub use diff::{Change, brief, diff};
 pub use fields::{Group, same_name, whole};
 #[doc(hidden)]
 pub use fields::{hash_added, says_something};
-pub use lent::{copy_with, lend, lent};
 pub use look::{closest, find, meant, outline, state_hash, variant, write, write_value};
 pub use reader::{Problem, Reader, exact};
 pub use roles::{LeftOut, Marked};
@@ -130,6 +130,19 @@ pub trait Reflect: Send + Sync {
     fn from_value(value: &Value, reader: &mut Reader) -> Option<Self>
     where
         Self: Sized;
+
+    /// The same once more, exactly as [`to_save`](Self::to_save) and [`from_value`](Self::from_value) would give it, but
+    /// without the way through values. So a field with `skip` or `transient` begins anew, and nothing that such a field
+    /// shares with others, such as an `Arc<Mutex<..>>`, leads from the copy back to the original.
+    ///
+    /// Without an implementation of its own it goes that way. If everything in a type is saved, `Some(self.clone())` is
+    /// all that it needs.
+    fn copy_state(&self, reader: &mut Reader) -> Option<Self>
+    where
+        Self: Sized,
+    {
+        Self::from_value(&self.to_save(), reader)
+    }
 
     /// What a field of this type is when a file does not mention it. With `strict`, for files
     /// that people write, only what is empty by nature. Otherwise, for saves, also zero.

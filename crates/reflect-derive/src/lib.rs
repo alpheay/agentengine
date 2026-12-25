@@ -333,6 +333,31 @@ impl Shape {
         })
     }
 
+    /// An expression of type `Option<Self>` from the held fields: what [`read`](Self::read) makes of their save.
+    fn copy(&self, root: &TokenStream, make: &TokenStream) -> TokenStream {
+        let parts = self.fields.iter().map(|f| {
+            let (held, key) = (&f.held, &f.key);
+            if !f.options.skip && !f.options.transient || self.bare {
+                return quote!(let #held = #root::Reflect::copy_state(#held, reader)?;);
+            }
+            let missing = self.missing(root, f);
+            if f.options.skip {
+                return quote!(let #held = #missing?;);
+            }
+            quote!(let #held = reader.field(&#root::Map::new(), #key, &[], || #missing)?;)
+        });
+        let anew = |f: &Field| (f.options.skip || f.options.transient) && f.options.default.is_none();
+        let whole = self.whole_default && !self.bare && self.fields.iter().any(anew);
+        let whole = whole.then(|| quote!(let whole = <Self as ::core::default::Default>::default();));
+        let braces = self.braces();
+        quote!({
+            let strict = reader.is_strict();
+            #whole
+            #(#parts)*
+            Some(#make #braces)
+        })
+    }
+
     /// The whole method `hash_state`, if a field is `added`. The one of the trait does for all others.
     fn hash(&self, root: &TokenStream) -> TokenStream {
         if !self.seen().any(|f| f.options.added) {
@@ -477,10 +502,12 @@ fn of_struct(root: &TokenStream, title: &str, about: &str, shape: &Shape, own: &
     } else {
         quote!(Self::from_value(&#root::Value::Null, &mut #root::Reader::quiet(strict)))
     };
+    let copy = shape.copy(root, &quote!(Self));
     let common = quote! {
         #[allow(unused_variables)]
         fn set_at(&mut self, path: &[&str], value: &#root::Value, reader: &mut #root::Reader) { #set }
         fn from_value(value: &#root::Value, reader: &mut #root::Reader) -> Option<Self> { #read }
+        fn copy_state(&self, reader: &mut #root::Reader) -> Option<Self> { #of_self #copy }
     };
     if shape.bare {
         let (held, kind) = (&shape.fields[0].held, &shape.fields[0].kind);
@@ -529,8 +556,8 @@ fn of_struct(root: &TokenStream, title: &str, about: &str, shape: &Shape, own: &
 }
 
 fn of_enum(root: &TokenStream, title: &str, about: &str, data: &syn::DataEnum, whole: bool) -> Result<TokenStream> {
-    let mut parts = [const { Vec::<TokenStream>::new() }; 7];
-    let [each, kinds, names, sets, reads, shapes, numbers] = &mut parts;
+    let mut parts = [const { Vec::<TokenStream>::new() }; 8];
+    let [each, kinds, names, sets, reads, shapes, numbers, copies] = &mut parts;
     let (mut keys, mut old_names) = (Vec::new(), Vec::new());
     // Variants share them: a field of the same name means the same.
     let mut roles = [Vec::new(), Vec::new()];
@@ -567,6 +594,8 @@ fn of_enum(root: &TokenStream, title: &str, about: &str, data: &syn::DataEnum, w
                 return;
             }));
         }
+        let copy = shape.copy(root, &quote!(Self::#name));
+        copies.push(quote!(Self::#name #braces => #copy,));
         let read = shape.read(root, &format!("{title}::{name}"), &quote!(Self::#name));
         let read = if unit { quote!(reader.nothing(value).then_some(Self::#name {})) } else { read };
         reads.push(quote! {
@@ -627,6 +656,9 @@ fn of_enum(root: &TokenStream, title: &str, about: &str, data: &syn::DataEnum, w
             #(#reads)*
             reader.no_variant(#title, key, &[#(#keys),*]);
             None
+        }
+        fn copy_state(&self, reader: &mut #root::Reader) -> Option<Self> {
+            match self { #(#copies)* #[allow(unreachable_patterns)] _ => None }
         }
         fn when_absent(strict: bool) -> Option<Self> { #absent }
         fn describe(shapes: &mut #root::Shapes) -> #root::Shape {

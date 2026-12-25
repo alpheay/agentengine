@@ -235,6 +235,22 @@ impl Reflect for World {
         Some(world)
     }
 
+    fn copy_state(&self, reader: &mut Reader) -> Option<Self> {
+        let copy = |column: &Option<Box<dyn AnyColumn>>| match column {
+            Some(column) => column.copy_state(reader).map(Some),
+            None => Some(None),
+        };
+        Some(Self {
+            columns: self.columns.iter().map(copy).collect::<Option<_>>()?,
+            types: self.types.clone(),
+            slots: self.slots.clone(),
+            free: self.free.clone(),
+            names: self.names.clone(),
+            numbers: self.numbers.clone(),
+            by_type: self.by_type.clone(),
+        })
+    }
+
     fn when_absent(_: bool) -> Option<Self> {
         Some(Self::new())
     }

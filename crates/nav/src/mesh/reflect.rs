@@ -3,7 +3,7 @@
 use super::piece::Grid;
 use super::{Link, NavMesh, NavSettings, Piece, plan};
 use agentengine_core::{Color, Vec3};
-use agentengine_reflect::{Kind, Map, Part, Reader, Reflect, Shape, Shapes, StateHash, Value, lend, lent};
+use agentengine_reflect::{Kind, Map, Part, Reader, Reflect, Shape, Shapes, StateHash, Value};
 use std::collections::BTreeMap;
 
 mod file {
@@ -96,9 +96,6 @@ impl Reflect for NavMesh {
         Kind::Object
     }
     fn to_save(&self) -> Value {
-        if let Some(value) = lend(self) {
-            return value;
-        }
         let mut parts: Vec<(&str, Value)> = vec![
             ("settings", self.settings.to_save()),
             ("pieces", self.pieces.to_save()),
@@ -162,11 +159,11 @@ impl Reflect for NavMesh {
         }
     }
     fn from_value(value: &Value, reader: &mut Reader) -> Option<Self> {
-        if let Some(mesh) = lent(value) {
-            return Some(mesh);
-        }
         let file = file::NavMesh::from_value(value, reader)?;
         Self::from_file(file, reader)
+    }
+    fn copy_state(&self, _: &mut Reader) -> Option<Self> {
+        Some(self.clone())
     }
     fn when_absent(_: bool) -> Option<Self> {
         Some(Self::default())

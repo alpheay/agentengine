@@ -1,11 +1,12 @@
 //! All parts of the state in one game: scenes, physics, walkers, figures and effects want to move the same
-//! entities, while random commands change the world. A copy that was saved and loaded goes the same way.
+//! entities, while random commands change the world. A copy that was saved and loaded goes the same way, and so does one
+//! that was only copied.
 use agentengine::animation::{Animator, Library, animate, attach_to_bone, plant_feet};
 use agentengine::core::{Aabb, Quat, Vec3};
 use agentengine::nav::{Happened, Link, NavMesh, NavSettings, Piece, Walker, navigate};
 use agentengine::particles::{play, sweep};
 use agentengine::physics::{Body, Character, Collider, Event, Filter, Joint, JointKind, Physics};
-use agentengine::reflect::{Reader, Reflect, Value, diff, load_with, save, state_hash, write};
+use agentengine::reflect::{Reader, Reflect, Value, copy_with, diff, load_with, save, state_hash, write};
 use agentengine::scene::Scenes;
 use agentengine::world::{Component, Entity, Random, Transform, Types, World};
 use std::sync::Arc;
@@ -284,6 +285,9 @@ impl Game {
         assert!(notes.is_empty(), "{notes:?}");
         game
     }
+    fn copy(&self) -> Self {
+        copy_with(self, Reader::tolerant().give(Arc::new(types()))).expect("a state can be copied").0
+    }
 }
 
 fn compare(a: &Game, b: &Game, hint: &str) {
@@ -302,7 +306,7 @@ fn seeds(usual: std::ops::Range<u64>) -> std::ops::Range<u64> {
 }
 
 #[test]
-fn everything_at_once_goes_on_the_same_after_a_load() {
+fn everything_at_once_goes_on_the_same_after_a_load_or_a_copy() {
     let (scenes, library) = (scenes(), library());
     let (mut contacts, mut steps) = (0, 0);
     for seed in seeds(0..2) {
@@ -317,7 +321,7 @@ fn everything_at_once_goes_on_the_same_after_a_load() {
             game.step(&library);
             other.step(&library);
             if random.chance(0.05) {
-                other = other.again();
+                other = if tick % 2 == 0 { other.again() } else { other.copy() };
             }
             compare(&game, &other, &format!("seed {seed}, tick {tick}"));
         }

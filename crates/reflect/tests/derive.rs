@@ -1,7 +1,8 @@
 //! What the derives make, as a game uses them.
 use agentengine_core::{Color, Quat, Vec3};
 use agentengine_reflect::*;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::sync::{Arc, Mutex};
 
 /// A living thing.
 #[derive(Clone, Debug, PartialEq, Reflect, Component)]
@@ -80,6 +81,64 @@ fn a_save_gives_the_same_state() {
     assert_eq!((&after, state_hash(&after)), (&before, state_hash(&before)));
     assert!(notes.is_empty());
     assert_eq!(after.place.y.to_bits(), (-0f32).to_bits());
+}
+
+/// Written by hand, and without a copy of its own.
+#[derive(Clone, Debug, PartialEq)]
+struct Halved(f64);
+
+impl Reflect for Halved {
+    fn to_value(&self) -> Value {
+        (self.0 * 2.).into()
+    }
+    fn to_save(&self) -> Value {
+        self.to_value()
+    }
+    fn hash_state(&self, hash: &mut StateHash) {
+        hash.float(self.0);
+    }
+    fn set_at(&mut self, _: &[&str], _: &Value, _: &mut Reader) {}
+    fn from_value(value: &Value, _: &mut Reader) -> Option<Self> {
+        value.as_f64().map(|n| Self(n / 2.))
+    }
+    fn describe(_: &mut Shapes) -> Shape {
+        Shape::Number
+    }
+}
+
+#[derive(Clone, Reflect)]
+struct Lair {
+    wolf: Creature,
+    health: HealthPoints,
+    seen: VecDeque<(char, [Option<Halved>; 2])>,
+    metals: BTreeSet<Metal>,
+    any: Value,
+    #[reflect(skip)]
+    drawn: Arc<Mutex<u32>>,
+    #[reflect(skip, default = 7)]
+    lucky: u8,
+}
+
+#[test]
+fn a_copy_is_what_a_save_gives() {
+    let lair = Lair {
+        wolf: wolf(),
+        health: HealthPoints { now: 300, most: 50, flash: 0.5, cache: Some(std::time::Instant::now()) },
+        seen: [('x', [Some(Halved(0.3)), None])].into(),
+        metals: [Metal::Iron].into(),
+        any: json!({"a": [1, null]}),
+        drawn: Arc::new(Mutex::new(3)),
+        lucky: 1,
+    };
+    let (copy, notes) = copy_with(&lair, Reader::tolerant()).unwrap();
+    let (loaded, _): (Lair, _) = load(&save(&lair)).unwrap();
+    assert_eq!((state_hash(&copy), state_hash(&loaded)), (state_hash(&lair), state_hash(&lair)));
+    assert_eq!((copy.to_save(), notes.len()), (lair.to_save(), 0));
+    assert_eq!((&copy.wolf, &copy.health, &copy.seen), (&loaded.wolf, &loaded.health, &loaded.seen));
+    // What is not saved begins anew, and nothing leads back.
+    assert_eq!((copy.health.flash, copy.health.cache, copy.lucky), (0., None, 7));
+    *copy.drawn.lock().unwrap() += 1;
+    assert_eq!((*copy.drawn.lock().unwrap(), *lair.drawn.lock().unwrap()), (1, 3));
 }
 
 #[test]
