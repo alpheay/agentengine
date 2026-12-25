@@ -61,7 +61,13 @@ impl Args {
     pub fn list(&mut self, name: &'static str) -> Result<Vec<String>> {
         let mut all = Vec::new();
         while let Some(text) = self.text(name)? {
-            all.extend(text.split(',').map(str::trim).filter(|part| !part.is_empty()).map(str::to_owned));
+            // Not between the brackets of `distance(player, door)`.
+            let mut deep = 0;
+            let parts = text.split(|c| {
+                deep += i32::from("([".contains(c)) - i32::from(")]".contains(c));
+                c == ',' && deep == 0
+            });
+            all.extend(parts.map(str::trim).filter(|part| !part.is_empty()).map(str::to_owned));
         }
         Ok(all)
     }

@@ -36,7 +36,7 @@ Steps, alone as commands or in a SCRIPT:
   send jump | send move x=1 y=0 | send {move: {x: 1}} [--for N]     give a command; it counts in the next step
   expect PATH [OP VALUE] [--within X]     fail unless every match is so
   let NAME PATH; ... $NAME           keep a value, to compare with it later
-  repeat N { STEPS }
+  repeat N { STEPS }, if PATH [OP VALUE] { STEPS } [else { STEPS }], while PATH [OP VALUE] [--max N] { STEPS }
   shot [FILE] [--view NAME | --eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME,..]     prints the path.
        [--around PATH | --crop X,Y,W,H] [--zoom N]     only this part of it, large and sharp
   sheet VIEW,VIEW [FILE]             several views in one picture; effect:, prefab:, model: or material:NAME alone
@@ -58,7 +58,7 @@ Steps, alone as commands or in a SCRIPT:
 
 Everywhere: --json, --all or --lines N (longer answers), --timeout S (default 100), -C FOLDER,
   --game NAME|PROCESS (only when several run; or AGENTENGINE_GAME)
-A PATH is world/player/health. JSON may lack its quotes. Numbers are shown with 7 digits, --json has all.
+A PATH is world/player/health or distance(player, door). JSON may lack its quotes. Numbers have 7 digits.
 A game ends by itself 15 minutes after the last call (--keep 2h), and never because a call ended.
 Exit codes: 0 good, 1 the answer is no (refused, failed, different), 2 wrong usage, 3 no game runs,
   4 the game crashed, ended or is stuck, 5 it does not compile, 6 not done yet, and nothing is wrong: wait";
@@ -262,6 +262,20 @@ let NAME PATH
   Keeps one value of the state. In the values of later steps of the same script $NAME stands for it. A script
   that has it stands in single quotes, because a shell takes $NAME for its own between double ones."),
     ("repeat", "repeat N { STEPS }\n  `repeat 5 { send jump; until player/on_floor }`. The steps in it can be on lines of their own."),
+    ("if", "\
+if PATH [OP VALUE] { STEPS } [else { STEPS }] | while PATH [OP VALUE] [--max N] { STEPS }
+  Steps that depend on the state. OP as in `until`, and with a * one match is enough. `else if` goes on, and
+  `else` stands on the line of the `}`. `while` looks before each round, and fails when it still goes on after
+  N of them (1000). What was there before in the script and is gone now fits nothing; `gone` and `there` ask
+  for that.
+    while boss/health > 0 --max 200 {
+      if distance(player, boss) < 3 { press strike } else { hold forward }
+      step 10
+    }
+  distance(A, B) stands for a path in every step that reads one, `--watch` too. A and B are names of entities,
+  paths to a position, or [x, y, z]; with a * it is the nearest one: `state distance(player, enemy*)`. It goes
+  from position to position, not from skin to skin. In a shell it needs quotes.
+  A rule of the game belongs in its code, and a plan to play it in `Game::playtest`."),
     ("shot", "\
 shot [FILE] [--view V] [--eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME,..]
      [--around PATH | --crop X,Y,W,H] [--zoom N]
@@ -428,6 +442,8 @@ const ALIASES: &[(&str, &str)] = &[
     ("click", "press"),
     ("type", "press"),
     ("input", "press"),
+    ("while", "if"),
+    ("distance", "if"),
     ("ui", "act"),
     ("hold", "press"),
     ("release", "press"),

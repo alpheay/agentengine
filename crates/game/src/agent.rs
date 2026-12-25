@@ -1,6 +1,7 @@
 //! The game as an agent sees it through the socket.
 use crate::closeup::Closeup;
 use crate::describe::describe;
+use crate::distance::between;
 use crate::game::Game;
 use crate::host::Host;
 use crate::picture::{Shot, encode};
@@ -33,16 +34,25 @@ impl<G: Game> SimSide for Host<G> {
         self.session.hash()
     }
     fn state(&self, path: &str) -> Result<Vec<(String, Value)>> {
-        find(&self.session.state.game, path)
+        let game = &self.session.state.game;
+        between(game, path).unwrap_or_else(|| find(game, path))
     }
     fn brief(&self, path: &str, depth: Option<usize>) -> Result<Brief> {
+        if let Some(parts) = between(&self.session.state.game, path) {
+            return Ok(Brief { parts: parts?, defaults: 0, memory: Vec::new() });
+        }
         let (parts, left) = crate::brief::brief(&self.session.state.game, path, depth)?;
         Ok(Brief { parts, defaults: left.defaults, memory: left.memory })
     }
     fn outline(&self, path: &str, depth: usize) -> Result<Vec<(String, Value)>> {
-        outline(&self.session.state.game, path, depth)
+        let game = &self.session.state.game;
+        between(game, path).unwrap_or_else(|| outline(game, path, depth))
     }
     fn meant(&self, path: &str, compare: Compare, text: &str) -> Result<Meant> {
+        // A distance is a number.
+        if agentengine_remote::distance(path).is_some() {
+            return Ok(Meant { text: text.to_owned(), variant: false });
+        }
         let name = meant(&self.session.state.game, path, text, compare == Compare::In)?;
         Ok(Meant { variant: name.is_some(), text: name.unwrap_or_else(|| text.to_owned()) })
     }

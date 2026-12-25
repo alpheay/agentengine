@@ -9,6 +9,8 @@ use std::time::Duration;
 
 /// How many ticks `until` waits when nobody says it: a minute of the game.
 const PATIENCE: u64 = 3600;
+/// How often `while` goes round when nobody says it.
+const ROUNDS: u64 = 1000;
 /// After a mistake in one of several lines.
 const NOTHING: &str = ". Nothing of the script has run";
 /// So many rows a table over time has when nobody says how often to look.
@@ -24,6 +26,8 @@ pub const NAMES: &[&str] = &[
     "expect",
     "let",
     "repeat",
+    "if",
+    "while",
     "shot",
     "sheet",
     "film",
@@ -117,6 +121,17 @@ pub enum Action {
         count: u64,
         steps: Vec<Step>,
     },
+    If {
+        wanted: Condition,
+        then: Vec<Step>,
+        other: Vec<Step>,
+    },
+    /// At most `max` rounds.
+    While {
+        wanted: Condition,
+        max: u64,
+        steps: Vec<Step>,
+    },
     Shot {
         file: Option<String>,
         size: Value,
@@ -198,7 +213,8 @@ pub struct Watch {
 
 impl Watch {
     fn read(args: &mut Args) -> Result<Self> {
-        let watch = Self { paths: args.list("--watch")?, every: args.number("--every")? };
+        let paths = args.list("--watch")?.into_iter().map(path).collect::<Result<_>>()?;
+        let watch = Self { paths, every: args.number("--every")? };
         if watch.every.is_some() && watch.paths.is_empty() {
             return Err(Problem::usage("`--every` needs a `--watch PATH`"));
         }
@@ -294,7 +310,7 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
             let depth = args.number("--depth")?;
             // Whoever wants to see the defaults guesses one of them.
             let full = args.flag("--full") | args.flag("--defaults");
-            let paths: Vec<String> = args.rest()?.into_iter().map(|word| word.text).collect();
+            let paths: Vec<String> = args.rest()?.into_iter().map(|word| path(word.text)).collect::<Result<_>>()?;
             // All of a state is long, so without a path only its outline is shown.
             let depth = if paths.is_empty() { depth.or(Some(2)) } else { depth };
             Action::State { paths: if paths.is_empty() { vec![String::new()] } else { paths }, depth, full }
@@ -323,15 +339,42 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
             }
             let path = args.need("a path after the name")?.text;
             // `let x = path` is what many would write.
-            let path = if path == "=" { args.need("a path after the name")?.text } else { path };
+            let path = self::path(if path == "=" { args.need("a path after the name")?.text } else { path })?;
             Action::Let { name, path }
         }
         "repeat" => {
             let count = args.count("how often")?.ok_or_else(|| args.wrong("`repeat` needs a number".into()))?;
-            let block = args.need("steps in { }")?.text;
-            let inner = inside(&block);
-            let inner = inner.ok_or_else(|| args.wrong(format!("`repeat` needs steps in {{ }}, not `{block}`")))?;
-            Action::Repeat { count, steps: block_of(args, inner, line)? }
+            Action::Repeat { count, steps: block(name, args, line)? }
+        }
+        "if" => {
+            let (wanted, then) = (condition(args)?, block(name, args, line)?);
+            let other = match args.maybe()? {
+                None => Vec::new(),
+                Some(word) if word.text != "else" => {
+                    return Err(args.wrong(format!("`if` does not know what to do with `{}`", word.text)));
+                }
+                _ => match args.maybe()? {
+                    Some(word) if word.text == "if" => {
+                        let words = args.rest()?;
+                        let text = words.iter().fold("if".to_owned(), |text, word| text + " " + &word.text);
+                        vec![Step { line, text, action: action("if", words, line)?, most: None }]
+                    }
+                    Some(word) => {
+                        args.put(word.text);
+                        block(name, args, line)?
+                    }
+                    None => return Err(args.wrong("`else` needs steps in { }".into())),
+                },
+            };
+            Action::If { wanted, then, other }
+        }
+        "else" => {
+            let fix = "it stands on the line of the `}`: `if PATH { STEPS } else { STEPS }`";
+            return Err(args.wrong("there is no `if` before this `else`".into()).fix(fix));
+        }
+        "while" => {
+            let max = args.number("--max")?;
+            Action::While { wanted: condition(args)?, max: max.unwrap_or(ROUNDS), steps: block(name, args, line)? }
         }
         "motion" => {
             let (plot, rate) = (optional_path(args, "--plot")?, args.number("--rate")?);
@@ -542,6 +585,14 @@ fn inside(block: &str) -> Option<&str> {
     block.trim().strip_prefix('{').and_then(|block| block.strip_suffix('}'))
 }
 
+/// The next word has to be steps in `{ }`.
+fn block(name: &str, args: &mut Args, line: usize) -> Result<Vec<Step>> {
+    let block = args.need("steps in { }")?.text;
+    let inner = inside(&block);
+    let inner = inner.ok_or_else(|| args.wrong(format!("`{name}` needs steps in {{ }}, not `{block}`")))?;
+    block_of(args, inner, line)
+}
+
 /// The steps in another one.
 fn block_of(args: &Args, text: &str, line: usize) -> Result<Vec<Step>> {
     let steps = script(text, line)?;
@@ -572,10 +623,24 @@ fn key(args: &mut Args) -> Result<String> {
 /// A path, how to compare what is there, and with what.
 pub type Condition = (String, Compare, String);
 
+/// A path, or the distance between two things.
+fn path(text: String) -> Result<String> {
+    match agentengine_remote::distance(&text) {
+        Some(Err(cause)) => Err(Problem::usage(cause)),
+        _ => Ok(text),
+    }
+}
+
 /// `PATH`, `PATH gone`, or `PATH OP VALUE`. A path alone means that it is true.
 fn condition(args: &mut Args) -> Result<Condition> {
-    let path = args.need("a path")?.text;
-    let Some(word) = args.maybe()? else { return Ok((path, Compare::Equal, "true".into())) };
+    let path = path(args.need("a path")?.text)?;
+    let is_true = |path| Ok((path, Compare::Equal, "true".into()));
+    let Some(word) = args.maybe()? else { return is_true(path) };
+    // The steps of `if on_floor { .. }`.
+    if word.text.starts_with('{') {
+        args.put(word.text);
+        return is_true(path);
+    }
     let compare = Compare::read(&word.text).ok_or_else(|| {
         args.wrong(format!("`{}` is no comparison", word.text))
             .fix(format!("use == != < <= > >= or {}", Compare::WORDS))
@@ -902,6 +967,38 @@ mod tests {
         assert_eq!(part("shot --around player/head --zoom 3"), json!({"around": "player/head", "zoom": 3.0}));
         assert_eq!(part("shot --crop 40,8,320,180 a.png"), json!({"crop": [40.0, 8.0, 320.0, 180.0]}));
         assert!(one("shot --crop 40,8,320").is_err() && one("shot --crop 1,2,3,4 --around player").is_err());
+    }
+
+    #[test]
+    fn a_script_can_decide() {
+        let shape = |action: &Action| match action {
+            Action::If { wanted: (path, ..), then, other } => format!("if {path} {} {}", then.len(), other.len()),
+            Action::While { wanted: (path, _, value), max, steps } => {
+                format!("while {path} {value} {max} {}", steps.len())
+            }
+            other => format!("{other:?}"),
+        };
+        for (text, expected) in [
+            ("if player/on_floor { send jump; step }", "if player/on_floor 2 0"),
+            ("if door gone { step } else { step; step }", "if door 1 2"),
+            (
+                "if distance(player, door) < 3 { step } else if a == 1 { step } else { step }",
+                "if distance(player, door) 1 1",
+            ),
+            ("while a/b < 3 --max 9 {\n  step 5\n  if c { step }\n}", "while a/b 3 9 2"),
+            ("while a { step }", "while a true 1000 1"),
+        ] {
+            assert_eq!(one(text).as_ref().map(shape), Ok(expected.to_owned()), "{text}");
+        }
+        let wrong = |text: &str| script(text, 1).unwrap_err().to_string();
+        assert!(wrong("if a { step }\nelse { step }").contains("on the line of the `}`"));
+        assert!(wrong("if a == 1 { stpe }").contains("did you mean `step`?"));
+        assert!(wrong("while a < 3 step").contains("needs steps in { }"));
+        assert!(wrong("if a { step } { step }").contains("does not know what to do"));
+        assert!(wrong("until distance(player) < 3").contains("needs two things"));
+        assert!(wrong("until distance(player, door < 3").contains("`)` is missing"));
+        let watched = Watch { paths: vec!["distance(a, b)".into(), "c".into()], every: None };
+        assert_eq!(one("step --watch distance(a, b),c"), Ok(Action::Step { count: 1, watch: watched, diff: None }));
     }
 
     #[test]
