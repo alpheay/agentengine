@@ -27,6 +27,19 @@ listener transforms. The simulation has no audio dependency.
   listener basis. `Bus` zero is master. Each other bus sends to an earlier
   bus. There are 16 buses, 256 voices and 1024 command slots. Full queues
   return a Fault. Overlapping plays of one ID fade the oldest voices first.
+- `Controller::room(slot, Some(Reverb::CAVE))` puts a place into one of two slots:
+  early reflections and a tail of sixteen delays with a decay time for low, middle and
+  high tones. `sized` and `lasting` fit one of the eight places to a size or a time.
+  What a play sends there is `Air.rooms`, in `Player.air` at the start and with
+  `Playback::set_air` later. `Air.wall` muffles it. Neither takes a command, so call
+  it for each play and picture. A slot that sounds fades out before it changes: use
+  the two in turns to go from place to place. Without `air` no output bit changes.
+- `Player.at` begins a play at a `Moment`, when another player gets to a place in its
+  source, and `stop_at` ends several there, both to the sample. So a piece of music
+  changes at a bar. `Player.glide` is how long a change of the volume takes.
+- `Bus.duck` makes a bus quieter while a higher one is loud: music under speech.
+- What comes out never goes over 1. When many loud sounds together would, all of it is turned down for a moment and
+  comes back in a fifth of a second. Below 1 no bit changes.
 - `Output::advance(frames)` drives `Silent`, appends to `Offline.frames` or
   services `Cpal`. Call it every presentation frame even with a live stream.
   CPAL uses the default device rate, retries after loss and advances silently
@@ -39,4 +52,9 @@ listener transforms. The simulation has no audio dependency.
 Run `cargo test -p agentengine-audio`. For longer timing runs use
 `AGENTENGINE_MIX_SECONDS=20 cargo test -p agentengine-audio positional_32 -- --nocapture`.
 
-The allocation test counts allocations and frees on the callback thread.
+`sixty_four_voices_in_two_rooms -- --nocapture` tells what a block costs with everything on
+(a tenth of its time or less, without optimization too).
+
+Nobody has to listen for the rest: the tests measure the decay time in each band, the loudness of tails and
+walls, the largest step between two samples while something changes, and count allocations and frees on the
+callback thread.

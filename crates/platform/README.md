@@ -28,7 +28,8 @@ The window, input and folders of a desktop game, and runs without a window.
 - `KEY_*` and `key_name` preserve Godot bindings. Both sides of a modifier
   share a code. `Held` clears on focus loss. Pad events use Godot button and
   axis numbers, with positive Y down. Pads share the menu input stream.
-  `Clipboard` supports text. There is neither rumble nor a file dialog.
+  `Clipboard` supports text. `Desktop::rumble(strong, weak)` moves the motors of all
+  pads until the next call. `can_rumble()` is false on macOS. There is no file dialog.
 - `GameFolders { name, old }` names a game and the folders of its players. `NAME` below is
   its name in capitals. `Profile::open`, `Profile::for_run` and `Headless::new` use a disposable
   directory or the launcher's explicit `NAME_PROFILE`. Empty overrides fail.

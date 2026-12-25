@@ -103,6 +103,8 @@ fn angles(rate: u32, hz: f32) -> (f64, f64) {
 #[derive(Clone, Copy, Default, PartialEq)]
 pub(crate) struct Coeff([f64; 5]);
 impl Coeff {
+    /// Changes nothing.
+    pub const SAME: Self = Self([1., 0., 0., 0., 0.]);
     pub fn low(rate: u32, low: LowPass) -> Self {
         let (s, c) = angles(rate, low.cutoff_hz);
         let mut q = low.resonance as f64;
