@@ -1,5 +1,5 @@
 //! What differs between space and the plane. `flat/dim.rs` has the same names.
-use super::parts::{Axis, Body, Collider, JointKind, Shape};
+use super::parts::{Axis, Body, Character, Collider, JointKind, Shape};
 use crate::common::{Refusal, positive, refuse};
 use agentengine_core::{Quat, Transform3D, Vec3};
 pub use agentengine_world::Transform as Place;
@@ -18,6 +18,10 @@ pub const UP: Point = Vec3::UP;
 pub fn in_space(p: Point) -> Vec3 {
     p
 }
+pub fn from_space(p: Vec3) -> Point {
+    p
+}
+pub const FLAT: bool = false;
 pub fn inward(p: Point) -> Vector {
     Vector::new(p.x, p.y, p.z)
 }
@@ -136,6 +140,18 @@ pub fn crease(motion: Vector, a: Vector, b: Vector) -> Vector {
     let along = a.cross(b).normalize_or_zero();
     along * motion.dot(along)
 }
+/// Tell a character of ground that is too steep for it.
+pub fn slides(character: &mut Character, normal: Option<Vector>) {
+    character.steep = normal.map(outward);
+}
+/// Only somebody in the plane slips past edges and feels walls: it has two sides.
+pub fn help(_: &Character) -> [f32; 2] {
+    [0.; 2]
+}
+/// In space there is always an up, from wherever it is seen.
+pub fn from_above(_: &Character) -> bool {
+    false
+}
 /// Turns X to an axis. A joint is about its X.
 pub fn facing(axis: Vector) -> Rotation {
     Rotation::from_rotation_arc(Vector::X, axis)
@@ -164,6 +180,8 @@ pub fn held_axes(kind: &JointKind) -> JointAxesMask {
 pub fn like_a_ball(mass: f32, radius: f32) -> MassProperties {
     MassProperties::new(Vector::ZERO, mass, Vector::splat(0.4 * mass * radius * radius))
 }
+
+pub use super::heights::ground;
 
 /// The shapes that the plane does not have.
 pub fn special(shape: &Shape, scale: Vector) -> Result<SharedShape, Refusal> {

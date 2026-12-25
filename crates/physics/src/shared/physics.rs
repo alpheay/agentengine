@@ -165,6 +165,7 @@ impl Physics {
     /// Simulate one step of 1/60 second: take over what has changed in the world, move everything,
     /// and write the places and velocities back.
     pub fn step(&mut self, world: &mut World) {
+        self.duck(world);
         self.sync(world);
         self.clear_away();
         self.fasten(world);
@@ -194,6 +195,12 @@ impl Physics {
         self.write_back(world);
         self.take_events(listener);
         self.break_joints(world);
+    }
+
+    /// Let a step pass in which everything stands still, as in a short pause after a blow. The events of the last step
+    /// are over then.
+    pub fn rest(&mut self) {
+        self.state.events.clear();
     }
 
     /// Kinematic bodies go to where the game has put them.

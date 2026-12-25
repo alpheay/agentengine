@@ -577,6 +577,7 @@ impl NavMesh {
         let mut hash = StateHash::new();
         self.settings.hash_state(&mut hash);
         self.pieces.hash_state(&mut hash);
+        self.pieces.values().filter_map(|piece| piece.grid.as_ref()).for_each(|grid| grid.hash_state(&mut hash));
         self.links.hash_state(&mut hash);
         hash.word(self.version);
         self.hash = hash.finish();

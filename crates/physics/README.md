@@ -54,10 +54,10 @@ physics.step(&mut world);
 | `Body` | `dynamic()`, `kinematic()` or `fixed()`; velocity, mass or density, damping, locked axes |
 | `Collider` | `cuboid`, `rect`, `ball`, `capsule`, `hull`, `line`, `model`, or any `Shape`: also cylinder, cone, mesh, heights, compound. `.sensor()`, `.one_way()`, `.on(layer)`, `.hitting(layers)` |
 | `Joint` | Fixed, hinge, slider, ball, spring, rope; limits, motors, a strength at which it breaks |
-| `Character` | Walks and jumps, slopes, steps, platforms that move; pushes bodies |
+| `Character` | Walks, jumps, crouches, slopes, steps, corners, lifts, a pull of its own; pushes bodies |
 
 - Questions: `ray`, `ray_all`, `cast`, `overlap`, `closest`. Contacts: `events`, `entered`, `left`, `contacts`,
-  `touching`. Also `is_asleep`, `mass`, `joint_position`, `joint_force`. For ways around things: `scenery` with `surface`
+  `touching`. Also `is_asleep`, `mass`, `joint_position`, `joint_force`, and `wall` for sound. For ways around things: `scenery` with `surface`
   is what stands still, `moving` what does not. In the plane: `scenery2`, `block2`, `moving2`.
 - `types(&mut types)` registers the components. Agents read `physics/counts`, `physics/contacts`,
   `physics/problems` and `physics/bodies/<name>`, and write `physics/gravity`.
@@ -79,7 +79,7 @@ physics.step(&mut world);
   `Vec2::UP` is up on a screen: here up is `Vec2::new(0., 1.)`. Sizes and places go up to 10,000,000.
 - **Mass** is 1 kg unless given. Something 100 times heavier on top of something light sinks in a little, 1,000 times heavier squeezes it out.
 - **Moving scenery** by its transform carries nobody. Give it `Body::kinematic()` and a velocity or a place in each step.
-- **Hollow shapes** (mesh, heights, line) are for scenery. Bodies need a hull or a few simple shapes.
+- **Hollow shapes** (mesh, heights, line) are for scenery, bodies need a hull. Cut up triangles as long as a kilometre.
 - **Speed.** Scenery stops fast bodies. Other bodies only do with `continuous`, and 400 metres per second is the
   most: use `ray` for bullets. Characters never go through.
 - **A ray** hits what it starts in: leave out who asks. A layer has to be wanted by both sides.

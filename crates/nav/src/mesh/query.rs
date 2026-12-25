@@ -87,6 +87,10 @@ impl NavMesh {
 
     /// The nearest place on the mesh.
     pub(super) fn locate(&self, point: Vec3, within: f32) -> Option<Place> {
+        self.locate_on(point, within, &|_| true)
+    }
+    /// The same on some of the polygons.
+    pub(super) fn locate_on(&self, point: Vec3, within: f32, allowed: &dyn Fn(u32) -> bool) -> Option<Place> {
         if !point.is_finite() || self.tiles.is_empty() {
             return None;
         }
@@ -102,7 +106,8 @@ impl NavMesh {
                 let tile = (z * self.count.0 + x) as usize;
                 for (poly, shape) in self.tiles[tile].polys.iter().enumerate() {
                     let gap = (shape.low - point).max(point - shape.high).max(Vec3::ZERO);
-                    if gap.length_squared() >= limit || self.island[self.number(tile, poly) as usize] == 0 {
+                    let number = self.number(tile, poly);
+                    if gap.length_squared() >= limit || self.island[number as usize] == 0 || !allowed(number) {
                         continue;
                     }
                     let mut at = point;
@@ -143,6 +148,21 @@ impl NavMesh {
             return Err(if self.thin[a] == self.thin[b] { NoPath::TooNarrow } else { NoPath::Islands });
         }
         Ok((start, goal))
+    }
+
+    /// The place nearest to `to` on the polygons that are allowed. The start is on one of them.
+    pub(super) fn nearest_to(&self, start: Place, to: Vec3, allowed: &dyn Fn(u32) -> bool) -> Place {
+        // Most of the time it is not far, so do not look at everything at once.
+        let (mut within, most) = (self.within(), start.at.distance_to(to) as f32 * 1.01 + 0.1);
+        loop {
+            if let Some(place) = self.locate_on(to, within.min(most), allowed) {
+                return place;
+            }
+            if within >= most || within.is_nan() {
+                return start;
+            }
+            within *= 3.;
+        }
     }
 
     /// Whether there is a way, or why there is none. It does not search, so it costs next to nothing. A link in
@@ -377,6 +397,9 @@ impl Ground for NavMesh {
     }
     fn find_path(&self, from: Vec3, to: Vec3, _: f32, costs: &Costs, work: &mut u32) -> Result<Path, NoPath> {
         self.search(from, to, costs, work)
+    }
+    fn find_nearest(&self, from: Vec3, to: Vec3, _: f32, costs: &Costs, work: &mut u32) -> Option<Path> {
+        self.search_near(from, to, costs, work)
     }
     fn is_clear(&self, from: Vec3, to: Vec3, _: f32) -> bool {
         self.straight_for(from, to, &vec![1.; self.areas.len()]).is_some()

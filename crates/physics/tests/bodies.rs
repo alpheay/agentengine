@@ -527,3 +527,31 @@ fn a_platform_with_a_wrong_velocity_stays_where_it_is() {
         near(scene.place(lift).x, 1., 0.01);
     }
 }
+
+#[test]
+fn a_wall_is_what_takes_sound_and_nothing_else() {
+    use agentengine_reflect::Reflect;
+    let mut scene = Scene::with_floor();
+    let wall = scene.add("wall", at(0., 1.5, 0.), None, Collider::cuboid(Vec3::new(0.4, 3., 6.)));
+    let ball = scene.add("ball", at(3., 1., 0.), Some(Body::kinematic()), Collider::ball(0.3));
+    scene.run(1);
+    let (left, right) = (Vec3::new(-4., 1., 0.), Vec3::new(5., 1., 0.));
+    let found = scene.physics.wall_between(left, right, false).unwrap();
+    assert_eq!(found.entity, wall.to_bits());
+    near(found.near, 3.8, 1e-3);
+    near(found.far, 4.8, 1e-3);
+    // Around it, over it, and only through the ball.
+    let through = |from: Vec3, to: Vec3| scene.physics.wall_between(from, to, false);
+    assert_eq!(through(Vec3::new(-4., 1., 4.), Vec3::new(5., 1., 4.)), None);
+    assert_eq!(through(Vec3::new(-4., 4., 0.), Vec3::new(5., 4., 0.)), None);
+    assert!(through(Vec3::new(1., 1., 0.), right).is_none() && scene.world.contains(ball));
+    // A lamp that is a little inside of the wall is not behind it, seen from its side, and is with another one there.
+    let lamp = scene.physics.wall_between(left, Vec3::new(-0.1, 1.5, 0.), false).unwrap();
+    assert!(!lamp.parts() && lamp.far == 0. && lamp.entity == wall.to_bits());
+    near(lamp.near, 3.831, 0.001);
+    let other = scene.add("other", at(-2., 1.5, 0.), None, Collider::cuboid(Vec3::new(0.4, 3., 6.)));
+    scene.run(1);
+    let lamp = scene.physics.wall_between(left, Vec3::new(-0.1, 1.5, 0.), false).unwrap();
+    assert!(lamp.parts() && lamp.entity == other.to_bits());
+    assert!(scene.physics.wall_between(left, right, true).is_none(), "this is no flat world");
+}

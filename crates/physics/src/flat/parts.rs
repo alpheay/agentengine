@@ -95,7 +95,8 @@ pub struct Collider2 {
     pub restitution: f32,
     /// Notices others without stopping them.
     pub sensor: bool,
-    /// Stops only what comes from above, along its own Y. For platforms to jump up through.
+    /// Stops only what comes from above, along its own Y. For platforms to jump up through. Whoever walks onto it from the
+    /// side falls through where it is higher than their floor, so a lift that is entered on foot goes without this.
     pub one_way: bool,
     /// From the origin of the entity.
     pub offset: Vec2,
@@ -363,6 +364,21 @@ pub struct Character2 {
     pub air_acceleration: f32,
     /// 0 flies: `walk` then counts in every direction, and there is no ground.
     pub gravity_scale: f32,
+    /// How hard it is pulled down, in units per second per second, in place of the gravity of the world. So a jump is as
+    /// high and as long as the game wants it, whatever pulls the crates.
+    #[reflect(added, min = 0)]
+    pub gravity: Option<f32>,
+    /// In the air it slips so far aside when its head only just hits an edge, and up when its feet do, instead of being
+    /// stopped. 0 is never.
+    #[reflect(added, min = 0)]
+    pub corner: f32,
+    /// In the air it feels walls beside it from so far away: `wall` tells of them also when it does not walk against them.
+    #[reflect(added, min = 0)]
+    pub reach: f32,
+    /// It is seen from above. Then all directions are alike: nothing pulls it, it slides around whatever is round, and
+    /// pushes to every side. Give the physics no gravity either, for all that lies around.
+    #[reflect(added)]
+    pub top_down: bool,
     /// The force on the bodies that it walks into, in newtons.
     #[reflect(min = 0)]
     pub push: f32,
@@ -389,6 +405,10 @@ impl Default for Character2 {
             acceleration: 60.,
             air_acceleration: 30.,
             gravity_scale: 1.,
+            gravity: None,
+            corner: 0.,
+            reach: 0.,
+            top_down: false,
             push: 300.,
             mass: 80.,
             // `Vec2::UP` points up on a screen, where Y goes down. Here Y goes up.

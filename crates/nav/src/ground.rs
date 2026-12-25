@@ -48,7 +48,10 @@ impl NoPath {
     pub fn fix(self) -> &'static str {
         match self {
             Self::NoStart => "move the start onto the ground, or look at the overlay for a hole in it",
-            Self::NoGoal => "choose a goal on the ground, for example with `nearest`",
+            Self::NoGoal => {
+                "choose a goal on the ground, for example with `nearest`, or ask a mesh for `path_near`, which leads as \
+                 close to it as one can get"
+            }
             Self::Islands => "add a link between them, remove what blocks the way, or choose another goal",
             Self::TooNarrow => "make the way wider, or the radius of the mesh or grid smaller",
             Self::Forbidden => "take the infinite cost out of the `costs` of the walker, or open another way",
@@ -126,6 +129,11 @@ pub trait Ground: Sync {
             }
         }
         paths
+    }
+    /// The way to the place nearest to `to` that one can get to, for when [`find_path`](Self::find_path) finds none.
+    /// `None` if there is nothing to walk on near the start.
+    fn find_nearest(&self, _from: Vec3, _to: Vec3, _radius: f32, _costs: &Costs, _work: &mut u32) -> Option<Path> {
+        None
     }
     /// Whether one can walk between two points in a straight line.
     fn is_clear(&self, from: Vec3, to: Vec3, radius: f32) -> bool;
@@ -249,6 +257,15 @@ impl Ground for Grid {
             start.map(|start| self.stops(&flow.path(start), *from, to, *radius))
         };
         starts.into_iter().zip(from).map(path).collect()
+    }
+    fn find_nearest(&self, from: Vec3, to: Vec3, radius: f32, _: &Costs, work: &mut u32) -> Option<Path> {
+        let start = self.nearest_free(self.in_cells(from), self.search())?;
+        let goal = self.in_cells(to);
+        let cell = self.nearest_from(start, goal, work);
+        let low = Vec2::from(cell);
+        let end = self.fit(goal.clamp(low, low + Vec2::ONE), self.width(radius));
+        let cells = self.counted_path(start, cell, work).ok()?;
+        Some(self.stops(&cells, from, self.in_space(end, from.y), radius))
     }
     fn is_clear(&self, from: Vec3, to: Vec3, radius: f32) -> bool {
         self.clear(self.in_cells(from), self.in_cells(to), self.width(radius))

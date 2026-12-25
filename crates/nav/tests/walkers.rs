@@ -98,6 +98,55 @@ fn a_walker_goes_around_a_wall_and_tells_when_it_is_there() {
     assert_eq!((state(&world, guard), world.get::<Walker>(guard).unwrap().wanted), (&WalkerState::Idle, Vec3::ZERO));
 }
 
+/// A doorway of which one sees the next corner only from the last one.
+struct Narrow(NavMesh, Vec<Vec3>);
+impl Ground for Narrow {
+    fn version(&self) -> u64 {
+        self.0.version()
+    }
+    fn radius(&self) -> f32 {
+        self.0.radius()
+    }
+    fn nearest(&self, point: Vec3) -> Option<Vec3> {
+        Ground::nearest(&self.0, point)
+    }
+    fn find_path(&self, from: Vec3, to: Vec3, radius: f32, costs: &Costs, work: &mut u32) -> Result<Path, NoPath> {
+        self.0.find_path(from, to, radius, costs, work)
+    }
+    fn is_clear(&self, from: Vec3, to: Vec3, radius: f32) -> bool {
+        self.0.is_clear(from, to, radius)
+    }
+    fn straight(&self, from: Vec3, to: Vec3, _: f32, _: &Costs) -> Option<f64> {
+        self.1.iter().any(|corner| corner.distance_to(from) < 1e-3).then(|| from.distance_to(to))
+    }
+    fn slide(&self, from: Vec3, to: Vec3, radius: f32) -> Vec3 {
+        self.0.slide(from, to, radius)
+    }
+    fn walls(&self, point: Vec3, radius: f32, within: f32, visit: &mut dyn FnMut(Vec2, f32)) {
+        self.0.walls(point, radius, within, visit);
+    }
+}
+
+/// A body that needs a moment to turn comes past a corner a little beside it. It goes on, and not back and forth.
+#[test]
+fn who_comes_past_a_corner_does_not_turn_back_for_ever() {
+    let mesh = hall(&[block(9.8, 0., 0., 0.4, 3., 8.)]);
+    let goal = v(18., 0., 2.);
+    let corners = mesh.path(v(2., 0., 2.), goal).unwrap().stops.iter().map(|stop| stop.at).collect();
+    let ground = Narrow(mesh, corners);
+    let mut world = world();
+    let walker = Walker { speed: 4.6, moves: false, ..Walker::default() };
+    let guard = add(&mut world, "guard", v(2., 0., 2.), walker.with_goal(goal));
+    let mut velocity = Vec3::ZERO;
+    for _ in 0..600 {
+        navigate(&mut world, &ground, TICK);
+        let more = world.get::<Walker>(guard).unwrap().wanted - velocity;
+        velocity += more * (15. * TICK / more.length().max(0.001)).min(1.);
+        world.get_mut::<Transform>(guard).unwrap().position += velocity * TICK;
+    }
+    assert!(world.get::<Walker>(guard).unwrap().has_arrived(), "{:?}", at(&world, guard));
+}
+
 /// Two crowds that go through one door in opposite directions.
 fn rush(count: usize) -> World {
     let mut world = world();
@@ -405,13 +454,27 @@ fn those_above_and_those_who_stand_are_not_in_the_way() {
 }
 
 #[test]
+fn a_level_at_the_origin_can_hold_its_walkers() {
+    let mesh = hall(&[]);
+    let mut world = world();
+    let level = world.spawn("level");
+    world.insert(level, Transform::default());
+    let guard = add(&mut world, "guard", v(2., 0., 2.), Walker::default().with_goal(v(6., 0., 2.)));
+    world.attach(guard, Some(level)).unwrap();
+    run(&mut world, &mesh, 5.);
+    assert!(at(&world, guard).distance_to(v(6., 0., 2.)) < 0.3 && explain(&world, &mesh).is_empty());
+}
+
+#[test]
 fn a_walker_that_cannot_walk_is_explained() {
     let mesh = hall(&[]);
     let mut world = world();
     let lost = world.spawn("lost");
     world.with(lost, Walker::default().with_goal(v(2., 0., 2.)));
     let child = add(&mut world, "child", v(1., 0., 1.), Walker::default().with_goal(v(2., 0., 2.)));
-    world.attach(child, Some(lost)).unwrap();
+    let cart = world.spawn("cart");
+    world.insert(cart, Transform::at(v(1., 0., 0.)));
+    world.attach(child, Some(cart)).unwrap();
     add(&mut world, "giant", v(5., 0., 5.), Walker::new(1., 2.));
     add(&mut world, "statue", v(5., 0., 2.), Walker::new(0., 0.3).with_goal(v(2., 0., 2.)));
     add(&mut world, "fine", v(8., 0., 2.), Walker::default().with_goal(v(2., 0., 2.)));
@@ -457,4 +520,126 @@ fn walkers_stay_on_a_cheap_road() {
         beside = beside.max((at.z - 3.).min(17. - at.x));
     }
     assert!(beside < 0.5, "{beside} m beside the road");
+}
+
+/// All events until nobody moves any more, and how many seconds that took.
+fn rest(world: &mut World, ground: &dyn Ground) -> (Vec<Event>, f64) {
+    let mut events = Vec::new();
+    for tick in 0..60 * 30 {
+        events.extend(navigate(world, ground, TICK));
+        if world.all::<Walker>().all(|(_, walker)| walker.path().next().is_none() && walker.wanted == Vec3::ZERO) {
+            return (events, f64::from(tick) * TICK);
+        }
+    }
+    let late: Vec<_> = world.all::<Walker>().filter(|(_, walker)| walker.path().next().is_some()).collect();
+    panic!("{} never rest, such as {:?}", late.len(), late[0]);
+}
+fn near(goal: Vec3) -> Walker {
+    Walker { approach: true, ..Walker::default() }.with_goal(goal)
+}
+
+#[test]
+fn a_walker_without_a_way_goes_near_until_there_is_one() {
+    let mut mesh = hall(&door(2.));
+    mesh.put("shut", block(9.8, 0., 3.5, 0.4, 3., 3.)).unwrap();
+    let mut world = world();
+    let one = add(&mut world, "one", v(2., 0., 2.), near(v(18., 0., 5.)));
+    assert_eq!(navigate(&mut world, &mesh, TICK), []);
+    assert_eq!(state(&world, one), &WalkerState::Approaching(NoPath::Islands));
+    assert!(explain(&world, &mesh)[0].cause.contains("as near as it can"));
+    // A save in the middle of its way does not matter.
+    let mut copy = again(&world);
+    let events: Vec<_> = (0..60 * 5)
+        .flat_map(|_| {
+            let events = navigate(&mut world, &mesh, TICK);
+            assert_eq!(events, navigate(&mut copy, &mesh, TICK));
+            assert_eq!(state_hash(&world), state_hash(&copy));
+            events
+        })
+        .collect();
+    // It says so once and stays there.
+    assert_eq!(events, [Event { entity: one, happened: Happened::Stuck(Stuck::NoPath(NoPath::Islands)) }]);
+    assert!(at(&world, one).distance_to(v(9.4, 0., 5.)) < 0.2, "{:?}", at(&world, one));
+    // Then the way opens.
+    assert!(mesh.remove("shut"));
+    run(&mut world, &mesh, 6.);
+    // The place nearest to a goal beside the ground is at its edge.
+    world.get_mut::<Walker>(one).unwrap().go(v(30., 0., 5.));
+    rest(&mut world, &mesh);
+    assert_eq!(state(&world, one), &WalkerState::Stuck(Stuck::NoPath(NoPath::NoGoal)));
+    assert!(at(&world, one).x > 19.4);
+    // Whoever does not ask for it stops where it is.
+    world.get_mut::<Walker>(one).unwrap().approach = false;
+    world.get_mut::<Walker>(one).unwrap().go(v(-30., 0., 5.));
+    assert_eq!(navigate(&mut world, &mesh, TICK).len(), 1);
+    assert!(at(&world, one).x > 19.4);
+    assert!(explain(&world, &mesh)[0].fix.contains("`approach = true`"));
+}
+
+#[test]
+fn what_is_forbidden_or_leads_only_back_is_no_way_near() {
+    let mut mesh = hall(&door(2.));
+    mesh.put("water", Piece::zone(Aabb::new(v(6., -1., 0.), v(8., 3., 10.)), "water")).unwrap();
+    let mut world = world();
+    let costs: Costs = [("water".to_owned(), f32::INFINITY)].into();
+    let cat = add(&mut world, "cat", v(2., 0., 5.), Walker { costs, ..near(v(18., 0., 5.)) });
+    rest(&mut world, &mesh);
+    assert_eq!(state(&world, cat), &WalkerState::Stuck(Stuck::NoPath(NoPath::Forbidden)));
+    assert!((5.5..6.1).contains(&at(&world, cat).x), "{:?}", at(&world, cat));
+    // A jump down, and the goal is up there.
+    let mut mesh = hall(&[block(0., 0., 0., 5., 4., 10.)]);
+    mesh.put_link("jump", Link::new(v(4., 4., 5.), v(6., 0., 5.)).one_way()).unwrap();
+    let mut world = self::world();
+    let one = add(&mut world, "one", v(18., 0., 5.), near(v(3., 4., 2.)));
+    rest(&mut world, &mesh);
+    assert!(matches!(state(&world, one), WalkerState::Stuck(Stuck::NoPath(_))), "{:?}", state(&world, one));
+    assert!(at(&world, one).distance_to(v(5.4, 0., 2.)) < 0.3, "{:?}", at(&world, one));
+}
+
+#[test]
+fn many_stand_around_the_nearest_place_and_say_so_once() {
+    let mesh = hall(&[block(9.8, 0., 0., 0.4, 3., 10.)]);
+    let mut world = world();
+    for i in 0..12 {
+        add(&mut world, "one", v(1. + (i % 3) as f32, 0., 1. + (i / 3) as f32 * 2.), near(v(12., 0., 5.)));
+    }
+    let (events, seconds) = rest(&mut world, &mesh);
+    assert!(seconds < 12., "{seconds}");
+    let blocked = events.iter().filter(|event| event.happened == Happened::Stuck(Stuck::Blocked)).count();
+    assert_eq!(events.len() - blocked, 12, "{events:?}");
+    assert!(blocked <= 2 && overlap(&world) < 0.2, "{blocked} {}", overlap(&world));
+    let far = world.all::<Walker>().map(|(entity, _)| at(&world, entity).distance_to(v(9.4, 0., 5.)));
+    assert!(far.fold(0., f64::max) < 3.5);
+    (0..200).for_each(|_| assert_eq!(navigate(&mut world, &mesh, TICK), []));
+}
+
+#[test]
+fn a_walker_keeps_beside_somebody_behind_a_fence() {
+    let grid = Grid::parse(
+        "............
+         ............
+         ############
+         ............",
+    )
+    .unwrap();
+    let mut world = world();
+    let hare = world.spawn("hare");
+    world.with(hare, Transform2::at(Vec2::new(1.5, 0.5)));
+    let dog = world.spawn("dog");
+    let walker = Walker { approach: true, reach: 0.5, ..Walker::new(4., 0.3) }.with_goal(hare);
+    world.with(dog, Transform2::at(Vec2::new(10.5, 3.5))).with(dog, walker);
+    let place = |world: &World, who| world.get::<Transform2>(who).unwrap().position;
+    rest(&mut world, &grid);
+    assert_eq!(state(&world, dog), &WalkerState::Stuck(Stuck::NoPath(NoPath::Islands)));
+    assert!(place(&world, dog).distance_to(Vec2::new(1.5, 2.3)) < 0.2, "{:?}", place(&world, dog));
+    for tick in 1..=180 {
+        world.get_mut::<Transform2>(hare).unwrap().position.x = 1.5 + tick as f32 * 0.05;
+        navigate(&mut world, &grid, TICK);
+        let (hare, dog) = (place(&world, hare), place(&world, dog));
+        assert!((hare.x - dog.x).abs() < 1.5 && dog.y > 2., "{hare:?} {dog:?}");
+    }
+    // Where it can get to is looked for all over the grid if it must be.
+    let far = Grid::parse(&format!("{}\n{}", "#".repeat(300), ".".to_owned() + &"#".repeat(299))).unwrap();
+    let path = far.find_nearest(v(0.5, 0., -0.5), v(299., 0., -0.5), 0., &Costs::new(), &mut 0).unwrap();
+    assert!(path.stops.last().unwrap().at.x < 1.);
 }

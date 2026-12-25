@@ -6,7 +6,9 @@ use super::physics::{Link, Physics, State};
 use crate::codec;
 use crate::common::{BodyKind, Problem};
 use agentengine_core::{Color, Vec3};
-use agentengine_reflect::{Kind, Part, Reader, Reflect, Shape, Shapes, StateHash, Value, json, whole};
+use agentengine_reflect::{
+    Kind, Part, Reader, Reflect, Shape, Shapes, StateHash, Value, Wall, json, lend, lent, whole,
+};
 use agentengine_world::Entity;
 use std::collections::BTreeMap;
 
@@ -161,6 +163,9 @@ fn checksum(bytes: &[u8]) -> String {
 /// To agents it shows its settings, `counts`, `layers`, `contacts`, `events` and `problems`. The path
 /// `physics/bodies/<entity>` tells how the physics sees one entity.
 impl Reflect for Physics {
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        Some(self)
+    }
     fn part_kind(&self) -> Kind {
         Kind::Object
     }
@@ -168,6 +173,10 @@ impl Reflect for Physics {
         whole(self, false)
     }
     fn to_save(&self) -> Value {
+        // The clone shares the shapes.
+        if let Some(value) = lend(self) {
+            return value;
+        }
         let bytes = codec::encode(&*self.state);
         let state = json!({ "format": FORMAT, "sum": checksum(&bytes), "data": codec::pack(&bytes) });
         json!({
@@ -208,6 +217,9 @@ impl Reflect for Physics {
             }
         }
     }
+    fn wall_between(&self, from: Vec3, to: Vec3, flat: bool) -> Option<Wall> {
+        if flat == FLAT { self.wall(from_space(from), from_space(to)) } else { None }
+    }
     fn set_at(&mut self, path: &[&str], value: &Value, reader: &mut Reader) {
         reader.fields(NAME, &FIELDS, false, path, value, &mut |key, rest, value, reader| {
             reader.within(key, |reader| match key {
@@ -229,6 +241,9 @@ impl Reflect for Physics {
         });
     }
     fn from_value(value: &Value, reader: &mut Reader) -> Option<Self> {
+        if let Some(physics) = lent(value) {
+            return Some(physics);
+        }
         let map = reader.map(NAME, &FIELDS, false, value)?;
         let mut new = Self::new();
         new.unit = reader.field(&map, "unit", &[], || Some(new.unit))?;

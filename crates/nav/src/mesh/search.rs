@@ -82,9 +82,15 @@ pub(super) fn crossing(from: Vec3, goal: Vec3, left: Vec3, right: Vec3) -> Vec3 
 }
 
 impl NavMesh {
-    /// The shortest way between two points, or why there is none. Points beside the ground are moved to it.
+    /// The shortest way between two points, or why there is none. Points a step or two beside the ground are moved to
+    /// it. For a goal in the middle of something large there is [`path_near`](Self::path_near).
     pub fn path(&self, from: Vec3, to: Vec3) -> Result<Path, NoPath> {
         self.search(from, to, &Costs::new(), &mut 0)
+    }
+    /// The way as near to `to` as one can get, which may be a fire, somebody's house or a place behind a closed door.
+    /// `None` only if there is no ground at the start.
+    pub fn path_near(&self, from: Vec3, to: Vec3) -> Option<Path> {
+        self.search_near(from, to, &Costs::new(), &mut 0)
     }
     /// The same for a walker for which areas or links cost something else.
     pub fn path_for(&self, from: Vec3, to: Vec3, costs: &Costs) -> Result<Path, NoPath> {
@@ -104,6 +110,61 @@ impl NavMesh {
     pub(super) fn search(&self, from: Vec3, to: Vec3, own: &Costs, work: &mut u32) -> Result<Path, NoPath> {
         *work += 1;
         let (start, goal) = self.ends(from, to)?;
+        self.search_between(start, goal, own, work)
+    }
+
+    /// The way to the place nearest to `to` that one can get to.
+    pub(super) fn search_near(&self, from: Vec3, to: Vec3, own: &Costs, work: &mut u32) -> Option<Path> {
+        let start = self.locate(from, self.within())?;
+        let first = self.number(start.tile, start.poly);
+        let island = self.island[first as usize];
+        // Nearly always it can get to all of its island.
+        let near = self.nearest_to(start, to, &|poly| self.island[poly as usize] == island);
+        // Finding it is about as much work as a short search.
+        *work += 16;
+        if let Ok(path) = self.search_between(start, near, own, work) {
+            return Some(path);
+        }
+        // But for links in one direction and what is forbidden.
+        let reached = self.reached(first, own, work);
+        let near = self.nearest_to(start, to, &|poly| reached[poly as usize]);
+        self.search_between(start, near, own, work).ok()
+    }
+
+    /// Which polygons one can get to.
+    fn reached(&self, first: u32, own: &Costs, work: &mut u32) -> Vec<bool> {
+        let costs = self.costs(own);
+        let open = |poly: u32| {
+            let (tile, local) = self.split(poly);
+            costs[self.tiles[tile].polys[local].area as usize].is_finite()
+        };
+        let links: Vec<f32> = self.links.values().map(|link| self.cost_of(&link.area, own)).collect();
+        let mut reached = vec![false; self.polygon_count()];
+        let mut next = vec![first];
+        reached[first as usize] = true;
+        while let Some(poly) = next.pop() {
+            *work += 1;
+            let mut go = |poly: u32| {
+                if !reached[poly as usize] && open(poly) {
+                    reached[poly as usize] = true;
+                    next.push(poly);
+                }
+            };
+            let (tile, local) = self.split(poly);
+            for portal in self.tiles[tile].portals_of(local) {
+                go(self.number(portal.tile as usize, portal.poly as usize));
+            }
+            let joints = &self.joints[self.joints.partition_point(|joint| joint.from < poly)..];
+            for joint in joints.iter().take_while(|joint| joint.from == poly) {
+                if (joint.cost * links[joint.link as usize]).is_finite() {
+                    go(joint.to);
+                }
+            }
+        }
+        reached
+    }
+
+    fn search_between(&self, start: Place, goal: Place, own: &Costs, work: &mut u32) -> Result<Path, NoPath> {
         let costs = self.costs(own);
         let cheap = costs.iter().copied().fold(1f32, f32::min);
         let link_costs: Vec<f32> = self.links.values().map(|link| self.cost_of(&link.area, own)).collect();

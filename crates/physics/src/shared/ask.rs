@@ -4,6 +4,7 @@ use super::physics::Physics;
 use super::shape::build;
 use super::{Place, Shape};
 use crate::common::Layers;
+use agentengine_reflect::Wall;
 use agentengine_world::Entity;
 use rapier::geometry::Collider as Solid;
 use rapier::parry::query::{Ray, ShapeCastOptions, ShapeCastStatus};
@@ -16,6 +17,8 @@ pub struct Filter {
     pub without: Vec<Entity>,
     /// Sensors count too.
     pub sensors: bool,
+    /// Only what stands still or is moved by the game: no body that falls, and no character.
+    pub still: bool,
 }
 
 impl Default for Filter {
@@ -27,7 +30,7 @@ impl Default for Filter {
 impl Filter {
     /// Everything but sensors.
     pub fn all() -> Self {
-        Self { layers: Layers::All, without: Vec::new(), sensors: false }
+        Self { layers: Layers::All, without: Vec::new(), sensors: false, still: false }
     }
     /// Only what is on these layers.
     pub fn on(layers: impl Into<Layers>) -> Self {
@@ -41,6 +44,11 @@ impl Filter {
     /// Sensors count too.
     pub fn sensors(mut self) -> Self {
         self.sensors = true;
+        self
+    }
+    /// Leave out bodies that fall and characters, for what only asks about the level: walls, floors, doors.
+    pub fn still(mut self) -> Self {
+        self.still = true;
         self
     }
 }
@@ -64,6 +72,12 @@ impl Hit {
 }
 
 impl Physics {
+    /// Whether this belongs to the level.
+    fn stands(&self, solid: &Solid) -> bool {
+        let Some(body) = solid.parent().and_then(|body| self.state.bodies.get(body)) else { return true };
+        let walks = || self.link(Entity::from_bits(body.user_data as u64)).is_some_and(|link| link.walks);
+        !body.is_dynamic() && !walks()
+    }
     /// Ask with a filter that is ready for Rapier.
     fn asking<R>(&self, filter: &Filter, ask: impl FnOnce(QueryPipeline) -> R) -> R {
         let state = &self.state;
@@ -75,6 +89,7 @@ impl Physics {
                     .without
                     .iter()
                     .any(|entity| solid.user_data as u64 == entity.to_bits() || body() == Some(entity.to_bits()))
+                && (!filter.still || self.stands(solid))
         };
         let mut query = QueryFilter::new().predicate(&fits);
         if !filter.sensors {
@@ -106,6 +121,43 @@ impl Physics {
         let mut all: Vec<_> = self.asking(filter, |ask| ask.intersect_ray(ray, length, true).map(hit).collect());
         all.sort_by(|a, b| a.distance.total_cmp(&b.distance).then(a.entity.cmp(&b.entity)));
         all
+    }
+
+    /// What stands between two places and takes sound: scenery, doors and large bodies. Characters, sensors and what is
+    /// smaller than a metre do not. What one of the places is in counts only if there is nothing else, see [`Wall`].
+    pub fn wall(&self, from: Point, to: Point) -> Option<Wall> {
+        let way = inward(to) - inward(from);
+        let length = way.length();
+        let there = Ray::new(inward(from), way.try_normalize()?);
+        let back = Ray::new(inward(to), -there.dir);
+        let small = 0.5 * self.unit;
+        let mut around = [None; 8];
+        let mut inside: Option<Wall> = None;
+        for turn in 0..around.len() {
+            let stands = |handle: ColliderHandle, solid: &Solid| {
+                let carrier = solid.parent().and_then(|body| self.state.bodies.get(body));
+                let carrier = carrier.map(|body| Entity::from_bits(body.user_data as u64));
+                !around.contains(&Some(handle))
+                    && !carrier.and_then(|carrier| self.link(carrier)).is_some_and(|link| link.walks)
+                    && solid.shape().compute_local_bounding_sphere().radius >= small
+            };
+            let query = QueryFilter::new().exclude_sensors().predicate(&stands);
+            let state = &self.state;
+            let ask =
+                state.broad.as_query_pipeline(state.narrow.query_dispatcher(), &state.bodies, &state.colliders, query);
+            let Some((first, near)) = ask.cast_ray(&there, length, true) else { break };
+            let Some((last, far)) = ask.cast_ray(&back, length, true) else { break };
+            let handle = if near > 0. && far <= 0. { last } else { first };
+            let entity = state.colliders.get(handle)?.user_data as u64;
+            let wall = Wall { entity, near, far, unit: self.unit };
+            if wall.parts() {
+                return Some(wall);
+            }
+            let old = inside.unwrap_or(wall);
+            inside = Some(Wall { near: old.near.min(near), far: old.far.min(far), ..old });
+            around[turn] = Some(handle);
+        }
+        inside
     }
 
     /// The first thing that a shape hits on its way, for thick shots, swords and cameras. The

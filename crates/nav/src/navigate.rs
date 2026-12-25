@@ -101,11 +101,19 @@ fn feet(space: Option<&Transform>, map: Option<&Transform2>, lift: f32, flat: bo
     at.is_finite().then_some(at)
 }
 
+/// Whether its place counts from somebody else. In a level at the origin it is a place in the world.
+fn is_carried(world: &World, entity: Entity) -> bool {
+    let above = std::iter::successors(world.parent(entity), |above| world.parent(*above));
+    let space = |above| world.get::<Transform>(above).is_none_or(|place| *place == Transform::default());
+    let flat = |above| world.get::<Transform2>(above).is_none_or(|place| *place == Transform2::default());
+    above.into_iter().any(|above| !space(above) || !flat(above))
+}
+
 /// Take all walkers out of the world, and look where everybody is.
 fn gather(world: &mut World, ground: &dyn Ground, seconds: f64, options: &Options) -> (Vec<Member>, Vec<Body>) {
     let flat = ground.is_flat();
     let children: Vec<Entity> =
-        world.all::<Walker>().map(|(entity, _)| entity).filter(|entity| world.parent(*entity).is_some()).collect();
+        world.all::<Walker>().map(|(entity, _)| entity).filter(|entity| is_carried(world, *entity)).collect();
     let (mut members, mut bodies) = (Vec::new(), Vec::new());
     world.each::<(&mut Walker, Option<&Transform>, Option<&Transform2>)>(|entity, (walker, space, map)| {
         let Some(at) = feet(space, map, walker.lift, flat) else { return };
@@ -245,10 +253,10 @@ pub fn explain(world: &World, ground: &dyn Ground) -> Vec<Fault> {
             tell(Fault::new("it has no place").fix("add a `transform` or a `transform2` with finite numbers"));
             continue;
         };
-        if world.parent(entity).is_some() {
+        if is_carried(world, entity) {
             tell(
-                Fault::new("it is attached to another entity, so nobody moves it")
-                    .fix("detach it, or let the parent walk"),
+                Fault::new("it is attached to an entity that is not at the origin, so nobody moves it")
+                    .fix("detach it, let the parent walk, or put the parent at [0, 0, 0] without a turn"),
             );
             continue;
         }
@@ -266,8 +274,13 @@ pub fn explain(world: &World, ground: &dyn Ground) -> Vec<Fault> {
             WalkerState::Stuck(why) => tell(match (why, ground.nearest(at)) {
                 // It may have been moved meanwhile.
                 (Stuck::NoPath(NoPath::NoStart), Some(_)) => continue,
+                (Stuck::NoPath(why), _) if !walker.approach => Fault::new(why.to_string())
+                    .fix(format!("{}. With `approach = true` it goes as near as it can meanwhile", why.fix())),
                 _ => (*why).into(),
             }),
+            WalkerState::Approaching(why) => {
+                tell(Fault::new(format!("{why}, so it goes as near as it can")).fix(why.fix()));
+            }
             WalkerState::Link { name, waiting: true } => tell(
                 Fault::new(format!("it waits in front of the link `{name}`"))
                     .fix("call `cross` on the walker, or take `wait` from the link"),

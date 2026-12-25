@@ -96,6 +96,15 @@ impl Physics {
         Some(surface)
     }
 
+    /// How fast the collider of an entity moves at a place in the world, in metres per second: a lift, a wheel, a
+    /// crate. Zero for what stands still, and for what only trembles.
+    pub fn velocity_at(&self, entity: Entity, at: Vec3) -> Vec3 {
+        let solid = self.link(entity).and_then(|link| self.state.colliders.get(link.collider.as_ref()?.handle?));
+        let body = solid.and_then(|solid| self.state.bodies.get(solid.parent()?));
+        let velocity = body.map_or(Vector::ZERO, |body| body.velocity_at_point(inward(at)));
+        if velocity.length() < 0.01 { Vec3::ZERO } else { outward(velocity) }
+    }
+
     /// Whether [`add_model`](Self::add_model) was called with this name.
     pub fn has_model(&self, name: &str) -> bool {
         self.state.models.contains_key(name)
