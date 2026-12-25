@@ -13,6 +13,7 @@ mod critic;
 mod digest;
 mod doctor;
 mod engine;
+mod film;
 mod games;
 mod help;
 mod kept;
@@ -37,6 +38,7 @@ mod suite;
 mod told;
 mod tune;
 mod turn;
+mod wish;
 mod words;
 
 use args::{Args, duration};

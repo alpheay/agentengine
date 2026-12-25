@@ -1,4 +1,5 @@
 //! The game as an agent sees it through the socket.
+use crate::closeup::Closeup;
 use crate::describe::describe;
 use crate::game::Game;
 use crate::host::Host;
@@ -146,6 +147,8 @@ impl<G: Game> RenderSide for Host<G> {
     fn picture(&mut self, file: &mut File, picture: &Picture) -> Result<()> {
         let sight = Sight::parse_optional(picture.view.as_ref().unwrap_or(&Value::Null), self.session.world())?;
         let shot = Shot { sight, overlays: picture.overlays.clone(), ..Shot::new(picture.size.unwrap_or(self.size)) };
+        let closeup = Closeup { around: picture.around.clone(), crop: picture.crop, zoom: picture.zoom };
+        let shot = self.close_up(shot, &closeup)?;
         encode(&self.take(&shot)?, file)
     }
     fn sheet(&mut self, file: &mut File, views: &[String]) -> Result<()> {

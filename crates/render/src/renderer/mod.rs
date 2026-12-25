@@ -742,25 +742,28 @@ impl ScenePass {
         let fill = env.fill.as_ref();
         let fog = env.fog.unwrap_or_default();
         let (w, h) = (view.width, view.height);
+        let [x, y] = view.shift;
         let (near, far) = (view.near, view.far);
         // From 1 at the near plane to 0 at the far plane, so that precision is
         // spread evenly over the distance.
         let (a, b) = (near / (far - near), near * far / (far - near));
-        let clip = [[1.0 / w, 0.0, 0.0, 0.0], [0.0, 1.0 / h, 0.0, 0.0], [0.0, 0.0, a, -1.0], [0.0, 0.0, b, 0.0]];
+        let clip = [[1.0 / w, 0.0, 0.0, 0.0], [0.0, 1.0 / h, 0.0, 0.0], [x / w, y / h, a, -1.0], [0.0, 0.0, b, 0.0]];
         // The same with y down and z from 1 to -1.
         let (c, d) = (2.0 * a + 1.0, 2.0 * b);
-        let projection = [[1.0 / w, 0.0, 0.0, 0.0], [0.0, -1.0 / h, 0.0, 0.0], [0.0, 0.0, c, -1.0], [0.0, 0.0, d, 0.0]];
-        let inverse = [[w, 0.0, 0.0, 0.0], [0.0, -h, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0 / d], [0.0, 0.0, -1.0, c / d]];
+        let projection =
+            [[1.0 / w, 0.0, 0.0, 0.0], [0.0, -1.0 / h, 0.0, 0.0], [x / w, -y / h, c, -1.0], [0.0, 0.0, d, 0.0]];
+        let inverse = [[w, 0.0, 0.0, 0.0], [0.0, -h, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0 / d], [x, y, -1.0, c / d]];
         let (clip, projection, inverse) = if view.parallel {
             let depth = 1. / (far - near);
-            let ortho = [[1. / w, 0., 0., 0.], [0., 1. / h, 0., 0.], [0., 0., depth, 0.], [0., 0., far * depth, 1.]];
+            let ortho =
+                [[1. / w, 0., 0., 0.], [0., 1. / h, 0., 0.], [0., 0., depth, 0.], [-x / w, -y / h, far * depth, 1.]];
             let proj = [
                 [1. / w, 0., 0., 0.],
                 [0., -1. / h, 0., 0.],
                 [0., 0., 2. * depth, 0.],
-                [0., 0., (far + near) * depth, 1.],
+                [-x / w, y / h, (far + near) * depth, 1.],
             ];
-            let inv = [[w, 0., 0., 0.], [0., -h, 0., 0.], [0., 0., 0.5 / depth, 0.], [0., 0., -0.5 * (far + near), 1.]];
+            let inv = [[w, 0., 0., 0.], [0., -h, 0., 0.], [0., 0., 0.5 / depth, 0.], [x, y, -0.5 * (far + near), 1.]];
             (ortho, proj, inv)
         } else {
             (clip, projection, inverse)
@@ -901,7 +904,7 @@ impl ScenePass {
                 camera: pose.origin.map(|v| v as f32),
                 ..main
             };
-            casters[2] = Frustum::new(&pose, half, half, near, far, false).planes.to_vec();
+            casters[2] = Frustum::new(&pose, half, half, [0.; 2], near, far, false).planes.to_vec();
         }
         let mut lamps = self.light(gpu, view, &mut frames[0])?;
         {

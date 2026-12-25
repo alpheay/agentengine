@@ -306,32 +306,28 @@ pub struct View {
     /// Half extents of the image at distance 1.
     pub width: f64,
     pub height: f64,
+    /// Its middle there. Not zero for a part of a larger picture.
+    pub shift: [f64; 2],
     pub parallel: bool,
     pub shadow_anchor: V3,
 }
 impl View {
     pub fn new(camera: &crate::View, size: [u32; 2]) -> Self {
         let aspect = f64::from(size[0]) / f64::from(size[1]);
-        let (width, height, parallel) = match camera.projection {
-            crate::Projection::Perspective { fov_y } => {
-                let h = agentengine_core::real::tan(fov_y.to_radians() * 0.5);
-                (h * aspect, h, false)
-            }
-            crate::Projection::Orthographic { height } => (height * aspect * 0.5, height * 0.5, true),
-            crate::Projection::Matrix(p) => (1. / p[0][0], 1. / p[1][1], p[3][3] != 0.),
-        };
+        let (width, height, parallel, shift) = camera.projection.shape(aspect);
         Self {
             pose: camera.camera,
             near: camera.near,
             far: camera.far,
             width,
             height,
+            shift,
             parallel,
             shadow_anchor: camera.shadow_anchor,
         }
     }
     pub fn frustum(&self, near: f64, far: f64) -> Frustum {
-        Frustum::new(&self.pose, self.width, self.height, near, far, self.parallel)
+        Frustum::new(&self.pose, self.width, self.height, self.shift, near, far, self.parallel)
     }
 }
 

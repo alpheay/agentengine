@@ -215,6 +215,9 @@ impl Call {
         context
             .pictures
             .extend(end["pictures"].as_array().into_iter().flatten().filter_map(Value::as_str).map(Into::into));
+        // Those that `mcp` can put into one sheet, each with its name.
+        let shot = |shot: &Value| Some((shot[0].as_str()?.to_owned(), shot[1].as_str()?.into()));
+        context.shots.extend(end["shots"].as_array().into_iter().flatten().filter_map(shot));
         if end.is_null() {
             let last = errors.last.trim().to_owned();
             return Err(
@@ -348,7 +351,8 @@ pub fn work(folder: PathBuf) -> ExitCode {
     let words = call["words"].as_array().into_iter().flatten();
     let word = |word: &Value| Word { text: word[0].as_str().unwrap_or_default().into(), quoted: word[1] == true };
     let result = crate::execute(&mut context, call["command"].as_str().unwrap_or_default(), words.map(word).collect());
-    let end = json!({"problem": result.err().map(|problem| problem.to_value()), "pictures": context.pictures});
+    let end = json!({"problem": result.err().map(|problem| problem.to_value()), "pictures": context.pictures,
+        "shots": context.shots});
     let _ = fs::write(folder.join("end.json"), end.to_string());
     ExitCode::SUCCESS
 }

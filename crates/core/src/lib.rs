@@ -2,6 +2,7 @@
 pub mod fault;
 pub mod jobs;
 pub mod math;
+pub mod sheet;
 pub mod table;
 pub mod time;
 

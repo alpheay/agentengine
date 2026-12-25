@@ -66,7 +66,8 @@ Another game on this board, such as a duel, two sides that take turns or a hand 
     agentengine playtest --time 60s                                     # bots: crashes, dead ends, how hard it is
     agentengine critic                                                  # what players would criticise
 
-Look at the pictures yourself. `agentengine motion "send click; step 200" --check` finds trembling and sliding feet.
+Look at the pictures yourself. `agentengine motion "send click; step 200" --check` finds trembling and sliding feet,
+and `agentengine do "send point [3, 1]; step 1; film { send click; step 90 }"` shows a move as one strip of pictures.
 
 ## Rules of this game
 

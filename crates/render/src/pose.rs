@@ -173,13 +173,15 @@ pub struct Frustum {
 /// The corners of each plane of a frustum in the order of its planes.
 const SIDES: [[usize; 4]; 6] = [[0, 1, 3, 2], [4, 5, 7, 6], [0, 2, 6, 4], [1, 3, 7, 5], [0, 1, 5, 4], [2, 3, 7, 6]];
 impl Frustum {
-    /// `width` and `height` are the half extents at distance 1.
-    pub fn new(camera: &Pose, width: f64, height: f64, near: f64, far: f64, parallel: bool) -> Self {
+    /// `width` and `height` are the half extents at distance 1, and `shift` is the middle there.
+    pub fn new(camera: &Pose, width: f64, height: f64, shift: [f64; 2], near: f64, far: f64, parallel: bool) -> Self {
         let corners: [V3; 8] = std::array::from_fn(|i| {
             let z = if i & 4 == 0 { near } else { far };
             let distance = if parallel { 1. } else { z };
-            let side = |bit: usize, half: f64| if i & bit == 0 { -half * distance } else { half * distance };
-            camera.apply([side(1, width), side(2, height), -z])
+            let side = |bit: usize, half: f64, middle: f64| {
+                (if i & bit == 0 { middle - half } else { middle + half }) * distance
+            };
+            camera.apply([side(1, width, shift[0]), side(2, height, shift[1]), -z])
         });
         let center = scale(corners.iter().fold([0.0; 3], |a, c| add(a, *c)), 0.125);
         let planes = SIDES.map(|s| {
@@ -227,7 +229,7 @@ mod tests {
     }
     #[test]
     fn frustum_keeps_what_the_camera_sees() {
-        let f = Frustum::new(&camera(), 1.0, 0.5, 0.1, 100.0, false);
+        let f = Frustum::new(&camera(), 1.0, 0.5, [0.0; 2], 0.1, 100.0, false);
         assert!(at([0.0, 0.0, -10.0]).inside(&f.planes));
         assert!(at([9.0, 4.0, -10.0]).inside(&f.planes));
         for p in [[0.0, 0.0, 10.0], [12.0, 0.0, -10.0], [0.0, 6.0, -10.0], [0.0, 0.0, -101.0]] {
@@ -236,7 +238,7 @@ mod tests {
     }
     #[test]
     fn casters_lie_between_frustum_and_light() {
-        let f = Frustum::new(&camera(), 1.0, 0.5, 0.1, 100.0, false);
+        let f = Frustum::new(&camera(), 1.0, 0.5, [0.0; 2], 0.1, 100.0, false);
         let planes = f.casters([0.0, 1.0, 0.0]);
         assert!(at([0.0, 500.0, -10.0]).inside(&planes));
         assert!(!at([0.0, -30.0, -10.0]).inside(&planes));

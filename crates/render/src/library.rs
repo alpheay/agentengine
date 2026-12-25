@@ -2,7 +2,7 @@
 //!
 //! No shader folder needs these files. A game with a file of the same name draws with its own.
 use crate::{Mesh, Surface, Texture, params};
-use agentengine_core::{Color, Result, Vec2, Vec3};
+use agentengine_core::{Color, Result, Vec2, Vec3, Vec4};
 
 params! {
     /// Metal and roughness, for `Mesh`, `MultiMesh` and `Assembly`.
@@ -63,6 +63,9 @@ params! {
         bright: Color = Color::WHITE,
         /// Light around what is as bright as can be, also if it is small. It needs [`crate::Environment::halo`].
         halo: f32 = 0.,
+        /// Which part of a larger picture this one is, see [`crate::Projection::part`]: where it begins and how large
+        /// it is, from 0 to 1.
+        part: Vec4 = Vec4::new(0., 0., 1., 1.),
     }
 }
 

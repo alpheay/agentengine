@@ -9,6 +9,7 @@ use crate::process;
 use crate::show;
 use crate::step::{Action, Condition, Step, Watch};
 use crate::words::{self, Word};
+use agentengine_core::sheet::tokens;
 use agentengine_remote::{Answer, Compare, Meant};
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
@@ -21,10 +22,10 @@ const PICTURES: usize = 200;
 
 /// What a step has to say.
 #[derive(Default)]
-struct Done {
-    tick: u64,
-    value: Value,
-    text: Vec<String>,
+pub struct Done {
+    pub tick: u64,
+    pub value: Value,
+    pub text: Vec<String>,
     /// Only worth a line when nothing else was asked.
     quiet: bool,
     advice: &'static str,
@@ -114,7 +115,7 @@ impl<'a> Player<'a> {
         }
     }
 
-    fn call(&mut self, verb: &str, args: Value) -> Result<agentengine_remote::Answer> {
+    pub fn call(&mut self, verb: &str, args: Value) -> Result<agentengine_remote::Answer> {
         self.game.call(self.context, verb, args)
     }
 
@@ -190,7 +191,12 @@ impl<'a> Player<'a> {
                 Ok(Done { tick, ..Done::default() })
             }
             Action::Motion { steps, plot, rate, check } => self.motion(steps, plot.as_deref(), *rate, *check),
-            Action::Shot { file, size, view, overlays } => self.shot(file.as_deref(), size, view, overlays),
+            Action::Shot { file, size, view, overlays, part } => self.shot(file.as_deref(), size, view, overlays, part),
+            Action::Film { steps, file, wish } => {
+                let file = self.picture(file.as_deref(), "film")?;
+                let film = crate::film::film(self, wish, file, |player| player.steps(steps, false).map(drop))?;
+                Ok(Done { tick: film.tick, value: film.value, text: film.text, ..Done::default() })
+            }
             Action::Sheet { file, views } => {
                 let file = self.picture(file.as_deref(), "sheet")?;
                 let answer = self.call("sheet", json!({"file": file, "views": views}))?;
@@ -676,14 +682,23 @@ impl<'a> Player<'a> {
         }
     }
 
-    fn shot(&mut self, file: Option<&str>, size: &Value, view: &Value, overlays: &[String]) -> Result<Done> {
-        let label = view.as_str().unwrap_or(if view.is_null() { "" } else { "view" });
+    fn shot(
+        &mut self,
+        file: Option<&str>,
+        size: &Value,
+        view: &Value,
+        overlays: &[String],
+        part: &Map<String, Value>,
+    ) -> Result<Done> {
+        let label = view.as_str().or(part.get("around").and_then(Value::as_str));
+        let label = label.unwrap_or(if view.is_null() { "" } else { "view" });
         let file = self.picture(file, label)?;
         let mut args = json!({"file": file, "size": size, "view": view});
         // An older game does not know overlays, and does not need to when there are none.
         if !overlays.is_empty() {
             args["overlays"] = overlays.into();
         }
+        part.iter().for_each(|(key, value)| args[key] = value.clone());
         let tick = self.call("shot", args)?.tick;
         let plain = crate::pictures::plain(&file);
         self.context.shots.push((shot_name(tick, &file, label), file.clone()));
@@ -735,9 +750,13 @@ impl<'a> Player<'a> {
         Ok(Done { tick, value, text: lines, advice: "`--lines N` or `--all`", ..Done::default() })
     }
 
-    fn pictured(&mut self, tick: u64, file: PathBuf) -> Done {
-        let text = vec![file.display().to_string()];
-        let value = json!({"file": file});
+    /// A picture that is finished: its path, how large it is, and what it costs to look at.
+    pub fn pictured(&mut self, tick: u64, file: PathBuf) -> Done {
+        let text = vec![crate::pictures::named(&file)];
+        let mut value = json!({"file": file});
+        if let Some(size) = crate::pictures::size(&file) {
+            (value["size"], value["tokens"]) = (json!(size), tokens(size).into());
+        }
         self.context.pictures.push(file);
         Done { tick, value, text, ..Done::default() }
     }
@@ -1228,6 +1247,10 @@ fn shot_name(tick: u64, file: &Path, view: &str) -> String {
 /// All pictures of this call in one, instead of each alone.
 pub fn sheet(context: &mut Context, root: &Path, file: &str) -> Result<()> {
     let shots = std::mem::take(&mut context.shots);
+    if shots.is_empty() && !context.pictures.is_empty() {
+        // A film is one already.
+        return Ok(());
+    }
     if shots.is_empty() {
         return Err(
             Problem::no("the script takes no picture").fix("`shot` in it takes one: `step 60; shot; step 60; shot`")
@@ -1240,7 +1263,7 @@ pub fn sheet(context: &mut Context, root: &Path, file: &str) -> Result<()> {
     }
     crate::pictures::sheet(&named, true)?.write(&file)?;
     context.pictures.retain(|picture| !shots.iter().any(|(_, shot)| shot == picture));
-    let text = vec![format!("{} in {}", crate::compile::many(shots.len(), "picture"), file.display())];
+    let text = vec![format!("{} in {}", crate::compile::many(shots.len(), "picture"), crate::pictures::named(&file))];
     let value = json!({"sheet": file, "pictures": shots.iter().map(|(name, _)| name).collect::<Vec<_>>()});
     context.pictures.push(file);
     context.answer(text, &value, "");

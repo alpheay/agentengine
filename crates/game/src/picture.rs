@@ -17,7 +17,7 @@ use crate::stage::{Stage, around, has_scene};
 use crate::veil::Line;
 use crate::view::{self, Eye, Sight};
 use agentengine_canvas::{Align, Canvas, Draw, Fonts, Image, StyleBox, Tessellator};
-use agentengine_core::{Aabb, Color, Fault, Rect2, Result, Transform2D, Vec2, Vec3};
+use agentengine_core::{Aabb, Color, Fault, Rect2, Result, Transform2D, Vec2, Vec3, Vec4};
 use agentengine_gpu::{Gpu, Graph};
 use agentengine_particles::FlatEye;
 use agentengine_reflect::{Value, json};
@@ -32,10 +32,27 @@ use std::time::Duration;
 /// The format of every picture of the renderer.
 const OUTPUT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
+/// A rectangle of a picture that is `zoom` times as large as it would be, in the pixels of that large one.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Part {
+    pub corner: [u32; 2],
+    pub size: [u32; 2],
+    pub zoom: f64,
+}
+
+impl Part {
+    /// How large all of it is.
+    pub fn whole(&self, size: [u32; 2]) -> [u32; 2] {
+        size.map(|side| (f64::from(side) * self.zoom).round().max(1.) as u32)
+    }
+}
+
 /// What to show, and how large.
 #[derive(Clone, Debug)]
 pub struct Shot {
     pub size: [u32; 2],
+    /// Draw only this. It is as sharp as a picture of its own, and costs only its own pixels.
+    pub part: Option<Part>,
     pub sight: Sight,
     pub overlays: Vec<String>,
     /// Between the tick before, 0, and the last one, 1.
@@ -57,6 +74,7 @@ impl Shot {
     pub fn new(size: [u32; 2]) -> Self {
         Self {
             size,
+            part: None,
             sight: Sight::Game,
             overlays: Vec::new(),
             weight: 1.,
@@ -77,6 +95,8 @@ pub const STAGES: [&[&str]; 2] = [&["names", "bounds"], &["physics", "nav", "bon
 /// Everything that makes a picture, before the graphics card.
 pub struct Composed {
     pub size: [u32; 2],
+    /// The size of the whole picture and where this one begins in it, if it is only a part.
+    pub whole: Option<([u32; 2], [u32; 2])>,
     /// Where the scene is seen from. `None` for a flat game.
     pub eye: Option<Eye>,
     pub lit: Option<Lit>,
@@ -122,10 +142,26 @@ impl Composed {
             (None, None) => Ear::Nowhere,
         }
     }
+    /// Keep only a part.
+    fn cut(&mut self, part: Part) {
+        let [x, y] = part.corner;
+        self.whole = Some((self.size, part.corner));
+        self.size = part.size;
+        self.place.origin -= Vec2::new(x as f32, y as f32);
+        self.look = self.look.map(|look| look.part(part.corner, part.size));
+    }
+    /// Through the camera of the scene, onto this part of the picture.
+    fn projection(&self, eye: &Eye) -> agentengine_render::Projection {
+        let pixels = |size: [u32; 2]| size.map(f64::from);
+        match self.whole {
+            Some((whole, corner)) => eye.projection().part(pixels(whole), pixels(corner), pixels(self.size)),
+            None => eye.projection(),
+        }
+    }
     fn flat_eye(&self) -> Option<FlatEye> {
         match self.look.map(|look| look.drawn()) {
             Some(look) => Some(FlatEye {
-                center: look.center,
+                center: look.focus(),
                 height: look.size[1] as f32 / look.scale,
                 degrees: look.degrees,
                 size: look.size,
@@ -187,7 +223,8 @@ impl Composer {
         shot: &Shot,
         menus: &[(&Menu, [u32; 2])],
     ) -> Result<Composed> {
-        let size = shot.size;
+        let size = shot.part.map_or(shot.size, |part| part.whole(shot.size));
+        let enlarge = |look: View2| shot.part.map_or(look, |part| look.enlarge(part.zoom, size));
         let world = session.world();
         let scene = world.filter(|world| has_scene(world));
         let scale = frame::scale(size, session.settings.canvas.into());
@@ -219,8 +256,8 @@ impl Composer {
         }
         let art = self.library.art();
         let mut look = world.filter(|world| plane::has_plane(world)).map(|world| {
-            let own = sprite::Shot::new(world, &art, size).between(&session.past, shot.weight);
-            let look = own.shaking(wanted.shake).look();
+            let own = sprite::Shot::new(world, &art, shot.size).between(&session.past, shot.weight);
+            let look = enlarge(own.shaking(wanted.shake).look());
             let own = world.all::<sprite::Camera2>().any(|(_, camera)| camera.active);
             if own { look } else { on(look, session.settings.background) }
         });
@@ -299,13 +336,13 @@ impl Composer {
             (_, _, None) | (_, None, _) | (Sight::Game, ..) => None,
             (Sight::Entity(name), Some(world), Some(old)) => {
                 let entity = world.find(name).filter(|entity| scene.is_none() || plane::is_flat(world, *entity));
-                entity.map(|entity| on(plane::near(world, &art, size, entity), old.background))
+                entity.map(|entity| on(enlarge(plane::near(world, &art, shot.size, entity)), old.background))
             }
             (Sight::All, Some(world), Some(old)) if scene.is_none() => {
-                Some(on(plane::whole(world, &art, size), old.background))
+                Some(on(enlarge(plane::whole(world, &art, shot.size)), old.background))
             }
             (Sight::Flat { center, height }, _, Some(old)) => {
-                Some(on(View2::new(*center, *height, size), old.background))
+                Some(on(enlarge(View2::new(*center, *height, shot.size)), old.background))
             }
             _ => None,
         };
@@ -383,7 +420,10 @@ impl Composer {
         canvas.draw_set_transform_matrix(back);
         canvas.text_options.oversampling = 1.;
         let pixels = Vec2::new(size[0] as f32, size[1] as f32);
-        let unit = (f64::from(size[1]) / 720.).clamp(0.6, 3.) as f32;
+        // What will be seen of it: marks and names shall be as large in a part as in any other picture.
+        let part = shot.part.unwrap_or(Part { corner: [0; 2], size, zoom: 1. });
+        let [corner, seen] = [part.corner, part.size].map(|v| Vec2::new(v[0] as f32, v[1] as f32));
+        let unit = (seen.y() / 720.).clamp(0.6, 3.) as f32;
         let project = |at: Vec3| match (&eye, flat) {
             (Some(eye), _) => eye.project(at, pixels),
             _ if look.is_some() => look.map(|look| look.to_screen(Vec2::new(at.x, at.y))),
@@ -406,7 +446,7 @@ impl Composer {
             }
         }
         if !shot.caption.is_empty() {
-            let at = Vec2::new(10. * unit, pixels.y - 10. * unit);
+            let at = corner + Vec2::new(10. * unit, seen.y - 10. * unit);
             // The cells of a sheet are small, and their names have to be read all the same.
             caption(&mut canvas, fonts, &shot.caption, at, 15. * unit.max(1.), Color::WHITE, Align::Left);
         }
@@ -417,7 +457,8 @@ impl Composer {
         if matches!(shot.sight, Sight::Side(_) | Sight::All | Sight::Plan(_)) {
             sky.fog = None;
         }
-        let lit = eye.as_ref().map(|eye| self.weather.light(&sky, eye, bounds, session.settings.fine, &self.library));
+        let mut lit =
+            eye.as_ref().map(|eye| self.weather.light(&sky, eye, bounds, session.settings.fine, &self.library));
         if let Some(lit) = &lit {
             let [radius, strength] = lit.contact;
             self.stage.contact(radius, strength);
@@ -457,8 +498,14 @@ impl Composer {
                 }
             }
         }
-        Ok(Composed {
+        if let (Some(lit), Some(part)) = (&mut lit, shot.part) {
+            let share = |v: [u32; 2], i: usize| v[i] as f32 / size[i].max(1) as f32;
+            let [x, y, w, h] = [share(part.corner, 0), share(part.corner, 1), share(part.size, 0), share(part.size, 1)];
+            self.weather.cut(lit, Vec4::new(x, y, w, h));
+        }
+        let mut composed = Composed {
             size,
+            whole: None,
             eye,
             lit,
             smoothing: session.preferences().smoothing.or(sky.smoothing),
@@ -476,7 +523,11 @@ impl Composer {
             images,
             seconds,
             faults,
-        })
+        };
+        if let Some(part) = shot.part {
+            composed.cut(part);
+        }
+        Ok(composed)
     }
 
     /// Through the camera of an entity, or at it with some of what is around.
@@ -717,7 +768,8 @@ impl Painter {
         self.drawn = None;
         let (painted, view) = match (&picture.eye, &picture.lit) {
             (Some(eye), Some(lit)) => {
-                let view = seen(eye, lit, picture.time, self.target(size, window)?);
+                let target = self.target(size, window)?;
+                let view = View { projection: picture.projection(eye), ..seen(eye, lit, picture.time, target) };
                 let inside = self.inside(&picture)?;
                 let quality = self.quality(size, picture.smoothing);
                 let renderer = match &mut self.renderer {
@@ -1087,6 +1139,20 @@ pub fn read_back(gpu: &Gpu, texture: &wgpu::Texture) -> Result<Vec<u8>> {
     let index = gpu.submit(encoder)?;
     let data = gpu.map_read(&buffer, index)?;
     Ok(data.chunks_exact(pitch as usize).flat_map(|row| &row[..4 * width as usize]).copied().collect())
+}
+
+/// Write a PNG small rather than quickly, without its alpha. A model gets it over the network.
+pub fn encode_small(image: &Pixels, file: &std::path::Path) -> Result<()> {
+    let at = |e: String| Fault::new(e).at(file.to_string_lossy(), 0).fix("check the disk and its permissions");
+    let to = std::io::BufWriter::new(std::fs::File::create(file).map_err(|e| at(e.to_string()))?);
+    let mut encoder = png::Encoder::new(to, image.width, image.height);
+    encoder.set_color(png::ColorType::Rgb);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.set_compression(png::Compression::Balanced);
+    let rgb: Vec<u8> = image.rgba.as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2]]).collect();
+    let mut writer = encoder.write_header().map_err(|e| at(e.to_string()))?;
+    writer.write_image_data(&rgb).map_err(|e| at(e.to_string()))?;
+    writer.finish().map_err(|e| at(e.to_string()))
 }
 
 /// Write a PNG quickly rather than small.
