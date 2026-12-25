@@ -4,19 +4,22 @@ use std::path::Path;
 
 fn a_new_game_runs_at_once(kind: &str, walk: &str) {
     let place = Project::empty();
+    // Both are built in one folder, where cargo tells programs apart by the name of their package.
+    let name = format!("big{}-ball", kind.trim_start_matches('-'));
     let engine = Path::new(CRATES).join("..");
-    let said = place.good(&["new", "big-ball", kind, "--engine", &engine.to_string_lossy()]);
-    says(&said, &["made big-ball, a game in ", "next: cd big-ball && agentengine run"]);
-    says(&place.bad(1, &["new", "big-ball"]), &["is not empty"]);
+    let said = place.good(&["new", &name, kind, "--engine", &engine.to_string_lossy()]);
+    says(&said, &[&format!("made {name}, a game in "), &format!("next: cd {name} && agentengine run")]);
+    says(&place.bad(1, &["new", &name]), &["is not empty: `"]);
     let mut game = Project::empty();
-    game.root = place.root.join("big-ball");
+    game.root = place.root.join(&name);
     game.lock();
     // The whole engine, where the other tests do not wait for it.
     game.builds = "new-games";
     // The first build takes in the whole engine: the call says so in time, and the next one waits for the rest.
     let script = format!("until world/player/*/on_ground; {walk} --for 60; state taken; shot a.png; describe commands");
     let said = game.good(&["run", &script, "--timeout", "600"]);
-    let parts = ["big-ball runs without a window, held at tick 0", "taken = 1", "a.png", "Walk during this tick"];
+    let runs = format!("{name} runs without a window, held at tick 0");
+    let parts = [&*runs, "taken = 1", "a.png", "Walk during this tick"];
     says(&said, &parts);
     assert!(game.root.join("a.png").metadata().unwrap().len() > 10_000);
     says(&game.good(&["restart", "hash"]), &["goes on", "held at tick "]);
@@ -95,6 +98,28 @@ fn a_new_game_from_each_starting_point_passes_its_own_tests() {
     for start in std::fs::read_dir(Path::new(CRATES).join("../kits/start")).unwrap().flatten() {
         a_start_is_a_whole_game(&place, &start.file_name().to_string_lossy());
     }
+}
+
+/// A repository with a page and the tools of an agent is a good place, and keeps both.
+#[test]
+fn a_game_in_a_repository_gives_agents_its_tools() {
+    let place = Project::empty();
+    place.write("README.md", "Mine.\n");
+    place.write(".mcp.json", "{\"mcpServers\": {\"docs\": {\"url\": \"https://example.com\"}}}");
+    let said = place.good(&["new", ".", "--engine", "https://example.com/engine#12"]);
+    says(&said, &["made ball, ", ".mcp.json, .cursor/mcp.json, .codex/config.toml", "next: agentengine run"]);
+    let read = |file: &str| std::fs::read_to_string(place.root.join(file)).unwrap();
+    assert_eq!(read("README.md"), "Mine.\n");
+    let servers: serde_json::Value = serde_json::from_str(&read(".mcp.json")).unwrap();
+    assert_eq!(servers["mcpServers"]["docs"]["url"], "https://example.com");
+    // By its name, because these tests have it in the PATH.
+    assert_eq!(servers["mcpServers"]["agentengine"]["command"], "agentengine");
+
+    // One that is gone is told, and named again.
+    place.edit(".mcp.json", "\"agentengine\",", "\"/no/agentengine\",");
+    says(&place.call(&["doctor"], "").1, &["BAD  mcp: .mcp.json: `/no/agentengine` is not there", "mcp --setup"]);
+    says(&place.good(&["mcp", "--setup"]), &[".mcp.json, "]);
+    says(&place.call(&["doctor"], "").1, &["ok   mcp: .mcp.json, .cursor/mcp.json, .codex/config.toml"]);
 }
 
 #[test]

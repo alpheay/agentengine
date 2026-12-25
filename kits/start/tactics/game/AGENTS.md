@@ -93,6 +93,8 @@ Look at the pictures yourself. `agentengine motion "send click; step 200" --chec
 
 ## Rules
 
+- Tools: `.mcp.json`, `.cursor/mcp.json` and `.codex/config.toml` give an agent that starts here the same commands over
+  MCP. Its program may ask once for permission. The command line does the same without them.
 - `step` depends on the state and the commands alone: no clock, no chance but a `Random` in the state. The rules have no
   chance at all, except in how clever the dead are.
 - Pages take less room with `ui.size()`, and the camera goes back for them: `Command::Room`. Look at a new page with

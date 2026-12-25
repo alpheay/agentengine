@@ -94,6 +94,8 @@ fn read(game: &Project, file: &str) -> String {
 fn a_piece_belongs_to_the_game_that_added_it() {
     let (place, engine) = engine();
     let (game, _) = game(&place, &["engine", "--flat"]);
+    // An older game has only what its own kind needs.
+    game.edit("Cargo.toml", "[\"physics\", \"physics-flat\"]", "[\"physics-flat\"]");
     // With what it needs, and with all that is left to do.
     let said = game.good(&["add", "barrel"]);
     let parts = [
@@ -186,7 +188,7 @@ fn a_starting_point_is_a_game_with_its_pieces() {
     // Its own state instead of the example, with the name of the game in it, and nothing else of the example.
     says(&read(&game, "src/state.rs"), &["//! My Yard.\nconst NAME: &str = \"my-yard\";\n"]);
     assert!(game.root.join("assets/prefabs/barrel.toml").exists() && !game.root.join("assets/scenes").exists());
-    says(&read(&game, "Cargo.toml"), &["features = [\"physics\"] }"]);
+    says(&read(&game, "Cargo.toml"), &["features = [\"physics\", \"physics-flat\"] }"]);
     says(&read(&game, "kits.toml"), &["feel/spring", "prop/barrel", "start/yard"]);
     says(&game.good(&["kits", "start"]), &["start/yard (space): ", "take it: agentengine new NAME --start yard"]);
 }

@@ -1,8 +1,8 @@
 //! Processes of the system: start one that outlives this program, find out what it is, end it.
 use std::io::Read;
 use std::path::Path;
-use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
 
 /// How long a helper of the system may take.
 const HELPER: Duration = Duration::from_secs(10);
@@ -38,6 +38,50 @@ pub fn detach(command: &mut Command) {
         const CREATE_NEW_PROCESS_GROUP: u32 = 0x0200;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         command.creation_flags(CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW);
+    }
+}
+
+/// Start something that nobody waits for: without output, and behind everything else that this computer does.
+pub fn behind(program: &Path, args: &[&str], folder: &Path) -> Option<Child> {
+    #[cfg(unix)]
+    let mut command = {
+        let mut command = Command::new("nice");
+        command.args(["-n", "10"]).arg(program);
+        detach(&mut command);
+        command
+    };
+    #[cfg(not(unix))]
+    let mut command = Command::new(program);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NEW_PROCESS_GROUP: u32 = 0x0200;
+        const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x4000;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NEW_PROCESS_GROUP | BELOW_NORMAL_PRIORITY_CLASS | CREATE_NO_WINDOW);
+    }
+    command.args(args).current_dir(folder);
+    command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().ok()
+}
+
+/// End what [`behind`] has started, with all that it has started itself, and wait until it is gone. Only if the process
+/// with this number was called with these words. Windows only tells the first of them.
+pub fn end_behind(pid: u32, words: &[&str]) {
+    let runs = || {
+        let line = line(pid);
+        words.iter().take(if cfg!(windows) { 1 } else { words.len() }).all(|word| line.contains(word))
+    };
+    if !runs() {
+        return;
+    }
+    if cfg!(windows) {
+        ask("taskkill", &["/F", "/T", "/PID", &pid.to_string()]);
+    } else {
+        ask("kill", &["-9", "--", &format!("-{pid}")]);
+    }
+    let began = Instant::now();
+    while runs() && began.elapsed() < Duration::from_secs(2) {
+        std::thread::sleep(Duration::from_millis(5));
     }
 }
 
@@ -169,6 +213,33 @@ mod tests {
         assert!(is_tool(std::process::id()) && !is_tool(4_000_000));
         assert!(!is_program(std::process::id(), Path::new("/somewhere/else")));
         assert!(!is_program(4_000_000, &own));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn what_runs_behind_ends_with_all_that_it_has_started() {
+        let folder = tempfile::tempdir().unwrap();
+        // The shell waits for a second process.
+        let script = "sleep 47 & echo $! > pid; wait";
+        let mut child = behind(Path::new("/bin/sh"), &["-c", script], folder.path()).unwrap();
+        let began = Instant::now();
+        let read = || std::fs::read_to_string(folder.path().join("pid")).ok()?.trim().parse::<u32>().ok();
+        let second = loop {
+            if let Some(pid) = read() {
+                break pid;
+            }
+            assert!(began.elapsed() < Duration::from_secs(20));
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        let pid = child.id();
+        end_behind(pid, &["cargo"]);
+        assert!(line(second).contains("sleep 47"), "it was called in another way");
+        std::thread::spawn(move || child.wait());
+        end_behind(pid, &["/bin/sh", "sleep 47"]);
+        assert!(line(pid).is_empty());
+        while line(second).contains("sleep 47") {
+            assert!(began.elapsed() < Duration::from_secs(20));
+        }
     }
 
     #[test]

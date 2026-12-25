@@ -87,7 +87,8 @@ toml = { version = "1", features = ["preserve_order"] }
 unicode-linebreak = "=0.1.5"
 wgpu = { version = "31", default-features = false, features = ["std", "metal", "dx12", "wgsl"] }
 winit = "0.30"
-zstd = "0.14"
+# Only the plain coder is used, not old formats and dictionaries.
+zstd = { version = "0.14", default-features = false }
 
 # Level 1 costs little per edit and runs numeric tests five times faster.
 [profile.dev]

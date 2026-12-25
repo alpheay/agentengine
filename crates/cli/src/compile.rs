@@ -1,4 +1,5 @@
 //! Calls cargo, and makes its errors short enough to read.
+use crate::ahead;
 use crate::args::Args;
 use crate::games::prune_older;
 use crate::kept::Kept;
@@ -142,6 +143,10 @@ pub fn cargo(context: &Context, args: &[&str]) -> Result<Output> {
     prune_older(&folder, SAID, Duration::from_hours(24));
     if let Some(kept) = Kept::here() {
         kept.plant(&context.folder, args);
+    }
+    // `metadata` waits for no build.
+    if args.first().is_some_and(|what| *what != "metadata") {
+        ahead::end(&context.folder);
     }
     let base = format!("{}-{}", std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed));
     let files = ["out", "err"].map(|end| folder.join(format!("{base}-{end}.{SAID}")));

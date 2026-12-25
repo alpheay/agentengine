@@ -63,6 +63,8 @@ More `errs` for the foe, fewer cheap cards in its deck, or more land around `Y` 
 
 ## Rules
 
+- Tools: `.mcp.json`, `.cursor/mcp.json` and `.codex/config.toml` give an agent that starts here the same commands over
+  MCP. Its program may ask once for permission. The command line does the same without them.
 - `step` depends on the state and the commands alone: no clock, no chance but a `Random` that is part of the state.
 - The rules are done with a move at once and tell it as `Told`. `State::queue` shows it one after the other, so nothing
   in `show.rs` may change `duel`.

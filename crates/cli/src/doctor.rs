@@ -5,7 +5,7 @@ use crate::kept::Kept;
 use crate::out::Context;
 use crate::problem::Result;
 use crate::process::ask;
-use crate::show;
+use crate::{setup, show};
 use serde_json::{Value, json};
 
 /// Less free space than this ends a build of the engine.
@@ -77,6 +77,9 @@ pub fn doctor(context: &mut Context) -> Result<()> {
     });
     let mut checks: Vec<Check> = [rust, tools, graphics, space].concat();
     checks.push(project(context));
+    if let Some((found, fix)) = setup::state(&context.folder) {
+        checks.push(check("mcp", found, fix));
+    }
     let bad = checks.iter().filter(|check| !check.fix.is_empty()).count();
     let line = |check: &Check| {
         let fix = if check.fix.is_empty() { String::new() } else { format!("\n  fix: {}", check.fix) };

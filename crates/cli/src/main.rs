@@ -1,6 +1,7 @@
 //! `agentengine`: make, run, inspect and test games. `agentengine help` explains everything.
 mod add;
 mod again;
+mod ahead;
 mod args;
 mod check;
 mod closest;
@@ -27,6 +28,7 @@ mod problem;
 mod process;
 mod recipe;
 mod recipes;
+mod setup;
 mod show;
 mod step;
 mod suite;
@@ -56,7 +58,7 @@ fn main() -> ExitCode {
     let mut json = false;
     let result = settings(words).and_then(|(mut context, command, args)| {
         json = context.json;
-        if command == "mcp" {
+        if command == "mcp" && args.is_empty() {
             return mcp::serve(context);
         }
         execute(&mut context, &command, args)
@@ -153,7 +155,12 @@ pub fn execute(context: &mut Context, command: &str, words: Vec<Word>) -> Result
             if let Some(file) = sheet {
                 play::sheet(context, &game.root, &file)?;
             }
-            last(context, &steps, game)
+            last(context, &steps, game)?;
+            // It builds what is built most often.
+            if start.build.is_empty() {
+                ahead::begin(&context.folder);
+            }
+            Ok(())
         }
         "restart" => {
             let steps = script(context, args.rest()?)?;
@@ -227,6 +234,12 @@ pub fn execute(context: &mut Context, command: &str, words: Vec<Word>) -> Result
             let all = args.flag("--all");
             args.end()?;
             launch::quit(context, all)
+        }
+        "mcp" => {
+            // Without a word more it has begun to serve already.
+            let setup = args.flag("--setup");
+            args.end()?;
+            if setup { setup::run(context) } else { Err(Problem::usage("the server runs in a process of its own")) }
         }
         "tune" => tune::run(context, args.left()),
         name if step::NAMES.contains(&name) => one(context, name, args.left()),
