@@ -1,0 +1,35 @@
+about = "Two pieces for a horror game: `horror` for places that nobody should enter, 64 seconds, and `horror-hunt` when it is behind you, 60 seconds. With stingers and a shock."
+tags = ["music", "loop", "score", "horror", "dark", "fear", "tension", "creepy", "chase", "hunt"]
+world = "any"
+made = "The stingers are brought to the notes of the piece by art/make.py."
+use = """
+# In a scene. It plays, loops, and goes on where it was in the next scene with the same name:
+[entities.sky]
+music = { name = "horror", heat = 0 }
+
+// Or in a step, for a game that decides about it:
+step.music(if hunted { "horror-hunt" } else { "horror" });     // Goes over on the next bar.
+step.stinger("found");                      // On the next beat, in tune: found, won, lost, and shock at once when
+                                            // something jumps out: step.sound("horror-shock", ()).
+"""
+
+[picture]
+script = "send heat 0.5; step 130"
+
+[[from]]
+files = ["assets/music/horror-found.ogg", "assets/music/horror-won.ogg", "assets/music/horror-lost.ogg", "assets/music/horror-shock.ogg"]
+title = "400 Sounds Pack"
+author = "Chequered Ink"
+licence = "CC0-1.0"
+source = "https://ci.itch.io/400-sounds-pack"
+date = "2026-12-24"
+changed = "the stingers: brought to the notes of the piece, cut, quieter"
+
+[[from]]
+files = ["assets/music/horror.ogg", "assets/music/horror-hunt.ogg"]
+title = "Music Loop Bundle"
+author = "Tallbeard Studios, Abstraction (Ben Burnes)"
+licence = "CC0-1.0"
+source = "https://tallbeard.itch.io/music-loop-bundle"
+date = "2026-12-24"
+changed = "cut to the sample of its bars, brought to one loudness, smaller"

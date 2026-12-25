@@ -1,0 +1,22 @@
+# For a wide and friendly world. 33 seconds, three layers. Each is a whole arrangement and goes over into the next.
+tempo = 95
+beats = 4
+fade = 2.5
+duck = 0.4
+
+[layers.calm]  # To walk around
+file = "explore-calm.ogg"
+heat = [0, 0, 0.3, 0.42]
+
+[layers.more]  # Something is going on
+file = "explore-more.ogg"
+heat = [0.3, 0.42, 0.65, 0.77]
+
+[layers.full]  # A great moment
+file = "explore-full.ogg"
+heat = [0.65, 0.77]
+
+[stingers]
+found = "explore-found.ogg"
+won = "explore-won.ogg"
+lost = "explore-lost.ogg"

@@ -1,0 +1,3 @@
+# Outside, where nothing should be heard: a wide, low sound.
+spawned = true                    # Nobody has to use it.
+sound = { file = "space", volume = 0.8, range = 0 }

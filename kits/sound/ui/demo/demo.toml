@@ -1,0 +1,157 @@
+# Bars of wood that shine when something is heard. The menu before them is in `demo.rs`.
+[entities.sky]
+sky = { mood = "studio", occlusion = 1, smoothing = "best", color = "#2c3a56", sun = [52, 210], shadow_distance = 14 }
+
+[entities.camera]
+camera = { fov = 30 }
+rig = { kind = "orbit", target = "middle", distance = 9.5, height = 0, pitch = -34, yaw = 0, solid = false }
+
+[entities.middle]
+at = [0.25, 0.4, 0]
+
+[entities.floor]
+at = [0, -0.1, 0]
+mesh.box.size = [80, 0.2, 80]
+material = { color = "#33435f", roughness = 0.9 }
+
+[entities.bar-1]
+at = [-1.5, 0.42, 0]
+
+[entities.bar-1.parts.wood]
+at = [0, 0, 0]
+mesh.rounded_box = { size = [0.62, 0.14, 3], radius = 0.06 }
+material = { color = "#f2645a", roughness = 0.4 }
+
+[entities.bar-1.parts.pin]
+at = [0, 0.075, 1.2]
+mesh.cylinder = { radius = 0.045, height = 0.03 }
+material = { color = "#c3cbd6", roughness = 0.28, metallic = 0.9 }
+
+[entities.bar-1.parts.pin-2]
+at = [0, 0.075, -1.2]
+mesh.cylinder = { radius = 0.045, height = 0.03 }
+material = { color = "#c3cbd6", roughness = 0.28, metallic = 0.9 }
+
+[entities.bar-2]
+at = [-0.75, 0.42, 0]
+
+[entities.bar-2.parts.wood]
+at = [0, 0, 0]
+mesh.rounded_box = { size = [0.62, 0.14, 2.75], radius = 0.06 }
+material = { color = "#f5a742", roughness = 0.4 }
+
+[entities.bar-2.parts.pin]
+at = [0, 0.075, 1.075]
+mesh.cylinder = { radius = 0.045, height = 0.03 }
+material = { color = "#c3cbd6", roughness = 0.28, metallic = 0.9 }
+
+[entities.bar-2.parts.pin-2]
+at = [0, 0.075, -1.075]
+mesh.cylinder = { radius = 0.045, height = 0.03 }
+material = { color = "#c3cbd6", roughness = 0.28, metallic = 0.9 }
+
+[entities.bar-3]
+at = [0, 0.42, 0]
+
+[entities.bar-3.parts.wood]
+at = [0, 0, 0]
+mesh.rounded_box = { size = [0.62, 0.14, 2.5], radius = 0.06 }
+material = { color = "#f4d35e", roughness = 0.4 }
+
+[entities.bar-3.parts.pin]
+at = [0, 0.075, 0.95]
+mesh.cylinder = { radius = 0.045, height = 0.03 }
+material = { color = "#c3cbd6", roughness = 0.28, metallic = 0.9 }
+
+[entities.bar-3.parts.pin-2]
+at = [0, 0.075, -0.95]
+mesh.cylinder = { radius = 0.045, height = 0.03 }
+material = { color = "#c3cbd6", roughness = 0.28, metallic = 0.9 }
+
+[entities.bar-4]
+at = [0.75, 0.42, 0]
+
+[entities.bar-4.parts.wood]
+at = [0, 0, 0]
+mesh.rounded_box = { size = [0.62, 0.14, 2.2], radius = 0.06 }
+material = { color = "#5fc98a", roughness = 0.4 }
+
+[entities.bar-4.parts.pin]
+at = [0, 0.075, 0.8]
+mesh.cylinder = { radius = 0.045, height = 0.03 }
+material = { color = "#c3cbd6", roughness = 0.28, metallic = 0.9 }
+
+[entities.bar-4.parts.pin-2]
+at = [0, 0.075, -0.8]
+mesh.cylinder = { radius = 0.045, height = 0.03 }
+material = { color = "#c3cbd6", roughness = 0.28, metallic = 0.9 }
+
+[entities.bar-5]
+at = [1.5, 0.42, 0]
+
+[entities.bar-5.parts.wood]
+at = [0, 0, 0]
+mesh.rounded_box = { size = [0.62, 0.14, 1.95], radius = 0.06 }
+material = { color = "#5b9ff0", roughness = 0.4 }
+
+[entities.bar-5.parts.pin]
+at = [0, 0.075, 0.675]
+mesh.cylinder = { radius = 0.045, height = 0.03 }
+material = { color = "#c3cbd6", roughness = 0.28, metallic = 0.9 }
+
+[entities.bar-5.parts.pin-2]
+at = [0, 0.075, -0.675]
+mesh.cylinder = { radius = 0.045, height = 0.03 }
+material = { color = "#c3cbd6", roughness = 0.28, metallic = 0.9 }
+
+[entities.rail-1]
+at = [0, 0.2, -0.98]
+transform.rotation = [0, -4.5, 0]
+mesh.rounded_box = { size = [3.9, 0.24, 0.16], radius = 0.05 }
+material = { color = "#5b3d2a", roughness = 0.7 }
+
+[entities.rail-2]
+at = [0, 0.2, 0.98]
+transform.rotation = [0, 4.5, 0]
+mesh.rounded_box = { size = [3.9, 0.24, 0.16], radius = 0.05 }
+material = { color = "#5b3d2a", roughness = 0.7 }
+
+[entities.side-1]
+at = [-2, 0.18, 0]
+mesh.rounded_box = { size = [0.16, 0.3, 2.7], radius = 0.05 }
+material = { color = "#6b4a33", roughness = 0.7 }
+
+[entities.side-2]
+at = [2, 0.18, 0]
+mesh.rounded_box = { size = [0.16, 0.3, 2.1], radius = 0.05 }
+material = { color = "#6b4a33", roughness = 0.7 }
+
+[entities.mallet-1]
+at = [0.5, 0.66, 1.05]
+transform.rotation = [0, -38, 0]
+
+[entities.mallet-1.parts.stick]
+at = [0, 0.02, 0.65]
+transform.rotation = [90, 0, 0]
+mesh.cylinder = { radius = 0.028, height = 1.35 }
+material = { color = "#d9b482", roughness = 0.6 }
+
+[entities.mallet-1.parts.head]
+at = [0, 0.02, 0]
+mesh.ball.radius = 0.13
+material = { color = "#f3e6cf", roughness = 0.5 }
+
+[entities.mallet-2]
+at = [1.35, 0.66, 0.75]
+transform.rotation = [0, 24, 0]
+
+[entities.mallet-2.parts.stick]
+at = [0, 0.02, 0.65]
+transform.rotation = [90, 0, 0]
+mesh.cylinder = { radius = 0.028, height = 1.35 }
+material = { color = "#d9b482", roughness = 0.6 }
+
+[entities.mallet-2.parts.head]
+at = [0, 0.02, 0]
+mesh.ball.radius = 0.13
+material = { color = "#f3e6cf", roughness = 0.5 }

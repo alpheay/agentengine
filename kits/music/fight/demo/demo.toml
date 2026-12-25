@@ -1,0 +1,206 @@
+# An arena in the evening, for music to fight with.
+[entities.sky]
+sky = { mood = "dusk", fog = 60, sun = [14, 215], ambient = 1.3, ambient_color = "#c8b8ff", occlusion = 1, smoothing = "best" }
+music = { name = "fight", heat = 0 }
+
+[entities.camera]
+camera = { fov = 36 }
+rig = { kind = "orbit", target = "middle", distance = 9.5, height = 0, pitch = -17, yaw = 0, solid = false }
+
+[entities.middle]
+at = [0, 1.25, 0]
+
+[entities.sand]
+at = [0, -0.2, 0]
+solid = {}
+mesh.cylinder = { radius = 6.4, height = 0.4 }
+material = { color = "#c9a873", roughness = 0.95 }
+
+[entities.ground]
+at = [0, -0.5, 0]
+solid = {}
+mesh.cylinder = { radius = 60, height = 0.5 }
+material = { color = "#5b4a50", roughness = 1 }
+
+[entities.ring]
+at = [0, 0.005, 0]
+transform.scale = [1, 0.2, 1]
+mesh.torus = { radius = 4, thickness = 0.06 }
+material = { color = "#8f3f34", roughness = 0.8 }
+
+[entities.wall-1]
+at = [6.575, 1.55, -0.575]
+transform.rotation = [0, 95, 0]
+mesh.rounded_box = { size = [2.1, 3.1, 0.7], radius = 0.06 }
+material = { color = "#7a6b72", roughness = 0.95 }
+
+[entities.wall-2]
+at = [6.119, 1.1, -2.472]
+transform.rotation = [0, 112, 0]
+mesh.rounded_box = { size = [2.1, 2.2, 0.7], radius = 0.06 }
+material = { color = "#8a7a80", roughness = 0.95 }
+
+[entities.wall-3]
+at = [5.129, 1.55, -4.154]
+transform.rotation = [0, 129, 0]
+mesh.rounded_box = { size = [2.1, 3.1, 0.7], radius = 0.06 }
+material = { color = "#7a6b72", roughness = 0.95 }
+
+[entities.hop-1]
+at = [4.668, 1.75, -3.78]
+
+[entities.hop-1.parts.stick]
+at = [0, -0.15, 0]
+mesh.cylinder = { radius = 0.05, height = 0.6 }
+material = { color = "#4a3020", roughness = 0.9 }
+
+[entities.hop-1.parts.flame]
+at = [0, 0.2, 0]
+mesh.ball.radius = 0.09
+material = { color = "#ffb347", roughness = 0.5, emission = "#ff7a1a", energy = 2 }
+emitter = { effect = "fire", scale = 0.5 }
+light = { color = "#ff8a35", energy = 5, range = 6 }
+
+[entities.wall-4]
+at = [3.691, 1.1, -5.472]
+transform.rotation = [0, 146, 0]
+mesh.rounded_box = { size = [2.1, 2.2, 0.7], radius = 0.06 }
+material = { color = "#8a7a80", roughness = 0.95 }
+
+[entities.wall-5]
+at = [1.93, 1.55, -6.312]
+transform.rotation = [0, 163, 0]
+mesh.rounded_box = { size = [2.1, 3.1, 0.7], radius = 0.06 }
+material = { color = "#7a6b72", roughness = 0.95 }
+
+[entities.hop-2]
+at = [1.756, 1.75, -5.744]
+
+[entities.hop-2.parts.stick]
+at = [0, -0.15, 0]
+mesh.cylinder = { radius = 0.05, height = 0.6 }
+material = { color = "#4a3020", roughness = 0.9 }
+
+[entities.hop-2.parts.flame]
+at = [0, 0.2, 0]
+mesh.ball.radius = 0.09
+material = { color = "#ffb347", roughness = 0.5, emission = "#ff7a1a", energy = 2 }
+emitter = { effect = "fire", scale = 0.5 }
+light = { color = "#ff8a35", energy = 5, range = 6 }
+
+[entities.wall-6]
+at = [0, 1.1, -6.6]
+transform.rotation = [0, 180, 0]
+mesh.rounded_box = { size = [2.1, 2.2, 0.7], radius = 0.06 }
+material = { color = "#8a7a80", roughness = 0.95 }
+
+[entities.wall-7]
+at = [-1.93, 1.55, -6.312]
+transform.rotation = [0, 197, 0]
+mesh.rounded_box = { size = [2.1, 3.1, 0.7], radius = 0.06 }
+material = { color = "#7a6b72", roughness = 0.95 }
+
+[entities.hop-3]
+at = [-1.756, 1.75, -5.744]
+
+[entities.hop-3.parts.stick]
+at = [0, -0.15, 0]
+mesh.cylinder = { radius = 0.05, height = 0.6 }
+material = { color = "#4a3020", roughness = 0.9 }
+
+[entities.hop-3.parts.flame]
+at = [0, 0.2, 0]
+mesh.ball.radius = 0.09
+material = { color = "#ffb347", roughness = 0.5, emission = "#ff7a1a", energy = 2 }
+emitter = { effect = "fire", scale = 0.5 }
+light = { color = "#ff8a35", energy = 5, range = 6 }
+
+[entities.wall-8]
+at = [-3.691, 1.1, -5.472]
+transform.rotation = [0, 214, 0]
+mesh.rounded_box = { size = [2.1, 2.2, 0.7], radius = 0.06 }
+material = { color = "#8a7a80", roughness = 0.95 }
+
+[entities.wall-9]
+at = [-5.129, 1.55, -4.154]
+transform.rotation = [0, 231, 0]
+mesh.rounded_box = { size = [2.1, 3.1, 0.7], radius = 0.06 }
+material = { color = "#7a6b72", roughness = 0.95 }
+
+[entities.hop-4]
+at = [-4.668, 1.75, -3.78]
+
+[entities.hop-4.parts.stick]
+at = [0, -0.15, 0]
+mesh.cylinder = { radius = 0.05, height = 0.6 }
+material = { color = "#4a3020", roughness = 0.9 }
+
+[entities.hop-4.parts.flame]
+at = [0, 0.2, 0]
+mesh.ball.radius = 0.09
+material = { color = "#ffb347", roughness = 0.5, emission = "#ff7a1a", energy = 2 }
+emitter = { effect = "fire", scale = 0.5 }
+light = { color = "#ff8a35", energy = 5, range = 6 }
+
+[entities.wall-10]
+at = [-6.119, 1.1, -2.472]
+transform.rotation = [0, 248, 0]
+mesh.rounded_box = { size = [2.1, 2.2, 0.7], radius = 0.06 }
+material = { color = "#8a7a80", roughness = 0.95 }
+
+[entities.wall-11]
+at = [-6.575, 1.55, -0.575]
+transform.rotation = [0, 265, 0]
+mesh.rounded_box = { size = [2.1, 3.1, 0.7], radius = 0.06 }
+material = { color = "#7a6b72", roughness = 0.95 }
+
+[entities.flag-1]
+at = [-3.9, 2.6, -4.6]
+transform.rotation = [0, -28, 0]
+mesh.rounded_box = { size = [0.9, 1.7, 0.04], radius = 0.01 }
+material = { color = "#c5423d", roughness = 0.9 }
+sway = { amount = 0.06 }
+
+[entities.flag-2]
+at = [3.9, 2.6, -4.6]
+transform.rotation = [0, 28, 0]
+mesh.rounded_box = { size = [0.9, 1.7, 0.04], radius = 0.01 }
+material = { color = "#3d6fc5", roughness = 0.9 }
+sway = { amount = 0.06 }
+
+[entities.red]
+prefab = "knight"
+remove = ["character"]
+at = [-1.0, 0, 0.5]
+transform.rotation = [0, -68, 0]
+
+[entities.blue]
+prefab = "skeleton-warrior"
+remove = ["character"]
+at = [1.0, 0, 0.2]
+transform.rotation = [0, 112, 0]
+animator.state = "block"
+
+[entities.rock-1]
+at = [-3.4, 0.125, 2]
+transform.rotation = [6, 0, 8]
+mesh.rounded_box = { size = [0.5, 0.375, 0.4], radius = 0.1 }
+material = { color = "#7a6b72", roughness = 0.95 }
+
+[entities.rock-2]
+at = [3.6, 0.15, 1.8]
+transform.rotation = [6, 40, 8]
+mesh.rounded_box = { size = [0.6, 0.45, 0.48], radius = 0.12 }
+material = { color = "#7a6b72", roughness = 0.95 }
+
+[entities.rock-3]
+at = [4.3, 0.087, 0.6]
+transform.rotation = [6, 80, 8]
+mesh.rounded_box = { size = [0.35, 0.262, 0.28], radius = 0.07 }
+material = { color = "#7a6b72", roughness = 0.95 }
+
+[entities.rock-4]
+at = [-4.4, 0.1, 0.7]
+transform.rotation = [6, 120, 8]
+mesh.rounded_box = { size = [0.4, 0.3, 0.32], radius = 0.08 }
+material = { color = "#7a6b72", roughness = 0.95 }

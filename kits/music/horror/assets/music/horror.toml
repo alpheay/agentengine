@@ -1,0 +1,14 @@
+# For places that nobody should enter, 64 seconds.
+tempo = 113
+beats = 4
+fade = 3.0
+duck = 0.5
+
+[layers.all]
+file = "horror.ogg"
+
+[stingers]
+found = "horror-found.ogg"
+won = "horror-won.ogg"
+lost = "horror-lost.ogg"
+shock = "horror-shock.ogg"

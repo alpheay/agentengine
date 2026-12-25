@@ -1,0 +1,3 @@
+# A meadow in summer. No echo.
+spawned = true                    # Nobody has to use it.
+sound = { file = "meadow", volume = 0.8, range = 0 }

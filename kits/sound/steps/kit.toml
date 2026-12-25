@@ -1,0 +1,59 @@
+about = "Footsteps, jumps and landings for thirteen grounds: stone, tile, wood, metal, dirt, gravel, sand, snow, mud, leaves, water, grass and carpet. They work at once with the `surface` of what somebody walks on."
+tags = ["footstep", "step", "walk", "run", "jump", "land", "surface", "ground", "foley", "stone", "wood", "snow", "grass", "water"]
+world = "any"
+made = "The plain ones and the landings are layered from the takes named below by art/make.py."
+use = """
+# In a scene. A figure with `sounds` is heard with the ground below it: no code is needed.
+[entities.player]
+sounds = {}                       # Beside `character` or `character2`. Its feet, jumps and landings are heard.
+
+[entities.floor]
+solid = {}
+surface = "wood"                  # One of the thirteen below. Without a surface it is a plain shoe on a hard floor.
+
+# What a surface can be, and what is heard on it. Takes take turns, and none comes twice in a row.
+#   stone tile wood metal dirt gravel sand snow mud leaves water grass    six steps, two jumps, two or three landings
+#   carpet                                                                four steps, two jumps, three landings
+#   none                                                                  four steps, two jumps, two landings
+# `water` is for shallow water: put it on the ground below the water.
+# A graph with the events of feet (all persons of these kits) decides the moment. Without one the way walked does.
+
+# Louder, softer, or another sound for one figure:
+sounds = { volume = 0.7, footstep = "step-metal" }
+
+# By hand, in a step, for a thing that walks without `character`:
+#   step.sound("step-snow", at).volume = 0.6;        // Also "jump-snow" and "land-snow".
+
+# A new surface of your own needs nothing but files: assets/sounds/step-glass-1.ogg, step-glass-2.ogg, land-glass-1.ogg
+# and `surface = "glass"`.
+"""
+
+[picture]
+script = "send go tile; step 65"
+
+[[from]]
+files = ["assets/sounds/steps"]
+title = "400 Sounds Pack"
+author = "Chequered Ink"
+licence = "CC0-1.0"
+source = "https://ci.itch.io/400-sounds-pack"
+date = "2026-12-24"
+changed = "cut, cleaned, brought to one loudness, and some layered with others. `art/make.py` names the take behind each file"
+
+[[from]]
+files = ["assets/sounds/steps"]
+title = "The Complete Designer's Choice SFX Collection"
+author = "Nicholas A. Judy"
+licence = "CC0-1.0"
+source = "https://archive.org/details/designers-choice-complete"
+date = "2026-12-24"
+changed = "cut, cleaned, brought to one loudness, and some layered with others. `art/make.py` names the take behind each file"
+
+[[from]]
+files = ["assets/sounds/steps"]
+title = "Essentials Series"
+author = "Nox_Sound_Design"
+licence = "CC0-1.0"
+source = "https://nox-sound-design.itch.io/essentials-series-sfx-nox-sound"
+date = "2026-12-24"
+changed = "cut, cleaned, brought to one loudness, and some layered with others. `art/make.py` names the take behind each file"

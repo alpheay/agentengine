@@ -1,0 +1,4 @@
+# Inside of a ship, a bunker or a power station.
+spawned = true                    # Nobody has to use it.
+sound = { file = "machine-room", volume = 0.8, range = 0 }
+room = { kind = "metal_corridor", level = 0.8 }

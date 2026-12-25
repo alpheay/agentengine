@@ -1,0 +1,69 @@
+about = "Engines with speed: car, truck, kart, motorbike, rotors, helicopter, jet, thruster and hover. Loops of several speeds go over into each other, with gears, gas, wheels, skid and wind, by one component. Horns, crashes and boosts too."
+tags = ["engine", "motor", "car", "truck", "kart", "motorbike", "racing", "vehicle", "drone", "helicopter", "jet", "spaceship", "thruster", "skid", "horn", "crash", "boost"]
+world = "any"
+made = "`rotors`, `helicopter`, `jet`, `thruster`, `hover`, `wind-rush` and `boost` are made of noise and tones by art/make.py."
+use = """
+# In a scene, on whatever drives or flies:
+[entities.car]
+motor = { kind = "car", top = 45 }          # `top` is its highest speed. The sound follows how fast it moves.
+
+# kind = car truck kart motorbike rotors helicopter jet thruster hover
+# gears = 1                                 # For what has none. A car has 5.
+# wheels = "wheels-gravel"                  # Or "" for none. `range`, `volume` as for any sound.
+
+// In src/state.rs, once at the end of `step`, after the physics:
+crate::kit::engines::step(&mut self.world, step);
+
+// Better with what the player does, wherever the car is driven:
+if let Some(motor) = self.world.get_mut::<crate::kit::engines::Motor>(car) {
+    motor.gas = Some(gas);                  // 0 to 1. Without it, whether the car gets faster decides.
+    motor.skid = sliding;                   // 0 to 1: how much the wheels slide.
+    motor.on = true;                        // Off and on are heard: `car-stop`, `car-start`.
+}
+// For an instrument: motor.per_minute(), motor.gear, motor.speed.
+
+# Once, at a place: step.sound("crash", at);
+#   horn (3)  bump (4) a light touch  crash (4)  boost (3)  gear (3)  car-start (1)  car-stop (1)
+# The loops, if you do without `motor`: sound = { file = "engines/jet", pitch = 1.2 }
+#   car-idle car-low car-middle car-high car-top   truck-idle truck-middle truck-high   kart-low kart-high
+#   motorbike-low motorbike-high   rotors helicopter jet thruster hover   wheels-road wheels-gravel skid wind-rush
+"""
+
+[picture]
+script = "step 330"
+
+[[from]]
+files = ["assets/sounds/engines"]
+title = "400 Sounds Pack"
+author = "Chequered Ink"
+licence = "CC0-1.0"
+source = "https://ci.itch.io/400-sounds-pack"
+date = "2026-12-24"
+changed = "cut to loops without a seam, higher and lower turns made from them, brought to one loudness. `art/make.py` names the take behind each file"
+
+[[from]]
+files = ["assets/sounds/engines"]
+title = "Starter Kit Racing"
+author = "Kenney"
+licence = "CC0-1.0"
+source = "https://github.com/KenneyNL/Starter-Kit-Racing"
+date = "2026-12-24"
+changed = "the takes of an engine and of wheels that slide (by Landeplage), cut to loops without a seam, other turns made from them"
+
+[[from]]
+files = ["assets/sounds/engines"]
+title = "Essentials Series"
+author = "Nox_Sound_Design"
+licence = "CC0-1.0"
+source = "https://nox-sound-design.itch.io/essentials-series-sfx-nox-sound"
+date = "2026-12-24"
+changed = "cut to loops without a seam, higher and lower turns made from them, brought to one loudness. `art/make.py` names the take behind each file"
+
+[[from]]
+files = ["assets/sounds/engines"]
+title = "Superpowers asset packs"
+author = "Pixel-boy, Sparklin Labs"
+licence = "CC0-1.0"
+source = "https://github.com/sparklinlabs/superpowers-asset-packs"
+date = "2026-12-24"
+changed = "cut to loops without a seam, higher and lower turns made from them, brought to one loudness. `art/make.py` names the take behind each file"

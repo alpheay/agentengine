@@ -1,0 +1,4 @@
+# Old walls under the ground: a deep hum and a long echo.
+spawned = true                    # Nobody has to use it.
+sound = { file = "dungeon", volume = 0.8, range = 0 }
+room = { kind = "hall", decay = 2.6 }

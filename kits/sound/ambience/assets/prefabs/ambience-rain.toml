@@ -1,0 +1,3 @@
+# Heavy rain. `file = "rain-soft"` is a light one.
+spawned = true                    # Nobody has to use it.
+sound = { file = "rain", volume = 0.8, range = 0 }

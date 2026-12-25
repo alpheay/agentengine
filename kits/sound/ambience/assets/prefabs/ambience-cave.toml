@@ -1,0 +1,4 @@
+# A cave with water in it.
+spawned = true                    # Nobody has to use it.
+sound = { file = "cave", volume = 0.9, range = 0 }
+room = { kind = "cave" }

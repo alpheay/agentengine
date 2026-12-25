@@ -1,0 +1,4 @@
+# A forest by night: crickets, and little else.
+spawned = true                    # Nobody has to use it.
+sound = { file = "forest-night", volume = 0.8, range = 0 }
+room = { kind = "forest", level = 0.8 }

@@ -1,0 +1,26 @@
+# Somebody is up to something. 8 seconds, a groove that takes up a melody and gets faster.
+tempo = 115
+beats = 4
+fade = 0.8
+duck = 0.4
+
+[layers.groove]  # Always there until the second melody
+file = "cheeky-groove.ogg"
+heat = [0, 0, 0.5, 0.6]
+
+[layers.melody]  # Over the groove
+file = "cheeky-melody.ogg"
+heat = [0.2, 0.32, 0.5, 0.6]
+
+[layers.second]
+file = "cheeky-second.ogg"
+heat = [0.5, 0.6, 0.75, 0.85]
+
+[layers.fast]  # They are after you
+file = "cheeky-fast.ogg"
+heat = [0.75, 0.85]
+
+[stingers]
+found = "platformer-found.ogg"
+won = "platformer-won.ogg"
+lost = "platformer-lost.ogg"

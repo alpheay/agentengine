@@ -1,0 +1,651 @@
+# A cup on three steps, for music after a fight that was won.
+[entities.sky]
+sky = { mood = "day", sun = [40, 215], fog = 70, color = "#8fc3ee", occlusion = 1, smoothing = "best" }
+music = { name = "victory", heat = 0 }
+
+[entities.camera]
+camera = { fov = 32 }
+rig = { kind = "orbit", target = "middle", distance = 11.5, height = 0, pitch = -10, yaw = 0, solid = false }
+
+[entities.middle]
+at = [0, 1.75, 0]
+
+[entities.ground]
+at = [0, -0.3, 0]
+mesh.cylinder = { radius = 40, height = 0.6 }
+material = { color = "#7fb0d8", roughness = 1 }
+
+[entities.stage]
+at = [0, 0.1, -0.2]
+mesh.cylinder = { radius = 4.6, height = 0.3 }
+material = { color = "#f3f1ea", roughness = 0.7 }
+
+[entities.stage-rim]
+at = [0, 0.22, -0.2]
+mesh.torus = { radius = 4.6, thickness = 0.07 }
+material = { color = "#f2b640", roughness = 0.3, metallic = 0.8 }
+
+[entities.step-1]
+at = [0, 0.9, -0.3]
+mesh.rounded_box = { size = [1.6, 1.3, 1.5], radius = 0.06 }
+material = { color = "#f7f4ec", roughness = 0.6 }
+
+[entities.band-1]
+at = [0, 1.45, -0.3]
+mesh.rounded_box = { size = [1.64, 0.18, 1.54], radius = 0.04 }
+material = { color = "#f2c13f", roughness = 0.3, metallic = 0.5 }
+
+[entities.step-2]
+at = [-1.65, 0.675, -0.3]
+solid = {}
+mesh.rounded_box = { size = [1.6, 0.85, 1.5], radius = 0.06 }
+material = { color = "#f7f4ec", roughness = 0.6 }
+
+[entities.band-2]
+at = [-1.65, 1, -0.3]
+solid = {}
+mesh.rounded_box = { size = [1.64, 0.18, 1.54], radius = 0.04 }
+material = { color = "#c3cbd6", roughness = 0.3, metallic = 0.5 }
+
+[entities.step-3]
+at = [1.65, 0.525, -0.3]
+solid = {}
+mesh.rounded_box = { size = [1.6, 0.55, 1.5], radius = 0.06 }
+material = { color = "#f7f4ec", roughness = 0.6 }
+
+[entities.band-3]
+at = [1.65, 0.7, -0.3]
+solid = {}
+mesh.rounded_box = { size = [1.64, 0.18, 1.54], radius = 0.04 }
+material = { color = "#c98a5a", roughness = 0.3, metallic = 0.5 }
+
+[entities.one]
+at = [0, 0.85, 0.47]
+mesh.rounded_box = { size = [0.13, 0.5, 0.03], radius = 0.01 }
+material = { color = "#d6493f", roughness = 0.6 }
+
+[entities.two-1]
+at = [-1.76, 0.62, 0.47]
+mesh.rounded_box = { size = [0.11, 0.38, 0.03], radius = 0.01 }
+material = { color = "#3d6fc5", roughness = 0.6 }
+
+[entities.two-2]
+at = [-1.54, 0.62, 0.47]
+mesh.rounded_box = { size = [0.11, 0.38, 0.03], radius = 0.01 }
+material = { color = "#3d6fc5", roughness = 0.6 }
+
+[entities.three-1]
+at = [1.47, 0.44, 0.47]
+mesh.rounded_box = { size = [0.09, 0.26, 0.03], radius = 0.01 }
+material = { color = "#4f9160", roughness = 0.6 }
+
+[entities.three-2]
+at = [1.65, 0.44, 0.47]
+mesh.rounded_box = { size = [0.09, 0.26, 0.03], radius = 0.01 }
+material = { color = "#4f9160", roughness = 0.6 }
+
+[entities.three-3]
+at = [1.83, 0.44, 0.47]
+mesh.rounded_box = { size = [0.09, 0.26, 0.03], radius = 0.01 }
+material = { color = "#4f9160", roughness = 0.6 }
+
+[entities.hop-1]
+at = [0, 1.55, -0.3]
+
+[entities.hop-1.parts.foot]
+at = [0, 0.08, 0]
+mesh.cylinder = { radius = 0.36, height = 0.16 }
+material = { color = "#6b4526", roughness = 0.5 }
+
+[entities.hop-1.parts.base]
+at = [0, 0.22, 0]
+mesh.cone = { radius = 0.3, height = 0.26 }
+material = { color = "#ffc83e", roughness = 0.18, metallic = 0.9 }
+
+[entities.hop-1.parts.stem]
+at = [0, 0.42, 0]
+mesh.cylinder = { radius = 0.07, height = 0.32 }
+material = { color = "#ffc83e", roughness = 0.18, metallic = 0.9 }
+
+[entities.hop-1.parts.knot]
+at = [0, 0.46, 0]
+mesh.ball.radius = 0.12
+material = { color = "#ffc83e", roughness = 0.18, metallic = 0.9 }
+
+[entities.hop-1.parts.bowl]
+at = [0, 0.95, 0]
+mesh.capsule = { radius = 0.36, height = 1 }
+material = { color = "#ffc83e", roughness = 0.18, metallic = 0.9 }
+
+[entities.hop-1.parts.rim]
+at = [0, 1.3, 0]
+mesh.torus = { radius = 0.36, thickness = 0.06 }
+material = { color = "#ffc83e", roughness = 0.18, metallic = 0.9 }
+
+[entities.hop-1.parts.inside]
+at = [0, 1.36, 0]
+mesh.cylinder = { radius = 0.33, height = 0.2 }
+material = { color = "#ffc83e", roughness = 0.18, metallic = 0.9 }
+
+[entities.hop-1.parts.ear]
+at = [-0.46, 0.98, 0]
+transform.rotation = [90, 0, 0]
+mesh.torus = { radius = 0.21, thickness = 0.045 }
+material = { color = "#ffc83e", roughness = 0.18, metallic = 0.9 }
+
+[entities.hop-1.parts.ear-2]
+at = [0.46, 0.98, 0]
+transform.rotation = [90, 0, 0]
+mesh.torus = { radius = 0.21, thickness = 0.045 }
+material = { color = "#ffc83e", roughness = 0.18, metallic = 0.9 }
+
+[entities.hop-1.parts.star]
+at = [0, 0.98, 0.35]
+transform.rotation = [0, 0, 45]
+mesh.rounded_box = { size = [0.2, 0.2, 0.06], radius = 0.02 }
+material = { color = "#ffffff", roughness = 0.3 }
+
+[entities.second]
+prefab = "ranger"
+remove = ["character"]
+at = [-1.65, 1.12, -0.25]
+transform.rotation = [0, 180, 0]
+animator.state = "cheer"
+
+[entities.third]
+prefab = "mage"
+remove = ["character"]
+at = [1.65, 0.82, -0.25]
+transform.rotation = [0, 180, 0]
+animator.state = "wave"
+
+[entities.pole-1]
+at = [-3.6, 2, -2.6]
+mesh.cylinder = { radius = 0.05, height = 4.2 }
+material = { color = "#f3f1ea", roughness = 0.5 }
+
+[entities.flag-1]
+at = [-3.58, 3, -2.55]
+mesh.rounded_box = { size = [0.8, 1.9, 0.04], radius = 0.01 }
+material = { color = "#d6493f", roughness = 0.85 }
+sway = { amount = 0.07 }
+
+[entities.pole-2]
+at = [-2.7, 2, -2.6]
+mesh.cylinder = { radius = 0.05, height = 4.2 }
+material = { color = "#f3f1ea", roughness = 0.5 }
+
+[entities.flag-2]
+at = [-2.68, 3, -2.55]
+mesh.rounded_box = { size = [0.8, 1.9, 0.04], radius = 0.01 }
+material = { color = "#f2c13f", roughness = 0.85 }
+sway = { amount = 0.07 }
+
+[entities.pole-3]
+at = [2.7, 2, -2.6]
+mesh.cylinder = { radius = 0.05, height = 4.2 }
+material = { color = "#f3f1ea", roughness = 0.5 }
+
+[entities.flag-3]
+at = [2.72, 3, -2.55]
+mesh.rounded_box = { size = [0.8, 1.9, 0.04], radius = 0.01 }
+material = { color = "#5b9ff0", roughness = 0.85 }
+sway = { amount = 0.07 }
+
+[entities.pole-4]
+at = [3.6, 2, -2.6]
+mesh.cylinder = { radius = 0.05, height = 4.2 }
+material = { color = "#f3f1ea", roughness = 0.5 }
+
+[entities.flag-4]
+at = [3.62, 3, -2.55]
+mesh.rounded_box = { size = [0.8, 1.9, 0.04], radius = 0.01 }
+material = { color = "#b98cff", roughness = 0.85 }
+sway = { amount = 0.07 }
+
+[entities.hop-2]
+at = [-1.8, 4.6, -2.2]
+
+[entities.hop-2.parts.rain]
+at = [0, 0, 0]
+mesh.ball.radius = 0.02
+material = { color = "#ffffff", roughness = 1 }
+emitter = { effect = "confetti", scale = 1.2 }
+
+[entities.hop-3]
+at = [0, 4.6, -2.2]
+
+[entities.hop-3.parts.rain]
+at = [0, 0, 0]
+mesh.ball.radius = 0.02
+material = { color = "#ffffff", roughness = 1 }
+emitter = { effect = "confetti", scale = 1.2 }
+
+[entities.hop-4]
+at = [1.8, 4.6, -2.2]
+
+[entities.hop-4.parts.rain]
+at = [0, 0, 0]
+mesh.ball.radius = 0.02
+material = { color = "#ffffff", roughness = 1 }
+emitter = { effect = "confetti", scale = 1.2 }
+
+[entities.paper-1]
+at = [0.983, 0.262, 1.464]
+transform.rotation = [0, 143.135, 0]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f2645a", roughness = 0.6 }
+
+[entities.paper-2]
+at = [3.54, 0.262, 1.456]
+transform.rotation = [0, 166.018, 0]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f5a742", roughness = 0.6 }
+
+[entities.paper-3]
+at = [-3.768, 0.262, 0.249]
+transform.rotation = [0, 169.804, 0]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f4d35e", roughness = 0.6 }
+
+[entities.paper-4]
+at = [1.192, 0.262, 2.164]
+transform.rotation = [0, 20.377, 0]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#5fc98a", roughness = 0.6 }
+
+[entities.paper-5]
+at = [-0.247, 0.262, -0.715]
+transform.rotation = [0, 97.877, 0]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#5b9ff0", roughness = 0.6 }
+
+[entities.paper-6]
+at = [0.592, 0.262, -1.742]
+transform.rotation = [0, 39.011, 0]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#b98cff", roughness = 0.6 }
+
+[entities.paper-7]
+at = [-1.764, 0.262, 2.232]
+transform.rotation = [0, 137.831, 0]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f2645a", roughness = 0.6 }
+
+[entities.paper-8]
+at = [-2.723, 0.262, 1.707]
+transform.rotation = [0, 24.978, 0]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f5a742", roughness = 0.6 }
+
+[entities.paper-9]
+at = [0.94, 0.262, -1.243]
+transform.rotation = [0, 0.319, 0]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f4d35e", roughness = 0.6 }
+
+[entities.paper-10]
+at = [2.971, 0.262, -0.878]
+transform.rotation = [0, 38.787, 0]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#5fc98a", roughness = 0.6 }
+
+[entities.paper-11]
+at = [3.859, 0.262, 2.039]
+transform.rotation = [0, 52.075, 0]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#5b9ff0", roughness = 0.6 }
+
+[entities.paper-12]
+at = [3.692, 0.262, 0.573]
+transform.rotation = [0, 122.009, 0]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#b98cff", roughness = 0.6 }
+
+[entities.paper-13]
+at = [-2.362, 0.262, 2.34]
+transform.rotation = [0, 124.316, 0]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f2645a", roughness = 0.6 }
+
+[entities.paper-14]
+at = [3.733, 0.262, 2.132]
+transform.rotation = [0, 53.782, 0]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f5a742", roughness = 0.6 }
+
+[entities.paper-15]
+at = [-1.11, 0.262, -1.07]
+transform.rotation = [0, 26.226, 0]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f4d35e", roughness = 0.6 }
+
+[entities.paper-16]
+at = [-3.479, 0.262, -0.474]
+transform.rotation = [0, 108.56, 0]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#5fc98a", roughness = 0.6 }
+
+[entities.paper-17]
+at = [-3.973, 0.262, 1.183]
+transform.rotation = [0, 60.821, 0]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#5b9ff0", roughness = 0.6 }
+
+[entities.paper-18]
+at = [-1.52, 0.262, 1.801]
+transform.rotation = [0, 86.534, 0]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#b98cff", roughness = 0.6 }
+
+[entities.paper-19]
+at = [-1.474, 0.262, 0.317]
+transform.rotation = [0, 126.84, 0]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f2645a", roughness = 0.6 }
+
+[entities.paper-20]
+at = [-3.544, 0.262, 2.49]
+transform.rotation = [0, 4.116, 0]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f5a742", roughness = 0.6 }
+
+[entities.paper-21]
+at = [1.998, 0.262, 1.917]
+transform.rotation = [0, 3.252, 0]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f4d35e", roughness = 0.6 }
+
+[entities.paper-22]
+at = [2.302, 0.262, -0.189]
+transform.rotation = [0, 104.133, 0]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#5fc98a", roughness = 0.6 }
+
+[entities.paper-23]
+at = [-3.927, 0.262, -1.594]
+transform.rotation = [0, 32.566, 0]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#5b9ff0", roughness = 0.6 }
+
+[entities.paper-24]
+at = [3.641, 0.262, -0.935]
+transform.rotation = [0, 136.033, 0]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#b98cff", roughness = 0.6 }
+
+[entities.paper-25]
+at = [3.437, 0.262, 2.345]
+transform.rotation = [0, 61.989, 0]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f2645a", roughness = 0.6 }
+
+[entities.paper-26]
+at = [-1.162, 2.437, 1.613]
+transform.rotation = [9.725, 134.712, 47.834]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f5a742", roughness = 0.6 }
+
+[entities.paper-27]
+at = [2.878, 0.421, 2.362]
+transform.rotation = [8.206, 61.333, 36.65]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f4d35e", roughness = 0.6 }
+
+[entities.paper-28]
+at = [3.345, 1.674, 2.266]
+transform.rotation = [49.063, 56.241, 19.008]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#5fc98a", roughness = 0.6 }
+
+[entities.paper-29]
+at = [-2.58, 0.593, -1.145]
+transform.rotation = [62.026, 179.411, 9.692]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#5b9ff0", roughness = 0.6 }
+
+[entities.paper-30]
+at = [-3.612, 4.345, 0.548]
+transform.rotation = [36.53, 42.721, 35.638]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#b98cff", roughness = 0.6 }
+
+[entities.paper-31]
+at = [2.61, 2.152, 0.056]
+transform.rotation = [5.014, 164.892, 1.963]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f2645a", roughness = 0.6 }
+
+[entities.paper-32]
+at = [-0.051, 3.733, -1.225]
+transform.rotation = [65.85, 170.964, 37.824]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f5a742", roughness = 0.6 }
+
+[entities.paper-33]
+at = [2.304, 0.71, 0.112]
+transform.rotation = [13.432, 152.052, 17.689]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f4d35e", roughness = 0.6 }
+
+[entities.paper-34]
+at = [-0.375, 4.397, 1.95]
+transform.rotation = [87.841, 81.637, 29.29]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#5fc98a", roughness = 0.6 }
+
+[entities.paper-35]
+at = [1.836, 2.248, -0.52]
+transform.rotation = [36.341, 26.371, 22.62]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#5b9ff0", roughness = 0.6 }
+
+[entities.paper-36]
+at = [3.907, 4.234, 0.959]
+transform.rotation = [44.939, 60.926, 5.348]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#b98cff", roughness = 0.6 }
+
+[entities.paper-37]
+at = [-1.822, 3.5, 2.017]
+transform.rotation = [32.519, 141.484, 46.494]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f2645a", roughness = 0.6 }
+
+[entities.paper-38]
+at = [1.557, 3.012, 1.542]
+transform.rotation = [32.709, 126.805, 16.851]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f5a742", roughness = 0.6 }
+
+[entities.paper-39]
+at = [-0.115, 3.449, 1.24]
+transform.rotation = [26.447, 170.199, 38.982]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f4d35e", roughness = 0.6 }
+
+[entities.paper-40]
+at = [0.645, 0.318, 0.607]
+transform.rotation = [22.562, 120.896, 27.776]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#5fc98a", roughness = 0.6 }
+
+[entities.paper-41]
+at = [2.533, 2.944, 1.71]
+transform.rotation = [31.31, 115.931, 44.27]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#5b9ff0", roughness = 0.6 }
+
+[entities.paper-42]
+at = [2.626, 1.716, 1.909]
+transform.rotation = [78.292, 123.901, 58.567]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#b98cff", roughness = 0.6 }
+
+[entities.paper-43]
+at = [3.652, 2.41, 0.529]
+transform.rotation = [14.956, 150.592, 56.243]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f2645a", roughness = 0.6 }
+
+[entities.paper-44]
+at = [-0.182, 3.126, 1.367]
+transform.rotation = [65.732, 30.929, 46.822]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f5a742", roughness = 0.6 }
+
+[entities.paper-45]
+at = [0.647, 3.019, 0.051]
+transform.rotation = [56.136, 139.447, 38.212]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f4d35e", roughness = 0.6 }
+
+[entities.paper-46]
+at = [1.763, 0.384, -1.096]
+transform.rotation = [39.696, 117.021, 13.142]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#5fc98a", roughness = 0.6 }
+
+[entities.paper-47]
+at = [1.488, 2.875, -1.616]
+transform.rotation = [42.443, 40.724, 3.249]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#5b9ff0", roughness = 0.6 }
+
+[entities.paper-48]
+at = [-2.932, 1.581, -1.001]
+transform.rotation = [17.402, 6.418, 27.92]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#b98cff", roughness = 0.6 }
+
+[entities.paper-49]
+at = [-0.958, 2.797, 0.797]
+transform.rotation = [21.406, 162.573, 0.04]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f2645a", roughness = 0.6 }
+
+[entities.paper-50]
+at = [-0.757, 1.42, 0.004]
+transform.rotation = [10.357, 149.647, 22.433]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f5a742", roughness = 0.6 }
+
+[entities.paper-51]
+at = [-3.712, 2.804, -1.383]
+transform.rotation = [49.07, 61.087, 34.854]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f4d35e", roughness = 0.6 }
+
+[entities.paper-52]
+at = [3.666, 3.65, 0.044]
+transform.rotation = [73.169, 115.613, 22.167]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#5fc98a", roughness = 0.6 }
+
+[entities.paper-53]
+at = [-2.863, 2.731, 0.681]
+transform.rotation = [86.149, 174.239, 36.517]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#5b9ff0", roughness = 0.6 }
+
+[entities.paper-54]
+at = [-1.191, 3.96, -1.796]
+transform.rotation = [9.713, 101.846, 36.91]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#b98cff", roughness = 0.6 }
+
+[entities.paper-55]
+at = [-2.874, 2.87, 2.122]
+transform.rotation = [33.826, 77.703, 13.58]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f2645a", roughness = 0.6 }
+
+[entities.paper-56]
+at = [-1.668, 4.286, -0.129]
+transform.rotation = [86.503, 164.475, 35.749]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f5a742", roughness = 0.6 }
+
+[entities.paper-57]
+at = [-1.921, 4.321, 0.384]
+transform.rotation = [37.394, 57.447, 59.057]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f4d35e", roughness = 0.6 }
+
+[entities.paper-58]
+at = [-0.066, 1.453, 0.299]
+transform.rotation = [10.97, 111.904, 26.608]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#5fc98a", roughness = 0.6 }
+
+[entities.paper-59]
+at = [-1.655, 3.498, 1.838]
+transform.rotation = [1.188, 95.862, 16.427]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#5b9ff0", roughness = 0.6 }
+
+[entities.paper-60]
+at = [3.482, 3.499, -0.719]
+transform.rotation = [24.092, 27.858, 59.33]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#b98cff", roughness = 0.6 }
+
+[entities.paper-61]
+at = [-1.654, 2.781, 0.288]
+transform.rotation = [58.039, 108.694, 44.608]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f2645a", roughness = 0.6 }
+
+[entities.paper-62]
+at = [-3.055, 3.41, -0.477]
+transform.rotation = [48.015, 60.502, 17.809]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f5a742", roughness = 0.6 }
+
+[entities.paper-63]
+at = [0.239, 2.188, -0.211]
+transform.rotation = [67.052, 106.345, 2.186]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f4d35e", roughness = 0.6 }
+
+[entities.paper-64]
+at = [-1.981, 2.152, 2.233]
+transform.rotation = [79.915, 98.207, 0.874]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#5fc98a", roughness = 0.6 }
+
+[entities.paper-65]
+at = [2.227, 2.037, 0.733]
+transform.rotation = [63.736, 113.802, 28.913]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#5b9ff0", roughness = 0.6 }
+
+[entities.paper-66]
+at = [3.294, 1.862, -0.076]
+transform.rotation = [76.671, 35.364, 17.787]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#b98cff", roughness = 0.6 }
+
+[entities.paper-67]
+at = [2.64, 0.543, 1.88]
+transform.rotation = [62.516, 77.908, 17.182]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f2645a", roughness = 0.6 }
+
+[entities.paper-68]
+at = [2.246, 4.031, -1.172]
+transform.rotation = [43.057, 98.837, 29.861]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f5a742", roughness = 0.6 }
+
+[entities.paper-69]
+at = [-1.354, 0.904, 0.778]
+transform.rotation = [73.064, 12.315, 13.801]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#f4d35e", roughness = 0.6 }
+
+[entities.paper-70]
+at = [2.557, 3.54, 1.12]
+transform.rotation = [2.3, 130.068, 58.721]
+mesh.box.size = [0.1, 0.012, 0.06]
+material = { color = "#5fc98a", roughness = 0.6 }
