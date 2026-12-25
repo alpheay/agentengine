@@ -251,6 +251,7 @@ fn described<T>(
             min: None,
             max: None,
             transient: false,
+            added: false,
         };
         TypeKind::Struct { list: false, fields: fields(shapes).into_iter().map(field).collect() }
     })

@@ -135,6 +135,35 @@ fn materials_look_as_the_file_says() -> Result<()> {
     Ok(())
 }
 
+/// The rim of a hole goes through a pixel, and some of its samples are in the hole.
+#[test]
+fn the_rim_of_a_hole_is_smooth_with_the_best_smoothing() -> Result<()> {
+    let gpu = Gpu::headless()?;
+    let material = r#"{"pbrMetallicRoughness":{"baseColorTexture":{"index":0}},"alphaMode":"MASK",
+        "extensions":{"KHR_materials_unlit":{}}}"#;
+    let file = square(material)?;
+    let mut scene = Scene::new();
+    let id = scene.add(models::mesh(&file.model, &looks(&file)?)?);
+    scene[id].transform.origin.x = 0.03;
+    let row = |smoothing| -> Result<Vec<[u8; 3]>> {
+        let quality = Quality { size: [SIZE; 2], shadow_size: 64, samples: 4, smoothing, ..Default::default() };
+        let mut r = Renderer::new(&gpu, "no folder", quality)?;
+        r.draw(&gpu, &mut Graph::new(&gpu, 0)?, &scene, &view())?.0.wait(&gpu)?;
+        let picture = Picture(r.read_back(&gpu)?);
+        Ok((20..44).map(|x| picture.at((x as f32 + 0.5) / SIZE as f32, 0.5)).collect())
+    };
+    let (rough, smooth) = (row(Smoothing::Samples)?, row(Smoothing::Best)?);
+    let sum = |color: &[u8; 3]| color.iter().map(|c| u32::from(*c)).sum::<u32>();
+    // The image repeats, so the hole has a rim to both sides.
+    let changed: Vec<_> = (1..23).filter(|i| rough[*i] != smooth[*i]).collect();
+    assert_eq!(changed.len(), 2, "{rough:?} {smooth:?}");
+    for i in changed {
+        let (a, b) = (sum(&rough[i - 1]).min(sum(&rough[i + 1])), sum(&rough[i - 1]).max(sum(&rough[i + 1])));
+        assert!((a + 20..b).contains(&sum(&smooth[i])), "{:?}", smooth[i]);
+    }
+    Ok(())
+}
+
 #[test]
 fn a_mirrored_part_shows_its_outside() -> Result<()> {
     let gpu = Gpu::headless()?;

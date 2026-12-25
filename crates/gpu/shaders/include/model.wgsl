@@ -7,7 +7,7 @@
 struct Material {
     albedo: vec4f,
     emission: vec4f,
-    // Rows of what moves the images on the surface.
+    // Rows of what moves the images on the surface. The fourth number of the first is how much of the surface is gone.
     uv_x: vec4f,
     uv_y: vec4f,
     metallic: f32,
@@ -46,6 +46,8 @@ struct Varyings {
     @location(4) view_binormal: vec3f,
     @location(5) mesh_uv: vec4f,
     @location(6) mesh_color: vec4f,
+    // Light of its own that one copy has besides that of the material.
+    @location(7) @interpolate(flat) glow: vec3f,
 }
 
 @vertex
@@ -53,7 +55,8 @@ fn vs(in: VertexIn) -> Varyings {
     load_vertex(in);
     place_vertex();
     return Varyings(
-        clip_position(), DRAW, VERTEX, NORMAL, TANGENT, BINORMAL, vec4f(placed(UV), placed(UV2)), COLOR);
+        clip_position(), DRAW, VERTEX, NORMAL, TANGENT, BINORMAL, vec4f(placed(UV), placed(UV2)), COLOR,
+        INSTANCE_CUSTOM.rgb);
 }
 
 @vertex
@@ -85,8 +88,10 @@ fn fs_cut(in: Holes) {
     }
 }
 
-@fragment
-fn fs(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+// Whether the holes are cut out already.
+var<private> CUT: bool;
+
+fn painted(in: Varyings, front: bool) -> vec4f {
     let uv = in.mesh_uv.xy;
     let base = materials[MATERIAL].albedo * in.mesh_color
         * textureSample(albedo_texture, linear_mipmap_anisotropic_repeat, uv);
@@ -95,7 +100,8 @@ fn fs(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     let shade_uv = select(uv, in.mesh_uv.zw, materials[MATERIAL].occlusion_uv2 != 0u);
     let shade = textureSample(occlusion_texture, linear_mipmap_anisotropic_repeat, shade_uv).r;
     let glow = textureSample(emission_texture, linear_mipmap_anisotropic_repeat, uv).rgb;
-    if base.a < materials[MATERIAL].alpha_cut || (!front && materials[MATERIAL].double_sided == 0u) {
+    let sieved = is_sieved(in.clip.xy, materials[MATERIAL].uv_x.w);
+    if sieved || (base.a < materials[MATERIAL].alpha_cut && !CUT) || (!front && materials[MATERIAL].double_sided == 0u) {
         discard;
     }
     load_fragment(in.draw, in.clip, in.view_position, front);
@@ -116,6 +122,51 @@ fn fs(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     METALLIC = materials[MATERIAL].metallic * metal.b;
     ROUGHNESS = clamp(materials[MATERIAL].roughness * metal.g, 0.045, 1.0);
     AO = 1.0 + materials[MATERIAL].occlusion * (shade - 1.0);
-    EMISSION = materials[MATERIAL].emission.rgb * glow;
+    EMISSION = materials[MATERIAL].emission.rgb * glow + in.glow;
     return shine();
+}
+
+@fragment
+fn fs(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+    return painted(in, front);
+}
+
+// Where the four samples of a pixel lie, from its middle, on every graphics card.
+const SAMPLES = array<vec2f, 4>(vec2f(-0.125, -0.375), vec2f(0.375, -0.125), vec2f(-0.375, 0.125), vec2f(0.125, 0.375));
+
+// The samples of this pixel that are not in a hole.
+fn held(uv: vec2f, alpha: f32) -> u32 {
+    let x = dpdx(uv);
+    let y = dpdy(uv);
+    let texels = vec2f(textureDimensions(albedo_texture));
+    let sizes = vec2f(dot(x * texels, x * texels), dot(y * texels, y * texels));
+    // The level of the image that the sampler takes. From far away a pixel has many holes and the image their mean,
+    // so as many samples stay as there is surface. Near it is one limit for all of them.
+    let level = 0.5 * log2(max(min(sizes.x, sizes.y), max(sizes.x, sizes.y) / 16.0));
+    let far = saturate(level * 0.4);
+    var mask = 0u;
+    for (var i = 0u; i < 4u; i++) {
+        let place = SAMPLES[i];
+        let at = uv + x * place.x + y * place.y;
+        let image = textureSampleGrad(albedo_texture, linear_mipmap_anisotropic_repeat, at, x, y).a;
+        let limit = mix(materials[MATERIAL].alpha_cut, (f32(i) + 0.5) * 0.25, far);
+        mask |= select(0u, 1u << i, alpha * image >= limit);
+    }
+    return mask;
+}
+
+struct Held {
+    @location(0) color: vec4f,
+    @builtin(sample_mask) mask: u32,
+}
+
+// Instead of `fs` for smooth holes, with four samples.
+@fragment
+fn fs_held(in: Varyings, @builtin(front_facing) front: bool) -> Held {
+    let mask = held(in.mesh_uv.xy, materials[MATERIAL].albedo.a * in.mesh_color.a);
+    if mask == 0u {
+        discard;
+    }
+    CUT = true;
+    return Held(painted(in, front), mask);
 }

@@ -1,5 +1,5 @@
 //! Tile maps: layers of cells, how terrains choose their tiles, and what the tiles are for the game.
-use crate::cells::{ChunkPlace, Code, MISSING_SET, SIDE, TERRAIN, number_of, place_of, set_of};
+use crate::cells::{ChunkPlace, Code, FLIP_X, FLIP_Y, MISSING_SET, SIDE, TERRAIN, TURN, number_of, place_of, set_of};
 use crate::sheet::Ground;
 use crate::{Art, Cells, Lighting, Picture, Tile};
 use agentengine_core::{Color, Rect2, Result, Vec2, rect2};
@@ -49,6 +49,10 @@ pub struct TileLayer {
     pub layer: i32,
     /// Within the layer, higher is in front. Of two that are equal, tiles are behind everything else.
     pub order: f32,
+    /// Each row of cells is as far in front as a sprite with `by_y` that stands at its lower edge, for walls and trees seen
+    /// from above. Walls of two cells: a second layer has the upper halves one cell higher, with `order` 1.
+    #[reflect(added)]
+    pub by_y: bool,
     pub tint: Color,
     pub lighting: Lighting,
     /// The tags of its tiles count also when it cannot be seen.
@@ -67,6 +71,7 @@ impl Default for TileLayer {
             cells: Cells::default(),
             layer: 0,
             order: 0.,
+            by_y: false,
             tint: Color::WHITE,
             lighting: Lighting::Lit,
             visible: true,
@@ -185,6 +190,53 @@ impl Tilemap {
         done.sort_unstable_by_key(|b| (b[1], b[0]));
         done
     }
+    /// The ground of all tiles with a `slopes` in their sheet, in units from the entity: the corners of one convex shape
+    /// for each slope, however many tiles it is long. For physics, beside [`rects`](Self::rects).
+    pub fn slopes(&self, art: &Art) -> Vec<Vec<Vec2>> {
+        let pictures: Vec<_> = self.sets.iter().map(|path| art.get(path)).collect();
+        if pictures.iter().all(|picture| picture.sheet.slopes.is_empty()) {
+            return Vec::new();
+        }
+        // The heights at both sides of each cell, column by column.
+        let mut cells = BTreeMap::new();
+        for layer in &self.layers {
+            let tiles = Tiles::with(&layer.cells, pictures.clone());
+            for (cy, cx) in layer.cells.chunks().keys().copied() {
+                for (i, code) in tiles.chunk((cy, cx)).into_iter().enumerate() {
+                    // One that stands on its head or on its side is no ground.
+                    if code == 0 || code & (FLIP_Y | TURN) != 0 {
+                        continue;
+                    }
+                    let picture = pictures.get(set_of(code));
+                    let slope = picture.and_then(|picture| picture.sheet.slopes.get(&(number_of(code) as u32)));
+                    if let Some(&[left, right]) = slope {
+                        let heights = if code & FLIP_X != 0 { [right, left] } else { [left, right] };
+                        cells.insert((cx * SIDE + i as i32 % SIDE, cy * SIDE + i as i32 / SIDE), heights);
+                    }
+                }
+            }
+        }
+        let mut found = Vec::new();
+        while let Some((first, [left, right])) = cells.pop_first() {
+            let rise = right - left;
+            let (mut last, mut end) = (first, right);
+            // Tiles that go on in one line are one shape, so nobody stumbles where they meet.
+            loop {
+                let next = [1, 0, -1].into_iter().map(|up| (last.0 + 1, last.1 + up)).find(|cell| {
+                    let begins = last.1 as f32 + end - cell.1 as f32;
+                    cells.get(cell).is_some_and(|[a, b]| (a - begins).abs() < 1e-3 && (b - a - rise).abs() < 1e-3)
+                });
+                let Some(cell) = next else { break };
+                (last, end) = (cell, cells.remove(&cell).expect("it was found")[1]);
+            }
+            let at = |x: i32, y: f32| Vec2::new(x as f32, y) * self.tile_size;
+            let mut corners = vec![at(first.0, first.1 as f32), at(last.0 + 1, last.1 as f32)];
+            corners.extend((end > 0.).then(|| at(last.0 + 1, last.1 as f32 + end)));
+            corners.extend((left > 0.).then(|| at(first.0, first.1 as f32 + left)));
+            found.push(corners);
+        }
+        found
+    }
     /// From and to in each row, sorted and apart from each other.
     fn runs(&self, art: &Art, tag: &str) -> BTreeMap<i32, Vec<(i32, i32)>> {
         let tagged = Tagged::new(self, art, tag);
@@ -273,7 +325,7 @@ impl<'a> Tiles<'a> {
         self.pictures.get(set_of(code))?.contents.terrains.get(self.names[number_of(code)])
     }
     /// Which tile it is, once the neighbours are asked. One that does not exist gets a set of its own.
-    fn resolve(&self, code: Code, near: impl Fn(i32, i32) -> Code) -> Code {
+    fn resolve(&self, code: Code, place: [i32; 2], near: impl Fn(i32, i32) -> Code) -> Code {
         const MISSING: Code = (MISSING_SET as u32) << 16 | 1;
         if code == 0 {
             return 0;
@@ -285,27 +337,27 @@ impl<'a> Tiles<'a> {
         }
         let Some(ground) = self.ground(code) else { return MISSING };
         let joins = &self.joins[number_of(code) * self.sets + set];
+        let joined = |other: Code| other & TERRAIN != 0 && joins[number_of(other)];
         const AROUND: [(i32, i32); 8] = [(0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1), (-1, 0), (-1, 1)];
         let mut around = 0;
         for (bit, (x, y)) in AROUND.into_iter().enumerate() {
-            let other = near(x, y);
-            if other & TERRAIN != 0 && joins[number_of(other)] {
+            if joined(near(x, y)) {
                 around |= 1 << bit;
             }
         }
-        match ground.tiles.get(ground.kind.choose(around)) {
+        match ground.tile(around, place[0], place[1], |up| joined(near(0, up))) {
             Some(tile) => (set as u32) << 16 | (tile + 1),
             None => MISSING,
         }
     }
     pub fn at(&self, x: i32, y: i32) -> Code {
-        self.resolve(self.cells.code(x, y), |dx, dy| self.cells.code(x + dx, y + dy))
+        self.resolve(self.cells.code(x, y), [x, y], |dx, dy| self.cells.code(x + dx, y + dy))
     }
     /// All cells of a chunk.
     pub fn chunk(&self, (cy, cx): ChunkPlace) -> Vec<Code> {
         let Some(own) = self.cells.chunks().get(&(cy, cx)) else { return vec![0; (SIDE * SIDE) as usize] };
         if !self.has_terrains() {
-            return own.cells.iter().map(|code| self.resolve(*code, |_, _| 0)).collect();
+            return own.cells.iter().map(|code| self.resolve(*code, [0; 2], |_, _| 0)).collect();
         }
         let around: [_; 9] =
             std::array::from_fn(|i| self.cells.chunks().get(&(cy + i as i32 / 3 - 1, cx + i as i32 % 3 - 1)));
@@ -315,7 +367,7 @@ impl<'a> Tiles<'a> {
         };
         let resolved = own.cells.iter().enumerate().map(|(i, own)| {
             let (x, y) = (i as i32 % SIDE, i as i32 / SIDE);
-            self.resolve(*own, |dx, dy| code(x + dx, y + dy))
+            self.resolve(*own, [cx * SIDE + x, cy * SIDE + y], |dx, dy| code(x + dx, y + dy))
         });
         resolved.collect()
     }
@@ -409,11 +461,15 @@ mod tests {
 
     fn art() -> Art {
         let art = Art::default();
-        let sheet = Sheet::grid(8, 8)
+        let mut sheet = Sheet::grid(8, 8)
             .tag("solid", [30])
             .tag("ladder", [31])
             .terrain("grass", TerrainKind::Nine, 0..9, &["solid"])
             .terrain("sand", TerrainKind::Sides, 9..25, &[]);
+        // Only between the borders of nine tiles.
+        let grass = sheet.terrains.get_mut("grass").unwrap();
+        grass.vary.insert("4".into(), crate::Frames::from([4, 40, 41]));
+        grass.deep.insert("32".into(), crate::Frames::from([42]));
         art.insert("ground.png", Image::new(64, 64), sheet).unwrap();
         art
     }
@@ -431,7 +487,8 @@ mod tests {
         let art = art();
         let tiles = Tiles::new(&map, &map.layers[0], &art);
         let numbers = |y: i32| (1..4).map(|x| number_of(tiles.at(x, y))).collect::<Vec<_>>();
-        assert_eq!([numbers(2), numbers(1), numbers(0)], [[0, 1, 2], [3, 4, 5], [6, 7, 8]]);
+        assert_eq!([numbers(2), numbers(1), numbers(0)], [[0, 1, 2], [3, numbers(1)[1], 5], [6, 7, 8]]);
+        assert!([4, 40, 41].contains(&numbers(1)[1]));
         // Another terrain does not count, and the sand is alone.
         assert_eq!(number_of(tiles.at(4, 1)), 9);
         // The same for a whole chunk, also across its border.
@@ -442,6 +499,9 @@ mod tests {
             for (i, code) in tiles.chunk(place).into_iter().enumerate() {
                 let (x, y) = (place.1 * SIDE + i as i32 % SIDE, place.0 * SIDE + i as i32 / SIDE);
                 assert_eq!(code, tiles.at(x, y), "{x},{y}");
+                // 32 more of them are above this one, and that is in the next chunk.
+                let is_deep = (-2..36).contains(&x) && (-2..=4).contains(&y);
+                assert_eq!(code != 0 && number_of(code) == 42, is_deep, "{x},{y}");
             }
         }
     }
@@ -460,6 +520,25 @@ mod tests {
         map.fill(2, [0, 0, 100, 3], 30);
         assert_eq!(map.rects(&art, "solid"), [rect2(0., 0., 100., 3.)]);
         assert_eq!(map.tile_size(2., 0.5).rects(&art, "solid"), [rect2(0., 0., 200., 1.5)]);
+    }
+
+    #[test]
+    fn a_slope_of_many_tiles_is_one_shape() {
+        let mut sheet = Sheet::grid(8, 8);
+        sheet.slopes = BTreeMap::from([(1, [0., 1.]), (2, [0., 0.5]), (3, [0.5, 1.])]);
+        let art = Art::default();
+        art.insert("ground.png", Image::new(64, 64), sheet).unwrap();
+        let legend = [('/', "1"), ('\\', "1x"), ('a', "2"), ('b', "3")];
+        let slopes = |rows: &str| Tilemap::from_text("ground.png", rows, &legend).unwrap().slopes(&art);
+        let point = |x: f32, y: f32| Vec2::new(x, y);
+        // Up over two tiles, and down again.
+        let hill = slopes("./\\.\n/..\\");
+        assert_eq!(hill[0], [point(0., 0.), point(2., 1.), point(2., 2.)]);
+        assert_eq!(hill[1], [point(2., 1.), point(4., 0.), point(2., 2.)]);
+        // Half as steep, and what does not go on is another one.
+        let long = slopes("ab\nba");
+        assert_eq!(long.len(), 3);
+        assert!(long.contains(&vec![point(0., 1.), point(2., 1.), point(2., 2.)]), "{long:?}");
     }
 
     #[test]

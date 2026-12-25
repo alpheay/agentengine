@@ -3,7 +3,6 @@ use super::Instance;
 use super::lamps::Edge;
 use agentengine_core::Result;
 use agentengine_gpu::{Gpu, Pipeline, Pipelines};
-use std::path::Path;
 use wgpu::*;
 
 /// Of light, and the pictures that light falls on.
@@ -232,7 +231,8 @@ fn declare(gpu: &Gpu, pipelines: &mut Pipelines, recipe: Recipe<'_>) -> Result<(
         "light" => include_str!("../../shaders/light.wgsl"),
         _ => include_str!("../../shaders/paste.wgsl"),
     };
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("shaders").join(recipe.file).with_extension("wgsl");
+    let folder = agentengine_gpu::crate_folder(file!()).unwrap_or_default();
+    let path = folder.join("shaders").join(recipe.file).with_extension("wgsl");
     let Recipe { name, entries, buffers, topology, targets, depth, constants, .. } = recipe;
     pipelines.declare_embedded(&name.clone(), path, source, move |device, module, cache| {
         let options = || PipelineCompilationOptions { constants: &constants, ..Default::default() };

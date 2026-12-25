@@ -5,7 +5,10 @@ use crate::cells::SIDE;
 use crate::image::bytes;
 use crate::shape::MOST_POINTS;
 use crate::text::Lettering;
-use crate::{Blend, Form, Lighting, Parallax, Picture, PixelPerfect, Shape2, Shot, Sprite, Text2, Tilemap, View2};
+use crate::{
+    Blend, Form, Lighting, Parallax, Picture, PixelPerfect, Shape2, Shot, Sprite, SpriteAnimation, Text2, Tilemap,
+    View2,
+};
 use agentengine_core::{Color, Rect2, Transform2D, Vec2, jobs};
 use agentengine_world::Entity;
 use std::collections::BTreeMap;
@@ -279,7 +282,7 @@ pub(crate) fn gather(shot: &Shot<'_>, view: View2, all: bool, pool: &Pool) -> Ga
         for (entity, map) in maps {
             gather.tiles(entity, map, &mut part, &mut found.layers);
         }
-        found.parts.push(part);
+        found.parts.extend(part.split());
     }
     let shapes: Vec<(Entity, &Shape2)> = world.all().collect();
     let jobs: Vec<_> = shapes.chunks(JOB).collect();
@@ -529,7 +532,13 @@ impl Gather<'_> {
             return;
         }
         let picture = recent.get(self.shot.art, &sprite.image);
-        let frame = if sprite.region.is_some() { WHOLE } else { picture.number(&sprite.frame).unwrap_or(0) };
+        // What came into the world in this tick has not been animated yet, and shows how its clip begins.
+        let begins = || {
+            let own = self.shot.world.get::<SpriteAnimation>(entity).filter(|own| !own.started && own.time == 0.)?;
+            picture.clip(&own.clip)?.frames.first().copied()
+        };
+        let number = || begins().or_else(|| picture.number(&sprite.frame)).unwrap_or(0);
+        let frame = if sprite.region.is_some() { WHOLE } else { number() };
         let (cut, whole, offset, own_pivot) = match (&sprite.region, picture.frames().get(frame as usize)) {
             (Some([_, _, w, h]), _) => ([*w as f32, *h as f32], [*w as f32, *h as f32], [0.; 2], picture.sheet.pivot),
             (None, Some(info)) => {
@@ -547,7 +556,7 @@ impl Gather<'_> {
             (w, 0.) => Vec2::splat(w / whole[0]),
             (0., h) => Vec2::splat(h / whole[1]),
             (w, h) => Vec2::new(w / whole[0], h / whole[1]),
-        };
+        } * sprite.stretch;
         let pivot = sprite.pivot.or(own_pivot).unwrap_or(Vec2::new(0.5, 0.5));
         let mut left = (offset[0] - pivot.x * whole[0]) * of_pixel.x;
         let mut top = ((1. - pivot.y) * whole[1] - offset[1]) * of_pixel.y;
@@ -687,27 +696,37 @@ impl Gather<'_> {
                 (false, false) => (from, to),
                 (_, true) => (low.map(|n| n * SIDE), high.map(|n| (n + 1).saturating_mul(SIDE))),
             };
-            let size = [0, 1].map(|i| (i64::from(to[i]) - i64::from(from[i])) as f32);
-            let size = Vec2::new(size[0], size[1]);
-            // The upper left corner of this part. The cells count from here, so they are exact far away.
-            let corner = look * Vec2::new(from[0] as f32, to[1] as f32);
-            let (x, y) = (right * size.x(), -up * size.y());
             layers.push(TilesAt { entity, layer: index });
             let mut flags = flag::TILES | flags(Blend::Normal, layer.lighting) | self.hard();
-            if turned {
+            // Rows that touch have no smooth edges, or one would see lines between them.
+            if turned && !layer.by_y {
                 flags |= flag::TURNED;
             }
             if !layer.visible {
                 flags |= flag::INVISIBLE;
             }
-            let extra = part.extra(Extra {
-                a: [size.x, size.y, 0., 0.],
-                b: [0.; 4],
-                colors: [from[0].to_le_bytes(), to[1].to_le_bytes(), [0; 4], [0; 4]],
-            });
             let (tint, frame) = (bytes(layer.tint), layers.len() as u32 - 1);
-            let key = key(layer.layer, layer.order, None, 0);
-            part.push(key, Item { corner, x, y, entity, flags, tint, picture: 0, frame, extra });
+            let mut push = |low: i32, high: i32, by_y: Option<f32>| {
+                let size = [(from[0], to[0]), (low, high)].map(|(a, b)| (i64::from(b) - i64::from(a)) as f32);
+                // The upper left corner of this part. The cells count from here, so they are exact far away.
+                let corner = look * Vec2::new(from[0] as f32, high as f32);
+                let (x, y) = (right * f64::from(size[0]), -up * f64::from(size[1]));
+                let extra = part.extra(Extra {
+                    a: [size[0], size[1], 0., 0.],
+                    b: [0.; 4],
+                    colors: [from[0].to_le_bytes(), high.to_le_bytes(), [0; 4], [0; 4]],
+                });
+                let key = key(layer.layer, layer.order, by_y, 0);
+                part.push(key, Item { corner, x, y, entity, flags, tint, picture: 0, frame, extra });
+            };
+            // `inspect` wants to know about the layer, not about its rows.
+            if layer.by_y && !self.all {
+                for row in from[1]..to[1] {
+                    push(row, row + 1, Some((place * Vec2::new(0., (f64::from(row) * h) as f32)).y));
+                }
+            } else {
+                push(from[1], to[1], None);
+            }
         }
     }
 

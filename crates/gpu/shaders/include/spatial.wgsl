@@ -36,6 +36,15 @@ var<private> NORMAL_TO_VIEW: mat3x3f;
 var<private> VIEW: vec3f;
 var<private> SCREEN_UV: vec2f;
 var<private> FRAGCOORD: vec4f;
+
+// Whether a pixel is one of those that go first when so much of a surface is gone, from 0 to 1. The pattern is the same
+// for all surfaces, so that one behind another does not show in its gaps.
+fn is_sieved(at: vec2f, gone: f32) -> bool {
+    let p = vec2u(at) & vec2u(3u);
+    let q = p.x ^ p.y;
+    let order = ((q & 1u) << 3u) | ((p.y & 1u) << 2u) | (q & 2u) | ((p.y & 2u) >> 1u);
+    return gone * 16.0 > f32(order) + 0.5;
+}
 var<private> FRONT_FACING: bool;
 var<private> ALBEDO: vec3f = vec3f(1.0);
 var<private> ALPHA: f32 = 1.0;
@@ -150,6 +159,9 @@ fn apply_normal_map() {
 
 fn fog_at(point: vec3f) -> vec4f {
     var color = frame.fog_color;
+    if SKY_SIDES {
+        color = fog_side(point);
+    }
     if frame.sun_scatter > 0.001 {
         let view = normalize(point);
         color += frame.fill_color * pow(max(dot(view, frame.fill), 0.0), 8.0) * frame.sun_scatter;

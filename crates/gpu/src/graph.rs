@@ -1,8 +1,16 @@
 use super::*;
 use std::sync::{
-    atomic::{AtomicBool, Ordering},
+    atomic::{AtomicBool, AtomicUsize, Ordering},
     mpsc,
 };
+
+/// Metal has 32 of these for a whole program, and the device is lost with one more. Some are given back late.
+const COUNTERS: usize = 24;
+static MADE: AtomicUsize = AtomicUsize::new(0);
+/// For tests that need a counter for sure, and for the one that takes all of them.
+#[cfg(test)]
+pub(crate) static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 struct Counters {
     queries: QuerySet,
     resolve: Buffer,
@@ -10,8 +18,10 @@ struct Counters {
 }
 
 struct Timer {
+    max_passes: u32,
     slots: Vec<Arc<Counters>>,
-    active: usize,
+    /// Without one a frame has no times.
+    active: Option<usize>,
     labels: Vec<&'static str>,
 }
 
@@ -45,10 +55,10 @@ impl Graph {
         }
 
         let device = &gpu.device;
-        let timer = (max_passes > 0 && gpu.features.contains(Features::TIMESTAMP_QUERY)).then(|| Timer {
-            slots: vec![Arc::new(Counters::new(device, max_passes))],
-            active: 0,
-            labels: Vec::new(),
+        let timer = (max_passes > 0 && gpu.features.contains(Features::TIMESTAMP_QUERY)).then(|| {
+            let mut timer = Timer { max_passes, slots: Vec::new(), active: None, labels: Vec::new() };
+            timer.take_slot(device);
+            timer
         });
         let graph = Self {
             recording: Arc::new(()),
@@ -127,9 +137,9 @@ impl Graph {
     }
     pub fn compute(&mut self, label: &'static str) -> ComputePass<'_> {
         let timestamp_writes = self.timer.as_mut().and_then(|timer| {
-            let i = timer.start(label)?;
+            let (counters, i) = timer.start(label)?;
             Some(ComputePassTimestampWrites {
-                query_set: &timer.slots[timer.active].queries,
+                query_set: &counters.queries,
                 beginning_of_pass_write_index: Some(i),
                 end_of_pass_write_index: Some(i + 1),
             })
@@ -143,9 +153,9 @@ impl Graph {
         depth: Option<RenderPassDepthStencilAttachment<'_>>,
     ) -> RenderPass<'_> {
         let timestamp_writes = self.timer.as_mut().and_then(|timer| {
-            let i = timer.start(label)?;
+            let (counters, i) = timer.start(label)?;
             Some(RenderPassTimestampWrites {
-                query_set: &timer.slots[timer.active].queries,
+                query_set: &counters.queries,
                 beginning_of_pass_write_index: Some(i),
                 end_of_pass_write_index: Some(i + 1),
             })
@@ -167,17 +177,18 @@ impl Graph {
             }
         })?;
         let timestamps = self.timer.as_mut().and_then(|timer| {
+            let Some(active) = timer.active else {
+                timer.take_slot(&gpu.device);
+                return None;
+            };
             if timer.labels.is_empty() {
                 return None;
             }
-            let counters = timer.slots[timer.active].clone();
+            let counters = timer.slots[active].clone();
             let completed = Arc::new(AtomicBool::new(false));
             let signal = completed.clone();
             gpu.queue.on_submitted_work_done(move || signal.store(true, Ordering::Release));
-            timer.active = timer.slots.iter().position(|s| Arc::strong_count(s) == 1).unwrap_or_else(|| {
-                timer.slots.push(Arc::new(Counters::new(&gpu.device, counters.queries.count() / 2)));
-                timer.slots.len() - 1
-            });
+            timer.take_slot(&gpu.device);
             Some(Pending { counters, labels: std::mem::take(&mut timer.labels), completed, mapping: None })
         });
         gpu.check()?;
@@ -185,7 +196,10 @@ impl Graph {
     }
 }
 impl Counters {
-    fn new(device: &Device, max_passes: u32) -> Self {
+    /// Nothing when the program has too many already.
+    fn new(device: &Device, max_passes: u32) -> Option<Self> {
+        let more = |made: usize| (made < COUNTERS).then_some(made + 1);
+        MADE.try_update(Ordering::Relaxed, Ordering::Relaxed, more).ok()?;
         let buffer = |usage| {
             device.create_buffer(&BufferDescriptor {
                 label: Some("timestamps"),
@@ -194,7 +208,7 @@ impl Counters {
                 mapped_at_creation: false,
             })
         };
-        Counters {
+        Some(Counters {
             queries: device.create_query_set(&QuerySetDescriptor {
                 label: Some("pass times"),
                 ty: QueryType::Timestamp,
@@ -202,17 +216,30 @@ impl Counters {
             }),
             resolve: buffer(BufferUsages::QUERY_RESOLVE | BufferUsages::COPY_SRC),
             read: buffer(BufferUsages::COPY_DST | BufferUsages::MAP_READ),
-        }
+        })
+    }
+}
+impl Drop for Counters {
+    fn drop(&mut self) {
+        MADE.fetch_sub(1, Ordering::Relaxed);
     }
 }
 impl Timer {
-    fn start(&mut self, label: &'static str) -> Option<u32> {
+    /// Counters that no frame waits for, or new ones.
+    fn take_slot(&mut self, device: &Device) {
+        self.active = self.slots.iter().position(|slot| Arc::strong_count(slot) == 1).or_else(|| {
+            self.slots.push(Arc::new(Counters::new(device, self.max_passes)?));
+            Some(self.slots.len() - 1)
+        });
+    }
+    fn start(&mut self, label: &'static str) -> Option<(&Counters, u32)> {
         let i = self.labels.len() as u32 * 2;
-        if i >= self.slots[self.active].queries.count() {
+        let counters = &self.slots[self.active?];
+        if i >= counters.queries.count() {
             return None;
         }
         self.labels.push(label);
-        Some(i)
+        Some((counters, i))
     }
 }
 struct Pending {
@@ -309,6 +336,17 @@ mod tests {
     #[test]
     fn a_pass_does_not_count_the_wait_for_the_one_before() {
         assert_eq!(own(&[[10, 20], [12, 50], [15, 55], [60, 70], [61, 65]]), [10, 30, 5, 10, 0]);
+    }
+    #[test]
+    fn many_graphs_go_without_times_and_lose_no_device() -> Result<()> {
+        let _counters = ONE_AT_A_TIME.lock();
+        let gpu = Gpu::headless()?;
+        let mut graphs = (0..40).map(|_| Graph::new(&gpu, 2)).collect::<Result<Vec<_>>>()?;
+        for graph in &mut graphs {
+            drop(graph.compute("nothing"));
+            graph.submit(&gpu)?.wait(&gpu)?;
+        }
+        gpu.check()
     }
     #[test]
     fn abandoned_frames_recycle_their_targets() -> Result<()> {

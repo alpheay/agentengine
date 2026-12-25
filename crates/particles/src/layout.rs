@@ -188,6 +188,8 @@ const OWN: &[(&str, &str)] = &[
     ("draw.wgsl", include_str!("../shaders/draw.wgsl")),
     ("hard.wgsl", include_str!("../shaders/hard.wgsl")),
     ("soft.wgsl", include_str!("../shaders/soft.wgsl")),
+    ("half.wgsl", include_str!("../shaders/half.wgsl")),
+    ("near.wgsl", include_str!("../shaders/near.wgsl")),
     ("scene.wgsl", include_str!("../shaders/scene.wgsl")),
     ("flat.wgsl", include_str!("../shaders/flat.wgsl")),
 ];

@@ -49,12 +49,12 @@ graph.submit(&gpu)?;
 
 | Component | What it is |
 | --- | --- |
-| `Sprite` | An image, a frame or a region of it; tint, flips, blend, flash, outline, dissolve |
+| `Sprite` | An image, a frame or a region of it; tint, flips, stretch, blend, flash, outline, dissolve |
 | `SpriteAnimation` | Plays the clips of the sheet; `animate` moves it on and gives the events of frames |
 | `Shape2` | Rectangle, circle, capsule, polygon or line with a filling and an edge |
 | `Text2` | Text in the world. Panels and menus belong to the `ui` crate |
 | `Tilemap` | Layers of tiles out of several sets; terrain that chooses its tiles; `rects(&art, "solid")` for physics |
-| `Camera2`, `Parallax` | Height in units, pixel art modes, limits, following, shaking; layers far away |
+| `Camera2`, `Parallax` | Height in units, pixel art modes, limits, following, shaking (`Shot::shaking(0.)` for whoever cannot bear it); layers far away |
 | `Light2`, `Ambient2`, `Occluder2` | Lamps and cones with shadows. Without any, everything is as bright as its colours |
 
 ## Files
@@ -67,6 +67,9 @@ grid = { size = [16, 16] }
 clips.run = { frames = "0-5", fps = 12, events = { 2 = "step" } }
 tags.solid = "8-15"                                 # For tiles.
 terrains.grass = { kind = "nine", tiles = "16-24" } # A map says "grass", and each tile sees its neighbours.
+terrains.floor = { kind = "one", tiles = [0], vary = { 0 = [0, 0, 1, 2] } } # Not every tile looks the same.
+terrains.earth = { kind = "one", tiles = [0], deep = { 1 = [1, 1, 2], 4 = [3] } } # Others 1 to 3 and 4 cells below.
+slopes = { 30 = [0, 1] }                            # Ground that rises to the right: `Tilemap::slopes`, for physics.
 ```
 
 A map is text too: `Tilemap::from_text("tiles.png", "gg..g", &[('g', "grass")])`. A tile `12xy` is number 12 with both
@@ -86,8 +89,7 @@ flips, and `1:12` is from the second set. `problems(&world, &art)` lists wrong n
 
 ## Speed
 
-Apple M5 Pro, 1920 x 1080, release, median of 90 pictures (`--example sprite_times`). CPU is `draw` and `submit`. Other
-programs ran beside it. The clock of the GPU changes with its load, so its times are the range of two runs.
+Apple M5 Pro, 1920 x 1080, release, median of 90 pictures (`--example sprite_times`), under other load. GPU: two runs.
 
 | Scene | CPU ms | GPU ms |
 | --- | --- | --- |
@@ -95,5 +97,4 @@ programs ran beside it. The clock of the GPU changes with its load, so its times
 | Map of 1,000 x 1,000 tiles, 34 rows or all of it visible | 0.07 | 0.2 to 0.3 |
 | 100 lamps / with shadows of 150 walls and 200 things | 0.1 / 0.4 | 0.8 / 3.0 |
 
-`cargo run -p agentengine-sprite --example scenes -- <folder>` draws four scenes from images made in code. To look at the
-pictures of the tests, run them with `AGENTENGINE_PICTURES=<folder>`.
+`--example scenes -- <folder>` draws four scenes. The tests keep their pictures in `AGENTENGINE_PICTURES=<folder>`.

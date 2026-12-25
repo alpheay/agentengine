@@ -23,6 +23,9 @@ pub fn problems(world: &World, art: &Art) -> Vec<String> {
         }
     }
     for (entity, sprite) in world.all::<Sprite>() {
+        if let (true, Err(fault)) = (sprite.image.is_empty(), art.load("")) {
+            found.push(format!("the sprite of `{}`: {fault}", world.label(entity)));
+        }
         // The fault of an image that is missing comes from the art.
         let Ok(picture) = art.load(&sprite.image) else { continue };
         if sprite.region.is_none() && picture.number(&sprite.frame).is_none() {

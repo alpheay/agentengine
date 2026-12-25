@@ -330,6 +330,8 @@ fn after_loading_nothing_compiles() -> Result<()> {
     let (mut stage, mut particles, mut world, _) = setup(EVERYTHING, [0.; 3])?;
     stage.look([0., 1., 8.], [0., 1., 0.]);
     stage.block([0., -0.5, 0.], [9., 1., 9.], [0.3, 0.3, 0.3, 1.])?;
+    particles.set_halves(true);
+    particles.for_scene(&stage.gpu, &stage.renderer, 1)?;
     stage.draw(&mut particles)?;
     particles.finish_loading();
     stage.renderer.finish_loading();
@@ -505,6 +507,25 @@ fn nonsense_is_survived() -> Result<()> {
 }
 
 #[test]
+fn a_spark_that_is_lifted_out_of_the_ground_is_no_ray() -> Result<()> {
+    // The last one comes at the very end of a step, so what lifts it takes no time. The camera stands a little to the
+    // side, or the ray would hide between two pixels.
+    let (mut stage, mut particles, mut world, entity) = setup(source("sparks").expect("it is there"), [0.; 3])?;
+    stage.look([0.03, 6., 6.], [0.03, 6., 0.]);
+    for seed in 0..6 {
+        world.insert(entity, Emitter::new("it", 0).seed(seed));
+        for tick in 28..=32 {
+            particles.seek(&world, tick);
+            let picture = stage.draw(&mut particles)?;
+            // The upper half is more than six metres above the ground, and no spark flies that high.
+            let half = &picture.rgba[..picture.rgba.len() / 2];
+            let lit = half.chunks_exact(4).filter(|p| **p != picture.rgba[..4]).count();
+            assert_eq!(lit, 0, "tick {tick} of seed {seed}");
+        }
+    }
+    Ok(())
+}
+#[test]
 fn solid_things_of_the_last_picture_stop_particles() -> Result<()> {
     let text = "loop = false\n[emitters.a]\nburst = 300\nshape = { box = { size = [1, 0, 1] } }\nspeed = 0\ngravity = 9.8\n\
                 lifetime = 60\nsize = 0.05\ncollide = { depth = true, bounce = 0, friction = 1 }";
@@ -632,5 +653,42 @@ fn a_changed_mesh_reaches_what_uses_it() -> Result<()> {
     let small = stage.draw(&mut particles)?;
     particles.add_mesh("thing", &cuboid(Vec3::splat(3.))?)?;
     assert!(difference(&small, &stage.draw(&mut particles)?) > 100_000);
+    Ok(())
+}
+
+#[test]
+fn half_the_pixels_look_the_same() -> Result<()> {
+    // Posts and a fire between columns of smoke, near and far, in a picture with an odd size.
+    let picture = |samples: u32, halves: bool| -> Result<(Image, bool)> {
+        let mut stage = Stage::new([641, 361], samples)?;
+        stage.sun(1.);
+        stage.block([0., -0.5, 0.], [40., 1., 40.], [0.3, 0.3, 0.3, 1.])?;
+        for i in 0..9 {
+            stage.block([i as f32 - 4., 1., 3. - i as f32], [0.08, 2.4, 0.08], [0.7, 0.6, 0.5, 1.])?;
+        }
+        stage.look([0., 1.6, 8.], [0., 1.4, 0.]);
+        let mut particles = Particles::new(&stage.gpu, 60)?;
+        particles.set_halves(halves);
+        particles.for_scene(&stage.gpu, &stage.renderer, samples)?;
+        let mut world = World::new();
+        for (i, name) in ["smoke", "smoke", "fire", "smoke", "fire", "smoke", "smoke"].into_iter().enumerate() {
+            let entity = world.spawn(name);
+            world.insert(entity, Transform::at(Vec3::new((i * 3 % 7) as f32 * 0.7 - 2., 0., i as f32 - 3.5)));
+            world.insert(entity, Emitter { seed: i as u32, ..Emitter::new(name, 0) });
+        }
+        particles.follow(&world, 300);
+        stage.renderer.record_with(&stage.gpu, &mut stage.graph, &stage.scene, &stage.view, &mut particles)?;
+        let passes = stage.graph.submit(&stage.gpu)?.wait(&stage.gpu)?.map_or(Vec::new(), |t| t.passes);
+        let image = stage.draw(&mut particles)?;
+        Ok((image, passes.iter().any(|(name, _)| *name == "half layers")))
+    };
+    for samples in [1, 4] {
+        let ((full, none), (half, some)) = (picture(samples, false)?, picture(samples, true)?);
+        assert_eq!((none, some), (false, true));
+        let apart: Vec<u8> = full.rgba.iter().zip(&half.rgba).map(|(a, b)| a.abs_diff(*b)).collect();
+        let mean = apart.iter().map(|d| f64::from(*d)).sum::<f64>() / apart.len() as f64;
+        let seen = apart.iter().filter(|d| **d > 12).count() as f64 / apart.len() as f64;
+        assert!(mean < 0.5 && seen < 0.001, "{samples} samples: {mean} on average, {seen} of all more than 12");
+    }
     Ok(())
 }

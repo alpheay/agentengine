@@ -105,7 +105,13 @@ fn soft_lit(glow: vec3f) -> vec4f {
     let front = select(-normalize(NORMAL), normalize(NORMAL), FRONT_FACING);
     let albedo = srgb_to_linear(max(ALBEDO, vec3f(0.0)));
     // Metal only mirrors, and in an empty scene there is little to mirror. Keep its own colour visible.
-    let calm = srgb_to_linear(lit().rgb) + albedo * (METALLIC * AO * (0.16 + 0.12 * up));
+    var calm = srgb_to_linear(lit().rgb) + albedo * (METALLIC * AO * (0.16 + 0.12 * up));
+    if SKY_SIDES {
+        let to = mat3_from4(frame.inv_view) * normalize(NORMAL);
+        let more = (frame.ambient_along * to).rgb * AO * (1.0 - METALLIC);
+        // The picture of a sky is enough to mirror.
+        calm = max(calm + albedo * (more - METALLIC * AO * (0.16 + 0.12 * up)), vec3f(0.0));
+    }
     var s: Surface;
     s.normal = normalize(NORMAL);
     s.view = VIEW;
@@ -118,6 +124,11 @@ fn soft_lit(glow: vec3f) -> vec4f {
     if dot(front, frame.fill) > -0.05 {
         add_light(&sun, s, frame.fill, frame.fill_color * saturate(shadow), frame.fill_specular);
     }
+    // What `calm` has too much of.
+    var dark = vec3f(0.0);
+    if OCCLUDED != 0u {
+        dark = albedo * (METALLIC * AO * (0.16 + 0.12 * up) * (1.0 - SEEN));
+    }
     var direct = sun.diffuse * albedo * (1.0 - METALLIC) + min(sun.specular, vec3f(4.0));
     var own = glow;
     if FOG && frame.fog > 0.0 {
@@ -125,5 +136,5 @@ fn soft_lit(glow: vec3f) -> vec4f {
         direct *= clear;
         own *= clear;
     }
-    return vec4f(linear_to_srgb(shoulder(calm + direct) + own), ALPHA);
+    return vec4f(linear_to_srgb(shoulder(calm + direct - dark) + own), ALPHA);
 }

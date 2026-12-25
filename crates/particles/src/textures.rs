@@ -56,6 +56,57 @@ impl Picture {
         all
     }
 }
+/// What decides whether half the pixels are enough for a texture.
+pub(crate) struct Detail {
+    /// How many pixels a cell needs on the screen, so that at half of them nobody misses anything.
+    pub enough: f32,
+    /// Nothing is outside of the circle in a cell.
+    pub round: bool,
+}
+impl Detail {
+    pub fn of(levels: &[Picture], sheet: &Sheet) -> Self {
+        let cells = [sheet.columns, sheet.rows].map(|n| n.max(1));
+        let size = |p: &Picture| [0, 1].map(|i| (p.size[i] / cells[i]).max(1));
+        let cell = |p: &Picture| size(p).map(|v| v as f32).into_iter().fold(f32::INFINITY, f32::min);
+        let fine = levels.windows(2).take_while(|pair| missing(&pair[0], &pair[1]) <= 0.025);
+        let enough = fine.last().map_or(levels.first().map_or(0., |p| 2. * cell(p)), |pair| cell(&pair[0]));
+        let round = levels.first().is_some_and(|p| {
+            let [w, h] = size(p);
+            p.rgba.as_chunks::<4>().0.iter().enumerate().all(|(i, texel)| {
+                let (x, y) = (i as u32 % p.size[0], i as u32 / p.size[0]);
+                let from_middle = |v: u32, size: u32| ((v % size) as f32 + 0.5) / size as f32 * 2. - 1.;
+                let (x, y) = (from_middle(x, w), from_middle(y, h));
+                texel[3] == 0 || x * x + y * y <= 1.
+            })
+        });
+        Self { enough, round }
+    }
+}
+/// What a picture loses when it is drawn from its half, from 0 to 1.
+fn missing(whole: &Picture, half: &Picture) -> f32 {
+    let at = |p: &Picture, x: i32, y: i32| -> [f32; 4] {
+        let (x, y) = (x.clamp(0, p.size[0] as i32 - 1) as usize, y.clamp(0, p.size[1] as i32 - 1) as usize);
+        let i = (y * p.size[0] as usize + x) * 4;
+        let [r, g, b, a] = [0, 1, 2, 3].map(|c| f32::from(p.rgba[i + c]) / 255.);
+        [r * a, g * a, b * a, a]
+    };
+    let (mut sum, mut seen) = (0., 1e-6);
+    // A part of the pixels tells enough, some of each kind.
+    for y in (0..whole.size[1] as i32).step_by(3) {
+        for x in (0..whole.size[0] as i32).step_by(3) {
+            // The nearest pixel of the half counts three times as much as the next one, in both ways.
+            let (i, j) = (x / 2, y / 2);
+            let (k, l) = (i + (x % 2) * 2 - 1, j + (y % 2) * 2 - 1);
+            let (own, a, b, c, d) = (at(whole, x, y), at(half, i, j), at(half, k, j), at(half, i, l), at(half, k, l));
+            if own[3] + a[3] > 0. {
+                let apart = |n: usize| own[n] - (a[n] * 9. + (b[n] + c[n]) * 3. + d[n]) / 16.;
+                sum += (0..4).map(|n| apart(n) * apart(n)).sum::<f32>() * 0.25;
+                seen += 1.;
+            }
+        }
+    }
+    (sum / seen).sqrt()
+}
 
 fn hash(x: i32, y: i32, z: i32, seed: u32) -> f32 {
     let mut h = (x as u32).wrapping_mul(0x8da6_b343)
@@ -233,6 +284,15 @@ fn streak(_: u32, x: f32, _: f32) -> [f32; 2] {
     [1., across * across]
 }
 
+/// Their names.
+const NAMES: [&str; 13] =
+    ["soft", "disc", "smoke", "flame", "spark", "flare", "ring", "drop", "splash", "flake", "leaf", "square", "streak"];
+
+/// What `texture` of an effect can say, without those that a program adds.
+pub fn textures() -> impl Iterator<Item = &'static str> {
+    NAMES.into_iter()
+}
+
 /// The pictures of the engine by name.
 pub(crate) fn all() -> Vec<(&'static str, Picture)> {
     type Pixel = fn(u32, f32, f32) -> [f32; 2];
@@ -252,5 +312,6 @@ pub(crate) fn all() -> Vec<(&'static str, Picture)> {
         ("square", 64, None, square),
         ("streak", 32, None, streak),
     ];
+    debug_assert!(list.iter().map(|(name, ..)| *name).eq(NAMES));
     jobs::map(&list, |(name, cell, sheet, pixel)| (*name, draw(*cell, *sheet, pixel)))
 }

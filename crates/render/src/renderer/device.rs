@@ -6,8 +6,9 @@ use crate::{LampQuality, LampReport, Scene, Target, Texture, View};
 use agentengine_core::{Fault, Result};
 use agentengine_gpu::wgpu::{self, util::TextureBlitter};
 use std::{
+    collections::{BTreeMap, btree_map::Entry},
     path::{Path, PathBuf},
-    sync::{Arc, Weak},
+    sync::{Arc, Mutex, PoisonError, Weak},
 };
 
 pub(super) struct Resources {
@@ -75,7 +76,7 @@ impl Slot {
         let stamp = scene.stamp();
         let compatible = b.origin == view.origin()
             && self.pass.quality == quality
-            && materials::screen(&b.environment) == materials::screen(&view.environment)
+            && super::targets(&quality, &b.environment) == super::targets(&quality, &view.environment)
             && self.layers == view.layers
             && self.stamp.0 == stamp.0
             && same(b.sky, &view.environment.sky)
@@ -141,6 +142,8 @@ pub struct Renderer {
     pub skip: Option<String>,
     /// For parity checks, disable performance variants of just this shader.
     pub general: Option<String>,
+    /// What blends pictures of half the size in, for each number of samples.
+    halves: Mutex<BTreeMap<u32, Arc<super::halves::Merge>>>,
 }
 impl Renderer {
     pub fn new(gpu: &Gpu, shaders: impl AsRef<Path>, quality: Quality) -> Result<Self> {
@@ -176,11 +179,27 @@ impl Renderer {
             height: quality.size[1],
             skip: None,
             general: None,
+            halves: Default::default(),
         })
+    }
+    /// Let guests draw soft things at half size, in scenes with this number of samples for each pixel. Call it while
+    /// loading, because it makes pipelines. Without it, and with [`Quality::exact`], everything is drawn in full.
+    pub fn prepare_halves(&self, gpu: &Gpu, samples: u32) -> Result<()> {
+        let mut halves = self.halves.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Entry::Vacant(place) = halves.entry(samples) {
+            place.insert(Arc::new(super::halves::Merge::new(gpu, samples)?));
+        }
+        Ok(())
     }
     pub fn set_quality(&mut self, mut quality: Quality) {
         quality.samples = self.supported(quality.samples);
         self.quality = quality;
+    }
+    /// How edges get smooth in the next pictures. A count of samples and a smoothing that were not loaded are made
+    /// with the next picture, unless the loading is finished.
+    pub fn set_smoothing(&mut self, samples: u32, smoothing: super::Smoothing) {
+        self.quality.samples = self.supported(samples);
+        self.quality.smoothing = smoothing;
     }
     /// How many lamps the next pictures can have, and what their shadows can cost.
     pub fn set_lamp_quality(&mut self, quality: LampQuality) {
@@ -395,7 +414,8 @@ impl Renderer {
         if let Some(i) = slot.filter(|&i| {
             !self.slots[i].reload
                 && self.slots[i].pass.quality == quality
-                && materials::screen(&self.slots[i].pass.batch.environment) == materials::screen(&view.environment)
+                && super::targets(&quality, &self.slots[i].pass.batch.environment)
+                    == super::targets(&quality, &view.environment)
                 && self.slots[i].pass.batch.sky.is_some() == batch.sky.is_some()
         }) {
             let s = &mut self.slots[i];
@@ -409,14 +429,13 @@ impl Renderer {
             self.resources.textures.collect();
             return Ok(i);
         }
-        let screen = materials::screen(&view.environment);
+        let target = materials::target(&quality, &view.environment);
         let shared = live
             .map(|i| &self.slots[i])
             .filter(|s| {
                 !s.reload
-                    && s.pass.quality.samples == quality.samples
                     && s.pass.quality.variants == quality.variants
-                    && materials::screen(&s.pass.batch.environment) == screen
+                    && materials::target(&s.pass.quality, &s.pass.batch.environment) == target
             })
             .map(|s| (&s.pass, &s.material_revisions[..]));
         let pass = ScenePass::new(gpu, batch, &mut self.resources, quality, shared)?;
@@ -461,7 +480,8 @@ impl Renderer {
     /// Compile several registries at once, each with the variants that its scenes need. The
     /// first of several is the world: `remember_world` keeps its pipelines alone.
     pub fn preload_with(&mut self, gpu: &Gpu, sets: &[Preload]) -> Result<()> {
-        let sets: Vec<_> = sets.iter().map(|set| (self.supported(set.quality.samples), set)).collect();
+        let quality = |own: Quality| Quality { samples: self.supported(own.samples), ..own };
+        let sets: Vec<_> = sets.iter().map(|set| (quality(set.quality), set)).collect();
         let r = &mut self.resources;
         let first = r.programs.preload(gpu, &r.shaders, &r.layouts, &sets)?;
         self.first = (sets.len() > 1).then_some(first);
@@ -554,10 +574,12 @@ impl Renderer {
         let pass = &mut slot.pass;
         pass.skip.clone_from(&self.skip);
         pass.general.clone_from(&self.general);
+        pass.world.again.clone_from(&scene.again);
         pass.lamps.quality = self.lamps;
         let mut camera = view.clone();
         camera.camera = camera.camera.relative(pass.batch.origin);
-        let stats = pass.encode(gpu, graph, &camera, view.time, guest)?;
+        let merge = self.halves.lock().unwrap_or_else(PoisonError::into_inner).get(&pass.quality.samples).cloned();
+        let stats = pass.encode(gpu, graph, &camera, view.time, guest, merge.as_deref())?;
         if let Some(t) = dest {
             graph.encoder.copy_texture_to_texture(pass.output.as_image_copy(), t.as_image_copy(), t.size());
         }

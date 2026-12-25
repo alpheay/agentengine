@@ -26,6 +26,7 @@ fn step(world: &mut World, tick: u64) {
 /// Once, while loading.
 fn load(gpu: &Gpu, renderer: &Renderer) -> Result<Particles> {
     let mut particles = Particles::new(gpu, 60)?;
+    particles.set_halves(true);
     particles.for_scene(gpu, renderer, 4)?;
     let geyser = "[emitters.water]\nrate = 300\nspeed = [6, 8]\nspread = 5\ngravity = 9.8\nlifetime = 1.5";
     if let Err(mistakes) = particles.read("geyser", "effects/geyser.toml", geyser) {
@@ -77,20 +78,19 @@ A number can be `0.5`, a range `[0.2, 0.5]` or a curve over life `[[0, 1], [1, 0
 
 ## Speed
 
-`cargo run --release -p agentengine-particles --example particle_times`, on an Apple M5 Pro at 1920x1080 with 4 samples.
-Milliseconds of the graphics card, with other work on the computer. The particles are 3 to 5 pixels large, with swirls and a
-collision plane. With few particles the card clocks down, so the first rows are not smaller.
+`cargo run --release -p agentengine-particles --example particle_times`, on an Apple M5 Pro at 1920x1080 with 4 samples,
+with other work on the computer. The particles are 3 to 5 pixels large, with swirls and a collision plane.
 
 | particles | blend | one step | order | draw | processor |
 |---|---|---|---|---|---|
-| 10,000 | add | 0.31 ms | 0.62 ms | < 0.1 ms | 0.31 ms |
-| 10,000 | alpha, sorted | 0.30 ms | 0.89 ms | < 0.1 ms | 0.34 ms |
 | 100,000 | add | 0.37 ms | 0.55 ms | 1.19 ms | 0.32 ms |
-| 100,000 | alpha, sorted | 0.39 ms | 1.19 ms | 1.82 ms | 0.31 ms |
-| 1,000,000 | add | 0.47 ms | 0.53 ms | 5.31 ms | 0.30 ms |
 | 1,000,000 | alpha, sorted | 0.48 ms | 0.85 ms | 5.19 ms | 0.36 ms |
 | 41,277 | 100 of the library | 0.07 ms | 0.15 ms | 1.25 ms | 1.06 ms |
 
+What takes time in a fight is smoke: large, soft and many layers deep. `set_halves(true)` draws such emitters with half
+the pixels each way where that saves time, and all that is sharp in full. It is off at first, because the picture is not
+the same bit for bit: colours are 0.13 of 255 steps apart on average, and 0.003% of them more than 8. In `--example fight`,
+with 20 fires, 40 smokes and 10 explosions, 4.58 ms become 2.11 (4 samples) and 2.67 become 1.36 (1 sample).
 `lit` costs per pixel and lamp: each layer over the whole picture takes 0.01 ms for every lamp that reaches it, 0.014 ms
 with a shadow. A hundred layers under 33 lamps are 37 ms, so give smoke few large particles, or leave it unlit.
 

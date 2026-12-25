@@ -21,6 +21,9 @@ pub struct Camera2 {
     /// How many units of the world can be seen from top to bottom. The width follows from the window.
     #[reflect(min = 0.001)]
     pub height: f32,
+    /// So many can always be seen from left to right: a narrow window shows more above and below instead. 0 is off.
+    #[reflect(min = 0, added)]
+    pub width: f32,
     /// 2 shows everything twice as large.
     #[reflect(min = 0.001)]
     pub zoom: f32,
@@ -82,6 +85,7 @@ impl Default for Camera2 {
     fn default() -> Self {
         Self {
             height: 10.,
+            width: 0.,
             zoom: 1.,
             pixel_perfect: PixelPerfect::Off,
             pixels_per_unit: 16.,
@@ -133,15 +137,27 @@ impl Camera2 {
 /// Moves all cameras after what they follow, and lets their shaking fade. Call it in the step, after
 /// everything has moved.
 pub fn follow(world: &mut World, seconds: f64) {
+    follow_cuts(world, seconds, &[]);
+}
+
+/// The same after some entities were put somewhere else. A camera that follows one of them is there at once, without
+/// gliding, and so is one that was put somewhere itself. Tells which cameras have jumped.
+pub fn follow_cuts(world: &mut World, seconds: f64, cuts: &[Entity]) -> Vec<Entity> {
+    let mut jumped = Vec::new();
     for entity in world.having::<&Camera2>() {
         let Some(camera) = world.get::<Camera2>(entity) else { continue };
-        let goal = camera.follow.filter(|goal| world.contains(*goal)).map(|goal| global2(world, goal).origin);
+        let target = camera.follow.filter(|goal| world.contains(*goal));
+        let cut = !cuts.is_empty() && target.is_some_and(|goal| cuts.contains(&goal) || cuts.contains(&entity));
+        if cut {
+            jumped.push(entity);
+        }
+        let goal = target.map(|goal| global2(world, goal).origin);
         let place = global2(world, entity).origin;
         let mut way = Vec2::ZERO;
         if let Some(goal) = goal {
             let goal = goal + camera.offset;
             way = goal - place;
-            if camera.arrived {
+            if camera.arrived && !cut {
                 let free = camera.dead_zone * 0.5;
                 way -= way.clamp(-free, free);
                 if camera.smoothing > 0. {
@@ -168,32 +184,40 @@ pub fn follow(world: &mut World, seconds: f64) {
             }
         }
     }
+    jumped
 }
 
 /// Where things were before the last step, so that a picture can show them between two steps.
 ///
 /// Call [`remember`](Self::remember) before each step and give it to [`Shot::between`](crate::Shot::between).
 #[derive(Clone, Debug, Default)]
-pub struct Past(Vec<Option<(Entity, Transform2)>>);
+pub struct Past {
+    places: Vec<Option<(Entity, Transform2)>>,
+    /// Those of the cameras, which a game can let glide from one room to the next.
+    limits: Vec<(Entity, Rect2)>,
+}
 
 impl Past {
     pub fn remember(&mut self, world: &World) {
-        self.0.iter_mut().for_each(|place| *place = None);
+        self.places.iter_mut().for_each(|place| *place = None);
         for (entity, transform) in world.all::<Transform2>() {
-            if entity.index() >= self.0.len() {
-                self.0.resize(entity.index() + 1, None);
+            if entity.index() >= self.places.len() {
+                self.places.resize(entity.index() + 1, None);
             }
-            self.0[entity.index()] = Some((entity, *transform));
+            self.places[entity.index()] = Some((entity, *transform));
         }
+        self.limits.clear();
+        self.limits.extend(world.all::<Camera2>().filter_map(|(entity, camera)| Some((entity, camera.limits?))));
     }
     /// For what jumps to another place: it shall not be seen on the way.
     pub fn forget(&mut self, entity: Entity) {
-        if let Some(place) = self.0.get_mut(entity.index()) {
+        if let Some(place) = self.places.get_mut(entity.index()) {
             *place = None;
         }
+        self.limits.retain(|(of, _)| *of != entity);
     }
     fn get(&self, entity: Entity) -> Option<&Transform2> {
-        self.0.get(entity.index())?.as_ref().filter(|(of, _)| *of == entity).map(|(_, transform)| transform)
+        self.places.get(entity.index())?.as_ref().filter(|(of, _)| *of == entity).map(|(_, transform)| transform)
     }
 }
 
@@ -208,6 +232,12 @@ impl Moment<'_> {
             let now = world.get::<Transform2>(entity)?;
             Some(past.get(entity).map_or(*now, |before| before.between(now, weight)))
         })
+    }
+    fn limits(&self, entity: Entity, now: Option<Rect2>) -> Option<Rect2> {
+        let (now, (past, weight)) = (now?, self.0?);
+        let before = past.limits.iter().find(|(of, _)| *of == entity).map_or(now, |(_, limits)| *limits);
+        let at = |from: Vec2, to: Vec2| if from == to { to } else { from.lerp(to, weight) };
+        Some(Rect2::new(at(before.position, now.position), at(before.size, now.size)))
     }
 }
 
@@ -232,7 +262,7 @@ impl View2 {
     /// Without a camera in the world.
     pub fn new(center: Vec2, height: f32, size: [u32; 2]) -> Self {
         let camera = Camera2 { height, ..Camera2::default() };
-        Self::through(&camera, center, 0., size)
+        Self::through(&camera, None, center, 0., size, 1.)
     }
 
     /// The camera turned, counterclockwise.
@@ -243,28 +273,39 @@ impl View2 {
     /// The view of a camera, or without one the view of the first active camera. A world without a
     /// camera is seen from its middle.
     pub fn of(world: &World, camera: Option<Entity>, size: [u32; 2]) -> Self {
-        Self::at(world, camera, size, Moment::default())
+        Self::at(world, camera, size, Moment::default(), 1.)
     }
 
-    pub(crate) fn at(world: &World, camera: Option<Entity>, size: [u32; 2], moment: Moment<'_>) -> Self {
+    pub(crate) fn at(world: &World, camera: Option<Entity>, size: [u32; 2], moment: Moment<'_>, shaking: f32) -> Self {
         let entity = camera.or_else(|| world.all::<Camera2>().find(|(_, camera)| camera.active).map(|(e, _)| e));
         let Some((entity, camera)) = entity.and_then(|e| Some((e, world.get::<Camera2>(e)?))) else {
             return Self::new(Vec2::ZERO, Camera2::default().height, size);
         };
         let place = moment.global(world, entity);
-        Self::through(camera, place.origin, place.get_rotation().to_degrees() as f32, size)
+        let limits = moment.limits(entity, camera.limits).or(camera.limits);
+        Self::through(camera, limits, place.origin, place.get_rotation().to_degrees() as f32, size, shaking)
     }
 
-    fn through(camera: &Camera2, center: Vec2, degrees: f32, size: [u32; 2]) -> Self {
+    fn through(
+        camera: &Camera2,
+        limits: Option<Rect2>,
+        center: Vec2,
+        degrees: f32,
+        size: [u32; 2],
+        shaking: f32,
+    ) -> Self {
         let size = size.map(|n| n.max(1));
         let height = f64::from(camera.height / camera.zoom.max(0.001)).max(0.001);
         let mut scale = f64::from(size[1]) / height;
+        if camera.width > 0. {
+            scale = scale.min(f64::from(size[0]) * f64::from(camera.zoom.max(0.001)) / f64::from(camera.width));
+        }
         let grid = camera.pixels_per_unit.max(0.01);
         if camera.pixel_perfect != PixelPerfect::Off {
             scale = (scale / f64::from(grid)).round().max(1.) * f64::from(grid);
         }
         let mut center = center;
-        if let Some(limits) = camera.limits {
+        if let Some(limits) = limits {
             let limits = limits.abs();
             for axis in 0..2 {
                 let half = (f64::from(size[axis]) / scale * 0.5) as f32;
@@ -276,8 +317,8 @@ impl View2 {
         let (way, turn) = camera.shaking();
         Self {
             size,
-            center: center + way,
-            degrees: degrees + turn,
+            center: center + way * f64::from(shaking),
+            degrees: degrees + turn * shaking,
             scale: scale as f32,
             background: camera.background,
             pixel_perfect: camera.pixel_perfect,
@@ -401,6 +442,12 @@ mod tests {
         assert!((place(&world).x - 55.).abs() < 1e-3, "half of the way to the edge of the zone");
         // The state goes on, and only the picture stops.
         assert_eq!(View2::of(&world, None, [200, 100]).center.x, 50.);
+        // Limits that glide do so in each picture and not only in each step.
+        let mut past = Past::default();
+        past.remember(&world);
+        world.get_mut::<Camera2>(eye).unwrap().limits = Some(rect2(-4., 0., 60., 40.));
+        let seen = |weight: f64| View2::at(&world, None, [200, 100], Moment(Some((&past, weight))), 0.).center.x;
+        assert_eq!([seen(0.), seen(0.25), seen(1.)], [50., 49., 46.]);
     }
 
     #[test]
@@ -414,6 +461,9 @@ mod tests {
             for _ in 0..60 {
                 follow(&mut world, 1. / 60.);
                 centers.push(View2::of(&world, None, [160, 90]).center);
+                let (art, center) = (crate::Art::default(), centers[centers.len() - 1]);
+                let seen = |share: f32| crate::Shot::new(&world, &art, [160, 90]).shaking(share).look().center;
+                assert_eq!((seen(1.), seen(0.), seen(0.5)), (center, Vec2::ZERO, center * 0.5));
             }
             centers
         };
@@ -425,10 +475,17 @@ mod tests {
     #[test]
     fn perfect_pixels_are_whole() {
         let camera = Camera2 { pixel_perfect: PixelPerfect::Snap, ..Camera2::new(11.) };
-        let view = View2::through(&camera, Vec2::new(0.333, 0.1), 0., [1281, 721]);
+        let view = View2::through(&camera, None, Vec2::new(0.333, 0.1), 0., [1281, 721], 1.);
         assert_eq!(view.scale, 64., "721 / 11 / 16 is about 4");
         let place = view.to_screen(Vec2::new(1.0 / 16., 3.));
         close(place, place.round());
+    }
+
+    #[test]
+    fn a_narrow_window_shows_the_whole_width() {
+        let camera = Camera2 { width: 12., ..Camera2::new(9.) };
+        let scale = |size| View2::through(&camera, None, Vec2::ZERO, 0., size, 1.).scale;
+        assert_eq!((scale([1600, 900]), scale([900, 900]), scale([600, 900])), (100., 75., 50.));
     }
 
     #[test]

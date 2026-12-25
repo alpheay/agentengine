@@ -1,12 +1,12 @@
 //! Shaders with their fixed pipeline state, and the parameters of all materials
 //! packed into one storage buffer per shader.
 use super::batch::Batch;
-use crate::{Blend, Cull, Depth, Format, ShaderState, Texture as Image, TextureKind, Uniform};
+use crate::{Blend, Cull, Depth, Format, Pixels, ShaderState, Texture as Image, TextureKind, Uniform};
 use agentengine_core::{Fault, Result, jobs};
 use agentengine_gpu::{Entry, Gpu, Pipeline, Pipelines, Stage, wgpu::*};
 use bytemuck::{Pod, Zeroable};
 
-use std::{collections::HashMap, num::NonZeroU64, path::Path};
+use std::{collections::HashMap, num::NonZeroU64, path::Path, sync::Arc};
 use util::DeviceExt;
 
 /// The screen holds encoded sRGB with ten bits, and blending happens there.
@@ -19,7 +19,27 @@ pub const OUTPUT: TextureFormat = TextureFormat::Rgba8Unorm;
 pub fn screen(env: &crate::Environment) -> TextureFormat {
     if env.background.to_array()[3] < 1.0 { OUTPUT } else { SCREEN }
 }
-type TargetKey = (u32, TextureFormat);
+type TargetKey = (u32, TextureFormat, Extra);
+
+/// Parts of the shaders that only some pictures have. The others get pipelines without them, because a number alone
+/// would let Metal round old pictures differently.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Extra {
+    /// See `include/seen.wgsl`.
+    pub occlusion: bool,
+    /// Holes that are cut out for every sample, see `fs_held` in `include/model.wgsl`.
+    pub holes: bool,
+    /// Fog and ambient light differ between the sides of the sky.
+    pub sides: bool,
+}
+/// What the pipelines of a picture depend on. Another one needs another [`ScenePass`](super::ScenePass).
+pub fn target(quality: &super::Quality, env: &crate::Environment) -> TargetKey {
+    let holes = quality.smoothing == super::Smoothing::Best && quality.samples == 4;
+    let zero = |axes: &[agentengine_core::Vec3]| axes.iter().all(|axis| *axis == agentengine_core::Vec3::ZERO);
+    let sides = !zero(&env.ambient_along) || env.fog.is_some_and(|fog| !zero(&fog.around));
+    let extra = Extra { occlusion: env.occlusion.is_some_and(|o| o.is_on()), holes, sides };
+    (quality.samples, screen(env), extra)
+}
 
 /// A vertex without its position, which has a buffer of its own for the shadow pass.
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -322,10 +342,16 @@ pub struct Materials {
     /// For shaders with early parts: their smaller pass and the surface that uses it.
     pub early: Vec<Option<[RenderPipeline; 2]>>,
     pub plain_shadow: [RenderPipeline; 3],
+    /// The same for the depth that occlusion is measured in, seen by the camera: of shaders that move or cut their
+    /// surface, and of all others by the side that is left out.
+    pub depth: Vec<Option<RenderPipeline>>,
+    pub plain_depth: Option<[RenderPipeline; 3]>,
     pub upsample: RenderPipeline,
     /// Draws the sky into the reflection.
     pub cube: Vec<Option<RenderPipeline>>,
     pub blur: RenderPipeline,
+    /// The first level and the others.
+    pub halo: [RenderPipeline; 2],
     pub copy_depth: RenderPipeline,
     pub unpack: ComputePipeline,
     pub halve: ComputePipeline,
@@ -482,6 +508,8 @@ impl Layouts {
                     },
                     texture_entry(2, smooth, TextureViewDimension::Cube),
                     texture_entry(3, TextureSampleType::Depth, TextureViewDimension::D2),
+                    // How much of the light from everywhere arrives, or white.
+                    texture_entry(4, smooth, TextureViewDimension::D2),
                 ],
             ),
             early: make(
@@ -643,8 +671,7 @@ impl Materials {
         scene: &Batch,
         shaders: &Path,
         layouts: &Layouts,
-        variants: bool,
-        samples: u32,
+        quality: &super::Quality,
         cache: &mut Programs,
         textures: &mut Textures,
         previous: Option<(&super::ScenePass, &[u64])>,
@@ -689,7 +716,8 @@ impl Materials {
                 (m.shader(), kind.constants(f))
             })
             .collect();
-        let key = (samples, screen(&scene.environment));
+        let variants = quality.variants;
+        let key = target(quality, &scene.environment);
         cache.ensure(gpu, shaders, layouts, key, &requested)?;
         let template = &cache.loaded[&key];
         let mut groups = vec![];
@@ -787,12 +815,12 @@ impl Materials {
         gpu: &Gpu,
         shaders: &Path,
         layouts: &Layouts,
-        (samples, format): TargetKey,
+        (samples, format, extra): TargetKey,
         kinds: Vec<Kind>,
         shared: Option<&Materials>,
         list: &mut Pipelines,
     ) -> Result<Draft> {
-        let prefix = format!("{samples} {format:?} ");
+        let prefix = format!("{samples} {format:?} {extra:?} ");
         let entries = |group: &BindGroupLayout| {
             let own = kinds.iter().map(|k| (&k.layout, &k.entries));
             let mut all = layouts.entries.iter().map(|(l, e)| (l, e)).chain(own);
@@ -838,9 +866,21 @@ impl Materials {
             } else if s.reads_scene {
                 used.push(Some(&layouts.scene));
             }
+            let mut constants = kind.constants.clone();
+            let mut tell = |wanted: bool, name: &str, value| {
+                if wanted && kind.module.overrides.iter().any(|(_, o)| o.name.as_deref() == Some(name)) {
+                    constants.push((name.to_owned(), value));
+                }
+            };
+            tell(extra.sides, "SKY_SIDES", 1.);
+            tell(extra.occlusion, "OCCLUDED", if s.pass == crate::Pass::Opaque { 1. } else { 2. });
+            let has = |entry: &str| kind.module.entry_points.iter().any(|e| e.name == entry);
+            // Without a hole there is nothing to look for.
+            let holes = extra.holes && s.own_shadow && has("fs_held");
             let color = Recipe {
                 layout: layout(&used),
                 buffers: 2,
+                pixel: if holes { "fs_held" } else { "fs" },
                 blend: match s.blend {
                     Blend::None => None,
                     Blend::Add => premade(BlendFactor::SrcAlpha, BlendFactor::One),
@@ -853,7 +893,7 @@ impl Materials {
                 },
                 depth: Some(depth_state(DEPTH, s.depth == Depth::Write, s.depth != Depth::None)),
                 samples,
-                constants: kind.constants.clone(),
+                constants,
                 ..screen.clone()
             };
             let name = kind.name.as_str();
@@ -901,10 +941,13 @@ impl Materials {
                         if shadow.cull.is_some() {
                             add(format!("{} two-sided", kind.label), name, Recipe { cull: None, ..shadow.clone() })?;
                         }
+                        if extra.occlusion && s.depth == Depth::Write {
+                            let depth = Some(depth_state(DEPTH, true, true));
+                            add(format!("{} depth", kind.label), name, Recipe { depth, ..shadow.clone() })?;
+                        }
                         add(format!("{} shadow", kind.label), name, shadow)?;
                     }
                     if s.half {
-                        let has = |entry: &str| kind.module.entry_points.iter().any(|e| e.name == entry);
                         let pixel = if has("fs_half") { "fs_half" } else { "fs" };
                         let half =
                             Recipe { pixel, fragment: &[HALF], blend: None, depth: None, samples: 1, ..color.clone() };
@@ -932,15 +975,21 @@ impl Materials {
                 }
             }
         }
+        let plain = Recipe {
+            layout: layout(&[Some(&layouts.frame)]),
+            buffers: 1,
+            fragment: &[],
+            cull: Some(Face::Back),
+            depth: shadow_state(),
+            ..screen.clone()
+        };
+        if extra.occlusion && shared.is_none_or(|s| s.plain_depth.is_none()) {
+            let plain = Recipe { depth: Some(depth_state(DEPTH, true, true)), ..plain.clone() };
+            add("depth front".into(), "shadow", Recipe { cull: Some(Face::Front), ..plain.clone() })?;
+            add("depth both".into(), "shadow", Recipe { cull: None, ..plain.clone() })?;
+            add("depth".into(), "shadow", plain)?;
+        }
         if shared.is_none() {
-            let plain = Recipe {
-                layout: layout(&[Some(&layouts.frame)]),
-                buffers: 1,
-                fragment: &[],
-                cull: Some(Face::Back),
-                depth: shadow_state(),
-                ..screen.clone()
-            };
             add("shadow front".into(), "shadow", Recipe { cull: Some(Face::Front), ..plain.clone() })?;
             add("shadow both".into(), "shadow", Recipe { cull: None, ..plain.clone() })?;
             add("shadow".into(), "shadow", plain)?;
@@ -954,10 +1003,17 @@ impl Materials {
             add("upsample".into(), "upsample", over)?;
             for (name, format, group) in [
                 ("blur", format, &layouts.blur),
+                ("halo", HALF, &layouts.blur),
+                ("halo next", HALF, &layouts.blur),
                 ("copy_depth", TextureFormat::R32Float, &layouts.depth[usize::from(samples == 1)]),
             ] {
                 let fixed = layout(&[Some(group)]).raw;
-                let path = shaders.join(name).with_extension("wgsl");
+                let path = shaders.join(name.split(' ').next().unwrap_or(name)).with_extension("wgsl");
+                let entry = match name {
+                    "copy_depth" if samples == 1 => "fs_single",
+                    "halo next" => "fs_next",
+                    _ => "fs",
+                };
                 list.declare(&format!("{prefix}{name}"), path, move |d, module, cache| {
                     Pipeline::Render(d.create_render_pipeline(&RenderPipelineDescriptor {
                         label: Some(name),
@@ -973,7 +1029,7 @@ impl Materials {
                         multisample: Default::default(),
                         fragment: Some(FragmentState {
                             module,
-                            entry_point: Some(if samples == 1 && name == "copy_depth" { "fs_single" } else { "fs" }),
+                            entry_point: Some(entry),
                             compilation_options: Default::default(),
                             targets: &[Some(format.into())],
                         }),
@@ -1070,6 +1126,15 @@ impl Draft {
                 Some(s) => s.plain_shadow.clone(),
                 None => [render("shadow")?, render("shadow front")?, render("shadow both")?],
             },
+            depth: kinds.iter().map(|k| render(&format!("{} depth", k.label)).ok()).collect(),
+            plain_depth: match shared.and_then(|s| s.plain_depth.clone()) {
+                Some(known) => Some(known),
+                None => ["depth", "depth front", "depth both"]
+                    .map(|name| render(name).ok())
+                    .into_iter()
+                    .collect::<Option<Vec<_>>>()
+                    .and_then(|all| all.try_into().ok()),
+            },
             upsample: match shared {
                 Some(s) => s.upsample.clone(),
                 None => render("upsample")?,
@@ -1078,6 +1143,10 @@ impl Draft {
             blur: match shared {
                 Some(s) => s.blur.clone(),
                 None => render("blur")?,
+            },
+            halo: match shared {
+                Some(s) => s.halo.clone(),
+                None => [render("halo")?, render("halo next")?],
             },
             copy_depth: match shared {
                 Some(s) => s.copy_depth.clone(),
@@ -1168,7 +1237,7 @@ impl Chain {
 }
 impl Textures {
     pub(super) fn warm(&mut self, image: &Image) {
-        if matches!(image,Image::Mipmapped(p,_) if p.kind==TextureKind::D2)
+        if matches!(image,Image::Mipmapped(p,_) if p.kind==TextureKind::D2 && p.format.block() == 1)
             && !self.images.iter().any(|(i, _)| i.same(image))
             && !self.warming.iter().any(|chain| chain.image.same(image))
         {
@@ -1213,13 +1282,41 @@ fn format_of(format: Format) -> TextureFormat {
         Format::Rg32Float => TextureFormat::Rg32Float,
         Format::Rgba16Float => TextureFormat::Rgba16Float,
         Format::Rgba32Float => TextureFormat::Rgba32Float,
+        Format::Bc3 => TextureFormat::Bc3RgbaUnorm,
+        Format::Bc5 => TextureFormat::Bc5RgUnorm,
+        Format::Bc7 => TextureFormat::Bc7RgbaUnorm,
     }
+}
+/// The texels as RGBA8, for a graphics card that cannot read blocks.
+#[cfg(not(feature = "models"))]
+fn unblocked(_: &Pixels, _: u32) -> Result<Vec<u8>> {
+    Err(Fault::new("This graphics card cannot read textures in blocks").fix("Turn on the feature `models`"))
+}
+#[cfg(feature = "models")]
+fn unblocked(p: &Pixels, levels: u32) -> Result<Vec<u8>> {
+    let format = match p.format {
+        Format::Bc3 => agentengine_assets::Format::Bc3,
+        Format::Bc5 => agentengine_assets::Format::Bc5,
+        _ => agentengine_assets::Format::Bc7,
+    };
+    let (mut out, mut rest) = (Vec::new(), p.bytes.as_slice());
+    for _ in 0..p.size[2] {
+        for level in 0..levels {
+            let [w, h] = [p.size[0], p.size[1]].map(|side| (side >> level).max(1));
+            let bytes = (w.div_ceil(4) * h.div_ceil(4)) as usize * p.format.bytes();
+            let (one, next) = rest.split_at_checked(bytes).ok_or_else(|| Fault::new("Too few blocks"))?;
+            out.extend(agentengine_assets::decode(format, w, h, one));
+            rest = next;
+        }
+    }
+    Ok(out)
 }
 fn upload(gpu: &Gpu, t: &Image, view: TextureViewDimension) -> Result<TextureView> {
     let layers = if view == TextureViewDimension::Cube { 6 } else { 1 };
     let value = if matches!(t, Image::Black) { 0 } else { 255 };
     let fallback = [value, value, value, 255].repeat(layers);
     let mut levels = 1;
+    let plain;
     let (size, format, bytes) = match t {
         Image::White | Image::Black => ([1, 1, layers as u32], TextureFormat::Rgba8Unorm, fallback.as_slice()),
         Image::Target(size) => {
@@ -1255,8 +1352,12 @@ fn upload(gpu: &Gpu, t: &Image, view: TextureViewDimension) -> Result<TextureVie
             if expected != view {
                 return Err(Fault::new("Incompatible texture dimension"));
             }
-            let format = format_of(p.format);
-            (p.size, format, p.bytes.as_slice())
+            if p.format.block() > 1 && !gpu.features.contains(Features::TEXTURE_COMPRESSION_BC) {
+                plain = unblocked(p, levels)?;
+                (p.size, TextureFormat::Rgba8Unorm, plain.as_slice())
+            } else {
+                (p.size, format_of(p.format), p.bytes.as_slice())
+            }
         }
     };
     let [width, height, depth_or_array_layers] = size;
@@ -1286,12 +1387,15 @@ pub(super) struct Programs {
     pub sealed: bool,
     sources: HashMap<String, Kind>,
     loaded: HashMap<TargetKey, Materials>,
+    /// Made with the first target that needs it.
+    pub occlusion: Option<Arc<super::occlusion::Tools>>,
+    pub smooth: Option<Arc<super::smooth::Tools>>,
 }
 type Constants = Vec<(String, f64)>;
 type ShaderRecipe = (String, Constants);
 /// Capture only the world pipeline recipes before page-specific shaders are added.
 #[derive(Clone, Default)]
-pub(super) struct Recipes(Vec<(TextureFormat, Vec<ShaderRecipe>)>);
+pub(super) struct Recipes(Vec<(TextureFormat, Extra, Vec<ShaderRecipe>)>);
 
 fn unloaded(shader: &str) -> Fault {
     Fault::new(format!("Unloaded shader {shader} in play"))
@@ -1303,10 +1407,11 @@ impl Programs {
         Recipes(
             self.loaded
                 .iter()
-                .filter(|((n, _), _)| *n == samples)
-                .map(|((_, format), material)| {
+                .filter(|((n, ..), _)| *n == samples)
+                .map(|((_, format, extra), material)| {
                     (
                         *format,
+                        *extra,
                         material
                             .kinds
                             .iter()
@@ -1322,11 +1427,13 @@ impl Programs {
     pub fn for_samples(&self, samples: u32) -> Self {
         Self {
             sealed: false,
+            occlusion: self.occlusion.clone(),
+            smooth: self.smooth.clone(),
             sources: self.sources.clone(),
             loaded: self
                 .loaded
                 .iter()
-                .filter(|((count, _), _)| *count == samples)
+                .filter(|((count, ..), _)| *count == samples)
                 .map(|(key, m)| (*key, m.clone()))
                 .collect(),
         }
@@ -1339,28 +1446,31 @@ impl Programs {
         samples: u32,
         recipes: Recipes,
     ) -> Result<()> {
-        for (format, kinds) in recipes.0 {
+        for (format, extra, kinds) in recipes.0 {
             let requested = kinds.iter().map(|(name, values)| (name.as_str(), values.clone())).collect::<Vec<_>>();
-            self.ensure(gpu, shaders, layouts, (samples, format), &requested)?;
+            self.ensure(gpu, shaders, layouts, (samples, format, extra), &requested)?;
         }
         Ok(())
     }
     pub fn install(&mut self, compiled: Self) {
         self.loaded.extend(compiled.loaded);
+        self.occlusion = self.occlusion.take().or(compiled.occlusion);
+        self.smooth = self.smooth.take().or(compiled.smooth);
     }
     pub fn count(&self) -> usize {
-        self.loaded
-            .values()
-            .map(|m| {
-                9 + m.two_sided.iter().flatten().count()
-                    + m.color.iter().flatten().count()
-                    + m.plain.iter().flatten().count()
-                    + m.shadow.iter().flatten().count()
-                    + m.cube.iter().flatten().count()
-                    + m.half.iter().chain(&m.over).flatten().count()
-                    + 2 * m.early.iter().flatten().count()
-            })
-            .sum()
+        let tools = 4 * usize::from(self.occlusion.is_some()) + 4 * usize::from(self.smooth.is_some());
+        let targets = self.loaded.values().map(|m| {
+            9 + 3 * usize::from(m.plain_depth.is_some())
+                + m.depth.iter().flatten().count()
+                + m.two_sided.iter().flatten().count()
+                + m.color.iter().flatten().count()
+                + m.plain.iter().flatten().count()
+                + m.shadow.iter().flatten().count()
+                + m.cube.iter().flatten().count()
+                + m.half.iter().chain(&m.over).flatten().count()
+                + 2 * m.early.iter().flatten().count()
+        });
+        tools + targets.sum::<usize>()
     }
     fn sources(&mut self, gpu: &Gpu, shaders: &Path, names: &[&str], registry: Option<&crate::Shaders>) -> Result<()> {
         let missing: Vec<_> = names.iter().copied().filter(|name| !self.sources.contains_key(*name)).collect();
@@ -1381,15 +1491,16 @@ impl Programs {
         gpu: &Gpu,
         shaders: &Path,
         layouts: &Layouts,
-        sets: &[(u32, &crate::Preload)],
+        sets: &[(super::Quality, &crate::Preload)],
     ) -> Result<Recipes> {
         let mut targets: Vec<(TargetKey, Vec<ShaderRecipe>)> = vec![];
         let mut first = None;
-        for (samples, set) in sets {
+        for (quality, set) in sets {
             let registry: Vec<_> = set.shaders.iter().map(|(name, _)| name).collect();
             self.sources(gpu, shaders, &registry, Some(set.shaders))?;
-            let mut own: Vec<(TextureFormat, Vec<ShaderRecipe>)> =
-                vec![(SCREEN, registry.iter().map(|name| (name.to_string(), vec![])).collect())];
+            let (_, format, extra) = target(quality, &Default::default());
+            let mut own: Vec<(TextureFormat, Extra, Vec<ShaderRecipe>)> =
+                vec![(format, extra, registry.iter().map(|name| (name.to_string(), vec![])).collect())];
             for (scene, view) in &set.scenes {
                 let mut assemblies = super::world::assembly::Assemblies::default();
                 assemblies.sync(gpu, scene, view.layers, &mut 0)?;
@@ -1399,10 +1510,11 @@ impl Programs {
                 let constants =
                     |m: &crate::Material| self.sources[m.shader()].constants(&m.fields().into_iter().collect());
                 let recipes = scene.materials.iter().map(|m| (m.shader().to_owned(), constants(m))).collect();
-                own.push((screen(&view.environment), recipes));
+                let (_, format, extra) = target(quality, &view.environment);
+                own.push((format, extra, recipes));
             }
-            for (format, recipes) in own.iter().filter(|(_, recipes)| !recipes.is_empty()) {
-                let key = (*samples, *format);
+            for (format, extra, recipes) in own.iter().filter(|(.., recipes)| !recipes.is_empty()) {
+                let key = (quality.samples, *format, *extra);
                 match targets.iter_mut().find(|(k, _)| *k == key) {
                     Some((_, all)) => all.extend_from_slice(recipes),
                     None => targets.push((key, recipes.clone())),
@@ -1422,12 +1534,18 @@ impl Programs {
             (*key, self.missing(*key, &requested))
         });
         let missing = missing.collect();
+        if sets.iter().any(|(quality, _)| quality.smoothing != super::Smoothing::Samples) {
+            self.smoothing(gpu, shaders)?;
+        }
         self.compile(gpu, shaders, layouts, missing)?;
         Ok(first.unwrap_or_default())
     }
     pub fn reload(&self, gpu: &Gpu, shaders: &Path, layouts: &Layouts) -> Result<Self> {
         let mut out = Self::default();
-        for (&samples, loaded) in &self.loaded {
+        if self.smooth.is_some() {
+            out.smoothing(gpu, shaders)?;
+        }
+        for (&key, loaded) in &self.loaded {
             let keys = loaded
                 .kinds
                 .iter()
@@ -1435,7 +1553,7 @@ impl Programs {
                 .map(|k| (k.name.as_str(), k.constants.clone()))
                 .collect::<Vec<_>>();
             out.sources(gpu, shaders, &keys.iter().map(|k| k.0).collect::<Vec<_>>(), None)?;
-            out.ensure(gpu, shaders, layouts, samples, &keys)?;
+            out.ensure(gpu, shaders, layouts, key, &keys)?;
         }
         Ok(out)
     }
@@ -1456,10 +1574,11 @@ impl Programs {
     /// Whether pipelines can still be made. In play a target must be there already.
     fn open(&self, key: TargetKey) -> Result<bool> {
         if self.sealed && !self.loaded.contains_key(&key) {
-            return Err(Fault::new("Unloaded sample count or background alpha mode in play").fix(
-                "Give each Quality and each View with a see-through background that the game shows to \
+            return Err(Fault::new("Unloaded sample count, smoothing, occlusion or background alpha mode in play")
+                .fix(
+                    "Give each Quality and each View with occlusion or a see-through background that the game shows to \
                  Renderer::preload_with, together with a scene that has their materials, before finish_loading.",
-            ));
+                ));
         }
         Ok(!self.sealed)
     }
@@ -1495,12 +1614,15 @@ impl Programs {
         layouts: &Layouts,
         missing: Vec<(TargetKey, Vec<Kind>)>,
     ) -> Result<()> {
+        if self.occlusion.is_none() && missing.iter().any(|((.., extra), _)| extra.occlusion) {
+            self.occlusion = Some(Arc::new(super::occlusion::Tools::new(gpu, shaders)?));
+        }
         let mut list = Pipelines::default();
         let mut drafts = vec![];
         for (key, kinds) in missing {
-            let current = self.loaded.get(&key);
-            if !kinds.is_empty() || current.is_none() {
-                drafts.push((key, Materials::draft(gpu, shaders, layouts, key, kinds, current, &mut list)?));
+            if !kinds.is_empty() || !self.loaded.contains_key(&key) {
+                let shared = self.relative(key);
+                drafts.push((key, Materials::draft(gpu, shaders, layouts, key, kinds, shared, &mut list)?));
             }
         }
         let stages: Vec<_> = drafts.iter().flat_map(|(_, d)| d.stages()).collect();
@@ -1516,10 +1638,15 @@ impl Programs {
         }
         list.load(gpu)?;
         for (key, draft) in drafts {
-            let next = draft.finish(&list, self.loaded.get(&key))?;
+            let next = draft.finish(&list, self.relative(key))?;
             self.add(key, next);
         }
         Ok(())
+    }
+    /// Those of the same target, or else of one that differs in its extras alone. Most of them have no part in these.
+    fn relative(&self, key: TargetKey) -> Option<&Materials> {
+        let near = || self.loaded.iter().filter(|((samples, format, _), _)| (*samples, *format) == (key.0, key.1));
+        self.loaded.get(&key).or_else(|| near().max_by_key(|(_, m)| m.plain_depth.is_some()).map(|(_, m)| m))
     }
     fn add(&mut self, key: TargetKey, next: Materials) {
         if let Some(old) = self.loaded.get_mut(&key) {
@@ -1527,6 +1654,7 @@ impl Programs {
             old.color.extend(next.color);
             old.plain.extend(next.plain);
             old.shadow.extend(next.shadow);
+            old.depth.extend(next.depth);
             old.two_sided.extend(next.two_sided);
             old.cube.extend(next.cube);
             old.half.extend(next.half);
@@ -1572,7 +1700,7 @@ mod tests {
         registry.load::<Standard>(&folder)?;
         let mut programs = Programs::default();
         programs.sources(&gpu, &folder, &["standard"], Some(&registry))?;
-        let key = (1, SCREEN);
+        let key = (1, SCREEN, Extra::default());
         let draft = |programs: &Programs, list: &mut Pipelines| {
             Materials::draft(&gpu, &folder, &layouts, key, programs.missing(key, &[("standard", vec![])]), None, list)
         };

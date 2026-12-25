@@ -1,5 +1,5 @@
 use crate::{Material, Pose, Texture};
-use agentengine_core::{Color, Fault, Result};
+use agentengine_core::{Color, Fault, Result, Vec3};
 
 /// The shadows of the sun, in two maps or in one.
 #[derive(Clone, Copy, Debug)]
@@ -71,10 +71,53 @@ pub struct Fog {
     pub begin: f32,
     pub end: f32,
     pub curve: f32,
+    /// Light that the color gains towards +X and towards +Z, and loses on the way back. For a horizon that is not
+    /// the same all around.
+    pub around: [Vec3; 2],
 }
 impl Default for Fog {
     fn default() -> Self {
-        Self { color: Color::WHITE, energy: 1., density: 0.01, sun_scatter: 0., begin: 0., end: 100., curve: 1. }
+        Self {
+            color: Color::WHITE,
+            energy: 1.,
+            density: 0.01,
+            sun_scatter: 0.,
+            begin: 0.,
+            end: 100.,
+            curve: 1.,
+            around: [Vec3::ZERO; 2],
+        }
+    }
+}
+/// How finely [`Occlusion`] is worked out.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum OcclusionQuality {
+    /// At half the size, with less than half of the looks around of `Medium`.
+    Low,
+    #[default]
+    /// At half the size.
+    Medium,
+    /// For every pixel.
+    High,
+}
+/// Less light from everywhere, `ambient` and the reflection of the sky, in corners and where things touch. The sun and
+/// the lamps keep their light, and so do fog and the sky.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Occlusion {
+    /// From how far away something takes light, in metres.
+    pub radius: f32,
+    /// 1 is about what happens under even light from all sides. More is darker, and 0 is without.
+    pub strength: f32,
+    pub quality: OcclusionQuality,
+}
+impl Default for Occlusion {
+    fn default() -> Self {
+        Self { radius: 0.5, strength: 1., quality: OcclusionQuality::Medium }
+    }
+}
+impl Occlusion {
+    pub(crate) fn is_on(&self) -> bool {
+        self.strength > 0. && self.radius > 0.
     }
 }
 #[derive(Clone, Debug)]
@@ -83,13 +126,25 @@ pub struct Environment {
     pub background_energy: f32,
     pub ambient: Color,
     pub ambient_energy: f32,
+    /// Light that a surface gains if it faces +X, +Y or +Z, and loses if it faces away. Only the shaders with
+    /// `soft.wgsl` know it.
+    pub ambient_along: [Vec3; 3],
     pub sky: Option<Material>,
     pub reflection: bool,
+    /// Texels along a side of the cube that metal mirrors. 32 is enough for soft colors. A sky with something to see
+    /// takes a larger power of two, up to 1024. Such a cube has six levels and is made only when the sky changes, so
+    /// its shader must not look at the time.
+    pub reflection_size: u32,
     pub lens: Option<Material>,
     pub fog: Option<Fog>,
     pub sun: Option<Directional>,
     pub shadows: Option<Shadows>,
     pub fill: Option<Directional>,
+    /// `None` costs nothing.
+    pub occlusion: Option<Occlusion>,
+    /// Make a blurred picture of only what is as bright as can be, for a `lens` that uses it, as `Grade` does with its
+    /// own `halo`. It is the second one in `include/early.wgsl`.
+    pub halo: bool,
 }
 impl Default for Environment {
     fn default() -> Self {
@@ -98,13 +153,17 @@ impl Default for Environment {
             background_energy: 1.,
             ambient: Color::WHITE,
             ambient_energy: 0.2,
+            ambient_along: [Vec3::ZERO; 3],
             sky: None,
             reflection: false,
+            reflection_size: 32,
             lens: None,
             fog: None,
             sun: None,
             shadows: None,
             fill: None,
+            occlusion: None,
+            halo: false,
         }
     }
 }

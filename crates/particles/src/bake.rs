@@ -325,6 +325,16 @@ pub(crate) struct Reach {
     pub around: f64,
 }
 
+/// What a [`Reach`] is for.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Walls {
+    /// No particle can leave it.
+    All,
+    /// The same with a closer look. Pictures depend on the other one, because particles are sorted within it.
+    Tight,
+    /// Nearly all are inside, and that takes a lot less room.
+    Most,
+}
 pub(crate) struct Surroundings {
     /// The axes of the entity, with its scale.
     pub axes: [[f64; 3]; 3],
@@ -337,7 +347,8 @@ pub(crate) struct Surroundings {
 }
 
 impl BakedSource {
-    pub fn reach(&self, at: &Surroundings, parent: Option<&Reach>) -> Reach {
+    /// `circle` says that nothing is in the corners of its texture.
+    pub fn reach(&self, at: &Surroundings, parent: Option<&Reach>, walls: Walls, circle: bool) -> Reach {
         let s = &self.source;
         let scale = at.scale;
         let axes = at.axes;
@@ -376,7 +387,11 @@ impl BakedSource {
             (life, 0.5 * life * life)
         };
         let factor = s.speed.over_life.limits();
-        let factor = f64::from(factor.0.abs().max(factor.1.abs()));
+        let factor = if walls == Walls::Most {
+            s.speed.over_life.area(1.).abs()
+        } else {
+            f64::from(factor.0.abs().max(factor.1.abs()))
+        };
         let speed = f64::from(s.speed.low.abs().max(s.speed.high.abs())) * scale;
         let spread = match s.shape {
             Form::Cone { angle, .. } => f64::from(angle),
@@ -406,7 +421,14 @@ impl BakedSource {
         let pull: f64 = s.attractors.iter().map(|a| f64::from(a.strength.abs()) * scale).sum();
         let swirl = s.turbulence.as_ref().map_or(0., |t| {
             let most = t.over_life.limits();
-            1.5 * f64::from(t.strength * most.0.abs().max(most.1.abs())) * scale
+            let own = f64::from(t.strength) * scale;
+            match walls {
+                Walls::All => 1.5 * f64::from(t.strength * most.0.abs().max(most.1.abs())) * scale,
+                Walls::Tight if most.0 >= 0. => 1.5 * own * t.over_life.area(1.),
+                Walls::Tight => 1.5 * own * f64::from(most.0.abs().max(most.1.abs())),
+                // The air turns, and carries them back again.
+                Walls::Most => 0.6 * own * t.over_life.area(1.).abs(),
+            }
         });
         let any = pull * fall * factor + swirl * life;
         (0..3).for_each(|axis| stretch(axis, -any, any));
@@ -444,6 +466,10 @@ impl BakedSource {
         }
         let size = f64::from(s.size.limits().1) * scale;
         let mut around = size * f64::from(self.half_diagonal());
+        if walls != Walls::All && self.model.is_none() && circle {
+            // The small versions of the picture reach out of the circle a little.
+            around = size * 0.5 * f64::from(s.aspect.max(1.)) * if walls == Walls::Tight { 1.15 } else { 1. };
+        }
         if let Draw::Stretched { by_speed } = s.draw {
             around = around.max(0.5 * fastest * f64::from(by_speed) + 0.5 * size * f64::from(s.aspect));
         }

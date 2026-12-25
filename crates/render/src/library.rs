@@ -58,6 +58,11 @@ params! {
         glow: f32 = 0.,
         /// The brightness from which something glows.
         threshold: f32 = 0.8,
+        /// Dark places are multiplied with this, and bright ones with the other. White changes nothing.
+        dark: Color = Color::WHITE,
+        bright: Color = Color::WHITE,
+        /// Light around what is as bright as can be, also if it is small. It needs [`crate::Environment::halo`].
+        halo: f32 = 0.,
     }
 }
 

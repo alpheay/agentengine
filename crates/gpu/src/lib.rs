@@ -124,6 +124,8 @@ impl Gpu {
             max_texture_dimension_2d: limits.max_texture_dimension_2d,
             max_storage_buffer_binding_size: limits.max_storage_buffer_binding_size,
             max_buffer_size: limits.max_buffer_size,
+            // Terrain with its five materials uses all of the usual 16.
+            max_sampled_textures_per_shader_stage: limits.max_sampled_textures_per_shader_stage.min(32),
             ..Limits::default()
         };
         let (device, queue) = block_on(adapter.request_device(&DeviceDescriptor {
@@ -784,6 +786,7 @@ mod tests {
     }
     #[test]
     fn faults_and_pool() -> Result<()> {
+        let _counters = graph::ONE_AT_A_TIME.lock();
         let gpu = Gpu::headless()?;
         assert!(Graph::new(&gpu, 3000).is_err());
         let most = gpu.device.limits().max_storage_buffer_binding_size;

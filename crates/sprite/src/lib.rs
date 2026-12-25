@@ -22,7 +22,7 @@ mod tilemap;
 
 pub use animation::{AnimationEvent, SpriteAnimation, animate};
 pub use art::{Art, Picture, Source};
-pub use camera::{Camera2, Past, PixelPerfect, View2, follow};
+pub use camera::{Camera2, Past, PixelPerfect, View2, follow, follow_cuts};
 pub use cells::{Cells, Tile, TileKind};
 pub use check::problems;
 pub use draw::{Between, Drawn, SpriteRenderer};

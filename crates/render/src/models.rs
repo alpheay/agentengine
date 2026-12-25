@@ -35,6 +35,7 @@ macro_rules! looks {
             pub struct $name($shader) {
                 albedo: Color = Color::WHITE,
                 emission: Color = Color::BLACK,
+                /// The fourth number is how much of the surface is gone, in a pattern of pixels.
                 uv_x: Vec4 = Vec4::new(1., 0., 0., 0.),
                 uv_y: Vec4 = Vec4::new(0., 1., 0., 0.),
                 metallic: f32 = 0.,
@@ -110,16 +111,22 @@ pub fn shaders(shaders: &mut Shaders, folder: impl AsRef<Path>) -> Result<()> {
 
 /// A cooked image. Meshes that share it should share this texture, so keep it.
 pub fn texture(image: &agentengine_assets::Texture) -> Result<Texture> {
-    if image.format != agentengine_assets::Format::Rgba8 {
-        let fix = "Leave out `compress` for it in assets.toml";
-        return Err(Fault::new("The image of a model is compressed in blocks").fix(fix));
-    }
+    use agentengine_assets::Format as Stored;
+    let format = match image.format {
+        // The shader of models wants the blue of bumps, which these blocks do not have.
+        Stored::Rgba8 | Stored::Bc5 => crate::Format::Rgba8,
+        Stored::Bc3 => crate::Format::Bc3,
+        Stored::Bc7 => crate::Format::Bc7,
+    };
     let size = [image.width, image.height, image.layers];
     let kind = if image.layers > 1 { crate::TextureKind::Array } else { crate::TextureKind::D2 };
     // Large levels of all layers come first here, and all levels of the first layer there.
     let levels = (0..image.levels).flat_map(|level| (0..image.layers).map(move |layer| (layer, level)));
-    let bytes = levels.flat_map(|(layer, level)| image.level(layer, level)).copied().collect();
-    Texture::mipmapped(Pixels { size, kind, format: crate::Format::Rgba8, bytes }, image.levels)
+    let bytes = match format {
+        crate::Format::Rgba8 => levels.flat_map(|(layer, level)| image.rgba(layer, level)).collect(),
+        _ => levels.flat_map(|(layer, level)| image.level(layer, level)).copied().collect(),
+    };
+    Texture::mipmapped(Pixels { size, kind, format, bytes }, image.levels)
 }
 
 /// One material for each of the model. `images` gives the texture for an asset path. Change what you like in
