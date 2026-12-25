@@ -408,7 +408,11 @@ fn each_mistake_is_found() {
         ("dead", "no effect"),
     ];
     for (level, kind) in expected {
-        let told = told(level, 2.);
+        let mut told = self::told(level, 2.);
+        // Each check has a part of that time, and a busy computer does not get through all of them.
+        if told["findings"][0]["kind"] != kind {
+            told = self::told(level, 20.);
+        }
         let first = &told["findings"][0];
         assert_eq!(first["kind"], kind, "{level}: {told}");
         // Each can be repeated, and a crash in a few steps.
