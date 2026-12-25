@@ -111,7 +111,7 @@ fn a_session() {
     assert_eq!(client.ask("ping", Value::Null)["result"], json!({}));
     let tools = client.ask("tools/list", json!({}))["result"]["tools"].clone();
     let names: Vec<&str> = tools.as_array().unwrap().iter().map(|tool| tool["name"].as_str().unwrap()).collect();
-    assert_eq!(names, ["game", "play", "look", "picture", "kits", "recipes", "check", "test"]);
+    assert_eq!(names, ["game", "play", "look", "picture", "kits", "recipes", "check", "test", "watch"]);
     assert!(tools.as_array().unwrap().iter().all(|tool| tool["inputSchema"]["type"] == "object"));
     assert_eq!(client.ask("resources/list", json!({}))["error"]["code"], -32601);
     client.input.as_mut().unwrap().write_all(b"no json\n").unwrap();

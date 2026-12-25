@@ -39,6 +39,7 @@ mod suite;
 mod told;
 mod tune;
 mod turn;
+mod watch;
 mod wish;
 mod words;
 
@@ -54,8 +55,8 @@ use words::Word;
 
 /// Every command that is not a step of a script.
 const COMMANDS: &[&str] = &[
-    "new", "run", "restart", "do", "try", "check", "critic", "test", "record", "replay", "compare", "playtest", "list",
-    "log", "quit", "kits", "add", "recipes", "turn", "doctor", "mcp", "help",
+    "new", "run", "restart", "do", "try", "check", "critic", "test", "record", "replay", "compare", "playtest",
+    "watch", "list", "log", "quit", "kits", "add", "recipes", "turn", "doctor", "mcp", "help",
 ];
 
 fn main() -> ExitCode {
@@ -270,6 +271,7 @@ pub fn execute(context: &mut Context, command: &str, words: Vec<Word>) -> Result
             compare::run(context, &a, &b, out.as_deref())
         }
         "playtest" => playtest::run(context, &mut args),
+        "watch" => watch::run(context, &mut args),
         "list" => args.end().and_then(|()| doctor::list(context)),
         "doctor" => args.end().and_then(|()| doctor::doctor(context)),
         "quit" => {

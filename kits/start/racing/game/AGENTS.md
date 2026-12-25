@@ -28,7 +28,8 @@ How cars drive is `src/kit/car.rs`, how those of the computer find their way `sr
 4. `TRACK=NAME RACES=6 cargo test --release races -- --ignored --nocapture` drives races. A car that is put back is in the
    log with its metre: there something stands in the way, or a curve comes too soon after a jump.
 5. The grid is the last 50 m before the line. Water is an entity with the name `sea`: whoever falls in is put back.
-6. `par` is a lap for gold in seconds. The `hands` of the same tests tell what a good player drives.
+6. `agentengine watch --scene NAME --skill beginner,good --set choice/class=0,1,2 --games 2 --time 1m` tells how a player does
+   on it in each class. `par` is a lap for gold in seconds.
 
 A good one has a long straight for the slipstream, one curve that is long enough for pink sparks, coins off the best
 line, and one place that nobody forgets.

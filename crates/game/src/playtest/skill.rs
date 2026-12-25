@@ -2,15 +2,17 @@
 //! the game, take the one that looks best, and are late, make mistakes and aim beside.
 use super::archive::{Archive, Grid, Key, Node, Seen};
 use super::explore::{Explorer, ask, plan};
+use super::heads::Task as Attempt;
 use super::moves::{Move, Name};
 use super::policy::is_menu;
-use super::runner::Moment;
+use super::runner::{Moment, Played};
 use super::sense::{Code, Id};
+use super::{HashMap, HashSet};
 use crate::bot::Plan;
 use crate::game::{Game, Mouse};
 use agentengine_core::{Result, Vec2, Vec3};
 use agentengine_world::Random;
-use std::collections::{BinaryHeap, HashMap, HashSet};
+use std::collections::BinaryHeap;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -98,6 +100,8 @@ pub struct Run {
     /// Things that were still there when it had won, or came to another level.
     pub left: Vec<Id>,
     pub values: Vec<(String, f64)>,
+    /// The game has said what to do, at least once.
+    pub planned: bool,
     /// All that the hands did, only for the best game of each bot.
     pub moves: Vec<Move>,
 }
@@ -281,7 +285,7 @@ impl Worth {
         let place = |i: usize| archive.cells[i].key.place;
         // A menu is one situation, wherever the game was stopped for it. So it would lead from each place to every other
         // one, and only what ends there counts. Between two levels there is one too, but few places lead to that.
-        let mut doors: HashMap<usize, HashSet<[i32; 3]>> = HashMap::new();
+        let mut doors: HashMap<usize, HashSet<[i32; 3]>> = HashMap::default();
         for (from, to) in edges().filter(|(_, to)| place(*to).is_none()) {
             doors.entry(to).or_default().extend(place(from));
         }
@@ -378,8 +382,8 @@ impl Worth {
             left = ways(&back, goals.into_iter().map(|i| (i, after)).collect(), left);
         }
         // Nobody needs what somebody has left behind who has won, or was in the next level a moment later.
-        let mut left_there: HashMap<Id, u32> = HashMap::new();
-        let mut passed: HashMap<u64, Vec<Vec<(Id, Code)>>> = HashMap::new();
+        let mut left_there: HashMap<Id, u32> = HashMap::default();
+        let mut passed: HashMap<u64, Vec<Vec<(Id, Code)>>> = HashMap::default();
         for cell in &archive.cells {
             let (node, seen) = (&cell.node, &cell.node.seen);
             let last = node.up.as_ref().map(|(up, _)| &up.seen).filter(|last| {
@@ -432,7 +436,7 @@ impl Worth {
             let most = self.ways.iter().filter_map(|way| Some(way.points.first()?.left)).fold(0., f64::max);
             let (mut after, mut wins) = (if *won { 0. } else { most + UNKNOWN }, *won);
             if let (false, Some((_, left, _))) =
-                (won, self.along_from(last.at, last.page, (&last.facts, &last.there), last.progress, &Given::new()))
+                (won, self.along_from(last.at, last.page, (&last.facts, &last.there), last.progress, &Given::default()))
             {
                 (after, wins) = (left, true);
             }
@@ -499,8 +503,8 @@ impl Worth {
     fn tasks(&self, points: Vec<Point>) -> Way {
         let (Some(first), Some(last)) = (points.first(), points.last()) else { return Way::default() };
         // The points between which each fact was there the last time, and how often each has changed.
-        let mut there: HashMap<(Id, Code), (usize, usize)> = HashMap::new();
-        let mut changes: HashMap<Id, u32> = HashMap::new();
+        let mut there: HashMap<(Id, Code), (usize, usize)> = HashMap::default();
+        let mut changes: HashMap<Id, u32> = HashMap::default();
         for (i, point) in points.iter().enumerate() {
             for fact in &point.there {
                 let entry = there.entry(*fact).or_insert((i, i));
@@ -770,7 +774,7 @@ fn around() -> impl Iterator<Item = (i32, i32, i32)> {
 }
 
 /// The first so many ticks of these moves, and the rest.
-fn split(all: &[Move], ticks: u32) -> (Vec<Move>, Vec<Move>) {
+pub fn split(all: &[Move], ticks: u32) -> (Vec<Move>, Vec<Move>) {
     let (mut first, mut rest, mut left) = (Vec::new(), Vec::new(), ticks);
     for one in all {
         let now = one.ticks.min(left);
@@ -799,12 +803,50 @@ fn go_on(way: &[Point], ticks: u32) -> Vec<Move> {
     all
 }
 
+/// How somebody walks: which keys lead where, as the last tries have shown it.
+#[derive(Default)]
+struct Walk {
+    /// How much nearer the best try has brought it in one tick.
+    fast: f64,
+    /// Axes, and the way that they led to.
+    ways: Vec<(Vec<(Name, f64)>, Vec3)>,
+    /// Where and when somebody has decided the last time.
+    last: Option<(Vec3, u64)>,
+    /// What the plan wanted to be pressed then.
+    press: Vec<String>,
+}
+impl Walk {
+    fn learn(&mut self, one: &Move, way: Vec3) {
+        if one.axes.is_empty() {
+            return;
+        }
+        self.ways.retain(|(axes, _)| *axes != one.axes);
+        self.ways.push((one.axes.clone(), way));
+    }
+    /// Whether what the hands do brings it about as near as anything could, and it is not there yet.
+    fn goes_well(&mut self, at: Option<Vec3>, goal: Vec3, tick: u64) -> bool {
+        let last = std::mem::replace(&mut self.last, at.map(|at| (at, tick)));
+        let (Some((before, since)), Some(at)) = (last, at) else { return false };
+        let (ticks, left) = (tick.saturating_sub(since) as f64, at.distance_to(goal));
+        let gain = before.distance_to(goal) - left;
+        self.fast > 0. && ticks > 0. && gain >= self.fast * 0.8 * ticks && left > self.fast * ticks * 1.5
+    }
+    /// The axes that lead there most directly.
+    fn towards(&self, way: Vec3) -> Option<Vec<(Name, f64)>> {
+        let near = |to: &Vec3| to.dot(way) / to.length().max(1e-3) / way.length().max(1e-3);
+        let best = self.ways.iter().max_by(|a, b| near(&a.1).total_cmp(&near(&b.1)))?;
+        (near(&best.1) > 0.5).then(|| best.0.clone())
+    }
+}
+
 /// Where nobody was, it is so much farther than from everywhere else, in ticks.
 const UNKNOWN: f64 = 600.;
 /// So many ticks more, only to see whether somebody dies.
 const SEEN: u32 = 36;
 /// After so many ticks without coming on, somebody tries something else.
 const PATIENCE: u32 = 420;
+/// After so many ticks without any effect somebody presses a key again.
+const IDLE: u32 = 40;
 /// What a death costs, in ticks.
 const DEATH: f64 = 1500.;
 
@@ -821,16 +863,42 @@ pub struct Play<'a, G: Game> {
     since: u32,
     /// The rest of a learned turn that the hands are in.
     turn: Vec<Move>,
-    /// Keys that load a level. Nobody tries those in the head.
+    /// Keys that load a level, and then also those that open a page. Nobody tries those in the head.
     slow: Vec<String>,
+    knows_pages: bool,
+    /// For somebody who has a place to go to.
+    walk: Walk,
+    /// For so many ticks nothing has come of what the hands do.
+    idle: u32,
+    planned: bool,
+    /// The game has gone on already, up to where the hands follow what was decided the last time.
+    is_there: bool,
     last: Seen,
     kind: std::marker::PhantomData<G>,
 }
 
 impl<'a, G: Game> Play<'a, G> {
     pub fn new(worth: &'a Worth, skill: Skill, seen: &Seen) -> Self {
-        let (been, pressed, slow, given, since, turn, kind) = Default::default();
-        Self { worth, skill, been, pressed, slow, given, since, turn, least: f64::MAX, last: seen.clone(), kind }
+        let (been, pressed, slow, knows_pages, walk, idle, planned, is_there, given, since, turn, kind) =
+            Default::default();
+        Self {
+            worth,
+            skill,
+            been,
+            pressed,
+            slow,
+            knows_pages,
+            walk,
+            idle,
+            planned,
+            is_there,
+            given,
+            since,
+            turn,
+            least: f64::MAX,
+            last: seen.clone(),
+            kind,
+        }
     }
 
     /// One game from its start to its end, or to the last tick that is allowed.
@@ -859,16 +927,30 @@ impl<'a, G: Game> Play<'a, G> {
             let (before, began) = (play.last.place, run.ticks);
             // The hands are still busy with what was decided before.
             let off = explorer.policy.random.whole(0, i64::from(skill.unsure) * 2) as u32;
-            let mut played = play.meanwhile(&hands, (skill.late + off).saturating_sub(skill.unsure));
-            let mut next = play.decide(explorer, &hands)?;
+            let delay = (skill.late + off).saturating_sub(skill.unsure);
+            let mut played = play.meanwhile(&hands, delay);
+            // What is tried in the head has an interface of its own. The game that goes on keeps what has the focus there.
+            // And what the pointer points to, because looking where to aim moves it.
+            let menu = std::mem::take(&mut explorer.runner.host.menu);
+            let session = &explorer.runner.host.session;
+            let (eye, flat, aimed) = (session.controls.eye, session.controls.flat, session.aimed);
+            let next = play.decide(explorer, &hands, delay);
+            explorer.runner.host.menu = menu;
+            // Unless the time has passed in truth meanwhile, and the camera with it.
+            if !play.is_there {
+                let session = &mut explorer.runner.host.session;
+                (session.controls.eye, session.controls.flat, session.aimed) = (eye, flat, aimed);
+            }
+            let mut next = next?;
             let mistake = explorer.policy.random.chance(skill.mistakes);
             if mistake {
-                next = play.other(&play.last.clone(), &hands, &mut explorer.policy.random);
+                next = play.other(&play.last, &hands, &mut explorer.policy.random);
                 play.turn.clear();
             }
             if next.act.is_some() {
                 played.clear();
             }
+            let waits = played.len();
             next.ticks = next.ticks.max(1);
             if play.turn.is_empty() {
                 next.ticks = next.ticks.min(skill.every);
@@ -879,13 +961,21 @@ impl<'a, G: Game> Play<'a, G> {
                 play.turn = rest;
             }
             let mut ends = false;
-            for one in &played {
+            if play.is_there {
+                run.ticks += delay;
+                explorer.shared.ticks.fetch_add(delay.into(), std::sync::atomic::Ordering::Relaxed);
+            }
+            let done = if play.is_there { waits } else { 0 };
+            for one in &played[done..] {
                 let done = explorer.runner.play(one);
                 run.ticks += done.ticks;
                 explorer.shared.ticks.fetch_add(done.ticks.into(), std::sync::atomic::Ordering::Relaxed);
                 ends |= done.broken.is_some() || done.quit;
             }
             run.moves.extend(played.iter().cloned());
+            if let Some(follower) = &explorer.follower {
+                let _ = follower.send(played.clone());
+            }
             hands = played.pop().unwrap_or_default();
             let now = explorer.look_well()?;
             let deaths = now.said.deaths.unwrap_or(0).saturating_sub(first);
@@ -914,10 +1004,13 @@ impl<'a, G: Game> Play<'a, G> {
             {
                 // A menu is no part of the way, but some games are nothing else.
                 let counts = now.place.is_some() || !worth.has_places;
-                let left = if run.won { Some(0.) } else { counts.then(|| worth.left(&now, &Given::new())).flatten() };
+                let left =
+                    if run.won { Some(0.) } else { counts.then(|| worth.left(&now, &Given::default())).flatten() };
                 let come = left.map_or(0., |left| (1. - left / far).clamp(0., 1.));
                 run.way = Some(run.way.unwrap_or(0.).max(come));
             }
+            let far = now.place.zip(play.last.place).map_or(0., |(a, b)| a.distance_to(b));
+            play.idle = if far > 0.05 || now.said != play.last.said { 0 } else { play.idle + run.ticks - began };
             let is_new = now.level != play.last.level || now.said.deaths != play.last.said.deaths;
             play.last = now;
             play.go_on(is_new, run.ticks - began, &mut explorer.policy.random);
@@ -930,6 +1023,7 @@ impl<'a, G: Game> Play<'a, G> {
                 break;
             }
         }
+        run.planned = play.planned;
         Ok(run)
     }
 
@@ -997,18 +1091,46 @@ impl<'a, G: Game> Play<'a, G> {
         value - gain(said.score, before.said.score) * 60. - gain(said.progress, before.said.progress) * 2000.
     }
 
-    fn decide(&mut self, explorer: &mut Explorer<G>, hands: &Move) -> Result<Move> {
+    fn decide(&mut self, explorer: &mut Explorer<G>, hands: &Move, delay: u32) -> Result<Move> {
+        if explorer.pages.is_none() && !is_menu(&self.last) && !self.last.heard.actions.is_empty() {
+            explorer.pages = Some(self.pages(explorer));
+        }
+        if let Some(pages) = explorer.pages.as_ref().filter(|_| !self.knows_pages) {
+            self.slow.extend(pages.iter().cloned());
+            self.knows_pages = true;
+        }
         let mut way = plan(explorer.runner.game(), self.last.place, &mut explorer.policy.random);
+        self.planned |= !way.is_empty();
+        self.is_there = false;
         if way.says_how() {
             // The hands follow later, and everybody thinks of where they are then: whoever runs to an edge jumps there.
             let from = explorer.runner.moment();
-            let done = explorer.runner.play_all(&self.meanwhile(hands, self.skill.late.max(1)));
-            if done.broken.is_none() && !done.quit {
-                let there = explorer.look_well()?.place;
-                let then = plan(explorer.runner.game(), there, &mut explorer.policy.random);
+            let late = self.skill.late.max(1);
+            let (soon, rest) = split(&self.meanwhile(hands, late.max(delay)), late.min(delay));
+            let goes_on = |done: Played| done.broken.is_none() && !done.quit;
+            let mut goes = goes_on(explorer.runner.play_all(&soon));
+            // Where the hands follow in truth, which can be earlier or later than one thinks.
+            let mut there = None;
+            if delay < late {
+                there = Some(explorer.runner.moment());
+                goes &= goes_on(explorer.runner.play_all(&rest));
+            }
+            if goes {
+                let at = explorer.glance().place;
+                let then = plan(explorer.runner.game(), at, &mut explorer.policy.random);
                 way = if then.says_how() { then } else { way };
             }
-            explorer.runner.back_to(&from);
+            // Nothing is played twice for somebody who looks at nothing before the hands follow.
+            self.is_there = goes && way.is_exact() && !way.wait && way.aim.is_none() && delay > 0;
+            if self.is_there {
+                match there {
+                    Some(there) => explorer.runner.back_to(&there),
+                    None => self.is_there = goes_on(explorer.runner.play_all(&rest)),
+                }
+            }
+            if !self.is_there {
+                explorer.runner.back_to(&from);
+            }
         }
         self.decide_with(explorer, hands, &way)
     }
@@ -1035,15 +1157,36 @@ impl<'a, G: Game> Play<'a, G> {
         }
         let aim = plan.aim.and_then(|at| aimed(explorer, at, self.skill.aim));
         if plan.is_exact() || plan.says_how() {
-            return Ok(with(Move::wait(self.skill.every), plan, aim));
+            let one = with(Move::wait(self.skill.every), plan, aim);
+            // Whoever holds a key and sees that nothing comes of it lets go, and presses it again.
+            if self.idle >= IDLE && !one.held.is_empty() && !plan.wait {
+                self.idle = 0;
+                return Ok(Move { held: Vec::new(), ticks: 2, ..one });
+            }
+            return Ok(one);
+        }
+        // What the plan wants no more is let go.
+        let press = std::mem::replace(&mut self.walk.press, plan.press.clone());
+        let mut free = hands.after();
+        free.held
+            .retain(|name| !press.iter().any(|own| **own == **name) || plan.press.iter().any(|own| **own == **name));
+        if let Some(goal) = plan.go
+            && self.walk.goes_well(seen.place, goal, explorer.runner.tick())
+        {
+            return Ok(with(Move { ticks: self.skill.every, ..free }, plan, aim));
         }
         // To walk to a place needs no thinking.
         let (count, ahead) = if plan.go.is_some() { (6, 16) } else { (usize::MAX, self.skill.ahead) };
         let mut tries = if is_menu(&seen) && plan.go.is_none() {
             self.buttons(&seen, &mut explorer.policy.random)
         } else {
-            self.moves(explorer, &seen, hands, plan.go.is_none())
+            self.moves(explorer, &seen, &free, plan.go.is_none())
         };
+        if let Some((goal, at)) = plan.go.zip(seen.place)
+            && let Some(known) = self.walk.towards(goal - at)
+        {
+            tries.insert(0, Move { ticks: self.skill.every, axes: known, ..free.clone() });
+        }
         // What is tried in the head: whole turns of somebody who has come on from here, and each of these for a while.
         let mut turns: Vec<Vec<Move>> = Vec::new();
         let mut enough = f64::MIN;
@@ -1070,24 +1213,48 @@ impl<'a, G: Game> Play<'a, G> {
         }
         // Until the hands follow they go on as before.
         explorer.runner.play_all(&self.meanwhile(hands, self.skill.late.max(1)));
-        let soon = explorer.runner.moment();
+        let (from, soon) = (Arc::new(from), Arc::new(explorer.runner.moment()));
+        let desk = explorer.heads.clone();
+        desk.ask(heads.iter().map(|head| Attempt {
+            from: if head[0].act.is_some() { from.clone() } else { soon.clone() },
+            moves: head.clone(),
+            well: plan.go.is_none(),
+        }));
+        // For somebody who has a place to go to: how far it is, and for how many ticks they look ahead.
+        let way = plan.go.zip(seen.place).map(|(goal, at)| (goal, at.distance_to(goal)));
+        let long = f64::from(self.skill.late.max(1) + ahead + 1);
+        let mut best = 0.;
         let mut ends = Vec::new();
         for (i, head) in heads.iter().enumerate() {
-            explorer.runner.back_to(if head[0].act.is_some() { &from } else { &soon });
-            let played = explorer.runner.play_all(head);
-            if played.broken.is_some() || played.refused || played.quit {
-                continue;
-            }
-            let after = explorer.look_well()?;
+            let Some((after, end)) = desk.answer(explorer, i)? else { continue };
             // The first of two that are as good.
             let value = self.value(explorer, &after, plan.go, &seen) + i as f64 * 0.01;
-            ends.push((value, i, explorer.runner.moment()));
+            ends.push((value, i, end));
+            // In the middle of a blow or at a door the hands do nothing, whatever they do.
+            let still = |(own, i, _): &(f64, usize, _)| (own - *i as f64 * 0.01 - ends[0].0).abs() < 1e-3;
+            if plan.go.is_some() && i == 2 && ends.len() == 3 && after.place == seen.place && ends.iter().all(still) {
+                break;
+            }
             // It goes as well as it can, so there is no need to think of anything else.
             if i < learned && value < enough {
                 break;
             }
+            if let (Some((goal, far)), Some(from), Some(to)) = (way, seen.place, after.place) {
+                self.walk.learn(&head[0], to - from);
+                let fast = (far - to.distance_to(goal)) / long;
+                best = f64::max(best, fast);
+                // As near as somebody can come. Whoever is hurt on the way thinks of all the others too.
+                let lives = after.said.lost != Some(true) && after.said.deaths == seen.said.deaths;
+                if lives && self.walk.fast > 0. && fast > self.walk.fast * 0.85 {
+                    break;
+                }
+            }
         }
         ends.sort_by(|a, b| a.0.total_cmp(&b.0));
+        if way.is_some() {
+            // What was quick once is not for ever: a slope, mud, a fight.
+            self.walk.fast = f64::max(best, self.walk.fast * 0.9);
+        }
         let mut best = ends.first().map_or(0, |(_, i, _)| *i);
         // Whoever has learned it does not jump where nobody can land.
         let careful = explorer.policy.random.chance(self.skill.careful);
@@ -1151,6 +1318,21 @@ impl<'a, G: Game> Play<'a, G> {
             tries.extend(self.buttons(seen, &mut explorer.policy.random).into_iter().take(2));
         }
         tries
+    }
+
+    /// Keys that only open a page, such as the pause. Nobody who plays has a use for them, and a world that stands still
+    /// looks better than one that strikes. What is wanted of a page a plan says, or whoever has learned it.
+    fn pages(&self, explorer: &mut Explorer<G>) -> Vec<String> {
+        let from = explorer.runner.moment();
+        let keys =
+            self.last.heard.actions.iter().filter(|name| !super::policy::ends(name) && !self.slow.contains(name));
+        let opens = |name: &&String| {
+            explorer.runner.play(&Move { taps: vec![name.as_str().into()], ..Move::wait(12) });
+            let is_page = explorer.look().is_ok_and(|now| is_menu(&now));
+            explorer.runner.back_to(&from);
+            is_page
+        };
+        keys.filter(opens).cloned().collect()
     }
 
     /// Something else than this.

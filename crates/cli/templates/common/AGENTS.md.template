@@ -34,6 +34,7 @@ which your program may ask permission once.
 | What can I write here? | `agentengine describe character`, `describe Step`, `describe Step sound`; `describe scenes`, `keys`, `assets` |
 | What does this game have? | `agentengine describe`: its commands, its state, its components. `agentengine state` |
 | How does it move? | `agentengine film "press space; step 40"`: a jump, a blow, an effect as one strip of pictures. A `shot` misses it |
+| How does a level play? | `agentengine watch --scene NAME`: a bot plays it once and tells what happened, with pictures. `--games 8`: how often it is won |
 | What has just happened? | `agentengine film --last 10s`, also when a person has played it in the window. `--clip` makes a video, `back 5s` goes back there |
 | What happened, and why? | `agentengine log`, `step 60 --watch PATH`, `agentengine doctor` when nothing works |
 | How is a command called? | `agentengine help`, `agentengine help shot` |

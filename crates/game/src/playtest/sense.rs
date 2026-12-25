@@ -1,9 +1,9 @@
 //! What a bot sees of a state that it knows nothing about: small facts by their paths, such as `door/open` is true.
+use super::{HashMap, HashSet};
 use crate::base::Base;
 use crate::game::Game;
 use agentengine_reflect::{Kind, Reflect, Value, variant};
 use agentengine_world::{Transform, Transform2, World};
-use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, RwLock};
 
 /// The value of a fact. Large numbers are only told apart by their size.
@@ -26,7 +26,7 @@ const MOST: usize = 4096;
 const DEEP: usize = 7;
 
 /// All paths that were ever seen, shared by the bots.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Paths {
     ids: HashMap<String, Id>,
     pub names: Vec<String>,
@@ -143,7 +143,13 @@ fn code(value: &Value) -> Option<Code> {
 
 impl Eyes {
     pub fn new(paths: Arc<RwLock<Paths>>, base: &Base) -> Self {
-        Self { paths, known: HashMap::new(), told: HashSet::new(), own: own_components(base), path: String::new() }
+        Self {
+            paths,
+            known: HashMap::default(),
+            told: HashSet::default(),
+            own: own_components(base),
+            path: String::new(),
+        }
     }
 
     fn id(&mut self) -> Option<Id> {
@@ -272,7 +278,7 @@ impl Eyes {
                 });
             } else {
                 // How many of them are how.
-                let mut sums: HashMap<String, i64> = HashMap::new();
+                let mut sums: HashMap<String, i64> = HashMap::default();
                 world.each_named(name, &mut |_, item| {
                     item.each_part(&mut |part| match part.item.to_value() {
                         Value::Bool(true) => *sums.entry(part.key.to_owned()).or_default() += 1,

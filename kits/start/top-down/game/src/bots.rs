@@ -143,10 +143,10 @@ impl State {
 
 #[cfg(test)]
 mod tests {
-    use super::super::nights::{Run, TABLE};
+    use super::super::nights::TABLE;
     use super::super::ranger::GIFTS;
     use super::*;
-    use crate::kit::{enemy::Mind, menus, saves};
+    use crate::kit::{menus, saves};
     use agentengine_game::Play;
 
     /// A game before the evening of a night, as if the ranger had come through all before with the usual gifts.
@@ -266,64 +266,5 @@ mod tests {
         play.game_mut().deal();
         assert!(play.game().run.cards.is_empty(), "the ranger has everything");
         play.step(20).check()
-    }
-
-    /// How whole games go: `cargo test --release diary -- --ignored --nocapture`. `LEVEL=0` is the easy one, `GAMES=20`
-    /// plays more of them, `NIGHT=5` begins on the fifth day. `SHOTS=folder EVERY=10` takes pictures of the first one.
-    #[test]
-    #[ignore]
-    fn diary() {
-        fn number(name: &str, or: u32) -> u32 {
-            std::env::var(name).ok().and_then(|own| own.parse().ok()).unwrap_or(or)
-        }
-        each(1..=u64::from(number("GAMES", 8)), |seed| {
-            let mut play = before(number("NIGHT", 1), number("LEVEL", 1), seed)?;
-            play.game_mut().run.ticks = 0;
-            let (mut last, mut tries) = (String::new(), 1);
-            for tick in 0..60 * 60 * 30 {
-                if play.game().menus.is_over() && play.game().run.phase != Phase::Dawn && tries < 9 {
-                    tries += 1;
-                    play.step(90).send(Command::Menu(menus::Command::Retry)).step(60);
-                    play.game_mut().run.pilot = 0;
-                    if play.game().run.level.is_empty() {
-                        play.send(Command::Pick(number("LEVEL", 1)));
-                    }
-                }
-                let skill = number("SKILL", 15);
-                if play.game().run.pilot != skill {
-                    // Another try is not the same again, as with a person.
-                    (play.game_mut().run.pilot, play.game_mut().run.random) = (skill, Random::new(seed * 100 + tries));
-                }
-                play.step(1);
-                let (game, run) = (play.game(), &play.game().run);
-                let left = game.player().and_then(|who| game.world.get::<Health>(who)).map_or(0., Health::left);
-                let (now, is_over) = (format!("night {} {:?}", run.night, run.phase), game.menus.is_over());
-                if now != last || is_over {
-                    let (fire, fence, seconds) = (game.fuel() * 100., game.whole_fences(), tick / 60);
-                    let Run { wood, herbs, felled, .. } = run;
-                    print!("{seed} {seconds:>5} s  {now:<14} health {left:>4.0}  fire {fire:>3.0}  wood {wood}  ");
-                    let end = if is_over { format!("END of try {tries} {:?}", run.gifts) } else { String::new() };
-                    println!("herbs {herbs}  felled {felled}  fence {fence:.2} {end}");
-                    last = now;
-                }
-                if run.phase == Phase::Night && run.ticks > 60 * 120 && tick % 1200 == 0 {
-                    // Something is wrong when a night takes so long.
-                    for (foe, own) in game.world.all::<Enemy>().filter(|(_, own)| own.mind != Mind::Down) {
-                        println!("  {seed} waits for {:.1?} {:?}", game.at(Some(foe)), own.mind);
-                    }
-                }
-                let is_end = is_over && (tries == 9 || run.phase == Phase::Dawn);
-                if let Some(folder) = std::env::var_os("SHOTS")
-                    .filter(|_| seed == 1 && (tick % (number("EVERY", 10) * 60) == 0 || is_over))
-                {
-                    play.shot(std::path::Path::new(&folder).join(format!("{tick:05}.png")))?;
-                }
-                if is_end {
-                    println!("{seed} is over after {tries} tries and {} s", tick / 60);
-                    break;
-                }
-            }
-            Ok(())
-        });
     }
 }

@@ -7,7 +7,9 @@
 //! ([`checks`]). In the end bots of several skills play to win ([`skill`]).
 mod archive;
 mod checks;
+mod diary;
 mod explore;
+mod heads;
 mod map;
 pub(crate) mod moves;
 mod player;
@@ -20,6 +22,7 @@ mod skill;
 #[cfg(test)]
 mod tests;
 mod values;
+pub(crate) mod watch;
 
 use crate::base::Base;
 use crate::brief;
@@ -41,6 +44,11 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
+
+/// Maps that give their parts in the same order each time, or two runs of the same bot would not do the same.
+type Order = std::hash::BuildHasherDefault<std::hash::DefaultHasher>;
+type HashMap<K, V> = std::collections::HashMap<K, V, Order>;
+type HashSet<T> = std::collections::HashSet<T, Order>;
 
 /// What the command line wants to know.
 #[derive(Clone, Debug)]
@@ -68,6 +76,8 @@ pub struct Options {
     pub pictures: bool,
     /// Write the best game that was won into this file, as a recording or a script for `agentengine test`.
     pub keep: Option<PathBuf>,
+    /// Tell one game, or how often it is won, and look for nothing.
+    pub watch: Option<watch::Wish>,
 }
 
 impl Default for Options {
@@ -88,6 +98,7 @@ impl Default for Options {
             limit: None,
             pictures: true,
             keep: None,
+            watch: None,
         }
     }
 }
@@ -116,6 +127,7 @@ impl Options {
             limit: value["limit"].as_u64().map(|n| n as u32),
             pictures: value["pictures"] != false,
             keep: word("keep").map(PathBuf::from),
+            watch: watch::Wish::read(&value["watch"])?,
         })
     }
     /// Half of the processor, so that whoever works beside it does not notice much.
@@ -195,7 +207,16 @@ fn root<G: Game>(
     rules: &Rules,
     paths: &Arc<RwLock<Paths>>,
 ) -> Result<(Root, Arc<Node<G>>)> {
-    let mut runner = Runner::<G>::begin(base.clone(), root.scene.as_deref(), root.seed)?;
+    let runner = Runner::<G>::begin(base.clone(), root.scene.as_deref(), root.seed)?;
+    rooted(runner, (number, root), rules, paths)
+}
+/// The same, with a game that has begun already.
+fn rooted<G: Game>(
+    mut runner: Runner<G>,
+    (number, root): (usize, Root),
+    rules: &Rules,
+    paths: &Arc<RwLock<Paths>>,
+) -> Result<(Root, Arc<Node<G>>)> {
     let mut eyes = Eyes::new(paths.clone(), runner.host.session.base());
     // The first ticks make the ground solid and the like. Nobody wants to do that again each time that they go back.
     let start = runner.moment();
@@ -217,16 +238,21 @@ fn root<G: Game>(
     Ok((root, node))
 }
 
-/// Play the game in all ways, and tell what came out.
-pub fn playtest<G: Game>(folder: &Path, options: &Options) -> Result<Value> {
-    let began = Instant::now();
-    let share = |part: f64| began + Duration::from_secs_f64(options.seconds * part);
-    let jobs = options.bots();
+/// What the bots know before they begin.
+struct Ground<G: Game> {
+    settings: Settings,
+    base: Base,
+    rules: Rules,
+    paths: Arc<RwLock<Paths>>,
+    first: Runner<G>,
+}
+
+/// Read the files, begin a first game, and learn from it what counts.
+fn ground<G: Game>(folder: &Path, options: &Options) -> Result<Ground<G>> {
     let settings = Settings::of::<G>();
     // As at any other start.
     crate::files::Files::new(folder, &settings.tables).read(true);
     let base = Base::open::<G>(folder)?;
-    let names = base.names::<G>();
     let paths: Arc<RwLock<Paths>> = Arc::default();
     let first = Runner::<G>::begin(base.clone(), options.scene.as_deref(), options.seed)?;
     let mut rules = Rules::default();
@@ -249,6 +275,16 @@ pub fn playtest<G: Game>(folder: &Path, options: &Options) -> Result<Value> {
     if let Ok(mut paths) = paths.write() {
         paths.without.extend(rules.deaths.iter().map(|rule| rule.path.clone()));
     }
+    Ok(Ground { settings, base, rules, paths, first })
+}
+
+/// Play the game in all ways, and tell what came out.
+pub fn playtest<G: Game>(folder: &Path, options: &Options) -> Result<Value> {
+    let began = Instant::now();
+    let share = |part: f64| began + Duration::from_secs_f64(options.seconds * part);
+    let jobs = options.bots();
+    let Ground { settings, base, rules, paths, first } = ground::<G>(folder, options)?;
+    let names = base.names::<G>();
     if let Some((key, all)) = &options.compare {
         values::can_compare(&base, &settings.tables, (key, all), first.game())?;
     }
@@ -430,7 +466,7 @@ fn check<G: Game>(
 ) -> Result<()> {
     enum Job<G: Game> {
         Broken(String),
-        Trap(std::collections::HashSet<(u64, Option<[i32; 3]>)>, Vec<Arc<Node<G>>>),
+        Trap(HashSet<(u64, Option<[i32; 3]>)>, Vec<Arc<Node<G>>>),
         Again(Arc<Node<G>>),
         Growth(Arc<Node<G>>, bool),
         Slow,
@@ -567,7 +603,10 @@ fn runs<G: Game>(
 
 /// For the program of a game: one line of JSON.
 pub fn program<G: Game>(folder: &Path, text: &str) -> Value {
-    let done = Options::read(text).and_then(|options| playtest::<G>(folder, &options));
+    let done = Options::read(text).and_then(|options| match &options.watch {
+        Some(wish) => watch::watch::<G>(folder, &options, wish),
+        None => playtest::<G>(folder, &options),
+    });
     done.unwrap_or_else(|fault| json!({"fault": fault.to_string()}))
 }
 

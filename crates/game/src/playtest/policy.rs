@@ -1,12 +1,12 @@
 //! What a bot does that knows nothing: it goes on in one direction for a while, tries keys, points and buttons, and
 //! does not forget to wait now and then.
+use super::HashMap;
 use super::archive::Seen;
 use super::moves::{Move, Name};
 use crate::controls::Heard;
 use agentengine_core::Vec2;
 use agentengine_ui::{Act, Role};
 use agentengine_world::Random;
-use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -29,6 +29,8 @@ pub struct Keys {
     jobs: usize,
     /// The seconds that all of them have waited for ticks that took long.
     waited: f64,
+    /// Nobody looks at a clock, so that the same bot does the same each time.
+    pub timeless: bool,
 }
 #[derive(Clone, Copy, Default)]
 struct Key {
@@ -48,7 +50,7 @@ impl Key {
 }
 impl Keys {
     pub fn new(jobs: usize) -> Self {
-        Self { all: HashMap::new(), began: Instant::now(), jobs, waited: 0. }
+        Self { all: HashMap::default(), began: Instant::now(), jobs, waited: 0., timeless: false }
     }
     pub fn is_slow(&self, name: &str) -> bool {
         self.all.get(name).is_some_and(Key::is_slow)
@@ -58,6 +60,7 @@ impl Keys {
     }
     /// It was used, and that was its longest tick.
     pub fn took(&mut self, name: &Name, slowest: Duration) {
+        let slowest = if self.timeless { Duration::ZERO } else { slowest };
         let key = self.all.entry(name.clone()).or_default();
         key.tries += 1.;
         key.seconds += (slowest.as_secs_f64() - key.seconds) / key.tries.min(10.);
@@ -88,6 +91,7 @@ impl Policy {
     /// Whether the last move has led to something new, and how long its longest tick took.
     pub fn learn(&mut self, new: bool, slowest: Duration) {
         let Ok(mut keys) = self.keys.lock() else { return };
+        let slowest = if keys.timeless { Duration::ZERO } else { slowest };
         for name in self.last.taps.iter().chain(&self.last.held) {
             let took = slowest.as_secs_f64();
             let key = keys.all.entry(name.clone()).or_default();

@@ -11,15 +11,15 @@ agentengine restart "step 20; state player; shot"   # after a change of the code
 agentengine film "send jump; step 60"               # what moves, large, as one strip of pictures
 agentengine film --last 10s --clip                  # what has just happened, whoever played, and a video of it
 agentengine test && agentengine playtest            # its tests; bots play it: crashes, dead ends, how hard it is
+agentengine watch                                   # one bot plays it once, and tells what happened, with pictures
 ```
 
 `agentengine help` is the page to read, and `help NAME` has the details. A step such as `step 60` is a command too.
 
 ## As tools of an agent
 
-`agentengine mcp` has the same abilities as eight tools (`game`, `play`, `look`, `picture`, `kits`, `recipes`, `check`,
-`test`). Pictures come back as pictures, and the commands of the game with its start. It ends the games that it started,
-except those in a window, when the client goes.
+`agentengine mcp` has the same abilities as nine tools. Pictures come back as pictures, and the commands of the game
+with its start. It ends the games that it started, except those in a window, when the client goes.
 
 `new` writes `.mcp.json` (Claude Code), `.cursor/mcp.json` and `.codex/config.toml` (read in a folder that Codex trusts),
 and `agentengine mcp --setup` does it elsewhere, such as at the top of a larger repository. What others have written into

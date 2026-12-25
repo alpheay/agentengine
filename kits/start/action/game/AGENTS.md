@@ -59,7 +59,7 @@ Bone King.
     agentengine motion "hold shift; axis ahead 1; step 90; press dodge; step 60" --check
     agentengine critic                                   # what a player would criticise
 
-For whoever changes a floor: `HERO=mage SCENE=crypt LEVEL=Hard SHOTS=.x/shots cargo test --release -- --ignored
---nocapture watch` lets the bot play it, with a picture every six seconds. With `rates` in place of `watch` a
-beginner, an average and a good player show how often they win and where they fall (`SCENE=throne LEVEL=Hard
-SKILL=average` for some of them).
+For whoever changes a floor or a number of `assets/rules.toml`:
+
+    agentengine watch --scene crypt --set choice/hero=mage --set choice/level=hard     # one game as a diary, with pictures
+    agentengine watch --scene crypt,throne --skill all --set choice/hero=knight,mage --games 4 --time 5m     # who wins

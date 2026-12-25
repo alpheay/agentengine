@@ -1,6 +1,7 @@
 //! Many bots at once that look for everything that a game has. Each goes back to a state that promises something new,
 //! plays on from there for a few moves, and tells the others what it has seen.
 use super::archive::{Archive, Grid, Key, Node, Seen, Visit};
+use super::heads::Heads;
 use super::moves::Move;
 use super::player::{self, Votes, Who};
 use super::policy::{Keys, Policy, is_menu};
@@ -8,13 +9,14 @@ use super::rules::Rules;
 use super::runner::{Played, Pulse, Runner};
 use super::sense::{Eyes, Paths, things};
 use super::skill::{Play, SKILLS, Worth};
+use super::{HashMap, HashSet};
 use crate::base::{self, Base};
 use crate::bot::{Bot, Plan, Said, position};
 use crate::game::Game;
 use agentengine_core::{Aabb, Fault, Result, Vec2, Vec3};
 use agentengine_scene::Origin;
 use agentengine_world::{Entity, Random, World};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
@@ -214,6 +216,12 @@ pub struct Explorer<'a, G: Game> {
     played: (u64, u64),
     /// The game knows what to do, at least in some states.
     plans: bool,
+    /// Somebody who follows a game while it is played gets what the hands do.
+    pub follower: Option<std::sync::mpsc::Sender<Vec<Move>>>,
+    /// Keys that only open a page, once somebody has asked.
+    pub pages: Option<Vec<String>>,
+    /// Where others can help it to think.
+    pub heads: Arc<Heads<G>>,
 }
 
 /// So that the same mistake with other numbers counts once.
@@ -246,9 +254,12 @@ impl<'a, G: Game> Explorer<'a, G> {
             policy: Policy::new(Random::new(seed), shared.keys.clone()),
             grid: Arc::default(),
             visits: Vec::new(),
-            known: HashMap::new(),
+            known: HashMap::default(),
             played: (0, 0),
             plans: false,
+            follower: None,
+            pages: None,
+            heads: Arc::default(),
         })
     }
 
@@ -269,6 +280,14 @@ impl<'a, G: Game> Explorer<'a, G> {
             widgets,
             heard: Arc::new(self.runner.heard()),
         })
+    }
+
+    /// Only where it is and what counts, for whoever tries out where a key leads to.
+    pub fn glance(&self) -> Seen {
+        let who = self.shared.who.read().ok().and_then(|who| who.clone());
+        let place = who.and_then(|(who, _)| who.place(self.runner.game()));
+        let (said, own) = ask(self.runner.game(), &self.shared.rules, place);
+        Seen { place: own.or(place), said, ..Seen::default() }
     }
 
     /// The same with all things that are there. It takes longer.
@@ -332,8 +351,15 @@ impl<'a, G: Game> Explorer<'a, G> {
 
     /// Play on from one state after the other, until the time is over.
     pub fn explore(&mut self, until: Instant) {
+        self.explore_for(u32::MAX, until);
+    }
+    /// Go back and on again so many times, if there is time for that.
+    pub fn explore_for(&mut self, tries: u32, until: Instant) {
         let mut since = Instant::now();
-        while Instant::now() < until {
+        for _ in 0..tries {
+            if Instant::now() >= until {
+                break;
+            }
             let fits = self.visits.len() < TOGETHER || self.tell();
             let node = {
                 let Ok(mut archive) = self.shared.archive.lock() else { return };

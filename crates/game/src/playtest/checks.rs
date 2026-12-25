@@ -4,13 +4,14 @@ use super::explore::{Explorer, Shared, name_of};
 use super::moves::Move;
 use super::policy::is_menu;
 use super::runner::{Moment, Runner};
+use super::{HashMap, HashSet};
 use crate::crash::guard;
 use crate::game::Game;
 use agentengine_core::{Fault, Result, Tick, Vec3};
 use agentengine_reflect::{Kind, Reflect, Value, diff, state_hash, variant};
 use agentengine_sim::Simulation;
 use agentengine_world::World;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -231,7 +232,7 @@ fn spot(key: &Key) -> Spot {
 /// Groups of situations that lead to each other and to nothing else, although there is much else.
 pub fn suspects<G: Game>(shared: &Shared<G>) -> Vec<(HashSet<Spot>, Vec<Arc<Node<G>>>)> {
     let Ok(archive) = shared.archive.lock() else { return Vec::new() };
-    let mut numbers: HashMap<Spot, usize> = HashMap::new();
+    let mut numbers: HashMap<Spot, usize> = HashMap::default();
     let mut cells: Vec<Vec<u32>> = Vec::new();
     for (i, cell) in archive.cells.iter().enumerate() {
         let next = numbers.len();
@@ -246,10 +247,10 @@ pub fn suspects<G: Game>(shared: &Shared<G>) -> Vec<(HashSet<Spot>, Vec<Arc<Node
     let said = |cell: u32| &archive.cells[cell as usize].node.seen.said;
     let is_over = |cell: u32| said(cell).won == Some(true) || said(cell).lost == Some(true);
     let goes_on: Vec<bool> = cells.iter().map(|all| all.iter().any(|cell| !is_over(*cell))).collect();
-    let mut ways: Vec<HashSet<usize>> = vec![HashSet::new(); cells.len()];
+    let mut ways: Vec<HashSet<usize>> = vec![HashSet::default(); cells.len()];
     let mut tries = vec![0; cells.len()];
     // Where somebody has won, which is no trap.
-    let mut goals = HashSet::new();
+    let mut goals = HashSet::default();
     for ((start, end), (count, _)) in &archive.edges {
         let (from, to) = (of(*start), of(*end));
         if is_over(*start) && goes_on[from] {
@@ -353,7 +354,7 @@ pub fn trap<G: Game>(
     };
     let limit = spots.len() * 3 + 12;
     let (mut runs, mut ticks) = (0, 0);
-    let (mut falls, mut keys) = (true, HashSet::new());
+    let (mut falls, mut keys) = (true, HashSet::default());
     let mut last = nodes[0].seen.clone();
     // Not less than this, or it is only a suspicion.
     while runs < 24 {

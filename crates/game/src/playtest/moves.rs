@@ -79,11 +79,16 @@ pub fn script(moves: &[Move]) -> String {
             steps.push(format!("axis {} {value}", quoted(name)));
         }
         steps.extend(one.held.iter().filter(|name| !hands.held.contains(name)).map(|name| format!("hold {name}")));
-        steps.extend(one.taps.iter().map(|name| format!("press {name}")));
+        // `press` lets a tick pass, and all of these are down in the same one.
+        if let Some((last, more)) = one.taps.split_last() {
+            steps.extend(more.iter().map(|name| format!("hold {name}")));
+            steps.push(format!("press {last}"));
+            steps.extend(more.iter().map(|name| format!("release {name}")));
+        }
         if !steps.is_empty() {
             let _ = write!(out, "{}; ", steps.join("; "));
         }
-        waits = one.ticks;
+        waits = one.ticks.max(1) - u32::from(!one.taps.is_empty());
         hands = Move { axes: one.axes.clone(), held: one.held.clone(), ..Move::default() };
     }
     if waits > 0 {
@@ -101,8 +106,12 @@ fn moves_are_steps_of_a_script() {
         walk.clone(),
         Move { taps: vec!["jump".into()], held: vec!["mouse left".into()], ..walk.clone() },
         Move { point: Some(Vec2::new(3., 4.5)), axes: vec![("pad left x".into(), -0.5)], ..Move::wait(2) },
+        // Two keys go down in the same tick.
+        Move { taps: vec!["jump".into(), "strike".into()], ..Move::wait(3) },
     ];
-    let expected = "act title/play click; step 1\naxis walk 1; step 20\nhold mouse left; press jump; step 10\n\
-                    axis walk 0; release mouse left; input pointer 3 4.5; axis \"pad left x\" -0.5; step 2\n";
+    // `press` takes one of the ticks.
+    let expected = "act title/play click; step 1\naxis walk 1; step 20\nhold mouse left; press jump; step 9\n\
+                    axis walk 0; release mouse left; input pointer 3 4.5; axis \"pad left x\" -0.5; step 2\n\
+                    axis \"pad left x\" 0; hold jump; press strike; release jump; step 2\n";
     assert_eq!(script(&moves), expected);
 }

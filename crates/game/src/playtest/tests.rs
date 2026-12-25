@@ -1,5 +1,5 @@
 //! Small levels with one mistake each, and one without.
-use super::{Options, playtest};
+use super::{Options, playtest, program};
 use crate::prelude::*;
 use agentengine_reflect::Value;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
@@ -418,5 +418,116 @@ fn each_mistake_is_found() {
         // Each can be repeated, and a crash in a few steps.
         assert!(first["file"].is_string() || kind == "never won" || kind == "no effect", "{first}");
         assert!(kind != "crash" || first["more"][0].as_str().unwrap().starts_with("after "), "{first}");
+    }
+}
+
+/// What `agentengine watch` asks for.
+fn watched(level: &str, more: Value, folder: &std::path::Path) -> Value {
+    let mut options = json!({"time": 1, "scene": level, "pictures": false, "watch": {"time": 20, "scenes": [level]}});
+    for (key, value) in more.as_object().into_iter().flatten() {
+        options["watch"][key] = value.clone();
+    }
+    program::<Hop>(folder, &options.to_string())
+}
+fn text(told: &Value) -> String {
+    told["text"].as_array().unwrap().iter().map(|line| line.as_str().unwrap()).collect::<Vec<_>>().join("\n")
+}
+
+#[test]
+fn a_game_is_told_as_it_was() {
+    let folder = tempfile::tempdir().unwrap();
+    let told = watched("plan", json!({}), folder.path());
+    let said = text(&told);
+    assert!(told["won"] == true && told["same"] == true && said.contains("won in 0:0"), "{said}");
+    // The same seed is the same game, whoever helps to think.
+    let again = text(&watched("plan", json!({}), folder.path()));
+    assert_eq!(said, again);
+    // The script leads to the same end, and what is told of a tick is what is there then.
+    let script = std::fs::read_to_string(folder.path().join(told["script"].as_str().unwrap())).unwrap();
+    assert!(script.contains("agentengine run --scene plan .x/watch/plan-good-1.play"), "{script}");
+    let last = told["lines"].as_array().unwrap().last().unwrap();
+    assert!(last["what"].as_str().unwrap().contains("won") && last["tick"] == told["ticks"], "{last}");
+}
+
+#[test]
+fn games_of_several_kinds_are_counted() {
+    let folder = tempfile::tempdir().unwrap();
+    let told = watched("plan", json!({"games": 3, "skills": ["good"], "set": [["deaths", ["0", "7"]]]}), folder.path());
+    let rows = told["rows"].as_array().unwrap();
+    assert_eq!((rows.len(), &told["games"], &told["missing"]), (2, &json!(6), &json!(0)), "{}", text(&told));
+    assert!(rows.iter().all(|row| row["seeds"]["won"] == json!([1, 2, 3])), "{told}");
+    let fault = program::<Hop>(folder.path(), &json!({"watch": {"set": [["deahts", ["1"]]]}}).to_string());
+    assert!(fault["fault"].as_str().unwrap().contains("deahts"));
+}
+
+/// Somebody who walks past a mark with a camera above, and looks where the pointer is.
+#[derive(Clone, Reflect)]
+struct Walk {
+    world: World,
+    /// Of all places that it has looked at, so that one wrong tick is seen in the end.
+    looks: Vec3,
+    ticks: u32,
+}
+#[derive(Clone, Reflect)]
+enum Go {
+    Walk(f32),
+    Look(Vec3),
+}
+impl Game for Walk {
+    const NAME: &str = "walk";
+    type Command = Go;
+    fn settings(settings: &mut Settings) {
+        settings.bindings.axis("walk", ["a/d"]);
+    }
+    fn new(start: &mut Start) -> Result<Self> {
+        let mut world = start.world();
+        let (hero, eye) = (world.spawn("hero"), world.spawn("eye"));
+        world.with(hero, Transform::default());
+        let above = Transform::at(Vec3::new(0., 10., 6.)).look_at(Vec3::ZERO);
+        world.with(eye, above).with(eye, Camera::fov(50.));
+        Ok(Self { world, looks: Vec3::ZERO, ticks: 0 })
+    }
+    fn controls(&self, controls: &Controls, commands: &mut Vec<Go>) {
+        commands.push(Go::Walk(controls.axis("walk")));
+        commands.extend(controls.ground(0.).map(Go::Look));
+    }
+    fn step(&mut self, step: &mut Step<Go>) {
+        self.ticks += 1;
+        for command in step.commands {
+            match command {
+                Go::Look(at) => self.looks += *at,
+                Go::Walk(by) => {
+                    for name in ["hero", "eye"] {
+                        let place = self.world.find(name).and_then(|one| self.world.get_mut::<Transform>(one));
+                        place.into_iter().for_each(|place| place.position.x += by * 0.1);
+                    }
+                }
+            }
+        }
+    }
+    fn world(&self) -> Option<&World> {
+        Some(&self.world)
+    }
+    fn playtest(&self, bot: &mut Bot) {
+        let Some(hero) = self.world.find("hero") else { return };
+        bot.player(hero, &self.world);
+        bot.won(self.ticks > 300);
+        bot.plan(|bot| {
+            bot.push("walk", if self.ticks % 120 < 90 { 1. } else { -1. });
+            // Now and then, so that it thinks with the pointer and without it.
+            if self.ticks % 50 > 25 {
+                bot.aim(Vec3::new(4., 0., -2.));
+            }
+        });
+    }
+}
+
+#[test]
+fn whoever_aims_with_a_camera_that_moves_plays_the_same_a_second_time() {
+    let folder = tempfile::tempdir().unwrap();
+    for skill in ["beginner", "average", "good"] {
+        let options = json!({"time": 1, "pictures": false, "watch": {"time": 20, "skills": [skill]}});
+        let told = program::<Walk>(folder.path(), &options.to_string());
+        assert!(told["won"] == true && told["same"] == true, "{skill}: {}", text(&told));
     }
 }

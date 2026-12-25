@@ -70,11 +70,13 @@ pub struct Filming {
     pub pick: Pick,
     /// How many ticks it will be, if somebody knows it. Of a long time not each is looked at.
     pub ticks: u64,
+    /// What to write below the picture of a tick, instead of how late it is.
+    pub says: Vec<(u64, String)>,
 }
 impl Default for Filming {
     fn default() -> Self {
         let pick = Pick::Most(FRAMES);
-        Self { sight: Sight::Game, overlays: Vec::new(), around: None, whole: false, pick, ticks: 0 }
+        Self { sight: Sight::Game, overlays: Vec::new(), around: None, whole: false, pick, ticks: 0, says: Vec::new() }
     }
 }
 
@@ -145,7 +147,7 @@ fn hero(world: &World, sight: &Sight) -> Option<Entity> {
 impl<G: Game> Film<G> {
     fn wants(&self, tick: u64) -> bool {
         match &self.wish.pick {
-            Pick::At(ticks) => ticks.contains(&tick),
+            Pick::At(ticks) => ticks.contains(&tick) && self.moments.iter().all(|one| one.tick != tick),
             _ => self.ticks.is_multiple_of(self.stride),
         }
     }
@@ -486,6 +488,14 @@ impl<G: Game> Host<G> {
         Ok(())
     }
 
+    /// After a tick that was no [`step`](Self::step), such as one of a bot that goes back in time.
+    pub fn film_now(&mut self) {
+        if let Some(mut film) = self.film.take() {
+            film.after(self);
+            self.film = Some(film);
+        }
+    }
+
     /// The strip of what has happened since [`film`](Self::film).
     pub fn filmed(&mut self) -> Result<Strip> {
         let mut film = self.film.take().ok_or_else(|| Fault::new("nobody has begun to film"))?;
@@ -559,7 +569,9 @@ impl<G: Game> Host<G> {
             let shot = Shot { part: Some(part(windows[*i], cell, zoom, film.size)), ..shot.clone() };
             let picture = self.at(moment, |host| host.take(&shot))?;
             let seconds = moment.after as f64 * Tick::DT;
-            cells.push((picture, format!("tick {}  +{seconds:.2} s", moment.tick)));
+            let said = film.wish.says.iter().find(|(tick, _)| *tick == moment.tick);
+            let late = |tick| format!("tick {tick}  +{seconds:.2} s");
+            cells.push((picture, said.map_or_else(|| late(moment.tick), |(tick, text)| format!("{tick}  {text}"))));
             frames.push((moment.tick, moment.after));
         }
         let picture = together(&cells, columns, self.composer.fonts()?)?;
@@ -620,6 +632,7 @@ impl<G: Game> Host<G> {
             whole: args["whole"] == true,
             pick,
             ticks: args["ticks"].as_u64().unwrap_or(0),
+            says: Vec::new(),
         })
     }
 

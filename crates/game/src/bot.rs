@@ -30,6 +30,8 @@ pub(crate) struct Said {
     pub progress: Option<f64>,
     pub player: Option<Entity>,
     pub values: BTreeMap<String, f64>,
+    /// What the game tells of itself, for as long as it is so.
+    pub tells: Vec<String>,
 }
 
 /// What a player would do now.
@@ -92,6 +94,12 @@ impl Bot {
     /// Another number for the report, such as the health that is left.
     pub fn value(&mut self, name: &str, value: impl Into<f64>) {
         self.said.values.insert(name.into(), value.into());
+    }
+    /// Something that is so now, in a few words: `bot.tell("the boss is awake")`. `agentengine watch` writes a line when
+    /// it begins, with the tick and the place, and takes a picture of it. Without this it tells what the numbers here,
+    /// `step.log` and the state say by themselves.
+    pub fn tell(&mut self, what: impl Into<String>) {
+        self.said.tells.push(what.into());
     }
     /// Whom the player moves. The bots find that out by themselves in most games.
     pub fn player(&mut self, entity: Entity, world: &World) {

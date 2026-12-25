@@ -49,27 +49,22 @@ fn everybody_comes_around_every_course() -> Result<()> {
     })
 }
 
-/// Three people with keys, who look at the next ring: how many ticks late they are, how far beside its middle they aim (1
-/// is the ring itself), and for how much of the time they think of the boost.
-const HANDS: [(&str, usize, f64, f64); 3] =
-    [("beginner", 15, 0.7, 0.2), ("average", 10, 0.5, 0.5), ("good", 5, 0.25, 1.)];
-
-/// A whole race of one of them. What comes back is its place, and a line for a table.
-fn race(course: &str, class: usize, (name, late, beside, boosts): (&str, usize, f64, f64)) -> Result<(usize, String)> {
+/// A whole race of a good player with keys, who is five ticks late and aims a little beside the middle of the rings. What
+/// comes back is the place, and a line about it.
+fn race(course: &str, class: usize) -> Result<(usize, String)> {
     let (mut play, player) = begin(course, class)?;
-    let mut wishes = std::collections::VecDeque::from(vec![Wish::default(); late]);
+    let mut wishes = std::collections::VecDeque::from(vec![Wish::default(); 5]);
     while !play.game().race.is_over(&play.game().world) && play.game().race.clock < 400. {
         let race = &play.game().race;
         let line = Vec2::new(real::cos(race.clock * 0.7) as f32, real::sin(race.clock * 1.1) as f32);
-        let thinks = (race.clock * 0.21).fract() < boosts;
-        let far = f64::from(race.radius) * beside;
+        let far = f64::from(race.radius) * 0.25;
         let (world, own) = (&play.game().world, flyer(&play, player));
         let (ship, place) =
             (world.get::<Flight>(player).expect("a ship"), world.get::<Transform>(player).expect("a place"));
         // Right before a ring they look at the one after it.
         let next = own.next + usize::from(race.metres(own.next) - own.way < 16.);
         let goal = race.way.spot(race.metres(next), line * far).position;
-        let boost = race.wish(world, player, Vec2::ZERO, thinks).is_some_and(|wish| wish.boost);
+        let boost = race.wish(world, player, Vec2::ZERO, true).is_some_and(|wish| wish.boost);
         wishes.push_back(Wish { boost, ..ship.toward(place, goal) });
         let wish = wishes.pop_front().unwrap_or_default();
         // A key is down or not.
@@ -77,26 +72,9 @@ fn race(course: &str, class: usize, (name, late, beside, boosts): (&str, usize, 
         play.axis("steer", key(wish.turn.y)).axis("climb", key(wish.turn.x));
         if wish.boost { play.hold("boost") } else { play.release("boost") }.step(1);
     }
-    let (game, Flyer { done, missed, crashes, perfect, .. }) = (play.game(), flyer(&play, player));
-    let (place, class, seconds) = (game.race.place(), &RULES.classes[class].name, done.unwrap_or(999.));
-    let gaps = game.race.gaps(&game.world);
-    let line = format!("{seconds:.1} s, {missed} missed, {crashes} crashes, {perfect} in the middle | {gaps}");
-    Ok((place, format!("{course:8} {class:6} {name:8} {place}. {line}")))
-}
-
-/// For whoever changes a course or a number: `COURSE=belt cargo test courses -- --ignored --nocapture`.
-#[test]
-#[ignore = "a tool"]
-fn courses() -> Result<()> {
-    let only = std::env::var("COURSE").unwrap_or_default();
-    for course in all()?.iter().filter(|course| only.is_empty() || only == **course) {
-        std::thread::scope(|threads| {
-            let races = (0..RULES.classes.len()).flat_map(|class| HANDS.map(|hand| (class, hand)));
-            let all: Vec<_> = races.map(|(class, hand)| threads.spawn(move || race(course, class, hand))).collect();
-            all.into_iter().try_for_each(|one| one.join().expect("a race").map(|(_, line)| println!("{line}")))
-        })?;
-    }
-    Ok(())
+    let (game, Flyer { done, missed, crashes, .. }) = (play.game(), flyer(&play, player));
+    let (seconds, gaps) = (done.unwrap_or(999.), game.race.gaps(&game.world));
+    Ok((game.race.place(), format!("{seconds:.1} s, {missed} missed, {crashes} crashes | {gaps}")))
 }
 
 #[test]
@@ -121,7 +99,7 @@ fn whoever_steers_wins_and_nobody_wins_without_hands() -> Result<()> {
     play.game_mut().race.laps = 1;
     play.until(60 * 200, |game| game.race.is_over(&game.world))?;
     assert_eq!(play.game().race.place(), 4, "the rings help, and do not fly");
-    let (place, line) = race("station", 0, HANDS[2])?;
+    let (place, line) = race("station", 0)?;
     assert_eq!(place, 1, "{line}");
     Ok(())
 }

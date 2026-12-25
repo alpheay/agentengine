@@ -54,7 +54,7 @@ pub struct Report {
 }
 
 /// `2:05` of a game.
-fn clock(ticks: f64) -> String {
+pub fn clock(ticks: f64) -> String {
     let seconds = (ticks / 60.).round() as u64;
     if seconds >= 3600 {
         format!("{} h {:02} min", seconds / 3600, seconds % 3600 / 60)
@@ -73,12 +73,12 @@ fn thousands(n: u64) -> String {
     }
     out
 }
-fn number(value: f64) -> String {
+pub fn number(value: f64) -> String {
     // Without the sign of a zero.
     let value = (value * 10.).round() / 10. + 0.;
     if value.fract() == 0. || value.abs() >= 100. { format!("{value:.0}") } else { format!("{value:.1}") }
 }
-fn percent(part: usize, of: usize) -> String {
+pub fn percent(part: usize, of: usize) -> String {
     format!("{:.0} %", 100. * part as f64 / of.max(1) as f64)
 }
 fn percent_of(share: f64) -> String {
@@ -655,7 +655,7 @@ impl Report {
             many(runs.len(), "game"),
             runs.len() as f64 / self.played.as_secs_f64().max(0.1)
         ));
-        lines.extend(table(&self.runs));
+        lines.extend(table(&by_skill(&self.runs)));
         if !runs.iter().any(|run| run.won) {
             lines.extend(self.nearly(shared));
         }
@@ -784,7 +784,7 @@ impl Report {
         ));
         for (value, runs) in &self.compared.with {
             lines.push(format!("  with {value}"));
-            lines.extend(table(runs));
+            lines.extend(table(&by_skill(runs)));
         }
         if base.is_empty() {
             lines.push("  no game came to its end with each of them: give more `--time`, or less `--limit`".into());
@@ -892,7 +892,7 @@ impl Report {
 }
 
 /// Where deaths are close to each other, the most first.
-fn spots(runs: &[&Run]) -> Vec<(Vec3, usize)> {
+pub fn spots(runs: &[&Run]) -> Vec<(Vec3, usize)> {
     let mut all: Vec<(usize, Vec3, usize)> = Vec::new();
     for (level, at) in runs.iter().flat_map(|run| &run.deaths) {
         match all.iter_mut().find(|(own, there, _)| own == level && there.distance_to(*at) < 2.5) {
@@ -904,21 +904,31 @@ fn spots(runs: &[&Run]) -> Vec<(Vec3, usize)> {
     all.into_iter().map(|(_, at, count)| (at, count)).collect()
 }
 
-/// One line for each skill.
-fn table(runs: &[Run]) -> Vec<String> {
+/// The games of each skill.
+fn by_skill(runs: &[Run]) -> Vec<(String, Vec<&Run>)> {
+    let own = |i: usize| runs.iter().filter(|run| run.skill == i).collect::<Vec<_>>();
+    let rows = SKILLS.iter().enumerate().map(|(i, skill)| (skill.name.to_owned(), own(i)));
+    rows.filter(|(_, own)| !own.is_empty()).collect()
+}
+
+/// One line for each row.
+pub fn table(rows: &[(String, Vec<&Run>)]) -> Vec<String> {
+    let runs: Vec<&Run> = rows.iter().flat_map(|(_, own)| own.iter().copied()).collect();
+    let wide = rows.iter().map(|(name, _)| name.chars().count() + 1).max().unwrap_or(0).max(12);
     let has = |what: fn(&Run) -> Option<f64>| runs.iter().any(|run| what(run).is_some());
     let (score, progress) = (has(|run| run.score), has(|run| run.progress));
     let mut names: Vec<&String> = runs.iter().flat_map(|run| run.values.iter().map(|(name, _)| name)).collect();
     names.sort();
     names.dedup();
     let cut = runs.iter().any(|run| run.cut);
-    let mut head = format!("  {:<12}{:>6}{:>8}{:>8}{:>14}{:>10}", "", "games", "won", "lost", "time to win", "deaths");
+    let mut head =
+        format!("  {:<wide$}{:>6}{:>8}{:>8}{:>14}{:>10}", "", "games", "won", "lost", "time to win", "deaths");
     if cut {
         head += &format!("{:>6}", "cut");
     }
     // Whoever sees 8 % won and does not see these takes the game for far too hard.
     let late = |run: &&&Run| !run.cut && !run.won && !run.lost;
-    let playing = runs.iter().any(|run| late(&&run));
+    let playing = runs.iter().any(|run| late(&run));
     if playing {
         head += &format!("{:>10}", "playing");
     }
@@ -934,22 +944,17 @@ fn table(runs: &[Run]) -> Vec<String> {
     }
     names.iter().for_each(|name| head += &format!("{name:>12}"));
     let mut lines = vec![head];
-    for (i, skill) in SKILLS.iter().enumerate() {
-        let own: Vec<&Run> = runs.iter().filter(|run| run.skill == i).collect();
-        if own.is_empty() {
-            continue;
-        }
+    for (name, own) in rows {
         let count = own.len();
         let mean = |all: Vec<f64>| all.iter().sum::<f64>() / all.len().max(1) as f64;
         let won: Vec<f64> = own.iter().filter(|run| run.won).map(|run| f64::from(run.ticks)).collect();
         // A share of games that nobody has played to the end says nothing.
         if own.iter().all(|run| run.cut) {
-            lines.push(format!("  {:<12}{count:>6}  too short to tell: all were cut", skill.name));
+            lines.push(format!("  {name:<wide$}{count:>6}  too short to tell: all were cut"));
             continue;
         }
         let mut line = format!(
-            "  {:<12}{count:>6}{:>8}{:>8}{:>14}{:>10}",
-            skill.name,
+            "  {name:<wide$}{count:>6}{:>8}{:>8}{:>14}{:>10}",
             percent(won.len(), count),
             percent(own.iter().filter(|run| run.lost).count(), count),
             median(won).map_or("-".into(), clock),
@@ -986,21 +991,24 @@ fn table(runs: &[Run]) -> Vec<String> {
 }
 
 fn summary(runs: &[Run]) -> Value {
-    let skills = SKILLS.iter().enumerate().filter_map(|(i, skill)| {
-        let own: Vec<&Run> = runs.iter().filter(|run| run.skill == i).collect();
-        let mean = |all: Vec<f64>| (!all.is_empty()).then(|| all.iter().sum::<f64>() / all.len() as f64);
-        let won: Vec<f64> = own.iter().filter(|run| run.won).map(|run| f64::from(run.ticks)).collect();
-        (!own.is_empty()).then(|| {
-            json!({
-                "skill": skill.name, "games": own.len(), "won": won.len(),
-                "lost": own.iter().filter(|run| run.lost).count(), "cut": own.iter().filter(|run| run.cut).count(),
-                "ticks_to_win": median(won),
-                "deaths": mean(own.iter().map(|run| f64::from(run.died)).collect()),
-                "score": mean(own.iter().filter_map(|run| run.score).collect()),
-                "progress": mean(own.iter().filter_map(|run| run.progress).collect()),
-                "way": mean(own.iter().filter_map(|run| run.way).collect()),
-            })
-        })
+    let rows = by_skill(runs).into_iter().map(|(name, own)| {
+        let mut row = counted(&own);
+        row["skill"] = name.into();
+        row
     });
-    skills.collect()
+    rows.collect()
+}
+/// How some games went, as numbers.
+pub fn counted(own: &[&Run]) -> Value {
+    let mean = |all: Vec<f64>| (!all.is_empty()).then(|| all.iter().sum::<f64>() / all.len() as f64);
+    let won: Vec<f64> = own.iter().filter(|run| run.won).map(|run| f64::from(run.ticks)).collect();
+    json!({
+        "games": own.len(), "won": won.len(),
+        "lost": own.iter().filter(|run| run.lost).count(), "cut": own.iter().filter(|run| run.cut).count(),
+        "ticks_to_win": median(won),
+        "deaths": mean(own.iter().map(|run| f64::from(run.died)).collect()),
+        "score": mean(own.iter().filter_map(|run| run.score).collect()),
+        "progress": mean(own.iter().filter_map(|run| run.progress).collect()),
+        "way": mean(own.iter().filter_map(|run| run.way).collect()),
+    })
 }

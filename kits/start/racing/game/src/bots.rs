@@ -1,5 +1,5 @@
 //! How bots play it, for `agentengine playtest` and the tests.
-use super::race::{self, Entrant};
+use super::race::{self, Entrant, Race};
 use super::state::{GARAGE, State};
 use crate::kit::car::{Car, Wish};
 use crate::kit::driver::Racer;
@@ -24,7 +24,16 @@ pub fn playtest(game: &State, bot: &mut Bot) {
     bot.player(player, &game.world);
     let Some(racer) = game.world.get::<Racer>(player) else { return };
     bot.progress(racer.way);
-    bot.value("place", place as f64);
+    // `Race::place` is that of the end.
+    let ahead = Race::order(&game.world).into_iter().take_while(|own| *own != player).count();
+    bot.value("place", if over { place } else { ahead + 1 } as f64);
+    // Lines of the diary of `agentengine watch`.
+    if game.race.clock > 0. && !over {
+        bot.tell(format!("lap {} of {}", racer.lap(), game.race.laps));
+    }
+    if racer.wrong > 1. {
+        bot.tell("drives the wrong way");
+    }
     if let (true, Some(first)) = (over, game.race.results.first()) {
         // Seconds after the first one.
         let mine = game.race.results.iter().find(|line| line.player).map_or(0., |line| line.seconds);
@@ -47,7 +56,7 @@ pub fn playtest(game: &State, bot: &mut Bot) {
 }
 
 /// How somebody drives who knows the road.
-pub fn drive(game: &State, player: Entity) -> Wish {
+fn drive(game: &State, player: Entity) -> Wish {
     let (Some(car), Some(racer)) = (game.world.get::<Car>(player), game.world.get::<Racer>(player)) else {
         return Wish::default();
     };
