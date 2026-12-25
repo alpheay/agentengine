@@ -577,11 +577,13 @@ pub struct Sky {
     /// How far from the camera there are shadows, in metres. Less is sharper.
     #[reflect(min = 1)]
     pub shadow_distance: Option<f32>,
-    /// Brighter above 0. One more is twice the light, with a `tone` before its curve.
+    /// Brighter above 0. With a `tone` one more is twice the light, before the curve. Without one it multiplies the
+    /// finished color, which is about twice as strong: 0.45 there looks like 0.9 with a tone.
     pub exposure: f32,
-    /// How the picture shows light that is brighter than white. `null` has no such light: each surface bends its own at
-    /// the end. With a curve lamps, fire, signs and the sun may be as bright as they are, and the scene is lit first and
-    /// then shown.
+    /// The curve that makes a picture of the light. `null` has none: each surface ends its own light at white, which is
+    /// right for flat colors, and for a scene that is tuned already. With a curve light goes on above white, so that
+    /// lamps, fire, signs and the sun may be as strong as they are: an `energy` of 4 is a sign, 16 a bulb. A shader of
+    /// the game that ends in a color of its own is then a fault that says what to write. It costs 0.1 ms.
     #[reflect(added)]
     pub tone: Option<Tone>,
     /// 0 is grey, 1 is as it is.
@@ -640,7 +642,11 @@ pub enum Detail {
 /// A curve from the light of a scene to its picture.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Reflect)]
 pub enum Tone {
+    /// As on film, for sun, fire, neon and night. Strong light turns white and keeps its hue, and white under a light of
+    /// 1 is only 201 of 255. All colors lose a fifth: `saturation = 1.25` and `contrast = 1.15` bring that back.
     Agx,
+    /// Clear colors, for goods, toys and comics. What is not brighter than 231 of 255 stays as it is written, so a scene
+    /// that was tuned without a tone looks almost the same. Only what is brighter bends and turns pale, also fire.
     Neutral,
 }
 

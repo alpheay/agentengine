@@ -63,11 +63,14 @@ fn neutral_keeps_the_color_of_a_product_under_white_light() -> Result<()> {
             (Material::new(Standard { albedo, metallic_specular: 0., ..Default::default() }), &lit),
         ] {
             let shown = stage.color(material, environment)?;
-            println!("{written} {wanted:?} {shown:?}");
             let apart = shown.iter().zip(wanted).map(|(a, b)| (a - b).abs()).max();
             assert!(apart <= Some(4), "{written}: {shown:?} instead of {wanted:?}");
         }
     }
+    // Nothing throws back more light than it gets, whatever a color says that has grown at the edge of a triangle.
+    let [white, more] = [1., 9.]
+        .map(|v| stage.color(Material::new(Standard { albedo: Color::rgb(v, v, v), ..Default::default() }), &lit));
+    assert_eq!(white?, more?);
     Ok(())
 }
 
@@ -87,7 +90,6 @@ fn agx_turns_strong_light_white_and_keeps_its_hue() -> Result<()> {
         for strength in [0.5, 1., 2., 4., 8., 16.] {
             shown.push(stage.color(glowing(r, g, b, strength), &within(AGX))?);
         }
-        println!("{name} {shown:?}");
         let (hue, pale): (Vec<_>, Vec<_>) = shown.iter().map(|color| wheel(*color)).unzip();
         assert!(pale.is_sorted_by(|a, b| a > b) && pale[5] < 0.35, "{name}: {shown:?} {pale:?}");
         let turned = hue.iter().map(|h| ((h - hue[0] + 540.) % 360. - 180.).abs()).fold(0., f32::max);
@@ -220,5 +222,34 @@ fn only_a_view_with_a_tone_makes_pipelines_for_it() -> Result<()> {
     stage.draw(&scene, &within(NEUTRAL))?;
     assert_eq!(stage.renderer.pipeline_count(), more, "a curve is a number");
     assert!(before == stage.draw(&scene, &Environment::default())?);
+    Ok(())
+}
+
+/// In play there is no time to make any: a view that was loaded needs none, and another says what to load.
+#[test]
+fn a_tone_is_loaded_before_play() -> Result<()> {
+    let mut scene = Scene::new();
+    scene.add(Node::from(cuboid(Vec3::ONE)?).material(glowing(0.3, 0.2, 0.1, 4.)));
+    let glass = Glass { albedo: Color::new(0.2, 0.4, 0.8, 0.5), ..Default::default() };
+    scene.add(Node::from(cuboid(Vec3::new(9., 0.2, 1.2))?).material(Material::new(glass)));
+    let with = |range| Environment {
+        halo: true,
+        lens: Some(Material::new(Grade { glow: 0.5, halo: 0.5, ..Default::default() })),
+        ..within(range)
+    };
+    for loaded in [Range::Display, AGX] {
+        let mut stage = Stage::new("no folder", 4)?;
+        stage.draw(&scene, &with(loaded))?;
+        let made = stage.renderer.pipeline_count();
+        stage.renderer.finish_loading();
+        stage.draw(&scene, &with(loaded))?;
+        assert_eq!(stage.renderer.pipeline_count(), made);
+        if loaded == Range::Display {
+            let fault = stage.draw(&scene, &with(NEUTRAL)).unwrap_err();
+            assert!(fault.cause.contains("range") && fault.fix.contains("tone"), "{fault}");
+        } else {
+            stage.draw(&scene, &with(NEUTRAL))?;
+        }
+    }
     Ok(())
 }

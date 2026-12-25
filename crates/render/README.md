@@ -95,5 +95,5 @@ Pass position, normal, UV and a flat part id between shader stages. Read everyth
 fragment shader. Measure again after adding interpolated values. See [assembly passes](Instances.md).
 Run `cargo test -p agentengine-render` or just `cargo test -p agentengine-render --test scene` without a graphics card.
 
-See [Drawing](Drawing.md) for Renderer, targets, multiple views and readback, [Models and figures](Figures.md) for glTF
-files, bones and morph targets, and [Edges](Edges.md) for dark corners and smooth edges.
+See [Drawing](Drawing.md) for Renderer, targets, several views and readback, [Models and figures](Figures.md) for glTF,
+bones and morph targets, [Edges](Edges.md) for dark corners and smooth edges, [Tone](Tone.md) for light above white.

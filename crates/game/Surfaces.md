@@ -23,10 +23,29 @@ its color and strength, the light from all sides, the haze at the horizon, and w
 - `mood` still chooses what is not said, such as contrast and glow. Without `picture` a sky is painted as before.
 - `contrast`, `saturation`, `vignette`, `tint_dark` and `tint_bright` change the finished picture. A pale blue in the
   dark places and a pale orange in the bright ones make an evening.
+- `tone = "agx"` or `"neutral"` lets light go on above white and shows it with a curve, see below.
 - `Sky::between(&day, &night, by)` is a whole sky on the way from one to another. The sun goes out before the moon comes
   up. With `kits/light/clock` a day goes by itself.
 
 Pictures in `assets/skies` are compressed by themselves: 11 MB on the card instead of 45 MB for 4096 x 2048.
+
+## Light above white
+
+```toml
+sky = { mood = "dusk", tone = "agx", saturation = 1.25, contrast = 1.15 }
+```
+
+Without a `tone` each surface ends at white: a red lamp with an `energy` of 16 is orange, a blue one cyan. With one the
+scene is lit first and shown then, so that strong light turns white and keeps its hue. It works with every mood and
+picture, in the running game too: `set world/sky/sky/tone neutral`. The first picture after that makes its pipelines.
+
+- `"neutral"` keeps clear colors as they are written. A scene that is tuned already looks almost the same, so begin here.
+- `"agx"` is film, for sun, fire, neon and night. It takes a fifth of the color away, which the line above brings back.
+- An `exposure` that is there already has to be doubled, because it counts in light now.
+- `energy` of an `emission`: 1 is paint in the sun, 4 a sign, 16 a bulb. With `"agx"` let them be as strong as that. With
+  `"neutral"` a sign over 2 turns pale.
+
+[Tone](../render/Tone.md) has numbers, and what a shader of your own needs.
 
 ## Materials
 

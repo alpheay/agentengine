@@ -721,7 +721,6 @@ fn particles_draw_into_a_scene_of_light() -> Result<()> {
             middle(Range::Scene { tone: Tone::Neutral, exposure: 0. })?,
         ));
     }
-    println!("{shown:?}");
-    assert!(shown.iter().all(|(_, _, a, b)| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 40)), "{shown:?}");
+    assert!(shown.iter().all(|(_, _, a, b)| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 25)), "{shown:?}");
     Ok(())
 }
