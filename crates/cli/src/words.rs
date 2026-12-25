@@ -100,11 +100,19 @@ impl Scan<'_> {
                 '{' | '[' => self.brackets()?,
                 '"' => drop(self.quoted('"')?),
                 ';' => break,
+                // The two things of `distance(player, door)` stay together.
+                '(' if &self.text[start..self.at] == "distance" => self.parenthesis()?,
                 c if c.is_whitespace() => break,
                 _ => drop(self.next()),
             }
         }
         Ok(self.text[start..self.at].into())
+    }
+
+    fn parenthesis(&mut self) -> Result<()> {
+        let open = self.wrong("`)` is missing at the end");
+        while self.next().ok_or_else(|| open.clone())? != ')' {}
+        Ok(())
     }
 
     /// Read a text in quotes and return what is inside.

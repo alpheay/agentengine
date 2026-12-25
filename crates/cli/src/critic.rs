@@ -236,6 +236,8 @@ fn silent(steps: Vec<Step>) -> Vec<Step> {
     for mut step in steps {
         step.action = match step.action {
             Action::Repeat { count, steps } => Action::Repeat { count, steps: silent(steps) },
+            Action::If { wanted, then, other } => Action::If { wanted, then: silent(then), other: silent(other) },
+            Action::While { wanted, max, steps } => Action::While { wanted, max, steps: silent(steps) },
             // It has its own watch.
             Action::Motion { steps, .. } => {
                 all.extend(silent(steps));

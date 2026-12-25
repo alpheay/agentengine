@@ -5,6 +5,7 @@
 mod client;
 mod compare;
 mod crash;
+mod distance;
 mod entry;
 mod lines;
 #[cfg(feature = "server")]
@@ -13,6 +14,7 @@ mod server;
 pub use client::{Answer, Client, Failure, Lost};
 pub use compare::{Compare, Meant};
 pub use crash::{Crash, crashes};
+pub use distance::distance;
 pub use entry::{Entry, entries};
 #[cfg(feature = "server")]
 pub use server::{Brief, Flow, Input, KEEP, Options, Picture, RenderPort, RenderSide, Server, SimPort, SimSide, works};

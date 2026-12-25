@@ -12,6 +12,7 @@ use crate::words::{self, Word};
 use agentengine_core::sheet::tokens;
 use agentengine_remote::{Answer, Compare, Meant};
 use serde_json::{Map, Value, json};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -49,6 +50,10 @@ pub struct Player<'a> {
     pub game: &'a mut Game,
     pub context: &'a mut Context,
     variables: Map<String, Value>,
+    /// Paths that `if` or `while` has found something at.
+    there: HashSet<String>,
+    /// It plays the steps of a loop.
+    inside: bool,
     /// The tick that the reader knows.
     told: Option<u64>,
     /// How many expectations have held.
@@ -65,11 +70,12 @@ pub fn run(game: &mut Game, context: &mut Context, steps: &[Step]) -> Result<()>
 
 impl<'a> Player<'a> {
     pub fn new(game: &'a mut Game, context: &'a mut Context) -> Self {
-        Self { game, context, variables: Map::new(), told: None, held: 0, printed: false, waiting: false }
+        let (variables, there) = (Map::new(), HashSet::new());
+        Self { game, context, variables, there, inside: false, told: None, held: 0, printed: false, waiting: false }
     }
 
     pub fn script(&mut self, steps: &[Step]) -> Result<()> {
-        let alone = steps.len() == 1 && !matches!(steps[0].action, Action::Repeat { .. });
+        let alone = steps.len() == 1 && !matches!(steps[0].action, Action::Repeat { .. } | Action::While { .. });
         let tick = self.steps(steps, alone)?;
         if self.held > 0 && !alone && !self.context.json {
             let many =
@@ -121,10 +127,23 @@ impl<'a> Player<'a> {
         self.game.call(self.context, verb, args)
     }
 
+    /// The steps in the `{ }` of another one.
+    fn block(&mut self, steps: &[Step]) -> Result<u64> {
+        let before = std::mem::replace(&mut self.inside, true);
+        let done = self.steps(steps, false);
+        self.inside = before;
+        done
+    }
+
     fn step(&mut self, step: &Step) -> Result<Done> {
         self.context.go_on()?;
         match &step.action {
-            Action::Step { count, watch, diff } => self.pass(*count, watch, diff.as_deref()),
+            Action::Step { count, watch, diff } => {
+                let done = self.pass(*count, watch, diff.as_deref())?;
+                // In a loop nobody wants to read every tick at which it was.
+                let quiet = done.quiet || self.inside && watch.paths.is_empty() && diff.is_none();
+                Ok(Done { quiet, ..done })
+            }
             Action::Until { path, compare, value, unless, max, watch } => {
                 let mut all = vec![(path.clone(), *compare, self.filled(value)?)];
                 for (path, compare, value) in unless {
@@ -185,12 +204,47 @@ impl<'a> Player<'a> {
                 for round in 1..=*count {
                     // The steps in it can be such that take no time by themselves.
                     self.in_time(&format!("{} of {count} rounds are done", round - 1), "")?;
-                    tick = self.steps(steps, false).map_err(|mut problem| {
+                    tick = self.block(steps).map_err(|mut problem| {
                         problem.place = format!("round {round} of {count}, {}", problem.place);
                         problem
                     })?;
                 }
                 Ok(Done { tick, ..Done::default() })
+            }
+            Action::If { wanted, then, other } => {
+                let (tick, holds, is) = self.holds(wanted)?;
+                let steps = if holds { then } else { other };
+                let value = json!({"holds": holds});
+                if steps.is_empty() {
+                    let text = vec![format!("tick {tick}: {is}, so nothing is to be done")];
+                    return Ok(Done { tick, value, text, quiet: true, ..Done::default() });
+                }
+                Ok(Done { tick: self.block(steps)?, value, ..Done::default() })
+            }
+            Action::While { wanted, max, steps } => {
+                let (mut rounds, mut first) = (0, None);
+                loop {
+                    let (tick, holds, is) = self.holds(wanted)?;
+                    let first = *first.get_or_insert(tick);
+                    if !holds {
+                        let text = vec![format!("tick {tick} after {}: {is}", many(rounds as usize, "round"))];
+                        return Ok(Done { tick, value: json!({"rounds": rounds}), text, ..Done::default() });
+                    }
+                    if rounds >= *max {
+                        let problem = Problem::no(format!("it goes on after {}: {is}", many(rounds as usize, "round")));
+                        return Err(problem.fix(if tick == first {
+                            "nothing in it lets time pass: add a `step 10`"
+                        } else {
+                            "`--max N` allows more rounds"
+                        }));
+                    }
+                    self.in_time(&format!("{rounds} rounds are done, and {is}"), "")?;
+                    rounds += 1;
+                    self.block(steps).map_err(|mut problem| {
+                        problem.place = format!("round {rounds}, {}", problem.place);
+                        problem
+                    })?;
+                }
             }
             Action::Motion { steps, plot, rate, check } => self.motion(steps, plot.as_deref(), *rate, *check),
             Action::Shot { file, size, view, overlays, part } => self.shot(file.as_deref(), size, view, overlays, part),
@@ -671,6 +725,40 @@ impl<'a> Player<'a> {
         Ok(Done { tick, value: Value::Object(parts.into_iter().collect()), text, quiet: true, ..Done::default() })
     }
 
+    /// Whether a condition is met now, by one match as in `until`, and what is there. Something that was there before in
+    /// this script can be gone. Something that never was there is a mistake.
+    fn holds(&mut self, (path, compare, value): &Condition) -> Result<(u64, bool, String)> {
+        let value = self.filled(value)?;
+        let alone = compare.is_alone();
+        let (tick, parts) = match self.look(std::slice::from_ref(path)) {
+            Ok(found) => found,
+            Err(problem) if problem.kind == Kind::No && (alone || self.there.contains(path)) => {
+                (self.call("hash", Value::Null)?.tick, Vec::new())
+            }
+            Err(problem) if problem.kind == Kind::No => {
+                let asks = format!("`{path} there` asks whether it is there");
+                let fix = match problem.fix.as_str() {
+                    "" => asks,
+                    fix if fix.ends_with('.') => format!("{fix} {asks}"),
+                    fix => format!("{fix}. {asks}"),
+                };
+                return Err(problem.fix(fix));
+            }
+            Err(problem) => return Err(problem),
+        };
+        if parts.is_empty() {
+            return Ok((tick, *compare == Compare::Gone, format!("nothing is at {path}")));
+        }
+        self.there.insert(path.clone());
+        let meant = self.meant(path, *compare, &value, &parts)?;
+        let mut holds = false;
+        for (path, found) in &parts {
+            holds |= meant.fits(*compare, found).map_err(|cause| Problem::no(format!("{path}: {cause}")))?;
+        }
+        let is = found("", &parts);
+        Ok((tick, holds, is))
+    }
+
     /// The value as the game writes it. Only the game knows the names of its variants.
     fn meant(&mut self, path: &str, compare: Compare, value: &str, parts: &[(String, Value)]) -> Result<Meant> {
         let named = |value: &Value| value.is_string() || value.is_object() || value.is_null();
@@ -1098,7 +1186,8 @@ fn place(problem: Problem, steps: &[Step], i: usize, alone: bool) -> Problem {
     };
     // What failed in a block names its own step.
     let line = step.text.lines().next().unwrap_or_default();
-    let line = if let Action::Repeat { .. } = step.action { line.split('{').next().unwrap_or(line) } else { line };
+    let is_block = matches!(step.action, Action::Repeat { .. } | Action::If { .. } | Action::While { .. });
+    let line = if is_block { line.split('{').next().unwrap_or(line) } else { line };
     let text: String = line.trim_end().chars().take(100).collect();
     Problem {
         place: format!("step {} of {} (line {}) `{text}`{place}", i + 1, steps.len(), step.line),
@@ -1225,6 +1314,8 @@ pub fn attempt(game: &mut Game, context: &mut Context, steps: &[Step], diff: Opt
                 | Action::Press { .. }
                 | Action::Click { .. }
                 | Action::Repeat { .. }
+                | Action::If { .. }
+                | Action::While { .. }
         )
     };
     let diff = diff.or((!steps.iter().any(looks)).then_some(""));

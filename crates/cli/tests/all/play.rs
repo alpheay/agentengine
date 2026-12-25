@@ -117,6 +117,31 @@ fn names_are_compared_as_people_write_them() {
     says(&game.bad(1, &["expect", "ball/name", "==", "Red"]), &["expected", "it is red"]);
 }
 
+#[test]
+fn a_script_decides_by_what_is_there() {
+    let game = Project::new();
+    game.good(&["run"]);
+    // It jumps whenever it lies on the floor, until it has come far enough.
+    let script = "send push 1\nwhile ball/at < 0.4 --max 50 {\n  if ball/on_floor { send jump } else { step 3 }\n  step\n}\nexpect coins/near there";
+    says(&game.good(&["do", script]), &["tick 28 after 7 rounds: ball/at is 0.4666667", "1 expectation holds"]);
+    // What was there and is gone ends a loop. What never was there is a mistake.
+    says(
+        &game.good(&["do", "while coins/near/at > 0 { step 5 }; if coins/near gone { state ball/at }"]),
+        &["ball/at = 0.55"],
+    );
+    says(
+        &game.bad(1, &["do", "step; if coins/naer/at > 0 { step }"]),
+        &["`if coins/naer/at > 0`", "there is no `naer`", "asks whether"],
+    );
+    let said = game.bad(1, &["while ball/at > 0 --max 3 { let x = ball/at }"]);
+    says(&said, &["it goes on after 3 rounds: ball/at is 0.5", "add a `step 10`"]);
+    says(&game.good(&["if ball/at > 100 { step }"]), &["ball/at is 0.5", "nothing is to be done"]);
+    says(
+        &game.bad(2, &["do", "step 9; if ball/at { stpe }"]),
+        &["there is no step `stpe`", "Nothing of the script has run"],
+    );
+}
+
 /// As in `agentengine do SCRIPT | head -1`.
 #[test]
 fn a_script_goes_on_when_nobody_reads_it() {

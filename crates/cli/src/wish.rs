@@ -79,6 +79,7 @@ pub fn ticks(steps: &[Step]) -> u64 {
         Action::Step { count, .. } | Action::Press { count, .. } | Action::Send { count: Some(count), .. } => *count,
         Action::Repeat { count, steps } => count.saturating_mul(ticks(steps)),
         Action::Motion { steps, .. } => ticks(steps),
+        Action::If { then, other, .. } => ticks(then).min(ticks(other)),
         _ => 0,
     };
     steps.iter().map(of).fold(0, u64::saturating_add)
@@ -119,7 +120,8 @@ pub fn script(args: &mut Args, last: bool) -> Result<(String, Option<String>, Op
 pub fn is_in(steps: &[Step]) -> bool {
     steps.iter().any(|step| match &step.action {
         Action::Film { .. } => true,
-        Action::Repeat { steps, .. } | Action::Motion { steps, .. } => is_in(steps),
+        Action::Repeat { steps, .. } | Action::While { steps, .. } | Action::Motion { steps, .. } => is_in(steps),
+        Action::If { then, other, .. } => is_in(then) || is_in(other),
         _ => false,
     })
 }

@@ -19,6 +19,8 @@ mod crash;
 pub mod critic;
 mod cursor;
 mod describe;
+#[cfg(all(feature = "remote", not(feature = "packaged")))]
+mod distance;
 mod dye;
 mod effects;
 #[cfg(not(feature = "packaged"))]
