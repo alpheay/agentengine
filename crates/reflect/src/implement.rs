@@ -293,6 +293,12 @@ impl<T: Reflect> Reflect for Option<T> {
     fn when_absent(_: bool) -> Option<Self> {
         Some(None)
     }
+    fn variants(&self) -> &'static [&'static str] {
+        T::variant_names()
+    }
+    fn variant_names() -> &'static [&'static str] {
+        T::variant_names()
+    }
     fn describe(shapes: &mut Shapes) -> Shape {
         Shape::Optional(Box::new(T::describe(shapes)))
     }
@@ -325,6 +331,12 @@ impl<T: Reflect> Reflect for Box<T> {
     }
     fn when_absent(strict: bool) -> Option<Self> {
         T::when_absent(strict).map(Box::new)
+    }
+    fn variants(&self) -> &'static [&'static str] {
+        T::variant_names()
+    }
+    fn variant_names() -> &'static [&'static str] {
+        T::variant_names()
     }
     fn describe(shapes: &mut Shapes) -> Shape {
         T::describe(shapes)

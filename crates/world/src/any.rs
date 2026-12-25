@@ -107,6 +107,16 @@ impl World {
         }
         self.column_named(name)?.lift(entity.index)
     }
+    /// Visit all components of this name, in the order of their entities.
+    pub fn each_named(&self, name: &str, visit: &mut dyn FnMut(Entity, &dyn Reflect)) {
+        if let Some(column) = self.column_named(name) {
+            column.each(&mut |index, item| {
+                if let Some(entity) = self.at(index) {
+                    visit(entity, item);
+                }
+            });
+        }
+    }
     /// The names of all components of an entity, sorted.
     pub fn component_names(&self, entity: Entity) -> Vec<&'static str> {
         if !self.contains(entity) {

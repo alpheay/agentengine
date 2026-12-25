@@ -327,3 +327,138 @@ fn what_says_nothing_can_be_left_out() {
     let marked = shapes.marked(&shape);
     assert_eq!((marked.live, marked.memory), (vec!["velocity".into()], vec!["legs/*/since".into(), "way".into()]));
 }
+
+#[test]
+fn a_field_that_came_later_leaves_older_hashes_alone() {
+    #[derive(Reflect)]
+    struct Before {
+        speed: f32,
+    }
+    #[derive(Reflect)]
+    struct Now {
+        speed: f32,
+        #[reflect(added, default = 2)]
+        gear: u32,
+        #[reflect(added)]
+        name: Option<String>,
+    }
+    let now = |gear, name| state_hash(&Now { speed: 3., gear, name });
+    assert_eq!(state_hash(&Before { speed: 3. }), now(2, None));
+    let all = [now(2, None), now(0, None), now(2, Some("a".into())), now(3, None)];
+    assert!((0..4).all(|a| (0..a).all(|b| all[a] != all[b])), "{all:?}");
+}
+
+#[test]
+fn a_name_is_meant_whatever_its_capitals() {
+    #[derive(Reflect)]
+    enum Turn {
+        Nobody,
+        You,
+        TheOther { by: u32 },
+    }
+    #[derive(Reflect)]
+    struct Table {
+        turn: Turn,
+        last: Option<Box<Turn>>,
+        name: String,
+    }
+    let table = Table { turn: Turn::Nobody, last: None, name: "Nobody".into() };
+    let said = |path: &str, text: &str, several| meant(&table, path, text, several);
+    assert_eq!(said("turn", "You", false).unwrap().as_deref(), Some("you"));
+    assert_eq!(said("last", "TheOther", false).unwrap().as_deref(), Some("the_other"));
+    assert_eq!(
+        said("turn", r#"{"theOther": {"by": 2}}"#, false).unwrap().as_deref(),
+        Some(r#"{"the_other":{"by":2}}"#)
+    );
+    assert_eq!(said("*", r#"["YOU", "nobody"]"#, true).unwrap(), None);
+    assert_eq!(said("turn", r#"["YOU", "nobody"]"#, true).unwrap().as_deref(), Some(r#"["you","nobody"]"#));
+    assert_eq!(said("name", "You", false).unwrap(), None);
+    let fault = said("last", "Yuo", false).unwrap_err();
+    assert!(fault.cause.contains("never `Yuo`") && fault.fix.contains("you"), "{fault}");
+}
+
+#[test]
+fn a_field_that_came_later_leaves_old_hashes_and_saves_alone() {
+    #[derive(Clone, Debug, Default, PartialEq, Reflect)]
+    struct Old {
+        now: i32,
+    }
+    #[derive(Clone, Debug, Default, PartialEq, Reflect)]
+    struct New {
+        now: i32,
+        #[reflect(added)]
+        pace: f64,
+    }
+    let (old, mut new) = (Old { now: 3 }, New { now: 3, pace: 0.0 });
+    assert_eq!((state_hash(&old), save(&old)), (state_hash(&new), save(&new)));
+    assert_eq!(load::<New>(&save(&old)).unwrap(), (new.clone(), Vec::new()));
+    // Once it says something it counts like any other.
+    new.pace = 1.5;
+    assert_ne!(state_hash(&old), state_hash(&new));
+    assert_eq!(load::<New>(&save(&new)).unwrap().0, new);
+}
+
+/// What a recording of an older version was hashed with must still come out.
+#[test]
+fn a_field_that_came_later_does_not_count_before_it_is_used() {
+    #[derive(Clone, Debug, Default, PartialEq, Reflect)]
+    #[reflect(default)]
+    struct Old {
+        color: u8,
+        energy: f32,
+    }
+    #[derive(Clone, Debug, Default, PartialEq, Reflect)]
+    #[reflect(default)]
+    struct New {
+        color: u8,
+        #[reflect(added)]
+        picture: Option<String>,
+        energy: f32,
+        #[reflect(added)]
+        turn: f32,
+    }
+    let old = Old { color: 3, energy: 2. };
+    let new = New { color: 3, energy: 2., ..New::default() };
+    assert_eq!(state_hash(&old), state_hash(&new));
+    assert_eq!(load::<New>(&save(&old)).unwrap().0, new);
+    let turned = New { turn: 1., ..new.clone() };
+    let shown = New { picture: Some("a".into()), ..new.clone() };
+    let hashes = [&new, &turned, &shown].map(|value| state_hash(value));
+    assert!(hashes[0] != hashes[1] && hashes[0] != hashes[2] && hashes[1] != hashes[2]);
+}
+
+#[test]
+fn a_text_alone_can_stand_for_a_field_and_the_whole_can_be_checked() {
+    #[derive(Clone, Debug, Default, PartialEq, Reflect)]
+    #[reflect(default, text = "like", check = together)]
+    struct Wood {
+        like: Option<String>,
+        shine: f32,
+    }
+    fn together(wood: &Wood, value: &Value, reader: &mut Reader) {
+        if wood.like.is_none() && value.get("shine").is_some() {
+            reader.problem("nothing shines", "name a wood");
+        }
+    }
+    let read = |value: Value| {
+        let mut reader = Reader::strict();
+        (Wood::from_value(&value, &mut reader), reader.take_problems().len())
+    };
+    let oak = Wood { like: Some("oak".into()), shine: 0. };
+    assert_eq!(read(json!("oak")), (Some(oak.clone()), 0));
+    assert_eq!(read(json!({"shine": 1})).1, 1);
+    assert_eq!(read(json!(3)), (None, 1));
+    // It takes the place of all that was there, and an object only changes what it names.
+    let mut wood = Wood { like: None, shine: 0.5 };
+    let mut reader = Reader::strict();
+    wood.set_at(&[], &json!("oak"), &mut reader);
+    assert_eq!(wood, oak);
+    wood.set_at(&[], &json!({"shine": 1}), &mut reader);
+    assert_eq!((wood.like.as_deref(), wood.shine), (Some("oak"), 1.));
+    assert!(reader.take_problems().is_empty());
+
+    let mut shapes = Shapes::default();
+    let shape = Wood::describe(&mut shapes);
+    assert!(shapes.text().contains("// A text alone is its `like`."), "{}", shapes.text());
+    assert_eq!(shapes.json_schema(&shape)["$defs"]["Wood"]["anyOf"][0]["type"], "string");
+}

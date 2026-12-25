@@ -61,6 +61,7 @@ pub(crate) trait AnyColumn: Send + Sync {
     fn into_any(self: Box<Self>) -> Box<dyn Any>;
     fn copy(&self) -> Box<dyn AnyColumn>;
     fn item(&self, index: u32) -> Option<&dyn Reflect>;
+    fn each(&self, visit: &mut dyn FnMut(u32, &dyn Reflect));
     fn lift(&self, index: u32) -> Option<AnyComponent>;
     fn remove(&mut self, index: u32);
     /// Change a component, or read one where none is.
@@ -86,6 +87,9 @@ impl<T: Component> AnyColumn for Column<T> {
     }
     fn item(&self, index: u32) -> Option<&dyn Reflect> {
         self.get(index).map(|item| item as &dyn Reflect)
+    }
+    fn each(&self, visit: &mut dyn FnMut(u32, &dyn Reflect)) {
+        self.iter().for_each(|(index, item)| visit(index, item));
     }
     fn lift(&self, index: u32) -> Option<AnyComponent> {
         self.get(index).cloned().map(AnyComponent::new)

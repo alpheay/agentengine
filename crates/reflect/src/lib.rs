@@ -4,6 +4,7 @@ extern crate self as agentengine_reflect;
 mod diff;
 mod fields;
 mod implement;
+mod lent;
 mod look;
 mod reader;
 mod roles;
@@ -13,7 +14,10 @@ pub use agentengine_reflect_derive::{Component, Key, Reflect};
 pub use agentengine_sim::StateHash;
 pub use diff::{Change, brief, diff};
 pub use fields::{Group, same_name, whole};
-pub use look::{closest, find, outline, state_hash, write, write_value};
+#[doc(hidden)]
+pub use fields::{hash_added, says_something};
+pub use lent::{copy_with, lend, lent};
+pub use look::{closest, find, meant, outline, state_hash, variant, write, write_value};
 pub use reader::{Problem, Reader, exact};
 pub use roles::{LeftOut, Marked};
 pub use serde_json::{self, Map, Value, json};
@@ -77,6 +81,19 @@ pub trait Reflect: Send + Sync {
     /// Visit every part, always in the same order.
     fn each_part(&self, _visit: &mut dyn FnMut(Part<'_>)) {}
 
+    /// The names of all variants if this is an enum, also when it is an `Option` without one. Otherwise nothing.
+    fn variants(&self) -> &'static [&'static str] {
+        &[]
+    }
+
+    /// The same for the type.
+    fn variant_names() -> &'static [&'static str]
+    where
+        Self: Sized,
+    {
+        &[]
+    }
+
     /// Visit the part with this key. `false` if there is none.
     fn with_part(&self, key: &str, visit: &mut dyn FnMut(&dyn Reflect)) -> bool {
         let mut found = false;
@@ -92,6 +109,18 @@ pub trait Reflect: Send + Sync {
     /// Lines in the world that show this part over a picture: the shapes of a physics, the ways of a
     /// navigation. `overlay` is the name that somebody has asked for. In a flat world Z is 0.
     fn overlay_lines(&self, _overlay: &str, _line: &mut dyn FnMut(Vec3, Vec3, Color)) {}
+
+    /// The value itself, for code that has only a state and looks for a part that it knows: the camera finds the
+    /// physics of a game this way. Whoever says it here is asked for no parts then.
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        None
+    }
+
+    /// What stands between two places, for somebody who shows or plays the state and does not know its physics: is a
+    /// sound behind a wall? In a flat world Z is 0, and only the physics of that kind of world answers.
+    fn wall_between(&self, _from: Vec3, _to: Vec3, _flat: bool) -> Option<Wall> {
+        None
+    }
 
     /// Change what is at `path`, or this value itself when the path is empty. An object
     /// changes only the fields that it names. Problems go to the reader.
@@ -117,6 +146,26 @@ pub trait Reflect: Send + Sync {
         Self: Sized;
 }
 
+/// What [`Reflect::wall_between`] has found on a line. Something that an end of the line is in counts only if nothing
+/// else is in between, and then the distance to it is 0.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Wall {
+    /// Whose it is, as the bits of the entity: the first one, seen from the beginning.
+    pub entity: u64,
+    /// How far it is to the first wall from the beginning, and to the last one from the end.
+    pub near: f32,
+    pub far: f32,
+    /// How long a metre is in this world.
+    pub unit: f32,
+}
+impl Wall {
+    /// Whether it stands between the two, with both of them outside of it. A lamp that is a little inside of a wall is not
+    /// behind it.
+    pub fn parts(&self) -> bool {
+        self.near > 0. && self.far > 0.
+    }
+}
+
 /// State that entities of a world can carry, under a name of its own.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not a component",
@@ -126,6 +175,8 @@ pub trait Reflect: Send + Sync {
 pub trait Component: Reflect + Clone + 'static {
     /// The name in paths and scene files, such as `health`.
     const NAME: &'static str;
+    /// Its comment, for one that is nothing but a text or a number and so has no type of its own to describe.
+    const ABOUT: &'static str = "";
 }
 
 /// The key of a map, as text without `/` and `*`.
@@ -176,10 +227,13 @@ pub fn load<T: Reflect>(bytes: &[u8]) -> Result<(T, Vec<String>)> {
 }
 
 /// Like [`load`], with a reader that knows more, for example the components of a world.
-pub fn load_with<T: Reflect>(bytes: &[u8], mut reader: Reader) -> Result<(T, Vec<String>)> {
+pub fn load_with<T: Reflect>(bytes: &[u8], reader: Reader) -> Result<(T, Vec<String>)> {
     let value = serde_json::from_slice(bytes)
         .map_err(|e| Fault::new(format!("the saved state is damaged: {e}")).fix("start without it"))?;
-    let state = T::from_value(&value, &mut reader);
+    finish(&value, reader)
+}
+fn finish<T: Reflect>(value: &Value, mut reader: Reader) -> Result<(T, Vec<String>)> {
+    let state = T::from_value(value, &mut reader);
     let notes = reader.notes().to_vec();
     reader.finish()?;
     state.map(|state| (state, notes)).ok_or_else(|| Fault::new("the saved state does not fit this game"))

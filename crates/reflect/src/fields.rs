@@ -1,4 +1,4 @@
-use crate::{Kind, Map, Part, Reader, Reflect, Shape, Shapes, Value};
+use crate::{Kind, Map, Part, Reader, Reflect, Shape, Shapes, StateHash, Value, state_hash};
 
 /// The parts of a value as one object or list.
 pub fn whole<T: Reflect + ?Sized>(item: &T, save: bool) -> Value {
@@ -26,6 +26,19 @@ pub fn same_name(a: &str, b: &str) -> bool {
     a == b || {
         let letters = |text: &str| text.chars().filter(|c| *c != '_').flat_map(char::to_lowercase).collect::<Vec<_>>();
         letters(a) == letters(b)
+    }
+}
+
+/// Whether a field that came later than others has another value than its default.
+pub fn says_something(held: &dyn Reflect, default: Option<&dyn Reflect>) -> bool {
+    default.is_none_or(|default| state_hash(default) != state_hash(held))
+}
+
+/// The hash of a field that came later than others. While it has its default nothing is written, as when it was not there.
+pub fn hash_added(key: &str, held: &dyn Reflect, default: Option<&dyn Reflect>, hash: &mut StateHash) {
+    if says_something(held, default) {
+        hash.bytes(key.as_bytes());
+        held.hash_state(hash);
     }
 }
 

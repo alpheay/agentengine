@@ -214,6 +214,12 @@ pub fn sqrt(x: f64) -> f64 {
     x.sqrt()
 }
 
+/// The length of a way with these two sides. `f64::hypot` asks the library of the system, and each has its own.
+#[inline]
+pub fn hypot(x: f64, y: f64) -> f64 {
+    (x * x + y * y).sqrt()
+}
+
 #[cfg(test)]
 mod tests {
     use super::{platform, portable, with_platform};
