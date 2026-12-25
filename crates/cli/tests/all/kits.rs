@@ -318,7 +318,7 @@ fn the_pieces_are_those_of_the_engine_at_an_address() {
     // Nobody has fetched it before `--start` looks for the piece.
     let from = format!("{address}#{first}");
     let said = place.good(&["new", "yard", "--engine", &from, "--start", "yard"]);
-    says(&said, &["made yard", "from start/yard", "it has these pieces: ", "Push it."]);
+    says(&said, &["made yard", "from start/yard", " finished pieces"]);
     let mut game = Project::empty();
     game.root = place.root.join("yard");
     game.more.clone_from(&place.more);
