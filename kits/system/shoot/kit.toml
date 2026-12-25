@@ -1,5 +1,5 @@
-about = "Guns, bows, grenades and spells with one component: single shots, bursts and automatic fire, spread and recoil, magazines and reloading, a crosshair, and shots that hit at once, fly in a curve, stick, bounce, explode or seek."
-tags = ["gun", "shoot", "bow", "arrow", "bullet", "projectile", "grenade", "rocket", "spell", "magic", "aim", "crosshair", "ammunition", "reload", "recoil", "shooter", "ranged", "combat"]
+about = "Guns, bows, grenades and spells with one component: single shots, bursts and automatic fire, spread and recoil, magazines and reloading, a crosshair, and shots that hit at once, fly in a curve, stick, bounce, explode or seek. Also explosions without a shot, such as of a barrel or a mine."
+tags = ["gun", "shoot", "bow", "arrow", "bullet", "projectile", "grenade", "rocket", "explosion", "explode", "blast", "explosive barrel", "barrel", "mine", "bomb", "spell", "magic", "aim", "crosshair", "ammunition", "reload", "recoil", "shooter", "ranged", "combat"]
 world = "space"
 needs = ["system/health", "system/moves", "sound/shots"]
 use = """
@@ -21,6 +21,14 @@ mesh.box.size = [0.8, 1.6, 0.8]
 solid = {}
 health = { most = 60, team = "them" }
 gun = { harm = 8, every = 40, muzzle = [0, 1.2, -0.6], at = { Entity = "hero" }, flies = "shots/fire" }
+# Explodes when it is shot down, or struck, or when another one explodes beside it. Any prefab can have these two lines.
+[entities.barrel]
+at = [[4, 0.5, -6], [5, 0.5, -7]]
+mesh.cylinder.radius = 0.35
+material.color = "#c8402f"
+solid = {}
+health = { most = 20 }
+blast = { radius = 4, harm = 60, push = 8 }                   # Effect, sound and more: `agentengine describe blast`.
 # What can fly: shots/arrow, bolt, grenade, rocket, magic, fire. Without `flies` a shot hits at once.
 
 // In src/state.rs, at the top:
@@ -44,6 +52,8 @@ shoot::draw(&self.world, frame);
 
 // Whoever has no player shoots when the game says so in a tick: `gun.wish = true`. Another weapon in the hands, and the
 // old one is put away with the shots that are left in it: `shoot::take(&mut self.world, step, hero, "arms/shotgun");`
+// An explosion at any place, for a mine, a spell or a boss who bursts, beside the other `hits`:
+hits.extend(shoot::explode(&mut self.world, step, &self.physics, at, &shoot::Blast { by: Some(hero), ..Default::default() }));
 // `feel/hit` and `feel/numbers` show the hits. What a wall is made of chooses sparks and sound: `surface = "wood"`.
 """
 made = "The arrow, the grenade and the rocket by art/shots.py."

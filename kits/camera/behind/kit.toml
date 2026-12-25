@@ -10,7 +10,8 @@ rig.target = "player"                       # The name of whom it follows.
 # Any number can be changed beside it. The file of the prefab says what they do:
 rig.distance = 4.5                          # Farther away, for a wide land.
 rig.side = -0.62                            # Over the left shoulder.
-rig.fades = 0.6                             # A tree or a post beside the line of sight fades. A wall brings it nearer.
+rig.fades = 0.6                             # A tree or a post beside the line of sight fades. A wall brings it nearer. People
+                                            # do not fade: for a crowd `rig.distance = 6` and `rig.pitch = -18`.
 rig.align = 1.2                             # Turns behind who runs by itself: for players without a mouse.
 rig.over = 0                                # Before a wall it looks down from higher up, by so many degrees at most,
                                             # and under a low roof flatter. 0 leaves both out.

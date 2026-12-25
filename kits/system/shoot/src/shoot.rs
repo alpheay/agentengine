@@ -3,7 +3,7 @@ use super::health::{self, Ailment, Blow, Health, Hit};
 use super::moves;
 use agentengine_game::animation::Attached;
 use agentengine_game::particles::Emitter;
-use agentengine_game::physics::{Body, Character, Collider, Filter, Physics, Shape};
+use agentengine_game::physics::{Body, BodyKind, Character, Collider, Filter, Physics, Shape};
 use agentengine_game::prelude::*;
 use agentengine_game::{Eye, Hidden, Light, Material, Mesh, Surface, Toward};
 
@@ -362,6 +362,52 @@ pub struct Pinned {
 
 /// So many arrows stay in walls and bodies at once. Then the oldest goes.
 const ARROWS: usize = 24;
+/// An explosion without a shot. Beside a [`Health`] it goes off when that is down, as a barrel does: [`step`] looks after
+/// that, and the barrel is gone. [`explode`] makes one at any place.
+#[derive(Clone, Debug, PartialEq, Reflect, Component)]
+#[reflect(default)]
+pub struct Blast {
+    /// How far it reaches, in metres. Whom a wall hides is safe.
+    #[reflect(min = 0)]
+    pub radius: f32,
+    /// Points in its middle. Less and less from there on, and at its edge three tenths of it.
+    #[reflect(min = 0)]
+    pub harm: f32,
+    /// How fast whoever is near is pushed, in metres per second, and loose things fly.
+    #[reflect(min = 0)]
+    pub push: f32,
+    /// Such as `fire`, for `takes` of whoever is hurt.
+    pub kind: String,
+    /// Whose doing it is. Its team is not hurt then. Without one it hurts everybody.
+    pub by: Option<Entity>,
+    /// Ticks after the last blow until it goes off, so that a row of barrels does it one after the other.
+    pub fuse: u32,
+    /// The effect, the sound and the decal on the ground. Empty is none.
+    pub effect: String,
+    pub sound: String,
+    pub mark: String,
+    /// How much it shakes the camera.
+    #[reflect(min = 0, max = 1)]
+    pub shake: f32,
+}
+
+impl Default for Blast {
+    fn default() -> Self {
+        Self {
+            radius: 4.,
+            harm: 60.,
+            push: 8.,
+            kind: String::new(),
+            by: None,
+            fuse: 6,
+            effect: "explosion".into(),
+            sound: "explosion".into(),
+            mark: "scorch".into(),
+            shake: 0.6,
+        }
+    }
+}
+
 /// Metres that a streak flies in a tick, and how long it is.
 const FAST: f64 = 6.;
 const LONG: f64 = 3.2;
@@ -396,6 +442,13 @@ pub fn step<C>(world: &mut World, step: &mut Step<C>, physics: &Physics) -> Vec<
         let mut one = Holder { by: holder(world, entity), world, step, physics, entity, hits: &mut hits };
         one.live(&mut gun);
         world.insert(entity, gun);
+    }
+    for entity in world.having::<(&Blast, &Health)>() {
+        let is_due = |own: &Blast| world.get::<Health>(entity).is_some_and(|it| it.is_down() && it.calm >= own.fuse);
+        let Some(own) = world.get::<Blast>(entity).filter(|own| is_due(own)).cloned() else { continue };
+        let at = health::middle(world, entity);
+        world.despawn(entity);
+        hits.extend(explode(world, step, physics, at, &own));
     }
     // A shot that hits at once tells the gun of the player, and one that flew does it here.
     for hit in hits.iter().filter(|hit| hit.is_hurt() && !hit.slow) {
@@ -989,6 +1042,43 @@ fn seek(world: &World, physics: &Physics, shot: &mut Shot, at: Vec3) {
     }
 }
 
+/// An explosion at this place, for a mine, a spell or a boss who bursts. Give what comes back to `hit::show` and
+/// `numbers::show`, as the hits of [`step`].
+pub fn explode<C>(world: &mut World, step: &mut Step<C>, physics: &Physics, at: Vec3, own: &Blast) -> Vec<Hit> {
+    let mut hits = Vec::new();
+    let blow = Blow {
+        by: own.by.filter(|by| world.contains(*by)),
+        harm: own.harm,
+        kind: own.kind.clone(),
+        push: Vec3::UP * f64::from(own.push),
+        ..Blow::default()
+    };
+    let shot = Shot {
+        blast: own.radius,
+        effect: own.effect.clone(),
+        sound: own.sound.clone(),
+        mark: own.mark.clone(),
+        shake: own.shake,
+        blow,
+        ..Shot::default()
+    };
+    // The barrel in which it happens is no wall, also if it has just gone.
+    let inside = physics.overlap(&Shape::Ball { radius: 0.01 }, &Transform::at(at + Vec3::UP * 0.1), &Filter::all());
+    let walls = inside.into_iter().fold(Filter::all().still(), Filter::without);
+    burst(world, step, physics, &shot, (at, Vec3::UP, None), &walls, &mut hits);
+    for thing in physics.overlap(&Shape::Ball { radius: own.radius }, &Transform::at(at), &Filter::all()) {
+        let way = world.global(thing).origin - at;
+        let part = 1. - (way.length() / f64::from(own.radius)).clamp(0., 1.) * 0.7;
+        if physics.ray(at + Vec3::UP * 0.1, way, way.length() as f32, &walls).is_some() {
+            continue;
+        }
+        if let Some(body) = world.get_mut::<Body>(thing).filter(|body| body.kind == BodyKind::Dynamic) {
+            body.velocity += (way.normalized() + Vec3::UP * 0.5) * (f64::from(own.push) * part);
+        }
+    }
+    hits
+}
+
 /// It has hit something, or its time is over.
 fn end<C>(
     world: &mut World,
@@ -1000,8 +1090,27 @@ fn end<C>(
     hits: &mut Vec<Hit>,
 ) {
     let to = on.and_then(|on| health::owner(world, on));
+    burst(world, step, physics, shot, (at, normal, to), &Filter::all().still(), hits);
+    leave(world, entity);
+    if let Some(on) = on.filter(|on| shot.sticks > 0. && world.contains(*on)) {
+        stick(world, entity, shot, at, on);
+    } else {
+        world.despawn(entity);
+    }
+}
+
+/// What it does there, to whom it has hit or to everybody near, and what one sees and hears of it.
+fn burst<C>(
+    world: &mut World,
+    step: &mut Step<C>,
+    physics: &Physics,
+    shot: &Shot,
+    (at, normal, to): (Vec3, Vec3, Option<Entity>),
+    walls: &Filter,
+    hits: &mut Vec<Hit>,
+) {
     if shot.blast > 0. {
-        blast(world, physics, shot, at, hits);
+        blast(world, physics, shot, at, walls, hits);
     } else if let Some(to) = to {
         let blow = Blow { to: Some(to), at, ..shot.blow.clone() };
         land(world, blow, shot.head, shot.ailment.as_ref(), hits);
@@ -1020,17 +1129,11 @@ fn end<C>(
     }
     if !shot.mark.is_empty() {
         // An explosion in the air blackens the ground below it.
-        let down = physics.ray(at + Vec3::UP * 0.1, Vec3::DOWN, 1.2, &Filter::all().still());
+        let down = physics.ray(at + Vec3::UP * 0.1, Vec3::DOWN, 1.2, walls);
         let place = if shot.blast > 0. { down.map(|down| (down.point, down.normal)) } else { Some((at, normal)) };
         if let Some((at, normal)) = place.filter(|_| to.is_none() || shot.blast > 0.) {
             step.decal(world, &shot.mark, at, normal, if shot.blast > 0. { shot.blast * 0.7 } else { 0.2 });
         }
-    }
-    leave(world, entity);
-    if let Some(on) = on.filter(|on| shot.sticks > 0. && world.contains(*on)) {
-        stick(world, entity, shot, at, on);
-    } else {
-        world.despawn(entity);
     }
 }
 
@@ -1048,7 +1151,7 @@ fn leave(world: &mut World, shot: Entity) {
 }
 
 /// Everybody near it whom no wall hides. The farther away, the less.
-fn blast(world: &mut World, physics: &Physics, shot: &Shot, at: Vec3, hits: &mut Vec<Hit>) {
+fn blast(world: &mut World, physics: &Physics, shot: &Shot, at: Vec3, walls: &Filter, hits: &mut Vec<Hit>) {
     let ball = Shape::Ball { radius: shot.blast };
     let mut all: Vec<Entity> = Vec::new();
     for thing in physics.overlap(&ball, &Transform::at(at), &Filter::all()) {
@@ -1059,7 +1162,7 @@ fn blast(world: &mut World, physics: &Physics, shot: &Shot, at: Vec3, hits: &mut
     for to in all {
         let middle = health::middle(world, to);
         let way = middle - at;
-        let wall = physics.ray(at + Vec3::UP * 0.1, way, way.length() as f32, &Filter::all().still());
+        let wall = physics.ray(at + Vec3::UP * 0.1, way, way.length() as f32, walls);
         if wall.is_some_and(|wall| health::owner(world, wall.entity) != Some(to)) {
             continue;
         }
@@ -1208,5 +1311,5 @@ pub fn draw(world: &World, frame: &mut Frame) {
 }
 
 pub fn types(types: &mut Types) {
-    types.add::<Gun>().add::<Shot>().add::<Streak>().add::<Nocked>().add::<Pinned>();
+    types.add::<Gun>().add::<Shot>().add::<Blast>().add::<Streak>().add::<Nocked>().add::<Pinned>();
 }

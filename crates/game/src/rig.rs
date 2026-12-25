@@ -178,8 +178,8 @@ pub struct Rig {
     pub hold: RigHold,
 
     /// What is less than so many metres beside the line from the eye to the target fades, so that a tree, a wall or a
-    /// roof hides nobody. 0 is off. [`Fades`](crate::Fades) says how. The land, what is scattered on it and
-    /// particles do not fade.
+    /// roof hides nobody. 0 is off. [`Fades`](crate::Fades) says how. The land, what is scattered on it, particles and
+    /// whoever has an `animator` do not fade: in a crowd a larger `distance` and a lower `pitch` help.
     #[reflect(min = 0, added)]
     pub fades: f32,
 

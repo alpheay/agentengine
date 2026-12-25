@@ -332,6 +332,8 @@ pub fn keys(bindings: &mut Bindings) {
 }
 
 /// Seconds until the next wave, while it can be called with [`next`]. For a hint: `hud.hint("next", "The next wave")`.
+/// It is `None` during a wave, and also before the first one, which comes by itself: nobody has to be told to call it.
+/// [`next`] works there too.
 pub fn rests(world: &World) -> Option<f64> {
     let (_, own) = world.all::<Waves>().find(|(_, own)| own.now.state == State::Waits)?;
     match own.now.rest {
@@ -592,8 +594,10 @@ fn come<C>(world: &mut World, step: &mut Step<C>, now: &mut Now, plan: &Plan, ev
         Place::Space(at, turn) => json!({"transform": {"position": [at.x, at.y, at.z], "rotation": [0, turn, 0]}}),
         Place::Flat(at) => json!({"transform2": {"position": [at.x, at.y]}}),
     };
+    // `foes/skeleton` is `skeleton`, and the next ones are `skeleton-2`, `skeleton-3`, so that a script can name them.
+    let name = next.prefab.rsplit('/').next().unwrap_or_default();
     // The log tells what is wrong with a prefab.
-    let Some(who) = step.spawn(world, &next.prefab, "", over(next.changes, &at)) else { return };
+    let Some(who) = step.spawn(world, &next.prefab, name, over(next.changes, &at)) else { return };
     if let Some(health) = world.get_mut::<Health>(who) {
         health.most *= next.tougher;
         health.safe = health.safe.max(ticks(plan.safe));

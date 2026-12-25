@@ -510,6 +510,8 @@ mod tests {
             ("make a platform go up and down", "moving-platform"),
             ("camera zoom with mouse wheel", "follow-with-the-camera"),
             ("how do I make a game like zelda", "seen-from-above"),
+            ("explosive barrel", "explosive-barrel"),
+            ("a barrel that explodes when I shoot it", "explosive-barrel"),
         ] {
             let found = first(&book, question);
             if found != name {
@@ -517,6 +519,11 @@ mod tests {
             }
         }
         assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+        // There is one for each world, and whoever says one word sees both.
+        for word in ["barrel", "explode", "blast", "explosion"] {
+            let found = book.search(&[word.to_owned()]);
+            assert!(found.iter().take(3).any(|(_, recipe)| recipe.name == "explosive-barrel"), "{word}");
+        }
     }
 
     /// The table of what others call it says nothing that is not there.

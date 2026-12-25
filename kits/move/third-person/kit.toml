@@ -12,6 +12,9 @@ third_person = { player = true }
 [entities.camera]
 prefab = "camera-behind"
 rig.target = "player"
+# In a crowd it has to look over the heads: `rig.distance = 6` and `rig.pitch = -18`. In narrow places `rig.fades = 0.7` lets
+# posts, trees and furniture fade that are less than so many metres beside the line of sight, but no people, and
+# `rig.over = 55` is by how many degrees at most it looks down from above where a wall leaves it no room.
 
 // In src/state.rs, at the top:
 use crate::kit::third_person::{self, Wish};
