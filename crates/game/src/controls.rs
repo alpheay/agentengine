@@ -929,6 +929,15 @@ impl Controls {
         all.extend(STICKS.iter().map(stick).filter(|(_, value)| value.abs() > self.bindings.dead));
         all
     }
+    /// What a key of [`fingers`](Self::fingers) is for, such as `jump (space)`.
+    pub(crate) fn meaning(&self, finger: &str) -> String {
+        let is = |one: &str| one == finger || Source::parse(one).is_ok_and(|source| source.name() == finger);
+        // `a/d` are two keys of an axis.
+        let has = |all: &Vec<String>| all.iter().any(|one| is(one) || one.split('/').any(is));
+        let all = self.bindings.actions.iter().chain(&self.bindings.axes);
+        let names: Vec<&str> = all.filter(|(_, sources)| has(sources)).map(|(name, _)| name.as_str()).collect();
+        if names.is_empty() { finger.to_owned() } else { format!("{} ({finger})", names.join(", ")) }
+    }
     /// How far the mouse has moved since the last tick, or in it.
     pub(crate) fn turning(&self) -> bool {
         self.motion != Vec2::ZERO || self.turned != Vec2::ZERO

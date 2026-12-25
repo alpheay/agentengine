@@ -9,6 +9,7 @@ agentengine new comet --flat && cd comet
 agentengine run "until player/on_floor; send jump; step 20; state player; shot"
 agentengine restart "step 20; state player; shot"   # after a change of the code: the same situation again
 agentengine film "send jump; step 60"               # what moves, large, as one strip of pictures
+agentengine film --last 10s --clip                  # what has just happened, whoever played, and a video of it
 agentengine test && agentengine playtest            # its tests; bots play it: crashes, dead ends, how hard it is
 ```
 
@@ -35,8 +36,8 @@ A program that serves `agentengine-remote` and knows these options: `--headless`
 `--window`, `--hold`, `--seed N`, `--state FILE`, `--scene NAME`, `--speed X`, `--root FOLDER` for `.x/run`, and
 `--replay FILE`, which ends with 0 or 1 and a line of JSON, and with `--again NEW` writes what the same commands do
 now. `tests/ball` is a small one. Beyond the verbs of `remote` this program knows `ui`, `act`, `scenes`, `scene`,
-`reload_scenes`, `inspect`, `log` with `level`, `marks`, `controls`, `motion`, `film` and `critic`. A game can lack any of
-them. `describe` with `about: commands` should return the commands alone.
+`reload_scenes`, `inspect`, `log` with `level`, `marks`, `controls`, `motion`, `film`, `back` and `critic`. A game can
+lack any of them. `describe` with `about: commands` should return the commands alone.
 
 ## Invariants
 

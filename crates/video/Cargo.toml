@@ -1,0 +1,29 @@
+[package]
+name = "agentengine-video"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Makes an mp4 of pictures with the encoder that the system has"
+
+[lints]
+workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2.workspace = true
+objc2.workspace = true
+objc2-av-foundation = { version = "=0.3.2", default-features = false, features = [
+    "std", "block2", "objc2-core-foundation", "objc2-core-media", "objc2-core-video",
+    "AVAssetWriter", "AVAssetWriterInput", "AVMediaFormat", "AVVideoSettings",
+] }
+objc2-core-foundation = { version = "=0.3.2", default-features = false, features = ["std", "CFString"] }
+objc2-core-media = { version = "=0.3.2", default-features = false, features = ["std", "CMTime"] }
+objc2-core-video = { version = "=0.3.2", default-features = false, features = [
+    "std", "CVBuffer", "CVImageBuffer", "CVPixelBuffer", "CVPixelBufferPool", "CVReturn",
+] }
+objc2-foundation = { workspace = true, features = ["std", "NSDictionary", "NSError", "NSString", "NSURL", "NSValue"] }
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -55,6 +55,7 @@ agentengine-scene = { path = "crates/scene" }
 agentengine-game = { path = "crates/game", default-features = false }
 agentengine-testkit = { path = "crates/testkit" }
 agentengine-turns = { path = "crates/turns" }
+agentengine-video = { path = "crates/video" }
 
 arboard = { version = "=3.7.0", default-features = false }
 blake3 = "=1.8.9"

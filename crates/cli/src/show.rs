@@ -368,7 +368,7 @@ pub fn held(controls: &Value) -> Option<String> {
         Some(format!("axis {name} = {value}"))
     });
     let all: Vec<String> = actions.chain(axes).collect();
-    (!all.is_empty()).then(|| format!("still held, because a save does not have the controls: {}", all.join(", ")))
+    (!all.is_empty()).then(|| format!("still held, because the controls are no part of the state: {}", all.join(", ")))
 }
 
 /// So many values that do not change are told.

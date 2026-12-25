@@ -28,7 +28,7 @@ use self::{
 };
 use crate::{Directional, Shadows, pose::*};
 use agentengine_core::Result;
-use agentengine_gpu::{Frame as Submitted, Gpu, Graph, wgpu::*};
+use agentengine_gpu::{Coming, Frame as Submitted, Gpu, Graph, wgpu::*};
 use bytemuck::{Pod, Zeroable};
 
 use std::{ops::Range, sync::Arc};
@@ -1419,31 +1419,13 @@ impl ScenePass {
         }
         Ok(totals)
     }
+    /// Begin to bring the picture into main memory. Its alpha means nothing.
+    pub fn bring(&self, gpu: &Gpu) -> Result<Coming> {
+        gpu.bring(&self.output)
+    }
     /// The finished picture in main memory.
     pub fn read_back(&self, gpu: &Gpu) -> Result<Vec<u8>> {
-        let pitch = (4 * self.width).next_multiple_of(COPY_BYTES_PER_ROW_ALIGNMENT);
-        let buffer = gpu.device.create_buffer(&BufferDescriptor {
-            label: Some("read back"),
-            size: u64::from(pitch) * u64::from(self.height),
-            usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
-        let mut encoder = gpu.device.create_command_encoder(&Default::default());
-        encoder.copy_texture_to_buffer(
-            self.output.as_image_copy(),
-            TexelCopyBufferInfo {
-                buffer: &buffer,
-                layout: TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(pitch), rows_per_image: None },
-            },
-            self.output.size(),
-        );
-        let index = gpu
-            .queue
-            .submit([encoder.finish()])
-            .ok_or_else(|| agentengine_core::Fault::new("Could not submit the read back"))?;
-        let data = gpu.map_read(&buffer, index)?;
-        let row = 4 * self.width as usize;
-        let mut rgba: Vec<u8> = data.chunks_exact(pitch as usize).flat_map(|r| &r[..row]).copied().collect();
+        let mut rgba = gpu.arrived(self.bring(gpu)?)?;
         if materials::screen(&self.batch.environment) != OUTPUT {
             rgba.iter_mut().skip(3).step_by(4).for_each(|a| *a = 255);
         }

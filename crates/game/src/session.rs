@@ -847,10 +847,36 @@ impl<G: Game> Session<G> {
         text.into_bytes()
     }
 
-    pub fn load(&mut self, bytes: &[u8]) -> Result<()> {
-        if self.recording.is_some() {
-            return Err(Fault::new("a recording is running, and it cannot jump to another state").fix("stop it first"));
+    fn can_jump(&self) -> Result<()> {
+        if self.recording.is_none() {
+            return Ok(());
         }
+        Err(Fault::new("a recording is running, and it cannot jump to another state").fix("stop it first"))
+    }
+    /// Go on from another state.
+    fn jump(&mut self, game: G, kept: Option<Kept>, tick: Tick, seed: u64) {
+        self.state.game = game;
+        if let Some(kept) = kept {
+            // `restart` of the tool comes this way with what the player has kept themselves.
+            self.borrowed = kept != self.player.kept();
+            self.state.kept = kept;
+        }
+        (self.tick, self.seed) = (tick, seed);
+        self.edited();
+        self.trail.begin(self.state.game.world(), self.tick);
+        self.now.jump(self.state.game.world());
+    }
+    /// Go on from where a copy of this session is.
+    pub fn go_to(&mut self, copy: Self) -> Result<()> {
+        self.can_jump()?;
+        self.state.ran = copy.state.ran;
+        self.script = copy.script;
+        self.jump(copy.state.game, Some(copy.state.kept), copy.tick, copy.seed);
+        Ok(())
+    }
+
+    pub fn load(&mut self, bytes: &[u8]) -> Result<()> {
+        self.can_jump()?;
         let mut saved: Value = agentengine_reflect::serde_json::from_slice(bytes).map_err(|e| {
             Fault::new(format!("this is no saved state: {e}")).fix("use a file that `save` has written")
         })?;
@@ -864,17 +890,8 @@ impl<G: Game> Session<G> {
         let notes = reader.notes().to_vec();
         reader.finish()?;
         let state = state.ok_or_else(|| Fault::new("the saved state does not fit this game"))?;
-        self.state.game = state;
-        if let Some(kept) = Kept::from_json(&saved["kept"]) {
-            // `restart` of the tool comes this way with what the player has kept themselves.
-            self.borrowed = kept != self.player.kept();
-            self.state.kept = kept;
-        }
-        self.tick = Tick(saved["tick"].as_u64().unwrap_or(0));
-        self.seed = saved["seed"].as_u64().unwrap_or(self.seed);
-        self.edited();
-        self.trail.begin(self.state.game.world(), self.tick);
-        self.now.jump(self.state.game.world());
+        let (tick, seed) = (saved["tick"].as_u64().unwrap_or(0), saved["seed"].as_u64().unwrap_or(self.seed));
+        self.jump(state, Kept::from_json(&saved["kept"]), Tick(tick), seed);
         notes.iter().for_each(|note| self.note(note));
         let scenes = saved["scenes"].as_str().and_then(|hash| u64::from_str_radix(hash, 16).ok());
         if scenes.is_some_and(|hash| hash != self.base().scenes.hash()) {
@@ -920,9 +937,7 @@ impl<G: Game> Session<G> {
 
     /// Start again in one of the scenes, or at the beginning.
     pub fn restart(&mut self, scene: Option<&str>) -> Result<()> {
-        if self.recording.is_some() {
-            return Err(Fault::new("a recording is running, and it cannot jump to another state").fix("stop it first"));
-        }
+        self.can_jump()?;
         for fault in self.files.read(false) {
             self.fault(&fault);
         }
@@ -1194,6 +1209,7 @@ impl<G: Game> Session<G> {
             self.borrowed = false;
             // What was recorded does not lead here.
             self.black_box = None;
+            self.edits += 1;
             self.begun = Begun::Later;
         }
         let keys = next.keys.clone();

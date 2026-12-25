@@ -344,7 +344,43 @@ impl Target {
         Ok(pixels)
     }
 }
+/// A picture on its way from the graphics card into main memory, see [`Gpu::bring`].
+pub struct Coming {
+    buffer: Buffer,
+    index: SubmissionIndex,
+    row: usize,
+    pitch: usize,
+}
+
 impl Gpu {
+    /// Begin to bring a texture with four bytes for each pixel into main memory. Whoever makes many pictures draws the
+    /// next one meanwhile, also into the same texture.
+    pub fn bring(&self, texture: &Texture) -> Result<Coming> {
+        let row = 4 * texture.width();
+        let pitch = row.next_multiple_of(COPY_BYTES_PER_ROW_ALIGNMENT);
+        let buffer = self.device.create_buffer(&BufferDescriptor {
+            label: Some("read back"),
+            size: u64::from(pitch) * u64::from(texture.height()),
+            usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        let layout = TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(pitch), rows_per_image: None };
+        encoder.copy_texture_to_buffer(
+            texture.as_image_copy(),
+            TexelCopyBufferInfo { buffer: &buffer, layout },
+            texture.size(),
+        );
+        let index = self.submit(encoder)?;
+        Ok(Coming { buffer, index, row: row as usize, pitch: pitch as usize })
+    }
+    /// Wait until it is there. Its rows follow each other without a gap.
+    pub fn arrived(&self, coming: Coming) -> Result<Vec<u8>> {
+        let data = self.map_read(&coming.buffer, coming.index)?;
+        let mut pixels = Vec::with_capacity(data.len() / coming.pitch * coming.row);
+        data.chunks_exact(coming.pitch).for_each(|row| pixels.extend_from_slice(&row[..coming.row]));
+        Ok(pixels)
+    }
     /// Wait only for the submission that last wrote the staging buffer.
     pub fn map_read(&self, buffer: &Buffer, index: SubmissionIndex) -> Result<BufferView> {
         let (tx, rx) = std::sync::mpsc::channel();

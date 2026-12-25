@@ -38,7 +38,8 @@ const INSTRUCTIONS: &str = "\
 Builds, runs, inspects and tests a game made with Agent Engine. One round is one call: change the code, then \
 `game` with action `restart` and a script such as `until player/on_floor; send jump; step 20; state player; shot`. \
 Pictures of a script come back with its answer. No single one shows a blow, a jump or an effect: \
-`film` in `play` gives the script as one strip of what moves, and `around` in `picture` a sharp part. \
+`film` in `play` gives the script as one strip of what moves, `last` what has just happened, also when a person \
+played it, and `around` in `picture` a sharp part. \
 The game stands still between calls. `kits` has finished pieces of \
 many kinds: look there before you make a character, a camera, a movement, a level or a system yourself. `recipes` \
 tells how something is done, with the lines to copy, also by the words of Unity, Godot and Unreal. `check` with \
@@ -340,6 +341,11 @@ fn checked(name: &str, args: &Value) -> Result<()> {
     if args["film"] == true {
         clash("film", &["motion", "try", "record"])?;
     }
+    if given(&args["last"]) {
+        clash("last", &["script", "motion", "try", "record"])?;
+    } else if args["clip"] == true && args["film"] != true {
+        return Err(Problem::usage("`clip` is only for a film").fix("set `film` too, or `last`"));
+    }
     if given(&args["crop"]) {
         clash("crop", &["around"])?;
     }
@@ -395,7 +401,12 @@ fn command(name: &str, args: &Value) -> Result<(String, Vec<Word>)> {
             action
         }
         "play" => {
-            let script = text("script").ok_or_else(|| Problem::usage("`play` needs a `script`"))?;
+            words.extend((args["clip"] == true).then(|| "--clip".into()));
+            if let Some(last) = text("last") {
+                option(&mut words, "--last", Some(last));
+                return Ok(("film".into(), words));
+            }
+            let script = text("script").ok_or_else(|| Problem::usage("`play` needs a `script`, or `last`"))?;
             let command = if args["film"] == true {
                 "film"
             } else if args["motion"] == true {
@@ -599,10 +610,12 @@ fn tools(commands: &str) -> Value {
             "options": text("More options as on the command line, such as `--release --bin NAME`"),
             "folder": folder,
         })),
-        tool("play", format!("Run steps in the game, separated by ; or lines, up to the first that fails. Pictures of `shot` come back too.\n{steps}{known}"), false, &["script"], json!({
-            "script": text("Such as: send jump; step 20; expect player/on_floor == false; state player; shot"),
+        tool("play", format!("Run steps in the game, separated by ; or lines, up to the first that fails. Pictures of `shot` come back too.\n{steps}{known}"), false, &[], json!({
+            "script": text("Needed, except with `last`. Such as: send jump; step 20; expect player/on_floor == false; state player; shot"),
             "try": flag("Put everything back afterwards, and tell what the script has changed"),
             "film": flag("Show what happens meanwhile as one strip of pictures with their ticks: the moments that differ most, and only where something moves. The step `film` has options"),
+            "last": text("Instead of a script: the same of what has happened already, such as 10s, also when a person has played it in the window"),
+            "clip": flag("With `film` or `last`: also a video (mp4, without sound), as a path"),
             "motion": flag("Measure how it all moves meanwhile: trembling, sliding feet, jumps, late answers. No picture shows that"),
             "record": text("Keep it as a recording in this file, such as tests/jump.replay"),
             "replace": flag("With `record`, when there is already such a file"),
@@ -685,6 +698,8 @@ mod tests {
         bad("picture", json!({"eye": [1, "2", 3]}), ["`eye`", "each a number"]);
         bad("picture", json!({"crop": [1, 2, 3, 4], "around": "hero"}), ["`crop`", "`around`"]);
         bad("play", json!({"script": "step", "film": true, "motion": true}), ["`film`", "`motion`"]);
+        bad("play", json!({"script": "step", "last": "5s"}), ["`last`", "`script`"]);
+        bad("play", json!({"script": "step", "clip": true}), ["`clip`", "`film`"]);
         bad("game", json!({"action": "restart", "seed": 5}), ["`seed` is only for `run`", "`restart`"]);
         bad("kits", json!({"add": ["knight"], "words": "sword"}), ["`add`", "`words`"]);
         bad("kits", json!({"update": true, "add": ["knight"]}), ["`update`", "`add`"]);
@@ -751,6 +766,9 @@ mod tests {
         assert_eq!(line("play", json!({"script": "step", "try": true})), "try|step\n");
         assert_eq!(line("play", json!({"script": "step", "motion": true})), "motion|step\n");
         assert_eq!(line("play", json!({"script": "step", "film": true})), "film|step\n");
+        assert_eq!(line("play", json!({"script": "step", "film": true, "clip": true})), "film|--clip|step\n");
+        assert_eq!(line("play", json!({"last": "5s", "clip": true, "script": ""})), "film|--clip|--last|5s");
+        assert!(command("play", &json!({})).unwrap_err().cause.contains("`script`"));
         assert_eq!(line("check", json!({"critic": true, "script": "step"})), "critic|step\n");
         assert_eq!(line("check", json!({"critic": true})), "critic");
         assert!(checked("check", &json!({"script": "step"})).is_err());

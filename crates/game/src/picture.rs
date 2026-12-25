@@ -18,7 +18,7 @@ use crate::veil::Line;
 use crate::view::{self, Eye, Sight};
 use agentengine_canvas::{Align, Canvas, Draw, Fonts, Image, StyleBox, Tessellator};
 use agentengine_core::{Aabb, Color, Fault, Rect2, Result, Transform2D, Vec2, Vec3, Vec4};
-use agentengine_gpu::{Gpu, Graph};
+use agentengine_gpu::{Coming, Gpu, Graph};
 use agentengine_particles::FlatEye;
 use agentengine_reflect::{Value, json};
 use agentengine_render::canvas::{CanvasPass, Layer};
@@ -979,10 +979,23 @@ impl Painter {
             },
             Painted::Flat => {
                 let Some((_, texture)) = &self.flat else { return Err(Fault::new("no picture was drawn")) };
-                read_back(&self.gpu, texture)?
+                self.gpu.arrived(self.gpu.bring(texture)?)?
             }
         };
         Ok(Pixels { width: size[0], height: size[1], rgba })
+    }
+
+    /// Begin to bring the last picture into main memory, and draw the next one meanwhile.
+    pub fn bring(&self, painted: &Painted) -> Result<Coming> {
+        let none = || Fault::new("no picture was drawn");
+        match painted {
+            Painted::Scene => self.renderer.as_ref().ok_or_else(none)?.bring(&self.gpu),
+            Painted::Flat => self.gpu.bring(&self.flat.as_ref().ok_or_else(none)?.1),
+        }
+    }
+    /// What [`bring`](Self::bring) has begun.
+    pub fn arrived(&self, coming: Coming) -> Result<Vec<u8>> {
+        self.gpu.arrived(coming)
     }
 
     /// The view of the last picture, to copy it into a window.
@@ -1116,29 +1129,6 @@ fn upload(gpu: &Gpu, texture: &Texture) -> Result<wgpu::Texture> {
     }
     gpu.check()?;
     Ok(made)
-}
-
-pub fn read_back(gpu: &Gpu, texture: &wgpu::Texture) -> Result<Vec<u8>> {
-    let (width, height) = (texture.width(), texture.height());
-    let pitch = (4 * width).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
-    let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("read back"),
-        size: u64::from(pitch) * u64::from(height),
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
-    let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-    encoder.copy_texture_to_buffer(
-        texture.as_image_copy(),
-        wgpu::TexelCopyBufferInfo {
-            buffer: &buffer,
-            layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(pitch), rows_per_image: None },
-        },
-        texture.size(),
-    );
-    let index = gpu.submit(encoder)?;
-    let data = gpu.map_read(&buffer, index)?;
-    Ok(data.chunks_exact(pitch as usize).flat_map(|row| &row[..4 * width as usize]).copied().collect())
 }
 
 /// Write a PNG small rather than quickly, without its alpha. A model gets it over the network.
