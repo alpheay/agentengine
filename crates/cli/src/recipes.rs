@@ -8,6 +8,7 @@ use crate::problem::{Problem, Result, closest};
 use crate::recipe::{self, Recipe, Row, TABLE};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
+use std::fs;
 
 /// How many recipes an answer names at most. What comes after them has hardly to do with the words.
 const MOST: usize = 6;
@@ -114,7 +115,9 @@ struct Book {
 }
 
 pub fn run(context: &mut Context, words: &[String]) -> Result<()> {
-    let folder = engine::find(context)?.0.recipes()?;
+    let (engine, game) = engine::find(context)?;
+    let folder = engine.recipes()?;
+    let world = game.ok().and_then(|game| world(&fs::read_to_string(game.root.join("src/state.rs")).ok()?));
     let book = Book::new(recipe::all(&folder).0);
     let file = |recipe: &Recipe| folder.join(format!("{}.md", recipe.name));
     let value = |recipe: &Recipe, text: bool| {
@@ -144,7 +147,7 @@ pub fn run(context: &mut Context, words: &[String]) -> Result<()> {
             whole(context, book.theirs(), &json!({"recipes": [value(recipe, true)]}));
             return Ok(());
         }
-        whole(context, vec![printed(recipe)], &json!({"recipes": [value(recipe, true)]}));
+        whole(context, vec![printed(recipe, world)], &json!({"recipes": [value(recipe, true)]}));
         return Ok(());
     }
     let found = book.search(words);
@@ -159,7 +162,7 @@ pub fn run(context: &mut Context, words: &[String]) -> Result<()> {
     text.extend(book.lines(&shown));
     if clear {
         text.push(String::new());
-        text.push(printed(best));
+        text.push(printed(best, world));
     } else {
         text.push("`agentengine recipes NAME` prints one".into());
     }
@@ -172,8 +175,20 @@ pub fn run(context: &mut Context, words: &[String]) -> Result<()> {
     Ok(())
 }
 
-fn printed(recipe: &Recipe) -> String {
+/// Whether this is the code of a flat game or of one in space.
+fn world(code: &str) -> Option<&'static str> {
+    let has = |name: &str| code.contains(name);
+    match (has("Transform2") || has("Physics2"), has("Transform>") || has("Physics,")) {
+        (true, false) => Some("flat"),
+        (false, true) => Some("space"),
+        _ => None,
+    }
+}
+
+/// `world` is the one of the game, which needs to be told only of another.
+fn printed(recipe: &Recipe, world: Option<&str>) -> String {
     let note = match recipe.world.as_str() {
+        own if Some(own) == world => return recipe.text.clone(),
         "flat" => FLAT,
         "space" => SPACE,
         _ => return recipe.text.clone(),

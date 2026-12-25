@@ -11,7 +11,7 @@ cd my-game
 agentengine run "step 60; shot"
 ```
 
-Its `AGENTS.md` is the map: where the levels, the foes and the numbers are, and which commands prove that all is well.
+Its `AGENTS.md` is the page to read first: where the levels, the foes and the numbers are, and how a round goes.
 Then in this order, with a look at the game after each step:
 
 1. **Play it**: `agentengine critic` plays it and shows it in pictures, `agentengine run` opens nothing and answers.

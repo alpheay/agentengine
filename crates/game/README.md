@@ -42,7 +42,7 @@ fn main() { agentengine_game::run::<Hop>() }
 ```
 
 `agentengine new NAME` writes such a game, `--flat` a flat one. [docs/Interface.md](../../docs/Interface.md) has the
-calls of most games. A camera in space is a [`rig`](src/rig.rs) in the scene or a [`View`](src/view.rs) that the game
+rarer calls too. A camera in space is a [`rig`](src/rig.rs) in the scene or a [`View`](src/view.rs) that the game
 moves: both follow the hand. `ui.keys()` and `ui.preferences(..)` are a page with settings, `step.keep` is for progress:
 [docs/Player.md](../../docs/Player.md). `fn playtest` tells bots what counts: [docs/Playtest.md](../../docs/Playtest.md).
 F1 has [sliders](../../docs/Tuning.md) for all values. `cargo run -- --export dist` builds it for players.

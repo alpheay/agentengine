@@ -215,10 +215,11 @@ fn recipes_come_with_the_engine() {
     for words in [&["locked-door"][..], &["how do doors open"], &["OnTriggerEnter"], &["Gates"]] {
         says(&game.good(&[&["recipes"], words].concat()), &["# How does a door open with a key?", door]);
     }
-    says(
-        &game.good(&["recipes", "patrolling"]),
-        &["He walks from place to place.", "In space the same names have no 2"],
-    );
+    // Whoever makes the other kind of game is told that the names differ.
+    let said = game.good(&["recipes", "patrolling"]);
+    assert!(said.contains("He walks from place to place.") && !said.contains("In space the same names"), "{said}");
+    game.write("src/state.rs", "pub physics: Physics,\n");
+    says(&game.good(&["recipes", "patrolling"]), &["He walks from", "In space the same names have no 2"]);
     let none = game.bad(1, &["recipes", "lokked"]);
     says(&none, &["no recipe is about `lokked`", "`agentengine kits lokked`"]);
     says(&game.bad(1, &["kits", "gate"]), &["`agentengine recipes gate` tells how"]);
