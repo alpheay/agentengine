@@ -41,6 +41,9 @@ Others may build on this computer too. In a [turn](crates/turns) all share its p
 minutes, and `turn -- cargo test -p NAME` for the rest, which never waits. Do not write loops that wait: run it in the
 background.
 
+While you work on `crates/game`, name the module: `cargo test -p agentengine-game --lib sky::`. Without a name the bots of
+`playtest` and the pictures of `critic` take longer than the build.
+
 Type check the other platform when you touch `gpu`, `platform`, `audio` or `cli`: `sh tools/check-windows.sh` on a Mac.
 [docs/Windows.md](docs/Windows.md) proves the rest on a PC. The tests need a graphics card with Metal or Direct3D 12.
 `AGENTENGINE_GPU=software` uses WARP on Windows.

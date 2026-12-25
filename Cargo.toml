@@ -97,6 +97,9 @@ zstd = { version = "0.14", default-features = false }
 opt-level = 1
 # Enough for a backtrace. The rest fills a disk with several checkouts.
 debug = "line-tables-only"
+# From level 1 on rustc otherwise optimizes the parts of each crate together once more. After an edit in `crates/game`
+# that was three quarters of the build, and made the tests only a twentieth faster.
+lto = "off"
 
 [profile.dev.package."*"]
 opt-level = 1
