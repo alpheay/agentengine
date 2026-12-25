@@ -213,7 +213,7 @@ fn lit_surface() -> SurfaceLight {
     let geometry_normal = normalize(NORMAL);
     // A shadow is looked up away from the front, also where the back is seen and lit.
     let front_normal = select(-geometry_normal, geometry_normal, FRONT_FACING);
-    let albedo = srgb_to_linear(max(ALBEDO, vec3f(0.0)));
+    let albedo = srgb_to_linear(sound_color(ALBEDO));
     let emission = srgb_to_linear(EMISSION);
     var s: Surface;
     s.normal = geometry_normal;

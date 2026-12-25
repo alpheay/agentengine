@@ -220,7 +220,7 @@ impl Batch {
         });
         result.assemblies = assemblies;
         result.sky = view.environment.sky.as_ref().map(&mut material);
-        result.post = view.environment.lens.as_ref().map(material);
+        result.post = view.environment.post().map(material);
         result
     }
 }

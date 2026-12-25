@@ -84,6 +84,7 @@ fn fs(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     }
     let texel = textureSample(albedo_texture, linear_mipmap_anisotropic_repeat, in.mesh_uv);
     ALBEDO = in.mesh_color.rgb * m.tint.rgb * texel.rgb;
+    if SCENE_LIGHT { ALBEDO = sound_color(ALBEDO); }
     let up = dot(NORMAL, frame.view[1].xyz);
     let edge = 1.0 - m.cover.a;
     ALBEDO = mix(ALBEDO, m.cover.rgb, smoothstep(edge - 0.12, edge + 0.12, up) * step(0.001, m.cover.a));

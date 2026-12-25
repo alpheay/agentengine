@@ -43,8 +43,12 @@ fn fs(in: SkyIn) -> @location(0) vec4f {
     }
     sky();
     let color = max(COLOR, vec3f(0.0));
+    // What metal reflects is sRGB in both ranges.
     if AT_CUBEMAP_PASS {
         return vec4f(color, 1.0);
+    }
+    if SCENE_LIGHT {
+        return vec4f(light_to_scene(srgb_to_linear(color)), 1.0);
     }
     // The two curves are approximations and no exact inverses. The pair of them
     // turns the darkest greys of a night sky black.

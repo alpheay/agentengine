@@ -2,6 +2,7 @@
 // Blend a picture of half the size over the scene. Clouds are soft, but the
 // ridges in front of them are not, so each pixel listens to those of its four
 // neighbours that lie at its own distance.
+#include "include/range.wgsl"
 @group(0) @binding(0) var small: texture_2d<f32>;
 @group(0) @binding(1) var depths: texture_2d<f32>;
 
@@ -12,6 +13,11 @@ fn vs(@builtin(vertex_index) vertex: u32) -> @builtin(position) vec4f {
 
 // Clamp before blending, just as the screen would when drawing directly.
 fn premultiplied(at: vec2i) -> vec4f {
+    if SCENE_LIGHT {
+        let held = textureLoad(small, at, 0);
+        let alpha = saturate(held.a);
+        return vec4f(clamp(held.rgb, vec3f(0.0), vec3f(MOST_LIGHT)) * alpha, alpha);
+    }
     let color = saturate(textureLoad(small, at, 0));
     return vec4f(color.rgb * color.a, color.a);
 }

@@ -577,8 +577,13 @@ pub struct Sky {
     /// How far from the camera there are shadows, in metres. Less is sharper.
     #[reflect(min = 1)]
     pub shadow_distance: Option<f32>,
-    /// Brighter above 0. One more is twice the light.
+    /// Brighter above 0. One more is twice the light, with a `tone` before its curve.
     pub exposure: f32,
+    /// How the picture shows light that is brighter than white. `null` has no such light: each surface bends its own at
+    /// the end. With a curve lamps, fire, signs and the sun may be as bright as they are, and the scene is lit first and
+    /// then shown.
+    #[reflect(added)]
+    pub tone: Option<Tone>,
     /// 0 is grey, 1 is as it is.
     #[reflect(min = 0)]
     pub saturation: f32,
@@ -632,6 +637,13 @@ pub enum Detail {
     High,
 }
 
+/// A curve from the light of a scene to its picture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Reflect)]
+pub enum Tone {
+    Agx,
+    Neutral,
+}
+
 /// What makes edges smooth. Texts, the interface and flat games are always as sharp as they are.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Reflect)]
 pub enum Smoothing {
@@ -667,6 +679,7 @@ impl Default for Sky {
             shadows: true,
             shadow_distance: None,
             exposure: 0.,
+            tone: None,
             saturation: 1.,
             glow: None,
             halo: 0.,

@@ -173,6 +173,15 @@ fn fog_at(point: vec3f) -> vec4f {
     return vec4f(color, pow(depth, frame.fog_curve) * frame.fog_density);
 }
 
+// What a lit surface throws back, in sRGB. Between the points of a tiny triangle and its edge a color can grow far beyond
+// theirs. The range of the display ends that at white, and light would be a spark.
+fn sound_color(color: vec3f) -> vec3f {
+    if SCENE_LIGHT {
+        return saturate(color);
+    }
+    return max(color, vec3f(0.0));
+}
+
 // A plain color, whatever the light.
 fn unlit_surface() -> SurfaceLight {
     let albedo = srgb_to_linear(max(ALBEDO, vec3f(0.0)));

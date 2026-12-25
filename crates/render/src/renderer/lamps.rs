@@ -17,7 +17,7 @@ use crate::{LampMap, LampQuality, LampReport, LampState, Refusal, pose::*};
 use agentengine_core::{Fault, Result};
 use agentengine_gpu::{Gpu, wgpu::*};
 use bytemuck::{Pod, Zeroable};
-pub use waves::reads_time;
+pub use waves::{calls, reads_time};
 
 /// The room for lamps in a picture with an atlas.
 const MANY: usize = 256;

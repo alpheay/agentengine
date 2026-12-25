@@ -7,7 +7,7 @@
 struct SurfaceLight {
     // All the light that goes to the eye, in the fog, but without `sun`.
     color: vec3f,
-    // The sun of `lit()`, which is added after the encoding. 0 for the others.
+    // The sun of `lit()`, which the range of the display adds after the encoding. 0 for the others.
     sun: vec3f,
     alpha: f32,
     // What the surface is. The default pictures do not ask for the rest, so the compiler leaves it out.
@@ -25,12 +25,20 @@ struct SurfaceLight {
     emission: vec3f,
 }
 
-// The color in the picture. Like Godot's compatibility renderer, a sun with shadows is added after encoding to sRGB.
+// What the target of the scene holds. In the range of the display that is the color, and like Godot's compatibility
+// renderer it adds a sun with shadows after encoding to sRGB.
 fn surface_exit(s: SurfaceLight) -> vec4f {
+    if SCENE_LIGHT {
+        let held = light_to_scene(s.color + s.sun);
+        return vec4f(held, scene_alpha(s.alpha, held));
+    }
     return vec4f(linear_to_srgb(s.color) + linear_to_srgb(s.sun), s.alpha);
 }
 // The same color as light, for a shader that goes on with it. The two conversions are approximations and no exact
 // inverses, and the pictures were tuned with both.
 fn surface_seen(s: SurfaceLight) -> vec3f {
+    if SCENE_LIGHT {
+        return s.color + s.sun;
+    }
     return srgb_to_linear(surface_exit(s).rgb);
 }

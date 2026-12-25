@@ -1,12 +1,12 @@
 //! The light and the background of a scene, from a mood.
 use crate::library::Library;
-use crate::look::{Detail, Mood, Sky};
+use crate::look::{Detail, Mood, Sky, Tone};
 use crate::skies::{Light, Skies, brightness};
 use crate::view::Eye;
 use agentengine_core::{Aabb, Color, Transform3D, Vec3, Vec4};
 use agentengine_render::library::{Grade, GradientSky};
 use agentengine_render::{
-    Directional, Environment, Fog, Material, Occlusion, OcclusionQuality, Shadows, Texture, params,
+    Directional, Environment, Fog, Material, Occlusion, OcclusionQuality, Range, Shadows, Texture, params,
 };
 
 params! {
@@ -220,11 +220,19 @@ impl Sky {
             occlusion: mix(from.occlusion, to.occlusion),
             occlusion_radius: maybe(from.occlusion_radius, to.occlusion_radius),
             mood: near.mood,
+            tone: near.tone,
             shadows: near.shadows,
             occlusion_quality: near.occlusion_quality,
             smoothing: near.smoothing,
             lamps: near.lamps,
         }
+    }
+}
+
+fn curve(tone: Tone) -> agentengine_render::Tone {
+    match tone {
+        Tone::Agx => agentengine_render::Tone::Agx,
+        Tone::Neutral => agentengine_render::Tone::Neutral,
     }
 }
 
@@ -350,7 +358,8 @@ impl Weather {
             });
             let set = set.and_then(|()| self.studio.set(Studio { background: horizon, sun }));
             let grade = Grade {
-                exposure: sky.exposure,
+                // The range has it if there is a curve.
+                exposure: if sky.tone.is_some() { 0. } else { sky.exposure },
                 contrast: sky.contrast.unwrap_or(own.contrast),
                 saturation: sky.saturation,
                 vignette: sky.vignette.unwrap_or(own.vignette),
@@ -425,6 +434,10 @@ impl Weather {
                     opacity: 1.,
                 }),
                 occlusion,
+                range: match sky.tone {
+                    None => Range::Display,
+                    Some(tone) => Range::Scene { tone: curve(tone), exposure: sky.exposure },
+                },
                 halo: sky.halo > 0.,
                 ..Environment::default()
             },
@@ -530,5 +543,22 @@ mod tests {
         // So it is with a moon where the sun was.
         let night = Sky { mood: Mood::Night, sun: day.sun, ..night };
         assert_eq!(Sky::between(&day, &night, 0.5).sun_energy, 0.);
+    }
+
+    /// The lens must not make it brighter a second time.
+    #[test]
+    fn with_a_tone_the_exposure_comes_before_the_curve() {
+        let eye = Eye::looking(Vec3::new(0., 2., 8.), Vec3::ZERO, Default::default());
+        let exposures = |tone| {
+            let sky = Sky { exposure: 1.5, tone, ..Sky::new(Mood::Day) };
+            let environment =
+                Weather::default().light(&sky, &eye, None, true, &Library::new(Default::default())).environment;
+            let lens = environment.lens.as_ref().and_then(|lens| lens.fields().into_iter().find(|f| f.0 == "exposure"));
+            (environment.range, format!("{:?}", lens.map(|field| field.1)))
+        };
+        let (plain, toned) = (exposures(None), exposures(Some(Tone::Agx)));
+        assert!(plain.0 == Range::Display && plain.1.contains("1.5"), "{plain:?}");
+        assert_eq!(toned.0, Range::Scene { tone: agentengine_render::Tone::Agx, exposure: 1.5 });
+        assert!(!toned.1.contains("1.5"), "{toned:?}");
     }
 }

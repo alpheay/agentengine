@@ -46,6 +46,7 @@ fn fs(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     ROUGHNESS = in.roughness;
     let color = soft_lit(vec3f(0.0)).rgb;
     let rim = pow(1.0 - saturate(dot(normalize(NORMAL), VIEW)), 3.0);
-    let shine = saturate(max(color.r, max(color.g, color.b)) - 0.75) * 2.0;
-    return vec4f(color, saturate(glass.a + rim * 0.35 + shine));
+    let seen = shown_color(color);
+    let shine = saturate(max(seen.r, max(seen.g, seen.b)) - 0.75) * 2.0;
+    return vec4f(color, scene_alpha(saturate(glass.a + rim * 0.35 + shine), color));
 }

@@ -1,6 +1,6 @@
 //! The particles of a world: they follow its emitters, and draw themselves inside a scene or a flat game.
 use crate::bake::{Baked, BakedSource, Reach, Surroundings, Walls};
-use crate::draw::{FLAT_LIT, FlatTarget, HALF, Look, Pipelines, flat_name};
+use crate::draw::{FLAT_LIT, FlatTarget, Look, Pipelines, flat_name, half_name};
 use crate::emitters::{Emitters, Emitting};
 use crate::layout::{BLOCK, Eye, RIBBON, Seen, Show, Step, TRAIL};
 use crate::meshes::Models;
@@ -159,10 +159,20 @@ impl Particles {
     }
     /// Prepare the pipelines for scenes of a renderer with this number of samples for each pixel. Call it again for
     /// every other number that the player can choose.
+    ///
+    /// A view with a tone, [`Range::Scene`](agentengine_render::Range), has others. They are made with its first picture,
+    /// or before [`finish_loading`](Self::finish_loading) with [`for_light`](Self::for_light).
     pub fn for_scene(&mut self, gpu: &Gpu, renderer: &Renderer, samples: u32) -> Result<()> {
-        self.pipelines.for_scene(gpu, renderer.guest_layouts(), samples)?;
+        self.scenes(gpu, renderer, samples, false)
+    }
+    /// The same for scenes that hold light. Load the views of the renderer first.
+    pub fn for_light(&mut self, gpu: &Gpu, renderer: &Renderer, samples: u32) -> Result<()> {
+        self.scenes(gpu, renderer, samples, true)
+    }
+    fn scenes(&mut self, gpu: &Gpu, renderer: &Renderer, samples: u32, light: bool) -> Result<()> {
+        self.pipelines.for_scene(gpu, renderer.guest_layouts(), samples, light)?;
         if self.halves {
-            self.pipelines.for_half(gpu)?;
+            self.pipelines.for_half(gpu, light)?;
             renderer.prepare_halves(gpu, samples)?;
         }
         Ok(())
@@ -500,7 +510,7 @@ impl Particles {
     }
 
     fn draw_item(&self, drawn: &Option<Drawn>, target: Option<&str>, pass: &mut RenderPass<'_>, index: usize) {
-        let Some(Drawn { stage, target: usual }) = drawn else { return };
+        let Some(Drawn { stage, target: usual, .. }) = drawn else { return };
         let Some(item) = stage.items.get(index) else { return };
         let look = Look { shape: item.shape, soft: item.soft, solid: item.solid };
         let (name, samples) = target.map_or((usual.0.as_str(), usual.1), |name| (name, 1));
@@ -566,7 +576,7 @@ impl Particles {
         let items = items.into_iter().map(|i| i.0).collect();
         let old = self.flat.take().map(|drawn| drawn.stage);
         let stage = self.stages.prepare(gpu, graph, &self.store, &self.pictures, &eye, items, old)?;
-        self.flat = Some(Drawn { stage, target: (name, target.samples) });
+        self.flat = Some(Drawn { stage, target: (name, target.samples), light: false });
         Ok(list)
     }
     /// Draw one item of [`prepare_flat`](Self::prepare_flat). It uses bind group 1 and vertex buffer 0.
@@ -873,9 +883,13 @@ impl Guest for Particles {
         if !self.pipelines.has(&name, sight.samples) {
             let layouts = self.pipelines.layouts().filter(|_| !self.pipelines.sealed);
             let Some(layouts) = layouts else {
-                return Err(Pipelines::missing(&format!("{} samples", sight.samples)));
+                let range = if sight.light { " and a tone" } else { "" };
+                return Err(Pipelines::missing(&format!("{} samples{range}", sight.samples)));
             };
-            self.pipelines.for_scene(gpu, layouts, sight.samples)?;
+            self.pipelines.for_scene(gpu, layouts, sight.samples, sight.light)?;
+        }
+        if self.halves && sight.halves && sight.light && !self.pipelines.sealed {
+            self.pipelines.for_half(gpu, true)?;
         }
         let view = sight.camera.inverse();
         let c = sight.clip;
@@ -902,7 +916,7 @@ impl Guest for Particles {
             nearest: sight.near as f32,
         };
         let (mut items, mut offers, mut distances) = (Vec::new(), Offers::default(), BTreeMap::new());
-        let halves = self.halves && sight.halves && self.pipelines.has(HALF, 1);
+        let halves = self.halves && sight.halves && self.pipelines.has(half_name(sight.light), 1);
         let mut all = self.items(&view, sight.origin, false, true);
         all.retain(|(_, source)| !self.hidden.contains(&source.entity));
         for (_, source) in &all {
@@ -951,7 +965,7 @@ impl Guest for Particles {
         }
         let old = self.scene.take().map(|drawn| drawn.stage);
         let stage = self.stages.prepare(gpu, graph, &self.store, &self.pictures, &eye, items, old)?;
-        self.scene = Some(Drawn { stage, target: (name, sight.samples) });
+        self.scene = Some(Drawn { stage, target: (name, sight.samples), light: sight.light });
         self.eye = Some(View { eye, camera: sight.camera, origin: sight.origin, size: sight.size });
         if offers.keeps_depth {
             let seen = Seen { view: eye.view, clip: eye.clip, size: eye.size, exists: 1, pad: 0 };
@@ -972,6 +986,7 @@ impl Guest for Particles {
         }
     }
     fn draw_half(&self, pass: &mut RenderPass<'_>, offer: usize) {
-        self.draw_item(&self.scene, Some(HALF), pass, offer);
+        let light = self.scene.as_ref().is_some_and(|drawn| drawn.light);
+        self.draw_item(&self.scene, Some(half_name(light)), pass, offer);
     }
 }

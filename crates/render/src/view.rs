@@ -1,5 +1,6 @@
 use crate::{Material, Pose, Texture};
 use agentengine_core::{Color, Fault, Result, Vec3};
+use std::sync::LazyLock;
 
 /// The shadows of the sun, in two maps or in one.
 #[derive(Clone, Copy, Debug)]
@@ -142,6 +143,8 @@ pub struct Environment {
     pub fill: Option<Directional>,
     /// `None` costs nothing.
     pub occlusion: Option<Occlusion>,
+    /// What the scene is drawn as before the lens makes a picture of it.
+    pub range: Range,
     /// Make a blurred picture of only what is as bright as can be, for a `lens` that uses it, as `Grade` does with its
     /// own `halo`. It is the second one in `include/early.wgsl`.
     pub halo: bool,
@@ -163,9 +166,35 @@ impl Default for Environment {
             shadows: None,
             fill: None,
             occlusion: None,
+            range: Range::Display,
             halo: false,
         }
     }
+}
+impl Environment {
+    /// The lens, or in the range of the scene at least its curve.
+    pub(crate) fn post(&self) -> Option<&Material> {
+        static CURVE: LazyLock<Material> = LazyLock::new(|| Material::new(crate::library::Grade::default()));
+        self.lens.as_ref().or_else(|| matches!(self.range, Range::Scene { .. }).then(|| &*CURVE))
+    }
+}
+/// Which numbers a scene is drawn in. `Tone.md` beside the README tells what changes with it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Range {
+    /// Colors from 0 to 1, as the display takes them. Each surface bends what is brighter, and things blend in sRGB.
+    #[default]
+    Display,
+    /// Light without an end. The lens makes a picture of it with a curve, after it has made it brighter by `exposure`
+    /// stops: one more is twice the light. The pipelines for it are made when a view asks for it.
+    Scene { tone: Tone, exposure: f32 },
+}
+/// The curves of `include/tone.wgsl`, in the order of their numbers there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tone {
+    /// AgX, as film: soft in the bright, and strong light turns white.
+    Agx,
+    /// Khronos PBR Neutral: a color under a white light of 1 stays what it is.
+    Neutral,
 }
 #[derive(Clone, Copy, Debug)]
 pub enum Projection {
@@ -273,6 +302,11 @@ impl View {
             || !matches!(self.target, Target::Window | Target::Texture(Texture::Target(_)))
         {
             return Err(Fault::new("Invalid view projection or target"));
+        }
+        if let Range::Scene { exposure, .. } = self.environment.range
+            && !(-24. ..=24.).contains(&exposure)
+        {
+            return Err(Fault::new(format!("An exposure of {exposure} stops")).fix("Give one from -24 to 24"));
         }
         Ok(())
     }
