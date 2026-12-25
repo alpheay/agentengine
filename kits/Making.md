@@ -68,6 +68,9 @@ template of a new game, and adds what it `needs`.
 - `game/src/state.rs` has `pub struct State`, the game, with `const NAME: &str = "<name>";` as the piece is called.
   `new` puts the name of the new game there and into `settings.title = ".."`. In other texts it fills in `{{name}}` and
   `{{title}}`, and it removes the ending `.template`.
+- `game/AGENTS.md` is the map of this game alone: where what is, how to change it, when all is well. `new` puts it into the
+  page that every game has, below its title, so say nothing there that is true of all games. A test holds the whole
+  page below 12,000 characters.
 - With more modules than `kit` and `state` it brings its own `game/src/main.rs`. They call each other `super::rules`,
   and pieces `crate::kit::knight`, because here they are not at the top of a crate.
 - Its scenes, scripts and tests are in `game/assets`, `game/tests` and in its code, as in any game. Its state replaces

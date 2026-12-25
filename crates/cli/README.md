@@ -8,8 +8,6 @@ cargo install --path crates/cli      # or: cargo install --git <address of this 
 agentengine new comet --flat && cd comet
 agentengine run "until player/on_floor; send jump; step 20; state player; shot"
 agentengine restart "step 20; state player; shot"   # after a change of the code: the same situation again
-agentengine motion "send walk 1 --for 60"       # what no picture shows: stutter, sliding feet, late answers
-agentengine critic                              # what players would criticise
 agentengine test
 agentengine playtest                            # bots play it: crashes, traps, dead ends, how hard it is
 ```
@@ -66,6 +64,8 @@ them. `describe` with `about: commands` should return the commands alone.
 
 `new` writes `templates/common`, then `templates/flat` or `templates/space` over it: a file put there is in every new
 game. The ending `.template` is removed, and `{{name}}`, `{{engine}}` and others are filled in, see `src/new.rs`.
+`AGENTS.md` is the one page to begin with, at most 12,000 characters: what is general is in `common`, the map of the game
+in `map.md` or in the `AGENTS.md` of a starting point, and the lines are the recipes `ten-things`, which a test plays.
 `kits`, `add`, `new --start` and `recipes` find their files beside the engine of the game, by `cargo metadata`.
 A folder keeps what a repository has at its beginning: names with a dot, texts, a license.
 [kits](../../kits) and [docs/recipes](../../docs/recipes) have the rules, and share `src/kit.rs` and `src/recipe.rs`.

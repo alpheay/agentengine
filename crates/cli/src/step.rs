@@ -398,7 +398,14 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
             }
         },
         "tune" => plain(name, tune(args)?),
-        "describe" => plain(name, json!({"about": args.maybe()?.map(|word| word.text).unwrap_or_default()})),
+        "describe" => {
+            // `describe Step sound` is one part of it.
+            let words = [args.maybe()?, args.maybe()?];
+            plain(
+                name,
+                json!({"about": words.into_iter().flatten().map(|word| word.text).collect::<Vec<_>>().join(".")}),
+            )
+        }
         "scene" | "scenario" => plain(name, json!({"name": args.need("a name")?.text})),
         "reload" => Action::Reload,
         "quit" => Action::Quit,

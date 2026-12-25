@@ -8,9 +8,12 @@ use crate::problem::{Problem, Result, closest};
 use crate::recipe::{self, Recipe, Row, TABLE};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
+use std::fs;
 
 /// How many recipes an answer names at most. What comes after them has hardly to do with the words.
 const MOST: usize = 6;
+/// So many have a line each also without `--all`.
+const FEW: usize = 12;
 /// Who asks for one of these alone wants the whole table.
 const OTHERS: &[&str] = &["unity", "godot", "unreal"];
 /// They are in every question and say nothing.
@@ -112,7 +115,9 @@ struct Book {
 }
 
 pub fn run(context: &mut Context, words: &[String]) -> Result<()> {
-    let folder = engine::find(context)?.0.recipes()?;
+    let (engine, game) = engine::find(context)?;
+    let folder = engine.recipes()?;
+    let world = game.ok().and_then(|game| world(&fs::read_to_string(game.root.join("src/state.rs")).ok()?));
     let book = Book::new(recipe::all(&folder).0);
     let file = |recipe: &Recipe| folder.join(format!("{}.md", recipe.name));
     let value = |recipe: &Recipe, text: bool| {
@@ -123,19 +128,30 @@ pub fn run(context: &mut Context, words: &[String]) -> Result<()> {
         }
         value
     };
+    let is_all = context.most == usize::MAX;
     if words.is_empty() {
-        let mut text = book.lines(&book.recipes.iter().collect::<Vec<_>>());
+        let few = is_all || book.recipes.len() <= FEW;
+        let mut text = if few { book.lines(&book.recipes.iter().collect::<Vec<_>>()) } else { book.names() };
         text.push(format!(
-            "{}. `agentengine recipes NAME` prints one, `recipes door key` those that answer the words, `recipes unity` \
-             what is what for who knows Unity, Godot or Unreal. `kits` has finished pieces",
-            many(book.recipes.len(), "recipe")
+            "{}. `agentengine recipes a door needs a key` finds what answers a question and prints the best, `recipes NAME` \
+             one, `recipes unity` is for who knows Unity, Godot or Unreal.{} `kits` has finished pieces",
+            many(book.recipes.len(), "recipe"),
+            if few { "" } else { " `--all` has the question of each." }
         ));
         let all: Vec<Value> = book.recipes.iter().map(|recipe| value(recipe, false)).collect();
         whole(context, text, &json!({"recipes": all}));
         return Ok(());
     }
     if let Some(recipe) = book.named(words) {
-        whole(context, vec![printed(recipe)], &json!({"recipes": [value(recipe, true)]}));
+        // `ten-things` has another one with the lines of the other world.
+        let other = format!("{}-in-space", recipe.name);
+        let other = book.recipes.iter().find(|recipe| world == Some("space") && recipe.name == other);
+        let recipe = other.unwrap_or(recipe);
+        if recipe.name == TABLE && !is_all && !book.rows.is_empty() {
+            whole(context, book.theirs(), &json!({"recipes": [value(recipe, true)]}));
+            return Ok(());
+        }
+        whole(context, vec![printed(recipe, world)], &json!({"recipes": [value(recipe, true)]}));
         return Ok(());
     }
     let found = book.search(words);
@@ -150,7 +166,7 @@ pub fn run(context: &mut Context, words: &[String]) -> Result<()> {
     text.extend(book.lines(&shown));
     if clear {
         text.push(String::new());
-        text.push(printed(best));
+        text.push(printed(best, world));
     } else {
         text.push("`agentengine recipes NAME` prints one".into());
     }
@@ -163,8 +179,20 @@ pub fn run(context: &mut Context, words: &[String]) -> Result<()> {
     Ok(())
 }
 
-fn printed(recipe: &Recipe) -> String {
+/// Whether this is the code of a flat game or of one in space.
+fn world(code: &str) -> Option<&'static str> {
+    let has = |name: &str| code.contains(name);
+    match (has("Transform2") || has("Physics2"), has("Transform>") || has("Physics,")) {
+        (true, false) => Some("flat"),
+        (false, true) => Some("space"),
+        _ => None,
+    }
+}
+
+/// `world` is the one of the game, which needs to be told only of another.
+fn printed(recipe: &Recipe, world: Option<&str>) -> String {
     let note = match recipe.world.as_str() {
+        own if Some(own) == world => return recipe.text.clone(),
         "flat" => FLAT,
         "space" => SPACE,
         _ => return recipe.text.clone(),
@@ -271,6 +299,33 @@ impl Book {
             !asked.is_empty() && asked.iter().all(|word| has(&names, word))
         };
         self.rows.iter().filter(theirs).take(3).collect()
+    }
+
+    /// Only what they are called, by their world.
+    fn names(&self) -> Vec<String> {
+        let kinds = [("", "in both worlds"), ("space", "in space"), ("flat", "in flat games")];
+        let of = |(world, head): (&str, &str)| {
+            let own = self.recipes.iter().filter(|recipe| recipe.world == world);
+            format!("{head}: {}", own.map(|recipe| recipe.name.as_str()).collect::<Vec<_>>().join(", "))
+        };
+        kinds.into_iter().map(of).collect()
+    }
+
+    /// The words of the other engines that the table knows.
+    fn theirs(&self) -> Vec<String> {
+        let of = |text: &str| text.split('`').skip(1).step_by(2).map(str::to_owned).collect::<Vec<_>>();
+        let names = |column: fn(&Row) -> &str| {
+            let mut seen = BTreeSet::new();
+            let all = self.rows.iter().flat_map(|row| of(column(row)));
+            all.filter(|name| seen.insert(name.clone())).collect::<Vec<_>>().join(", ")
+        };
+        vec![
+            "`agentengine recipes WORD`, such as `recipes Rigidbody`, tells what one of these is here, with its lines. "
+                .to_owned()
+                + "`recipes thinking` tells what is different at all, `--all` shows the whole table.",
+            format!("Unity: {}", names(|row| &row.unity)),
+            format!("Godot: {}", names(|row| &row.godot)),
+        ]
     }
 
     fn lines(&self, recipes: &[&Recipe]) -> Vec<String> {

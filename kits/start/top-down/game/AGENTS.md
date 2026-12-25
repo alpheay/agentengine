@@ -2,7 +2,7 @@
 
 A game on Agent Engine, seen from above: a ranger guards a camp for seven nights. By day there is wood, herbs, animals
 and chests to find, at night they come for him and for his fire. After each night he takes one of three gifts. The long
-night has no end, only a best result. `agentengine help` is one page about the program that builds, runs and tests it.
+night has no end, only a best result.
 
 ## Where is what
 
@@ -44,27 +44,11 @@ night has no end, only a best result. `agentengine help` is one page about the p
 - **Another story.** All that is said is in `nights.toml`, and in `Outcome` in `nights.rs`: space colonists at a reactor, a
   lighthouse in a storm. Without nights: leave out `go_on` in `state.rs`, and the valley is a place to walk and hunt in.
 
-## One round
+## All is well when
 
-    agentengine do "reload; step 60; shot"                              # after a change of a file
-    agentengine restart "step 60; shot"                                 # after a change of the code
     # The fourth night alone, with somebody who plays it:
     agentengine run --scene valley "step 20; press 2; step 1; set run/night 4; set run/ticks 4200; set run/pilot 15; step 1500; shot"
-
-## Before you call it done
-
     agentengine test                                    # each night can be survived, saves, recordings
     agentengine playtest --limit 5m                     # bots: crashes, dead ends, how hard it is
     agentengine critic tests/tour.play                  # what players would criticise, on all pages
     agentengine run "scene valley; step 20; press 1" && agentengine motion "hold w; step 120; press space; step 60" --check
-    agentengine tune                                    # dials.toml: a person tries the numbers out
-
-## Rules
-
-- Tools: `.mcp.json`, `.cursor/mcp.json` and `.codex/config.toml` give an agent that starts here the same commands over
-  MCP. Its program may ask once for permission. The command line does the same without them.
-- `step` depends on the state and the commands alone: no clock, no chance but `run.random`, nothing kept outside. Then a
-  recording gives the same game again. Use `agentengine_game::math::real::sin`, not `f32::sin`.
-- What a player does becomes a `Command` in `controls` or `ui`. Agents, bots and recordings send the same.
-- Before you write something new: `agentengine kits WORDS`, `agentengine recipes WORDS`, `agentengine describe NAME`.
-- For players: `cargo run -- --export dist` builds the program with all files, and without the socket for agents.

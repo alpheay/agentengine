@@ -1,4 +1,5 @@
 //! Runs the steps of a script in a game.
+use crate::brief;
 use crate::compile::many;
 use crate::digest::{Marks, digest};
 use crate::games::{self, Game, folder, prune};
@@ -285,6 +286,18 @@ impl<'a> Player<'a> {
                     value["drawn"] = drawn;
                 }
                 Ok(Done { tick: answer.tick, value, text, ..Done::default() })
+            }
+            Action::Call { verb, args } if verb == "describe" => {
+                let (about, part) = brief::split(args["about"].as_str().unwrap_or_default());
+                let answer = self.call(verb, json!({"about": about}))?;
+                let text = brief::told(self.context, show::anything(&answer.value), about, part)?;
+                Ok(Done {
+                    tick: answer.tick,
+                    value: answer.value,
+                    text,
+                    advice: "`--all` shows all",
+                    ..Done::default()
+                })
             }
             Action::Call { verb, args } => {
                 let answer = self.call(verb, args.clone())?;

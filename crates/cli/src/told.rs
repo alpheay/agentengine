@@ -3,7 +3,7 @@
 use crate::closest::closest;
 use crate::out::Context;
 use crate::problem::{Problem, Result};
-use crate::{engine, kit};
+use crate::{brief, engine, kit};
 use serde_json::json;
 use source::{data, functions, inside, names, types};
 use std::collections::BTreeSet;
@@ -78,6 +78,7 @@ pub fn beside(context: &mut Context, about: &str) -> Result<()> {
 }
 
 fn tell(context: &mut Context, about: &str, head: &str) -> Result<()> {
+    let (about, part) = brief::split(about);
     let (engine, game) = engine::find(context)?;
     let root = game.ok().map(|game| game.root);
     let folder = &engine.folder;
@@ -93,9 +94,9 @@ fn tell(context: &mut Context, about: &str, head: &str) -> Result<()> {
             }
         }
     };
-    let lines: Vec<String> =
-        [format!("// {head}")].into_iter().chain(text.trim_end().lines().map(str::to_owned)).collect();
-    context.answer(lines, &json!({"about": about, "text": text}), "");
+    let lines = brief::told(context, text.trim_end().lines().map(str::to_owned).collect(), about, part)?;
+    let lines = [format!("// {head}")].into_iter().chain(lines).collect();
+    context.answer(lines, &json!({"about": about, "text": text}), "`--all` shows all");
     Ok(())
 }
 

@@ -2,7 +2,6 @@
 
 A fox runs home by itself, and the player has one key: jump. Three runs lead to a house, the fourth goes on for as long as
 one can. The way is put together out of small pieces while somebody runs over them, and a day passes behind it.
-`agentengine help` is one page about the program that builds, runs, inspects and tests it.
 
 | | |
 | --- | --- |
@@ -59,11 +58,4 @@ A running game takes all of this over at once, and `agentengine check` tells wha
     agentengine playtest --scene meadow --time 60s --games 10          # bots: how hard it is
     agentengine critic                                       # what players would criticise
 
-## Rules
-
-- Tools: `.mcp.json`, `.cursor/mcp.json` and `.codex/config.toml` give an agent that starts here the same commands over
-  MCP. Its program may ask once for permission. The command line does the same without them.
-- `step` depends on the state and the commands alone: no clock, no chance but a `Random` in the state.
-- What a player does is a `Command`, sent in `controls` or `ui`. Agents send the same: `send jump`.
-- `f32::sin` differs between computers. `agentengine_game::math::real::sin` does not.
-- For players: `cargo run -- --export dist`. The icon is `assets/icon.png`.
+Agents send the commands of the player: `send jump`.

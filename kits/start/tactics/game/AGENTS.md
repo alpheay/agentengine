@@ -1,7 +1,7 @@
 # The map of this game
 
 Turns on a board in space. The dead tell what they will strike, then the player moves the heroes, then it happens.
-Nothing is left to chance. `agentengine help` is one page about the program that builds, runs, inspects and tests it.
+Nothing is left to chance.
 
 | | |
 | --- | --- |
@@ -57,30 +57,7 @@ All of these are read again while the game runs, and `agentengine check` tells w
 - **A new page**: write its place into `room` of `src/pages.rs`, or for a wide one below into `bottom` of
   `assets/board.toml`. The camera then goes back until nobody on the board stands behind it, at every size and turn.
 
-## Another game on this board
-
-<!-- ROAD { -->
-For a duel, a skirmish with cards or a single battle nobody has to understand the road. `sh without-road.sh` takes it out:
-it deletes `src/road.rs`, `src/dice.rs`, `assets/road.toml` and `assets/gifts`, and every line that is marked with `ROAD`.
-What stays is a whole game of single battles, without a warning, and all that this page says below and above still holds.
-<!-- ROAD } -->
-
-1. **What is played**: each `[[levels]]` in `assets/menus.toml` is the battle with that `name`. The `team` in its file says
-   who stands at `1`, `2` .. Delete the battles that you do not want, and name yours in `FIRST` and `LONG` of `src/tests.rs`.
-2. **What is counted**: `Tally` in `src/state.rs`, and `finish` with the texts for won and lost.
-3. **Two sides that take turns**, for two players or against the computer: about 35 lines in `src/state.rs`. Whose pieces
-   are moved is only asked in `State::mine`, by the choice, the previews, the reasons, the cards and the keys. So give the
-   state a `turn: Side` and return it there. In `Command::End` of `fight` the first end sets it to `Side::Them`, and the
-   second one back to `Side::Us` and calls `end_round`. In `think_on` leave out the part with `mind::think`: nobody
-   announces a strike any more. For the computer call `mind::advise` in `step` while `turn` is `Side::Them` and all has
-   been shown. It answers for `Side::Us`, so ask it about a copy of the battle with the sides exchanged, do what it says,
-   and end the turn at `None`. The pieces of the other side are kinds with `side = "them"` and a `letter`.
-   Then `think`, `way_to_strike`, `think_all` and `play_out` of `src/mind.rs` have no work any more and can go, with
-   their tests.
-4. **A hand of cards**: `agentengine add flat/cards`, then `cards::hand(ui, ..)` at the end of `battle_page` and
-   `bottom = 0.3` in `assets/board.toml`: the camera makes room, and the company stands in a pile to the left of the cards.
-   A card that somebody plays is a `Strike` in a file: write it into `strike` of the chosen piece before `look`, and
-   reach, preview, reasons and the minds follow by themselves.
+Another game on this board, such as a duel, two sides that take turns or a hand of cards: `ANOTHER-GAME.md`.
 
 ## All is well when
 
@@ -91,15 +68,9 @@ What stays is a whole game of single battles, without a warning, and all that th
 
 Look at the pictures yourself. `agentengine motion "send click; step 200" --check` finds trembling and sliding feet.
 
-## Rules
+## Rules of this game
 
-- Tools: `.mcp.json`, `.cursor/mcp.json` and `.codex/config.toml` give an agent that starts here the same commands over
-  MCP. Its program may ask once for permission. The command line does the same without them.
-- `step` depends on the state and the commands alone: no clock, no chance but a `Random` in the state. The rules have no
-  chance at all, except in how clever the dead are.
+- The rules have no chance at all, except in how clever the dead are.
 - Pages take less room with `ui.size()`, and the camera goes back for them: `Command::Room`. Look at a new page with
   `player preferences/interface 1.3; ui; step 60; shot` and with `shot --size 960x540` too.
-- What a player does is a `Command`, sent in `controls` or `ui`. Agents send the same: `send {point: [3, 2]}; send click`.
-- `f32::sin` differs between computers. `agentengine_game::math::real::sin` does not.
-- Pieces from `agentengine add` are in `src/kit`. Look there and in `agentengine kits` before you write a system yourself.
-- For players: `cargo run -- --export dist`.
+- Agents send the commands of the player: `send {point: [3, 2]}; send click`.

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// An engine with nothing in it but what `new` and `add` look at, and three pieces.
-const ENGINE: [(&str, &str); 18] = [
+const ENGINE: [(&str, &str); 19] = [
     (
         "Cargo.toml",
         "[workspace]\nmembers = [\"crates/*\"]\nresolver = \"3\"\n[workspace.package]\nversion = \"0.7.0\"\n",
@@ -57,6 +57,7 @@ const ENGINE: [(&str, &str); 18] = [
         "kits/start/yard/game/src/state.rs",
         "//! {{title}}.\nconst NAME: &str = \"yard\";\nfn types(types: &mut Types) {\n}\n",
     ),
+    ("kits/start/yard/game/AGENTS.md", "# The map\n\nThe barrel is in the middle.\n"),
 ];
 
 fn engine() -> (Project, PathBuf) {
@@ -181,12 +182,22 @@ fn a_starting_point_is_a_game_with_its_pieces() {
     says(&place.bad(2, &["new", "yard", "--engine", &at, "--start", "yard", "--flat"]), &["the world `space`"]);
     says(&place.good(&["new", "small", "--engine", "engine"]), &["--start yard", "`agentengine kits start`"]);
     let said = place.good(&["new", "my-yard", "--engine", "engine", "--start", "yard"]);
-    let parts = ["made my-yard, a game in three dimensions from start/yard", "these pieces: ", "Push it.", "next: "];
+    let parts = [
+        "made my-yard, a game in three dimensions from start/yard",
+        " finished pieces",
+        "read my-yard/AGENTS.md",
+        "next: ",
+    ];
     says(&said, &parts);
     let mut game = Project::empty();
     game.root = place.root.join("my-yard");
     // Its own state instead of the example, with the name of the game in it, and nothing else of the example.
     says(&read(&game, "src/state.rs"), &["//! My Yard.\nconst NAME: &str = \"my-yard\";\n"]);
+    let page = read(&game, "AGENTS.md");
+    says(
+        &page,
+        &["# My Yard\n\nThe barrel is in the middle.\n\n## One round", "`agentengine recipes ten things in space`"],
+    );
     assert!(game.root.join("assets/prefabs/barrel.toml").exists() && !game.root.join("assets/scenes").exists());
     says(&read(&game, "Cargo.toml"), &["features = [\"physics\", \"physics-flat\"] }"]);
     says(&read(&game, "kits.toml"), &["feel/spring", "prop/barrel", "start/yard"]);
@@ -204,10 +215,11 @@ fn recipes_come_with_the_engine() {
     for words in [&["locked-door"][..], &["how do doors open"], &["OnTriggerEnter"], &["Gates"]] {
         says(&game.good(&[&["recipes"], words].concat()), &["# How does a door open with a key?", door]);
     }
-    says(
-        &game.good(&["recipes", "patrolling"]),
-        &["He walks from place to place.", "In space the same names have no 2"],
-    );
+    // Whoever makes the other kind of game is told that the names differ.
+    let said = game.good(&["recipes", "patrolling"]);
+    assert!(said.contains("He walks from place to place.") && !said.contains("In space the same names"), "{said}");
+    game.write("src/state.rs", "pub physics: Physics,\n");
+    says(&game.good(&["recipes", "patrolling"]), &["He walks from", "In space the same names have no 2"]);
     let none = game.bad(1, &["recipes", "lokked"]);
     says(&none, &["no recipe is about `lokked`", "`agentengine kits lokked`"]);
     says(&game.bad(1, &["kits", "gate"]), &["`agentengine recipes gate` tells how"]);
@@ -223,14 +235,19 @@ fn recipes_come_with_the_engine() {
 fn agents_see_the_pieces_and_their_pictures() {
     let (place, engine) = engine();
     let (game, _) = game(&place, &["engine", "--space"]);
-    says(&game.good(&["kits"]), &["feel/spring", "Goes back", "prop/barrel", "space", "start/yard", "3 pieces."]);
+    says(&game.good(&["kits"]), &["feel   spring", "prop   space: barrel", "3 pieces."]);
+    says(
+        &game.good(&["kits", "--all"]),
+        &["feel/spring", "Goes back", "prop/barrel", "space", "start/yard", "3 pieces."],
+    );
     let said = game.good(&["kits", "wood"]);
     assert!(said.contains("prop/barrel") && !said.contains("feel/spring"), "{said}");
     let picture = engine.join("kits/prop/barrel/picture.jpg");
     let picture = picture.to_string_lossy();
     let start = "agentengine new NAME --start yard";
-    let parts = ["A wooden barrel that falls.", &picture, "feel/spring", start, "Woods", "prefab = \"barrel\""];
+    let parts = ["A wooden barrel that falls.", &picture, "feel/spring", start, "prefab = \"barrel\""];
     says(&game.good(&["kits", "prop/barrel"]), &parts);
+    says(&game.good(&["kits", "prop/barrel", "--all"]), &["Woods"]);
     says(&game.bad(1, &["kits", "prop/barrl"]), &["no piece `prop/barrl`", "`prop/barrel`"]);
     says(&game.good(&["kits", "--sheet", "wood", "a.png"]), &["a.png", "1 picture"]);
     assert!(game.root.join("a.png").metadata().unwrap().len() > 10_000);
@@ -301,7 +318,7 @@ fn the_pieces_are_those_of_the_engine_at_an_address() {
     // Nobody has fetched it before `--start` looks for the piece.
     let from = format!("{address}#{first}");
     let said = place.good(&["new", "yard", "--engine", &from, "--start", "yard"]);
-    says(&said, &["made yard", "from start/yard", "it has these pieces: ", "Push it."]);
+    says(&said, &["made yard", "from start/yard", " finished pieces"]);
     let mut game = Project::empty();
     game.root = place.root.join("yard");
     game.more.clone_from(&place.more);

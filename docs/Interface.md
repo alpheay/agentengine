@@ -1,9 +1,7 @@
 # The calls of a game
 
-One program that uses what most games need, for what you do not find in `kits start` (whole games to begin with), `kits`
-(pieces) and `recipes`. The tests compile it, so take the lines that you need. `describe` lists the components and
-commands of a game, [agentengine-ui](../crates/ui) has all widgets, [Sound.md](Sound.md) rooms and music,
-[Player.md](Player.md) settings and keys. `critic`, `motion`, [`playtest`](Playtest.md) and [`tune`](Tuning.md) judge it.
+One program with the rarer calls too. What almost every game needs is in `AGENTS.md` of a new game, and `kits` and
+`recipes` have the rest. The tests compile it, so take the lines that you need.
 
 ```rust,no_run
 use agentengine_game::prelude::*;
@@ -17,22 +15,17 @@ struct Tune {
 }
 static TUNE: Tuning<Tune> = Tuning::new("tune.toml", "speed = 6"); // include_str!("../tune.toml")
 
-/// A component of your own. Scene files can use it as `ghost = { fear = 2 }`.
 #[derive(Clone, Default, Reflect, Component)]
-#[reflect(default)]
+#[reflect(default)] // Scene files can leave out any field.
 struct Ghost {
     fear: f64,
 }
 
-/// Everything that the game knows. Agents see and set it by path: `score`, `world/hero/ghost/fear`.
 #[derive(Clone, Reflect)]
 struct State {
     world: World,
-    random: Random,
     score: u32,
     menu: bool,
-    /// The most that this player ever had.
-    best: u32,
 }
 
 #[derive(Clone, Reflect)]
@@ -47,7 +40,6 @@ impl Game for State {
     type Command = Command;
 
     fn settings(settings: &mut Settings) {
-        settings.title = "Ghosts".into();
         settings.bindings.action("haunt", ["space", "pad south"]).axis("right", ["a/d", "pad left x"]);
         settings.bindings.axis("up", ["s/w", "pad left y"]).label("up", "Down/Up"); // For `ui.keys()`.
         settings.tables.push(&TUNE);
@@ -66,50 +58,33 @@ impl Game for State {
     }
 
     fn new(start: &mut Start) -> Result<Self> {
-        // `start.load("main")` makes the world from `assets/scenes/main.toml`, or from the scene that was asked for.
+        // `start.load("main")` makes the world from a scene, or from the one that was asked for. This one is made by code:
         let mut world = start.world();
-        // A prefab, its name in this world, and what differs from the file.
         start.spawn(&mut world, "hero", "hero", json!({"at": [2, 0], "ghost": {"fear": 1}}))?;
-        let best = start.kept("best").unwrap_or(0); // From an earlier game: `step.keep` and docs/Player.md.
-        Ok(Self { world, random: start.random.clone(), score: 0, menu: false, best })
+        Ok(Self { world, score: 0, menu: false })
     }
 
-    /// 60 times a second, `step.seconds` each. Only here the state changes.
     fn step(&mut self, step: &mut Step<Command>) {
-        let Self { world, random, .. } = self;
         for command in step.commands {
             match command {
                 Command::Walk { x, y } => {
-                    let way = Vec2::new(*x as f32, *y as f32) * (TUNE.speed * step.seconds);
-                    world.each::<(&mut Transform2, &Ghost)>(|_, (place, _)| place.position += way);
+                    let way = vec2(*x, *y) * (TUNE.speed * step.seconds);
+                    self.world.each::<(&mut Transform2, &Ghost)>(|_, (place, _)| place.position += way);
                 }
                 Command::Haunt => {
-                    let Some(hero) = world.find("hero") else { continue };
-                    let at = world.get::<Transform2>(hero).map(|place| place.position).unwrap_or_default();
-                    if let Some(ghost) = world.get_mut::<Ghost>(hero) {
-                        ghost.fear += random.range(0.5, 1.);
-                    }
-                    step.sound("hit", at).pitch = 1.2; // At a `Vec2` or a `Vec3`, or `()` for everywhere.
-                    step.effect(world, "sparks", at);
-                    // In space also `step.decal(world, "scorch", at, normal, 1.5)` and `step.ground(world, at)`.
-                    step.spawn(world, "coin", "", at); // `None` and a line in the log if it does not work.
+                    step.sound("hit", Vec2::ZERO).pitch = 1.2; // At a `Vec2` or a `Vec3`, or `()` for everywhere.
                     step.rumble(0.5, 0.2); // Of the gamepad.
+                    // In space also `step.decal(world, "scorch", at, normal, 1.5)` and `step.ground(world, at)`.
                     self.score += 1;
-                    if self.score > self.best {
-                        self.best = self.score;
-                        step.keep("best", self.best); // For the player, in no saved game.
-                    }
                     step.save("auto"); // And `step.load("auto")`: the whole state.
                 }
                 Command::Menu(open) => self.menu = *open,
             }
         }
-        step.music("wind"); // A file, or a piece with layers for `step.heat(0.5)`: docs/Sound.md.
-        // `step.physics2(world, &mut self.physics)` moves bodies, with the feature `physics-flat`.
+        step.music("wind"); // A file, or a piece with layers for `step.heat(0.5)`: `recipes danger music`.
         // A figure strikes with `animator.play_once_on("arms", "strike", 0.1)` and hits while `animator.is_in("hit")`.
         // `step.movement(world, hero, "strike")` tells whether it can. `trail = {}` beside the blade shows the strike.
         // `step.freeze(world, 4)` and the component `Flash` make a hit felt. `describe Animator` has the rest.
-        // `step.start(seed, None)` gives a `Start`, to make another world. `step.log("text")`, `step.quit()`.
         // `step.fault(fault)` tells whoever makes the game that something is wrong, once.
     }
     fn world(&self) -> Option<&World> {
@@ -119,9 +94,9 @@ impl Game for State {
         Some(&mut self.world)
     }
 
-    /// What the player does becomes commands. The interface has taken its part before.
+    /// The interface has taken its part of the input before.
     fn controls(&self, input: &Controls, send: &mut Vec<Command>) {
-        let way = input.vector("right", "up"); // `held`, `released`, `axis`, `wheel`, `pointer2` for a flat world.
+        let way = input.vector("right", "up"); // Also `wheel`, `pointer2` for a flat world, `ground(0.)` in space.
         send.push(Command::Walk { x: way.x.into(), y: way.y.into() });
         if input.pressed("haunt") {
             send.push(Command::Haunt);
@@ -132,7 +107,7 @@ impl Game for State {
     }
 
     // A camera in space is a `rig` in the scene, which follows and stays out of walls. That the mouse turns it are two
-    // lines: `describe Gaze`. `Eye::of(&self.world)` is where it looks from, and `step.shake(world, 0.5, at)` shakes it.
+    // lines: `describe Gaze`. `Eye::of(&self.world)` is where it looks from.
 
     /// On top of the entities. `frame.size` is about 1600 x 900, whatever the window has.
     fn draw(&self, frame: &mut Frame) {
@@ -140,16 +115,12 @@ impl Game for State {
         let middle = frame.size * 0.5;
         frame.write(fonts::TITLE, "Boo", middle, 60., Color::hex(0xffc857ff).with_alpha(0.5), Align::Center);
         frame.over().ring(Vec2::new(2., 0.), 0.5, 0.05, Color::WHITE); // In units of the flat world.
-        // Where a place of the world is on the canvas, in space too.
-        if let Some(at) = frame.at(Vec2::new(2., 1.)) {
-            frame.write(fonts::TITLE, "Here", at, 24., Color::WHITE, Align::Center);
-        }
+        // `frame.at(place)` is where a place of the world is on the canvas, in space too: `recipes health bar`.
     }
 
     fn ui(&self, ui: &mut Ui, send: &mut Vec<Command>) {
         if !self.menu {
             // A place of the flat world that mouse, keys and gamepad can choose, without a look of its own.
-            // In space it is `Eye::of(&self.world)?.project(place, ui.size())`, see the units below.
             let at = Flat::new(Vec2::ZERO, 9., ui.size()).to_canvas(Vec2::new(2., 0.));
             ui.at(at.x() - 32., at.y() - 32.).width(64).height(64);
             if ui.hotspot("grave").clicked() {

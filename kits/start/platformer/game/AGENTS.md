@@ -2,7 +2,6 @@
 
 A small astronaut looks for the parts of a ship, in eight levels that are drawn with letters. Between them is a camp with
 the ship, a door for each level, suits for those who find stars, and a lever for how hard it is.
-`agentengine help` is one page about the program that builds, runs, inspects and tests it.
 
 | | |
 | --- | --- |
@@ -62,12 +61,4 @@ The first test plays every level of `menus.toml` with all of its stars, so a new
 cannot go on it tells the level, where the hero stands and which stars are left. The pilot knows runs, jumps, dashes, walls,
 ladders, lifts, springs, water and wind. What you invent beside those it has to learn, in `Spot` and `hops` of `src/pilot.rs`.
 
-## Rules
-
-- Tools: `.mcp.json`, `.cursor/mcp.json` and `.codex/config.toml` give an agent that starts here the same commands over
-  MCP. Its program may ask once for permission. The command line does the same without them.
-- `step` depends on the state and the commands alone: no clock, no chance but a `Random` in the state.
-- What a player does is a `Command`, sent in `controls` or `ui`. Agents send the same: `send {move: {walk: [1, 0], jump: true}}`.
-- `f32::sin` differs between computers. `agentengine_game::math::real::sin` does not.
-- Pieces from `agentengine add` are in `src/kit`. Look there and in `agentengine kits` before you write a system yourself.
-- For players: `cargo run -- --export dist`. The icon is `assets/icon.png`.
+Agents send the commands of the player: `send {move: {walk: [1, 0], jump: true}}`.

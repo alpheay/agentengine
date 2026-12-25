@@ -1,7 +1,6 @@
 # The map of this game
 
-A small robot pushes things to their places, from cell to cell, one room after the other. `agentengine help` is one page
-about the program that builds, runs, inspects and tests it.
+A small robot pushes things to their places, from cell to cell, one room after the other.
 
 | | |
 | --- | --- |
@@ -57,15 +56,8 @@ The running game reads all of these again, and `agentengine check` tells what is
     agentengine critic                                  # what players would criticise
     agentengine motion --check "scene living-1; step 30; send {go: up}; step 40"
 
-## Rules
+## Rules of this game
 
-- Tools: `.mcp.json`, `.cursor/mcp.json` and `.codex/config.toml` give an agent that starts here the same commands over
-  MCP. Its program may ask once for permission. The command line does the same without them.
-- `step` depends on the state and the commands alone: no clock, no chance but a `Random` that is part of the state.
-- What a player does is a `Command` from `controls` or `ui`. Agents send the same: `send {go: up}`, `send undo`.
-- `f32::sin` differs between computers. `agentengine_game::math::real::sin` does not.
+- Agents send the commands of the player: `send {go: up}`, `send undo`.
 - Progress is kept by the title of a level, so a new title begins without stars.
-- Pieces from `agentengine add` are in `src/kit`. Look there and in `agentengine kits` before you write a system
-  yourself.
 - `tests/pages.play` plays the pages with their buttons. The names of these come from `agentengine ui`.
-- For players: `cargo run -- --export dist`.

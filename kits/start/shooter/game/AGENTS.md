@@ -1,8 +1,7 @@
 # {{title}}
 
 A first person shooter on Agent Engine: four sectors of a silent station on a moon, each a map of text with a story of
-cues, five weapons, five kinds of machines, three grades, and an endless mode. `agentengine help` is one page about the
-program that builds, runs, inspects and tests it.
+cues, five weapons, five kinds of machines, three grades, and an endless mode.
 
 ## Where is what
 
@@ -44,26 +43,11 @@ program that builds, runs, inspects and tests it.
   said stands in `says` of the cues.
 - **Without machines and guns** the maps, doors, levers, cues and pages stay: a game about looking around and finding out.
 
-## One round
+## All is well when
 
-    agentengine do "reload; scene labs; step 60; shot"                  # after a change of a file
-    agentengine restart "scene labs; set pilot true; step 1200; shot"   # after a change of the code
+    agentengine do "scene labs; set pilot true; step 1200; shot"        # the pilot plays, and you look at it
     agentengine do "scene labs; set pilot true; until menus/outcome != null --max 12000"
-
-## Before you call it done
-
     agentengine test                                       # each sector is won by the pilot, saves, recordings
     agentengine playtest --scene labs --limit 5m           # bots: crashes, dead ends, how hard it is
     agentengine critic "scene labs; step 300"              # what players would criticise
     agentengine motion "scene labs; axis ahead 1; step 120" --check
-    agentengine tune                                       # dials.toml: a person tries the numbers out
-
-## Rules
-
-- Tools: `.mcp.json`, `.cursor/mcp.json` and `.codex/config.toml` give an agent that starts here the same commands over
-  MCP. Its program may ask once for permission. The command line does the same without them.
-- `step` depends on the state and the commands alone: no clock, no chance but `State::random`, nothing kept outside. Then a
-  recording gives the same game again. Use `agentengine_game::math::real::sin`, not `f32::sin`.
-- What a player does becomes a `Command` in `controls` or `ui`. Agents, bots and recordings send the same.
-- Before you write something new: `agentengine kits WORDS`, `agentengine recipes WORDS`, `agentengine describe NAME`.
-- For players: `cargo run -- --export dist` builds the program with all files, and without the socket for agents.

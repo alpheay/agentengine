@@ -368,7 +368,13 @@ pub fn restart(context: &mut Context, script: &[Step], window: bool) -> Result<G
             if !was_held {
                 old.call(context, "resume", Value::Null)?;
             }
-            let fresh = format!("{} `agentengine run` starts from the beginning", problem.fix);
+            // A mistake in a file ends a game from the beginning too.
+            let is_file = |line: &str| line.contains(".toml:") && !line.contains(": warning: ");
+            let next = match problem.cause.lines().any(is_file) {
+                true => "correct the file, and call the same again",
+                false => "`agentengine run` starts from the beginning",
+            };
+            let fresh = format!("{} {next}", problem.fix);
             return Err(goes_on(problem.fix(fresh.trim_start())));
         }
     };

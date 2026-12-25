@@ -1,18 +1,23 @@
 //! `kits`: the finished pieces of the engine. All of them, those that fit some words, one with all that is known of
 //! it, and their pictures in one.
 use crate::add::{self, List};
+use crate::brief::clip;
 use crate::compile::many;
 use crate::engine::{self, Engine};
+use crate::games;
 use crate::kit::{self, Kit, World};
 use crate::out::Context;
 use crate::problem::{Problem, Result, closest};
-use crate::{games, show};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 /// How wide a line of the list is.
-const LINE: usize = 118;
+const LINE: usize = 104;
+/// So many pieces that fit some words get a line. The others fit less well, and `--all` shows them too.
+const FIT: usize = 10;
+/// So many lines of what a piece says about its use come before `add`, which prints all of them.
+const USE: usize = 24;
 /// The most pictures of a sheet. More would be too small to tell anything, and too large a file for some clients.
 const CELLS: usize = 20;
 
@@ -49,6 +54,16 @@ pub fn run(context: &mut Context, words: &[String]) -> Result<()> {
         return starts(context, &shelf);
     }
     let found = search(&shelf.kits, words)?;
+    let (is_all, count) = (context.most == usize::MAX, found.len());
+    let values: Vec<Value> = found.iter().map(|kit| value(&shelf, kit)).collect();
+    let values = json!({"engine": shelf.engine.folder, "kits": values});
+    let is_group = found.windows(2).all(|pair| pair[0].group() == pair[1].group());
+    if words.is_empty() && !is_all && !is_group {
+        whole(context, groups(&found), &values);
+        return Ok(());
+    }
+    let shown = if is_all || is_group { count } else { count.min(FIT) };
+    let found = &found[..shown];
     let wide = found.iter().map(|kit| kit.name.len()).max().unwrap_or(0);
     let line = |kit: &&Kit| {
         let world = if kit.world == World::Any { "" } else { kit.world.name() };
@@ -57,16 +72,38 @@ pub fn run(context: &mut Context, words: &[String]) -> Result<()> {
         clip(line.trim_end(), LINE)
     };
     let mut text: Vec<String> = found.iter().map(line).collect();
-    let advice = "words such as `kits person sword` or the name of a group make it shorter, `--all` shows all";
-    text = show::cut(text, context.most, advice);
     text.push(format!(
-        "{}. `agentengine kits NAME` tells all about one, `kits --sheet{}` shows their pictures, `add NAME` copies one",
-        many(found.len(), "piece"),
+        "{}{}. `kits NAME` tells about one, `kits --sheet{}` shows their pictures, `add NAME` copies one",
+        many(count, "piece"),
+        if shown < count { format!(", the {shown} that fit best (`--all`)") } else { String::new() },
         words.iter().map(|word| format!(" {word}")).collect::<String>(),
     ));
-    let values: Vec<Value> = found.iter().map(|kit| value(&shelf, kit)).collect();
-    whole(context, text, &json!({"engine": shelf.engine.folder, "kits": values}));
+    whole(context, text, &values);
     Ok(())
+}
+
+/// Only the names, by group and world.
+fn groups(kits: &[&Kit]) -> Vec<String> {
+    let names: BTreeSet<&str> = kits.iter().map(|kit| kit.group()).collect();
+    let wide = names.iter().map(|name| name.len()).max().unwrap_or(0);
+    let line = |group: &&str| {
+        let of = |world: World| {
+            let own = kits.iter().filter(|kit| kit.group() == *group && kit.world == world);
+            let own: Vec<&str> = own.map(|kit| kit.short()).collect();
+            let head = if world == World::Any { String::new() } else { format!("{}: ", world.name()) };
+            (!own.is_empty()).then(|| head + &own.join(" "))
+        };
+        let parts: Vec<String> = [World::Any, World::Space, World::Flat].into_iter().filter_map(of).collect();
+        format!("{group:wide$}  {}", parts.join("; "))
+    };
+    let mut text: Vec<String> = names.iter().map(line).collect();
+    text.push(format!(
+        "{}. `kits WORDS`, such as `kits sword fight`, finds those that fit, and `kits GROUP` has a line for each of a \
+         group. `kits NAME` tells about one, `kits --sheet GROUP` shows their pictures, `add NAME` copies one. `kits \
+         start` has whole games to begin with",
+        many(kits.len(), "piece")
+    ));
+    text
 }
 
 /// The whole games, each with its picture and the call that takes it.
@@ -78,10 +115,12 @@ fn starts(context: &mut Context, shelf: &Shelf) -> Result<()> {
         );
     }
     let mut text = Vec::new();
-    for kit in &all {
-        text.push(format!("{} ({}): {}", kit.name, kit.world.name(), kit.about.replace('\n', " ")));
-        text.push(format!("  take it: agentengine new NAME --start {}", kit.short()));
-    }
+    let most = if context.most == usize::MAX { usize::MAX } else { 2 * LINE };
+    let line =
+        |kit: &&Kit| clip(&format!("{} ({}): {}", kit.name, kit.world.name(), kit.about.replace('\n', " ")), most);
+    text.extend(all.iter().map(line));
+    let names: Vec<&str> = all.iter().map(|kit| kit.short()).collect();
+    text.push(format!("take it: agentengine new NAME --start {}", names.join("|")));
     let shown = pictures(&all);
     let sheet =
         (!shown.is_empty()).then(|| draw(context, shelf, &shown[..shown.len().min(CELLS)], None)).transpose()?;
@@ -106,18 +145,6 @@ pub fn whole(context: &mut Context, text: Vec<String>, value: &Value) {
     let most = std::mem::replace(&mut context.most, usize::MAX);
     context.answer(text, value, "");
     context.most = most;
-}
-
-fn clip(line: &str, most: usize) -> String {
-    match line.char_indices().nth(most) {
-        Some(_) => {
-            let end = line.char_indices().nth(most - 2).map_or(line.len(), |(end, _)| end);
-            // Not in the middle of a word.
-            let end = line[..end].rfind(' ').unwrap_or(end);
-            format!("{} ..", line[..end].trim_end_matches([',', '.', ';', ':', ' ']))
-        }
-        None => line.to_owned(),
-    }
 }
 
 /// The piece with this name, which can lack its group when nobody else has the same.
@@ -261,9 +288,11 @@ pub fn short<'a>(files: impl Iterator<Item = &'a str>, bytes: u64) -> String {
 
 fn details(context: &mut Context, shelf: &Shelf, kit: &Kit) -> Result<()> {
     let picture = Some(kit.picture_file()).filter(|file| file.is_file());
+    let is_all = context.most == usize::MAX;
     let mut text = vec![format!("{}: {}", kit.name, kit.about)];
     let mut line = |name: &str, what: String| {
-        if !what.is_empty() {
+        // How somebody finds it, what it weighs and whose it is matters to few who ask.
+        if !what.is_empty() && (is_all || !["tags", "files", "drawn", "features", "from"].contains(&name)) {
             text.push(format!("  {:10}{what}", format!("{name}:")));
         }
     };
@@ -310,7 +339,13 @@ fn details(context: &mut Context, shelf: &Shelf, kit: &Kit) -> Result<()> {
         format!("agentengine add {}", kit.name)
     };
     line("take it", take);
-    text.push(format!("use:\n{}", indented(&kit.usage)));
+    let lines: Vec<&str> = kit.usage.trim_end().lines().collect();
+    // A start is no piece that `add` could copy, and says less.
+    let shown = if is_all || kit.is_start() || lines.len() <= USE + 6 { lines.len() } else { USE };
+    text.push(format!("use:\n{}", indented(&lines[..shown].join("\n"))));
+    if shown < lines.len() {
+        text.push(format!("  .. {} more lines, which `add` prints too. `--all` shows them now", lines.len() - shown));
+    }
     context.pictures.extend(picture);
     whole(context, text, &value(shelf, kit));
     Ok(())
