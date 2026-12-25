@@ -1,0 +1,132 @@
+# A yard to try everything: ramps, a table to jump over, cones, a wall of crates, sand, ice and strips that push.
+[entities.sky]
+prefab = "light-day"
+sky.sun = [36, 145]
+
+[entities.meadow]
+at = [0, -0.55, 0]
+mesh.box.size = [420, 1, 420]
+material = "lawn"
+solid = {}
+surface = "grass"
+[entities.trees]
+parent = "meadow"
+scatter = { plant = "tree", density = 0.35, spacing = 6, size = [1, 1.8] }
+[entities.bushes]
+parent = "meadow"
+scatter = { plant = "bush", density = 0.35, spacing = 3, seed = 4, size = [0.8, 1.5] }
+[entities.yard]
+clearing = { size = [150, 190] }
+
+[entities.asphalt]
+at = [0, -0.5, 0]
+mesh.box.size = [130, 1, 170]
+material = "asphalt"
+solid = {}
+
+# A low wall around it, red and white, with gaps to the meadow at both ends.
+[entities.fence-left]
+at = { line = 28, from = [-65.4, 0.4, -81], to = [-65.4, 0.4, 81] }
+mesh.rounded_box = { size = [0.8, 0.8, 5.9], radius = 0.12 }
+material.color = "#e8e4da"
+solid = {}
+[entities.fence-right]
+at = { line = 28, from = [65.4, 0.4, -81], to = [65.4, 0.4, 81] }
+mesh.rounded_box = { size = [0.8, 0.8, 5.9], radius = 0.12 }
+material.color = "#d9573f"
+solid = {}
+[entities.fence-north]
+at = [[-52, 0.4, -85.4], [-46, 0.4, -85.4], [-40, 0.4, -85.4], [-34, 0.4, -85.4], [-28, 0.4, -85.4], [-22, 0.4, -85.4], [22, 0.4, -85.4], [28, 0.4, -85.4], [34, 0.4, -85.4], [40, 0.4, -85.4], [46, 0.4, -85.4], [52, 0.4, -85.4]]
+mesh.rounded_box = { size = [5.9, 0.8, 0.8], radius = 0.12 }
+material.color = "#f0b93a"
+solid = {}
+
+# Straight ahead: a ramp, a gap over parked cars, and the way down.
+[entities.ramp]
+at = [0, 1, -14]
+mesh.wedge.size = [9, 2, 10]
+material.color = "#d9573f"
+solid = {}
+[entities.parked]
+prefab = "car/taxi"
+at = [[-3.6, 0, -24], [0, 0, -24], [3.6, 0, -24]]
+transform.rotation = [0, 0, 0]
+[entities.down]
+at = [0, 1, -36]
+transform.rotation = [0, 180, 0]
+mesh.wedge.size = [9, 2, 12]
+material.color = "#e8e4da"
+solid = {}
+
+# A smooth hill of four pieces.
+[entities.hill-up]
+at = [-34, 0.5, 6]
+mesh.wedge.size = [12, 1, 9]
+material.color = "#5b8fd9"
+solid = {}
+[entities.hill-steep]
+at = [-34, 2, -1.5]
+mesh.wedge.size = [12, 2, 6]
+material.color = "#5b8fd9"
+solid = {}
+[entities.hill-foot]
+at = [-34, 0.5, -1.5]
+mesh.box.size = [12, 1, 6]
+material.color = "#5b8fd9"
+solid = {}
+[entities.hill-top]
+at = [-34, 1.5, -9.5]
+mesh.box.size = [12, 3, 10]
+material.color = "#4a7cc4"
+solid = {}
+[entities.hill-down]
+at = [-34, 1.5, -22.5]
+transform.rotation = [0, 180, 0]
+mesh.wedge.size = [12, 3, 16]
+material.color = "#5b8fd9"
+solid = {}
+
+[entities.push]
+prefab = "boost-pad"
+at = [[0, 0, 4], [-34, 0, 20], [40, 0, 40]]
+
+[entities.sand]
+at = [36, 0.01, 2]
+mesh.cylinder = { radius = 13, height = 0.06 }
+material = { color = "#e2c78b", roughness = 1 }
+solid = {}
+surface = "sand"
+[entities.ice]
+at = [36, 0.01, -36]
+mesh.cylinder = { radius = 15, height = 0.06 }
+material = { color = "#bfe3f2", roughness = 0.1 }
+solid = {}
+surface = "ice"
+
+# Things to drive over.
+[entities.cone]
+at = [[-12, 0.45, -52], [-12, 0.45, -58], [-12, 0.45, -64], [-12, 0.45, -70], [12, 0.45, -52], [12, 0.45, -58], [12, 0.45, -64], [12, 0.45, -70], [-20, 0.45, 40], [-20, 0.45, 48], [-20, 0.45, 56], [-20, 0.45, 64]]
+mesh.cone = { radius = 0.34, height = 0.9 }
+material.color = "#ff8a2b"
+body = { mass = 4 }
+solid = {}
+[entities.crate]
+at = { grid = [5, 2, 3], step = [1.3, 1.22, 1.3], from = [-2.6, 0.6, -76] }
+mesh.rounded_box = { size = [1.2, 1.2, 1.2], radius = 0.06 }
+material = { color = "#c58a4e", tile = 1.2 }
+body = { mass = 18 }
+solid = {}
+
+[entities.player]
+prefab = "car/racer"
+at = [0, 0, 52]
+car = { player = true }
+
+[entities.camera]
+prefab = "car-camera"
+rig.target = "player"
+# From the side, where the car flies over the parked ones.
+[entities.side]
+camera = { fov = 47, priority = -1 }
+at = [10.4, 2.1, -27.4]
+transform.rotation = [0, 112, 0]

@@ -1,0 +1,175 @@
+# Get to the flag before the skeletons are beside you. The map makes the board of the rules and all that stands on it.
+[values]
+map = """
+T.n.~..X.T
+...e~.....
+.w..=.#ww.
+.wwn~~.hh.
+#....~.hh.
+..@..=..e.
+Tw...~~..T
+"""
+
+[entities.board]
+at = [0, 0, 0]
+grid = { rows = "$map", cell = 1.5, letters = { T.cost = 0, n.cost = 0, "~".cost = 0, w.cost = 2, h = { cost = 2, height = 0.55 } } }
+
+[entities.sky]
+prefab = "light-day"
+sky.sun = [48, 215]
+[entities.camera]
+at = [7.5, 13.0, 9.6]
+transform.rotation = [-44.5, 0, 0]
+camera.fov = 33
+
+[entities.table]
+at = [7.5, -1.3, -5]
+mesh.box.size = [90, 0.6, 90]
+material = { like = "meadow", color = "#a9b894" }
+[entities.earth]
+at = [7.5, -0.62, -5.25]
+mesh.rounded_box = { size = [15.7, 0.86, 11.2], radius = 0.16 }
+material = { color = "#8f6a4a", roughness = 0.95 }
+
+# What each letter looks like. Everything but water has grass below it.
+[entities.grass]
+at = { letter = ".", rows = "$map", step = 1.5, corner = [0, -0.2, 0] }
+mesh.rounded_box = { size = [1.46, 0.4, 1.46], radius = 0.07 }
+material = { color = "#93b26c", roughness = 0.9 }
+[entities.lawn]
+at = { letter = "T", rows = "$map", step = 1.5, corner = [0, -0.2, 0] }
+mesh.rounded_box = { size = [1.46, 0.4, 1.46], radius = 0.07 }
+material = { color = "#83a560", roughness = 0.9 }
+[entities.lawn-n]
+at = { letter = "n", rows = "$map", step = 1.5, corner = [0, -0.2, 0] }
+mesh.rounded_box = { size = [1.46, 0.4, 1.46], radius = 0.07 }
+material = { color = "#83a560", roughness = 0.9 }
+[entities.camp]
+at = { letter = "@", rows = "$map", step = 1.5, corner = [0, -0.2, 0] }
+mesh.rounded_box = { size = [1.46, 0.4, 1.46], radius = 0.07 }
+material = { color = "#93b26c", roughness = 0.9 }
+[entities.lair]
+at = { letter = "e", rows = "$map", step = 1.5, corner = [0, -0.2, 0] }
+mesh.rounded_box = { size = [1.46, 0.4, 1.46], radius = 0.07 }
+material = { color = "#93b26c", roughness = 0.9 }
+[entities.goal]
+at = { letter = "X", rows = "$map", step = 1.5, corner = [0, -0.2, 0] }
+mesh.rounded_box = { size = [1.46, 0.4, 1.46], radius = 0.07 }
+material = { color = "#e7c665", roughness = 0.9 }
+[entities.stony]
+at = { letter = "#", rows = "$map", step = 1.5, corner = [0, -0.2, 0] }
+mesh.rounded_box = { size = [1.46, 0.4, 1.46], radius = 0.07 }
+material = { color = "#a9a596", roughness = 0.95 }
+[entities.hill]
+at = { letter = "h", rows = "$map", step = 1.5, corner = [0, 0.02, 0] }
+mesh.rounded_box = { size = [1.46, 0.96, 1.46], radius = 0.09 }
+material = { color = "#c2a26c", roughness = 0.95 }
+[entities.hilltop]
+at = { letter = "h", rows = "$map", step = 1.5, corner = [0, 0.47, 0] }
+mesh.rounded_box = { size = [1.47, 0.16, 1.47], radius = 0.07 }
+material = { color = "#b4c47a", roughness = 0.9 }
+[entities.water]
+at = { letter = "~", rows = "$map", step = 1.5, corner = [0, -0.32, 0] }
+mesh.box.size = [1.5, 0.3, 1.5]
+material = { color = "#3f86a8", roughness = 0.12 }
+[entities.stream]
+at = { letter = "=", rows = "$map", step = 1.5, corner = [0, -0.32, 0] }
+mesh.box.size = [1.5, 0.3, 1.5]
+material = { color = "#3f86a8", roughness = 0.12 }
+[entities.bridge]
+at = { letter = "=", rows = "$map", step = 1.5, corner = [0, 0, 0] }
+[entities.bridge.parts.plank]
+at = [[-0.6, -0.05, 0], [-0.3, -0.05, 0], [0, -0.05, 0], [0.3, -0.05, 0], [0.6, -0.05, 0]]
+mesh.rounded_box = { size = [0.27, 0.1, 1.2], radius = 0.03 }
+material = { color = "#b9824e", roughness = 0.85 }
+[entities.bridge.parts.rail]
+at = [[0, 0.02, 0.62], [0, 0.02, -0.62]]
+mesh.rounded_box = { size = [1.6, 0.16, 0.12], radius = 0.04 }
+material = { color = "#8e5f38", roughness = 0.85 }
+
+# High grass takes two points.
+[entities.wild]
+at = { letter = "w", rows = "$map", step = 1.5, corner = [0, -0.2, 0] }
+mesh.rounded_box = { size = [1.46, 0.4, 1.46], radius = 0.07 }
+material = { color = "#6b9455", roughness = 0.9 }
+[entities.wild.parts.tuft]
+at = [[-0.45, 0.33, 0.4], [-0.32, 0.25, 0.46], [0.4, 0.33, 0.45], [0.52, 0.24, 0.38], [0.5, 0.33, -0.35], [0.36, 0.26, -0.3], [-0.35, 0.33, -0.45], [-0.48, 0.24, -0.38], [0.05, 0.33, 0.55], [-0.58, 0.33, -0.05]]
+mesh.cone = { radius = 0.085, height = 0.5 }
+material = { color = "#4d7f45", roughness = 0.9 }
+
+[entities.tree]
+at = { letter = "T", rows = "$map", step = 1.5, corner = [0, 0, 0] }
+[entities.tree.parts.trunk]
+at = [0, 0.3, 0]
+mesh.cylinder = { radius = 0.13, height = 0.7 }
+material = { color = "#7a5537", roughness = 0.9 }
+[entities.tree.parts.low]
+at = [0, 1.0, 0]
+mesh.rounded_box = { size = [1.15, 0.9, 1.15], radius = 0.35 }
+transform.rotation = [0, 20, 0]
+material = { color = "#548f55", roughness = 0.9 }
+[entities.tree.parts.high]
+at = [0.06, 1.7, -0.05]
+mesh.rounded_box = { size = [0.8, 0.8, 0.8], radius = 0.3 }
+transform.rotation = [0, 50, 0]
+material = { color = "#6ba462", roughness = 0.9 }
+[entities.pine]
+at = { letter = "n", rows = "$map", step = 1.5, corner = [0, 0, 0] }
+[entities.pine.parts.trunk]
+at = [0, 0.2, 0]
+mesh.cylinder = { radius = 0.12, height = 0.5 }
+material = { color = "#7a5537", roughness = 0.9 }
+[entities.pine.parts.low]
+at = [0, 0.95, 0]
+mesh.cone = { radius = 0.62, height = 1.1 }
+material = { color = "#2f7a55", roughness = 0.9 }
+[entities.pine.parts.high]
+at = [0, 1.65, 0]
+mesh.cone = { radius = 0.44, height = 0.95 }
+material = { color = "#3a8c61", roughness = 0.9 }
+
+[entities.rock]
+at = { letter = "#", rows = "$map", step = 1.5, corner = [0, 0, 0] }
+[entities.rock.parts.large]
+at = [-0.12, 0.32, 0.05]
+transform.rotation = [8, 25, 12]
+mesh.rounded_box = { size = [0.85, 0.8, 0.8], radius = 0.16 }
+material = { color = "#8d8f92", roughness = 0.95 }
+[entities.rock.parts.small]
+at = [0.42, 0.16, 0.3]
+transform.rotation = [-12, 50, 5]
+mesh.rounded_box = { size = [0.45, 0.42, 0.42], radius = 0.1 }
+material = { color = "#a3a5a6", roughness = 0.95 }
+
+[entities.flag]
+at = { letter = "X", rows = "$map", step = 1.5, corner = [0.35, 0, -0.35] }
+[entities.flag.parts.pole]
+at = [0, 0.95, 0]
+mesh.cylinder = { radius = 0.05, height = 1.9 }
+material = { color = "#f2ead8", roughness = 0.5 }
+[entities.flag.parts.cloth]
+at = [0.4, 1.6, 0]
+mesh.rounded_box = { size = [0.75, 0.48, 0.05], radius = 0.02 }
+material = { color = "#e4483c", roughness = 0.8 }
+
+# Who takes turns. The grid moves them, so what walks by itself has to go.
+[entities.hero]
+prefab = "knight"
+at = { letter = "@", rows = "$map", step = 1.5, corner = [0, 0, 0] }
+remove = ["character", "collider", "turns"]
+on_grid = { player = true, seconds = 0.5, hop = 0, looks = [1, 0] }
+[entities.foe]
+prefab = "skeleton-warrior"
+at = { letter = "e", rows = "$map", step = 1.5, corner = [0, 0, 0] }
+remove = ["character", "collider", "turns"]
+on_grid = { seconds = 0.5, hop = 0 }
+
+# `grid::mark` lays them on the cells that can be reached, and on the way to the one under the mouse.
+[entities.near]
+at = { line = 40, from = [0, -5, 0], step = [0.2, 0, 0] }
+mesh.rounded_box = { size = [1.24, 0.03, 1.24], radius = 0.012 }
+material = { color = "#a8dcff78", finish = "glass", roughness = 1, shadow = false }
+[entities.way]
+at = { line = 15, from = [0, -5, 2], step = [0.2, 0, 0] }
+mesh.rounded_box = { size = [1.24, 0.05, 1.24], radius = 0.02 }
+material = { color = "#ffc83ed0", finish = "glass", roughness = 1, shadow = false }

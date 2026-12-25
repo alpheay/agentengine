@@ -1,0 +1,78 @@
+values = { road = [[-70, 25], [-70, -20], [-60, -56], [-28, -70], [0, -52], [10, -18], [34, 2], [62, -12], [78, -44], [104, -50], [118, -22], [110, 16], [80, 40], [36, 48], [-6, 44], [-34, 60], [-60, 56]] }
+
+[entities.sky]
+sky = { mood = "day", sun = [38, 215], occlusion = 1, smoothing = "best" }
+[entities.air]
+wind = { toward = 70, strength = 0.3 }
+
+# The last points are the first ones again, so that the road has no seam.
+[entities.land]
+terrain = { size = [340, 260], cell = 1, kind = "hills", height = 9, width = 110, rough = 0.2, seed = 4, rim = 14, stamps = [
+  { path = { width = 9.5, soft = 7, points = [[-70, 25], [-70, -20], [-60, -56], [-28, -70], [0, -52], [10, -18], [34, 2], [62, -12], [78, -44], [104, -50], [118, -22], [110, 16], [80, 40], [36, 48], [-6, 44], [-34, 60], [-60, 56], [-70, 25], [-70, -20]] } },
+] }
+terrain_look = { theme = "meadow", path = { color = "#b99566" } }
+
+[entities.route]
+route = { points = "$road", width = 9 }
+
+[entities.meadow]
+parent = "land"
+grass = { height = 0.28, flowers = 1.2, limits = { paths = 0.6 } }
+[entities.trees]
+parent = "land"
+scatter = { plant = "tree", density = 0.8, spacing = 5, limits = { clumps = 0.7, clump_width = 45, paths = 4.5 } }
+[entities.pines]
+parent = "land"
+scatter = { plant = "pine", density = 0.9, spacing = 4, seed = 5, limits = { clumps = 0.8, clump_width = 60, paths = 4.5 } }
+[entities.rocks]
+parent = "land"
+scatter = { plant = "rock", density = 0.15, seed = 3, size = [0.4, 1.6], limits = { paths = 3 } }
+
+[entities.ramp]
+at = [58, 0, 45]
+on_ground = {}
+transform.rotation = [0, 80, 0]
+mesh.wedge.size = [6, 1.2, 6]
+material = { color = "#a5713f" }
+solid = {}
+
+[entities.player]
+prefab = "car/kart"
+at = [-72, 0, 44]
+on_ground = {}
+car = { player = true }
+racer = {}
+
+[entities.two]
+prefab = "car/kart-oodi"
+at = [-68, 0, 40]
+on_ground = {}
+car = {}
+driver = { skill = 0.9, lane = 0.4 }
+[entities.three]
+prefab = "car/kart-ooli"
+at = [-72, 0, 36]
+on_ground = {}
+car = {}
+driver = { skill = 0.94, lane = -0.5 }
+[entities.four]
+prefab = "car/kart-oopi"
+at = [-68, 0, 32]
+on_ground = {}
+car = {}
+driver = { skill = 0.97, lane = 0 }
+[entities.five]
+prefab = "car/kart-oozi"
+at = [-72, 0, 28]
+on_ground = {}
+car = {}
+driver = { skill = 1, lane = 0.2 }
+
+[entities.camera]
+prefab = "car-camera"
+rig.target = "player"
+
+[entities.above]
+camera = { fov = 60, priority = -1 }
+at = [24, 150, 60]
+transform.rotation = [-72, 0, 0]

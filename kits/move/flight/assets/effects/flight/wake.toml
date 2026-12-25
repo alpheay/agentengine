@@ -1,0 +1,19 @@
+about = "Dust or spray that a fast ship pulls up from the ground when it flies low."
+duration = 1
+
+[emitters.spray]
+rate = 60
+direction = [0, 1, 0]
+shape = { box = { size = [2.6, 0.1, 0.6] } }
+spread = 40
+lifetime = [0.6, 1.1]
+speed = [2.5, 6]
+drag = 1.4
+gravity = 5
+size = { value = [0.9, 1.7], over_life = [0.5, 1, 1.5] }
+color = "#f1f4f3"
+alpha = { value = 0.32, over_life = [[0, 0], [0.12, 1], [1, 0]] }
+angle = [0, 360]
+spin = [-60, 60]
+texture = "smoke"
+lit = true

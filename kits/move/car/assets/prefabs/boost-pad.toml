@@ -1,0 +1,10 @@
+# A strip on the road that pushes every `car` that drives over it.
+spawned = true
+mesh.box.size = [5, 0.06, 6]
+material = { color = "#ffb83d", emission = "#ff8a10", energy = 0.6 }
+collider = { shape.box.size = [5, 0.06, 6] }
+boost_pad = { seconds = 1 }
+
+[parts.arrow]
+at = [[0, 0.05, -1.5], [0, 0.05, 1.2]]
+decal = { shape.arrow = { head = 1, shaft = 0 }, size = [3.4, 2.4], color = "#fff6dc", glow = 1, priority = 5 }

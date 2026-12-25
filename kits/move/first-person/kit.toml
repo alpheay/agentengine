@@ -1,0 +1,53 @@
+about = "A player who looks through his own eyes: walk, sprint, crouch, jump, slide and dodge, with a head that leans, sinks and bobs just a little, and hands that hold what he holds, sway, aim, shoot, strike and block."
+tags = ["movement", "first-person", "fps", "character-controller", "player", "head-bob", "weapon-sway", "hands", "viewmodel", "aim", "crouch", "sprint"]
+world = "space"
+needs = ["move/legs", "camera/eyes", "system/moves"]
+use = """
+# In the scene. The player of a new game has what it needs, but steps only ahead. The figures of `character/*` have also
+# those to the side and back, and movements to slide and dodge: `prefab = "knight"` in place of `character`, `animator`,
+# `turns` and `sounds`. One sees only its shadow:
+[entities.player]
+at = [0, 0, 6]
+first_person = { player = true }
+[entities.camera]
+prefab = "camera-eyes"
+rig.target = "player"
+# His hands, with all that he holds and does: `hands/knight`, ranger, mage, rogue, barbarian or skeleton of
+# `character/hands`.
+parts.hands = { prefab = "hands/knight", hands = {} }
+# Or a thing alone, without hands. Seen from the eye it is to the right, below and ahead:
+parts.lamp = { mesh.box.size = [0.05, 0.05, 0.22], material.color = "#e0a030", at = [-0.24, -0.2, -0.6], held = { aims = false } }
+
+// In src/state.rs, at the top:
+use crate::kit::first_person::{self, Wish};
+// At the end of `settings`. It adds only what is missing: WASD or the left stick, Space, Shift sprints, C or Ctrl
+// crouches, X walks slowly, Alt dodges, and the right button of the mouse aims:
+first_person::keys(&mut settings.bindings);
+// In `enum Command`. In a new game it takes the place of `Walk` and `Jump`, here and below:
+Move(Wish),
+// In `controls`:
+send.extend(Wish::read(&self.world, input).map(Command::Move));
+// In `step`, with the other commands:
+Command::Move(wish) => wish.give(&mut self.world),
+// Before `step.physics(..)`, in place of what writes `character.walk` and `character.jump`. In a menu leave it out:
+let told = first_person::step(&mut self.world, step);
+// After `step.physics(..)`. Dust, and a short shake after a deep fall:
+first_person::show(&mut self.world, step, &told);
+
+# That is all. Whoever gets sick from a moving head switches it off, all of it or a part:
+first_person = { player = true, lean = 0, dip = 0, wide = 1 }       # On the player.
+rig.bob = 0                                                         # On the camera.
+# The other numbers: `agentengine describe Legs`, `FirstPerson` and `Held`.
+first_person = { player = true, legs = { run = 5, height = 1, slide = 0, dodge = 0 } }
+
+// Shots of `system/shoot` jerk the hands by themselves. For anything else, 6 centimetres back and 4 degrees up:
+self.world.each::<&mut first_person::Held>(|_, held| held.kick(0.06, 4.));
+// Falls hurt whoever has `health = {}`, here from 4 metres on, and blows throw him back:
+let mut hits = first_person::hurt_by_falls(&mut self.world, &told, 15., 8.);
+hits.extend(crate::kit::health::step(&mut self.world));
+first_person::knock(&mut self.world, &hits);            // `feel/hit` does this too: only one of them.
+// With `system/fight` it is `fighter = { player = true, dodge = 0 }`, because the legs dodge already.
+"""
+
+[picture]
+script = "step 96"

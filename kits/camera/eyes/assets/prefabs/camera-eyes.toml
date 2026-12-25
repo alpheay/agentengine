@@ -1,0 +1,11 @@
+# Through the eyes of somebody of 1.8 metres. The scene adds whose: `rig.target = "player"`.
+spawned = true                  # Without it there is a warning as long as no scene uses this one.
+camera = { fov = 66, near = 0.04 }  # From top to bottom. That is 98 degrees from side to side on a wide screen.
+
+[rig]
+kind = "eyes"
+height = 1.62                   # Of the eyes over the feet.
+pitch = 0
+pitch_limits = [-85, 85]
+rise = 0.1                      # Steps of a stair are soft, jumps are not late.
+bob = 0.022                     # How far the head moves with each step, in metres. 0 is off: a game should offer that.

@@ -1,0 +1,64 @@
+about = "Shows what has happened one after the other, while the rules are already done: moves, blows, numbers and falls of a turn-based game. It can be sped up and skipped, and the player waits for it or not."
+tags = ["queue", "turn", "turn-based", "sequence", "animation", "tactics", "board", "cards", "wait", "skip", "speed", "cutscene"]
+world = "any"
+use = """
+// In src/state.rs, at the top:
+use crate::kit::queue::{self, Moment, Queue};
+
+// What the player sees, piece by piece. Yours, with whatever each needs:
+#[derive(Clone, Reflect)]
+pub enum Shown {
+    Move { who: Entity, from: Vec3, to: Vec3 },     // Vec2 in a flat game.
+    Strike { who: Entity, whom: Entity },
+}
+
+// In the state, and in `new`:
+pub queue: Queue<Shown>,
+queue: Queue::default(),
+
+// Where the rules decide something, decide all of it, and push what there is to see, with its seconds:
+self.queue.push(Shown::Move { who, from, to }, 0.4);
+self.queue.push(Shown::Strike { who, whom }, 0.6);
+self.queue.pause(0.2);
+
+// Once in each `step`, after the commands. Taken out, because what it shows changes the rest of the state:
+let mut queue = std::mem::take(&mut self.queue);
+queue.play(step.seconds, |shown, at| self.show(step, shown, at));
+self.queue = queue;
+
+// And beside `step`. `at.share` goes from 0 to 1 and always arrives, `at.begins` and `at.ends` are true once:
+impl State {
+    fn show<C>(&mut self, step: &mut Step<C>, shown: &Shown, at: Moment) {
+        match shown {
+            Shown::Move { who, from, to } => {
+                // Slow at both ends, with a hop. `queue::lunge` is a blow for a figure without clips.
+                let up = Vec3::UP * (0.3 * queue::arc(at.share));
+                if let Some(place) = self.world.get_mut::<Transform>(*who) {
+                    place.position = from.lerp(*to, queue::ease(at.share)) + up;
+                }
+            }
+            Shown::Strike { who, whom: _ } if at.begins => {
+                if let Some(animator) = self.world.get_mut::<Animator>(*who) {
+                    animator.play_once("strike", 0.1);      // A name of its graph, such as `fighter` has.
+                }
+                step.sound("whoosh", ());
+            }
+            Shown::Strike { .. } => {}
+        }
+    }
+}
+
+// The player waits as long as something is shown. At the start of `controls`:
+if self.queue.is_busy() {
+    return;
+}
+
+// Or does not. Then the rest is shown at once, before the command that makes the next move:
+self.queue.skip_all();
+
+// `queue.speed = 3.` shows it faster, 0 holds it, `skip()` ends the present one.
+// Without `Moment`: `if let Some(shown) = self.queue.step(step.seconds) { .. }` tells what begins now.
+"""
+
+[picture]
+script = "step 10; press space; step 176"

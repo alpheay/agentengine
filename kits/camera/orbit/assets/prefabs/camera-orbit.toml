@@ -1,0 +1,13 @@
+# Around a thing or a figure, to look at it from all sides. The scene adds which: `rig.target = "hero"`.
+spawned = true                  # Without it there is a warning as long as no scene uses this one.
+camera = { fov = 34 }
+
+[rig]
+kind = "orbit"
+distance = 5.4
+height = 0.95                   # Its middle: half of its height.
+pitch = -9
+pitch_limits = [-60, 12]
+spin = 10                       # Degrees per second. 0 stands until the player turns it.
+damping = 0.12
+wheel = [0.6, 1.6]

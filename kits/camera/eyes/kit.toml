@@ -1,0 +1,27 @@
+about = "A camera through the eyes: at once with the mouse, soft on stairs, with a small bob of the head that can be switched off."
+tags = ["camera", "first-person", "fps", "eyes", "head-bob", "mouse"]
+world = "space"
+use = """
+# In the scene, in place of its `[entities.camera]`. For somebody of 1.8 metres:
+[entities.camera]
+prefab = "camera-eyes"
+rig.target = "player"                       # Whose eyes. The figure is not drawn, only its shadow.
+
+# Any number can be changed beside it. The file of the prefab says what they do:
+camera.fov = 72                             # From top to bottom.
+rig.bob = 0                                 # No bob, for players who get sick from it.
+
+// In src/state.rs. A new game has these lines already. In `enum Command`:
+Look(Gaze),
+// In `controls`. It is the mouse, the right stick, and the axes `turn` and `tilt` if the game has them:
+send.extend(Gaze::read(&self.world, input).map(Command::Look));
+// In `step`, with the other commands:
+Command::Look(look) => look.turn(&mut self.world),
+// Whoever holds something: hang it on the camera, with `[entities.camera] parts.lamp = { .. , at = [0.3, -0.3, -0.7] }`.
+
+// The mouse is captured by itself. While something can be clicked, `fn mouse` returns `Mouse::Visible`.
+// `move/first-person` moves the player, and lets the head lean, sink and see more in a sprint.
+"""
+
+[picture]
+script = "step 1390"

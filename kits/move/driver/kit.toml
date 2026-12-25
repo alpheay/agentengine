@@ -1,0 +1,33 @@
+about = "Drivers of the computer for `move/car`: they follow a road, brake in time for curves, drift through long ones, keep apart from others and get free by themselves. Also counts laps, times and places of everybody."
+tags = ["ai", "opponent", "racing", "laps", "race", "driver", "track", "traffic", "path", "checkpoint"]
+world = "space"
+use = """
+# First let the player drive: `agentengine kits move/car` tells how.
+# In a scene. The points are x and z in metres, the same as those of a `path` in a `terrain`.
+[entities.route]
+route = { points = [[0, 40], [0, -40], [30, -60], [60, -40], [60, 40], [30, 60]], width = 9 }
+
+[entities.rival]
+prefab = "car/kart-oodi"
+at = [2, 0, 30]
+car = {}
+driver = { skill = 0.92, lane = 0.4 }   # 1 is as fast as the car goes. `on = false` waits, as before the start.
+
+# Beside `car = { player = true }` of the player, so that its laps count too:
+racer = {}
+
+// In src/state.rs, at the top:
+use crate::kit::driver;
+
+// In `step`, before `car::step(..)`. The laps come back that somebody has just finished:
+for lap in driver::step(&mut self.world, step) {
+    step.log(json!({"car": self.world.label(lap.car), "lap": lap.lap, "seconds": lap.seconds}));
+}
+
+// For a display: `driver::standings(&self.world)` is who is first, second and so on, and `racer.lap()`, `racer.time`,
+// `racer.best()` and `racer.wrong` belong to one of them.
+"""
+needs = ["move/car"]
+
+[picture]
+script = "set world/player/driver {skill:0.93}; step 440"

@@ -1,0 +1,426 @@
+# A round through a belt of asteroids. Here nothing keeps the ship level: it flies loops and rolls, and slides on.
+floor = -2000
+
+[entities.sky]
+sky = { mood = "space", smoothing = "best", sun = [30, 262], ambient = 12, occlusion = 1 }
+
+[entities.green]
+prefab = "space/planet-green"
+at = [-420, -330, -900]
+transform.rotation = [0, 200, 14]
+transform.scale = [6, 6, 6]
+[entities.moon]
+prefab = "space/planet-moon"
+at = [160, 260, -700]
+transform.rotation = [10, 30, 0]
+[entities.ringed]
+prefab = "space/planet-ringed"
+at = [900, 160, -500]
+transform.rotation = [12, 30, 8]
+transform.scale = [3, 3, 3]
+[entities.violet]
+prefab = "space/planet-violet"
+at = [-900, 300, 200]
+transform.rotation = [0, 40, 20]
+transform.scale = [2, 2, 2]
+[entities.giant]
+prefab = "space/planet-giant"
+at = [300, -260, 1300]
+transform.rotation = [0, 0, 18]
+transform.scale = [7, 7, 7]
+[entities.ember]
+prefab = "space/planet-ember"
+at = [700, -200, 500]
+transform.scale = [1.4, 1.4, 1.4]
+
+[entities.ring-01]
+prefab = "flight-ring"
+at = [42, 31, -85]
+transform.rotation = [18, -119, 0]
+
+[entities.ring-02]
+prefab = "flight-ring"
+at = [113, 37, -39]
+transform.rotation = [-14, -126, 0]
+
+[entities.ring-03]
+prefab = "flight-ring"
+at = [148, 9, -6]
+transform.rotation = [-50, -156, 0]
+
+[entities.ring-04]
+prefab = "flight-ring"
+at = [136, -25, 21]
+transform.rotation = [-31, 132, 0]
+
+[entities.ring-05]
+prefab = "flight-ring"
+at = [81, -40, 61]
+transform.rotation = [4, 123, 0]
+
+[entities.ring-06]
+prefab = "flight-ring"
+at = [0, -10, 105]
+transform.rotation = [30, 112, 0]
+
+[entities.ring-07]
+prefab = "flight-ring"
+at = [-81, 43, 116]
+transform.rotation = [27, 75, 0]
+
+[entities.ring-08]
+prefab = "flight-ring"
+at = [-136, 44, 66]
+transform.rotation = [-25, 24, 0]
+
+[entities.ring-09]
+prefab = "flight-ring"
+at = [-148, -17, -23]
+transform.rotation = [-35, -8, 0]
+
+[entities.ring-10]
+prefab = "flight-ring"
+at = [-113, -54, -98]
+transform.rotation = [2, -49, 0]
+
+[entities.ring-11]
+prefab = "flight-ring"
+at = [-42, -18, -117]
+transform.rotation = [35, -99, 0]
+
+[entities.rock-1]
+prefab = "space/asteroid-1"
+at = [129, -34, 1]
+transform.rotation = [134, 25, 92]
+transform.scale = [0.6, 0.6, 0.6]
+
+[entities.rock-2]
+prefab = "space/asteroid-2"
+at = [-86, -21, -102]
+transform.rotation = [103, 159, 321]
+transform.scale = [0.8, 0.8, 0.8]
+
+[entities.rock-3]
+prefab = "space/asteroid-3"
+at = [96, 11, -46]
+transform.rotation = [156, 271, 105]
+transform.scale = [0.6, 0.6, 0.6]
+
+[entities.rock-4]
+prefab = "space/asteroid-4"
+at = [-36, 44, 117]
+transform.rotation = [148, 228, 256]
+transform.scale = [2.6, 2.6, 2.6]
+
+[entities.rock-5]
+prefab = "space/asteroid-1"
+at = [88, 32, -67]
+transform.rotation = [344, 91, 138]
+transform.scale = [0.6, 0.6, 0.6]
+
+[entities.rock-6]
+prefab = "space/asteroid-2"
+at = [-92, 10, 147]
+transform.rotation = [177, 9, 128]
+transform.scale = [0.6, 0.6, 0.6]
+
+[entities.rock-7]
+prefab = "space/asteroid-3"
+at = [-103, 31, 125]
+transform.rotation = [18, 7, 9]
+transform.scale = [1, 1, 1]
+
+[entities.rock-8]
+prefab = "space/asteroid-4"
+at = [100, -27, 60]
+transform.rotation = [258, 282, 97]
+transform.scale = [0.6, 0.6, 0.6]
+
+[entities.rock-9]
+prefab = "space/asteroid-1"
+at = [-41, 9, 102]
+transform.rotation = [263, 243, 125]
+transform.scale = [0.6, 0.6, 0.6]
+
+[entities.rock-10]
+prefab = "space/asteroid-2"
+at = [7, -12, 122]
+transform.rotation = [228, 54, 337]
+transform.scale = [1, 1, 1]
+
+[entities.rock-11]
+prefab = "space/asteroid-3"
+at = [40, -13, -68]
+transform.rotation = [332, 221, 336]
+transform.scale = [1.8, 1.8, 1.8]
+
+[entities.rock-12]
+prefab = "space/asteroid-4"
+at = [88, -28, 13]
+transform.rotation = [253, 279, 201]
+transform.scale = [0.6, 0.6, 0.6]
+
+[entities.rock-13]
+prefab = "space/asteroid-1"
+at = [-64, -45, -148]
+transform.rotation = [259, 157, 352]
+transform.scale = [1.8, 1.8, 1.8]
+
+[entities.rock-14]
+prefab = "space/asteroid-2"
+at = [-155, -62, -55]
+transform.rotation = [110, 117, 175]
+transform.scale = [0.6, 0.6, 0.6]
+
+[entities.rock-15]
+prefab = "space/asteroid-3"
+at = [181, 12, -12]
+transform.rotation = [101, 325, 71]
+transform.scale = [1, 1, 1]
+
+[entities.rock-16]
+prefab = "space/asteroid-4"
+at = [98, -28, 33]
+transform.rotation = [207, 177, 27]
+transform.scale = [1, 1, 1]
+
+[entities.rock-17]
+prefab = "space/asteroid-1"
+at = [-163, 47, 88]
+transform.rotation = [66, 7, 36]
+transform.scale = [0.8, 0.8, 0.8]
+
+[entities.rock-18]
+prefab = "space/asteroid-2"
+at = [122, 10, -5]
+transform.rotation = [320, 130, 220]
+transform.scale = [1, 1, 1]
+
+[entities.rock-19]
+prefab = "space/asteroid-3"
+at = [-25, -7, 155]
+transform.rotation = [83, 28, 43]
+transform.scale = [2.6, 2.6, 2.6]
+
+[entities.rock-20]
+prefab = "space/asteroid-4"
+at = [-166, 21, 85]
+transform.rotation = [340, 195, 259]
+transform.scale = [1, 1, 1]
+
+[entities.rock-21]
+prefab = "space/asteroid-1"
+at = [103, 1, -64]
+transform.rotation = [343, 144, 306]
+transform.scale = [1.4, 1.4, 1.4]
+
+[entities.rock-22]
+prefab = "space/asteroid-2"
+at = [-19, -14, -96]
+transform.rotation = [124, 354, 150]
+transform.scale = [1, 1, 1]
+
+[entities.rock-23]
+prefab = "space/asteroid-3"
+at = [31, -45, 96]
+transform.rotation = [23, 235, 94]
+transform.scale = [1, 1, 1]
+
+[entities.rock-24]
+prefab = "space/asteroid-4"
+at = [32, -7, 95]
+transform.rotation = [80, 137, 228]
+transform.scale = [0.8, 0.8, 0.8]
+
+[entities.rock-25]
+prefab = "space/asteroid-1"
+at = [8, 11, 107]
+transform.rotation = [1, 134, 186]
+transform.scale = [1.8, 1.8, 1.8]
+
+[entities.rock-26]
+prefab = "space/asteroid-2"
+at = [-67, -17, 135]
+transform.rotation = [168, 280, 165]
+transform.scale = [1.4, 1.4, 1.4]
+
+[entities.rock-27]
+prefab = "space/asteroid-3"
+at = [140, 15, -35]
+transform.rotation = [125, 17, 158]
+transform.scale = [1, 1, 1]
+
+[entities.rock-28]
+prefab = "space/asteroid-4"
+at = [80, 16, 77]
+transform.rotation = [111, 182, 93]
+transform.scale = [1, 1, 1]
+
+[entities.rock-29]
+prefab = "space/asteroid-1"
+at = [-120, -73, -115]
+transform.rotation = [0, 171, 195]
+transform.scale = [0.6, 0.6, 0.6]
+
+[entities.rock-30]
+prefab = "space/asteroid-2"
+at = [-126, -20, -64]
+transform.rotation = [42, 243, 142]
+transform.scale = [1, 1, 1]
+
+[entities.rock-31]
+prefab = "space/asteroid-3"
+at = [75, -4, 108]
+transform.rotation = [257, 335, 102]
+transform.scale = [1.4, 1.4, 1.4]
+
+[entities.rock-32]
+prefab = "space/asteroid-4"
+at = [-85, -13, -72]
+transform.rotation = [127, 258, 2]
+transform.scale = [1, 1, 1]
+
+[entities.rock-33]
+prefab = "space/asteroid-1"
+at = [-131, 50, 117]
+transform.rotation = [46, 135, 45]
+transform.scale = [1.8, 1.8, 1.8]
+
+[entities.rock-34]
+prefab = "space/asteroid-2"
+at = [94, 73, -16]
+transform.rotation = [73, 204, 300]
+transform.scale = [0.8, 0.8, 0.8]
+
+[entities.rock-35]
+prefab = "space/asteroid-3"
+at = [-7, 57, 133]
+transform.rotation = [21, 201, 11]
+transform.scale = [1, 1, 1]
+
+[entities.rock-36]
+prefab = "space/asteroid-4"
+at = [-180, 45, 92]
+transform.rotation = [153, 155, 322]
+transform.scale = [0.8, 0.8, 0.8]
+
+[entities.rock-37]
+prefab = "space/asteroid-1"
+at = [-31, -10, 118]
+transform.rotation = [119, 43, 299]
+transform.scale = [0.6, 0.6, 0.6]
+
+[entities.rock-38]
+prefab = "space/asteroid-2"
+at = [-133, -1, -22]
+transform.rotation = [270, 79, 336]
+transform.scale = [1.8, 1.8, 1.8]
+
+[entities.rock-39]
+prefab = "space/asteroid-3"
+at = [2, 9, 75]
+transform.rotation = [305, 199, 166]
+transform.scale = [1.4, 1.4, 1.4]
+
+[entities.rock-40]
+prefab = "space/asteroid-4"
+at = [75, 41, -90]
+transform.rotation = [253, 76, 145]
+transform.scale = [0.6, 0.6, 0.6]
+
+[entities.rock-41]
+prefab = "space/asteroid-1"
+at = [55, -79, 77]
+transform.rotation = [316, 329, 74]
+transform.scale = [1.8, 1.8, 1.8]
+
+[entities.rock-42]
+prefab = "space/asteroid-2"
+at = [162, -48, 8]
+transform.rotation = [22, 262, 321]
+transform.scale = [1, 1, 1]
+
+[entities.rock-43]
+prefab = "space/asteroid-3"
+at = [-27, -26, -81]
+transform.rotation = [219, 358, 258]
+transform.scale = [1, 1, 1]
+
+[entities.rock-44]
+prefab = "space/asteroid-4"
+at = [120, 47, -14]
+transform.rotation = [71, 268, 258]
+transform.scale = [2.6, 2.6, 2.6]
+
+[entities.rock-45]
+prefab = "space/asteroid-1"
+at = [126, 83, -63]
+transform.rotation = [291, 8, 351]
+transform.scale = [1, 1, 1]
+
+[entities.rock-46]
+prefab = "space/asteroid-2"
+at = [150, 29, 10]
+transform.rotation = [299, 349, 354]
+transform.scale = [1, 1, 1]
+
+[entities.rock-47]
+prefab = "space/asteroid-3"
+at = [119, 39, 18]
+transform.rotation = [329, 117, 43]
+transform.scale = [1.4, 1.4, 1.4]
+
+[entities.rock-48]
+prefab = "space/asteroid-4"
+at = [72, -24, 29]
+transform.rotation = [15, 21, 68]
+transform.scale = [1, 1, 1]
+
+[entities.rock-49]
+prefab = "space/asteroid-1"
+at = [63, -43, 91]
+transform.rotation = [326, 184, 53]
+transform.scale = [1.4, 1.4, 1.4]
+
+[entities.rock-50]
+prefab = "space/asteroid-2"
+at = [-19, -24, -108]
+transform.rotation = [192, 231, 285]
+transform.scale = [1, 1, 1]
+
+[entities.rock-51]
+prefab = "space/asteroid-3"
+at = [12, 23, -42]
+transform.rotation = [25, 321, 9]
+transform.scale = [1, 1, 1]
+
+[entities.rock-52]
+prefab = "space/asteroid-4"
+at = [-92, -64, -126]
+transform.rotation = [320, 272, 348]
+transform.scale = [1, 1, 1]
+
+[entities.rock-53]
+prefab = "space/asteroid-1"
+at = [-146, 54, 57]
+transform.rotation = [125, 250, 135]
+transform.scale = [1, 1, 1]
+
+[entities.rock-54]
+prefab = "space/asteroid-2"
+at = [55, -58, 13]
+transform.rotation = [1, 233, 35]
+transform.scale = [0.8, 0.8, 0.8]
+
+[entities.player]
+prefab = "ship/shuttle"
+at = [3, 12, -104]
+transform.rotation = [29, -113, 0]
+flight = { player = true, level = false, air = 0, rest = 0 }
+
+[entities.camera]
+prefab = "space-camera"
+at = [-6, 9, -107]
+transform.rotation = [29, -113, 0]
+camera.far = 6000
+flight_camera.target = "player"

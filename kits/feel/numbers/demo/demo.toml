@@ -1,0 +1,34 @@
+# Three who are hurt all the time, on a bright ground and before a dark wall.
+[entities.sky]
+prefab = "light-golden"
+sky.sun = [30, 208]
+[entities.yard]
+prefab = "dungeon/set"
+plan.floor = "dirt"
+plan.rows = """
+##L#F##
+#b...c#
+#.....#
+#.....#
+#.....#
+"""
+[entities.camera]
+camera.fov = 30
+at = [9, 2.5, -0.4]
+transform.rotation = [-10, 0, 0]
+numbers = { size = 44 }
+[entities.one]
+prefab = "skeleton-warrior"
+at = [7.1, 0, -7.4]
+transform.rotation = [0, 180, 0]
+health = { most = 100, team = "bones" }
+[entities.two]
+prefab = "barbarian"
+at = [9, 0, -7.4]
+transform.rotation = [0, 180, 0]
+health = { most = 100, team = "us" }
+[entities.three]
+prefab = "skeleton"
+at = [10.9, 0, -7.4]
+transform.rotation = [0, 180, 0]
+health = { most = 100, team = "bones" }

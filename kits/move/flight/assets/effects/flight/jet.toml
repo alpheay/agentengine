@@ -1,0 +1,37 @@
+about = "The flame of an engine, a metre wide at a scale of 1. It burns backwards, along +Z, and has the colour of `tint`."
+duration = 1
+
+[emitters.core]
+rate = 70
+direction = [0, 0, 1]
+shape = { disc = { radius = 0.16 } }
+spread = 2
+lifetime = [0.12, 0.2]
+speed = [13, 17]
+size = { value = [0.62, 0.78], over_life = [1, 0.75, 0.2] }
+color = "#ffffff"
+brightness = 1.7
+alpha = { value = 0.75, over_life = [[0, 0.9], [0.3, 1], [1, 0]] }
+draw = { stretched = { by_speed = 0.05 } }
+texture = "soft"
+blend = "add"
+local = true
+soft = 0
+layer = 2
+
+[emitters.flame]
+rate = 60
+direction = [0, 0, 1]
+shape = { disc = { radius = 0.3 } }
+spread = 4
+lifetime = [0.22, 0.4]
+speed = [10, 15]
+size = { value = [0.8, 1.05], over_life = [1, 0.8, 0.35] }
+color = "#c8d4ff"
+alpha = { value = 0.4, over_life = [[0, 0.7], [0.2, 1], [1, 0]] }
+draw = { stretched = { by_speed = 0.06 } }
+texture = "soft"
+blend = "add"
+local = true
+soft = 0
+layer = 1

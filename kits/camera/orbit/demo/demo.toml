@@ -1,0 +1,35 @@
+# Somebody on a stone, as where a player chooses whom to play. The camera goes around, and the player can turn it.
+[entities.sky]
+prefab = "light-dungeon"
+[entities.hall]
+prefab = "dungeon/set"
+at = [-13.5, 0, 13.5]
+plan.rows = """
+###L#T#L###
+#....o....#
+T.........T
+#.........#
+F.........F
+#.........#
+T.........T
+#.........#
+###L#T#L###
+"""
+[entities.lamp]
+at = [1.8, 3, -2.8]
+light = { color = "#ffe0b8", energy = 4, range = 9 }
+[entities.camera]
+prefab = "camera-orbit"
+rig = { target = "hero", yaw = 205 }
+[entities.hero]
+at = [0, 0.3, 0]
+prefab = "barbarian"
+[entities.stone]
+at = [0, 0.15, 0]
+mesh.cylinder = { radius = 1.15, height = 0.3 }
+material = "stone-wall"
+solid = {}
+[entities.rim]
+at = [0, 0.27, 0]
+mesh.torus = { radius = 1.16, thickness = 0.05 }
+material = "gold"

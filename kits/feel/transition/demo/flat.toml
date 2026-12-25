@@ -1,0 +1,20 @@
+# The same works in a flat world.
+[entities.camera]
+at = [0, 2]
+camera2 = { height = 9, background = "#8ecbe8" }
+
+[entities.hill]
+at = [[-6, -3.4], [3, -4], [9, -3.2]]
+shape2 = { form.circle = { radius = 4 }, fill = "#a9d3a0", layer = -1 }
+
+[entities.ground]
+at = [0, -1.5]
+shape2 = { form.rect = { size = [40, 2] }, fill = "#5fa35b" }
+
+[entities.player]
+at = [-2, 0.4]
+shape2 = { form.capsule = { radius = 0.45, height = 1.6 }, fill = "#e8574a", layer = 2 }
+
+[entities.coin]
+at = [[0.5, 1], [1.7, 1], [2.9, 1]]
+shape2 = { form.circle = { radius = 0.28 }, fill = "#ffd257", edge = "#d99a1f", edge_width = 0.07, layer = 1 }

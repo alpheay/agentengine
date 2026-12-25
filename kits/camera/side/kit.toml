@@ -1,0 +1,24 @@
+about = "A camera from the side for a game along a line: shows more of where somebody runs, and stays calm while he jumps."
+tags = ["camera", "side", "2.5d", "platformer", "side-scroller", "follow"]
+world = "space"
+use = """
+# In the scene, in place of its `[entities.camera]`. Right in the picture is +X:
+[entities.camera]
+prefab = "camera-side"
+rig.target = "player"                       # The name of whom it follows.
+
+# Any number can be changed beside it. The file of the prefab says what they do:
+rig.distance = 16                           # Shows more.
+rig.limits = { from = [0, 0, 0], to = [120, 20, 0] }       # It stops at both ends of the level.
+
+// Nobody turns it, so it needs no code. Only the player has to stay on the line. In `step`, before
+// `step.physics(..)`:
+self.world.each::<(&Player, &mut Character, &mut Transform)>(|_, (_, character, place)| {
+    character.walk.z = 0.;
+    place.position.z = 0.;
+});
+// With `move/third-person` it is `wish.way.z = 0.` before `wish.give(..)`.
+"""
+
+[picture]
+script = "step 210"

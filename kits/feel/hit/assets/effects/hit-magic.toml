@@ -1,0 +1,42 @@
+about = "A blow of magic: a violet flash, a ring and sparks that circle."
+duration = 0.12
+loop = false
+
+[emitters.star]
+burst = 1
+speed = 0
+lifetime = 0.18
+size = { value = 0.95, over_life = [[0, 0.4], [0.25, 1], [1, 0.6]] }
+color = "#c9a2ff"
+alpha = [[0, 1], [0.45, 0.8], [1, 0]]
+angle = [0, 360]
+texture = "flare"
+blend = "add"
+soft = 0
+layer = 3
+
+[emitters.ring]
+burst = 1
+speed = 0
+lifetime = 0.3
+size = { value = 1.2, over_life = [[0, 0.2], [0.5, 0.85], [1, 1]] }
+color = "#8f6bff"
+alpha = [[0, 0.8], [1, 0]]
+texture = "ring"
+blend = "add"
+soft = 0
+
+[emitters.motes]
+burst = 26
+shape = { sphere = { radius = 0.18 } }
+lifetime = [0.35, 0.8]
+speed = [0.8, 3.2]
+drag = 3
+orbit = { turn = 220, outwards = 0.4 }
+size = { value = [0.03, 0.07], over_life = [1, 0.8, 0] }
+color = { any = ["#e3ccff", "#a97bff", "#7fd0ff"] }
+brightness = 1.8
+alpha = 1
+texture = "disc"
+blend = "add"
+layer = 2

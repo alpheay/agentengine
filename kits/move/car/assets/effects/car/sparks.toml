@@ -1,0 +1,28 @@
+about = "Sparks where a car hits a wall or another car."
+duration = 0.2
+loop = false
+
+[emitters.flash]
+burst = 1
+speed = 0
+lifetime = 0.1
+size = { value = 1.3, over_life = [0.6, 1] }
+color = "#ffc070"
+alpha = [[0, 1], [1, 0]]
+texture = "flare"
+blend = "add"
+
+[emitters.sparks]
+burst = 34
+shape = { cone = { angle = 70 } }
+lifetime = [0.25, 0.6]
+speed = [3, 9]
+gravity = 14
+drag = 0.8
+size = { value = [0.04, 0.08], over_life = [1, 0.8, 0.3] }
+color = [[0, "#fff3d0"], [0.25, "#ffcf70"], [0.6, "#ff8a22"], [1, "#d02c00"]]
+brightness = 1.8
+alpha = [[0, 1], [0.7, 1], [1, 0]]
+draw = { stretched = { by_speed = 0.05 } }
+texture = "spark"
+blend = "add"

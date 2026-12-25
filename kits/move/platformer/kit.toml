@@ -1,0 +1,112 @@
+about = "Running and jumping seen from the side, as people expect it: a jump in metres and seconds, high or low by how long the button is held, a second jump, walls, dash, slopes, platforms, lifts, ladders, water, springs, spikes and flags to come back to, with squash, dust and a calm camera."
+tags = ["movement", "platformer", "jump", "double jump", "wall jump", "dash", "coyote time", "ladder", "swim", "spring", "spikes", "checkpoint", "lift", "side view", "2d", "player", "controller", "camera"]
+world = "flat"
+needs = ["system/health"]
+use = """
+[entities.player]                            # In a flat scene. Its place is the ground between its feet.
+at = [3, 2]
+character2 = {}
+collider2 = { shape.capsule = { radius = 0.35, height = 1.3 }, offset = [0, 0.65], friction = 0 }
+platformer = { player = true, air_jumps = 1, walls = true, dash = true }     # Without these three it runs and jumps.
+health = { most = 100, mercy = 60 }          # Without it one touch of spikes is the end.
+sounds = {}
+[entities.player.parts.body]                 # Your picture, with its feet at [0, 0]. `looks` squashes and turns it.
+looks = {}
+[entities.player.parts.body.parts.shape]
+at = [0, 0.65]
+shape2 = { form.capsule = { radius = 0.36, height = 1.3 }, fill = "#e8574a", layer = 2 }
+[entities.player.parts.body.parts.eye]
+at = [0.16, 0.95]
+shape2 = { form.circle.radius = 0.08, fill = "#2b1d1d", layer = 3 }
+# A figure with clips needs no part: `agentengine add flat/hero`, and then
+#   prefab = "hero"
+#   looks = {}                               Another sheet says what it has: looks = { clips = ["idle", "run", "jump"] }
+
+[entities.camera]                            # Its own `camera2` with `follow = "player"`, and without `offset`.
+watch = {}                                   # It looks ahead, and does not go up and down with every jump.
+
+# What it meets, here in the level of a new game. Each is one cell large, or has a `size`, and needs a picture of yours:
+# `sprite`, `shape2` or a tile below it. For a level of letters: at = { letter = "H", rows = "$plan" }, and beside it
+# transform2 = {}, because a ladder alone does not say that the world is flat. Of several the names are lift-1, lift-2 ..,
+# counted as one reads: row by row from the top, and in a row from the left.
+[entities.ladder]
+at = [[9.5, 2.5], [9.5, 3.5]]
+ladder = {}
+[entities.pool]
+at = [18, 1]
+pool = { size = [6, 2] }
+[entities.spikes]
+at = [13.5, 2.5]
+spikes = { harm = 25 }
+[entities.spring]
+at = [6.5, 2.5]
+spring = { height = 6 }
+[entities.lift]                              # Carries whoever has a foot on it. `system/enemy-flat` keeps its ends free.
+at = [33, 2.5]
+shape2 = { form.rect.size = [2, 0.4], fill = "#b9824e", layer = 1 }
+solid = {}
+lift = { by = [0, 3.3], seconds = 2 }
+[entities.flag]                              # From here on it comes back here.
+at = [22, 3]
+respawn = {}
+# A fall that costs one heart and not the way: beside `player = true` write
+#   setback = 25                             25 of the 100 that its `health` has. With three hearts it is 1.
+# Whoever falls into a pit, onto spikes or into water loses that, and half a second later stands on the last safe ground:
+# no lift, and no enemy near. Pits are all below `lost = -3`. Spikes and water are the `spikes` above, and without any
+# entity all tiles with the tag `spikes`, `water` or `lava`, as `flat/pixel-platformer` has them. In a `pool` it swims.
+# Without `setback` spikes throw it away, a pit is the end, and water is only a picture: never let that kill at once.
+# Up through, and with down and jump also down through: solid = {} and collider2.one_way = true
+
+// In src/state.rs, at the top:
+use crate::kit::health;
+use crate::kit::platformer::{self, Wish};
+
+// In `Command`:
+Move(Wish),
+
+// In `types` and `settings`:
+crate::kit::types(types);
+platformer::keys(&mut settings.bindings);    // A D, arrows and sticks run, Space jumps, Shift dashes, W S climb.
+
+// In `controls`:
+send.extend(Wish::read(&self.world, input).map(Command::Move));
+
+// In `step`, with the other commands, and then once in place of `step.physics2(..)`:
+Command::Move(wish) => wish.give(&mut self.world),
+let told = platformer::step(&mut self.world, step);
+platformer::show(&mut self.world, step, &told);         // Dust and sounds. Leave it out to do that yourself.
+step.physics2(&mut self.world, &mut self.physics);
+health::step(&mut self.world);
+
+# --- Your own feeling. The forces come out of these numbers:
+platformer = { player = true, speed = 7.5, height = 3.3, least = 1.1, rise = 0.4, fall = 0.33 }
+# `fall` makes it light or heavy: 0.4 floats, 0.33 falls 1.3 times as hard as it rises, 0.3 is heavier (1.6 times) and 0.27
+# heavy (1.8). Whoever makes `rise` shorter makes `fall` shorter too.
+# Beside pixel art, with `flat/pixel-platformer`: dust = "pixel" has square grains. All dust takes the light of lamps. With
+# another word it is your own: `assets/effects/<word>-jump.toml`, and -land, -turn, -dash, -ring, -puff, -splash, -star.
+# For a coin that somebody takes there is `platformer-taken` (or `pixel-taken`), which is small: many come in a row.
+
+// --- Enemies have a `platformer` without `player`. Before `platformer::step`, in each tick:
+self.world.get_mut::<Platformer>(slime).unwrap().wish.walk.x = -1.;
+// Somebody jumps on it, or is thrown back by any blow of `health::hurt` with a `push`:
+platformer::bounce(&mut self.world, player, 2.2);       // Units.
+platformer::knock(&mut self.world, &hits);
+// What has happened is in `told.events`, such as `told.has(platformer::What::Land)`. `told.hits` are those of spikes and
+// of a `setback`, for `feel/hit` and `ui/hud`.
+// `What::Bump` is a head against something above, and `event.at` is inside of that: a brick, a box with a coin.
+
+// --- A test that plays the level. The pilot runs, leaps over holes and spikes, climbs, dashes and waits, and tries it in
+// a copy of the game first. It only goes: name each place on the way, such as the edge of a wide hole, a key, a lift.
+#[test]
+fn the_level_can_be_won() -> agentengine::Result<()> {
+    use crate::kit::platformer::pilot::Pilot;
+    let mut pilot = Pilot::new(Play::<State>::scene(1, "main")?, |game| game.won)?;
+    pilot.go(24.)?.jump_to(31.)?.ride("lift")?.climb_to(9.)?.go(60.)?;     // `x` in the world, and `y` to climb to.
+    assert!(pilot.has_won(), "{}", pilot.trace());                         // The trace says where it was, and when.
+    std::fs::write("tests/main.play", pilot.script("--scene main --seed 1", "won"))?;     // For `agentengine test`.
+    Ok(())
+}
+"""
+
+[picture]
+script = "step 30; hold d; step 60; hold space; step 20; release space; step 70; hold w; step 50; release w; press space --for 20; step 32"

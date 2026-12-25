@@ -1,0 +1,8 @@
+# The mark of a tyre. `move/car` makes it as long as the way that the tyre slid.
+shape.square = { width = 0, fill = 1 }
+color = "#17161580"
+soft = 0.05
+depth = 0.25
+roughness = 0.8
+life = 14
+fade = 5

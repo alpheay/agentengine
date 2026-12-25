@@ -1,0 +1,17 @@
+about = "A little dust under one foot."
+duration = 0.05
+loop = false
+flat = true
+[emitters.puff]
+burst = 2
+offset = [0, 0.04, 0]
+shape = { box = { size = [0.2, 0.05, 0] } }
+direction = [0, 1, 0]
+spread = 80
+lifetime = [0.18, 0.32]
+speed = [0.2, 0.7]
+drag = 3
+size = { value = [0.08, 0.16], over_life = [[0, 0.7], [0.3, 1], [1, 0]] }
+color = "#ffffff"
+alpha = [[0, 0.7], [0.7, 0.5], [1, 0]]
+texture = "disc"

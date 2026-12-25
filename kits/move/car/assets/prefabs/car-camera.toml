@@ -1,0 +1,5 @@
+# Follows a car: `prefab = "car-camera"` and `rig.target = "player"`. It turns behind the car and shows more at speed.
+spawned = true
+camera = { fov = 62 }
+rig = { kind = "behind", distance = 6.4, height = 1.15, side = 0, damping = 0.07, rise = 0.12, mouse = 0, stick = 220, hide = 0, radius = 0.3, trauma = 0, shake_degrees = 1.6 }
+chase = {}

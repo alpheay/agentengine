@@ -1,0 +1,105 @@
+# A garden behind a house, to fly a drone through hoops and land it on a table.
+[entities.sky]
+sky = { mood = "day", sun = [38, 150], occlusion = 1, smoothing = "best" }
+
+[entities.meadow]
+at = [0, -0.5, 0]
+mesh.box.size = [320, 1, 320]
+material = { color = "#7cab55" }
+solid = {}
+surface = "grass"
+[entities.grass]
+parent = "meadow"
+grass = { radius = 30, flowers = 0.5, height = 0.24 }
+[entities.trees]
+parent = "meadow"
+scatter = { plant = "birch", density = 0.9, spacing = 4, size = [0.8, 1.3], seed = 3 }
+[entities.bushes]
+parent = "meadow"
+scatter = { plant = "bush", density = 0.6, spacing = 3, size = [0.7, 1.4], seed = 9 }
+[entities.garden]
+clearing = { size = [30, 38], of = ["trees", "bushes"] }
+
+[entities.fence]
+at = { line = 13, from = [-15, 0.55, 18], to = [-15, 0.55, -18] }
+mesh.rounded_box = { size = [0.12, 1.1, 2.7], radius = 0.05 }
+material.color = "#e9dfcb"
+solid = {}
+[entities.fence-right]
+at = { line = 13, from = [15, 0.55, 18], to = [15, 0.55, -18] }
+mesh.rounded_box = { size = [0.12, 1.1, 2.7], radius = 0.05 }
+material.color = "#e9dfcb"
+solid = {}
+
+[entities.pad]
+at = [0, 0.06, 12]
+mesh.cylinder = { radius = 1.8, height = 0.12 }
+material = { color = "#4a4f5a", roughness = 0.9 }
+solid = {}
+clearing = { radius = 2, soft = 0.1 }
+[entities.pad-ring]
+at = [0, 0.12, 12]
+mesh.torus = { radius = 1.5, thickness = 0.05 }
+material = { color = "#ffc23d", roughness = 0.6 }
+
+[entities.shed]
+at = [-8, 1.5, -10]
+mesh.rounded_box = { size = [6, 3, 5], radius = 0.08 }
+material = { color = "#c65f45", roughness = 0.85 }
+solid = {}
+[entities.shed-roof-front]
+at = [-8, 3.75, -8.6]
+transform.rotation = [28, 0, 0]
+mesh.rounded_box = { size = [6.8, 0.2, 3.5], radius = 0.08 }
+material = { color = "#5a3f3a", roughness = 0.9 }
+solid = {}
+[entities.shed-roof-back]
+at = [-8, 3.75, -11.4]
+transform.rotation = [-28, 0, 0]
+mesh.rounded_box = { size = [6.8, 0.2, 3.5], radius = 0.08 }
+material = { color = "#5a3f3a", roughness = 0.9 }
+solid = {}
+[entities.table]
+at = [8, 0.5, -11]
+mesh.rounded_box = { size = [3.2, 1, 2.2], radius = 0.1 }
+material = { color = "#b98352", roughness = 0.8 }
+solid = {}
+[entities.post]
+at = [[4, 1.6, 2], [-4, 1.6, 2], [9, 2, -4], [3, 2, -4]]
+mesh.cylinder = { radius = 0.12, height = 4 }
+material.color = "#f2f0ea"
+solid = {}
+
+[entities.ring-1]
+prefab = "flight-ring"
+at = [0, 2, 5]
+transform.scale = [0.24, 0.24, 0.24]
+[entities.ring-2]
+prefab = "flight-ring"
+at = [6, 3, -3]
+transform.rotation = [0, -30, 0]
+transform.scale = [0.24, 0.24, 0.24]
+[entities.ring-3]
+prefab = "flight-ring"
+at = [2, 4.5, -12]
+transform.rotation = [0, 70, 0]
+transform.scale = [0.24, 0.24, 0.24]
+[entities.ring-4]
+prefab = "flight-ring"
+at = [-11.5, 3.5, -4]
+transform.rotation = [0, 170, 0]
+transform.scale = [0.24, 0.24, 0.24]
+[entities.ring-5]
+prefab = "flight-ring"
+at = [-7, 1.8, 6]
+transform.rotation = [0, 215, 0]
+transform.scale = [0.24, 0.24, 0.24]
+
+[entities.player]
+prefab = "ship/drone"
+at = [0, 0.8, 12]
+flight = { kind = "drone", player = true }
+
+[entities.camera]
+prefab = "flight-camera"
+rig = { target = "player", distance = 4.6, height = 0.8, pitch = -12 }
