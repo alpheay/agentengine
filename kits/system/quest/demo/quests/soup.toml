@@ -1,0 +1,12 @@
+# For those who have time. Everybody has, it is five to seven.
+title = "Something with taste"
+about = "Everything is in Bruno's soup, except a reason to eat it."
+giver = "bruno"
+needs = "quest.noon.bruno"
+reward = { second-helping = 1 }
+
+[[steps]]
+bring = "mushroom"
+count = 3
+to = "bruno"
+text = "Bring Bruno mushrooms from the edge of the wood"

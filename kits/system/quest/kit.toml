@@ -1,0 +1,99 @@
+about = "Tasks as files: go there, talk to somebody, bring, defeat, collect, or anything that can be asked. Several at a time, with a list on the screen, marks in the world with their distance, a journal, rewards and a short celebration. Talks begin them, ask how far they are, and end them."
+tags = ["quest", "mission", "task", "objective", "goal", "journal", "tracker", "marker", "waypoint", "reward", "rpg", "story", "npc"]
+world = "any"
+needs = ["system/story", "system/dialogue", "sound/ui"]
+features = []
+use = """
+# assets/quests/bell.toml. `agentengine describe quests` lists all keys, `agentengine check` finds mistakes.
+title = "The bell is gone"
+about = "It rang at noon, as long as there was one."
+giver = "fenn"                         # The name of an entity. A `!` stands over the head while the task is new.
+reward = { coin = 5 }
+
+[[steps]]                              # One after the other. `also = true`: together with the one before.
+talk = "gus"
+text = "Ask Gus. He hears *everything*"
+
+[[steps]]
+bring = "flower"
+count = 3
+to = "fenn"                            # Handed over at the end of a talk with Fenn. Without `to` it is enough to have them.
+
+[[steps]]
+go = "tower"                           # `near = 3` metres. Also `defeat = "wolf"`, `collect = "jump"`, `when = "gate/opens/open"`.
+
+# In a talk, see system/dialogue:
+if quest.bell.ready == "fenn":         # She gets the flowers when this talk ends. `ready` is for whom nothing is missing.
+    fenn: Three! *Thank* you.
+    -> end
+if quest.bell.open:                    # Also `.new`, `.done`, `.failed`, `.step == "gus"`, and `.gus` once that step is done.
+    fenn: Have you asked Gus?
+    -> end
+fenn: Our bell is gone.
+> I will find it.
+    [quest bell]                       # Begins it. `[quest bell gus]` finishes a step, `[quest bell failed]` ends it badly.
+> Then ring something else. [bye]
+
+// In the state, beside `dialogue`: `use crate::kit::quest::{self, News, Quests};`
+quests: Quests,                                                         // In `new`: `Quests::default()`.
+quest::keys(&mut settings.bindings);                                    // In `settings`, after those of a bag. J: journal.
+Task(quest::Wish),                                                      // A command.
+
+// In `controls`, behind the lines of the dialogue:
+send.extend(self.quests.read(input).into_iter().map(Command::Task));
+if self.quests.holds() {
+    return;                                                             // The journal is open.
+}
+// In `step`:
+Command::Task(wish) => self.quests.wish(wish),
+// In `step`, in place of the loop over what the dialogue tells. Your own loop may go on over the same `told`:
+let told = self.dialogue.step(&mut self.world, step);
+for news in self.quests.step(&mut self.world, step, &mut self.dialogue, &told) {
+    match news {
+        News::Give { item, count } if item == "coin" => self.coins += count,        // The reward, and what talks give.
+        News::Done(name) if name == "bell" => step.log("noon!"),
+        _ => {}                                                         // Also `Began`, `Step`, `Failed` and `Take`.
+    }
+}
+// In `draw`, before the dialogue, and in `ui`:
+self.quests.draw(&self.world, frame);
+send.extend(self.quests.ui(&self.world, ui).into_iter().map(Command::Task));
+
+// What the game sees, it counts: `self.quests.count(&self.world, "flower", 1)` for a thing that was taken (see system/pickup)
+// and for `collect`. Whoever has `health` (system/health) and none left is counted by itself, and all others with
+// `self.quests.defeat(&self.world, wolf)`.
+// With system/inventory nothing has to be counted. In `step`, behind `inventory::step` and before the dialogue:
+//     if let Some((_, bag)) = inventory::player(&self.world) {
+//         let names = bag.things.iter().map(|thing| &thing.item).chain(bag.purse.keys());
+//         let all = names.map(|name| (name.as_str(), bag.count(name))).collect::<Value>();
+//         self.dialogue.story.tell("bag", all);                        // Talks can ask it too: `if bag.apple >= 3:`.
+//     }
+// and in the `match`, where `who` is the entity of the player:
+//     News::Give { item, count } => {
+//         inventory::give(&mut self.world, step, who, &item, count);
+//     }
+//     News::Take { item, count } => {
+//         self.world.get_mut::<inventory::Bag>(who).map(|bag| bag.take(&item, count));
+//     }
+// `quests.follows` and `quests.color` are for the marks, `quests.cheers` is the movement of the player when it is done.
+// `quests.brief = true` shows one task on the screen. For somebody in another room, `quests.behind` has the door to it.
+"""
+
+[picture]
+script = """
+send page none
+step 40
+set world/player/transform/position/x -1.4
+set world/player/transform/position/z -0.8
+step 20
+press e
+hold tab
+until dialogue/now/doing == asks
+send talk {"choose": 1}
+until dialogue/now == null
+release tab
+set world/player/transform/position/x 0.4
+set world/player/transform/position/z 1.4
+set world/camera/rig/yaw -8
+step 90
+"""

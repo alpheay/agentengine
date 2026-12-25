@@ -1,0 +1,82 @@
+about = "Opponents: they see, hear, patrol, hunt, take turns in attacking, keep the distance that suits their weapon, block, dodge, search, flee, call their friends and give up. Three levels from easy to hard."
+tags = ["enemy", "ai", "opponent", "monster", "guard", "patrol", "stealth", "sight", "hearing", "hunt", "chase", "flee", "fight", "combat", "behaviour", "archer", "bomber"]
+world = "space"
+needs = ["system/fight", "system/shoot", "sound/ui", "sound/shots"]
+use = """
+# In a scene. Give the player of a new game these four lines in place of `character`, `animator`, `turns` and
+# `sounds`, so that it can fight. The knight comes with `agentengine add character/knight`.
+[entities.player]
+prefab = "knight"
+health = { most = 100, team = "us", mercy = 20 }
+fighter = { player = true, harm = 14 }
+guard = {}
+
+# Ready ones come with `agentengine add foe/undead`, `foe/bandits`, `foe/beasts` or `foe/machines`. They fight everybody
+# who has a `character` and a `health` and is not of their team.
+[entities.skeleton]
+prefab = "foes/skeleton"
+at = [[1, 0, -11], [-9, 0, -11]]
+transform.rotation = [0, 180, 0]                     # Without it they look away from the player, to -Z.
+[entities.warrior]
+prefab = "foes/skeleton-warrior"
+at = [-6, 0, -16]
+enemy = { patrol = [[-6, 0, -16], [2, 0, -16]] }     # It walks there and back until it sees or hears somebody.
+
+# One of your own is anybody with `character`, `health` and `fighter`, or with a `gun` in the hand:
+[entities.robber]
+prefab = "knight-black"
+at = [9, 0, 2]
+health = { most = 60, team = "foes" }                # Who are of one team do not fight each other.
+fighter = { harm = 9 }
+guard = {}
+enemy = { level = "easy", blocks = 0.8, courage = 0.2, flees = 0.5 }
+
+# How they share a fight, once, on any entity: two strike at a time, the others wait around you.
+[entities.battle]
+battle = { level = "normal", attackers = 2 }
+
+// In src/state.rs, at the top:
+use crate::kit::enemy;
+use crate::kit::fight::{self, Wish};
+use crate::kit::{health, shoot};
+
+// In `settings`. The left button of the mouse strikes, Q strikes hard, the right one blocks, Alt dodges.
+// A new game turns its camera with Q and E too: leave only `pad right x` there.
+Wish::keys(&mut settings.bindings);
+// In `enum Command`:
+Fight(Wish),
+// In `controls`:
+send.extend(Wish::read(&self.world, input).map(Command::Fight));
+// In `step`, with the other commands:
+Command::Fight(wish) => wish.give(&mut self.world),
+// Before `step.navigate(..)`:
+let told = enemy::step(&mut self.world, step, &self.physics);
+// After `step.physics(..)`:
+let mut hits = fight::step(&mut self.world, step, &self.physics);
+hits.extend(shoot::step(&mut self.world, step, &self.physics));
+hits.extend(health::step(&mut self.world));
+enemy::show(&mut self.world, step, &told);
+hits.extend(told.hits);
+// A function of its own beside `ui`, for "?" and "!" above their heads:
+fn draw(&self, frame: &mut Frame) {
+    enemy::draw(&self.world, frame);
+}
+// `feel/hit` and `feel/numbers` show the hits, in the lines after these. Whoever is dead: `health.is_down()`.
+
+# --- What makes an enemy different. All numbers: `agentengine describe enemy`
+enemy = { round = "stop" }                  # Its patrol goes along the places `stop-1`, `stop-2` .. of the level.
+enemy = { roams = 5, leash = 20 }           # It strolls around its post, and does not follow further than that.
+enemy = { sight = 8, angle = 90, hears = 0 }      # Easy to sneak past. Whoever crouches is seen half as far.
+enemy = { hunts = "player" }                # It knows from the beginning where somebody is, for arenas and waves. With
+                                            # `only = true` it cares for nobody else on its way.
+enemy = { style = "rush" }                  # duel, rush, shoot, cast, fly or burst. Without it, what suits its weapon.
+enemy = { reaction = 0.6, windup = 0.8, mistakes = 0.4 }      # Slow, easy to read, and often wrong.
+
+// --- For the rules of a game
+enemy::noise(&mut self.world, at, 12.);                 // Everybody within 12 metres goes and looks.
+if told.has(enemy::What::Notices) { }                   // Also Wonders, Calls, Winds, Loses, GivesUp, Flees ..
+step.heat(enemy::heat(&self.world));                    // Music of `music/fight` that knows how much is going on.
+"""
+
+[picture]
+script = "scene system/enemy-seen; step 40"

@@ -1,0 +1,101 @@
+# A cellar in which somebody has left everything that one needs: things on the ground, a chest with a lock and its key,
+# and a dummy to try the weapons.
+[values]
+map = """
+#T#F#T#
+#b...c#
+T.....T
+#.....#
+T.....T
+#..@..#
+##F#F##
+"""
+[entities.sky]
+prefab = "light-dungeon"
+sky = { lamps = 60, shadows = false, sun_energy = 0, ambient = 1.25 }
+[entities.fires]
+prefab = "ambience-dungeon"
+[entities.level]
+prefab = "dungeon/set"
+plan.rows = "$map"
+
+[entities.camera]
+prefab = "camera-behind"
+rig = { target = "hero", pitch = -24, distance = 5 }
+[entities.shaft]
+at = [9, 6, -9]
+light = { color = "#ffdcb0", energy = 3.2, range = 14, shadow = true }
+
+[entities.hero]
+prefab = "knight"
+at = { letter = "@", rows = "$map", step = 3 }
+remove = ["parts.helmet", "parts.visor", "parts.sword", "parts.shield"]
+third_person = { player = true, legs = { dodge = 0 } }
+taker = {}
+health = { most = 100, lost = 35, team = "us", mercy = 20 }
+fighter = { player = true, harm = 6, dodge = 0 }
+voice = "man"
+bag = { player = true, most_weight = 60, things = ["bread", "journal"], purse = { coin = 12 } }
+
+[entities.dummy]
+at = [9, 0, -13]
+animator = { model = "dummy.glb", graph = "adventurer" }
+transform.rotation = [0, 180, 0]
+character = {}
+collider = { shape.capsule = { radius = 0.4, height = 1.7 }, offset = [0, 0.85, 0] }
+health = { most = 120, heals = 60, rest = 2, armour = 2 }
+bar = {}
+
+[entities.chest]
+prefab = "treasure/chest-gold"
+at = [13.2, 0, -9]
+transform.rotation = [0, 90, 0]
+collider = { shape.box = { size = [1.1, 0.8, 0.8] }, offset = [0, 0.4, 0] }
+usable = { text = "Open", name = "Golden chest", at = [0, 0.7, 0], front = 90 }
+bag = { places = 15, lock = "gold", things = [
+  { item = "coin", count = 45 }, "greatsword", "crossbow", { item = "bolts", count = 20 }, "backpack",
+  "ruby-ring", { item = "speed-potion", count = 2 }, "", { item = "gem", count = 3 },
+] }
+
+# What lies on the ground says only which thing it is.
+[entities.thing]
+prefab = "pickup"
+at = [[7.4, 0, -5.6], [10.6, 0, -5.8], [6.4, 0, -7.6]]
+[entities.thing-1]
+pickup = { what = "sword", by = "hand" }
+[entities.thing-2]
+pickup.what = "round-shield"
+[entities.thing-3]
+pickup = { what = "healing-potion", count = 2, again = 30 }
+[entities.apple]
+prefab = "pickup"
+at = [11.6, 0, -7]
+pickup = { what = "apple", count = 3 }
+[entities.helmet]
+prefab = "pickup"
+at = [5, 0, -9.4]
+pickup.what = "helmet"
+[entities.bow]
+prefab = "pickup"
+at = [4.4, 0, -5]
+pickup = { what = "bow", by = "hand" }
+[entities.arrows]
+prefab = "pickup"
+at = [4.4, 0, -6.6]
+pickup = { what = "arrows", count = 24 }
+[entities.key]
+prefab = "pickup"
+at = [13.6, 0, -5]
+pickup.what = "gold-key"
+[entities.boots]
+prefab = "pickup"
+at = [12.6, 0, -12.6]
+pickup.what = "boots"
+[entities.strength]
+prefab = "pickup"
+at = [7, 0, -11.4]
+pickup.what = "strength-potion"
+[entities.coins]
+prefab = "pickup"
+at = [[8, 0, -9], [9, 0, -9.4], [10, 0, -9]]
+pickup = { what = "coin", count = 5 }

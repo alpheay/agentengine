@@ -1,0 +1,49 @@
+# A camp in the evening, and two people who have one map less than yesterday.
+[entities.sky]
+prefab = "light-golden"
+sky = { fog = 220 }
+
+[entities.ground]
+terrain = { size = [150, 150], height = 9, width = 50, flat = 15, seed = 5 }
+terrain_look = { theme = "forest" }
+parts.forest.prefab = "nature/forest"
+
+[entities.camp]
+at = [0, 0, 0]
+clearing.radius = 7
+[entities.camp.parts]
+fire = { prefab = "nature/campfire", at = [0, 0, 0], on_ground = {} }
+tent = { prefab = "nature/tent", at = [-3.9, 0, -2.9], transform.rotation = [0, 232, 0], on_ground = {} }
+seat = { prefab = "nature/log-seat", at = [2.4, 0, -1.2], transform.rotation = [0, 112, 0], on_ground = {} }
+wood = { prefab = "nature/wood-pile", at = [-0.6, 0, -3.8], transform.rotation = [0, -14, 0], on_ground = {} }
+
+[entities.player]
+prefab = "knight"
+remove = ["parts.shield", "parts.sword", "parts.visor"]
+at = [-0.3, 0, 3.1]
+on_ground = {}
+third_person = { player = true }
+speaker = { name = "You", color = "#4a6fa5" }
+
+[entities.fenn]
+prefab = "ranger"
+remove = ["parts.bow"]
+at = [-1.9, 0, 1.5]
+transform.rotation = [0, 215, 0]
+on_ground = {}
+speaker = { talk = "camp/fenn", color = "#4f8a5b", pitch = 1.12, barks = "camp/hums" }
+
+[entities.gus]
+prefab = "barbarian"
+remove = ["parts.axe"]
+at = [1.9, 0, 0.6]
+transform.rotation = [0, 140, 0]
+on_ground = {}
+speaker = { talk = "camp/gus", color = "#b5622f", voice = "ui/letter-low", pitch = 0.9 }
+
+[entities.camera]
+prefab = "camera-behind"
+rig = { target = "player", yaw = 0 }
+
+[entities.woods]
+prefab = "ambience-forest"

@@ -1,0 +1,36 @@
+about = "A theme for the whole interface, as in an adventure: framed panels with metal corners, a ribbon behind titles, buttons that go down, slots, bars, sliders, switches, tick boxes and tabs. Four variants: wood with parchment, grey iron, violet with gold, ice with orange. All widgets and pages of a game take it over without a change."
+tags = ["ui", "interface", "theme", "skin", "gui", "panel", "button", "bar", "slot", "slider", "checkbox", "tabs", "dialog", "ribbon", "banner", "window", "menu", "rpg", "fantasy", "wood", "parchment", "iron", "gold", "inventory", "shop"]
+world = "any"
+made = "Drawn by art/skin.py. The metal corners and the ribbon are of the pack below, in other colours."
+use = """
+// Everything in `Game::ui` looks like this then: panels, dialogs, buttons, settings, the page with the keys.
+// In the code of the game, beside the state:
+static THEME: Tuning<Theme> = Tuning::new("assets/ui/wood.toml", include_str!("../assets/ui/wood.toml"));
+
+// In `settings`:
+settings.theme = Some(&THEME);
+
+// Other colours: `iron.toml`, `royal.toml` and `frost.toml`. To change while the game runs, first in `ui`:
+let theme = THEME.get();
+if ui.theme() != theme { ui.set_theme(theme.clone()); }
+
+// The title of a dialog lies on a ribbon, and so does `ui.banner("Victory")`. Bars and tinted buttons take any colour:
+ui.anchor(Anchor::Center).id("chest").panel(|ui| {
+    ui.color(Color::hex(0x4a9be8ff)).width(220).height(16).progress("Magic", 0.6);
+    if ui.primary().button("Open").clicked() { send.push(Command::Open); }
+});
+// A file of `assets/ui` is a theme: colours, sizes and times can be changed in it while the game runs. The parts of
+// the picture are in `[pictures]`, for one of your own: its corners keep their size, what is between is stretched.
+"""
+
+[picture]
+script = "step 30"
+
+[[from]]
+files = ["assets/sprites/ui"]
+title = "UI Pack Adventure"
+author = "Kenney"
+licence = "CC0-1.0"
+source = "https://opengameart.org/content/ui-pack-adventure"
+date = "2026-12-24"
+changed = "only its corners and its ribbon, in other colours and with another curve"

@@ -1,0 +1,55 @@
+# Seen! For the picture: five of them in a hall, in the moment in which they notice who came in.
+[values]
+map = """
+#F##T###T##F#
+#b.........c#
+#...........#
+#o.........o#
+#...........#
+#...........#
+#...........#
+"""
+[entities.sky]
+prefab = "light-dungeon"
+sky = { shadows = false, sun_energy = 0, ambient = 2 }
+[entities.level]
+prefab = "dungeon/set"
+plan.rows = "$map"
+[entities.light]
+at = [18, 6, -6]
+light = { color = "#ffe2bd", energy = 6, range = 18, shadow = true }
+[entities.camera]
+at = [21, 2.7, -0.4]
+transform.rotation = [-9, 9, 0]
+camera = { fov = 37 }
+[entities.battle]
+battle = {}
+
+[entities.hero]
+prefab = "knight"
+at = [21.95, 0, -4.9]
+transform.rotation = [0, 22, 0]
+health = { most = 120, team = "us" }
+guard = {}
+fighter = { player = true, harm = 14 }
+
+[entities.skeleton]
+prefab = "foes/skeleton"
+at = [17.9, 0, -9.4]
+transform.rotation = [0, 200, 0]
+[entities.warrior]
+prefab = "foes/skeleton-warrior"
+at = [20, 0, -9.9]
+transform.rotation = [0, 180, 0]
+[entities.archer]
+prefab = "foes/skeleton-archer"
+at = [16.3, 0, -11.4]
+transform.rotation = [0, 200, 0]
+[entities.mage]
+prefab = "foes/skeleton-mage"
+at = [21.6, 0, -11.6]
+transform.rotation = [0, 165, 0]
+[entities.champion]
+prefab = "foes/skeleton-champion"
+at = [19, 0, -12.6]
+transform.rotation = [0, 185, 0]

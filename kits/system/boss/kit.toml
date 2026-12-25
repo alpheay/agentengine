@@ -1,0 +1,74 @@
+about = "A boss from a file: phases that begin as its health goes down, and attacks that are painted on the ground before they come - circles, rings, cones, lines, leaps, charges and helpers. With a bar for its name and its health."
+tags = ["boss", "enemy", "fight", "phase", "attack", "pattern", "telegraph", "warning", "area", "leap", "charge", "summon", "health bar"]
+world = "space"
+needs = ["system/enemy", "sound/ui", "sound/world"]
+use = """
+# First `system/enemy` with its lines, then these. `foe/bone-king` is a finished boss: prefab = "foes/bone-king".
+# In a scene, anybody who is an enemy becomes one:
+[entities.chief]
+prefab = "knight-black"
+at = [0, 0, -14]
+build = { height = 1.4, width = 1.1 }
+health = { most = 300, team = "foes", poise = 40 }       # With `poise` small blows do not stop it.
+fighter = { harm = 12, reach = 1.6 }
+enemy = { windup = 0.8 }
+boss = { file = "chief" }
+
+# assets/bosses/chief.toml, a file of yours
+name = "The Black Knight"
+
+[[phases]]                                  # Until half of its health is left:
+until = 0.5
+attacks = ["sweep", "leap"]                 # One after the other. Between them it fights as its `enemy` says.
+rest = [2, 3]                               # Seconds between two.
+
+[[phases]]
+says = "Enough!"
+begins = "rain"
+speed = 1.2                                 # All warnings are shorter.
+shuffled = true
+attacks = ["sweep", "leap", "rain"]
+rest = [1, 2]
+
+[attacks.sweep]
+warns = 0.9                                 # Seconds from the first sign to the blow.
+moves = ["heavy", "strike"]                 # The first of these movements that its figure has.
+far = [0, 5]                                # Only if somebody is so near.
+rests = 1                                   # So long it stands open afterwards.
+areas = [{ shape.cone = { radius = 4, angle = 160 }, harm = 20, push = 8, sound = "swing-heavy", effect = "" }]
+
+[attacks.leap]
+warns = 1.1
+moves = ["strike_3", "heavy"]
+far = [3, 12]
+areas = [
+    { shape.circle.radius = 2.6, at = "foe", goes = true, harm = 24, sound = "thud-stone", shake = 0.6 },
+    { shape.ring = { inner = 2.6, radius = 6 }, after = 0.6, harm = 14, effect = "boss-wave", sound = "rumble" },
+]
+
+[attacks.rain]                              # Five marks, one after the other, where you just stood.
+warns = 0.9
+moves = ["taunt"]
+areas = [{ shape.circle.radius = 1.4, at = "foe", count = 5, every = 0.4, harm = 14, effect = "boss-bones" }]
+# To call friends: calls = [{ prefab = "foes/skeleton", count = 2, most = 4 }]
+
+// In src/state.rs, at the top:
+use crate::kit::boss;
+
+// In `step`, right before `enemy::step`:
+let news = boss::step(&mut self.world, step, &self.physics);
+// After `step.physics(..)`, with the other hits:
+if news.has(&boss::What::Falls) {
+    step.stinger("won");
+}
+hits.extend(news.hits);
+// In `draw`, for its name and its health:
+boss::draw(&self.world, frame);
+// With `ui/hud`, whose subtitles stand there too: `hud.lift(boss::room(&self.world))` after `hud.step(..)`.
+
+// `boss::attack(&mut self.world, chief, "leap")` lets it do that next, to try an attack or for a story.
+// The floor has to be flat where it fights, and `land` or a box with a `collider`: the marks are painted on it.
+"""
+
+[picture]
+script = "send Watch Hard; step 570"

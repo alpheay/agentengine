@@ -1,0 +1,7 @@
+# Something to pick up. Say what it is, and which prefab it looks like: `pickup = { what = "gem", look = "treasure/gem" }`.
+# With `system/inventory` the name of a thing in assets/items is enough. The place is on the ground.
+spawned = true
+pickup = {}
+
+[parts.shine]                                   # Leave it out for something plain. `emitter.tint` is its colour.
+emitter.effect = "pickup-shine"

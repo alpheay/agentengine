@@ -1,0 +1,71 @@
+about = "Waves from a file: who comes when and where, how many at once, with pauses, growing numbers, special rounds and an end, or without an end by a formula. For prefabs of any kind, in the round and in flat games."
+tags = ["waves", "spawn", "spawner", "horde", "round", "arena", "survival", "endless", "tower defence", "enemy", "wave"]
+world = "any"
+needs = ["system/health", "sound/shots"]
+use = """
+# assets/waves/first.toml, a file of yours. `foe/undead` has these foes, and any other prefab with a `health` will do.
+pause = 4                                   # Seconds before each wave.
+most = 5                                    # So many at once. The others wait until somebody falls.
+every = 1                                   # Seconds from one to the next.
+places = ["gate"]                           # The names of entities. `gate` is also gate-1, gate-2 and so on.
+effect = "wave-come"
+sound = "summon"
+changes.enemy.hunts = "player"              # What is different from their prefabs. For flat ones: changes.enemy_flat.sight = 40
+
+[[waves]]
+name = "Something stirs"
+foes = [{ prefab = "foes/skeleton", count = 3 }]
+
+[[waves]]
+name = "The champion"
+special = true
+foes = [
+    { prefab = "foes/skeleton-champion" },
+    { prefab = "foes/skeleton-archer", count = 2, after = 6, every = 3 },
+]
+
+[endless]                                   # Without this part it is won after the last wave.
+begin = 6                                   # Points for the first one, and for each one after it so many more.
+grow = 2
+foes = [{ prefab = "foes/skeleton" }, { prefab = "foes/skeleton-warrior", costs = 2, from = 2 }]
+special = [{ every = 5, name = "A champion returns", foes = [{ prefab = "foes/skeleton-champion" }] }]
+
+# In a scene:
+[entities.gate]
+at = [[-9, 0, -9], [9, 0, -9]]              # In a flat one with two numbers each, and with `transform2 = {}`.
+[entities.waves]
+waves = { file = "first", begins = 2 }      # `begins = null` waits for `waves::next(&mut self.world)`.
+
+// In src/state.rs, at the top:
+use crate::kit::waves::{self, Event};
+
+// In `step`, before `enemy::step` and `step.physics`:
+for event in waves::step(&mut self.world, step) {
+    match event {
+        Event::Begins { special: true, .. } => step.stinger("found"),
+        Event::Over { wave, .. } => step.log(json!({"wave": wave})),        // A time for prizes, health or a shop.
+        Event::Won => step.stinger("won"),
+        _ => {}
+    }
+}
+// In `draw`, for the name of each wave:
+waves::draw(&self.world, frame);
+
+// A key for whoever does not want to wait. In `settings`:
+waves::keys(&mut settings.bindings);                        // N, and up on the cross of a pad, as the action `next`.
+// In `enum Command`, in `controls` and in `step`:
+NextWave,
+if input.pressed("next") && waves::rests(&self.world).is_some() { send.push(Command::NextWave); }
+Command::NextWave => drop(waves::next(&mut self.world)),
+// With `ui/hud`, beside its other lines:
+if let Some(rest) = waves::rests(&self.world) { self.hud.hint("next", &format!("Next wave now ({rest:.0})")); }
+
+// Call `step` after `Won` too: it also takes away who has fallen, a while later.
+// One of the last three that is caught somewhere for `strays` seconds, 20 of them, comes again from another place.
+// `Event::Came(who)` and `Event::Fell(who)` tell of each single one. `waves::next` lets the next wave come at once, and
+// `waves::stop` ends it all. Two finished files: "crypt" for `foe/undead`, "arena" for `foe/flat-dungeon`. Instead of places:
+// around = { who = "player", from = 9, to = 14 }
+"""
+
+[picture]
+script = "step 5; send Watch Hard; step 5570"

@@ -1,0 +1,67 @@
+# Large buttons that stand on something, thick lines and bright colours, for a game that is cheerful. The pictures are
+# made by art/playful.py of the piece. Colours, sizes and times can be changed here as in every theme.
+[colors]
+background = "#5a3fb0"
+surface = "#fff7e6"
+raised = "#d2c7ff"
+sunken = "#e9e0fa"
+line = "#33265c40"
+text = "#33265c"
+muted = "#67598f"
+accent = "#b92a73"
+on_accent = "#ffffff"
+good = "#1d7a50"
+warn = "#93520a"
+bad = "#c0323a"
+focus = "#ff5fa8"
+scrim = "#2a1c5c9c"
+shadow = "#1c124860"
+
+[text]
+caption = 14
+body = 17
+large = 21
+heading = 28
+title = 96
+
+[space]
+gap = 10
+padding = 28
+margin = 30
+control = 46
+
+[radius]
+control = 13
+panel = 22
+
+[states]
+ring = 4
+
+[motion]
+change = 0.09
+enter = 0.18
+
+[pictures]
+image = "sprites/ui/playful.webp"
+density = 2
+panel = { at = [2, 2, 144, 144], edge = [48, 48, 48, 52], out = [6, 6, 6, 8] }
+title = { at = [150, 2, 320, 112], edge = [112, 8, 112, 8], out = [0, 2, 0, 24], color = "#c8327e" }
+button = { at = [2, 150, 72, 72], edge = [30, 28, 30, 34], over = [78, 150], down = [154, 150], color = "#c9bbff" }
+primary = { at = [230, 150, 72, 72], edge = [30, 28, 30, 34], over = [306, 150], down = [382, 150], color = "#ffc93d" }
+danger = { at = [2, 226, 72, 72], edge = [30, 28, 30, 34], over = [78, 226], down = [154, 226], color = "#ff8c78" }
+colored = { at = [230, 226, 72, 72], edge = [30, 28, 30, 34], over = [306, 226], down = [382, 226] }
+popup = { at = [2, 302, 72, 72], edge = [26, 26, 26, 26] }
+field = { at = [78, 302, 60, 60], edge = [24, 24, 24, 24] }
+slot = { at = [142, 302, 72, 72], edge = [24, 24, 24, 24] }
+chosen = { at = [218, 302, 96, 96], edge = [32, 32, 32, 32], out = [6, 6, 6, 6] }
+tab = { at = [318, 302, 72, 64], edge = [30, 26, 30, 26] }
+tabbed = { at = [394, 302, 72, 64], edge = [30, 26, 30, 26] }
+tick = { at = [2, 402, 52, 52], edge = [18, 18, 18, 18] }
+ticked = { at = [58, 402, 52, 52], edge = [18, 18, 18, 18] }
+dot = { at = [114, 402, 52, 52], edge = [0, 0, 0, 0] }
+dotted = { at = [170, 402, 52, 52], edge = [0, 0, 0, 0] }
+switch = { at = [226, 402, 84, 52], edge = [26, 25, 26, 25] }
+switched = { at = [314, 402, 84, 52], edge = [26, 25, 26, 25] }
+knob = { at = [402, 402, 52, 56], edge = [0, 0, 0, 0] }
+track = { at = [458, 402, 44, 28], edge = [14, 13, 14, 13] }
+fill = { at = [2, 462, 36, 28], edge = [12, 12, 12, 12], out = [-5, -5, -5, -5] }

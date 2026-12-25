@@ -1,0 +1,189 @@
+# A village in which it has been five to seven since Tuesday.
+
+== edda
+if quest.noon.done:
+    in turn:
+        - edda: It is *past* noon! I had forgotten that there is so much of it.
+        - edda: Do you hear that? [wait 0.6] That is what a quarter past one sounds like.
+    -> end
+if bag.bell:
+    edda (cheer): Our bell! Why does it smell of... [wait 0.5] No. First you ring it. You can tell me after lunch.
+    -> end
+if bag.tulip and not quest.noon.tulip:
+    edda: Are those my tulips?
+    > They are for a duchess.
+        edda (yes): Oh. [wait 0.4] Then stand up straight when you hand them over.
+    > Which tulips?
+        edda: The ones behind your back. [wait 0.4] I have had a lot of time to count them.
+    -> end
+if quest.noon.open:
+    in turn:
+        - edda: Five to seven. I have just looked.
+        - edda: Still five to seven. As times go, it is a very *reliable* one.
+        - edda: Please do not ask.
+    -> end
+once:
+    edda (wave): Good morning! [wait 0.4] Again.
+    edda: It has been five to seven since *Tuesday*. Somebody has taken our bell.
+    edda: No bell, no noon. No noon, ~no lunch~.
+else:
+    edda: Good morning. It still is.
+-> lunch
+
+== lunch
+> Can you not just say that it is noon? [once]
+    edda (no): I tried. They looked at the tower, and then they looked at me.
+    -> lunch
+> I will find your bell.
+    [quest noon]
+    edda (yes): Would you? Ask Bruno. He hears everything, and most of it is his stomach.
+> I have had lunch. [bye]
+    edda: Where? [wait 0.6] *When?*
+
+== bruno [start]
+if quest.noon.done:
+    in turn:
+        - bruno (cheer): Soup! Sit down! It has never been so *done*.
+        - bruno: Another bowl? There is a lot of Tuesday in it.
+    -> end
+if quest.soup.ready:
+    bruno: Mushrooms! None with dots, I hope?
+    > Should there be some?
+        bruno (no): ^No!^ [wait 0.3] That would be a very long lunch.
+    > I have eaten those.
+        bruno: Ha! [wait 0.7] Ha?
+    -> end
+if quest.noon.step == "bruno":
+    bruno: Soup is at noon. So I stir. I have stirred since Tuesday.
+    > Have you heard the bell?
+    bruno: On Tuesday night. First *ding*. Then *moo*.
+    > Moo?
+        bruno (yes): Over there, in the meadow. I thought: that is new. And I stirred.
+    > A cow has taken it?
+        bruno: Shh! [wait 0.3] She is a *duchess*.
+    [quest noon bruno]
+    -> taste
+once:
+    bruno: Soup is at noon.
+    > When is noon?
+        bruno: After the soup is ready. [wait 0.5] Something is wrong there. I can feel it.
+else:
+    bruno: I ~stir~, therefore I am.
+if quest.soup.new:
+    -> taste
+
+== taste
+bruno: And if you go anyway: everything is in this soup, but it has no *taste*.
+> What does it need? [quest soup]
+    bruno: Three mushrooms. They stand at the edge of the wood and look as if they had nothing to do with it.
+> Courage, I think. [bye]
+    bruno: That went in on Wednesday.
+
+== duchess [start]
+if quest.noon.tulip:
+    duchess (call): Moo.
+    : She looks lighter.
+    -> end
+if quest.noon.ready == "duchess" and bag.tulip >= 3:
+    duchess (eat): *Moo!*
+    : She eats the tulips. One. Two. [wait 0.6] Three. She does not hurry. She is a duchess.
+    [quest noon tulip] [give bell] [set duchess.bell/attached/position/y = -9]
+    duchess (call): ~Moo.~
+    [sound ambience/chain]
+    : You have a bell now. It is warm, and a little wet.
+    -> end
+if quest.noon.step == "tulip":
+    duchess: Moo.
+    : She means *three*.
+    -> end
+once:
+    duchess (call): Moo.
+    [sound ambience/bell]
+    : *Ding*, says something around her neck.
+else:
+    duchess: Moo.
+> Madam, that is the bell of the village.
+    duchess: Moo.
+    : She says it like somebody who has papers.
+> May I have it, please?
+    duchess (look): Moo. [wait 0.5] *Moo.* [wait 0.3] Moo moo.
+    : That was a long sentence. You have understood the moo.
+> Good day, madam. [bye]
+    : She nods. *Ding*.
+
+== pip [start]
+if quest.noon.done:
+    in turn:
+        - pip: She wants to know who rings tomorrow.
+        - pip: She says she has time.
+    -> end
+if quest.noon.step == "pip":
+    pip: I speak cow. It is easy: you listen *between* the moos.
+    > What does she say?
+    pip: It went *ding*, and she was the only one who came. So it is hers.
+    pip: But for three *tulips* she would forget the whole thing.
+    > Where are there tulips?
+        pip: In front of Edda's house. [wait 0.6] At the moment.
+    > She stands on grass. Why not grass?
+        pip: Would you eat your floor? [wait 0.4] There are tulips in front of Edda's house. [wait 0.4] Still.
+    -> end
+if quest.noon.step == "tulip" and bag.tulip < 3:
+    pip: Three. She can count. I would not try it with two.
+    -> end
+once:
+    pip (wave): Mind the cow. She is a duchess.
+    > Who says that?
+        pip: She does. I only translate.
+    > Since when?
+        pip: Since she said so.
+else:
+    pip: She says that you should not slouch.
+
+== tower [start]
+if quest.noon.done:
+    : It hangs there and is silent. It is rather good at it.
+    -> end
+if not bag.bell:
+    : A rope with nothing on it. Somebody has tied a bow into it, so that it looks as if it were meant.
+    -> end
+: A rope that has been waiting for you, and a village that has too.
+> Hang up the bell, and pull.
+    -> ring
+> In a minute. [bye]
+    : There are no minutes. There is only five to seven.
+
+== ring
+[take bell] [set tower.bell/transform/position/y = 2.52] [look tower] [sound ambience/chain]
+: You hang it up. You take the rope. You think of soup.
+[sound ambience/bell] [shake 0.12] [set rung]
+: ^*DONG*^ [wait 1.2]
+edda (cheer): Twelve! [play bruno cheer] [wait 0.3] It is *twelve*!
+bruno (cheer): ~Soup!~
+duchess (call): Moo.
+pip: She says you are late.
+[quest noon rung]
+[send the_end]
+
+== edda-hums [start]
+random:
+    - edda: Five to seven.
+    - edda: Is it...? No.
+    - edda: Good morning. Good morning. Good morning.
+    - edda: My tulips are the only thing here that goes on.
+
+== bruno-hums [start]
+random:
+    - bruno: ~Stir, stir, Tuesday~
+    - bruno: Nearly noon. It is always *nearly* noon.
+    - bruno: Do not look at me like that. You are a carrot.
+
+== pip-hums [start]
+random:
+    - pip: She says that it will not rain.
+    - pip: No, madam. No. They are *people*. They all do that.
+    - pip: She says I am standing on her breakfast.
+
+== duchess-hums [start]
+random:
+    - duchess: Moo.
+    - duchess: *Ding*.

@@ -1,0 +1,49 @@
+# Violet with gold. Made by art/skin.py. Colours, sizes and times can be changed here as in every theme.
+[colors]
+surface = "#43306b"
+raised = "#7550b8"
+sunken = "#2e1f4d"
+line = "#26123d66"
+text = "#fbf3ff"
+muted = "#c6b2e2"
+accent = "#ffe7a6"
+on_accent = "#2b1546"
+good = "#7fdc8b"
+warn = "#ffb648"
+bad = "#ff7f95"
+focus = "#6fe0ff"
+scrim = "#12061fb0"
+shadow = "#00000070"
+
+[space]
+padding = 26
+control = 42
+
+[radius]
+control = 8
+panel = 12
+
+[pictures]
+image = "sprites/ui/royal.webp"
+density = 2
+panel = { at = [2, 2, 128, 128], edge = [44, 44, 44, 44], out = [6, 6, 6, 6] }
+title = { at = [134, 2, 384, 128], edge = [176, 8, 176, 8], out = [0, 0, 0, 26], color = "#e2ae45" }
+button = { at = [2, 134, 64, 62], edge = [20, 20, 20, 26], over = [70, 134], down = [138, 134] }
+primary = { at = [206, 134, 64, 62], edge = [20, 20, 20, 26], over = [274, 134], down = [342, 134], color = "#b5306a" }
+danger = { at = [410, 134, 64, 62], edge = [20, 20, 20, 26], over = [478, 134], down = [2, 200], color = "#c2382f" }
+colored = { at = [70, 200, 64, 62], edge = [20, 20, 20, 26], over = [138, 200], down = [206, 200] }
+popup = { at = [274, 200, 64, 64], edge = [20, 20, 20, 20] }
+field = { at = [342, 200, 48, 48], edge = [18, 18, 18, 18] }
+slot = { at = [394, 200, 72, 72], edge = [26, 26, 26, 26] }
+chosen = { at = [470, 200, 88, 88], edge = [28, 28, 28, 28], out = [6, 6, 6, 6] }
+tab = { at = [2, 292, 64, 60], edge = [20, 20, 20, 20] }
+tabbed = { at = [70, 292, 64, 60], edge = [20, 20, 20, 20] }
+tick = { at = [138, 292, 48, 48], edge = [16, 16, 16, 16] }
+ticked = { at = [190, 292, 48, 48], edge = [16, 16, 16, 16] }
+dot = { at = [242, 292, 48, 48], edge = [0, 0, 0, 0] }
+dotted = { at = [294, 292, 48, 48], edge = [0, 0, 0, 0] }
+switch = { at = [346, 292, 72, 52], edge = [26, 25, 26, 25] }
+switched = { at = [422, 292, 72, 52], edge = [26, 25, 26, 25] }
+knob = { at = [498, 292, 46, 48], edge = [0, 0, 0, 0] }
+track = { at = [2, 356, 40, 24], edge = [12, 11, 12, 11] }
+fill = { at = [46, 356, 32, 24], edge = [10, 9, 10, 9], out = [-4, -4, -4, -4] }

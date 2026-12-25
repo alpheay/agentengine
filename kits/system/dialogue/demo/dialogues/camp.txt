@@ -1,0 +1,58 @@
+# Two people at a fire, and one who has lost the way.
+== fenn
+once:
+    fenn (wave): There you are! Sit down. Mind the soup. [wait 0.3] And mind Gus.
+    gus: I heard that.
+    fenn: You were ~meant~ to.
+else:
+    fenn: Back again? The soup is still *soup*.
+-> questions
+
+== questions
+> Which way is the castle?
+    -> map
+> What is in the soup? [once]
+    fenn: Turnip. Then water. Then, for the taste, ^more turnip^.
+    -> questions
+> Who is he? [once]
+    fenn: That is Gus. He carries the heavy things. Mostly to his mouth.
+    gus (yes): Somebody has to.
+    -> questions
+> Is there any way without a story? [needs seen.map: ask for the way first]
+    fenn: Follow the river. It cannot read either, and it always gets there.
+    -> end
+> I should go. [bye]
+    fenn (wave): Then go. The wolves are shy tonight.
+
+== map
+once:
+    fenn: North. Or it was, when we still had a *map*. Gus? Tell our guest about the map.
+    gus (no): No.
+    fenn: ^Gus.^
+    gus: There was a cheese on it. [wait 0.4] Drawn. [wait 0.4] *Very* well drawn.
+    fenn: He ate the north.
+    > All of it?
+        gus: Not the edge. The edge was dry.
+    > I would have done the same.
+        gus (cheer): You see? [play fenn no] He *sees*!
+else:
+    fenn: The map is where it was. [look gus] In him.
+    gus: It is resting.
+-> questions
+
+== gus [start]
+in turn:
+    - gus: If this is about the map, I was hungry.
+    - gus: If this is about the map, I am ~still~ hungry.
+    - gus: Hm?
+> Nothing. [bye]
+    gus (yes): My favourite question.
+> Do you want my bread? [once]
+    gus (cheer): You are a *good* person. I will tell nobody, or they all want one.
+
+== hums [start]
+random:
+    - gus: Hm. Turnip.
+    - gus: ~La la, the edge was dry~
+    - gus: Is it ready?
+    - fenn: It is not ready, Gus.

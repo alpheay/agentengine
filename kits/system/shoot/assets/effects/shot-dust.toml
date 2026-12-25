@@ -1,0 +1,47 @@
+about = "A shot in earth, sand or grass: a small fountain that flies up from the ground (-Z)."
+duration = 0.1
+loop = false
+
+[emitters.star]
+burst = 1
+speed = 0
+lifetime = 0.07
+size = { value = 0.16, over_life = [[0, 1], [1, 0.5]] }
+color = "#ffe2a8"
+alpha = [[0, 1], [1, 0]]
+angle = [0, 360]
+texture = "flare"
+blend = "add"
+soft = 0
+layer = 3
+
+[emitters.puff]
+burst = 9
+shape = { cone = { angle = 26 } }
+direction = [0, 0, -1]
+lifetime = [0.35, 0.8]
+speed = [0.5, 3]
+drag = 5
+size = { value = [0.1, 0.2], over_life = [0.5, 1.7] }
+color = { any = ["#8a7253", "#a38a66"] }
+alpha = { value = 0.7, over_life = [[0, 1], [0.4, 0.6], [1, 0]] }
+angle = [0, 360]
+spin = [-70, 70]
+texture = "smoke"
+lit = true
+
+[emitters.chips]
+burst = 10
+shape = { cone = { angle = 42 } }
+direction = [0, 0.25, -1]
+lifetime = [0.4, 0.8]
+speed = [1.5, 5]
+gravity = 9.8
+size = { value = [0.015, 0.04], over_life = [[0, 1], [0.8, 1], [1, 0]] }
+color = { any = ["#6b5438", "#87704d", "#4e3d28"] }
+angle = [0, 360]
+spin = [-900, 900]
+draw = { mesh = { name = "shard" } }
+texture = "square"
+lit = true
+soft = 0

@@ -1,0 +1,56 @@
+about = "Saved games with places: a picture, the name of the level, how long ago and how long it was played. Saves by itself at checkpoints with a small sign, asks before something is lost, and tells of a damaged file. And the progress of a player: open levels, best times, stars."
+tags = ["save", "saves", "load", "saved games", "save game", "autosave", "checkpoint", "progress", "slots", "continue", "best time", "highscore", "stars", "unlock", "profile", "page", "ui"]
+world = "any"
+use = """
+// `system/menus` has all this in its pages, as `self.menus.saves`. For a page of your own, in src/state.rs at the top, in
+// the state, in `new` and as commands:
+use crate::kit::saves::{self, Progress, Reached, Saves};
+pub saves: Saves,
+pub shelf: bool,
+saves: Saves { level: "The cellar".into(), ..Saves::default() },    // What stands beside the picture.
+shelf: false,
+Saves(saves::Command),
+Shelf(bool),
+
+// In `step`. Count the time only while the player plays, and let the world wait while the page is open:
+Command::Shelf(open) => self.shelf = *open,
+Command::Saves(command) => {
+    if let Some(name) = self.saves.obey(command, step) {
+        step.load(&name);
+    }
+}
+if self.shelf {
+    return;
+}
+self.saves.step(step.seconds);
+// At a flag or a door. A small sign at the lower right tells the player, or where `saves.place` and `saves.offset` say:
+self.saves.checkpoint(step);
+
+// In `ui`, last. `true` is a page to save, `false` one to load:
+let mut open = self.shelf;
+if self.shelf {
+    ui.id("shelf").width(560).modal("Saved games", &mut open, |ui| {
+        if let Some(command) = self.saves.page(ui, true) {
+            send.push(Command::Saves(command));
+        }
+    });
+} else {
+    self.saves.show(ui);
+    open = ui.anchor(Anchor::TopRight).button("Saved games").clicked();
+}
+if open != self.shelf {
+    send.push(Command::Shelf(open));
+}
+
+// What the player has reached stays, whatever is loaded. When a level is won, in `step`:
+let now = Reached { seconds: Some(61.5), stars: 2, ..Reached::default() };
+let better = saves::won(step, "cellar", &now);                      // `better.seconds`: faster than ever before.
+saves::open(step, "tower");
+// And in `ui`:
+if Progress::of(ui).is_open("tower") {
+    ui.label("The tower is open");
+}
+"""
+
+[picture]
+script = "step 30; send {saves: {save: '1'}}; step 2; send next; step 200; send {saves: {save: '3'}}; step 2; send next; step 150; send {open: save}; step 30"

@@ -1,0 +1,57 @@
+about = "A ball of fire with a tail of flames, for something that flies."
+duration = 1
+
+[emitters.halo]
+rate = 24
+speed = 0
+lifetime = 0.16
+size = { value = [1.1, 1.35], over_life = [0.8, 1] }
+color = "#ff8a26"
+alpha = { value = 0.4, over_life = [0, 1, 0] }
+texture = "soft"
+blend = "add"
+local = true
+layer = 1
+
+[emitters.core]
+rate = 30
+speed = 0
+lifetime = 0.12
+size = { value = [0.24, 0.32], over_life = [1, 0.8] }
+color = "#fff0c0"
+alpha = { value = 0.55, over_life = [0.4, 1, 0] }
+angle = [0, 360]
+spin = [-200, 200]
+texture = "flare"
+blend = "add"
+brightness = 1.2
+local = true
+layer = 3
+
+[emitters.tail]
+rate = 60
+shape = { sphere = { radius = 0.06 } }
+lifetime = [0.35, 0.65]
+speed = [0.05, 0.4]
+size = { value = [0.3, 0.46], over_life = [1, 0.15] }
+color = [[0, "#ff8a26"], [1, "#a01c04"]]
+alpha = { value = 0.55, over_life = [1, 0.7, 0] }
+angle = [0, 360]
+spin = [-90, 90]
+texture = "smoke"
+blend = "add"
+layer = 2
+
+[emitters.motes]
+rate = 40
+shape = { sphere = { radius = 0.12 } }
+lifetime = [0.4, 0.8]
+speed = [0.2, 1]
+gravity = -1.5
+size = { value = [0.03, 0.06], over_life = [1, 0.7, 0] }
+color = { any = ["#fff0c0", "#ff8a26"] }
+brightness = 1.8
+turbulence = { strength = 1, size = 0.5, change = 1 }
+texture = "flare"
+blend = "add"
+layer = 3

@@ -1,0 +1,91 @@
+about = "A bag for anybody: hero, chest, merchant. Things are files. Places, stacks, weight, sorting, splitting, dragging, wearing with a change of the figure and its numbers, eating and drinking, quick places, dropping and taking, a chest beside the bag. With a page for mouse, keys and gamepad."
+tags = ["inventory", "bag", "backpack", "item", "equipment", "loot", "chest", "container", "hotbar", "quickbar", "potion", "stack", "rpg", "weight", "drag and drop", "tooltip"]
+world = "any"
+needs = ["system/pickup", "system/health", "system/moves", "sound/world", "sound/ui"]
+use = """
+# In a scene. `agentengine add prop/items` has 56 things with icons, and their names are all that is needed here:
+[entities.player]
+health = { most = 100, lost = 60, team = "us" }
+taker = {}                                                      # Takes what it walks over.
+bag = { player = true, most_weight = 60, purse = { coin = 10 }, things = ["sword", { item = "healing-potion", count = 3 }] }
+[entities.chest]                                                # Whatever has a `bag` and is `usable` opens beside the own.
+prefab = "treasure/chest"
+at = [2, 0, 3]
+usable = { text = "Open", name = "Old chest", at = [0, 0.7, 0] }
+bag = { places = 10, things = [{ item = "coin", count = 30 }, "helmet", "bow", { item = "arrows", count = 20 }] }
+[entities.loot]
+prefab = "pickup"
+at = [-2, 0, 3]
+pickup.what = "round-shield"
+
+// In src/state.rs, at the top:
+use crate::kit::inventory::{self, Wish as Hand};
+use crate::kit::{health, pickup};
+// In `settings`. Tab or I opens the bag, 1 to 9 are the quick places, and E is for the chest. A new game turns its camera
+// with Q and E too: leave only `pad right x` there. After the keys of the movement: the quick places take the cross.
+Hand::keys(&mut settings.bindings);
+pickup::keys(&mut settings.bindings);
+// In `enum Command`:
+Bag(Hand),
+Use,
+// In `controls`, first. An open page has the keys and the mouse for itself:
+send.extend(Hand::read(&self.world, input).into_iter().map(Command::Bag));
+if inventory::is_open(&self.world) {
+    return;
+}
+if input.pressed("use") {
+    send.push(Command::Use);
+}
+// In `mouse`, first:
+if inventory::is_open(&self.world) {
+    return Mouse::Visible;
+}
+// In `step`, with the other commands:
+Command::Bag(wish) => wish.give(&mut self.world),
+Command::Use => {
+    let who = self.world.find("player");
+    who.and_then(|who| pickup::touch(&mut self.world, who));
+}
+// After `step.physics(..)`. It does the work of `pickup::step` too:
+health::step(&mut self.world);
+for done in inventory::step(&mut self.world, step) {
+    step.log(json!({ "bag": format!("{:?} {}", done.what, done.item) }));       // Got, Wore, Used, Refused(Room) ..
+}
+// In `ui`. `bar` shows the quick places and what has come in, `ui` is the page:
+let mut wishes = Vec::new();
+inventory::bar(&self.world, ui, &mut wishes);
+inventory::ui(&self.world, ui, &mut wishes);
+send.extend(wishes.into_iter().map(Command::Bag));
+if let Some(player) = self.world.find("player").filter(|_| !inventory::is_open(&self.world)) {
+    pickup::prompt(&self.world, player, ui);
+}
+
+// A thing of your own is a file, `assets/items/moon-flute.toml`. `agentengine describe Item` has all that it can say:
+//     name = "Moon Flute"
+//     text = "Wolves listen to it."
+//     kind = "tool"                    # weapon, shield, wear, tool, potion, food, treasure, key, book, or yours.
+//     icon = "sprites/moon-flute.png"
+//     prefab = "moon-flute"            # What lies on the ground and in the hand.
+//     place = "other"                  # Where it is worn: hand, other, head, neck, back, feet, ring.
+//     adds = { armour = 2 }            # Worn, it changes numbers: armour, health, harm, speed, places, carries ..
+//     stays = true                     # It is not gone after it was used.
+//     used = { play = "drink", sound = "flute", heal = 5, tells = "A wolf answers." }
+//     own = { power = 3 }              # For the game: `inventory::item(&items, "moon-flute").own`.
+// With `ui/hud`, `hud.lift(inventory::room(&self.world))` in `step` keeps its hints above the quick places.
+// The page stops the world with `bag.pauses = true` and `if !inventory::is_paused(&self.world) { .. }` around the other
+// steps. Without a page: `bag.put`, `take`, `wear`, `sort`, `inventory::pass(..)` between two bags, `inventory::give(..)`
+// for a reward, `spill(..)` for whoever fell. Test: `play.send(Command::Bag(Hand::Use(At::Bag(0))))`. With `system/fight`
+// and `system/shoot` a weapon has its own harm, a bow its arrows, and `inventory::shoots(..)` tells which of both it is.
+"""
+
+[picture]
+script = """
+set world/hero/bag/things ["greatsword", {"item": "healing-potion", "count": 4}, {"item": "apple", "count": 6}, "bow", {"item": "arrows", "count": 24}, "wizard-hat", "gem", {"item": "bread", "count": 2}, "spellbook", "gold-key", {"item": "speed-potion", "count": 2}, "", "lantern", "", {"item": "emerald", "count": 3}, "", "stew"]
+set world/hero/bag/worn {"hand": "sword", "other": "round-shield", "neck": "amulet", "back": "backpack", "feet": "boots", "ring": "ruby-ring"}
+set world/hero/bag/quick ["sword", "bow", "healing-potion", "apple"]
+step 30
+press i
+step 30
+act bag/slot-0 hover
+step 60
+"""

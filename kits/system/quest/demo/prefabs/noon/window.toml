@@ -1,0 +1,10 @@
+# A window with a box for flowers. It looks to -Z.
+spawned = true
+[parts]
+frame = { mesh.box.size = [1.06, 0.96, 0.12], material = { color = "#5b3f2b", roughness = 0.9 } }
+glass = { at = [0, 0, -0.04], mesh.box.size = [0.9, 0.8, 0.08], material = { color = "#2c3d49", roughness = 0.12, metallic = 0.1 } }
+cross-1 = { at = [0, 0, -0.075], mesh.box.size = [0.05, 0.8, 0.05], material = { color = "#efe3c8", roughness = 0.8 } }
+cross-2 = { at = [0, 0.06, -0.075], mesh.box.size = [0.9, 0.05, 0.05], material = { color = "#efe3c8", roughness = 0.8 } }
+shutter-l = { at = [-0.72, 0, -0.04], mesh.box.size = [0.38, 0.92, 0.06], material = { color = "#4f7a6b", roughness = 0.7 } }
+shutter-r = { at = [0.72, 0, -0.04], mesh.box.size = [0.38, 0.92, 0.06], material = { color = "#4f7a6b", roughness = 0.7 } }
+box = { at = [0, -0.58, -0.17], mesh.box.size = [1.04, 0.2, 0.26], material = { color = "#7a5334", roughness = 0.9 } }

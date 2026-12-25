@@ -1,0 +1,14 @@
+about = "A faint line of air behind an arrow."
+
+[emitters.air]
+rate = 1
+burst = 1
+speed = 0
+lifetime = 6
+size = 0.05
+color = "#ffffff"
+alpha = 0.5
+trail = { seconds = 0.16, points = 12, width = 1 }
+draw = "Nothing"
+texture = "soft"
+local = true

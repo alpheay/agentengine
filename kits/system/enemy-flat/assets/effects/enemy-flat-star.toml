@@ -1,0 +1,16 @@
+about = "Stars to all sides, when somebody has jumped on somebody."
+duration = 0.05
+loop = false
+flat = true
+[emitters.star]
+burst = 6
+shape.disc.radius = 0.1
+spread = 180
+lifetime = [0.25, 0.42]
+speed = [3, 5.5]
+drag = 4
+spin = [-300, 300]
+size = { value = [0.4, 0.6], over_life = [[0, 0.6], [0.25, 1], [1, 0]] }
+color = "#ffd84a"
+alpha = [[0, 1], [0.7, 1], [1, 0]]
+texture = "spark"

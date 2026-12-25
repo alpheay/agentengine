@@ -1,0 +1,18 @@
+about = "A weapon goes up: a small star on it that says look out."
+duration = 0.1
+loop = false
+
+[emitters.star]
+burst = 1
+speed = 0
+lifetime = 0.34
+size = { value = 0.55, over_life = [[0, 0.2], [0.3, 1], [1, 0.1]] }
+color = [[0, "#ffffff"], [1, "#ffd27a"]]
+brightness = 2.2
+alpha = [[0, 1], [0.6, 0.9], [1, 0]]
+angle = [0, 40]
+spin = 140
+texture = "flare"
+blend = "add"
+soft = 0
+layer = 3

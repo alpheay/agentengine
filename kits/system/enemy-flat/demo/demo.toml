@@ -1,0 +1,127 @@
+# A meadow with everybody who can be jumped on, or better not. `plan` is all of it, and each letter says what stands there.
+[values]
+plan = '''
+#.........................................................................#############....................................#
+#.........................................................................#############....................................#
+#.........................................................................#############....................................#
+#.........................................................................#############....................................#
+#.........................................................................#############....................................#
+#..........................................oooo..............................c...c...c.....................................#
+#.....................o.oo....ooo..........====......................w.....................ooo................oo.o.........#
+#..............oo............=====.............................o...........................===.............................#
+#.......................b...........F....................f..........................................................k......#
+#...................................##................#####.............................................##..........##.....#
+#.u.@.>..g..s...g..s........p...m.l.##g.n....s..s..s.m#####...###.f..g....e.r..o.o.o.....e......h...m...##..a...a...##.E.D.#
+######################....##################################################################################################
+######################....##################################################################################################
+######################^^^^##################################################################################################
+############################################################################################################################
+'''
+
+[entities.camera]
+at = [9, 6]
+music = { name = "cheeky", heat = 0 }
+watch = {}
+camera2 = { height = 10, follow = "hero", smoothing = 0.1, background = "#c3e3ff", limits = { position = [0, 0], size = [124, 15] } }
+[entities.behind]
+prefab = "platformer/behind-hills"
+at = [0, 4]
+
+[entities.level]
+at = [0, 0]
+solid = {}
+[entities.level.tilemap]
+sets = ["sprites/platformer/grass.webp", "sprites/platformer/things.webp"]
+[[entities.level.tilemap.layers]]
+cells.at = [0, 0]
+cells.rows = "$plan"
+[entities.level.tilemap.layers.cells.legend]
+"*" = "."
+"#" = "ground"
+"^" = "1:spikes"
+u = "1:bush"
+g = "1:grass"
+m = "1:mushroom"
+r = "1:rock"
+">" = "1:sign-right"
+E = "1:sign-exit"
+[entities.ledges]
+at = [0, 0]
+solid = {}
+collider2.one_way = true
+[entities.ledges.tilemap]
+sets = ["sprites/platformer/grass.webp"]
+[[entities.ledges.tilemap.layers]]
+cells = { at = [0, 0], rows = "$plan", legend = { "=" = "ledge", "*" = "." } }
+[entities.spikes]
+at = { letter = "^", rows = "$plan" }
+transform2 = {}
+spikes = {}
+
+# --- The enemies: a prefab at each letter
+[entities.slime]
+prefab = "foes-flat/slime"
+at = { letter = "s", rows = "$plan", corner = [0, -0.5] }
+[entities.spiky]
+prefab = "foes-flat/spiky"
+at = { letter = "p", rows = "$plan", corner = [0, -0.5] }
+[entities.ladybug]
+prefab = "foes-flat/ladybug"
+at = { letter = "l", rows = "$plan", corner = [0, -0.5] }
+[entities.snail]
+prefab = "foes-flat/snail"
+at = { letter = "n", rows = "$plan", corner = [0, -0.5] }
+[entities.frog]
+prefab = "foes-flat/frog"
+at = { letter = "f", rows = "$plan", corner = [0, -0.5] }
+[entities.mouse]
+prefab = "foes-flat/mouse"
+at = { letter = "h", rows = "$plan", corner = [0, -0.5] }
+[entities.barnacle]
+prefab = "foes-flat/barnacle"
+at = { letter = "a", rows = "$plan", corner = [0, -0.5] }
+[entities.cannon]
+prefab = "foes-flat/cannon"
+at = { letter = "k", rows = "$plan", corner = [0, -0.5] }
+[entities.bee]
+prefab = "foes-flat/bee"
+at = { letter = "b", rows = "$plan" }
+[entities.wasp]
+prefab = "foes-flat/wasp"
+at = { letter = "w", rows = "$plan" }
+[entities.crusher]
+prefab = "foes-flat/crusher"
+at = { letter = "c", rows = "$plan" }
+
+[entities.flag]
+prefab = "platformer/flag"
+at = { letter = "F", rows = "$plan", corner = [0, -0.5] }
+respawn = { offset = [0, 1] }
+[entities.flag-late]
+prefab = "platformer/flag"
+at = { letter = "e", rows = "$plan", corner = [0, -0.5] }
+respawn = { offset = [0, 1] }
+[entities.coin]
+prefab = "platformer/coin"
+at = { letter = "o", rows = "$plan" }
+[entities.door]
+prefab = "platformer/door"
+at = { letter = "D", rows = "$plan", corner = [0, -0.5] }
+
+[entities.hero]
+prefab = "hero"
+at = { letter = "@", rows = "$plan", corner = [0, -0.5] }
+collider2.layers = "hero"             # The prefabs of the enemies do not stop it: they hurt.
+platformer = { player = true }
+looks = {}
+health = { most = 100, mercy = 70, team = "us" }
+
+[entities.life]
+at = { line = 5, from = [-8, 4.2], step = [0.8, 0] }
+sprite = { image = "sprites/platformer/things.webp", frame = "hud-heart", layer = 50 }
+parallax.factor = [0, 0]
+[entities.purse]
+at = [6.6, 4.2]
+sprite = { image = "sprites/platformer/things.webp", frame = "hud-coin", layer = 50 }
+parallax.factor = [0, 0]
+parts.count = { at = [0.9, 0], text2 = { text = "0", size = 0.7, color = "#353541", outline = "#ffffff", outline_width = 0.08, layer = 50 }, parallax.factor = [0, 0] }

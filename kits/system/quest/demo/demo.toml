@@ -1,0 +1,232 @@
+# A village in which it has been five to seven since Tuesday, because somebody has taken the bell.
+[entities.sky]
+prefab = "light-golden"
+sky = { fog = 240 }
+clock = { hour = 6.92, minutes = 0 }
+
+[entities.ground]
+terrain = { size = [150, 150], height = 9, width = 48, flat = 26, seed = 12, stamps = [
+    { path = { points = [[0, 40], [0.5, 22], [0, 8], [0, -3]], width = 2.1, soft = 1.4 } },
+    { path = { points = [[0, 2], [-4.5, 0.5], [-7.4, -2.6]], width = 1.4, soft = 1.2 } },
+    { path = { points = [[0, 2], [4.5, 1], [7.4, -2.6]], width = 1.4, soft = 1.2 } },
+    { path = { points = [[1, -4], [4, -8], [5, -13]], width = 1.4, soft = 1.2 } },
+    { paint = { at = [0, 0.5], radius = 4.5, soft = 2.5 } },
+] }
+terrain_look = { theme = "meadow", path = { color = "#a9815a" } }
+parts.forest.prefab = "nature/forest"
+
+[entities.village]
+at = [0, 0, -2]
+clearing.radius = 15
+[entities.meadow]
+at = [6, 0, -16]
+clearing.radius = 8
+[entities.way]
+at = [0, 0, 16]
+clearing.radius = 5
+
+# The tower stands where everybody can see that nothing hangs in it.
+[entities.tower]
+prefab = "noon/tower"
+at = [0, 0, -6]
+on_ground = {}
+speaker = { name = "The tower", talk = "village/tower", head = 3.9, reach = 3, portrait = "", voice = "", turns = false }
+usable = { text = "Look at", name = "the rope", at = [0, 1.2, 0], reach = 2.8 }
+
+[entities.house-edda]
+prefab = "noon/cottage"
+at = [-9.2, 0, -5.4]
+transform.rotation = [0, 236, 0]
+on_ground = {}
+[entities.house-bruno]
+prefab = "noon/cottage"
+at = [9.4, 0, -5]
+transform.rotation = [0, 126, 0]
+on_ground = {}
+parts.door.material.color = "#a8503a"
+[entities.house-3]
+prefab = "noon/cottage"
+at = [-7.4, 0, 6.2]
+transform.rotation = [0, 282, 0]
+on_ground = {}
+parts.door.material.color = "#3f6488"
+
+[entities.edda]
+prefab = "mage-elder"
+at = [-2.1, 0, -2.4]
+transform.rotation = [0, 200, 0]
+on_ground = {}
+speaker = { talk = "village/edda", color = "#4d7f64", pitch = 1.25, voice = "ui/letter-high", barks = "village/edda-hums", every = 16 }
+usable = { text = "Talk to", name = "Edda", at = [0, 1.7, 0], reach = 2.4 }
+
+[entities.bruno]
+prefab = "barbarian"
+remove = ["parts.axe"]
+at = [5.7, 0, -0.5]
+transform.rotation = [0, 100, 0]
+on_ground = {}
+speaker = { talk = "village/bruno", color = "#b5622f", voice = "ui/letter-low", pitch = 0.88, barks = "village/bruno-hums", every = 18 }
+usable = { text = "Talk to", name = "Bruno", at = [0, 1.7, 0], reach = 2.4 }
+[entities.pot]
+prefab = "noon/pot"
+at = [4.4, 0, -0.9]
+on_ground = {}
+[entities.table]
+prefab = "nature/picnic-table"
+at = [6.4, 0, 2.6]
+transform.rotation = [0, 18, 0]
+on_ground = {}
+[entities.wood]
+prefab = "nature/wood-pile"
+at = [6.7, 0, -3]
+transform.rotation = [0, -52, 0]
+on_ground = {}
+
+[entities.pip]
+prefab = "rogue-hooded"
+remove = ["parts.dagger", "parts.second"]
+at = [0.9, 0, -12.4]
+transform.rotation = [0, 168, 0]
+build = { height = 0.86, head = 1.1 }
+on_ground = {}
+speaker = { talk = "village/pip", color = "#7a5aa6", pitch = 1.12, head = 1.75, barks = "village/pip-hums", every = 17 }
+usable = { text = "Talk to", name = "Pip", at = [0, 1.5, 0], reach = 2.4 }
+
+[entities.duchess]
+prefab = "cow-brown"
+at = [6.3, 0, -15.6]
+transform.rotation = [0, 128, 0]
+on_ground = {}
+speaker = { name = "The Duchess", talk = "village/duchess", color = "#a8456a", voice = "", turns = false, head = 1.95, reach = 3, barks = "village/duchess-hums", every = 21 }
+usable = { text = "Talk to", name = "the Duchess", at = [0, 1.4, 0], reach = 2.9 }
+[entities.duchess.parts.bell]
+prefab = "noon/bell"
+attached = { bone = "neck2", position = [0, -0.2, 0] }
+transform.scale = [0.62, 0.62, 0.62]
+
+# Three tulips, as long as nobody comes for them.
+[entities.tulip]
+prefab = "pickup"
+at = [-6.5, 0, -2.0]
+on_ground = {}
+pickup = { what = "tulip", by = "hand", look = "nature/tulips", height = 0, bob = 0, spin = 0, sound = "cloth" }
+usable = { text = "Pick", name = "a tulip", at = [0, 0.4, 0], reach = 1.5 }
+[entities.tulip-2]
+prefab = "pickup"
+at = [-6.0, 0, -3.5]
+on_ground = {}
+pickup = { what = "tulip", by = "hand", look = "nature/tulips", height = 0, bob = 0, spin = 0, sound = "cloth" }
+usable = { text = "Pick", name = "a tulip", at = [0, 0.4, 0], reach = 1.5 }
+[entities.tulip-3]
+prefab = "pickup"
+at = [-7.6, 0, -0.9]
+on_ground = {}
+pickup = { what = "tulip", by = "hand", look = "nature/tulips", height = 0, bob = 0, spin = 0, sound = "cloth" }
+usable = { text = "Pick", name = "a tulip", at = [0, 0.4, 0], reach = 1.5 }
+
+[entities.mushroom]
+prefab = "pickup"
+at = [-4.6, 0, -13.4]
+on_ground = {}
+pickup = { what = "mushroom", look = "nature/mushroom", height = 0, bob = 0, spin = 0 }
+[entities.mushroom-2]
+prefab = "pickup"
+at = [-2.2, 0, -15.1]
+on_ground = {}
+pickup = { what = "mushroom", look = "nature/mushroom", height = 0, bob = 0, spin = 0 }
+[entities.mushroom-3]
+prefab = "pickup"
+at = [-7.3, 0, -12.2]
+on_ground = {}
+pickup = { what = "mushroom", look = "nature/mushroom", height = 0, bob = 0, spin = 0 }
+[entities.mushroom-4]
+prefab = "pickup"
+at = [0.2, 0, -16.4]
+on_ground = {}
+pickup = { what = "mushroom", look = "nature/mushroom", height = 0, bob = 0, spin = 0 }
+
+[entities.well]
+prefab = "nature/well"
+at = [4.6, 0, 7.4]
+transform.rotation = [0, 30, 0]
+on_ground = {}
+[entities.bench]
+prefab = "nature/bench"
+at = [-4.9, 0, 2.2]
+transform.rotation = [0, 248, 0]
+on_ground = {}
+[entities.lamp]
+prefab = "nature/lantern-post"
+at = [1.9, 0, -4.6]
+transform.rotation = [0, 160, 0]
+on_ground = {}
+parts.bulb.light.energy = 0.4
+[entities.signpost]
+prefab = "nature/signpost"
+at = [2.2, 0, 11]
+transform.rotation = [0, 200, 0]
+on_ground = {}
+[entities.pumpkins]
+prefab = "nature/pumpkin"
+at = [7.3, 0, -1.7]
+on_ground = {}
+[entities.pumpkins-2]
+prefab = "nature/pumpkin"
+at = [7.7, 0, -1.1]
+transform.rotation = [0, 80, 0]
+transform.scale = [0.75, 0.75, 0.75]
+on_ground = {}
+[entities.sunflowers]
+prefab = "nature/sunflowers"
+at = [-8.9, 0, 2.7]
+on_ground = {}
+[entities.sunflowers-2]
+prefab = "nature/sunflowers"
+at = [11.3, 0, -1.8]
+on_ground = {}
+[entities.oak]
+prefab = "nature/oak-big"
+at = [-4.2, 0, -10.4]
+on_ground = {}
+[entities.beech]
+prefab = "nature/beech"
+at = [9.8, 0, 7.2]
+on_ground = {}
+
+# The meadow of the Duchess, open where the path is.
+[entities.fence-1]
+prefab = "nature/fence"
+at = [8.3, 0, -11.2]
+transform.rotation = [0, 0, 0]
+on_ground = {}
+[entities.fence-2]
+prefab = "nature/fence"
+at = [11.2, 0, -12.6]
+transform.rotation = [0, -72, 0]
+on_ground = {}
+[entities.fence-3]
+prefab = "nature/fence"
+at = [12.0, 0, -15.5]
+transform.rotation = [0, -86, 0]
+on_ground = {}
+[entities.fence-4]
+prefab = "nature/fence"
+at = [11.6, 0, -18.4]
+transform.rotation = [0, -116, 0]
+on_ground = {}
+
+[entities.player]
+prefab = "knight"
+remove = ["parts.shield", "parts.sword", "parts.visor"]
+at = [0, 0, 6.6]
+on_ground = {}
+third_person = { player = true }
+speaker = { name = "You", color = "#4a6fa5" }
+taker = {}
+
+[entities.camera]
+prefab = "camera-behind"
+rig = { target = "player", yaw = 0, distance = 5 }
+
+[entities.birds]
+prefab = "ambience-meadow"

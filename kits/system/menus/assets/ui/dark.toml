@@ -1,0 +1,38 @@
+# Black, bone and one red, with hard edges, for a game that is serious.
+[colors]
+background = "#07080a"
+surface = "#0c0d11f4"
+raised = "#1d2027"
+sunken = "#060709"
+line = "#ffffff1a"
+text = "#ece6dc"
+muted = "#a59e93"
+accent = "#d64a3a"
+on_accent = "#140504"
+good = "#7fb77e"
+warn = "#e0a04a"
+bad = "#ef7060"
+focus = "#ff8a6e"
+scrim = "#030304b8"
+shadow = "#000000a0"
+
+[text]
+caption = 13
+body = 16
+large = 20
+heading = 28
+title = 80
+
+[space]
+gap = 8
+padding = 26
+margin = 40
+control = 40
+
+[radius]
+control = 2
+panel = 3
+
+[motion]
+change = 0.09
+enter = 0.14

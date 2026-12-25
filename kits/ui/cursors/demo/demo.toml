@@ -1,0 +1,79 @@
+# A village where the pointer tells what a click does. What can be clicked is in demo.rs.
+[values]
+land = '''
+,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,
+,,,,,#,,,,,,,,,,,,,,
+,,,,,#,,,,,,,,,,,,,,
+,,,,,#,,,,,,,,,,,,,,
+####################
+####################
+,,,,,,,,,##,,,,,,,,,
+~~~~,,,,,##,,,,,,,,,
+~~~~~,,,,##,,,,,,,,,
+~~~~~~,,,##,,,,,,,,,
+~~~~~~,,,##,,,,,,,,,
+'''
+stands = '''
+...O.........O....O.
+....................
+O........T...G..O...
+.....H..............
+..d.......d.........
+.......k....K.......
+....................
+.........p..........
+..C.................
+......m......K......
+...............u....
+............c.......
+....................
+'''
+[entities.camera]
+at = [10, 6.4]
+camera2 = { height = 11.25, background = "#aabd3e", pixel_perfect = "snap" }
+[entities.land]
+solid = {}
+[entities.land.tilemap]
+sets = ["sprites/town/tiles.webp"]
+[[entities.land.tilemap.layers]]
+cells = { at = [0, 0], rows = "$land", legend = { "," = "grass", "#" = "path", "~" = "water" } }
+[[entities.land.tilemap.layers]]
+layer = 2
+by_y = true
+cells = { at = [0, 0], rows = "$stands", legend = { d = "daisy", u = "poppy", "*" = "." } }
+
+[entities.house]
+prefab = "town/house"
+at = { letter = "H", rows = "$stands", corner = [0.5, -0.5] }
+[entities.house-door]
+at = { letter = "H", rows = "$stands", corner = [0, -0.5] }
+transform2 = {}
+[entities.oak]
+prefab = "town/oak"
+at = { letter = "O", rows = "$stands", corner = [0, -0.5] }
+[entities.cherry]
+prefab = "town/cherry"
+at = { letter = "G", rows = "$stands", corner = [0, -0.5] }
+[entities.tree]
+prefab = "town/tree"
+at = { letter = "T", rows = "$stands", corner = [0, -0.5] }
+[entities.skull]
+prefab = "town/skull"
+at = { letter = "K", rows = "$stands", corner = [0, -0.5] }
+[entities.farmer]
+prefab = "town/farmer"
+at = { letter = "m", rows = "$stands", corner = [0, -0.5] }
+[entities.boy]
+prefab = "town/boy"
+at = { letter = "k", rows = "$stands", corner = [0, -0.5] }
+[entities.chest]
+prefab = "town/chest"
+at = { letter = "C", rows = "$stands", corner = [0, -0.5] }
+[entities.cow]
+prefab = "town/cow"
+at = { letter = "c", rows = "$stands", corner = [0, -0.5] }
+[entities.hero]
+prefab = "town/ninja"
+at = { letter = "p", rows = "$stands", corner = [0, -0.5] }

@@ -1,0 +1,22 @@
+# Snow at noon, the brightest ground that letters can have behind them.
+[entities.sky]
+prefab = "light-noon"
+
+[entities.ground]
+terrain = { size = [130, 130], height = 11, width = 45, flat = 24, rim = 8, seed = 8 }
+terrain_look = { theme = "snow" }
+parts.forest.prefab = "nature/pines-winter"
+
+[entities.player]
+prefab = "ranger"
+at = [0, 0, 5]
+on_ground = { offset = 0.1 }
+third_person = { player = true }
+
+[entities.start]
+at = [0, 0, 4]
+clearing.radius = 6
+
+[entities.camera]
+prefab = "camera-behind"
+rig = { target = "player", distance = 4 }

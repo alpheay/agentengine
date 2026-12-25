@@ -1,0 +1,37 @@
+# Four waves in an arena that is seen from above, and then it is won.
+pause = 4
+most = 7
+every = 0.7
+places = ["gate"]
+effect = "enemy-flat-puff"
+sound = "summon"
+# They see the hero from everywhere.
+changes.enemy_flat = { sight = 40 }
+
+[[waves]]
+name = "Goblins"
+foes = [{ prefab = "foes-flat/goblin", count = 5 }]
+
+[[waves]]
+name = "Fire from behind"
+foes = [
+    { prefab = "foes-flat/orc", count = 2 },
+    { prefab = "foes-flat/shaman", count = 2, after = 3 },
+    { prefab = "foes-flat/goblin", count = 3, after = 6 },
+]
+
+[[waves]]
+name = "The dead"
+foes = [
+    { prefab = "foes-flat/zombie", count = 3 },
+    { prefab = "foes-flat/skeleton", count = 4, after = 3 },
+    { prefab = "foes-flat/necromancer", after = 8 },
+]
+
+[[waves]]
+name = "Two ogres"
+special = true
+foes = [
+    { prefab = "foes-flat/ogre", count = 2, every = 9 },
+    { prefab = "foes-flat/chort", count = 4, after = 4, every = 3 },
+]

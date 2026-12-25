@@ -1,0 +1,71 @@
+# A corner of a level where everything asks for a key. The hints and the page are in demo.rs.
+[values]
+plan = '''
+..............................
+..............................
+.....................o.o......
+...........o.o.o.....===......
+..........T======.............
+..........H......o............
+...o......H.....===.......o...
+...x......H...................
+..........H.............m.....
+u.....g.r.H..D...n......####..
+###########~~~~~###############
+###########%%%%%###############
+###########%%%%%###############
+'''
+[entities.camera]
+at = [8.4, 6]
+camera2 = { height = 10.4, background = "#c3e3ff", follow = "hero", smoothing = 0.15, offset = [2.6, 2.2], limits = { position = [0, 0], size = [30, 13] } }
+[entities.behind]
+prefab = "platformer/behind-hills"
+at = [0, 3]
+[entities.level]
+at = [0, 0]
+solid = {}
+[entities.level.tilemap]
+sets = ["sprites/platformer/grass.webp", "sprites/platformer/things.webp"]
+[[entities.level.tilemap.layers]]
+cells.at = [0, 0]
+cells.rows = "$plan"
+[entities.level.tilemap.layers.cells.legend]
+"*" = "."
+"#" = "ground"
+"~" = "1:water-top"
+"%" = "1:water"
+H = "1:ladder"
+T = "1:ladder-top"
+x = "1:box-coin"
+u = "1:bush"
+g = "1:grass"
+r = "1:rock"
+m = "1:mushroom-red"
+[entities.ledges]
+at = [0, 0]
+solid = {}
+collider2.one_way = true
+[entities.ledges.tilemap]
+sets = ["sprites/platformer/grass.webp"]
+[[entities.ledges.tilemap.layers]]
+cells = { at = [0, 0], rows = "$plan", legend = { "=" = "ledge", "*" = "." } }
+[entities.coin]
+prefab = "platformer/coin"
+at = { letter = "o", rows = "$plan" }
+[entities.ladder]
+at = { letter = "H", rows = "$plan" }
+ladder = {}
+transform2 = {}
+[entities.ladder-top]
+at = { letter = "T", rows = "$plan" }
+ladder = {}
+transform2 = {}
+[entities.friend]
+prefab = "hero"
+at = [7, 3]
+sprite = { image = "sprites/hero/pink.webp", flip_x = true }
+[entities.hero]
+prefab = "hero"
+at = [4.6, 3.1]
+platformer = { player = true, dash = true, air_jumps = 1 }
+looks = {}

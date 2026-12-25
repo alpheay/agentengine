@@ -1,0 +1,17 @@
+# A slow ball of magic that seeks the nearest enemy. For `gun.flies`.
+spawned = true
+
+[shot]
+speed = 9
+thick = 0.12
+seconds = 4
+seeks = 130
+shake = 0.12
+effect = "shot-magic-burst"
+sound = "spell-hit"
+
+[parts.ball]
+emitter.effect = "shot-magic"
+
+[parts.light]
+light = { color = "#a97cff", energy = 2.4, range = 5 }

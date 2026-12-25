@@ -1,0 +1,133 @@
+# Three rooms, one above the other. A door opens when nobody is left before it.
+[values]
+plan = '''
+##############################
+##############################
+####t###b###r##r###b###t######
+####,,,,,,,,,,,,,,,,,,,,,#####
+####,,x,,,,,,B,,,,,,,,x,,#####
+####,,,,,,,,,,,,,,,,,,,,,#####
+####,,,,,,,,,N,,,,,,,,,,,#####
+####,,,c,,,,,,,,,,,c,,,,,#####
+####,,,,,,O,,,,,,,,,,,,,,#####
+####,,,G,,,,,,,,,,,,G,,,,#####
+####,,,,,,,,,,,,,,,,,,,,,#####
+####,,,,,,,,,,,,,,,,,,,,,#####
+####t###y###tD,t###y###t######
+####,,,,,,,,,,,,,,,,,,,,,#####
+####,,,H,,,,,,,,,,,,,A,,,#####
+####,,,,,,,,,,,,,,,,,,,,,#####
+####,,,,,c,,,,,,,,c,,,,,,#####
+####,,,,,,,,Z,,,Z,,,,,,,,#####
+####,,,,,,,,,,,,,,,,,,,,,#####
+####,,,K,,,,,,,,,,,,K,,,,#####
+####,,,,,,,,,,,,,,,,,,,,,#####
+####,,,,,,,,,,,,,,,,,,,,,#####
+####t###b###tE,t###b###t######
+####,,,,,,,,,,,,,,,,,,,,,#####
+####,,,,,,,,,G,,,,,,,,,,,#####
+####,,,S,,,,,,,,,,,,S,,,,#####
+####,,,,,,,,,,,,,,,,,,,,,#####
+####,,,,,,c,,,,,,c,,,,,,,#####
+####,,,,,,,,,,,,,,,,,,,,,#####
+####,,x,,,,,,@,,,,,,,,x,,#####
+####,,,,,,,,,,,,,,,,,,,,,#####
+##############################
+##############################
+##############################
+'''
+
+[entities.camera]
+at = [14.5, 6]
+music = { name = "fight-dark", heat = 0 }
+camera2 = { height = 11.25, follow = "hero", smoothing = 0.12, dead_zone = [2, 0.6], background = "#222222", limits = { position = [2, 1], size = [25, 33] } }
+[entities.dark]
+ambient2 = { color = "#b4aeea", energy = 0.7 }
+
+[entities.floor.tilemap]
+sets = ["sprites/dungeon/tiles.webp"]
+[[entities.floor.tilemap.layers]]
+cells.at = [0, 0]
+cells.rows = "$plan"
+cells.legend = { "*" = "floor", "#" = "floor-under", t = "floor-under", b = "floor-under", r = "floor-under", y = "floor-under" }
+[entities.walls]
+solid = {}
+[entities.walls.tilemap]
+sets = ["sprites/dungeon/tiles.webp"]
+[[entities.walls.tilemap.layers]]
+layer = 2
+by_y = true
+cells = { at = [0, 0], rows = "$plan", legend = { "#" = "wall", t = "wall", b = "wall", r = "wall", y = "wall", "*" = "." } }
+[[entities.walls.tilemap.layers]]
+layer = 2
+by_y = true
+order = 1
+cells = { at = [0, 1], rows = "$plan", legend = { "#" = "wall-top", t = "wall-top", b = "wall-top", r = "wall-top", y = "wall-top", "*" = "." } }
+[[entities.walls.tilemap.layers]]
+layer = 2
+by_y = true
+order = 0.1
+cells = { at = [0, 0], rows = "$plan", legend = { b = "banner-red", r = "banner-blue", y = "banner-yellow", "*" = "." } }
+
+[entities.torch]
+prefab = "flat-dungeon/torch"
+at = { letter = "t", rows = "$plan", corner = [0, 0.25] }
+[entities.brazier]
+prefab = "flat-dungeon/brazier"
+at = { letter = "x", rows = "$plan", corner = [0, -0.5] }
+[entities.column]
+prefab = "flat-dungeon/column"
+at = { letter = "c", rows = "$plan", corner = [0, -0.5] }
+[entities.gate-low]
+prefab = "flat-dungeon/door"
+at = { letter = "E", rows = "$plan", corner = [0.5, -0.5] }
+[entities.gate-high]
+prefab = "flat-dungeon/door"
+at = { letter = "D", rows = "$plan", corner = [0.5, -0.5] }
+[entities.chest]
+prefab = "flat-dungeon/chest"
+at = { letter = "B", rows = "$plan", corner = [0, -0.3] }
+
+# --- The enemies: a prefab at each letter
+[entities.goblin]
+prefab = "foes-flat/goblin"
+at = { letter = "G", rows = "$plan", corner = [0, -0.5] }
+[entities.slug]
+prefab = "foes-flat/slug"
+at = { letter = "S", rows = "$plan", corner = [0, -0.5] }
+[entities.skeleton]
+prefab = "foes-flat/skeleton"
+at = { letter = "K", rows = "$plan", corner = [0, -0.5] }
+[entities.zombie]
+prefab = "foes-flat/zombie"
+at = { letter = "Z", rows = "$plan", corner = [0, -0.5] }
+[entities.shaman]
+prefab = "foes-flat/shaman"
+at = { letter = "A", rows = "$plan", corner = [0, -0.5] }
+[entities.chort]
+prefab = "foes-flat/chort"
+at = { letter = "H", rows = "$plan", corner = [0, -0.5] }
+[entities.ogre]
+prefab = "foes-flat/ogre"
+at = { letter = "O", rows = "$plan", corner = [0, -0.5] }
+[entities.necromancer]
+prefab = "foes-flat/necromancer"
+at = { letter = "N", rows = "$plan", corner = [0, -0.5] }
+
+[entities.hero]
+prefab = "flat-dungeon/knight"
+at = { letter = "@", rows = "$plan", corner = [0, -0.5] }
+flat_top_down = { player = true, dash = true }
+walks = { clips = ["idle", "walk", "run", "hurt", "die"] }
+health = { most = 100, mercy = 45, team = "us" }
+[entities.hero.parts.lamp]                    # Nobody comes to him unseen.
+at = [0, 0.6]
+light2 = { color = "#ffdcae", radius = 7.5, energy = 1.1, size = 0.5, shadows = false }
+[entities.hero.parts.weapon]
+transform2 = { position = [0.42, 0.34], degrees = -28 }
+sprite = { image = "sprites/dungeon/things.webp", frame = "knight-sword", layer = 2, by_y = true, order = 0.4, lighting = "shadowless" }
+
+[entities.life]
+at = { line = 5, from = [-9.2, 4.9], step = [0.95, 0] }
+sprite = { image = "sprites/dungeon/things.webp", frame = "heart-full", layer = 50, lighting = "unlit" }
+parallax.factor = [0, 0]

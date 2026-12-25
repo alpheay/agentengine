@@ -1,0 +1,53 @@
+about = "Talks as text files: who says what, with moods, choices, conditions, values in texts, things that happen in the middle of a line, lines by chance, in turn or only once, and jumps from file to file. It reads them with faults that name line and column, finds places that nobody reaches, names that nobody knows and choices that run out before anybody plays, and remembers what was said. It has no look: system/dialogue shows a talk in a game, and this alone is enough for a tale on a page."
+tags = ["dialogue", "dialog", "talk", "story", "narrative", "branching", "conversation", "script", "text", "choices", "interactive fiction", "visual novel", "quest", "npc", "variables", "localisation"]
+world = "any"
+use = """
+# assets/dialogues/door.txt. `agentengine describe dialogues` shows the whole language, and `agentengine check` finds
+# what is wrong in all files, without a game that runs.
+[set coins = 2]
+
+== knock
+once:
+    door: Who is there?
+else:
+    door: You again.
+> It is me. [once]
+    door: That is what they *all* say.
+    -> knock
+> Will {coins} coins do? [needs coins >= 3: it wants three]
+    [set coins -= 3] [sound coin]
+    door: Come in, dear friend.
+> I found one on the way. [once] [set coins += 1]
+    -> knock
+> Never mind. [bye]
+    door: I never do.
+
+// In code. system/dialogue does all of this, with a box, voices and a camera. Without it:
+use crate::kit::story::{self, At, Next, Story};
+
+// `story: Story` and `at: At` belong into the state. The files are known by themselves.
+let mut story = Story::default();
+let mut at = story.begin(&world, "door")?;                  // or "door/knock": a place in the file
+// What the game knows and a talk may ask for: `if bag.key:`, `needs bag.coin >= 3`.
+story.tell("bag", json!({"key": 1}));
+match story.next(&mut world, &mut at) {
+    Next::Say(line) => println!("{}: {}", line.who, story::plain(&line.text)),
+    Next::Ask(choices) => story.choose(&mut at, &choices[0]), // the one that the player has taken
+    Next::Do(act) => println!("{act:?}"),                     // give, take, send, play, sound .. are for the game
+    Next::End => {}
+    Next::Lost(fault) => println!("{fault}"),
+}
+// Conditions of the same kind for anything else: a door, a task, a tip.
+if story.is(&world, "seen.door/knock > 2 and not coins") {}
+"""
+
+[picture]
+script = """
+step 20
+act page/choice-2 click
+step 10
+act page/choice-1 click
+step 10
+act page/choice-0 click
+step 20
+"""

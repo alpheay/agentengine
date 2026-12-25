@@ -1,0 +1,31 @@
+about = "Somebody is called out of the ground: a violet ring and sparks that rise."
+duration = 0.45
+loop = false
+
+[emitters.ring]
+burst = 1
+speed = 0
+offset = [0, 0.05, 0]
+lifetime = 0.6
+size = { value = 2.6, over_life = [[0, 0.2], [0.4, 0.9], [1, 1]] }
+color = "#b46bff"
+brightness = 1.6
+alpha = [[0, 0.9], [0.5, 0.6], [1, 0]]
+texture = "ring"
+blend = "add"
+soft = 0
+draw = "Horizontal"
+
+[emitters.sparks]
+rate = 90
+shape = { disc = { radius = 0.65 } }
+direction = [0, 1, 0]
+spread = 6
+lifetime = [0.5, 1.1]
+speed = [1, 2.6]
+size = { value = [0.03, 0.07], over_life = [1, 0.7, 0] }
+color = [[0, "#e6dcff"], [1, "#8a3cff"]]
+brightness = 2
+texture = "spark"
+blend = "add"
+soft = 0

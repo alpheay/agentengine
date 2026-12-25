@@ -1,0 +1,4 @@
+name = "Mushroom"
+text = "Not poisonous. Bruno has asked it."
+kind = "food"
+prefab = "nature/mushroom"

@@ -1,0 +1,52 @@
+# A hall below the earth in which a knight fights skeletons, round after round.
+[entities.sky]
+prefab = "light-dungeon"
+music = { name = "fight", heat = 0.6 }
+[entities.level]
+prefab = "dungeon/set"
+plan.rows = """
+#T#F#T#F#T#
+#b.......c#
+T..o...o..T
+F.........F
+#....@....#
+F.........F
+T..o...o..T
+#c.......b#
+#T#F#H#F#T#
+"""
+[entities.camera]
+camera = { fov = 40 }
+rig = { kind = "orbit", target = "hero", also = ["bones", "rattle"], distance = 7.2, height = 0.9, pitch = -29, yaw = 24, damping = 0.25 }
+
+# Light from a hole in the ceiling, so that the middle of the hall is seen.
+[entities.shaft]
+at = [15.5, 7, -13]
+light = { color = "#ffdcb0", energy = 3, range = 14, shadow = true }
+
+[entities.hero]
+prefab = "knight"
+at = [15, 0, -10]
+health = { most = 120, team = "us", mercy = 20 }
+guard = {}
+fighter = { player = true, harm = 14 }
+voice = "man"
+bar = {}
+[entities.bones]
+prefab = "skeleton-warrior"
+at = [13, 0, -15]
+transform.rotation = [0, 180, 0]
+health = { most = 60, team = "bones" }
+fighter = { harm = 8 }
+rival = {}
+surface = "bone"
+voice = "bones"
+[entities.rattle]
+prefab = "skeleton"
+at = [17, 0, -16]
+transform.rotation = [0, 180, 0]
+health = { most = 45, team = "bones" }
+fighter = { harm = 7 }
+rival = { guards = 0 }
+surface = "bone"
+voice = "bones"

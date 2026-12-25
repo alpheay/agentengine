@@ -1,0 +1,11 @@
+# Soup, since Tuesday.
+spawned = true
+collider = { shape.cylinder = { radius = 0.6, height = 0.9 }, offset = [0, 0.45, 0] }
+[parts]
+fire = { prefab = "nature/campfire" }
+pot = { at = [0, 0.62, 0], transform.scale = [1, 0.86, 1], mesh.ball.radius = 0.42, material = { color = "#2b2a2e", metallic = 0.7, roughness = 0.5 } }
+rim = { at = [0, 0.86, 0], mesh.torus = { radius = 0.33, thickness = 0.045 }, material = { color = "#37353a", metallic = 0.7, roughness = 0.45 } }
+soup = { at = [0, 0.9, 0], mesh.cylinder = { radius = 0.32, height = 0.03 }, material = { color = "#c97a2b", roughness = 0.35 } }
+carrot = { at = [0.1, 0.92, 0.06], transform.rotation = [0, 30, 82], mesh.cone = { radius = 0.045, height = 0.2 }, material = { color = "#e8742c", roughness = 0.6 } }
+carrot-2 = { at = [-0.12, 0.92, -0.07], transform.rotation = [0, -60, 82], mesh.cone = { radius = 0.04, height = 0.16 }, material = { color = "#e8742c", roughness = 0.6 } }
+spoon = { at = [-0.17, 1.18, 0.05], transform.rotation = [0, 0, 24], mesh.cylinder = { radius = 0.025, height = 0.75 }, material = { color = "#b98a56", roughness = 0.8 } }

@@ -1,0 +1,75 @@
+# A yard with one of each kind, all asleep to the world until you come near. For looking at them, and for the tests.
+[entities.sky]
+prefab = "light-day"
+[entities.ground]
+at = [0, -0.5, 0]
+mesh.box.size = [60, 1, 60]
+collider = { shape.box = { size = [60, 1, 60] } }
+material = "cobblestone"
+surface = "stone"
+[entities.camera]
+camera = { fov = 40 }
+rig = { kind = "top", target = "hero", distance = 15, height = 0.9, pitch = -38, yaw = 0, damping = 0 }
+[entities.battle]
+battle = {}
+[entities.hero]
+prefab = "knight"
+at = [0, 0, 0]
+sounds.events.swing = "swing"
+health = { most = 5000, team = "us", mercy = 20 }
+guard = {}
+fighter = { player = true, harm = 14 }
+voice = "man"
+
+[entities.skeleton]
+prefab = "foes/skeleton"
+at = [-12, 0, -8]
+transform.rotation = [0, 180, 0]
+[entities.skeleton-warrior]
+prefab = "foes/skeleton-warrior"
+at = [-10, 0, -8]
+transform.rotation = [0, 180, 0]
+[entities.skeleton-archer]
+prefab = "foes/skeleton-archer"
+at = [-8, 0, -8]
+transform.rotation = [0, 180, 0]
+[entities.skeleton-mage]
+prefab = "foes/skeleton-mage"
+at = [-6, 0, -8]
+transform.rotation = [0, 180, 0]
+[entities.skeleton-champion]
+prefab = "foes/skeleton-champion"
+at = [-4, 0, -8]
+transform.rotation = [0, 180, 0]
+[entities.bomber]
+prefab = "foes/bomber"
+at = [-2, 0, -8]
+transform.rotation = [0, 180, 0]
+[entities.ranger]
+prefab = "foes/ranger"
+at = [0, 0, -8]
+transform.rotation = [0, 180, 0]
+[entities.barbarian]
+prefab = "foes/barbarian"
+at = [2, 0, -8]
+transform.rotation = [0, 180, 0]
+[entities.rogue]
+prefab = "foes/rogue"
+at = [4, 0, -8]
+transform.rotation = [0, 180, 0]
+[entities.wolf]
+prefab = "foes/wolf"
+at = [6, 0, -8]
+transform.rotation = [0, 180, 0]
+[entities.crab]
+prefab = "foes/crab"
+at = [8, 0, -8]
+transform.rotation = [0, 180, 0]
+[entities.drone]
+prefab = "foes/drone"
+at = [10, 1.4, -8]
+transform.rotation = [0, 180, 0]
+[entities.robot]
+prefab = "foes/robot"
+at = [12, 0, -8]
+transform.rotation = [0, 180, 0]
