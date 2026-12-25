@@ -8,11 +8,11 @@ use crate::{
     node::*,
     route::{BAR, bar_of},
     text::{Measure, draw, hash},
-    theme::{Theme, Tone},
+    theme::{Plate, Theme, Tone},
     ui::{KEY_PAD, Memory, Scene, Ui, flow_runs},
     widgets::ring_of,
 };
-use agentengine_canvas::{Canvas, Draw, Fonts, StyleBox};
+use agentengine_canvas::{Canvas, Draw, Fonts, Image, StyleBox};
 use agentengine_core::{Color, Rect2, Result, Transform2D, Vec2, math::real};
 use std::ops::Range;
 
@@ -46,7 +46,20 @@ pub(crate) fn contrast(a: Color, b: Color) -> f64 {
 /// The colour of a text. On the picture of a game nothing may be faint.
 pub(crate) fn tone_of(theme: &Theme, ink: &Ink, plain: Color) -> Color {
     let color = ink.tone.of(theme, plain);
-    if ink.edge && ink.tone == Tone::Muted { mix(color, theme.colors.text, 0.5) } else { color }
+    if !ink.edge {
+        return color;
+    }
+    let text = theme.colors.text;
+    if ink.tone == Tone::Plain && plain != text {
+        // Somebody has chosen it for the row that this is in.
+        return color;
+    }
+    // A theme with a light page writes dark, and that would vanish in its own dark edge.
+    if contrast(text, BLACK) < contrast(text, WHITE) && !matches!(ink.tone, Tone::Color(_)) {
+        let light = if ink.tone == Tone::Muted { 0.75 } else { 0.55 };
+        return if matches!(ink.tone, Tone::Plain | Tone::Text) { WHITE } else { mix(color, WHITE, light) };
+    }
+    if ink.tone == Tone::Muted { mix(color, text, 0.5) } else { color }
 }
 /// Text for a surface of this colour.
 fn readable(theme: &Theme, on: Color) -> Color {
@@ -95,6 +108,8 @@ struct Painter<'a> {
     fonts: &'a mut Fonts,
     measure: &'a mut Measure,
     theme: &'a Theme,
+    /// The image of the pictures of the theme.
+    sheet: Option<&'a Image>,
     scene: &'a Scene,
     area: Area,
     now: f64,
@@ -104,6 +119,22 @@ struct Painter<'a> {
     after: Vec<After>,
     states: Vec<State>,
     cuts: &'a mut Vec<(u32, f32)>,
+}
+
+/// Where a letter is beside its place.
+fn sway(how: Sway, now: f64, letter: f32, size: f32) -> Vec2 {
+    match how {
+        Sway::Still => Vec2::ZERO,
+        Sway::Waves => {
+            let turn = (now * 5.5 - f64::from(letter) * 0.6).rem_euclid(std::f64::consts::TAU) as f32;
+            Vec2::new(0., real::sincosf(turn).0 * size * 0.09)
+        }
+        Sway::Shakes => {
+            let turn = hash((now * 22.) as u64, &letter.to_bits().to_le_bytes());
+            let part = |bits: u64| (bits & 0xff) as f32 / 255. - 0.5;
+            Vec2::new(part(turn), part(turn >> 8)) * f64::from(size * 0.11)
+        }
+    }
 }
 
 impl Ui {
@@ -123,6 +154,7 @@ impl Ui {
             fonts,
             measure: &mut self.measure,
             theme: &self.theme,
+            sheet: self.sheet.as_ref(),
             scene: &self.scene,
             area: self.area,
             now: self.now,
@@ -355,6 +387,13 @@ impl Painter<'_> {
         self.look(i, ink, ground, edit, trail)
     }
 
+    /// The colour of a row, column or panel is that of the texts in it.
+    fn hand_on(&self, node: &Node, ink: &mut Color) {
+        if node.is(is::CONTAINER) && !node.is(is::ACTIVE) {
+            *ink = node.tint.of(self.theme, *ink);
+        }
+    }
+
     fn state(&self) -> State {
         self.states.last().copied().unwrap_or(State::NONE)
     }
@@ -374,10 +413,12 @@ impl Painter<'_> {
         let colors = &theme.colors;
         let state = self.state();
         match &node.look {
-            Look::None => {}
+            Look::None => self.hand_on(node, ink),
             Look::Surface(surface) => {
+                self.hand_on(node, ink);
                 self.surface(rect, surface);
-                *ground = ground.map(|under| under.blend(surface.fill));
+                let ribbon = theme.pictures.title.color.filter(|_| surface.kind == Kind::Title);
+                *ground = ground.map(|under| under.blend(ribbon.unwrap_or(surface.fill)));
             }
             Look::Skin(skin) => {
                 let fill = self.skin(*skin, rect, node, state, ink);
@@ -420,9 +461,9 @@ impl Painter<'_> {
                     draw(self.canvas, style.font, style.size, at, line, color, style.strong, style.edge);
                 }
             }
-            Look::Rich(runs, align) => {
+            Look::Rich(runs, align, shown) => {
                 let runs = &scene.runs[runs.start as usize..runs.end as usize];
-                self.rich(rect, runs, *align, *ink)?;
+                self.rich(rect, runs, *align, *shown, *ink)?;
             }
             Look::Edit { text, hint, ink: style, multiline } => {
                 if let Some(edit) = edit {
@@ -442,8 +483,25 @@ impl Painter<'_> {
                 self.set_clip(Some(rect.intersection(node.clip)));
                 self.picture(&scene.pictures[*picture as usize], rect);
             }
-            Look::Track { part, tone } => self.track(rect, *part, tone.of(theme, colors.accent), state),
+            Look::Track { part, tone, mark } => self.track(rect, *part, *mark, tone.of(theme, colors.accent), state),
             Look::Bar { part, tone } => self.bar(rect, *part, trail, tone.of(theme, colors.accent)),
+            Look::Switch(_) if self.shows(&theme.pictures.switch) => {
+                let pictures = &theme.pictures;
+                let on = ease(state.value);
+                self.pictured(&pictures.switch, rect, state, WHITE);
+                self.pictured(&pictures.switched, rect, state, alpha(WHITE, on));
+                let half = self.natural(&pictures.knob) * 0.5;
+                let x = half.x + on * (rect.size.x - 2. * half.x);
+                self.knob(rect.position + Vec2::new(x, rect.size.y * 0.5), state);
+            }
+            Look::Tick(_) if self.shows(&theme.pictures.tick) => {
+                self.pictured(&theme.pictures.tick, rect, state, WHITE);
+                self.pictured(&theme.pictures.ticked, rect, state, alpha(WHITE, ease(state.value)));
+            }
+            Look::Dot(_) if self.shows(&theme.pictures.dot) => {
+                self.pictured(&theme.pictures.dot, rect, state, WHITE);
+                self.pictured(&theme.pictures.dotted, rect, state, alpha(WHITE, ease(state.value)));
+            }
             Look::Switch(_) => {
                 let on = ease(state.value);
                 let base = mix(colors.sunken, colors.accent, on);
@@ -500,6 +558,80 @@ impl Painter<'_> {
         Ok(self.snap(if style.align == Align::Center { free * 0.5 } else { free }).max(0.))
     }
 
+    /// Whether the theme has this picture.
+    fn shows(&self, plate: &Plate) -> bool {
+        self.sheet.is_some() && plate.is_there()
+    }
+    /// A picture as large as it is in the image.
+    fn natural(&self, plate: &Plate) -> Vec2 {
+        Vec2::new(plate.at[2], plate.at[3]) / f64::from(self.theme.pictures.density)
+    }
+    /// A picture of the theme in place of a surface, as it looks in this state. `false`: there is none.
+    fn pictured(&mut self, plate: &Plate, rect: Rect2, state: State, tint: Color) -> bool {
+        if !self.shows(plate) {
+            return false;
+        }
+        let dark = if plate.down.is_some() { 0. } else { self.theme.states.press * state.press };
+        let [left, top, ..] = plate.at;
+        self.slices([left, top], plate, rect, mix(tint, Color { a: tint.a, ..BLACK }, dark));
+        // Nobody sees it below the pressed one.
+        if let Some(over) = plate.over.filter(|_| state.hover > 0. && (plate.down.is_none() || state.press < 1.)) {
+            self.slices(over, plate, rect, alpha(tint, state.hover));
+        } else if plate.over.is_none() && state.hover > 0. {
+            let light = Color { a: self.theme.states.hover * state.hover * tint.a, ..WHITE };
+            self.plate(rect, light, CLEAR, 0., self.theme.radius.control);
+        }
+        if let Some(down) = plate.down.filter(|_| state.press > 0.) {
+            self.slices(down, plate, rect, alpha(tint, state.press));
+        }
+        true
+    }
+    /// The corners as they are, and what is between them stretched.
+    fn slices(&mut self, from: [f32; 2], plate: &Plate, rect: Rect2, tint: Color) {
+        let Some(sheet) = self.sheet.filter(|_| tint.a > 0.004) else { return };
+        let part = 1. / self.theme.pictures.density.max(0.01);
+        let [left, top, right, bottom] = plate.out.map(|out| out * part);
+        let rect = Rect2 {
+            position: rect.position - Vec2::new(left, top),
+            size: rect.size + Vec2::new(left + right, top + bottom),
+        };
+        if rect.size.x <= 0. || rect.size.y <= 0. {
+            return;
+        }
+        let mut cuts = [[(0., 0.); 4]; 2];
+        for axis in 0..2 {
+            let (length, long) = (rect.size[axis], plate.at[2 + axis]);
+            let [first, last] = [plate.edge[axis], plate.edge[2 + axis]].map(|edge| edge.clamp(0., long));
+            // Something smaller than its corners has smaller corners.
+            let fits = part.min(length / (first + last).max(0.01));
+            let (begin, end) = (rect.position[axis], rect.position[axis] + length);
+            cuts[axis] = [
+                (begin, from[axis]),
+                (self.snap(begin + first * fits).clamp(begin, end), from[axis] + first),
+                (self.snap(end - last * fits).clamp(begin, end), from[axis] + long - last),
+                (end, from[axis] + long),
+            ];
+        }
+        for row in cuts[1].windows(2) {
+            for column in cuts[0].windows(2) {
+                let place = |k: usize| Vec2::new(if k == 0 { column[0].0 } else { column[1].0 }, row[k].0);
+                let source = |k: usize| Vec2::new(if k == 0 { column[0].1 } else { column[1].1 }, row[k].1);
+                let to = Rect2 { position: place(0), size: place(1) - place(0) };
+                let from = Rect2 { position: source(0), size: source(1) - source(0) };
+                if to.size.x > 0. && to.size.y > 0. && from.size.x > 0. && from.size.y > 0. {
+                    self.canvas.draw_texture_rect_region(sheet, to, from, tint, false, true);
+                }
+            }
+        }
+    }
+    fn knob(&mut self, center: Vec2, state: State) {
+        let plate = &self.theme.pictures.knob;
+        let size = self.natural(plate);
+        let corner = center - size * 0.5;
+        let corner = Vec2::new(self.snap(corner.x), self.snap(corner.y));
+        self.pictured(plate, Rect2 { position: corner, size }, state, WHITE);
+    }
+
     fn plate(&mut self, rect: Rect2, fill: Color, border: Color, width: f32, radius: f32) {
         // Two corners that touch would leave a mark where they meet.
         let radius = radius.min(rect.size.x.min(rect.size.y) * 0.5 - 0.5).max(0.);
@@ -525,6 +657,16 @@ impl Painter<'_> {
                 ..StyleBox::default()
             };
             self.canvas.draw_style_box(&style, rect);
+        }
+        let pictures = &self.theme.pictures;
+        let plate = match surface.kind {
+            Kind::Plain => None,
+            Kind::Panel => Some(&pictures.panel),
+            Kind::Popup => Some(&pictures.popup),
+            Kind::Title => Some(&pictures.title),
+        };
+        if plate.is_some_and(|plate| self.pictured(plate, rect, State::NONE, WHITE)) {
+            return;
         }
         self.plate(rect, surface.fill, surface.border, surface.width, surface.radius);
         if surface.sheen {
@@ -583,6 +725,54 @@ impl Painter<'_> {
         let bare = matches!(skin, Skin::Quiet | Skin::Item | Skin::Entry);
         let plain = if bare { node.tint.of(theme, *ink) } else { *ink };
         *ink = plain;
+        let pictures = &theme.pictures;
+        let plate = match skin {
+            Skin::Button if node.tint != Tone::Plain => &pictures.colored,
+            Skin::Button if !state.selected => &pictures.button,
+            Skin::Button | Skin::Primary => &pictures.primary,
+            Skin::Danger => &pictures.danger,
+            Skin::Field => &pictures.field,
+            Skin::Slot => &pictures.slot,
+            Skin::Tab if state.selected => &pictures.tabbed,
+            Skin::Tab => &pictures.tab,
+            _ => &Plate::default(),
+        };
+        if self.shows(plate) {
+            let base = match skin {
+                Skin::Button if !state.selected => c.raised,
+                Skin::Button | Skin::Primary => c.accent,
+                Skin::Danger => c.bad,
+                Skin::Field | Skin::Slot => c.sunken,
+                _ => c.surface,
+            };
+            let base = node.tint.of(theme, plate.color.unwrap_or(base));
+            let is_colored = matches!(skin, Skin::Button) && node.tint != Tone::Plain;
+            self.pictured(plate, rect, state, if is_colored { Color { a: 1., ..base } } else { WHITE });
+            if state.held > 0. {
+                let part = Rect2 { size: Vec2::new(rect.size.x * state.held, rect.size.y), ..rect };
+                self.plate(part, Color { a: 0.32, ..WHITE }, CLEAR, 0., radius);
+            }
+            if skin == Skin::Slot {
+                if node.tint != Tone::Plain {
+                    self.plate(grown(rect, -4.), alpha(base, 0.4), CLEAR, 0., (radius - 4.).max(0.));
+                }
+                if state.selected {
+                    self.pictured(&pictures.chosen, rect, State::NONE, WHITE);
+                }
+            }
+            let is_part = skin == Skin::Field && {
+                // Other settings show the focus around the whole line, if they have a label.
+                let owner = self.scene.around(node.parent as usize, is::ACTIVE).map(|i| &self.scene.nodes[i]);
+                !owner.is_some_and(|owner| owner.is(is::EDIT) || owner.look == Look::None)
+            };
+            if !is_part {
+                self.ring(rect, radius, 3., ring);
+            }
+            // The picture of a closed tab lies deeper than the surface that `muted` is made for.
+            let quiet = mix(c.muted, c.text, marked.max(0.6));
+            *ink = if skin == Skin::Tab && !state.selected { quiet } else { readable(theme, base) };
+            return base;
+        }
         match skin {
             Skin::Button | Skin::Primary | Skin::Danger => {
                 let base = match skin {
@@ -612,7 +802,9 @@ impl Painter<'_> {
                 CLEAR
             }
             Skin::Quiet | Skin::Header => {
-                let fill = alpha(lit(c.raised), marked * 0.8);
+                // On a light page a full mark would be nearly as dark as the text on it.
+                let is_dark = contrast(c.text, mix(c.surface, Color { a: 1., ..c.raised }, 0.8)) < 4.;
+                let fill = alpha(lit(c.raised), marked * if is_dark { 0.28 } else { 0.8 });
                 self.plate(rect, fill, CLEAR, 0., radius);
                 self.ring(rect, radius, 0., ring);
                 fill
@@ -706,15 +898,27 @@ impl Painter<'_> {
         }
     }
 
-    fn track(&mut self, rect: Rect2, part: f32, color: Color, state: State) {
+    fn track(&mut self, rect: Rect2, part: f32, mark: Option<f32>, color: Color, state: State) {
         let c = &self.theme.colors;
         let y = rect.position.y + rect.size.y * 0.5;
         let (from, length) = (rect.position.x + KNOB, (rect.size.x - 2. * KNOB).max(0.));
+        if self.shows(&self.theme.pictures.knob) && self.shows(&self.theme.pictures.track) {
+            let line =
+                Rect2 { position: Vec2::new(rect.position.x, self.snap(y - 6.)), size: Vec2::new(rect.size.x, 12.) };
+            self.well(line, (KNOB + length * part) / rect.size.x.max(1.), color);
+            self.knob(Vec2::new(from + length * part, y), state);
+            return;
+        }
         let line = Rect2 { position: Vec2::new(from - 3., y - 3.), size: Vec2::new(length + 6., 6.) };
         self.plate(line, c.sunken, mix(c.line, c.text, 0.15), 1., 3.);
         let x = self.snap(from + length * part);
         if part > 0. {
             self.plate(Rect2 { size: Vec2::new(x - line.position.x, 6.), ..line }, color, CLEAR, 0., 3.);
+        }
+        if let Some(mark) = mark {
+            let at = self.snap(from + length * mark.clamp(0., 1.));
+            let size = Vec2::new(2., 12.);
+            self.plate(Rect2 { position: Vec2::new(at - 1., y - 6.), size }, alpha(c.text, 0.75), CLEAR, 0., 1.);
         }
         let center = Vec2::new(x, y);
         let marked = state.hover.max(state.focus);
@@ -726,7 +930,36 @@ impl Painter<'_> {
         self.canvas.draw_circle(center, 3.2, color, true, -1., true);
     }
 
+    /// The pictures of a bar.
+    fn well(&mut self, rect: Rect2, part: f32, color: Color) {
+        self.pictured(&self.theme.pictures.track, rect, State::NONE, WHITE);
+        self.filled(rect, part, color);
+    }
+    fn filled(&mut self, rect: Rect2, part: f32, color: Color) {
+        let mut plate = self.theme.pictures.fill;
+        let scale = 1. / self.theme.pictures.density.max(0.01);
+        // How far it is inside of the well. Its edges are not a part of the value.
+        let [left, top, right, bottom] = plate.out.map(|out| out * scale);
+        let inner = Rect2 {
+            position: rect.position - Vec2::new(left, top),
+            size: rect.size + Vec2::new(left + right, top + bottom),
+        };
+        plate.out = [0.; 4];
+        let width = inner.size.x * part;
+        if width >= 1. {
+            self.pictured(&plate, Rect2 { size: Vec2::new(width, inner.size.y), ..inner }, State::NONE, color);
+        }
+    }
+
     fn bar(&mut self, rect: Rect2, part: f32, trail: f32, color: Color) {
+        if self.shows(&self.theme.pictures.track) && self.shows(&self.theme.pictures.fill) {
+            self.pictured(&self.theme.pictures.track, rect, State::NONE, WHITE);
+            if trail > part + 0.001 {
+                self.filled(rect, trail, alpha(mix(color, WHITE, 0.55), 0.75));
+            }
+            self.filled(rect, part, color);
+            return;
+        }
         let c = &self.theme.colors;
         let radius = (rect.size.y * 0.5).min(5.);
         let edge = mix(c.line, c.text, 0.1);
@@ -749,8 +982,8 @@ impl Painter<'_> {
         }
     }
 
-    fn rich(&mut self, rect: Rect2, runs: &[Piece], align: Align, ink: Color) -> Result<()> {
-        let Self { canvas, measure, theme, scene, area, .. } = self;
+    fn rich(&mut self, rect: Rect2, runs: &[Piece], align: Align, shown: f32, ink: Color) -> Result<()> {
+        let Self { canvas, measure, theme, scene, area, now, .. } = self;
         // The baseline of the largest run is that of all.
         let mut rise: f32 = 0.;
         let mut heights = Vec::with_capacity(runs.len());
@@ -771,9 +1004,15 @@ impl Painter<'_> {
             &mut |run, bytes, at| words.push((run, bytes, at)),
         )?;
         let c = &theme.colors;
+        let mut letter = 0;
         for (which, bytes, at) in words {
             let run = &runs[which];
             let text = scene.read(&bytes);
+            let first = letter as f32;
+            letter += text.chars().count();
+            if first >= shown {
+                break;
+            }
             let snap = |v: f32| (v * area.scale).round() / area.scale;
             let mut at = rect.position + Vec2::new(snap(at.x), snap(at.y) + rise);
             let mut color = tone_of(theme, &run.ink, ink);
@@ -794,9 +1033,27 @@ impl Painter<'_> {
                 };
                 canvas.draw_style_box(&style, cap);
                 at.x += (KEY_PAD - 2.) * 0.5;
-                color = c.text;
+                color = if contrast(c.text, c.raised) < 4.5 { readable(theme, c.raised) } else { c.text };
             }
-            draw(canvas, run.ink.font, run.ink.size, at, text.trim_end(), color, run.ink.strong, run.ink.edge);
+            let Ink { font, size, strong, edge, .. } = run.ink;
+            let text = text.trim_end();
+            if run.sway == Sway::Still && letter as f32 <= shown {
+                draw(canvas, font, size, at, text, color, strong, edge);
+                continue;
+            }
+            // Letter by letter: some are not there yet, or each goes its own way.
+            let stops = measure.stops(self.fonts, font, size, text)?;
+            for pair in stops.windows(2) {
+                let [(from, x), (to, _)] = [pair[0], pair[1]];
+                let number = first + text[..from as usize].chars().count() as f32;
+                let there = (shown - number).clamp(0., 1.);
+                if there <= 0. {
+                    break;
+                }
+                let move_by = sway(run.sway, *now, number, f32::from(size));
+                let at = at + Vec2::new(x, (1. - there) * f32::from(size) * 0.12) + move_by;
+                draw(canvas, font, size, at, &text[from as usize..to as usize], alpha(color, there), strong, edge);
+            }
         }
         Ok(())
     }

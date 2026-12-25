@@ -1,7 +1,7 @@
 //! Widgets that only show something.
 use crate::{
     Icon, Key, Pad, Tone,
-    build::plain,
+    build::{flat_surface, plain},
     input::Device,
     node::*,
     ui::{Next, Ui},
@@ -17,6 +17,7 @@ pub struct Run {
     size: Option<f32>,
     strong: bool,
     key: bool,
+    sway: Sway,
 }
 impl Run {
     pub fn new(text: impl Into<String>) -> Self {
@@ -36,6 +37,16 @@ impl Run {
     }
     pub fn strong(mut self) -> Self {
         self.strong = true;
+        self
+    }
+    /// Its letters go up and down, as in a song.
+    pub fn waves(mut self) -> Self {
+        self.sway = Sway::Waves;
+        self
+    }
+    /// Its letters tremble.
+    pub fn shakes(mut self) -> Self {
+        self.sway = Sway::Shakes;
         self
     }
 }
@@ -75,6 +86,31 @@ impl Ui {
     pub fn heading(&mut self, text: impl AsRef<str>) {
         self.line(text.as_ref(), self.theme.text.heading, true, true, Tone::Plain);
     }
+    /// A heading on a ribbon, if the theme has a picture of one, such as for a victory.
+    pub fn banner(&mut self, text: impl AsRef<str>) {
+        let pictures = &self.theme.pictures;
+        let (plate, density) = (pictures.title, pictures.density);
+        if !plate.is_there() || pictures.image.is_empty() {
+            return self.heading(text);
+        }
+        let side = |k: usize| (plate.edge[k] - plate.out[k]).max(0.) / density * 0.62;
+        let height = (plate.at[3] - plate.out[1] - plate.out[3]).max(0.) / density;
+        let layout = Layout {
+            pad: [side(0), 0., side(2), 0.],
+            align: Some(Align::Center),
+            justify: Justify::Center,
+            min: [0., height],
+            ..Layout::default()
+        };
+        let mut next = std::mem::take(&mut self.next);
+        let (size, tone) = (next.text_size.take(), std::mem::take(&mut next.tone));
+        let surface = Surface { kind: Kind::Title, ..flat_surface(self.theme.colors.accent, 0.) };
+        let index = self.begin_with(&next, Role::Group, "", 0, layout, Look::Surface(surface));
+        self.next.text_size = size.or(Some(self.theme.text.large + 2.));
+        self.next.tone = if tone == Tone::Plain { Tone::Color(self.theme.colors.on_accent) } else { tone };
+        self.heading(text);
+        self.end(index);
+    }
     /// The name of the game.
     pub fn title(&mut self, text: impl AsRef<str>) {
         self.line(text.as_ref(), self.theme.text.title, true, true, Tone::Plain);
@@ -103,9 +139,10 @@ impl Ui {
             if run.key {
                 ink = Ink { size: (ink.size as f32 * 0.86).round() as u16, strong: true, edge: false, ..ink };
             }
-            self.scene.runs.push(Piece { text, ink, key: run.key });
+            self.scene.runs.push(Piece { text, ink, key: run.key, sway: run.sway });
         }
-        let look = Look::Rich(first..self.scene.runs.len() as u32, next.text_align.unwrap_or_default());
+        let shown = next.letters.unwrap_or(f32::INFINITY);
+        let look = Look::Rich(first..self.scene.runs.len() as u32, next.text_align.unwrap_or_default(), shown);
         let label = start..self.scene.text.len() as u32;
         let index = self.begin_with(&next, Role::Label, "", 0, Layout::default(), look);
         self.scene.nodes[index].label = label;
@@ -179,7 +216,7 @@ impl Ui {
         next.tone = Tone::Color(self.theme.colors.on_accent);
         let layout = Layout { pad: [7., 1., 7., 1.], ..Layout::default() };
         let fill = tone.of(&self.theme, Color::default());
-        let surface = Surface { fill, border: Color::default(), width: 0., radius: 20., shadow: 0., sheen: false };
+        let surface = flat_surface(fill, 20.);
         let index = self.begin_with(&next, Role::Label, "", is::COMPACT, layout, Look::Surface(surface));
         let range = self.scene.say(text.as_ref());
         self.scene.nodes[index].label = range.clone();

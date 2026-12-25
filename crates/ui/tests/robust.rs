@@ -51,6 +51,26 @@ fn odd_values_and_tiny_windows_are_no_trouble() {
 }
 
 #[test]
+fn longer_words_show_what_has_no_room_for_them() {
+    let mut stage = stage();
+    let page = |ui: &mut Ui| {
+        ui.anchor(Anchor::Center).id("page").panel(|ui| {
+            ui.width(150).id("go").label("Walk to the gate");
+            ui.id("free").label("Walk to the gate");
+        });
+    };
+    let wrong = |stage: &Stage| -> Vec<String> { stage.ui.problems().into_iter().map(|one| one.path).collect() };
+    stage.frame(page);
+    assert!(wrong(&stage).is_empty(), "{:?}", wrong(&stage));
+    stage.ui.lengthen(true);
+    stage.frame(page);
+    assert_eq!(wrong(&stage), ["page/go"]);
+    stage.ui.lengthen(false);
+    stage.frame(page);
+    assert!(wrong(&stage).is_empty() && stage.text("page/go") == "Walk to the gate");
+}
+
+#[test]
 fn a_time_that_jumps_is_no_trouble() {
     let mut stage = stage();
     let mut game = Game::at(Page::Settings);
@@ -144,4 +164,22 @@ fn whatever_a_player_does_there_is_a_focus_and_the_same_again_gives_the_same() {
     for seed in 1..9 {
         assert_eq!(play(seed), play(seed), "seed {seed}");
     }
+}
+
+/// A field without a label takes the room there is, or as much as its text needs if it says how narrow it can be.
+#[test]
+fn a_field_that_can_be_narrow_is_as_wide_as_its_text() {
+    let mut stage = stage();
+    let mut wide = |least: Option<f64>, text: &str| {
+        stage.frame(|ui| {
+            ui.row(|ui| {
+                least.map(|least| ui.min_width(least));
+                let _ = ui.id("field").dropdown("", &mut 0, &[text]);
+            });
+        });
+        stage.ui.get("field").unwrap().rect.size.x
+    };
+    let (usual, short) = (wide(None, "Up"), wide(Some(100.), "Up"));
+    let long = wide(Some(100.), "The right stick, turned around");
+    assert!(usual == 240. && short == 100. && long > 200., "{usual} {short} {long}");
 }

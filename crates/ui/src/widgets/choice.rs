@@ -42,6 +42,9 @@ impl Ui {
     }
 
     /// A button. `primary`, `quiet`, `danger`, `icon_before` and `hold` change it.
+    ///
+    /// It is known by its text. One whose text changes while it has the focus is another button, and the focus goes to its
+    /// neighbour: `ui.id("next").button(text)` stays the same one.
     #[must_use]
     pub fn button(&mut self, label: impl AsRef<str>) -> Response {
         let space = &self.theme.space;
@@ -171,6 +174,10 @@ impl Ui {
     pub(crate) fn begin_box(&mut self, bare: bool, layout: Layout) -> usize {
         let mut node = Node { look: Look::Skin(Skin::Field), layout, flags: is::PART, ..Node::default() };
         node.layout.size[0] = if bare { Length::Grow(1.) } else { Length::Auto };
+        if bare && self.scene.nodes[self.parent()].layout.min[0] > 0. {
+            // It says how narrow it can be. Its text makes it wider.
+            return self.push(node);
+        }
         (node.own, node.own_least) = ([self.theme.space.field - node.layout.pad[0] - node.layout.pad[2], 0.], 90.);
         self.push(node)
     }
@@ -372,6 +379,7 @@ impl Ui {
         let mut surface = crate::build::panel_surface(&self.theme);
         surface.fill = self.theme.colors.raised;
         surface.radius = self.theme.radius.control + 4.;
+        surface.kind = Kind::Popup;
         let flags = is::LAYER | is::MODAL | is::SOLID | is::CONTAINER | is::ENTERS;
         let look = Look::Surface(surface);
         // Its entries belong to the widget that opened it.

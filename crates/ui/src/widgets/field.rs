@@ -112,6 +112,13 @@ impl Ui {
             ..Layout::default()
         };
         let field = self.begin_box(bare, layout);
+        if let Some(Length::Px(width)) = next.size[0].filter(|_| bare && !multiline) {
+            // Whoever asks for a narrow one gets it, down to a few digits.
+            let node = &mut self.scene.nodes[field];
+            let side = (width * 0.12).min(12.);
+            (node.layout.pad[0], node.layout.pad[2]) = (side, side);
+            (node.own[0], node.own_least) = (width - side * 2., (width - side * 2.).min(90.));
+        }
         if let Some(icon) = next.icon {
             let side = Layout { size: [Length::Px(18.); 2], ..Layout::default() };
             self.part(Look::Icon(icon, 18., Tone::Muted), side, [18.; 2]);
@@ -128,7 +135,7 @@ impl Ui {
         let look = Look::Edit { text: shown, hint: next.hint.clone(), ink: Ink { edge: false, ..ink }, multiline };
         let size =
             [Length::Grow(1.), if multiline { Length::Grow(1.) } else { Length::Px((ink.size as f32 * 1.4).round()) }];
-        self.part(look, Layout { size, ..Layout::default() }, [40., 0.]);
+        self.part(look, Layout { size, ..Layout::default() }, [if bare { 20. } else { 40. }, 0.]);
         self.end(field);
         self.end(index);
         self.recall(response.id).edit = Some(edit);
@@ -158,7 +165,8 @@ impl Ui {
         };
         self.write(&mut response, &mut edit, &mut text, told, false, &digits);
         if response.focused && !response.submitted {
-            edit.draft = Some(text.clone());
+            // Without a letter it is still the number, also when that changes meanwhile.
+            edit.draft = (text != number_text(value.to_f64(), step, N::WHOLE)).then(|| text.clone());
         } else {
             if let Ok(to) = text.parse::<f64>()
                 && text != number_text(value.to_f64(), step, N::WHOLE)
@@ -173,7 +181,9 @@ impl Ui {
         response
     }
 
-    /// The key, mouse button or gamepad button for an action. After a click it waits for the next one. Escape cancels.
+    /// The key, mouse button or gamepad button for an action. After a click it waits for the next one, and Escape
+    /// cancels. Delete, the right button or X on a gamepad empties it. [`placeholder`](Self::placeholder) is shown in
+    /// place of the name of the key, and [`color`](Self::color) counts for that.
     pub fn binding(&mut self, label: impl AsRef<str>, binding: &mut Binding) -> Response {
         let label = label.as_ref();
         let next = std::mem::take(&mut self.next);
@@ -187,6 +197,7 @@ impl Ui {
                     continue;
                 }
                 Told::Bind(to) => to,
+                Told::Menu => Binding::None,
                 Told::Set(value) => match agentengine_reflect::parse(&value) {
                     Ok(to) => to,
                     Err(_) => continue,
@@ -197,10 +208,15 @@ impl Ui {
             *binding = to;
         }
         let waits = self.listens == Some(response.id);
+        let own = self.scene.read(&next.hint);
+        let shown = if own.is_empty() { binding.to_string() } else { own.to_owned() };
         let (text, tone) = match binding {
+            // Whoever has a text of their own has less room, and maybe a column for the gamepad.
+            _ if waits && !own.is_empty() => ("Press …".to_owned(), Tone::Accent),
             _ if waits => ("Press a key …".to_owned(), Tone::Accent),
-            Binding::None => (binding.to_string(), Tone::Muted),
-            _ => (binding.to_string(), Tone::Text),
+            _ if next.tone != Tone::default() => (shown, next.tone),
+            Binding::None => (shown, Tone::Muted),
+            _ => (shown, Tone::Text),
         };
         if waits {
             self.scene.nodes[index].flags |= is::LISTENS;

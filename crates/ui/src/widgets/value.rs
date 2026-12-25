@@ -16,6 +16,8 @@ pub(crate) fn number_text(value: f64, step: f64, whole: bool) -> String {
     if whole {
         return format!("{value:.0}");
     }
+    // Nobody writes -0.
+    let value = value + 0.;
     let digits = (0..4).find(|digits| ((step * 10_f64.powi(*digits)).fract()).abs() < 1e-6).unwrap_or(2);
     format!("{value:.*}", digits as usize)
 }
@@ -30,7 +32,16 @@ impl Ui {
 
     /// A value between two limits: `ui.slider("Volume", &mut volume, 0.0..=1.0)`. From 0 to 1 it is shown in percent.
     pub fn slider<N: Number>(&mut self, label: impl AsRef<str>, value: &mut N, range: RangeInclusive<N>) -> Response {
-        let label = label.as_ref();
+        self.sliding(label.as_ref(), value, range, true)
+    }
+    /// Only the bar of a slider, for a number that is shown somewhere else. `name` is for its path.
+    pub fn track<N: Number>(&mut self, name: impl AsRef<str>, value: &mut N, range: RangeInclusive<N>) -> Response {
+        if self.next.name.is_none() {
+            self.id(name.as_ref());
+        }
+        self.sliding("", value, range, false)
+    }
+    fn sliding<N: Number>(&mut self, label: &str, value: &mut N, range: RangeInclusive<N>, told: bool) -> Response {
         let next = std::mem::take(&mut self.next);
         let (min, max) = (range.start().to_f64(), range.end().to_f64().max(range.start().to_f64()));
         let step = next.step.unwrap_or_else(|| usual_step(min, max, N::WHOLE)).abs();
@@ -52,7 +63,8 @@ impl Ui {
         }
         let now = value.to_f64();
         response.changed = now != before;
-        let part = if max > min { ((now - min) / (max - min)).clamp(0., 1.) } else { 0. } as f32;
+        let part_of = |n: f64| if max > min { ((n - min) / (max - min)).clamp(0., 1.) as f32 } else { 0. };
+        let part = part_of(now);
         let holds = Holds::Number { value: now, min, max, step, whole: N::WHOLE };
         self.scene.nodes[index].holds = holds;
         let bare = label.is_empty();
@@ -63,7 +75,7 @@ impl Ui {
         };
         let width = self.theme.space.field - 16. - 56.;
         let track = self.push(Node {
-            look: Look::Track { part, tone: next.tone },
+            look: Look::Track { part, tone: next.tone, mark: next.mark.map(part_of) },
             layout: track,
             own: [width, 24.],
             own_least: 60.,
@@ -77,7 +89,9 @@ impl Ui {
         } else {
             number_text(now, fine, N::WHOLE) + &unit
         };
-        self.value_text(&text, 56., Align::End);
+        if told {
+            self.value_text(&text, 56., Align::End);
+        }
         self.end(index);
         response
     }

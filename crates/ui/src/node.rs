@@ -87,6 +87,8 @@ pub enum Role {
     Label,
     Image,
     Canvas,
+    /// A field that opens the choice of a colour.
+    Color,
     Button,
     Toggle,
     Check,
@@ -126,6 +128,7 @@ impl Role {
             Self::Label => "label",
             Self::Image => "image",
             Self::Canvas => "canvas",
+            Self::Color => "color",
             Self::Button => "button",
             Self::Toggle => "toggle",
             Self::Check => "check",
@@ -270,6 +273,17 @@ pub(crate) struct Surface {
     pub shadow: f32,
     /// A little light from above.
     pub sheen: bool,
+    /// Which picture of the theme takes its place, if there is one.
+    pub kind: Kind,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Kind {
+    /// Always drawn.
+    #[default]
+    Plain,
+    Panel,
+    Popup,
+    Title,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -283,7 +297,8 @@ pub(crate) enum Look {
     /// Lines that break at words.
     Paragraph(Range<u32>, Ink),
     /// Parts of `Scene::runs`.
-    Rich(Range<u32>, Align),
+    /// Its runs, and how many letters can be seen. The last one is on its way.
+    Rich(Range<u32>, Align, f32),
     /// The text of a field, with cursor and selection. The last is the text shown when it is empty.
     Edit {
         text: Range<u32>,
@@ -298,6 +313,8 @@ pub(crate) enum Look {
     Canvas(u32),
     /// The line of a slider.
     Track {
+        /// Where it was before, or another place worth a mark.
+        mark: Option<f32>,
         part: f32,
         tone: Tone,
     },
@@ -325,7 +342,7 @@ pub(crate) mod is {
     /// Can be clicked.
     pub const ACTIVE: u32 = 1 << 2;
     pub const DISABLED: u32 = 1 << 3;
-    /// Never takes keys or a gamepad: part of a HUD.
+    /// Never takes keys or a gamepad: part of a HUD, or only for the pointer.
     pub const PASSIVE: u32 = 1 << 4;
     /// Left and right change the value.
     pub const ADJUST: u32 = 1 << 5;
@@ -391,6 +408,7 @@ pub(crate) enum Holds {
     },
     /// Its own text.
     Text,
+    Color(Color),
     /// How many rows.
     Count(u32),
 }
@@ -462,4 +480,13 @@ pub(crate) struct Piece {
     pub ink: Ink,
     /// Drawn as a key.
     pub key: bool,
+    pub sway: Sway,
+}
+/// How the letters of a run move.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Sway {
+    #[default]
+    Still,
+    Waves,
+    Shakes,
 }

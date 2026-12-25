@@ -12,6 +12,8 @@ pub struct Theme {
     pub radius: Radius,
     pub states: States,
     pub motion: Motion,
+    #[reflect(added)]
+    pub pictures: Pictures,
 }
 
 #[derive(Clone, Debug, PartialEq, Reflect)]
@@ -170,6 +172,103 @@ pub struct Motion {
 impl Default for Motion {
     fn default() -> Self {
         Self { change: 0.11, enter: 0.16, tooltip: 0.45, toast: 3.5 }
+    }
+}
+
+/// Parts of one image in place of the surfaces that are drawn. What is not named here is drawn as before, in the
+/// colours, which also say which text can be read: let them fit to the pictures.
+#[derive(Clone, Debug, PartialEq, Reflect)]
+#[reflect(default)]
+pub struct Pictures {
+    /// Below `assets`, such as `sprites/ui/wood.webp`. Without one all others count for nothing.
+    pub image: String,
+    /// Pixels of the image for one of a window that is 720 high. With 2 it is still sharp at 1440.
+    #[reflect(min = 0.1, max = 16)]
+    pub density: f32,
+    /// Panels and dialogs.
+    pub panel: Plate,
+    /// Menus, explanations and messages.
+    pub popup: Plate,
+    /// A ribbon behind the title of a dialog, and behind every `banner`. It is as high as its picture.
+    pub title: Plate,
+    pub button: Plate,
+    pub primary: Plate,
+    pub danger: Plate,
+    /// A white button, for one with a colour of its own.
+    pub colored: Plate,
+    pub field: Plate,
+    pub slot: Plate,
+    /// Over a slot that is chosen.
+    pub chosen: Plate,
+    pub tab: Plate,
+    /// The tab whose page is open.
+    pub tabbed: Plate,
+    /// A box to tick, and over it the same with its tick. `dot` and `switch` are alike.
+    pub tick: Plate,
+    pub ticked: Plate,
+    pub dot: Plate,
+    pub dotted: Plate,
+    pub switch: Plate,
+    pub switched: Plate,
+    /// What one moves in a slider and in a switch.
+    pub knob: Plate,
+    /// Behind the filled part of a bar and a slider.
+    pub track: Plate,
+    /// The filled part, in white: it takes the colour of the bar.
+    pub fill: Plate,
+}
+impl Default for Pictures {
+    fn default() -> Self {
+        let none = Plate::default();
+        Self {
+            image: String::new(),
+            density: 2.,
+            panel: none,
+            popup: none,
+            title: none,
+            button: none,
+            primary: none,
+            danger: none,
+            colored: none,
+            field: none,
+            slot: none,
+            chosen: none,
+            tab: none,
+            tabbed: none,
+            tick: none,
+            ticked: none,
+            dot: none,
+            dotted: none,
+            switch: none,
+            switched: none,
+            knob: none,
+            track: none,
+            fill: none,
+        }
+    }
+}
+
+/// A part of the image that fits to every size: its corners stay as they are, and what is between them is stretched.
+/// All in pixels of the image, in the order left, top, right, bottom.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Reflect)]
+#[reflect(default)]
+pub struct Plate {
+    /// Its place: left, top, width, height.
+    pub at: [f32; 4],
+    /// How wide the edges are that are not stretched.
+    pub edge: [f32; 4],
+    /// How far it reaches over the widget, such as with an ornament. Less than 0 is inside of it.
+    pub out: [f32; 4],
+    /// The left upper corner of the same part as it looks under the pointer. It fades in. Without one it gets lighter.
+    pub over: Option<[f32; 2]>,
+    /// The same for while it is pressed. Without one it gets darker.
+    pub down: Option<[f32; 2]>,
+    /// What a text on it stands on, if that is not the colour that the theme has for it.
+    pub color: Option<Color>,
+}
+impl Plate {
+    pub(crate) fn is_there(&self) -> bool {
+        self.at[2] > 0. && self.at[3] > 0.
     }
 }
 
