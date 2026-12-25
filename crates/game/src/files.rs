@@ -10,8 +10,8 @@ struct Watched {
     table: Option<&'static dyn Reload>,
 }
 
-/// The tuning tables, `input.toml`, the scenes, the effects and the graphs of animations. Looking costs a few microseconds for each file, so it needs no thread,
-/// and a change is there before the next tick that somebody asks for.
+/// The tuning tables, `input.toml`, the scenes, the effects, the music and the graphs of animations. Looking costs a few
+/// microseconds for each file, so it needs no thread, and a change is there before the next tick that somebody asks for.
 pub struct Files {
     watched: Vec<Watched>,
     looked: Instant,
@@ -20,6 +20,8 @@ pub struct Files {
     bindings: bool,
     /// The folder with the scene files, and all of them with their time and length.
     assets: Option<PathBuf>,
+    /// Those of the game's own kinds of files, see `Types::files`.
+    folders: Vec<(&'static str, &'static str)>,
     scenes: Vec<Stamp>,
     texts: Vec<Stamp>,
     /// Whoever takes them over sets these back.
@@ -28,6 +30,8 @@ pub struct Files {
     /// How long nothing has to happen until every step looks again: longer than between two ticks that are
     /// computed one after the other.
     pub pause: Duration,
+    /// Runs before the files are read, see [`run_in`](crate::run_in).
+    pub prepare: fn(),
 }
 
 type Stamp = (PathBuf, Option<SystemTime>, u64);
@@ -38,24 +42,41 @@ fn changed(file: &Path) -> Option<SystemTime> {
     std::fs::metadata(file).and_then(|data| data.modified()).ok()
 }
 
-fn stamps(assets: &Path, folders: [&str; 2]) -> Vec<Stamp> {
+/// Folders, each with the ending of the files in it that count.
+type Folders = [(&'static str, &'static str)];
+
+fn stamps(assets: &Path, folders: &Folders) -> Vec<Stamp> {
     let mut found = Vec::new();
-    for folder in folders {
-        walk(&assets.join(folder), 8, &mut |path, data| found.push((path.into(), data.modified().ok(), data.len())));
+    for (folder, ending) in folders {
+        let mut visit = |path: &Path, data: &std::fs::Metadata| {
+            found.push((path.into(), data.modified().ok(), data.len()));
+        };
+        walk(&assets.join(folder), 8, ending, &mut visit);
     }
     found.sort();
     found
 }
 /// The scene files as `agentengine_scene` finds them.
 fn scenes(assets: &Path) -> Vec<Stamp> {
-    let mut found = stamps(assets, ["scenes", "prefabs"]);
+    let mut found = stamps(assets, &[("scenes", "toml"), ("prefabs", "toml")]);
     if let Ok(data) = std::fs::metadata(assets.join("values.toml")) {
         found.push((assets.join("values.toml"), data.modified().ok(), data.len()));
     }
     found
 }
-fn texts(assets: &Path) -> Vec<Stamp> {
-    stamps(assets, [crate::effects::FOLDER, crate::figures::FOLDER])
+fn texts(assets: &Path, own: &Folders) -> Vec<Stamp> {
+    use crate::{effects, figures, ground, materials, sound};
+    let all = [effects::FOLDER, figures::FOLDER, sound::MUSIC, ground::FOLDER, materials::FOLDER];
+    stamps(assets, &[&all.map(|folder| (folder, "toml")), own].concat())
+}
+
+/// Take over the tables alone, and say whether there was one. [`Files::read`] tells of their mistakes.
+pub fn read_tables(root: &Path, tables: &[&'static dyn Reload]) -> bool {
+    let read = |table: &&dyn Reload| {
+        let text = std::fs::read_to_string(root.join(table.path()));
+        text.is_ok_and(|text| table.replace(&text).is_ok())
+    };
+    cfg!(not(feature = "packaged")) && tables.iter().filter(|table| read(table)).count() > 0
 }
 
 impl Files {
@@ -73,11 +94,13 @@ impl Files {
             seen: now,
             bindings: true,
             scenes: assets.as_deref().map(scenes).unwrap_or_default(),
-            texts: assets.as_deref().map(texts).unwrap_or_default(),
+            texts: assets.as_deref().map(|assets| texts(assets, &[])).unwrap_or_default(),
+            folders: Vec::new(),
             assets,
             scenes_changed: false,
             texts_changed: false,
             pause: Duration::from_millis(4),
+            prepare: || (),
         }
     }
     /// For somebody who must not see changes.
@@ -89,12 +112,20 @@ impl Files {
             seen: now,
             bindings: false,
             assets: None,
+            folders: Vec::new(),
             scenes: Vec::new(),
             texts: Vec::new(),
             scenes_changed: false,
             texts_changed: false,
             pause: OFTEN,
+            prepare: || (),
         }
+    }
+
+    /// Watch the files of these folders below `assets` too, with their endings. Somebody has just read them.
+    pub fn watch(&mut self, folders: Vec<(&'static str, &'static str)>) {
+        self.folders = folders;
+        self.texts = self.assets.as_deref().map(|assets| texts(assets, &self.folders)).unwrap_or_default();
     }
 
     /// Take over what has changed. A file with a mistake is told, and the old values stay.
@@ -105,19 +136,22 @@ impl Files {
         if !paused && now.duration_since(self.looked) < OFTEN {
             return Vec::new();
         }
-        self.looked = now;
-        self.read(false)
+        let faults = self.read(false);
+        // With a thousand files that takes longer than a tick, and is no pause.
+        (self.seen, self.looked) = (Instant::now(), Instant::now());
+        faults
     }
 
     /// Read all or only the changed files.
     pub fn read(&mut self, all: bool) -> Vec<Fault> {
+        (self.prepare)();
         let mut faults = Vec::new();
         if let Some(assets) = &self.assets {
             let now = scenes(assets);
             if now != self.scenes {
                 (self.scenes, self.scenes_changed) = (now, true);
             }
-            let now = texts(assets);
+            let now = texts(assets, &self.folders);
             if now != self.texts {
                 (self.texts, self.texts_changed) = (now, true);
             }

@@ -206,3 +206,155 @@ fn a_flat_world_is_heard_from_the_middle_of_the_picture() {
     assert!(left["side"] == "left" && left["loud"].as_f64() < near["loud"].as_f64(), "{left}");
     assert!(hit["side"] == "right" && hit["by"] == "box" && hit["ticks_ago"].as_u64() < Some(60), "{hit}");
 }
+
+/// Files of a tenth of a second, which nobody has to listen to.
+fn files(root: &Path, names: &[&str]) {
+    names.iter().for_each(|name| write(root, name, crate::sound::wav(8000, &[900; 800])));
+}
+/// Which file each sound of the log has taken.
+fn taken(host: &Host<Parts>) -> Vec<(String, String)> {
+    let log = host.session.log(Tick(0)).into_iter().filter(|(_, event)| event["sound"].is_string());
+    let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
+    log.map(|(_, event)| (text(&event["sound"]), text(&event["file"]))).collect()
+}
+
+#[test]
+fn feet_sound_like_the_ground_and_files_take_turns() {
+    let folder = tempfile::tempdir().unwrap();
+    write(
+        folder.path(),
+        "scenes/main.toml",
+        PERSON.replace("size = [40, 1, 40]\nsolid", "size = [40, 1, 40]\nsurface = \"wood\"\nsolid"),
+    );
+    files(folder.path(), &["feet/step-wood-1.wav", "feet/step-wood-2.wav", "feet/step-wood-3.wav"]);
+    let mut host = host(folder.path());
+    let walk = |host: &mut Host<Parts>, ticks: u32| {
+        for _ in 0..ticks {
+            let world = &mut host.session.state.game.world;
+            let entity = world.find("person").unwrap();
+            world.get_mut::<Character>(entity).unwrap().walk = Vec3::new(3., 0., 0.);
+            step(host, 1);
+        }
+    };
+    walk(&mut host, 240);
+    let all = taken(&host);
+    assert!(all.len() > 8 && all.iter().all(|(name, _)| name == "step-wood"), "{all:?}");
+    assert!(all.windows(2).all(|pair| pair[0].1 != pair[1].1) && all[0].1.starts_with("feet/step-wood-"), "{all:?}");
+    // The same game takes the same files.
+    let mut again = super::host(folder.path());
+    walk(&mut again, 240);
+    assert_eq!(taken(&again), all);
+
+    // The engine has a step for snow, nobody has one for cheese, and only a file has a landing on snow.
+    let surface = |host: &mut Host<Parts>, name: &str| {
+        let world = &mut host.session.state.game.world;
+        let ground = world.find("ground").unwrap();
+        world.get_mut::<crate::Surface>(ground).unwrap().0 = name.into();
+        let from = taken(host).len();
+        walk(host, 60);
+        let new = taken(host).split_off(from);
+        assert!(!new.is_empty() && new.iter().all(|one| *one == new[0]), "{new:?}");
+        new[0].0.clone()
+    };
+    assert_eq!([surface(&mut host, "snow"), surface(&mut host, "cheese")], ["step-snow", "step"]);
+
+    // Whoever jumps has left the ground, and still sounds like it.
+    files(folder.path(), &["feet/jump-cheese-1.wav"]);
+    let mut host = super::host(folder.path());
+    surface(&mut host, "cheese");
+    let world = &mut host.session.state.game.world;
+    let person = world.find("person").unwrap();
+    world.get_mut::<Character>(person).unwrap().jump = 4.;
+    step(&mut host, 2);
+    assert_eq!(taken(&host).last().unwrap().0, "jump-cheese");
+    assert_eq!(faults(&host).iter().filter(|text| *text != "null").count(), 0, "{:?}", faults(&host));
+}
+
+/// A cellar with a door to a cave, and a bell in each. The ear is that of the player, not of the camera.
+const CELLAR: &str = r#"
+[entities.eye]
+at = [0, 2, 30]
+camera = {}
+[entities.sky]
+sky = { mood = "day" }
+hearing = { ear = "player" }
+music = { name = "deep", heat = 0.75 }
+[entities.player]
+at = [0, 1.5, 0]
+[entities.cellar]
+at = [0, 2, 0]
+room = { size = [8, 4, 8], kind = "small_room", edge = 0.5 }
+[entities.cave]
+at = [14, 2, 0]
+room = { size = [20, 4, 30], kind = "cave", edge = 0.5 }
+[entities.wall]
+at = [4, 2, 0]
+mesh.box.size = [0.5, 20, 40]
+solid = {}
+[entities.near]
+at = [2, 1, 0]
+sound = { file = "bell", range = 60 }
+[entities.far]
+at = [8, 1, 0]
+sound = { file = "bell", range = 60 }
+"#;
+
+#[test]
+fn who_cannot_hear_reads_rooms_walls_and_layers() {
+    let folder = tempfile::tempdir().unwrap();
+    write(folder.path(), "scenes/main.toml", CELLAR);
+    files(folder.path(), &["bell-1.wav", "bell-2.wav", "music/low.wav", "music/drums.wav", "music/choir.wav"]);
+    let piece = "tempo = 90\n[layers.low]\nfile = \"low.wav\"\n[layers.drums]\nfile = \"drums.wav\"\nheat = [0.5, 1]\n\
+                 [layers.choir]\nfile = \"music/choir.wav\"\nheat = [0.9, 1]\n";
+    write(folder.path(), "music/deep.toml", piece);
+    let mut host = host(folder.path());
+    step(&mut host, 2);
+    let before = host.session.hash();
+    let seen = host.inspect(&Shot::new(SMALL), 40).unwrap();
+    let all = seen["sounds"].as_array().unwrap();
+    let by = |name: &str| all.iter().find(|one| one["by"] == name).unwrap_or_else(|| panic!("{all:?}")).clone();
+    let (near, far) = (by("near"), by("far"));
+    assert!(near.get("muffled").is_none() && far["muffled"].as_f64() > Some(0.8), "{near} {far}");
+    let loud = |one: &Value| one["loud"].as_f64().unwrap();
+    assert!(loud(&far) < loud(&near) * 0.4, "{near} {far}");
+    let music = all.iter().find(|one| one["music"] == "deep").unwrap();
+    assert_eq!((&music["heat"], &music["layers"]), (&json!(0.75), &json!({"low": 1.0, "drums": 0.5, "choir": 0.0})));
+    let echo = seen["echo"].as_array().unwrap();
+    assert!(echo.len() == 1 && echo[0]["room"] == "cellar" && echo[0]["part"] == 1., "{echo:?}");
+    // In the door both are heard.
+    let world = &mut host.session.state.game.world;
+    let player = world.find("player").unwrap();
+    world.get_mut::<Transform>(player).unwrap().position.x = 4.;
+    let echo = host.inspect(&Shot::new(SMALL), 40).unwrap()["echo"].clone();
+    assert!(echo[0]["part"] == 0.5 && echo[1]["part"].as_f64() > Some(0.2) && echo[1]["room"] == "cave", "{echo}");
+    host.session.state.game.world.get_mut::<Transform>(player).unwrap().position.x = 0.;
+    assert_eq!(host.session.hash(), before, "to ask what is heard changes nothing");
+    assert_eq!(faults(&host).iter().filter(|text| *text != "null").count(), 0, "{:?}", faults(&host));
+}
+
+#[test]
+fn mistakes_in_music_are_told_with_their_line() {
+    let folder = tempfile::tempdir().unwrap();
+    let scene = "[entities.sky]\nmusic = { name = \"forst\" }";
+    write(folder.path(), "scenes/main.toml", scene);
+    files(folder.path(), &["music/calm.wav", "music/drums.wav"]);
+    write(folder.path(), "music/short.wav", crate::sound::wav(8000, &[900; 400]));
+    let piece = |more: &str| format!("tempo = 90\n[layers.calm]\nfile = \"calm.wav\"\n{more}");
+    write(folder.path(), "music/forest.toml", piece(""));
+    let mut host = host(folder.path());
+    step(&mut host, 1);
+    let told = |host: &Host<Parts>| faults(host).into_iter().filter(|text| text != "null").collect::<Vec<_>>();
+    let all = told(&host);
+    assert!(all.len() == 1 && all[0].contains("`forst`") && all[0].contains("`forest`"), "{all:?}");
+
+    let wrong = piece(
+        "[layers.drums]\nfile = \"short.wav\"\nheat = [0.6, 0.3]\n[layers.choir]\nfile = \"chior.wav\"\nvolum = 1\n",
+    );
+    write(folder.path(), "music/forest.toml", wrong);
+    write(folder.path(), "scenes/main.toml", scene.replace("forst", "forest"));
+    let faults = host.reload();
+    let text = faults.iter().map(|fault| fault.to_string()).collect::<Vec<_>>().join("\n");
+    for wanted in ["forest.toml:5", "drift apart", "forest.toml:6", "[0.6, 0.3]", "chior.wav", "`volum`"] {
+        assert!(text.contains(wanted), "no `{wanted}` in\n{text}");
+    }
+}

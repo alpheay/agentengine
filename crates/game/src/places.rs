@@ -1,6 +1,7 @@
 //! Where entities are between two ticks.
 use agentengine_core::Transform3D;
 use agentengine_world::{Entity, Transform, Transform2, World};
+use std::cell::Cell;
 
 /// The transforms of the tick before. Pictures of a window are drawn between two ticks, so that motion is
 /// smooth on a screen of any speed. Without them everything is where the last tick has put it.
@@ -8,6 +9,9 @@ use agentengine_world::{Entity, Transform, Transform2, World};
 pub struct Places {
     space: Vec<Option<(Entity, Transform)>>,
     flat: Vec<Option<(Entity, Transform2)>>,
+    /// The camera that follows somebody, where it is in the picture that is made now. It knows more of the mouse than
+    /// the ticks, and what hangs on it moves with it.
+    pub camera: Cell<Option<(Entity, Transform3D)>>,
 }
 
 fn fill<T: Copy>(list: &mut Vec<Option<(Entity, T)>>, all: impl Iterator<Item = (Entity, T)>) {
@@ -64,9 +68,17 @@ impl Places {
         }
     }
     pub fn global(&self, world: &World, entity: Entity, weight: f64) -> Transform3D {
+        let camera = self.camera.get();
+        let moved = |entity: Entity| camera.filter(|(own, _)| *own == entity).map(|(_, place)| place);
+        if let Some(place) = moved(entity) {
+            return place;
+        }
         let mut place = self.local(world, entity, weight).matrix();
         let mut above = world.parent(entity);
         while let Some(parent) = above {
+            if let Some(above) = moved(parent) {
+                return above * place;
+            }
             place = self.local(world, parent, weight).matrix() * place;
             above = world.parent(parent);
         }

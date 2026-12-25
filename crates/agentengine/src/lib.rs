@@ -14,6 +14,8 @@ pub use agentengine_canvas as canvas;
 pub use agentengine_game as game;
 #[cfg(feature = "gpu")]
 pub use agentengine_gpu as gpu;
+#[cfg(feature = "land")]
+pub use agentengine_land as land;
 #[cfg(feature = "nav")]
 pub use agentengine_nav as nav;
 #[cfg(feature = "particles")]

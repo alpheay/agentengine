@@ -21,14 +21,11 @@ impl Game for Hop {
     const NAME: &str = "hop";
     type Command = Command;
 
-    fn settings(settings: &mut Settings) {
-        settings.bindings.axis("right", ["a/d", "pad left x"]).axis("ahead", ["s/w", "pad left y"]);
-    }
     fn new(start: &mut Start) -> Result<Self> {
         Ok(Self { world: start.load("main")?, physics: Physics::new() }) // assets/scenes/main.toml
     }
     fn controls(&self, input: &Controls, send: &mut Vec<Command>) {
-        let Vec2 { x, y } = input.vector("right", "ahead");
+        let Vec2 { x, y } = input.vector("a/d", "s/w"); // Or names from `fn settings`, with a stick too.
         send.push(Command::Walk { x, y });
     }
     fn step(&mut self, step: &mut Step<Command>) {
@@ -44,48 +41,50 @@ impl Game for Hop {
 fn main() { agentengine_game::run::<Hop>() }
 ```
 
-`agentengine new NAME` writes such a game with a level, tests and instructions for agents, `--flat` one in two
-dimensions. [docs/Interface.md](../../docs/Interface.md) shows the calls that most games need, from settings to tests.
-
-A camera that the mouse turns is a [`View`](src/view.rs) in the state. The window waits for the screen before it reads
-the mouse, and each picture shows all of its motion so far, so the view follows the hand and does not tremble.
-`cargo run -- --export dist` builds a game for players, with all files in one pack and without the socket. You sign it.
+`agentengine new NAME` writes such a game, `--flat` a flat one. [docs/Interface.md](../../docs/Interface.md) has the
+calls of most games. A camera in space is a [`rig`](src/rig.rs) in the scene or a [`View`](src/view.rs) that the game
+moves: both follow the hand. `ui.keys()` and `ui.preferences(..)` are a page with settings, `step.keep` is for progress:
+[docs/Player.md](../../docs/Player.md). `fn playtest` tells bots what counts: [docs/Playtest.md](../../docs/Playtest.md).
+F1 has [sliders](../../docs/Tuning.md) for all values. `cargo run -- --export dist` builds it for players.
 
 ## What a scene file does alone
 
 `describe` has all components, `describe assets` all built-in files, `describe Step` what code calls, `describe keys`.
 
 - `mesh`, `material`, `light`, `sky`, `camera`, flat `shape2`, `sprite`, `text2`, `tilemap`, `light2`, `camera2`. A
-  model keeps the materials of its file, with holes and glass.
-- `solid = {}` gives a collider in the form of what is drawn. `body`, `character`, `joint` need `step.physics`, flat
-  ones `step.physics2`. The log names a line that is missing.
+  model keeps its own materials. `material = "oak"` is `assets/materials/oak.toml`. More than 8 lamps: `sky.lamps`.
+- [Surfaces](Surfaces.md): skies, colors, materials, `sway`, `water`. `describe land`: `terrain`, `grass`, `decal`.
+- `rig = { kind = "behind", target = "player" }` beside a `camera` follows and stays out of walls, and `rig.fades = 1`
+  fades what hides the player. Kinds: `eyes top side orbit free still`, in `examples/cameras.rs`. `Gaze` is the mouse.
+- `solid = {}` is a collider in the form of what is drawn. `body`, `character`, `joint` need `step.physics` or `physics2`.
 - A `walker` with a goal needs `step.navigate` before that, or `step.navigate2` in a flat world seen from above. It goes
   around whatever is solid, and around bodies that move. `link = { to = [0, 3, -1] }` is a ladder, a jump or a door, and
-  `area = { size = [6, 2, 3], cost = 5 }` is mud, or a road below 1, or closed with `inf`.
-- `animator = { model = "mannequin", graph = "person" }` moves as the `character` of its entity does. A part with
-  `attached.bone = "hand.r"` is held. `emitter.effect = "fire"` burns, in a flat world over all or over a `layer`.
-- `sound = { file = "fire", volume = 0.5 }` goes on at its entity, or everywhere if that has no place, as music does.
-  `sounds = {}` makes steps, jumps, landings and hits heard, each as loud as it is hard.
-- Files are `assets/{scenes,prefabs,effects,animations}/*.toml`, `assets/values.toml`, art below `assets`, `input.toml`
-  for keys, and those of `Tuning` values. The running game takes a change of any of them over.
+  `area = { size = [6, 2, 3], cost = 5 }` is mud, or a road below 1, or closed with `inf`. Flat worlds take no `link`.
+- `animator = { model = "mannequin", graph = "person" }` moves as the `character` of its entity does, see `describe
+  graphs`. [`turns`, `feet`, `build` and `look`](../animation/Moving.md) say where it looks and how it stands, its build
+  and colors. A part with `attached.bone = "hand.r"` is held, and `trail = {}` shows its strikes. An `emitter` burns.
+- `sound = { file = "fire", volume = 0.5 }` goes on at its entity, or everywhere if that has no place. `sounds = {}` makes
+  steps, jumps, landings and hits heard, each as loud as it is hard. `room`, `hearing`, `surface` and `music` let them
+  know the place: echoes, walls, steps on wood, layers that follow a fight. [docs/Sound.md](../../docs/Sound.md).
+- Files are `assets/{scenes,prefabs,effects,decals,animations}/*.toml`, `assets/values.toml`, art below `assets`,
+  `input.toml` for keys, and those of `Tuning` values. The running game takes a change of any of them over.
 
 ## What agents ask
 
 All verbs of `agentengine-remote`, `ui` and `act`, and: `inspect` (what is visible, where, how much, what hides it, and
 what is heard; `at = [x, y]` for one point), `press`, `hold`, `release`, `axis`, `point`, `controls`, `particles`,
-`restart`, `marks`. Views of `shot` and `sheet`: `game`, `game+30` (30 ticks later), `all`, `top`, `front`, … or `eye`
-and `target`, and `effect:fire`, `prefab:coin`, `model:fox`: only that, on a plain ground, an effect in eight moments.
-Overlays: `names bounds axes physics nav bones lights grid`, flat `cells collision`. In a window F3 shows them, F8 is
-slow, F9 stands still, F10 is one tick, F11 the whole screen, F12 a picture. `--help` lists the arguments.
+`player`, `restart`, `marks`, `motion`, `critic`, `drawn` (triangles, draw calls). Views of `shot` and `sheet`: `game`,
+`game+30` (30 ticks later), `all`, `top`, `front`, … or `eye` and `target`, and `effect:fire`, `prefab:coin`: only that,
+on a plain ground. Overlays: `names bounds axes physics nav bones lights grid`, flat `cells collision`. In a window F3
+shows them, F8 is slow, F9 stands still, F10 is one tick, F11 the whole screen, F12 a picture. `--help` tells more.
 
 ## Invariants
 
 - The state changes only in `step`, by commands. `controls`, `ui` and `draw` borrow it, so a recording holds all. A
   `press` of an agent goes the way of a key. A panic leaves a recording and the state before it in `.x/crash`.
-- A picture depends on the state alone, so equal ticks give equal pixels, in a window of any size and without one. The
-  test `a_window_shows_what_a_shot_says` reads a real window. Particles also need the way of their emitters, of which
-  the last 600 ticks are kept. Sounds, the log and marks are told by a step and are not in the state.
-- Limits: walkers in a flat world take no `link`.
+- A picture depends on the state, and on the settings of the player, who is new without a window. So equal ticks give
+  equal pixels, in a window too. Particles also need the way of their emitters, of which 600 ticks are kept. Sounds,
+  rumble, the log and marks are told by a step and are in no state.
 
 ## Speed
 
@@ -94,6 +93,7 @@ slow, F9 stands still, F10 is one tick, F11 the whole screen, F12 a picture. `--
 | `examples/marble.rs` in release: start to the first answer, to the first picture | 9 ms, 86 ms |
 | one tick and its picture; ticks per second without pictures | 8.6 ms; 1.7 million |
 | a new game in its dev build, 5000 solid boxes and a figure: one tick | 0.65 ms |
+| a `rig` between 400 houses: one tick, at most; one picture | 0.03 ms, 0.18 ms; 0.001 ms |
 | 400 crates in the way of walkers, 4 times a second; when 350 of them come to rest | 0.4 ms; 8.6 ms |
 | `agentengine`: edit of a scene file to a picture, in space and flat | 55 ms, 30 ms |
 | edit of the code to a picture in the same situation, with build and start | 1.4 s |

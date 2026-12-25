@@ -39,6 +39,7 @@ agentengine-particles.workspace = true
 agentengine-animation.workspace = true
 agentengine-sprite.workspace = true
 agentengine-nav.workspace = true
+agentengine-land.workspace = true
 # Not from the workspace, which would take both dimensions.
 agentengine-physics = { path = "../physics", optional = true, default-features = false }
 agentengine-remote = { workspace = true, optional = true, features = ["server"] }
@@ -56,6 +57,14 @@ test = true
 
 [[example]]
 name = "bricks"
+test = true
+
+[[example]]
+name = "cameras"
+test = true
+
+[[example]]
+name = "yard"
 test = true
 
 # The whole program, in a process of its own.

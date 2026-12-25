@@ -1,7 +1,7 @@
 //! What the simulation answers between two ticks.
 use super::Status;
-use super::port::{Inbox, Request};
-use crate::Compare;
+use super::port::{Inbox, Request, short};
+use crate::{Compare, Meant};
 use agentengine_core::{Fault, Result, Tick};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeSet, VecDeque};
@@ -65,6 +65,12 @@ pub trait SimSide {
         self.state(path)
     }
 
+    /// What a client has written to compare with the parts at a path, as [`state`](Self::state) writes it, such as `you`
+    /// for `You`. A fault if it can never be there. `compare` is one that [asks for the same](Compare::is_for_same).
+    fn meant(&self, _path: &str, _compare: Compare, text: &str) -> Result<Meant> {
+        Ok(Meant { text: text.to_owned(), variant: false })
+    }
+
     /// The types of commands and state with their comments and limits, for somebody who has not
     /// read the code. `about` is the name of a type or a part of it. Empty is everything.
     fn describe(&self, _about: &str) -> Result<String> {
@@ -90,8 +96,20 @@ pub trait SimSide {
     /// Start to record commands and hashes from the present state.
     fn record(&mut self) -> Result<()>;
 
+    /// How it stands in the game that is recorded: `{"end": "won", "end_since": 812}`, or `running` or `lost`. Null when
+    /// the game says nothing of it.
+    fn standing(&self) -> Value {
+        Value::Null
+    }
+
     /// End the recording and return the replay file.
     fn finish(&mut self) -> Result<Vec<u8>>;
+
+    /// What has changed the state since [`record`](Self::record) besides commands and the verbs `set`, `scenario` and
+    /// `load`, such as a panel in the window. The recording is then marked, because it does not lead there.
+    fn astray(&self) -> Option<String> {
+        None
+    }
 
     /// What happened after a tick, oldest first, as far as the game remembers.
     fn log(&self, since: Tick) -> Vec<(Tick, Value)>;
@@ -144,6 +162,8 @@ struct Job {
     done: u64,
     most: u64,
     until: Option<Until>,
+    /// What ends it before that. The client hears which of them it was.
+    unless: Vec<Until>,
     /// The client wants to hear how far it is after this time.
     patience: Option<Duration>,
     began: Option<Instant>,
@@ -154,7 +174,9 @@ struct Job {
 struct Until {
     path: String,
     compare: Compare,
-    value: String,
+    text: String,
+    /// What the text means there. `None` as long as nothing is there that could tell.
+    value: Option<Meant>,
 }
 
 struct Recording {
@@ -164,8 +186,9 @@ struct Recording {
 }
 
 impl SimPort {
-    pub(super) const VERBS: [&str; 17] = [
+    pub(super) const VERBS: [&str; 18] = [
         "state",
+        "meant",
         "set",
         "hash",
         "pause",
@@ -241,15 +264,25 @@ impl SimPort {
     fn handle(&mut self, request: Request, game: &mut impl SimSide) {
         let result = match request.verb.as_str() {
             "step" | "until" => match Job::read(&request, game) {
-                Ok((most, until)) => {
+                Ok((most, until, unless)) => {
                     self.held = true;
                     let patience = request.args()["ms"].as_u64().map(Duration::from_millis);
                     let soft = request.args()["soft"] == true;
-                    return self.jobs.push_back(Job { request, done: 0, most, until, patience, began: None, soft });
+                    return self.jobs.push_back(Job {
+                        request,
+                        done: 0,
+                        most,
+                        until,
+                        unless,
+                        patience,
+                        began: None,
+                        soft,
+                    });
                 }
                 Err(fault) => Err(fault),
             },
             "state" => state(&request, game),
+            "meant" => meant(&request, game).map(|(_, meant)| json!({"text": meant.text, "variant": meant.variant})),
             "hash" => Ok(format!("{:016x}", game.hash()).into()),
             "set" => self.set(&request, game),
             "pause" | "resume" => {
@@ -335,11 +368,21 @@ impl SimPort {
                 let file = given.or_else(|| recording.file.clone());
                 let file = file.ok_or_else(|| Fault::new("the recording needs a file").fix("name one with `stop`"))?;
                 unused(&file)?;
+                let standing = game.standing();
+                if request.args()["won"] == true && standing["end"] != "won" {
+                    self.recording = None;
+                    game.finish()?;
+                    return Err(not_won(&standing, game.tick()));
+                }
                 // It is over, also when the game has nothing to show for it.
-                let edited = self.recording.take().and_then(|recording| recording.edited);
+                let edited = self.recording.take().and_then(|recording| recording.edited).or_else(|| game.astray());
                 let replay = game.finish()?;
                 save(&file, &replay, edited.as_deref()).map_err(|e| Fault::from(e).at(file.to_string_lossy(), 0))?;
-                Ok(json!({"file": file.to_string_lossy(), "bytes": replay.len(), "edited": edited}))
+                let mut answer = json!({"file": file.to_string_lossy(), "bytes": replay.len(), "edited": edited});
+                if let (Some(answer), Some(standing)) = (answer.as_object_mut(), standing.as_object()) {
+                    answer.extend(standing.clone());
+                }
+                Ok(answer)
             }
             ("stop", None) => Err(Fault::new("no recording is running")),
             ("ask", running) => Ok(json!({"running": running.is_some()})),
@@ -389,24 +432,13 @@ impl SimPort {
 
 impl Job {
     /// The most ticks that the work may take, and what ends it before.
-    fn read(request: &Request, game: &impl SimSide) -> Result<(u64, Option<Until>)> {
+    fn read(request: &Request, game: &impl SimSide) -> Result<(u64, Option<Until>, Vec<Until>)> {
         if request.verb == "step" {
-            return Ok((request.whole("count")?, None));
+            return Ok((request.whole("count")?, None, Vec::new()));
         }
-        let until = Until {
-            path: request.path("path")?.to_owned(),
-            compare: compare(request.text("compare")?)?,
-            value: request.args()["value"].as_str().unwrap_or_default().to_owned(),
-        };
-        if !until.compare.is_alone() {
-            request.text("value")?;
-        }
-        // A wrong path should not cost all the ticks. One with a star may still
-        // come into being, and so may what the client waits for.
-        if until.compare != Compare::There {
-            game.state(&until.path)?;
-        }
-        Ok((request.whole("max")?, Some(until)))
+        let until = Until::read(request.args(), game)?;
+        let unless = request.args()["unless"].as_array().into_iter().flatten();
+        Ok((request.whole("max")?, Some(until), unless.map(|one| Until::read(one, game)).collect::<Result<_>>()?))
     }
 
     /// `None` while there are ticks to compute.
@@ -414,22 +446,24 @@ impl Job {
         let Some(until) = &self.until else {
             return (self.done >= self.most).then(|| Ok(json!({"steps": self.done})));
         };
-        // A part can disappear, and come back.
-        let parts = game.state(&until.path).unwrap_or_default();
-        if parts.is_empty() && until.compare == Compare::Gone {
-            return Some(Ok(json!({"steps": self.done, "path": until.path, "value": null})));
-        }
-        for (path, value) in &parts {
-            match until.compare.fits(value, &until.value) {
-                Ok(true) => return Some(Ok(json!({"steps": self.done, "path": path, "value": value}))),
-                Ok(false) => {}
-                Err(cause) => return Some(Err(Fault::new(format!("{path}: {cause}")))),
+        for (i, one) in std::iter::once(until).chain(&self.unless).enumerate() {
+            match one.found(game) {
+                Ok(Some((path, value))) => {
+                    let mut answer = json!({"steps": self.done, "path": path, "value": value});
+                    if i > 0 {
+                        answer["unless"] = (i - 1).into();
+                    }
+                    return Some(Ok(answer));
+                }
+                Ok(None) => {}
+                Err(fault) => return Some(Err(fault)),
             }
         }
         (self.done >= self.most).then(|| {
             if self.soft {
                 return Ok(json!({"steps": self.done, "unfinished": true}));
             }
+            let parts = game.state(&until.path).unwrap_or_default();
             let last = match &parts[..] {
                 [] => "nothing is there".to_owned(),
                 [(_, value)] => format!("it is {value}"),
@@ -440,9 +474,78 @@ impl Job {
     }
 }
 
+impl Until {
+    /// A wrong path or value should not cost all the ticks. A path with a star may still come into being, and so may what
+    /// the client waits for, and what is in a part that is empty now.
+    fn read(args: &Value, game: &impl SimSide) -> Result<Self> {
+        let word = |name: &str| args[name].as_str().ok_or_else(|| Fault::new(format!("`until` needs a text `{name}`")));
+        let (path, compare) = (word("path")?, compare(word("compare")?)?);
+        short(path)?;
+        let text = if compare.is_alone() { "" } else { word("value")? };
+        let mut until = Self { path: path.to_owned(), compare, text: text.to_owned(), value: None };
+        let there = if compare == Compare::There { Ok(()) } else { game.state(path).map(|_| ()) };
+        match there.and_then(|()| until.meaning(game)) {
+            Ok(value) => until.value = Some(value),
+            Err(fault) if !is_in_nothing(game, path) => return Err(fault),
+            Err(_) => {}
+        }
+        Ok(until)
+    }
+
+    fn meaning(&self, game: &impl SimSide) -> Result<Meant> {
+        if self.compare.is_for_same() {
+            game.meant(&self.path, self.compare, &self.text)
+        } else {
+            Ok(Meant { text: self.text.clone(), variant: false })
+        }
+    }
+
+    /// The part that fits, if there is one now.
+    fn found(&self, game: &impl SimSide) -> Result<Option<(String, Value)>> {
+        // A part can disappear, and come back.
+        let parts = game.state(&self.path).unwrap_or_default();
+        if parts.is_empty() {
+            return Ok((self.compare == Compare::Gone).then(|| (self.path.clone(), Value::Null)));
+        }
+        let late = if self.value.is_none() { Some(self.meaning(game)?) } else { None };
+        let Some(meant) = late.as_ref().or(self.value.as_ref()) else { return Ok(None) };
+        for (path, value) in parts {
+            if meant.fits(self.compare, &value).map_err(|cause| Fault::new(format!("{path}: {cause}")))? {
+                return Ok(Some((path, value)));
+            }
+        }
+        Ok(None)
+    }
+}
+
+/// Whether a part before the end of a path is empty now, such as the page that nobody has opened yet, or a list that is
+/// still shorter.
+fn is_in_nothing(game: &impl SimSide, path: &str) -> bool {
+    path.match_indices('/').any(|(end, _)| {
+        let is_number = path[end + 1..].split('/').next().is_some_and(|key| key.parse::<usize>().is_ok());
+        let parts = game.state(&path[..end]).unwrap_or_default();
+        !parts.is_empty() && parts.iter().all(|(_, value)| value.is_null() || is_number && value.is_array())
+    })
+}
+
 fn compare(text: &str) -> Result<Compare> {
     Compare::read(text)
         .ok_or_else(|| Fault::new(format!("`{text}` is no comparison")).fix(format!("use {}", Compare::WORDS)))
+}
+
+/// The comparison of a request, and what it compares with.
+fn meant(request: &Request, game: &impl SimSide) -> Result<(Compare, Meant)> {
+    let (path, compare) = (request.path("path")?, compare(request.text("compare")?)?);
+    if compare.is_alone() {
+        return Ok((compare, Meant::default()));
+    }
+    let text = request.text("value")?;
+    let meant = if compare.is_for_same() {
+        game.meant(path, compare, text)?
+    } else {
+        Meant { text: text.to_owned(), variant: false }
+    };
+    Ok((compare, meant))
 }
 
 fn state(request: &Request, game: &impl SimSide) -> Result<Value> {
@@ -508,6 +611,19 @@ fn unused(file: &Path) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// Why this is no recording of a game that is won.
+fn not_won(standing: &Value, now: Tick) -> Fault {
+    let since = standing["end_since"].as_u64().unwrap_or_default();
+    match standing["end"].as_str() {
+        None => Fault::new("the game does not say when it is won, so nothing was recorded")
+            .fix("say it in `Game::playtest`: `bot.won(self.won)`, and `bot.lost(..)`"),
+        Some("running") => Fault::new(format!("the game is not won at tick {}, so nothing was recorded", now.0))
+            .fix("play on until it is: the last step can be an `until`"),
+        Some(end) => Fault::new(format!("the game is {end} at tick {since}, so nothing was recorded"))
+            .fix(format!("look at the way there: `shot` before tick {since}, or `--watch` a value")),
+    }
 }
 
 fn save(file: &Path, replay: &[u8], edited: Option<&str>) -> std::io::Result<()> {

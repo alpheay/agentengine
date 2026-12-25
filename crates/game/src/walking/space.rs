@@ -1,7 +1,7 @@
 //! Walkers in space: the ground is made of colliders that stand still.
 use super::others::goes;
 use super::{OFTEN, WalkArea, WalkLink};
-use crate::physics::{Character, Collider, Physics, Shape};
+use crate::physics::{Character, Collider, Heights, Physics, Shape};
 use agentengine_core::{Aabb, Fault, Result, Vec3};
 use agentengine_nav::{Link, NavMesh, NavSettings, Piece, Walker};
 use agentengine_reflect::{Reflect, StateHash};
@@ -69,7 +69,7 @@ impl Navigation {
             if self.made.get(name) != Some(hash) {
                 let area = world.get::<WalkArea>(*entity).filter(|_| name.ends_with(AREA));
                 let zone = area.map(|area| zone(world, *entity, area));
-                changes.push((name.clone(), zone.or_else(|| physics.surface(*entity).map(piece))));
+                changes.push((name.clone(), zone.or_else(|| ground(physics, *entity))));
             }
         }
         if changes.is_empty() {
@@ -125,10 +125,16 @@ fn zone(world: &World, entity: Entity, area: &WalkArea) -> Piece {
     Piece::zone(Aabb::new(world.global(entity).origin - size / 2., size), &kind(world, entity, area))
 }
 
-fn piece(surface: crate::physics::Surface) -> Piece {
+fn ground(physics: &Physics, entity: Entity) -> Option<Piece> {
+    if let Some(Heights { place, size, columns, mut heights }) = physics.heights(entity) {
+        // A mesh to walk on is not more exact than this, and whole millimetres are short to save.
+        heights.iter_mut().for_each(|height| *height = (*height * 1000.).round() / 1000.);
+        return Some(Piece::heights(place, size, columns, heights));
+    }
+    let surface = physics.surface(entity)?;
     let corners: Vec<u32> = surface.triangles.into_iter().flatten().collect();
     let piece = Piece::triangles(&surface.points, &corners);
-    if surface.solid { piece.solid() } else { piece }
+    Some(if surface.solid { piece.solid() } else { piece })
 }
 
 /// How far the feet of a character are below its origin.

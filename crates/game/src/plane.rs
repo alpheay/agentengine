@@ -42,18 +42,15 @@ pub fn extent(world: &World, art: &Art, size: [u32; 2], only: Option<Entity>) ->
     let look = View2::new(Vec2::ZERO, 100., size);
     let seen = sprite::inspect(&Shot::new(world, art, size).view(look));
     let rects = seen.into_iter().filter(|one| {
-        // Layers of a parallax move with the camera and have no place of their own.
-        let mut above = Some(one.entity);
-        while let Some(entity) = above {
-            if world.has::<Parallax>(entity) {
-                return false;
-            }
-            above = world.parent(entity);
-        }
-        one.sight != Sight::Invisible && only.is_none_or(|top| below(one.entity, top))
+        !is_behind(world, one.entity) && one.sight != Sight::Invisible && only.is_none_or(|top| below(one.entity, top))
     });
     let back = look.matrix().affine_inverse();
     rects.map(|one| back * one.rect).filter(|rect| rect.is_finite()).reduce(Rect2::merge)
+}
+
+/// Layers of a parallax move with the camera and have no place of their own.
+pub(crate) fn is_behind(world: &World, entity: Entity) -> bool {
+    std::iter::successors(Some(entity), |one| world.parent(*one)).any(|one| world.has::<Parallax>(one))
 }
 
 /// See all of a rectangle.
@@ -163,8 +160,11 @@ pub fn pick(shot: &Shot<'_>, at: Vec2) -> Vec<Value> {
 
 /// What a world wants to show and cannot.
 pub fn problems(world: &World, art: &Art) -> Vec<Fault> {
-    let mut faults: Vec<Fault> = sprite::problems(world, art).into_iter().map(Fault::new).collect();
-    faults.extend(art.problems());
+    let mut found = sprite::problems(world, art);
+    // They are among the others as mere text, and here with their files.
+    let mut faults = art.problems();
+    found.retain(|one| !faults.iter().any(|fault| *one == fault.to_string()));
+    faults.extend(found.into_iter().map(Fault::new));
     faults
 }
 

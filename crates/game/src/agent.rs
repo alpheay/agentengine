@@ -6,8 +6,8 @@ use crate::picture::{Shot, encode};
 use crate::view::Sight;
 use agentengine_core::{Fault, Result, Tick, Vec2};
 use agentengine_platform::Input as Event;
-use agentengine_reflect::{Reader, Reflect, Shapes, Value, find, outline, write};
-use agentengine_remote::{Brief, Input, Picture, RenderSide, SimSide};
+use agentengine_reflect::{Reader, Reflect, Shapes, Value, find, meant, outline, write};
+use agentengine_remote::{Brief, Compare, Input, Meant, Picture, RenderSide, SimSide};
 use std::fs::File;
 use std::time::{Duration, Instant};
 
@@ -20,7 +20,7 @@ impl<G: Game> SimSide for Host<G> {
         self.session.tick
     }
     fn step(&mut self) {
-        self.session.step();
+        Host::step(self);
     }
     fn stopped(&self) -> Option<Fault> {
         self.session.broken.clone()
@@ -41,6 +41,10 @@ impl<G: Game> SimSide for Host<G> {
     fn outline(&self, path: &str, depth: usize) -> Result<Vec<(String, Value)>> {
         outline(&self.session.state.game, path, depth)
     }
+    fn meant(&self, path: &str, compare: Compare, text: &str) -> Result<Meant> {
+        let name = meant(&self.session.state.game, path, text, compare == Compare::In)?;
+        Ok(Meant { variant: name.is_some(), text: name.unwrap_or_else(|| text.to_owned()) })
+    }
     fn describe(&self, about: &str) -> Result<String> {
         describe::<G>(self.session.base(), about)
     }
@@ -55,6 +59,10 @@ impl<G: Game> SimSide for Host<G> {
     }
     fn send(&mut self, command: &Value) -> Result<()> {
         let mut reader = Reader::strict();
+        // `send take crate-3` is what somebody writes who does not know its id.
+        if let Some(world) = self.session.state.game.world() {
+            reader = reader.give(world.names());
+        }
         let made = G::Command::from_value(command, &mut reader);
         let problem = reader.finish().err();
         match (made, problem) {
@@ -81,7 +89,19 @@ impl<G: Game> SimSide for Host<G> {
         }
     }
     fn record(&mut self) -> Result<()> {
-        self.session.record()
+        self.session.record()?;
+        self.tune.recorded = None;
+        Ok(())
+    }
+    fn astray(&self) -> Option<String> {
+        self.tune.astray()
+    }
+    fn standing(&self) -> Value {
+        let mut out = Value::Null;
+        if let Some(course) = self.session.course() {
+            course.tell(&mut out);
+        }
+        out
     }
     fn finish(&mut self) -> Result<Vec<u8>> {
         self.session.finish().map(|replay| replay.to_bytes())
@@ -146,6 +166,7 @@ impl<G: Game> RenderSide for Host<G> {
                 self.key(&name, down, None).map(drop)
             }
             Input::Pointer { x, y } => self.pointer(Vec2::new(x as f32, y as f32)),
+            Input::Motion { x, y } => self.turn(Vec2::new(x as f32, y as f32)),
             Input::Wheel { x, y } => {
                 let delta = Vec2::new(x as f32, y as f32);
                 if !self.event(agentengine_ui::Event::Wheel(delta))? {

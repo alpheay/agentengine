@@ -8,7 +8,7 @@ use agentengine_reflect::closest;
 use agentengine_render::Renderer;
 use agentengine_sprite::{PixelPerfect, View2, is_lit};
 use agentengine_world::{Entity, Transform, Transform2, World};
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Where the effects of a game are, below `assets`.
@@ -100,9 +100,23 @@ pub fn mistakes(library: &Library) -> Vec<Fault> {
     }
 }
 
-/// Emitters whose effect does not exist, for somebody who takes no picture.
+/// Whether an effect goes on for ever, as one with `loop` does.
+pub fn is_endless(name: &str, library: &Library) -> bool {
+    let files = library.texts(FOLDER).unwrap_or_default();
+    let own = files.iter().find(|(own, ..)| own == name).map(|(_, _, text)| text.as_str());
+    let text = own.or_else(|| particles::source(name));
+    text.and_then(|text| particles::read("", text).ok()).is_some_and(|effect| effect.r#loop)
+}
+/// Somebody has shown it with `step.effect` all the same.
+pub fn endless(name: &str) -> Fault {
+    Fault::new(format!("warning: the effect `{name}` has no end, and `step.effect` plays it for 10 s"))
+        .fix("say how long with `step.effect_for(world, name, at, 0.5)`")
+}
+
+/// Emitters whose effect does not exist or cannot be read, for somebody who takes no picture.
 pub fn problems(world: &World, library: &Library) -> Vec<Fault> {
-    let mut names: Option<Vec<String>> = None;
+    let mut files: Option<Vec<(String, String, String)>> = None;
+    let (mut read, mut looped) = (BTreeSet::new(), BTreeSet::new());
     let mut faults = Vec::new();
     // A flat game without sprites draws its world by itself, and that is where they are.
     let unseen = crate::stage::has_scene(world) && !crate::plane::has_plane(world);
@@ -111,22 +125,23 @@ pub fn problems(world: &World, library: &Library) -> Vec<Fault> {
             let cause = format!("`{}` is in the flat world, and no camera shows that", world.label(entity));
             faults.push(Fault::new(cause).fix("add an entity with a `camera2`, or give it a `transform`"));
         }
-        if particles::source(&emitter.effect).is_some() {
-            continue;
+        let files = files.get_or_insert_with(|| library.texts(FOLDER).unwrap_or_default());
+        // `step.effect` lets it go after ten seconds, and until then it goes on.
+        let once = emitter.until.is_none() && emitter.on && emitter.remove_at == Some(emitter.since + 600);
+        if once && looped.insert(&emitter.effect) {
+            if is_endless(&emitter.effect, library) {
+                faults.push(endless(&emitter.effect));
+            }
         }
-        let names = names.get_or_insert_with(|| {
-            let own = library.texts(FOLDER).unwrap_or_default().into_iter().map(|(name, ..)| name);
-            own.chain(particles::names().map(str::to_owned)).collect()
-        });
-        if !names.contains(&emitter.effect) {
-            faults.push(
-                Fault::new(format!(
-                    "`{}` shows `{}`, and there is no such effect",
-                    world.label(entity),
-                    emitter.effect
-                ))
-                .fix(closest(&emitter.effect, names.iter().map(String::as_str))),
-            );
+        // An own file wins over the effect of the engine with its name.
+        if let Some((_, path, text)) = files.iter().find(|(name, ..)| *name == emitter.effect) {
+            if read.insert(&emitter.effect) {
+                faults.extend(particles::read(&format!("assets/{path}"), text).err().into_iter().flatten());
+            }
+        } else if particles::source(&emitter.effect).is_none() {
+            let known = files.iter().map(|(name, ..)| name.as_str()).chain(particles::names().map(|name| name as &str));
+            let cause = format!("`{}` shows `{}`, and there is no such effect", world.label(entity), emitter.effect);
+            faults.push(Fault::new(cause).fix(closest(&emitter.effect, known)));
         }
     }
     faults
@@ -147,6 +162,8 @@ pub struct Effects {
     pub particles: Option<Particles>,
     /// Whether some are in a flat world.
     pub flat: bool,
+    /// See [`Settings::quick_effects`](crate::Settings::quick_effects).
+    pub quick: bool,
     epoch: u64,
     reached: u64,
     /// Of the files.
@@ -169,6 +186,7 @@ impl Effects {
             Some(particles) => particles,
             None => self.particles.insert(Particles::new(gpu, Tick::RATE)?),
         };
+        particles.set_halves(self.quick);
         if self.version != Some(library.version()) {
             self.version = Some(library.version());
             for (name, path, text) in library.texts(FOLDER)? {
@@ -231,5 +249,27 @@ impl Effects {
         let Some(particles) = self.particles.as_mut().filter(|_| self.epoch != 0) else { return Ok(None) };
         particles.for_scene(gpu, renderer, samples)?;
         Ok(Some(particles))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn whoever_plays_an_effect_without_an_end_is_told() {
+        let mut types = agentengine_world::Types::new();
+        types.add::<Emitter>();
+        let mut world = World::with_types(types);
+        let library = Library::new(std::env::temp_dir().join("no such folder"));
+        let place = |world: &mut World, name: &str| play(world, name, Vec3::ZERO.into(), 5);
+        place(&mut world, "explosion");
+        assert_eq!(problems(&world, &library), []);
+        let magic = place(&mut world, "magic");
+        let told = problems(&world, &library);
+        assert!(told.len() == 1 && told[0].cause.contains("`magic` has no end"), "{told:?}");
+        // As `step.effect_for` does it.
+        world.get_mut::<Emitter>(magic).unwrap().until = Some(30);
+        assert_eq!(problems(&world, &library), []);
     }
 }

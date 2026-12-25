@@ -1,6 +1,6 @@
 //! What a game can use by its name, from its own folder `assets` and from the engine, as text for an agent.
 use crate::library::Library;
-use crate::{effects, figures, sound};
+use crate::{effects, figures, ground, materials, sound};
 use agentengine_assets::{Kind, Model};
 use agentengine_core::Result;
 use std::fmt::Write;
@@ -16,6 +16,9 @@ pub fn all(library: &Library) -> String {
     line("Models of an `animator`, a `mesh.model`, a `collider`", "mannequin");
     line("Graphs of an `animator`", "person (stand, walk, run, jump and fall, as its `character` moves)");
     line("Effects of an `emitter` or `step.effect`", &agentengine_particles::names().collect::<Vec<_>>().join(", "));
+    line("Decals of `step.decal`", &agentengine_land::DECALS.join(", "));
+    line("Plants of a `scatter`", "tree, pine, birch, palm, dead_tree, bush, cactus, rock");
+    line("Themes of a `terrain_look`", "meadow, forest, autumn, desert, snow, ash");
     let named = |all: &[(&str, &str)]| all.iter().map(|(name, what)| format!("{name} ({what})")).collect::<Vec<_>>();
     line("Sounds of `step.sound` and `sounds`", &named(&sound::SOUNDS).join(", "));
     line("Sounds that go on, for `sound`", &named(&sound::LOOPS).join(", "));
@@ -31,7 +34,14 @@ pub fn all(library: &Library) -> String {
     {
         list(what, &library.list(kind, ""));
     }
-    for (what, folder) in [("Effects", effects::FOLDER), ("Graphs", figures::FOLDER)] {
+    let folders = [
+        ("Effects", effects::FOLDER),
+        ("Graphs", figures::FOLDER),
+        ("Decals", ground::FOLDER),
+        ("Materials", materials::FOLDER),
+        ("Music", sound::MUSIC),
+    ];
+    for (what, folder) in folders {
         let names = library.texts(folder).unwrap_or_default().into_iter().map(|(name, ..)| name);
         list(what, &names.collect::<Vec<_>>());
     }
@@ -39,18 +49,27 @@ pub fn all(library: &Library) -> String {
         out.push_str("none yet\n");
     }
     out.push_str(
-        "\n`describe` with the name of a model, a graph or an effect tells what is in it.\n\
-        `describe sheets` and `describe effects` tell how these files are written. `effect:NAME`, `prefab:NAME`\n\
-        and `model:NAME` are views of `sheet` and `shot` that show it alone.\n",
+        "\n`describe` with the name of a model, a graph, an effect, a decal or a material tells what is in it.\n\
+        `describe sheets`, `effects`, `decals`, `materials` and `music` tell how these files are written.\n\
+        `effect:NAME`, `prefab:NAME`, `model:NAME` and `material:NAME` are views of `sheet` and `shot` that show it\n\
+        alone.\n\
+        A sound `hit` can be several files, `hit-1.ogg`, `hit-2.ogg` and so on, which take turns.\n",
     );
     out
 }
 
-/// What is in a model, a graph or an effect. Nothing if there is none of this name.
+/// What is in a model, a graph, an effect, a decal, a material or a piece of music. Nothing if there is none of this name.
 pub fn one(library: &Library, name: &str) -> Option<Result<String>> {
-    for (folder, own) in
-        [(effects::FOLDER, agentengine_particles::source as fn(&str) -> _), (figures::FOLDER, figures::source)]
-    {
+    let particles = |name: &str| agentengine_particles::source(name).map(str::to_owned);
+    let graphs = |name: &str| figures::source(name).map(str::to_owned);
+    let all: [(&str, &dyn Fn(&str) -> Option<String>); 5] = [
+        (effects::FOLDER, &particles),
+        (figures::FOLDER, &graphs),
+        (ground::FOLDER, &ground::source),
+        (sound::MUSIC, &|_| None),
+        (materials::FOLDER, &|_| None),
+    ];
+    for (folder, own) in all {
         let files = match library.texts(folder) {
             Ok(files) => files,
             Err(fault) => return Some(Err(fault)),
@@ -64,7 +83,8 @@ pub fn one(library: &Library, name: &str) -> Option<Result<String>> {
             )));
         }
     }
-    if let Some(text) = figures::with_model(name, library, agentengine_animation::describe) {
+    let what = |file: &Model| agentengine_animation::describe(file) + &crate::dye::describe(file, library);
+    if let Some(text) = figures::with_model(name, library, what) {
         return Some(Ok(text));
     }
     // It is there, and has a mistake that somebody wants to know.

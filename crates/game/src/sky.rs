@@ -1,9 +1,13 @@
 //! The light and the background of a scene, from a mood.
-use crate::look::{Mood, Sky};
+use crate::library::Library;
+use crate::look::{Detail, Mood, Sky};
+use crate::skies::{Light, Skies, brightness};
 use crate::view::Eye;
 use agentengine_core::{Aabb, Color, Transform3D, Vec3};
 use agentengine_render::library::{Grade, GradientSky};
-use agentengine_render::{Directional, Environment, Fog, Material, Shadows, params};
+use agentengine_render::{
+    Directional, Environment, Fog, Material, Occlusion, OcclusionQuality, Shadows, Texture, params,
+};
 
 params! {
     /// Of the shader `stars`.
@@ -21,6 +25,24 @@ params! {
         sun: Vec3 = Vec3::UP,
     }
 }
+
+params! {
+    /// Of the shader `picture_sky`.
+    pub struct PictureSky("picture_sky") {
+        horizon: Vec3 = Vec3::ZERO,
+        haze: f32 = 0.,
+        east: Vec3 = Vec3::ZERO,
+        south: Vec3 = Vec3::ZERO,
+        turn: f32 = 0.,
+        strength: f32 = 1.,
+        blend: f32 = 0.,
+        picture: Texture = white,
+        next_picture: Texture = white,
+    }
+}
+
+/// Texels along a side of the cube in which metal mirrors a picture.
+const MIRROR: u32 = 256;
 
 /// The numbers behind a mood.
 struct Numbers {
@@ -130,6 +152,82 @@ fn numbers(mood: Mood) -> Numbers {
     }
 }
 
+impl Sky {
+    /// On the way from one sky to another: 0 is `from` and 1 is `to`. It is meant for skies with a `picture`, which fade
+    /// into each other. Painted ones change half way. If the sun of the second stands elsewhere, or if one of the two has
+    /// the mood `night` and thus a moon, the first goes out, and then the other comes up. What only one of them says, such
+    /// as `sun`, counts all the time, so say it in both.
+    ///
+    /// A `turn` is the same for both pictures. If the two differ, everything around turns on the way.
+    #[must_use]
+    pub fn between(from: &Self, to: &Self, by: f32) -> Self {
+        let by = by.clamp(0., 1.);
+        if by == 0. || by == 1. {
+            return if by == 0. { from.clone() } else { to.clone() };
+        }
+        let mix = |a: f32, b: f32| a + (b - a) * by;
+        let maybe = |a: Option<f32>, b: Option<f32>| Some(mix(a.or(b)?, b.or(a)?));
+        let color = |a: Option<Color>, b: Option<Color>| {
+            let (a, b) = (a.or(b)?, b.or(a)?);
+            Some(Color::new(mix(a.r, b.r), mix(a.g, b.g), mix(a.b, b.b), 1.))
+        };
+        let tint = |a: Option<Color>, b: Option<Color>| {
+            let pale = a.or(b).map(|_| Color::WHITE);
+            color(a.or(pale), b.or(pale))
+        };
+        let (own, later) = (numbers(from.mood), numbers(to.mood));
+        // For what there is only one of.
+        let near = if by < 0.5 { from } else { to };
+        // The short way around, unless that is so far that shadows would sweep over the ground. No moon becomes a sun.
+        let moon = (from.mood == Mood::Night) != (to.mood == Mood::Night);
+        let mut energy = mix(from.sun_energy, to.sun_energy);
+        let sun = match (from.sun, to.sun) {
+            (Some(a), Some(b)) => {
+                let around = (b[1] - a[1] + 540.).rem_euclid(360.) - 180.;
+                if moon || around.abs().max((b[0] - a[0]).abs()) > 45. {
+                    energy = near.sun_energy * (1. - 2. * by).abs();
+                    near.sun
+                } else {
+                    Some([mix(a[0], b[0]), a[1] + around * by])
+                }
+            }
+            (a, b) => a.or(b),
+        };
+        let both = from.picture.is_some() && to.picture.is_some() && from.picture != to.picture;
+        Self {
+            picture: if both { from.picture.clone() } else { near.picture.clone() },
+            next: if both { to.picture.clone() } else { None },
+            blend: if both { by } else { 0. },
+            turn: mix(from.turn, to.turn),
+            strength: mix(from.strength, to.strength),
+            haze: maybe(from.haze, to.haze),
+            sun,
+            sun_energy: energy,
+            sun_color: color(from.sun_color, to.sun_color),
+            ambient: mix(from.ambient, to.ambient),
+            ambient_color: color(from.ambient_color, to.ambient_color),
+            color: color(from.color, to.color),
+            fog: maybe(from.fog, to.fog),
+            shadow_distance: maybe(from.shadow_distance, to.shadow_distance),
+            exposure: mix(from.exposure, to.exposure),
+            saturation: mix(from.saturation, to.saturation),
+            glow: Some(mix(from.glow.unwrap_or(own.glow), to.glow.unwrap_or(later.glow))),
+            halo: mix(from.halo, to.halo),
+            contrast: Some(mix(from.contrast.unwrap_or(own.contrast), to.contrast.unwrap_or(later.contrast))),
+            vignette: Some(mix(from.vignette.unwrap_or(own.vignette), to.vignette.unwrap_or(later.vignette))),
+            tint_dark: tint(from.tint_dark, to.tint_dark),
+            tint_bright: tint(from.tint_bright, to.tint_bright),
+            occlusion: mix(from.occlusion, to.occlusion),
+            occlusion_radius: maybe(from.occlusion_radius, to.occlusion_radius),
+            mood: near.mood,
+            shadows: near.shadows,
+            occlusion_quality: near.occlusion_quality,
+            smoothing: near.smoothing,
+            lamps: near.lamps,
+        }
+    }
+}
+
 /// The direction from the scene to the sun.
 fn towards([up, around]: [f32; 2]) -> Vec3 {
     let (up, around) = (f64::from(up).to_radians(), f64::from(around).to_radians());
@@ -142,14 +240,25 @@ fn blend(color: Color, wanted: Color, usual: Color) -> Color {
     Color::new(part(color.r, wanted.r, usual.r), part(color.g, wanted.g, usual.g), part(color.b, wanted.b, usual.b), 1.)
 }
 
+/// Only the hue of a color: with it, something is as bright as without.
+fn even(color: Color) -> Color {
+    let bright = (color.r * 0.299 + color.g * 0.587 + color.b * 0.114).max(0.02);
+    Color::new(color.r / bright, color.g / bright, color.b / bright, 1.)
+}
+
 /// Keeps the materials, so that a sun that moves costs nothing.
 pub struct Weather {
     gradient: Material,
     stars: Material,
     studio: Material,
     grade: Material,
+    /// A lens that changes nothing.
+    plain: Material,
     /// What they were last set to.
     known: Option<Sky>,
+    /// Made when a scene has one.
+    picture: Option<Material>,
+    skies: Skies,
 }
 
 impl Default for Weather {
@@ -159,25 +268,59 @@ impl Default for Weather {
             stars: Material::new(Stars::default()),
             studio: Material::new(Studio::default()),
             grade: Material::new(Grade::default()),
+            plain: Material::new(Grade::default()),
             known: None,
+            picture: None,
+            skies: Skies::default(),
         }
     }
 }
 
 /// How the scene is lit, and how strongly its corners are darkened within how many metres.
+#[derive(Clone)]
 pub struct Lit {
     pub environment: Environment,
     pub contact: [f32; 2],
 }
 
 impl Weather {
+    /// The light of a photographer, the same by day and night and below the earth. Colours stay what they are.
+    pub fn studio(&self, sun: Vec3, background: Color) -> Environment {
+        let own = numbers(Mood::Studio);
+        let pose = Transform3D::IDENTITY.looking_at(-sun, Vec3::UP).into();
+        let lamp = Directional { pose, color: own.light, energy: own.energy, ..Default::default() };
+        Environment {
+            background,
+            ambient: own.ambient,
+            ambient_energy: own.ambient_energy,
+            lens: Some(self.plain.clone()),
+            // As in `light`.
+            sun: Some(Directional { energy: 0., ..lamp }),
+            fill: Some(Directional { layers: 0, ..lamp }),
+            ..Environment::default()
+        }
+    }
+
     /// `bounds` are those of the scene. They say how far shadows have to reach.
-    pub fn light(&mut self, sky: &Sky, eye: &Eye, bounds: Option<Aabb>, fine: bool) -> Lit {
-        let own = numbers(sky.mood);
-        let sun = towards(sky.sun.unwrap_or(own.sun));
+    pub fn light(&mut self, sky: &Sky, eye: &Eye, bounds: Option<Aabb>, fine: bool, library: &Library) -> Lit {
+        let mut own = numbers(sky.mood);
+        let seen = self.seen(sky, library);
+        let mut sun = towards(sky.sun.unwrap_or(own.sun));
+        if let Some(seen) = &seen {
+            if sky.sun.is_none() {
+                // Shadows of a sun at the horizon would be endless.
+                sun = Vec3::new(seen.sun.x, seen.sun.y.max(0.07), seen.sun.z).normalized();
+            }
+            (own.light, own.energy) = (shown(seen.sun_color), seen.sun_energy as f32);
+            own.horizon = shown(seen.horizon);
+            if own.sky.is_none() {
+                (own.fog, own.haze) = (numbers(Mood::Day).fog, 1.);
+            }
+        }
+        own.light = sky.sun_color.unwrap_or(own.light);
         let horizon = sky.color.unwrap_or(own.horizon);
-        if self.known != Some(*sky) {
-            self.known = Some(*sky);
+        if self.known.as_ref() != Some(sky) {
+            self.known = Some(sky.clone());
             let [top, ground] = own.sky.unwrap_or([own.horizon; 2]);
             // A color of the game replaces the horizon and tints the rest.
             let tint = |c: Color| sky.color.map_or(c, |wanted| blend(c, wanted, own.horizon));
@@ -196,11 +339,14 @@ impl Weather {
             let set = set.and_then(|()| self.studio.set(Studio { background: horizon, sun }));
             let grade = Grade {
                 exposure: sky.exposure,
-                contrast: own.contrast,
+                contrast: sky.contrast.unwrap_or(own.contrast),
                 saturation: sky.saturation,
-                vignette: own.vignette,
+                vignette: sky.vignette.unwrap_or(own.vignette),
                 glow: sky.glow.unwrap_or(own.glow),
                 threshold: 0.92,
+                dark: sky.tint_dark.map_or(Color::WHITE, even),
+                bright: sky.tint_bright.map_or(Color::WHITE, even),
+                halo: sky.halo,
             };
             // They have the types that they were made with.
             let _ = set.and_then(|()| self.grade.set(grade));
@@ -217,16 +363,27 @@ impl Weather {
         let pose = Transform3D::IDENTITY.looking_at(-sun, level).into();
         let lamp = Directional { pose, color: own.light, energy: own.energy * sky.sun_energy, ..Default::default() };
         let near = eye.lens.ortho.map_or_else(|| step(far.min(400.)) * 0.045, |height| f64::from(height) * 0.06);
+        let occlusion = (fine && sky.occlusion > 0.).then(|| Occlusion {
+            radius: sky.occlusion_radius.unwrap_or(near as f32),
+            strength: sky.occlusion,
+            quality: match sky.occlusion_quality {
+                Detail::Low => OcclusionQuality::Low,
+                Detail::Medium => OcclusionQuality::Medium,
+                Detail::High => OcclusionQuality::High,
+            },
+        });
+        // It knows better where it is dark.
+        let contact = if fine && occlusion.is_none() { [near as f32, own.contact] } else { [0.; 2] };
         let fog = match sky.fog {
             Some(end) => Some([0., end]),
             // Everything is equally far away for a camera without perspective.
             None if eye.lens.ortho.is_some() => None,
             None => Some(own.fog.map(|part| (far.max(4.) * f64::from(part)) as f32)),
         };
-        Lit {
+        let mut lit = Lit {
             environment: Environment {
                 background: horizon,
-                ambient: own.ambient,
+                ambient: sky.ambient_color.unwrap_or(own.ambient),
                 ambient_energy: own.ambient_energy * sky.ambient,
                 sky: match sky.mood {
                     Mood::Space if sky.color.is_none() => Some(self.stars.clone()),
@@ -254,9 +411,111 @@ impl Weather {
                     normal_bias: 1.,
                     opacity: 1.,
                 }),
+                occlusion,
+                halo: sky.halo > 0.,
                 ..Environment::default()
             },
-            contact: if fine { [near as f32, own.contact] } else { [0.; 2] },
+            contact,
+        };
+        if let Some(seen) = seen {
+            self.show(sky, &seen, &mut lit.environment, library);
         }
+        lit
+    }
+
+    /// The light of the pictures, if there are any and they can be read.
+    fn seen(&mut self, sky: &Sky, library: &Library) -> Option<Light> {
+        let file = sky.picture.as_ref()?;
+        let haze = sky.haze.is_none_or(|haze| haze > 0.5);
+        let mut light = self.skies.light(file, haze, library)?;
+        if let Some(next) = sky.next.as_ref().filter(|_| sky.blend > 0.) {
+            light = light.mix(self.skies.light(next, haze, library)?, sky.blend.min(1.).into());
+        }
+        Some(light.turned(sky.turn).stronger(sky.strength.into()))
+    }
+
+    /// The picture in place of the painted sky, with its own light from everywhere.
+    fn show(&mut self, sky: &Sky, seen: &Light, environment: &mut Environment, library: &Library) {
+        let mut around = seen.horizon_along;
+        if sky.color.is_some() {
+            around = [Vec3::ZERO; 2];
+        }
+        let horizon = environment.background.srgb_to_linear();
+        let haze = sky.haze.unwrap_or(if environment.fog.is_some() { 1. } else { 0. });
+        let wanted = PictureSky {
+            horizon: Vec3::new(horizon.r, horizon.g, horizon.b),
+            haze,
+            east: around[0],
+            south: around[1],
+            turn: sky.turn / 360.,
+            strength: sky.strength,
+            blend: if sky.next.is_some() { sky.blend.clamp(0., 1.) } else { 0. },
+            picture: sky.picture.as_ref().map_or(Texture::White, |file| library.texture(file)),
+            next_picture: sky.next.as_ref().map_or(Texture::White, |file| library.texture(file)),
+        };
+        let material = self.picture.get_or_insert_with(|| Material::new(wanted.clone()));
+        let same = material.get::<PictureSky>().is_some_and(|old| old.is(&wanted));
+        if !same {
+            // It has the type that it was made with.
+            let _ = material.set(wanted);
+        }
+        environment.sky = Some(material.clone());
+        environment.reflection_size = MIRROR;
+        if let Some(fog) = &mut environment.fog {
+            fog.around = around;
+        }
+        if let Some(color) = sky.ambient_color {
+            let linear = color.srgb_to_linear();
+            let own = brightness(Vec3::new(linear.r, linear.g, linear.b));
+            environment.ambient = color;
+            environment.ambient_energy = (brightness(seen.ambient) / own.max(1e-3)) as f32 * sky.ambient;
+        } else {
+            // A color ends at 1, and the energy does the rest.
+            let most = seen.ambient.x.max(seen.ambient.y).max(seen.ambient.z).max(1e-6);
+            environment.ambient = shown(seen.ambient / f64::from(most));
+            environment.ambient_energy = most * sky.ambient;
+            environment.ambient_along = seen.ambient_along.map(|v| v * f64::from(sky.ambient));
+        }
+    }
+}
+
+impl PictureSky {
+    fn is(&self, other: &Self) -> bool {
+        let numbers = |s: &Self| (s.horizon, s.haze, s.east, s.south, s.turn, s.strength, s.blend);
+        numbers(self) == numbers(other)
+            && self.picture.same(&other.picture)
+            && self.next_picture.same(&other.next_picture)
+    }
+}
+
+/// Light as a color.
+fn shown(light: Vec3) -> Color {
+    Color::new(light.x, light.y, light.z, 1.).linear_to_srgb()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_sky_becomes_another() {
+        let day = Sky { sun: Some([48., 350.]), sun_energy: 1.2, glow: Some(0.2), ..Sky::picture("skies/day.jpg") };
+        let dusk = Sky { sun: Some([20., 10.]), exposure: 1., ..Sky::picture("skies/dusk.jpg") };
+        assert!(Sky::between(&day, &dusk, 0.) == day && Sky::between(&day, &dusk, 1.) == dusk);
+        let half = Sky::between(&day, &dusk, 0.5);
+        let names = [half.picture.as_deref(), half.next.as_deref()];
+        assert_eq!(names, [Some("skies/day.jpg"), Some("skies/dusk.jpg")]);
+        assert_eq!((half.blend, half.exposure, half.sun), (0.5, 0.5, Some([34., 360.])), "the short way around");
+        // The glow of the mood counts where a sky says nothing.
+        assert_eq!(half.glow, Some((0.2 + numbers(Mood::Day).glow) / 2.));
+
+        // The moon stands on the other side: the sun goes out, and then the moon comes.
+        let night = Sky { sun: Some([40., 180.]), sun_energy: 0.4, ..Sky::picture("skies/night.jpg") };
+        let suns = [0.25, 0.5, 0.75].map(|by| Sky::between(&day, &night, by)).map(|sky| (sky.sun, sky.sun_energy));
+        assert_eq!(suns, [(day.sun, 0.6), (night.sun, 0.), (night.sun, 0.2)]);
+
+        // So it is with a moon where the sun was.
+        let night = Sky { mood: Mood::Night, sun: day.sun, ..night };
+        assert_eq!(Sky::between(&day, &night, 0.5).sun_energy, 0.);
     }
 }

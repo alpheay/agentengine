@@ -4,7 +4,7 @@
 //! `blobs/`, and `state.json`, which only this computer uses to skip work. An
 //! asset is cooked again when its files, its settings or the cooker change.
 use crate::manifest::{Entry, Kind, Manifest};
-use crate::recipe::{self, RecipeFile, SoundSettings, TextureSettings};
+use crate::recipe::{self, Compress, RecipeFile, SoundSettings, TextureSettings};
 use crate::sources::{self, Source, Stamps, hash, stamp};
 use crate::texture::Texture;
 use crate::{font, gltf, numbers, sound, store, text, texture};
@@ -69,6 +69,8 @@ enum Recipe {
     Model,
     Font,
     Numbers,
+    /// A grey picture as numbers from 0 to 1.
+    Heights,
     Text,
 }
 
@@ -227,10 +229,14 @@ fn gather(roots: &[Root], faults: &mut Vec<Fault>) -> Result<(Vec<Source>, Vec<R
     let mut recipes = Vec::new();
     for root in roots {
         for mut file in sources::scan(&root.folder)? {
-            if file.name == recipe::FILE {
+            // One in a folder below counts for that folder, so that a folder can be copied with its recipe.
+            if let Some(folder) =
+                file.name.strip_suffix(recipe::FILE).filter(|folder| folder.is_empty() || folder.ends_with('/'))
+            {
+                let prefix = format!("{}{folder}", root.prefix);
                 let shown = file.path.display().to_string();
                 let text = String::from_utf8(file.read()?).map_err(|_| Fault::new("not UTF-8").at(&shown, 0))?;
-                match RecipeFile::parse(&root.prefix, &shown, text) {
+                match RecipeFile::parse(&prefix, &shown, text) {
                     Ok(recipe) => recipes.push(recipe),
                     // Cooking without the rules would make every asset wrong.
                     Err(mut found) => {
@@ -245,6 +251,8 @@ fn gather(roots: &[Root], faults: &mut Vec<Fault>) -> Result<(Vec<Source>, Vec<R
             files.insert(file.name.clone(), file);
         }
     }
+    // The rule that is nearer to a file wins.
+    recipes.sort_by_key(|recipe| recipe.full("").len());
     let files: Vec<Source> = files.into_values().filter(|f| !recipes.iter().any(|r| r.ignores(&f.name))).collect();
     Ok((files, recipes))
 }
@@ -255,6 +263,10 @@ fn plan<'a>(files: &'a [Source], recipes: &[RecipeFile], faults: &mut Vec<Fault>
     let names: Vec<&str> = by_name.keys().copied().collect();
     let texture_settings = |name: &str| {
         let mut settings = TextureSettings::default();
+        // The picture of a sky would take 45 MB of the graphics card.
+        if name.starts_with("skies/") || name.contains("/skies/") {
+            settings.compress = Compress::Sky;
+        }
         recipes.iter().for_each(|r| r.adjust_texture(name, &mut settings));
         settings
     };
@@ -296,6 +308,8 @@ fn plan<'a>(files: &'a [Source], recipes: &[RecipeFile], faults: &mut Vec<Fault>
     for file in files.iter().filter(|f| !taken.contains(f.name.as_str())) {
         let mut inputs = vec![file];
         let recipe = match file.name.rsplit_once('.').map_or("", |(_, extension)| extension) {
+            // Eight bits of a picture would be steps on a hill.
+            "png" if file.name.starts_with("heights/") => Recipe::Heights,
             "png" | "webp" | "jpg" | "jpeg" | "svg" | "dds" => Recipe::Texture(texture_settings(&file.name)),
             "wav" | "ogg" | "qoa" => {
                 let mut settings = SoundSettings::default();
@@ -311,7 +325,7 @@ fn plan<'a>(files: &'a [Source], recipes: &[RecipeFile], faults: &mut Vec<Fault>
             "ttf" | "otf" => Recipe::Font,
             "npy" => Recipe::Numbers,
             // Tables, what an editor exports for a sheet, and maps of Tiled.
-            "toml" | "json" | "tmj" | "tsj" => Recipe::Text,
+            "toml" | "json" | "tmj" | "tsj" | "txt" | "csv" => Recipe::Text,
             _ => {
                 faults.push(
                     Fault::new("no asset uses this file")
@@ -342,7 +356,7 @@ impl Job<'_> {
             Recipe::Sound(_) => Kind::Sound,
             Recipe::Model => Kind::Model,
             Recipe::Font => Kind::Font,
-            Recipe::Numbers => Kind::Numbers,
+            Recipe::Numbers | Recipe::Heights => Kind::Numbers,
             Recipe::Text => Kind::Text,
         }
     }
@@ -427,6 +441,7 @@ impl Job<'_> {
             }
             Recipe::Font => font::cook(first),
             Recipe::Numbers => numbers::cook(&first)?.encode(),
+            Recipe::Heights => numbers::heights(&first)?.encode(),
             Recipe::Text => text::cook(first),
             Recipe::Sheet { .. } => Err(Fault::new("a sheet is made from several images")),
         }
@@ -439,6 +454,7 @@ static COOKER: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
     let code = [
         include_str!("../Cargo.toml"),
         include_str!("blob.rs"),
+        include_str!("blocks.rs"),
         include_str!("cook.rs"),
         include_str!("dds.rs"),
         include_str!("figure.rs"),

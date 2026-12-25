@@ -2,10 +2,17 @@
 use std::f64::consts::TAU;
 
 /// The names of the sounds that the engine makes, for `step.sound("hit", at)`.
-pub const SOUNDS: [(&str, &str); 15] = [
+pub const SOUNDS: [(&str, &str); 24] = [
     ("click", "a button"),
     ("blip", "a cursor in a menu, a letter of a dialogue"),
     ("step", "a foot on the ground"),
+    ("step-wood", "on boards, for a `surface`"),
+    ("step-stone", "on rock and tiles"),
+    ("step-metal", "on a grating; it rings"),
+    ("step-grass", "it rustles"),
+    ("step-sand", "on sand and gravel"),
+    ("step-snow", "it crunches"),
+    ("step-water", "through a puddle"),
     ("jump", "up"),
     ("land", "down again"),
     ("thud", "a box on the floor"),
@@ -16,6 +23,8 @@ pub const SOUNDS: [(&str, &str); 15] = [
     ("coin", "something was picked up"),
     ("power", "stronger than before"),
     ("whoosh", "something fast went by"),
+    ("swing", "a blade through the air"),
+    ("swing-heavy", "an axe or a hammer through the air"),
     ("win", "a round or a level"),
     ("lose", "the last life"),
 ];
@@ -97,6 +106,52 @@ pub fn make(name: &str) -> Option<Vec<f32>> {
             let noise = v.noise();
             v.low(noise, 900. * fade(t, 0.03) + 120.) * fade(t, 0.028) * 2.2
         }),
+        "step-wood" => (0.17, 0.6, |v, t| {
+            let noise = v.noise();
+            let knock = (t * TAU * 205.).sin() * fade(t, 0.03) + (t * TAU * 347.).sin() * fade(t, 0.018) * 0.5;
+            v.low(noise, 1600. * fade(t, 0.02) + 150.) * fade(t, 0.016) * 1.4 + knock * 0.75
+        }),
+        "step-stone" => (0.1, 0.5, |v, t| {
+            let noise = v.noise();
+            let heel = v.band(noise, 900., 5200.) * (fade(t, 0.007) + 0.35 * fade((t - 0.028).abs(), 0.006));
+            heel * 1.9 + (t * TAU * 140.).sin() * fade(t, 0.02) * 0.4
+        }),
+        "step-metal" => (0.36, 0.42, |v, t| {
+            let noise = v.noise();
+            let ring = [(523., 0.09, 0.5), (1187., 0.06, 0.4), (2093., 0.035, 0.3), (3271., 0.02, 0.2)];
+            let ring: f64 = ring.iter().map(|(hz, long, loud)| (t * TAU * hz).sin() * fade(t, *long) * loud).sum();
+            v.low(noise, 4000.) * fade(t, 0.008) * 0.8 + ring * 0.7
+        }),
+        "step-grass" => (0.2, 0.42, |v, t| {
+            let noise = v.noise();
+            let swish = (t / 0.03).min(1.) * fade((t - 0.03).max(0.), 0.045);
+            v.band(noise, 1300., 6500.) * swish * 1.7
+        }),
+        "step-sand" => (0.2, 0.46, |v, t| {
+            let noise = v.noise();
+            if noise > 0.985 {
+                v.crack = 0.5 + 0.5 * v.noise().abs();
+            }
+            v.crack *= 0.982;
+            v.band(noise, 500., 3600.) * (0.6 + v.crack) * (t / 0.012).min(1.) * fade(t, 0.055) * 1.8
+        }),
+        "step-snow" => (0.26, 0.5, |v, t| {
+            let noise = v.noise();
+            if noise > 0.99 {
+                v.crack = 1.;
+            }
+            v.crack *= 0.988;
+            let press = (t / 0.05).min(1.) * fade((t - 0.05).max(0.), 0.06);
+            v.band(noise, 350., 1900.) * (0.25 + 1.6 * v.crack) * press * 2.4
+        }),
+        "step-water" => (0.34, 0.5, |v, t| {
+            let noise = v.noise();
+            let splash = v.band(noise, 500., 3800.) * (t / 0.01).min(1.) * fade(t, 0.06) * 1.5;
+            // A bubble rises in pitch as it comes up.
+            let since = (t - 0.07).max(0.);
+            let bubble = if t > 0.07 { v.tone(330. + 2600. * since, 0.) * fade(since, 0.05) } else { 0. };
+            splash + bubble * 0.4 * (since / 0.004).min(1.)
+        }),
         "jump" => (0.22, 0.38, |v, t| v.tone(260. + 1700. * t, 0.35) * fade(t, 0.08)),
         "land" => (0.2, 0.7, |v, t| {
             let noise = v.noise();
@@ -133,6 +188,17 @@ pub fn make(name: &str) -> Option<Vec<f32>> {
             let noise = v.noise();
             let swell = (t / 0.4 * TAU * 0.5).sin().max(0.);
             v.low(noise, 300. + 2600. * swell) * swell * swell * 1.6
+        }),
+        // Sooner and sharper than something that passes by.
+        "swing" => (0.24, 0.5, |v, t| {
+            let noise = v.noise();
+            let swell = (t / 0.24).sqrt() * fade(t, 0.09) * 2.2;
+            v.band(noise, 700. + 900. * swell, 1600. + 3400. * swell) * swell * 1.3
+        }),
+        "swing-heavy" => (0.4, 0.55, |v, t| {
+            let noise = v.noise();
+            let swell = (t / 0.4).sqrt() * fade(t, 0.15) * 2.2;
+            v.band(noise, 220. + 300. * swell, 700. + 1500. * swell) * swell * 1.7
         }),
         "win" => (1.2, 0.32, |v, t| {
             let (hz, since) = note(t, &[523.3, 659.3, 784., 1046.5], 0.13);

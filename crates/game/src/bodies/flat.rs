@@ -6,7 +6,8 @@ use agentengine_core::{Rect2, Vec2};
 use agentengine_sprite::{Form, Shape2 as Drawn, Tilemap};
 use agentengine_world::World;
 
-/// The same as `fit` in the plane. A collider on a tile map has the shape of all tiles with the tag `solid`.
+/// The same as `fit` in the plane. A collider on a tile map has the shape of all tiles with the tag `solid`, and of its
+/// slopes.
 pub fn fit2(world: &mut World, library: &Library) {
     let mut drawn = Vec::new();
     for (entity, _) in world.all::<Solid>() {
@@ -45,17 +46,24 @@ pub fn fit2(world: &mut World, library: &Library) {
     let mut news = Vec::new();
     for (entity, map) in world.all::<Tilemap>() {
         let Some(collider) = world.get::<Collider2>(entity) else { continue };
-        let rects = map.rects(&library.art(), "solid");
+        let art = library.art();
+        let (rects, slopes) = (map.rects(&art, "solid"), map.slopes(&art));
         let part =
             |rect: &Rect2| Piece2 { shape: Shape2::Box { size: rect.size }, offset: rect.get_center(), degrees: 0. };
+        let slope = |points: &Vec<Vec2>| Piece2 {
+            shape: Shape2::Hull { points: points.clone() },
+            offset: Vec2::ZERO,
+            degrees: 0.,
+        };
+        let parts = || rects.iter().map(part).chain(slopes.iter().map(slope));
         let same = match &collider.shape {
-            Shape2::Compound { parts } => {
-                parts.len() == rects.len() && parts.iter().zip(&rects).all(|(own, rect)| *own == part(rect))
+            Shape2::Compound { parts: own } => {
+                own.len() == rects.len() + slopes.len() && own.iter().zip(parts()).all(|(own, part)| *own == part)
             }
-            _ => rects.is_empty(),
+            _ => rects.is_empty() && slopes.is_empty(),
         };
         if !same {
-            news.push((entity, Shape2::Compound { parts: rects.iter().map(part).collect() }));
+            news.push((entity, Shape2::Compound { parts: parts().collect() }));
         }
     }
     for (entity, shape) in news {

@@ -7,7 +7,7 @@ use agentengine_platform::{Input, KEYS};
 use agentengine_reflect::{Value, closest, json};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 /// Something that is up or down.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -21,8 +21,9 @@ pub(crate) enum Source {
 
 /// Something with a value from -1 to 1.
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Range {
-    Pair(Source, Source),
+pub(crate) enum Range {
+    /// Down and up. A side without a key is `None`, and is written as `none`.
+    Pair(Option<Source>, Option<Source>),
     /// With the direction: up is positive, while a gamepad counts down.
     Stick(u8, f64),
 }
@@ -98,7 +99,7 @@ pub(crate) fn describe() -> String {
 }
 
 /// Every source by its name.
-fn sources() -> &'static BTreeMap<String, Source> {
+pub(crate) fn sources() -> &'static BTreeMap<String, Source> {
     static ALL: OnceLock<BTreeMap<String, Source>> = OnceLock::new();
     ALL.get_or_init(|| {
         let mouse = MOUSE.iter().map(|(name, n)| (format!("mouse {name}"), Source::Mouse(*n)));
@@ -118,13 +119,13 @@ impl Source {
         })
     }
 
-    fn name(self) -> String {
+    pub(crate) fn name(self) -> String {
         sources().iter().find(|(_, own)| **own == self).map(|(name, _)| name.clone()).unwrap_or_default()
     }
 }
 
 impl Range {
-    fn parse(name: &str) -> Result<Self> {
+    pub(crate) fn parse(name: &str) -> Result<Self> {
         let (flip, plain) = match name.trim().strip_prefix('-') {
             Some(rest) if !rest.is_empty() => (-1., rest.trim()),
             _ => (1., name.trim()),
@@ -139,7 +140,8 @@ impl Range {
             return Err(Fault::new(format!("`{name}` is no axis"))
                 .fix("write two keys such as `a/d`, or a stick such as `pad left x`"));
         };
-        let (minus, plus) = (Source::parse(minus)?, Source::parse(plus)?);
+        let side = |name: &str| if name.trim() == "none" { Ok(None) } else { Source::parse(name).map(Some) };
+        let (minus, plus) = (side(minus)?, side(plus)?);
         Ok(if flip < 0. { Self::Pair(plus, minus) } else { Self::Pair(minus, plus) })
     }
 }
@@ -161,16 +163,39 @@ impl Range {
 /// [axes]
 /// walk = ["a/d", "left/right", "pad left x"]
 /// ```
+///
+/// Players change them on a page with [`ui.keys()`](crate::Pages::keys), which lists them in the order of the code.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Bindings {
     actions: BTreeMap<String, Vec<String>>,
     axes: BTreeMap<String, Vec<String>>,
     dead: f64,
+    list: List,
+}
+
+/// How a page shows the bindings.
+#[derive(Clone, Debug, Default)]
+struct List {
+    lines: Vec<Line>,
+    labels: BTreeMap<String, String>,
+}
+/// No key does anything else because of it.
+impl PartialEq for List {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Line {
+    /// The name of an action or axis.
+    Name(String),
+    /// A heading over those that follow.
+    Group(String),
 }
 
 impl Default for Bindings {
     fn default() -> Self {
-        Self { actions: BTreeMap::new(), axes: BTreeMap::new(), dead: 0.2 }
+        Self { actions: BTreeMap::new(), axes: BTreeMap::new(), dead: 0.2, list: List::default() }
     }
 }
 
@@ -178,13 +203,77 @@ impl Bindings {
     /// Keys are called as on an American keyboard: `space`, `a`, `left`, `f1`. Others are `mouse left`,
     /// `pad south`, `pad left trigger`.
     pub fn action<const N: usize>(&mut self, name: &str, sources: [&str; N]) -> &mut Self {
+        self.list.lines.push(Line::Name(name.into()));
         self.actions.insert(name.into(), sources.map(str::to_owned).into());
         self
     }
-    /// Two keys as `left/right`, or a stick as `pad left x`. Up is positive.
+    /// Two keys as `left/right`, or a stick as `pad left x`. Up is positive. A way without a key is `none`.
     pub fn axis<const N: usize>(&mut self, name: &str, sources: [&str; N]) -> &mut Self {
+        self.list.lines.push(Line::Name(name.into()));
         self.axes.insert(name.into(), sources.map(str::to_owned).into());
         self
+    }
+    /// What the page with the keys calls it, in place of its name. The two ways of an axis are written like its keys:
+    /// `Lean left/Lean right`. Without a text the page does not show it.
+    pub fn label(&mut self, name: &str, label: &str) -> &mut Self {
+        self.list.labels.insert(name.into(), label.into());
+        self
+    }
+    /// A heading on that page, over all that come after it.
+    pub fn group(&mut self, heading: &str) -> &mut Self {
+        self.list.lines.push(Line::Group(heading.into()));
+        self
+    }
+    pub(crate) fn label_of(&self, name: &str) -> Option<&str> {
+        self.list.labels.get(name).map(String::as_str)
+    }
+    /// In the order of the code, then what only a file knows.
+    pub(crate) fn lines(&self) -> Vec<Line> {
+        let mut lines: Vec<Line> = Vec::new();
+        let own = self.list.lines.iter().cloned();
+        for line in own.chain(self.axes.keys().chain(self.actions.keys()).cloned().map(Line::Name)) {
+            let known = match &line {
+                Line::Name(name) => self.actions.contains_key(name) || self.axes.contains_key(name),
+                Line::Group(_) => true,
+            };
+            if known && !lines.contains(&line) {
+                lines.push(line);
+            }
+        }
+        lines
+    }
+    /// Give an axis or an action other keys.
+    pub(crate) fn change(&mut self, name: &str, sources: Vec<String>) {
+        match self.axes.get_mut(name) {
+            Some(axis) => *axis = sources,
+            None => drop(self.actions.insert(name.into(), sources)),
+        }
+    }
+    pub(crate) fn sources_of(&self, name: &str) -> Option<&Vec<String>> {
+        self.axes.get(name).or_else(|| self.actions.get(name))
+    }
+    /// Those that are different in `other`, with the sources that they have there.
+    pub(crate) fn changes(&self, other: &Self) -> BTreeMap<String, Vec<String>> {
+        let all = other.axes.iter().chain(&other.actions);
+        let changed = all.filter(|(name, sources)| self.sources_of(name) != Some(*sources));
+        changed.map(|(name, sources)| (name.clone(), sources.clone())).collect()
+    }
+    /// Take a key or a button from all that have it so far, for something that needs it more: `keys.free("pad left")`
+    /// before the cross chooses a weapon. An axis loses the whole pair. Nothing loses its last way for the keyboard or
+    /// for the gamepad. Tells whether nobody has it now.
+    pub fn free(&mut self, source: &str) -> bool {
+        let is_pad = |source: &str| source.contains("pad ");
+        let mut is_free = true;
+        for sources in self.actions.values_mut().chain(self.axes.values_mut()) {
+            while let Some(at) = sources.iter().position(|own| own.split('/').any(|half| half.trim() == source)) {
+                if sources.iter().filter(|own| is_pad(own) == is_pad(source)).count() < 2 {
+                    is_free = false;
+                    break;
+                }
+                sources.remove(at);
+            }
+        }
+        is_free
     }
     pub fn actions(&self) -> &BTreeMap<String, Vec<String>> {
         &self.actions
@@ -249,6 +338,9 @@ impl Bindings {
         format!("dead = {:?}\n\n[actions]\n{}\n[axes]\n{}", self.dead, list(&self.actions), list(&self.axes))
     }
 
+    pub(crate) fn check(&self) -> Result<()> {
+        self.parse().map(drop)
+    }
     fn parse(&self) -> Result<Parsed> {
         let within = |name: &String, fault: Fault| Fault { cause: format!("{} for `{name}`", fault.cause), ..fault };
         let mut parsed = Parsed::default();
@@ -297,6 +389,34 @@ impl Hold {
 pub(crate) struct Asks {
     pub unknown: BTreeSet<String>,
     pub rebind: Vec<(String, Vec<String>)>,
+    /// Somebody wants to know what the game looks at in this state.
+    pub heard: Option<Heard>,
+}
+
+/// What a game has looked at, by the names that it used. Bots try these and nothing else.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Heard {
+    pub actions: BTreeSet<String>,
+    pub axes: BTreeSet<String>,
+    pub pointer: bool,
+    /// The motion of the mouse.
+    pub motion: bool,
+    pub wheel: bool,
+    pub text: bool,
+}
+#[cfg(not(feature = "packaged"))]
+impl Heard {
+    /// Whether that was more than before.
+    pub fn add(&mut self, other: Self) -> bool {
+        let before = self.clone();
+        self.actions.extend(other.actions);
+        self.axes.extend(other.axes);
+        self.pointer |= other.pointer;
+        self.motion |= other.motion;
+        self.wheel |= other.wheel;
+        self.text |= other.text;
+        *self != before
+    }
 }
 
 /// What the player does, as one tick sees it.
@@ -305,7 +425,7 @@ pub(crate) struct Asks {
 /// or `"pad south"`, and an axis can be two keys, `"a/d"`. So a small game needs no bindings.
 #[derive(Clone, Debug)]
 pub struct Controls {
-    bindings: Bindings,
+    bindings: Arc<Bindings>,
     parsed: Parsed,
     down: BTreeSet<Source>,
     pressed: BTreeSet<Source>,
@@ -345,7 +465,7 @@ impl Controls {
     pub(crate) fn new(bindings: Bindings) -> Result<Self> {
         Ok(Self {
             parsed: bindings.parse()?,
-            bindings,
+            bindings: Arc::new(bindings),
             down: BTreeSet::new(),
             pressed: BTreeSet::new(),
             released: BTreeSet::new(),
@@ -375,17 +495,33 @@ impl Controls {
 
     /// Went down since the last tick.
     pub fn pressed(&self, action: &str) -> bool {
+        self.hear(|heard| {
+            heard.actions.insert(action.into());
+        });
         self.tapped.contains(action) || self.any(action, |source| self.pressed.contains(&source))
     }
     /// Is down. Also true for a tap that began and ended since the last tick.
     pub fn held(&self, action: &str) -> bool {
+        self.hear(|heard| {
+            heard.actions.insert(action.into());
+        });
         self.held.contains_key(action)
             || self.tapped.contains(action)
             || self.any(action, |source| self.down.contains(&source) || self.pressed.contains(&source))
     }
     /// Went up since the last tick.
     pub fn released(&self, action: &str) -> bool {
+        self.hear(|heard| {
+            heard.actions.insert(action.into());
+        });
         self.lifted.contains(action) || self.any(action, |source| self.released.contains(&source))
+    }
+
+    /// Write down for a bot what the game looks at.
+    fn hear(&self, what: impl FnOnce(&mut Heard)) {
+        if let Some(heard) = &mut self.asks.borrow_mut().heard {
+            what(heard);
+        }
     }
 
     fn any(&self, action: &str, is: impl Fn(Source) -> bool) -> bool {
@@ -403,6 +539,9 @@ impl Controls {
 
     /// From -1 to 1. The strongest of its keys and sticks counts.
     pub fn axis(&self, axis: &str) -> f32 {
+        self.hear(|heard| {
+            heard.axes.insert(axis.into());
+        });
         if let Some(value) = self.axes.get(axis) {
             return *value as f32;
         }
@@ -422,8 +561,9 @@ impl Controls {
         };
         let is_down =
             |source: &Source| f64::from(u8::from(self.down.contains(source) || self.pressed.contains(source)));
+        let side = |source: &Option<Source>| source.as_ref().map_or(0., is_down);
         let value = |range: &Range| match range {
-            Range::Pair(minus, plus) => is_down(plus) - is_down(minus),
+            Range::Pair(minus, plus) => side(plus) - side(minus),
             Range::Stick(axis, sign) => {
                 let value = self.sticks[usize::from(*axis)] * sign;
                 let dead = self.bindings.dead;
@@ -440,34 +580,52 @@ impl Controls {
 
     /// The pointer on the canvas, from its upper left corner. See [`Frame::size`](crate::Frame::size).
     pub fn pointer(&self) -> Vec2 {
+        self.hear(|heard| heard.pointer = true);
         self.pointer
     }
     /// The pointer in a flat world, seen as [`Frame::flat`](crate::Frame::flat) shows it.
     pub fn pointer_in(&self, center: Vec2, height: f64) -> Vec2 {
-        crate::Flat::new(center, height, self.size).to_world(self.pointer)
+        crate::Flat::new(center, height, self.size).to_world(self.pointer())
     }
     /// The pointer in the flat world, as the [`Camera2`](crate::sprite::Camera2) or [`Frame::flat`](crate::Frame::flat)
     /// has shown it in the last picture.
     pub fn pointer2(&self) -> Vec2 {
-        self.flat.map_or(Vec2::ZERO, |flat| flat.to_world(self.pointer))
+        let pointer = self.pointer();
+        self.flat.map_or(Vec2::ZERO, |flat| flat.to_world(pointer))
     }
     /// From the camera through the pointer into the scene: a point and a direction of length 1. The camera is
     /// that of the last tick. `None` without one.
     pub fn ray(&self) -> Option<(Vec3, Vec3)> {
-        self.eye.as_ref().map(|eye| eye.ray(self.pointer, self.size))
+        let pointer = self.pointer();
+        self.eye.as_ref().map(|eye| eye.ray(pointer, self.size))
+    }
+    /// Where the pointer is on level ground of this height, for a game that is seen from above:
+    /// `if input.pressed("mouse left") && let Some(to) = input.ground(0.) { send.push(Command::Go { to }) }`.
+    pub fn ground(&self, height: f64) -> Option<Vec3> {
+        let pointer = self.pointer();
+        self.eye.as_ref()?.ground(pointer, self.size, height)
+    }
+    /// What the pointer is on, with the place: the first collider under it. `.entity` says whose it is.
+    #[cfg(feature = "physics")]
+    pub fn hit(&self, physics: &crate::physics::Physics) -> Option<crate::physics::Hit> {
+        let (from, way) = self.ray()?;
+        physics.ray(from, way, 10_000., &crate::physics::Filter::all())
     }
     /// How far the pointer moved since the last tick, in units of the canvas. While the mouse is captured, see
     /// [`Game::mouse`](crate::Game::mouse), it is in points of the mouse, so the view turns as fast in every window.
     /// For a camera see [`View`](crate::View).
     pub fn motion(&self) -> Vec2 {
+        self.hear(|heard| heard.motion = true);
         self.motion
     }
     /// In lines, to the right and up, since the last tick.
     pub fn wheel(&self) -> Vec2 {
+        self.hear(|heard| heard.wheel = true);
         self.wheel
     }
     /// What was typed since the last tick.
     pub fn text(&self) -> &str {
+        self.hear(|heard| heard.text = true);
         &self.text
     }
     /// To show `Space` or the button of a gamepad in a hint.
@@ -492,19 +650,17 @@ impl Controls {
 
     pub(crate) fn set_bindings(&mut self, bindings: Bindings) -> Result<()> {
         self.parsed = bindings.parse()?;
-        self.bindings = bindings;
+        self.bindings = Arc::new(bindings);
         Ok(())
+    }
+    pub(crate) fn share_bindings(&self) -> Arc<Bindings> {
+        self.bindings.clone()
     }
 
     /// Changed bindings, if all their names are right.
     pub(crate) fn rebound(&self, changes: Vec<(String, Vec<String>)>) -> Result<Bindings> {
-        let mut next = self.bindings.clone();
-        for (name, sources) in changes {
-            match next.axes.get_mut(&name) {
-                Some(axis) => *axis = sources,
-                None => drop(next.actions.insert(name, sources)),
-            }
-        }
+        let mut next = (*self.bindings).clone();
+        changes.into_iter().for_each(|(name, sources)| next.change(&name, sources));
         next.parse().map(|_| next)
     }
 
@@ -529,7 +685,7 @@ impl Controls {
         keys.retain(|source, hold| {
             let goes_on = hold.goes_on();
             if !goes_on {
-                self.set(*source, false);
+                self.finger(*source, false);
             }
             goes_on
         });
@@ -541,6 +697,24 @@ impl Controls {
         if std::mem::replace(&mut self.captured, captured) != captured {
             (self.motion, self.turned) = (Vec2::ZERO, Vec2::ZERO);
         }
+    }
+
+    /// Whether the mouse only turns the view, as [`Game::mouse`](crate::Game::mouse) has asked for. Then
+    /// [`motion`](Self::motion) is for the camera, and the pointer stands still.
+    pub fn captured(&self) -> bool {
+        self.captured
+    }
+
+    /// Whoever pressed something by its name lets it go, and what happened since the last tick is forgotten. What a
+    /// person holds stays down.
+    pub(crate) fn let_go(&mut self) {
+        let keys = std::mem::take(&mut self.keys);
+        keys.into_keys().for_each(|source| self.finger(source, false));
+        self.held.clear();
+        let axes = std::mem::take(&mut self.axes);
+        axes.into_keys().for_each(|name| self.stick(&name, 0.));
+        (self.pressed, self.released) = (BTreeSet::new(), BTreeSet::new());
+        (self.tapped, self.lifted) = (BTreeSet::new(), BTreeSet::new());
     }
 
     /// The motion that a picture between the last two ticks does not show yet: what came after them, and the part of
@@ -557,11 +731,15 @@ impl Controls {
     }
 
     /// Whether the game has a use for this key.
+    /// Whether the game uses a key, by its name.
+    pub(crate) fn has(&self, name: &str) -> bool {
+        matches!(Source::parse(name), Ok(Source::Key(code)) if self.uses(code))
+    }
     pub(crate) fn uses(&self, code: u32) -> bool {
-        let is = |source: &Source| *source == Source::Key(code);
+        let key = Source::Key(code);
         let pairs = self.parsed.axes.values().flatten();
-        self.parsed.actions.values().flatten().any(is)
-            || pairs.into_iter().any(|range| matches!(range, Range::Pair(a, b) if is(a) || is(b)))
+        self.parsed.actions.values().flatten().any(|source| *source == key)
+            || pairs.into_iter().any(|range| matches!(range, Range::Pair(a, b) if [a, b].contains(&&Some(key))))
     }
 
     fn set(&mut self, source: Source, down: bool) {
@@ -569,21 +747,40 @@ impl Controls {
             if self.down.insert(source) {
                 self.pressed.insert(source);
                 self.last = Some(source);
+                // Also for one that nobody really pressed: `press "pad south"` of a script.
+                let pad = matches!(source, Source::Pad(_) | Source::Trigger(_));
+                self.device = if pad { Device::Pad } else { Device::Keyboard };
             }
         } else if self.down.remove(&source) {
             self.released.insert(source);
         }
     }
 
+    /// What the player uses, also when the interface takes it and the game never hears of it.
+    pub(crate) fn notice(&mut self, event: &Input) {
+        self.device = match event {
+            Input::Key { repeat: false, .. } | Input::Button { .. } => Device::Keyboard,
+            Input::PadButton { .. } => Device::Pad,
+            Input::PadAxis { value, .. } if f64::from(value.abs()) > self.bindings.dead => Device::Pad,
+            _ => return,
+        }
+    }
+    /// The same for the name of a key, a button or a stick. That of an action tells nothing.
+    pub(crate) fn notice_name(&mut self, name: &str) {
+        self.device = match Source::parse(name) {
+            Ok(Source::Key(_) | Source::Mouse(_)) => Device::Keyboard,
+            Ok(Source::Pad(_) | Source::Trigger(_)) => Device::Pad,
+            Err(_) if name.starts_with("pad ") => Device::Pad,
+            Err(_) => return,
+        }
+    }
+
     pub(crate) fn input(&mut self, event: &Input) {
+        self.notice(event);
         match event {
-            Input::Key { code, down, repeat: false, .. } => {
-                self.device = Device::Keyboard;
-                self.set(Source::Key(*code), *down);
-            }
+            Input::Key { code, down, repeat: false, .. } => self.set(Source::Key(*code), *down),
             Input::Text(text) | Input::Commit(text) | Input::Paste { text, .. } => self.text.push_str(text),
             Input::Button { button, down, at, .. } => {
-                self.device = Device::Keyboard;
                 self.pointer = *at * self.scale;
                 self.set(Source::Mouse(*button), *down);
             }
@@ -595,14 +792,8 @@ impl Controls {
             Input::Wheel { delta, .. } => self.wheel += *delta,
             // A touchpad tells pixels.
             Input::Pan(delta) => self.wheel += *delta * 0.05,
-            Input::PadButton { button, down } => {
-                self.device = Device::Pad;
-                self.set(Source::Pad(*button), *down);
-            }
+            Input::PadButton { button, down } => self.set(Source::Pad(*button), *down),
             Input::PadAxis { axis, value } if usize::from(*axis) < self.sticks.len() => {
-                if f64::from(value.abs()) > self.bindings.dead {
-                    self.device = Device::Pad;
-                }
                 self.sticks[usize::from(*axis)] = f64::from(*value);
                 if TRIGGERS.iter().any(|(_, trigger)| trigger == axis) {
                     self.set(Source::Trigger(*axis), *value > 0.5);
@@ -619,13 +810,31 @@ impl Controls {
         }
     }
 
+    /// A key, a button or a trigger, as if somebody had a finger on it.
+    fn finger(&mut self, source: Source, down: bool) {
+        self.device =
+            if matches!(source, Source::Pad(_) | Source::Trigger(_)) { Device::Pad } else { Device::Keyboard };
+        if let Source::Trigger(axis) = source {
+            self.sticks[usize::from(axis)] = f64::from(u8::from(down));
+        }
+        self.set(source, down);
+    }
+    /// A stick by its name, for the axes that are bound to it. Every other name is that of an axis itself.
+    fn stick(&mut self, name: &str, value: f64) {
+        if !self.parsed.axes.contains_key(name)
+            && let Ok(Range::Stick(axis, sign)) = Range::parse(name)
+        {
+            self.input(&Input::PadAxis { axis, value: (value * sign) as f32 });
+        }
+    }
+
     /// Press an action or a key by its name. After `ticks` it is released, or with `None` when told.
     pub(crate) fn hold(&mut self, name: &str, ticks: Option<u32>) -> Result<()> {
         // One tick is a tap.
         let hold = Hold { ticks: ticks.map(|n| n.max(1)) };
         match self.known(name)? {
             Some(source) => {
-                self.set(source, true);
+                self.finger(source, true);
                 self.keys.insert(source, hold);
             }
             None => {
@@ -639,7 +848,7 @@ impl Controls {
         match self.known(name)? {
             Some(source) => {
                 self.keys.remove(&source);
-                self.set(source, false);
+                self.finger(source, false);
             }
             None if self.held.remove(name).is_some() => {
                 self.lifted.insert(name.into());
@@ -657,6 +866,8 @@ impl Controls {
         if !self.parsed.axes.contains_key(name) && Range::parse(name).is_err() {
             return Err(self.missing("axis", name, self.parsed.axes.keys()));
         }
+        self.notice_name(name);
+        self.stick(name, value.unwrap_or(0.).clamp(-1., 1.));
         match value {
             Some(value) => self.axes.insert(name.into(), value.clamp(-1., 1.)),
             None => self.axes.remove(name),
@@ -667,6 +878,10 @@ impl Controls {
     pub(crate) fn point(&mut self, at: Vec2) {
         self.motion += at - self.pointer;
         self.pointer = at;
+    }
+    /// The mouse moves by so many points while the game has captured it.
+    pub(crate) fn turn(&mut self, by: Vec2) {
+        self.motion += by;
     }
 
     /// `None` is an action, whose name counts more than that of a key.
@@ -703,6 +918,20 @@ impl Controls {
     /// For a name that the game itself asked for.
     pub(crate) fn unknown(&self, name: &str) -> Fault {
         self.missing("action or axis", name, self.parsed.actions.keys().chain(self.parsed.axes.keys()))
+    }
+
+    /// All that is down or pushed at the moment, by its name, with how far.
+    pub(crate) fn fingers(&self) -> BTreeMap<String, f64> {
+        let mut all: BTreeMap<String, f64> = self.down.iter().map(|source| (source.name(), 1.)).collect();
+        all.extend(self.held.keys().chain(&self.tapped).map(|name| (name.clone(), 1.)));
+        all.extend(self.axes.iter().map(|(name, value)| (name.clone(), *value)));
+        let stick = |(name, axis, _): &(&str, u8, f64)| (format!("pad {name}"), self.sticks[usize::from(*axis)]);
+        all.extend(STICKS.iter().map(stick).filter(|(_, value)| value.abs() > self.bindings.dead));
+        all
+    }
+    /// How far the mouse has moved since the last tick, or in it.
+    pub(crate) fn turning(&self) -> bool {
+        self.motion != Vec2::ZERO || self.turned != Vec2::ZERO
     }
 
     /// For somebody who wants to play.
@@ -742,6 +971,16 @@ mod tests {
     fn key(name: &str, down: bool) -> Input {
         let Source::Key(code) = Source::parse(name).unwrap() else { panic!("{name}") };
         Input::Key { code, label: code, down, repeat: false }
+    }
+
+    #[test]
+    fn a_key_goes_to_who_needs_it_more() {
+        let mut keys = Bindings::default();
+        keys.axis("right", ["a/d", "pad left x", "pad left/pad right"]).axis("lean", ["pad left/pad right"]);
+        keys.action("dash", ["space", "pad south"]).action("menu", ["escape"]);
+        assert!(keys.free("pad up") && !keys.free("pad left") && !keys.free("escape"));
+        assert_eq!(keys.axes()["right"], ["a/d", "pad left x"]);
+        assert_eq!((keys.axes()["lean"].len(), keys.actions()["menu"].len()), (1, 1));
     }
 
     #[test]
@@ -791,6 +1030,29 @@ mod tests {
     }
 
     #[test]
+    fn a_pad_by_name_is_a_pad_and_everything_can_be_let_go() {
+        let mut c = controls();
+        c.hold("pad south", None).unwrap();
+        assert!(c.held("jump") && c.device() == Device::Pad);
+        c.hold("d", None).unwrap();
+        assert_eq!((c.axis("walk"), c.device()), (1., Device::Keyboard));
+        c.release("d").unwrap();
+        c.end_tick();
+        c.push("pad left x", Some(-1.)).unwrap();
+        assert_eq!(
+            (c.axis("walk"), c.axis("pad left x"), c.device()),
+            (-1., -1., Device::Pad),
+            "what is bound to it moves"
+        );
+        // A person has a finger on a key too.
+        c.input(&key("a", true));
+        c.let_go();
+        assert!(!c.held("jump") && !c.released("jump") && c.axis("pad left x") == 0. && c.held("a"));
+        c.input(&key("a", false));
+        assert_eq!(c.axis("walk"), 0.);
+    }
+
+    #[test]
     fn a_wrong_name_leads_to_the_action_or_the_key() {
         let mut c = controls();
         let mut fix = |name: &str| c.hold(name, None).unwrap_err().fix;
@@ -800,7 +1062,7 @@ mod tests {
 
     #[test]
     fn a_file_changes_some_bindings_and_names_its_mistakes() {
-        let mut b = controls().bindings;
+        let mut b = (*controls().bindings).clone();
         b.read("input.toml", "[actions]\njump = \"w\"\n").unwrap();
         assert_eq!(b.actions["jump"], ["w"]);
         assert_eq!(b.axes["walk"].len(), 2);

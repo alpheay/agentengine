@@ -1,7 +1,8 @@
 //! What an entity looks like. Everything here works without a file.
 use agentengine_core::{Color, Vec2, Vec3};
 use agentengine_reflect::{Component, Reflect};
-use agentengine_world::Types;
+use agentengine_world::{Types, World};
+use std::collections::BTreeMap;
 
 /// A shape at the [`Transform`](agentengine_world::Transform) of its entity, in metres. Its middle is at the
 /// position; a plane lies flat and faces up.
@@ -122,13 +123,111 @@ pub enum Finish {
     Glass,
     /// Always the plain color, for signs and beams.
     Unshaded,
+    /// Glass, ice or crystal with a color, pictures and bumps. It bends what is behind it, see `bend`, and blurs it
+    /// where it is rough. It costs more than `glass`.
+    Tinted,
+}
+
+/// How the pictures of a material lie on a thing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Reflect)]
+pub enum Mapping {
+    /// By the UV of its mesh. The shapes have them in metres.
+    #[default]
+    Mesh,
+    /// From three sides of the world, so that walls and floors of any size go on in one picture. What moves slides
+    /// through it.
+    World,
+    /// From three sides of the thing itself, which may move and turn. A ball has no poles then.
+    Own,
+}
+
+/// What hides that a picture repeats.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Reflect)]
+pub enum Vary {
+    #[default]
+    None,
+    /// Lighter and darker places, for bricks, planks and tiles.
+    Tone,
+    /// Also turned and shifted copies of the pictures, for grass, sand, gravel and rock. Where two meet both are read.
+    Turn,
+}
+
+/// Where a second layer lies.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Reflect)]
+pub enum LayerBy {
+    /// On what faces up, like snow, moss or dust.
+    #[default]
+    Up,
+    /// Low in the `height` picture, like sand or moss in the joints.
+    Low,
+    /// In patches of `size` metres.
+    Patches,
+    /// Where the mesh is painted red.
+    Paint,
+    /// Where the picture `mask` is white. It covers `size` metres.
+    Mask,
+}
+
+/// A second layer on top of a [`Material`], such as snow. It has the same `mapping`.
+#[derive(Clone, Debug, PartialEq, Reflect)]
+#[reflect(default, text = "like", check = Self::told)]
+pub struct Layer {
+    /// The name of a file in `assets/materials`, which brings color, pictures, tile and roughness.
+    #[reflect(added)]
+    pub like: Option<String>,
+    pub by: LayerBy,
+    pub color: Color,
+    pub texture: Option<String>,
+    pub normal: Option<String>,
+    /// How many metres its pictures cover.
+    #[reflect(min = 0.001)]
+    pub tile: f32,
+    #[reflect(min = 0, max = 1)]
+    pub roughness: f32,
+    /// 0 is nothing, 1 is everywhere that `by` allows.
+    #[reflect(min = 0, max = 1)]
+    pub amount: f32,
+    /// 0 is a hard edge.
+    #[reflect(min = 0, max = 1)]
+    pub soft: f32,
+    #[reflect(min = 0.001)]
+    pub size: f32,
+    pub mask: Option<String>,
+}
+
+impl Default for Layer {
+    fn default() -> Self {
+        Self {
+            like: None,
+            by: LayerBy::Up,
+            color: Color::WHITE,
+            texture: None,
+            normal: None,
+            tile: 1.,
+            roughness: 0.9,
+            amount: 0.5,
+            soft: 0.3,
+            size: 2.,
+            mask: None,
+        }
+    }
 }
 
 /// The surface of a [`Mesh`]. An entity without one is almost white, and a plane is a darker grey, so that what
 /// stands on it can be seen.
+///
+/// ```toml
+/// material = "oak"                                       # All that is in assets/materials/oak.toml.
+/// material = { like = "oak", color = "#ffd9b0", wet = 0.5 }
+/// ```
+///
+/// `describe materials` tells how such a file is written.
 #[derive(Clone, Debug, PartialEq, Reflect, Component)]
-#[reflect(default)]
+#[reflect(default, text = "like", check = Self::told)]
 pub struct Material {
+    /// The name of a file in `assets/materials`. What is as usual here is as in that file, and the rest is changed.
+    #[reflect(added)]
+    pub like: Option<String>,
     pub color: Color,
     /// 0 is paint, wood or stone, 1 is bare metal.
     #[reflect(min = 0, max = 1)]
@@ -152,11 +251,44 @@ pub struct Material {
     pub tile: f32,
     /// Casts a shadow.
     pub shadow: bool,
+    /// How strong the bumps are.
+    #[reflect(min = 0, added)]
+    pub normal_strength: f32,
+    /// A picture with occlusion in its red, roughness in its green and metal in its blue. Then a `roughness` of 0.6
+    /// takes it as it is, 0.3 halves it, and `metallic` is the least metal.
+    #[reflect(added)]
+    pub orm: Option<String>,
+    /// Where it shines: multiplied with `emission`, or with white if that is black.
+    #[reflect(added)]
+    pub emission_texture: Option<String>,
+    /// Black is low and white is high, for `over` and for puddles. It moves no surface.
+    #[reflect(added)]
+    pub height: Option<String>,
+    #[reflect(added)]
+    pub mapping: Mapping,
+    #[reflect(added)]
+    pub vary: Vary,
+    /// The pictures move by so many metres a second, to the right and down. For lava, belts and waterfalls.
+    #[reflect(added)]
+    pub flow: Vec2,
+    #[reflect(added)]
+    pub over: Option<Layer>,
+    /// Above 0 it gets darker and smoother, and from 0.4 on puddles stand on what is level. 1 is under water.
+    #[reflect(min = 0, max = 1, added)]
+    pub wet: f32,
+    /// How much `tinted` bends what is behind it.
+    #[reflect(min = 0, added)]
+    pub bend: f32,
+    /// Above 0 there are holes where the alpha of `texture` is lower, and it is seen from both sides. 0.5 is right for
+    /// leaves, grass and fences. The pictures lie on the UV of the mesh then.
+    #[reflect(min = 0, max = 1, added)]
+    pub cut: f32,
 }
 
 impl Default for Material {
     fn default() -> Self {
         Self {
+            like: None,
             color: Color::rgb(0.86, 0.85, 0.83),
             metallic: 0.,
             roughness: 0.6,
@@ -167,11 +299,26 @@ impl Default for Material {
             normal: None,
             tile: 1.,
             shadow: true,
+            normal_strength: 1.,
+            orm: None,
+            emission_texture: None,
+            height: None,
+            mapping: Mapping::Mesh,
+            vary: Vary::None,
+            flow: Vec2::ZERO,
+            over: None,
+            wet: 0.,
+            bend: 0.3,
+            cut: 0.,
         }
     }
 }
 
 impl Material {
+    /// A file in `assets/materials`, by its name.
+    pub fn like(name: &str) -> Self {
+        Self { like: Some(name.into()), ..Self::default() }
+    }
     pub fn color(color: Color) -> Self {
         Self { color, ..Self::default() }
     }
@@ -186,6 +333,10 @@ impl Material {
     pub fn glass(color: Color) -> Self {
         let color = if color.a < 1. { color } else { color.with_alpha(0.25) };
         Self { color, roughness: 0.05, finish: Finish::Glass, shadow: false, ..Self::default() }
+    }
+    /// Glass with a color, bumps and pictures, see [`Finish::Tinted`].
+    pub fn tinted(color: Color) -> Self {
+        Self { finish: Finish::Tinted, ..Self::glass(color) }
     }
     pub fn unshaded(color: Color) -> Self {
         Self { color, finish: Finish::Unshaded, shadow: false, ..Self::default() }
@@ -202,6 +353,97 @@ impl Material {
     pub fn texture(mut self, texture: &str, tile: f32) -> Self {
         (self.texture, self.tile) = (Some(texture.into()), tile);
         self
+    }
+}
+
+/// Other colors for a model, with its pictures and all that its file says besides: for ten townspeople from one file.
+///
+/// ```toml
+/// look = { colors = { skin = "#8d5524", "#da4045" = "#2b5da8" } }
+/// ```
+///
+/// It works for a figure, for a `mesh.model` and for the `models` of a `scatter`, unless a [`Material`] takes the place
+/// of everything. How tall and wide a figure is says `build`.
+#[derive(Clone, Debug, PartialEq, Reflect, Component)]
+#[reflect(default)]
+pub struct Look {
+    /// New colors by the name of a material, or by a color of the picture: that color and its shades change. Both are
+    /// listed by `describe` with the name of the model.
+    pub colors: BTreeMap<String, Color>,
+    /// A picture below `assets` in place of that of the model.
+    pub texture: Option<String>,
+    /// Multiplied with everything.
+    pub tint: Color,
+    /// Several models have this look, such as the walls and doors of a house, and each takes the colors that it has.
+    /// Only a color that none of them has is a mistake.
+    #[reflect(added)]
+    pub shared: bool,
+}
+
+impl Default for Look {
+    fn default() -> Self {
+        Self { colors: BTreeMap::new(), texture: None, tint: Color::WHITE, shared: false }
+    }
+}
+
+impl Look {
+    /// `Look::new().color("skin", Color::hex(0x8d5524ff))`
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Give a material, or a color of the picture such as `#da4045`, another color.
+    pub fn color(mut self, of: &str, color: Color) -> Self {
+        self.colors.insert(of.into(), color);
+        self
+    }
+    pub fn tint(mut self, tint: Color) -> Self {
+        self.tint = tint;
+        self
+    }
+}
+
+/// Shines in one color for a moment, with everything attached to it, so that a hit is seen:
+/// `world.insert(enemy, Flash::new(Color::WHITE, 8))`. It goes by itself.
+#[derive(Clone, Copy, Debug, PartialEq, Reflect, Component)]
+#[reflect(default)]
+pub struct Flash {
+    pub color: Color,
+    /// It lasts so many, weaker and weaker.
+    pub ticks: u32,
+    /// How many of them are over.
+    #[reflect(live)]
+    pub passed: u32,
+}
+
+impl Default for Flash {
+    fn default() -> Self {
+        Self::new(Color::WHITE, 8)
+    }
+}
+
+impl Flash {
+    pub fn new(color: Color, ticks: u32) -> Self {
+        Self { color, ticks, passed: 0 }
+    }
+    /// How much of the color is seen, from 0 to 1.
+    pub(crate) fn strength(&self) -> f32 {
+        1. - self.passed.saturating_sub(1) as f32 / self.ticks.max(1) as f32
+    }
+    /// One tick is over for all.
+    pub(crate) fn pass(world: &mut World) {
+        if world.first::<Self>().is_none() {
+            return;
+        }
+        let mut over = Vec::new();
+        world.each::<&mut Self>(|entity, flash| {
+            flash.passed += 1;
+            if flash.passed > flash.ticks {
+                over.push(entity);
+            }
+        });
+        for entity in over {
+            world.remove::<Self>(entity);
+        }
     }
 }
 
@@ -239,7 +481,7 @@ impl Light {
 }
 
 /// Looks forward, along -Z, from the [`Transform`](agentengine_world::Transform) of its entity. Without any
-/// camera a picture shows the whole scene.
+/// camera a picture shows the whole scene. A `rig` beside it lets it follow somebody.
 #[derive(Clone, Copy, Debug, PartialEq, Reflect, Component)]
 #[reflect(default)]
 pub struct Camera {
@@ -286,19 +528,46 @@ pub enum Mood {
     Space,
 }
 
-/// Put it on one entity. The first one counts. Whatever is `null` comes from the mood.
-#[derive(Clone, Copy, Debug, PartialEq, Reflect, Component)]
+/// Put it on one entity. The first one counts. Whatever is `null` comes from the mood, or from the picture if there
+/// is one.
+#[derive(Clone, Debug, PartialEq, Reflect, Component)]
 #[reflect(default)]
 pub struct Sky {
     pub mood: Mood,
+    /// A picture of everything around, below `assets`: equirectangular, twice as wide as high, with the north (-Z) in
+    /// its middle. Sun, ambient light, haze and what metal mirrors follow from it, and the mood keeps contrast and
+    /// glow. Put it into the folder `skies`, where pictures take a quarter of the memory.
+    #[reflect(added)]
+    pub picture: Option<String>,
+    /// A second one, which `blend` fades to, such as the evening after the day.
+    #[reflect(added)]
+    pub next: Option<String>,
+    /// 0 is `picture`, 1 is `next`. Light and haze change with it.
+    #[reflect(min = 0, max = 1, added)]
+    pub blend: f32,
+    /// The pictures to the right, in degrees. Their sun goes with them, one that `sun` gives does not.
+    #[reflect(added)]
+    pub turn: f32,
+    /// How bright the pictures are, and the light that follows from them.
+    #[reflect(min = 0, added)]
+    pub strength: f32,
+    /// How much of a picture vanishes in haze at the horizon and below it. `null` is all of it if there is fog, so
+    /// that the ground ends softly. 0 is for a picture with a ground or walls of its own.
+    #[reflect(min = 0, max = 1, added)]
+    pub haze: Option<f32>,
     /// The direction to the sun: degrees above the horizon, and around from north (-Z) by east (+X).
     pub sun: Option<[f32; 2]>,
-    /// Compared to the mood.
+    /// Compared to the mood or the picture.
     #[reflect(min = 0)]
     pub sun_energy: f32,
-    /// Light from everywhere, compared to the mood.
+    #[reflect(added)]
+    pub sun_color: Option<Color>,
+    /// Light from everywhere, compared to the mood or the picture.
     #[reflect(min = 0)]
     pub ambient: f32,
+    /// The same from all sides, and as bright as before.
+    #[reflect(added)]
+    pub ambient_color: Option<Color>,
     /// Of the background, or the horizon if there is a sky.
     pub color: Option<Color>,
     /// Where things vanish, in metres. 0 is no fog.
@@ -316,15 +585,83 @@ pub struct Sky {
     /// Around what is bright.
     #[reflect(min = 0)]
     pub glow: Option<f32>,
+    /// A soft light around everything that shines, also if it is small: a lantern far away, sparks, eyes. 1 is much.
+    /// `glow` is only around larger places.
+    #[reflect(added, min = 0)]
+    pub halo: f32,
+    /// How far dark and bright are apart. 1 is as it is, 1.1 is much. `null` is that of the mood.
+    #[reflect(added, min = 0)]
+    pub contrast: Option<f32>,
+    /// How much darker the corners of the picture are. `null` is that of the mood.
+    #[reflect(added, min = 0, max = 1)]
+    pub vignette: Option<f32>,
+    /// What the dark places of the picture turn towards, for example a blue. They stay as dark. Pale colors are enough.
+    #[reflect(added)]
+    pub tint_dark: Option<Color>,
+    /// The same for the bright places, for example a pale orange.
+    #[reflect(added)]
+    pub tint_bright: Option<Color>,
+    /// How much less of the light from everywhere gets into corners and under things: 1 is usual, more is darker. The sun
+    /// and the lamps keep their light. With 0 there is a simpler dark around things instead, over all light.
+    #[reflect(added, min = 0, max = 4)]
+    pub occlusion: f32,
+    /// From how far away a thing takes that light, in metres. `null` fits it to the size of the scene.
+    #[reflect(added, min = 0.01)]
+    pub occlusion_radius: Option<f32>,
+    #[reflect(added)]
+    pub occlusion_quality: Detail,
+    /// How the edges get smooth. `null` is `samples`, or `none` in a game whose settings are not `fine`. What the player
+    /// chooses, `Preferences::smoothing`, comes first.
+    #[reflect(added)]
+    pub smoothing: Option<Smoothing>,
+    /// The most lamps in one picture, the nearest first. Up to 32, a thing is lit by the first 8 that reach it, and all
+    /// things with the same model and material count as one: a floor of many tiles gets 8. Above 32 every place has all
+    /// lamps that reach it. A level with many lamps needs that, such as `lamps = 100`.
+    #[reflect(added, min = 1, max = 4096)]
+    pub lamps: u32,
+}
+
+/// How finely something is worked out.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Reflect)]
+pub enum Detail {
+    /// Half of the time of `medium`, with a little less in narrow places.
+    Low,
+    #[default]
+    Medium,
+    /// For every pixel instead of every fourth one, in about eight times the time.
+    High,
+}
+
+/// What makes edges smooth. Texts, the interface and flat games are always as sharp as they are.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Reflect)]
+pub enum Smoothing {
+    /// Steps everywhere, for a very slow computer.
+    None,
+    /// Finds the steps in the finished picture and smooths them, whatever they come from. What is thinner than a pixel
+    /// still breaks up.
+    Soft,
+    /// Four samples for each pixel. Only the outlines of shapes get smooth.
+    #[default]
+    Samples,
+    /// Samples, also for the holes in leaves and fences, then what `soft` does for the steps that are left.
+    Best,
 }
 
 impl Default for Sky {
     fn default() -> Self {
         Self {
             mood: Mood::Studio,
+            picture: None,
+            next: None,
+            blend: 0.,
+            turn: 0.,
+            strength: 1.,
+            haze: None,
             sun: None,
             sun_energy: 1.,
+            sun_color: None,
             ambient: 1.,
+            ambient_color: None,
             color: None,
             fog: None,
             shadows: true,
@@ -332,6 +669,16 @@ impl Default for Sky {
             exposure: 0.,
             saturation: 1.,
             glow: None,
+            halo: 0.,
+            contrast: None,
+            vignette: None,
+            tint_dark: None,
+            tint_bright: None,
+            occlusion: 0.,
+            occlusion_radius: None,
+            occlusion_quality: Detail::Medium,
+            smoothing: None,
+            lamps: 32,
         }
     }
 }
@@ -339,6 +686,10 @@ impl Default for Sky {
 impl Sky {
     pub fn new(mood: Mood) -> Self {
         Self { mood, ..Self::default() }
+    }
+    /// A file below `assets`, see [`Sky::picture`].
+    pub fn picture(file: &str) -> Self {
+        Self { mood: Mood::Day, picture: Some(file.into()), ..Self::default() }
     }
 }
 
@@ -361,7 +712,13 @@ pub fn types(types: &mut Types) {
     #[cfg(feature = "physics")]
     types.add::<crate::bodies::Turns>();
     agentengine_nav::types(types);
+    agentengine_land::types(types);
     types.add::<crate::sound::SoundSource>().add::<crate::sound::Sounds>();
     types.add::<crate::WalkArea>().add::<crate::WalkLink>();
+    // What came later leaves its name to a component of the game.
+    types.offer::<Look>().offer::<Flash>().offer::<crate::Freeze>().offer::<crate::Rig>();
+    types.offer::<crate::Room>().offer::<crate::Hearing>().offer::<crate::Surface>().offer::<crate::Music>();
     types.add::<Mesh>().add::<Material>().add::<Light>().add::<Camera>().add::<Sky>().add::<Hidden>();
+    // Games may have had their own before.
+    types.offer::<crate::Sway>().offer::<crate::Water>().offer::<crate::Fades>().offer::<crate::Trail>();
 }

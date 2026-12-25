@@ -6,8 +6,9 @@ use agentengine_world::{Entity, World};
 
 /// Whether an entity belongs to a walker or to something that is told to be an [`Obstacle`]: never to the ground.
 pub(super) fn goes(world: &World, entity: Entity) -> bool {
-    let top = top(world, entity);
-    world.has::<Walker>(top) || world.has::<Obstacle>(top)
+    // Not only the topmost one: a level can hold its walkers.
+    let mut above = std::iter::successors(Some(entity), |entity| world.parent(*entity));
+    above.any(|entity| world.has::<Walker>(entity) || world.has::<Obstacle>(entity))
 }
 
 fn top(world: &World, mut entity: Entity) -> Entity {
@@ -34,7 +35,8 @@ pub(crate) fn passing(world: &World, physics: &crate::physics::Physics) -> Vec<P
         height: post.height * 0.95,
         velocity: post.velocity,
     };
-    physics.moving(fastest).into_iter().map(post).filter(|post| !goes(world, post.entity)).collect()
+    // Asked before `top`: that can be a level, which goes nowhere.
+    physics.moving(fastest).into_iter().filter(|post| !goes(world, post.entity)).map(post).collect()
 }
 
 /// The same in a flat world.
@@ -48,7 +50,8 @@ pub(crate) fn passing2(world: &World) -> Vec<Passing> {
         height: 1.,
         velocity: Vec3::new(post.velocity.x, post.velocity.y, 0.),
     };
-    crate::physics::moving2(world, fastest).into_iter().map(post).filter(|post| !goes(world, post.entity)).collect()
+    let all = crate::physics::moving2(world, fastest).into_iter();
+    all.filter(|post| !goes(world, post.entity)).map(post).collect()
 }
 
 /// Those that a character moves are not moved by the walker. `lift` gives how far their feet are below them.

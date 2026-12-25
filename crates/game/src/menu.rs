@@ -1,15 +1,17 @@
 //! The interface of a game: menus, dialogs, text fields. It gets the input before the game does, and what comes of
 //! it are commands, so a recording holds everything.
-use crate::controls::Source;
+use crate::controls::{Device as Grips, Source};
 use crate::crash::guard;
 use crate::frame::fonts;
 use crate::game::{Game, Place, Sound};
+use crate::pages::Lent;
 use crate::session::Session;
 use agentengine_canvas::{Canvas, Draw, Fonts};
 use agentengine_core::{Fault, Rect2, Result, Tick, Transform2D, Vec2};
+pub(crate) use agentengine_platform::KEY_NONE;
 use agentengine_platform::*;
 use agentengine_reflect::{Reader, Reflect, Value, json};
-use agentengine_ui::{Act, Button, Cue, Cursor, Event, Faces, Key, Mods, Pad, Screen, Theme, Ui};
+use agentengine_ui::{Act, Button, Cue, Cursor, Device, Event, Faces, Key, Mods, Pad, Screen, Theme, Ui};
 use std::ops::Range;
 
 #[derive(Default)]
@@ -22,12 +24,27 @@ pub struct Menu {
     theme: Option<&'static Theme>,
     mods: Mods,
     sticks: [Vec2; 2],
+    /// The key that has ended the wait of a binding. It comes up as it went down.
+    bound: Option<u32>,
+    /// What is written on the keys that were pressed, by their place.
+    labels: Vec<(u32, u32)>,
+    /// The left button is down.
+    pub pressed: bool,
     /// There was input that the description has not seen.
     pub waits: bool,
     /// Seconds for animations and double clicks. A window adds its own, and without one the ticks count.
     pub clock: f64,
     tick: Tick,
+    /// What the player had in the hands before. Keys and buttons that the interface has no use for tell it too.
+    device: Option<Grips>,
     pub sounds: Vec<Sound>,
+    /// Describe it as in a language with longer words, see [`Ui::lengthen`].
+    pub longer: bool,
+}
+
+/// Pixels for one unit of the interface in a window of this size, for a player who wants it so many times larger.
+pub fn scale(size: [u32; 2], wanted: f32) -> f32 {
+    Screen::new(size[0], size[1], 0.).scale() * if wanted.is_finite() { wanted.clamp(0.5, 3.) } else { 1. }
 }
 
 impl Menu {
@@ -52,17 +69,28 @@ impl Menu {
         if still {
             ui.finish_animations();
         }
+        ui.lengthen(self.longer);
         if !session.smooth {
             self.clock += session.tick.0.saturating_sub(self.tick.0) as f64 * Tick::DT;
         }
         self.tick = session.tick;
         self.canvas.clear();
         self.waits = false;
-        let (mut sent, canvas, game) = (Vec::new(), &mut self.canvas, &session.state.game);
+        let (mut sent, canvas) = (Vec::new(), &mut self.canvas);
         let mut screen = Screen::new(size[0], size[1], self.clock);
-        let wanted = game.preferences().interface;
-        screen.scale = Some(screen.scale() * if wanted.is_finite() { wanted.clamp(0.5, 3.) } else { 1. });
-        self.scale = screen.scale();
+        let wanted = session.preferences().interface;
+        for (code, label) in self.labels.drain(..) {
+            let (name, own) = (Source::Key(code).name(), char::from_u32(label).filter(|_| label != code));
+            session.player.learn(&name, own.filter(|own| !own.is_control()));
+        }
+        self.scale = scale(size, wanted);
+        screen.scale = Some(self.scale);
+        ui.lend(session.lend());
+        let device = session.controls.device();
+        if self.device.replace(device) != Some(device) {
+            ui.holds(if device == Grips::Pad { Device::Gamepad } else { Device::Keyboard });
+        }
+        let game = &session.state.game;
         if let Err(fault) = guard(|| ui.frame(&screen, fonts, canvas, |ui| game.ui(ui, &mut sent))).flatten() {
             // It is half described.
             (self.ui, self.theme) = (None, None);
@@ -70,6 +98,15 @@ impl Menu {
         }
         if session.settings.ui_sounds {
             self.sounds.extend(ui.cues().iter().map(|cue| heard(*cue)));
+        }
+        if let Some(lent) = ui.take_lent::<Lent>() {
+            if lent.listed {
+                let pictures = lent.saves.borrow().pictures();
+                session.base().library.show_saved(pictures);
+            }
+            if live {
+                session.take_back(lent);
+            }
         }
         if !live || session.is_played() {
             return Ok(Vec::new());
@@ -79,23 +116,71 @@ impl Menu {
         Ok(told)
     }
 
+    /// The same for something that does not belong to the game: `describe` says what there is.
+    pub fn own(
+        &mut self,
+        fonts: &mut Fonts,
+        screen: Screen,
+        theme: fn() -> Theme,
+        still: bool,
+        describe: impl FnMut(&mut Ui),
+    ) -> Result<()> {
+        let ui = self.ui.get_or_insert_with(|| {
+            let mut ui = Ui::with_theme(Faces { body: fonts::TEXT, heading: fonts::TITLE }, theme());
+            ui.rest();
+            ui
+        });
+        if still {
+            ui.finish_animations();
+        }
+        self.canvas.clear();
+        self.waits = false;
+        self.scale = screen.scale();
+        ui.frame(&screen, fonts, &mut self.canvas, describe)
+    }
+
     pub fn ui(&mut self) -> Result<&mut Ui> {
         self.ui.as_mut().ok_or_else(|| Fault::new("the interface has never been described"))
     }
 
     /// `true` if the interface has used it, so the game must not.
     pub fn input(&mut self, event: Event) -> bool {
+        if let Event::Button { button: Button::Left, down } = event {
+            self.pressed = down;
+        }
         let Some(ui) = &mut self.ui else { return false };
         self.waits = true;
         ui.input(event)
     }
 
+    /// Whether the pointer is on something.
+    pub fn is_over(&self) -> bool {
+        self.ui.as_ref().is_some_and(Ui::wants_pointer)
+    }
+
     /// The same for an event of the window.
     pub fn window(&mut self, input: &Input) -> bool {
+        self.events(input).into_iter().fold(false, |_, event| self.input(event))
+    }
+    /// What an event of the window is for an interface. The last one counts.
+    pub fn events(&mut self, input: &Input) -> Vec<Event> {
         let command = if cfg!(target_os = "macos") { KEY_META } else { KEY_CTRL };
         let event = match input {
-            Input::Key { label, down, repeat, .. } => {
-                Event::Key { key: key_of(*label, command), down: *down, repeat: *repeat, mods: self.mods }
+            Input::Key { code, label, down, repeat } => {
+                if *down && *label != KEY_NONE && *code < KEY_SPECIAL {
+                    self.labels.push((*code, *label));
+                }
+                // An action belongs to a place on the keyboard, and everything else to what is written there.
+                let waits = *down && !repeat && self.ui.as_ref().is_some_and(Ui::waits_for_key);
+                if waits {
+                    self.bound = Some(*code);
+                }
+                let placed = self.bound == Some(*code);
+                if placed && !down {
+                    self.bound = None;
+                }
+                let key = if placed { key_of(*code, KEY_NONE) } else { key_of(*label, command) };
+                Event::Key { key, down: *down, repeat: *repeat, mods: self.mods }
             }
             Input::Text(text) | Input::Commit(text) => Event::Text(text.clone()),
             Input::Preedit(text) => Event::Compose(text.clone()),
@@ -103,11 +188,10 @@ impl Menu {
             Input::Modifiers { shift, ctrl, alt, meta } => {
                 let command = if cfg!(target_os = "macos") { *meta } else { *ctrl };
                 self.mods = Mods { shift: *shift, alt: *alt, command };
-                return false;
+                return Vec::new();
             }
             Input::Button { button, down, at, .. } => {
-                self.input(Event::Pointer(*at));
-                Event::Button { button: button_of(*button), down: *down }
+                return vec![Event::Pointer(*at), Event::Button { button: button_of(*button), down: *down }];
             }
             Input::Move { at, .. } => Event::Pointer(*at),
             Input::Wheel { delta, .. } => Event::Wheel(*delta),
@@ -128,9 +212,9 @@ impl Menu {
                 Event::Pad { button, down: *value > 0.5 }
             }
             Input::Focus(false) => Event::Blur,
-            _ => return false,
+            _ => return Vec::new(),
         };
-        self.input(event)
+        vec![event]
     }
 
     /// A key or button by its name, as an agent presses it. `None` if there is none of this name.
@@ -144,6 +228,10 @@ impl Menu {
         })
     }
 
+    /// The interface, if it was described already.
+    pub fn shown(&self) -> Option<&Ui> {
+        self.ui.as_ref()
+    }
     pub fn cursor(&self) -> CursorIcon {
         match self.ui.as_ref().map(Ui::cursor).unwrap_or_default() {
             Cursor::Arrow => CursorIcon::Default,
@@ -224,7 +312,7 @@ fn button_of(button: u8) -> Button {
 }
 
 /// `command` is the key for shortcuts on this computer.
-fn key_of(code: u32, command: u32) -> Key {
+pub(crate) fn key_of(code: u32, command: u32) -> Key {
     match code {
         KEY_UP => Key::Up,
         KEY_DOWN => Key::Down,
@@ -255,7 +343,7 @@ fn key_of(code: u32, command: u32) -> Key {
 }
 
 /// The numbers of [`Bindings`](crate::Bindings).
-fn pad_of(button: u8) -> Pad {
+pub(crate) fn pad_of(button: u8) -> Pad {
     match button {
         0 => Pad::A,
         1 => Pad::B,
@@ -432,6 +520,79 @@ mod tests {
         play.check().unwrap();
     }
 
+    /// A board to click on, with a button over it.
+    #[derive(Clone, Reflect)]
+    struct Board {
+        world: World,
+        hits: Vec<Vec3>,
+        turns: u32,
+    }
+    #[derive(Clone, Reflect)]
+    enum Move {
+        Hit(Vec3),
+        Turn,
+    }
+    impl Game for Board {
+        const NAME: &str = "board";
+        type Command = Move;
+        fn scenes() -> Vec<String> {
+            vec!["flat".into(), "space".into()]
+        }
+        fn new(start: &mut Start) -> Result<Self> {
+            let mut world = start.world();
+            let eye = world.spawn("eye");
+            if start.scene.as_deref() == Some("space") {
+                let place = Transform::at(Vec3::new(0., 8., 6.)).look_at(Vec3::ZERO);
+                world.with(eye, place).with(eye, crate::Camera::default());
+            } else {
+                world.with(eye, Transform2::default()).with(eye, crate::sprite::Camera2::default());
+            }
+            Ok(Self { world, hits: Vec::new(), turns: 0 })
+        }
+        fn world(&self) -> Option<&World> {
+            Some(&self.world)
+        }
+        fn step(&mut self, step: &mut Step<Move>) {
+            for command in step.commands {
+                match command {
+                    Move::Hit(at) => self.hits.push(*at),
+                    Move::Turn => self.turns += 1,
+                }
+            }
+        }
+        fn controls(&self, input: &Controls, send: &mut Vec<Move>) {
+            if input.pressed("mouse left") {
+                let flat = input.pointer2();
+                send.push(Move::Hit(input.ground(0.).unwrap_or(Vec3::new(flat.x, flat.y, 0.))));
+            }
+        }
+        fn ui(&self, ui: &mut Ui, send: &mut Vec<Move>) {
+            if ui.anchor(Anchor::TopLeft).button("End turn").clicked() {
+                send.push(Move::Turn);
+            }
+        }
+    }
+
+    /// Whoever clicks a button and then the board has one mouse and not two.
+    #[test]
+    fn a_test_has_one_pointer_for_the_interface_and_the_game() {
+        for (scene, place) in [("flat", Vec3::new(2., -1., 0.)), ("space", Vec3::new(2., 0., -1.))] {
+            let mut play = Play::<Board>::scene(1, scene).unwrap();
+            play.step(1).click("end-turn").unwrap().step(1);
+            play.point_at(place).unwrap().press("mouse left").step(1);
+            let game = play.game();
+            assert_eq!((game.turns, game.hits.len()), (1, 1), "{scene}");
+            assert!((game.hits[0] - place).length() < 0.01, "{scene}: {:?}", game.hits);
+            // And back over the button, which has the mouse now.
+            play.point(60., 50.).press("mouse left").step(1);
+            assert_eq!((play.game().turns, play.game().hits.len()), (2, 1), "{scene}");
+            play.point(800., 450.).press("mouse left").step(1);
+            assert_eq!((play.game().turns, play.game().hits.len()), (2, 2), "{scene}");
+            let fault = play.point_at(Vec3::new(900., 0., 0.)).err().unwrap();
+            assert!(fault.cause.contains("900.00, 0.00, 0.00 is not in the picture"), "{fault}");
+        }
+    }
+
     #[test]
     fn widgets_are_used_by_their_path() {
         let mut play = Play::<Shop>::new(1).unwrap();
@@ -449,8 +610,52 @@ mod tests {
         play.check().unwrap();
     }
 
+    static CURSORS: crate::Tuning<crate::Cursors> = crate::Tuning::new(
+        "cursors.toml",
+        r#"
+        image = "cursors.webp"
+        density = 2
+        shapes.arrow = { at = [0, 0, 64, 64], tip = [10, 6] }
+        shapes.hand = { at = [64, 0, 64, 64] }
+        shapes.sword = { at = [128, 0, 64, 64] }
+        "#,
+    );
+
+    /// The interface comes before the game, and nothing points without a mouse.
+    #[test]
+    fn the_pointer_is_what_lies_under_it() {
+        let mut host = crate::host::Host::new(crate::session::Session::<Shop>::new(1, None, "".into()).unwrap());
+        host.session.send(Command::Open(true));
+        host.session.step();
+        host.describe_ui([1280, 720], true).unwrap();
+        let mut seen = |event: Option<Event>, wanted| {
+            event.map(|event| host.menu.input(event));
+            host.describe_ui([1280, 720], true).unwrap();
+            let canvas = CURSORS.draw(&host.menu, wanted).unwrap()?;
+            canvas.commands.iter().find_map(|one| match one {
+                Draw::Image { source, .. } => source.map(|source| source.position.x()),
+                _ => None,
+            })
+        };
+        let at = |x, y| Some(Event::Pointer(Vec2::new(x, y)));
+        assert_eq!(seen(None, Some("sword")), None);
+        assert_eq!(seen(at(100., 50.), None), Some(0.));
+        assert_eq!(seen(None, Some("sword")), Some(128.));
+        // On the panel it is that of the interface, whatever the game wants.
+        assert_eq!(seen(at(640., 360.), Some("sword")), Some(64.));
+        // Whoever walks with the keys still aims with the mouse.
+        assert_eq!(seen(Menu::named("w", true), Some("sword")), Some(64.));
+        assert_eq!(seen(Menu::named("pad down", true), Some("sword")), None);
+        let fault = CURSORS.draw(&host.menu, Some("swort")).unwrap_err();
+        assert!(fault.to_string().contains("sword"), "{fault}");
+    }
+
     #[test]
     fn the_player_decides_how_large_the_interface_is() {
+        // On 1280 x 720 a widget has a pixel for each of its units, and in a smaller window it does not get smaller.
+        let sizes =
+            [([1280, 720], 1.), ([640, 360], 1.), ([2560, 1080], 1.5), ([1280, 720], 2.), ([640, 360], f32::NAN)];
+        assert_eq!(sizes.map(|(size, wanted)| scale(size, wanted)), [1., 1., 2.25, 2., 1.]);
         let mut play = Play::<Shop>::new(1).unwrap();
         play.press("escape").step(1);
         let height = |play: &mut Play<Shop>, text: &str| {

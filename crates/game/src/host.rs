@@ -1,11 +1,13 @@
 //! A session with everything around it that can show it. The window, the socket and the tests share it.
 use crate::alone::Alone;
-use crate::game::Game;
+use crate::game::{Game, Mouse};
 use crate::inspect::inspect;
 use crate::menu::{Menu, act_of};
 use crate::picture::{Composed, Composer, Painter, Pixels, Shot, only_drawn};
+use crate::saves;
 use crate::session::Session;
-use crate::sound::Ear;
+use crate::sound::{Ear, Now};
+use crate::tune::{Panel, Tune};
 use crate::view::{Sight, moment};
 use agentengine_core::{Fault, Result, Vec2};
 use agentengine_gpu::Gpu;
@@ -26,8 +28,15 @@ pub struct Host<G: Game> {
     pub session: Session<G>,
     pub composer: Composer,
     pub menu: Menu,
-    /// The session is a copy that looks into the future.
+    /// Values that a person or an agent tries out, and the panel with their sliders.
+    pub tune: Tune,
+    pub panel: Panel,
+    /// The session is a copy that looks into the future, or for another reason nothing may come of a look.
     ahead: bool,
+    /// Looks at how everything moves, see [`step`](Self::step).
+    pub watch: Option<Box<crate::motion::Watch<G>>>,
+    /// Writes down what the player does, for the critic.
+    pub tape: Option<Box<crate::critic::Tape<G>>>,
     graphics: Graphics,
     /// Of the window, or of a picture that names no size.
     pub size: [u32; 2],
@@ -47,7 +56,11 @@ impl<G: Game> Host<G> {
             session,
             composer,
             menu: Menu::default(),
+            tune: Tune::default(),
+            panel: Panel::default(),
             ahead: false,
+            watch: None,
+            tape: None,
             graphics: Graphics::Closed,
             size,
             ear: Ear::Nowhere,
@@ -59,11 +72,13 @@ impl<G: Game> Host<G> {
     /// Begin to open the graphics card, and compile what the first picture will need.
     pub fn warm(&mut self) {
         let Graphics::Closed = self.graphics else { return };
-        let (folder, fine) = (self.session.base().folder.clone(), self.session.settings.fine);
+        let folder = self.session.base().folder.clone();
+        let (fine, quick) = (self.session.settings.fine, self.session.settings.quick_effects);
         let world = self.session.state.game.world();
         let flat = world.is_none_or(crate::plane::has_plane);
         let open = move || {
             let mut painter = Painter::new(Arc::new(Gpu::headless()?), &folder, fine)?;
+            painter.effects.quick = quick;
             painter.warm(flat)?;
             Ok(painter)
         };
@@ -73,7 +88,8 @@ impl<G: Game> Host<G> {
     }
     /// The one of a window.
     pub fn open(&mut self, gpu: Gpu) -> Result<()> {
-        let painter = Painter::new(Arc::new(gpu), &self.session.base().folder, self.session.settings.fine)?;
+        let mut painter = Painter::new(Arc::new(gpu), &self.session.base().folder, self.session.settings.fine)?;
+        painter.effects.quick = self.session.settings.quick_effects;
         self.graphics = Graphics::Open(Box::new(painter));
         Ok(())
     }
@@ -92,6 +108,44 @@ impl<G: Game> Host<G> {
             _ => Err(Fault::new("there is no graphics card")),
         }
     }
+    /// One tick of the session, and all pictures up to the next one if somebody wants to know how things move.
+    pub fn step(&mut self) {
+        if let Some(tape) = &mut self.tape {
+            tape.before(&self.session);
+        }
+        if let Some(mut watch) = self.watch.take() {
+            watch.before(&mut self.session);
+            let began = Instant::now();
+            self.session.step();
+            watch.after(self, began.elapsed());
+            self.watch = Some(watch);
+        } else {
+            self.session.step();
+        }
+        self.tune.stepped(&mut self.session);
+        self.take_unseen();
+    }
+    /// The pictures of the games that were just saved. A test without any picture opens no graphics card for them.
+    pub fn take_unseen(&mut self) {
+        let names = std::mem::take(&mut self.session.unseen);
+        if names.is_empty() || self.ahead || matches!(self.graphics, Graphics::Closed) {
+            return;
+        }
+        let taken = self.take(&Shot { bare: true, ..Shot::new(saves::PICTURE) });
+        for name in names {
+            let written =
+                taken.clone().and_then(|picture| self.session.saves.borrow_mut().write_picture(&name, picture));
+            written.unwrap_or_else(|fault| self.session.once(&fault));
+        }
+    }
+    /// Do something that shall not send a command to the game.
+    pub fn look_only<T>(&mut self, look: impl FnOnce(&mut Self) -> T) -> T {
+        let before = std::mem::replace(&mut self.ahead, true);
+        let seen = look(self);
+        self.ahead = before;
+        seen
+    }
+
     /// Tell what went wrong with files, once.
     fn tell(&mut self, faults: Vec<Fault>) {
         for fault in faults {
@@ -112,15 +166,19 @@ impl<G: Game> Host<G> {
         if !self.ahead {
             self.session.look_at_files();
         }
-        if shot.sight != Sight::Game {
-            return self.composer.compose(&self.session, shot, None);
+        if shot.sight != Sight::Game || shot.bare {
+            return self.composer.compose(&self.session, shot, &[]);
         }
         // A smaller picture shows the same interface, only smaller.
         let part = |i: usize| f64::from(self.size[i]) / f64::from(shot.size[i].max(1));
         let more = part(0).max(part(1));
         let size = shot.size.map(|side| (f64::from(side) * more).round() as u32);
         self.describe_ui(size, shot.exact)?;
-        self.composer.compose(&self.session, shot, Some((&self.menu, size)))
+        if !self.panel.open || self.ahead {
+            return self.composer.compose(&self.session, shot, &[(&self.menu, size)]);
+        }
+        self.describe_panel(size, shot.exact)?;
+        self.composer.compose(&self.session, shot, &[(&self.menu, size), (&self.panel.menu, size)])
     }
 
     /// Take a picture and bring it into main memory.
@@ -136,7 +194,7 @@ impl<G: Game> Host<G> {
         let mut picture = self.compose(shot)?;
         let composed = began.elapsed();
         self.tell(std::mem::take(&mut picture.faults));
-        if shot.sight == Sight::Game {
+        if shot.sight == Sight::Game && !shot.bare {
             (self.session.controls.eye, self.session.controls.flat) = (picture.eye, picture.flat);
         }
         self.painter()?;
@@ -151,9 +209,28 @@ impl<G: Game> Host<G> {
         Ok(pixels)
     }
 
+    /// Draw, but bring nothing back. Returns how long the processor had to do with it.
+    pub fn paint(&mut self, picture: Composed) -> Result<Duration> {
+        self.painter()?;
+        let Graphics::Open(painter) = &mut self.graphics else { return Err(Fault::new("there is no graphics card")) };
+        let began = Instant::now();
+        painter.paint(picture, &mut self.composer, self.session.live(), false)?;
+        Ok(began.elapsed())
+    }
+
+    /// Draw what was described before, and bring it into main memory.
+    pub fn develop(&mut self, picture: Composed) -> Result<Pixels> {
+        crate::works();
+        let size = picture.size;
+        self.painter()?;
+        let Graphics::Open(painter) = &mut self.graphics else { return Err(Fault::new("there is no graphics card")) };
+        let painted = painter.paint(picture, &mut self.composer, self.session.live(), false)?;
+        painter.read(&painted, size)
+    }
+
     /// Draw another world than the one of the game.
     pub fn draw<T: Game>(&mut self, other: &Session<T>, shot: &Shot) -> Result<Pixels> {
-        let mut picture = self.composer.compose(other, shot, None)?;
+        let mut picture = self.composer.compose(other, shot, &[])?;
         self.tell(std::mem::take(&mut picture.faults));
         self.painter()?;
         let Graphics::Open(painter) = &mut self.graphics else { return Err(Fault::new("there is no graphics card")) };
@@ -255,10 +332,15 @@ impl<G: Game> Host<G> {
         let session = &self.session;
         let mut seen = inspect(&mut self.composer, &picture, session.live(), &session.places, most);
         if shot.sight == Sight::Game {
-            let loudness = session.state.game.preferences().loudness();
-            let heard = session.now.list(session.world(), session.tick, &picture.ear(), loudness, most);
-            if !heard.is_empty() {
-                seen["sounds"] = heard.into();
+            let loudness = session.preferences().loudness();
+            let library = &self.composer.library;
+            let (heard, echo) = session.heard_from(picture.ear(), |around| {
+                (session.now.list(around, session.tick, library, loudness, most), Now::echo(around))
+            });
+            for (key, list) in [("sounds", heard), ("echo", echo)] {
+                if !list.is_empty() {
+                    seen[key] = list.into();
+                }
             }
         }
         Ok(seen)
@@ -279,6 +361,10 @@ impl<G: Game> Host<G> {
         }
         faults.extend(self.session.problems(true));
         faults.extend(crate::effects::mistakes(&self.composer.library));
+        faults.extend(crate::sound::mistakes(&self.composer.library));
+        faults.extend(crate::ground::mistakes(&self.composer.library));
+        faults.extend(crate::materials::mistakes(&self.composer.library));
+        faults.extend(self.session.base().read_files());
         faults.extend(self.composer.library.take_faults());
         faults
     }
@@ -306,9 +392,17 @@ impl<G: Game> Host<G> {
             "inspect" => self.look(args),
             "marks" => Ok(crate::brief::marks(&self.session.state.game, &self.session.base().types)),
             "particles" => self.particles(args),
+            "drawn" => known(args, verb, &[]).and_then(|()| match &self.graphics {
+                Graphics::Open(painter) => Ok(painter.drawn()),
+                _ => Err(Fault::new("no picture was taken yet").fix("ask for `shot` first")),
+            }),
             "ui" => self.tree(args),
             "act" => self.act_verb(args),
             "restart" => self.restart(args),
+            "motion" => self.motion_verb(args),
+            "critic" => self.critic_verb(args),
+            "player" => self.player(args),
+            "tune" => self.tune_verb(args),
             _ => return self.scene_verb(verb, args),
         })
     }
@@ -324,7 +418,19 @@ impl<G: Game> Host<G> {
     /// game at once.
     pub fn key(&mut self, name: &str, down: bool, ticks: Option<u32>) -> Result<Value> {
         let is_action = self.session.controls.bindings().actions().contains_key(name);
+        if !is_action {
+            self.session.controls.notice_name(name);
+        }
         if !is_action && let Some(event) = Menu::named(name, down) {
+            if self.panel_event(event.clone()) {
+                if ticks.is_some()
+                    && let Some(up) = Menu::named(name, false)
+                {
+                    self.panel_event(up);
+                }
+                self.describe_panel(self.size, false)?;
+                return Ok(json!({"used_by": "tune"}));
+            }
             let mut commands = self.describe_ui(self.size, false)?;
             if self.menu.input(event) {
                 commands.extend(self.describe_ui(self.size, false)?);
@@ -345,6 +451,11 @@ impl<G: Game> Host<G> {
 
     /// Something for the interface that has no name. `true` if it was used there.
     pub fn event(&mut self, event: agentengine_ui::Event) -> Result<bool> {
+        self.describe_panel(self.size, false)?;
+        if self.panel_event(event.clone()) {
+            self.describe_panel(self.size, false)?;
+            return Ok(true);
+        }
         self.describe_ui(self.size, false)?;
         let used = self.menu.input(event);
         self.describe_ui(self.size, false)?;
@@ -353,6 +464,20 @@ impl<G: Game> Host<G> {
 
     /// Do something to a widget, as a player would. Returns the commands that came of it.
     pub fn act(&mut self, path: &str, act: agentengine_ui::Act) -> Result<Vec<Value>> {
+        if self.panel.open && (path == "tune" || path.starts_with("tune/")) {
+            self.describe_panel(self.size, true)?;
+            self.panel.menu.ui()?.act(path, act)?;
+            for _ in 0..2 {
+                self.describe_panel(self.size, true)?;
+                if let Some(fault) = self.panel.menu.ui()?.take_refused().into_iter().next() {
+                    return Err(fault);
+                }
+            }
+            self.tune.looked = None;
+            self.tend();
+            self.look_at_panel();
+            return Ok(Vec::new());
+        }
         let mut commands = self.describe_ui(self.size, true)?;
         self.menu.ui()?.act(path, act)?;
         // A button that was pressed comes up again, and a row that was out of view is there.
@@ -377,8 +502,17 @@ impl<G: Game> Host<G> {
 
     fn tree(&mut self, args: &Value) -> Result<Value> {
         known(args, "ui", &["path"])?;
+        let path = args["path"].as_str().unwrap_or_default();
         self.describe_ui(self.size, true)?;
-        self.menu.text(args["path"].as_str().unwrap_or_default()).map(Value::from)
+        self.describe_panel(self.size, true)?;
+        if !self.panel.open {
+            return self.menu.text(path).map(Value::from);
+        }
+        match path {
+            "" => Ok((self.menu.text("")? + &self.panel.menu.text("")?).into()),
+            path if path == "tune" || path.starts_with("tune/") => self.panel.menu.text(path).map(Value::from),
+            path => self.menu.text(path).map(Value::from),
+        }
     }
 
     fn point(&mut self, args: &Value) -> Result<Value> {
@@ -392,12 +526,43 @@ impl<G: Game> Host<G> {
         Ok(json!([at.x.round() as i32, at.y.round() as i32]))
     }
 
+    /// Move the pointer to a place of the canvas, for a test: the interface has it first, as in a window.
+    pub fn aim(&mut self, at: Vec2) -> Result<()> {
+        let scale = crate::frame::scale(self.size, self.session.settings.canvas.into());
+        self.describe_ui(self.size, false)?;
+        if !self.menu.input(agentengine_ui::Event::Pointer(at * scale)) {
+            self.session.controls.point(at);
+        }
+        Ok(())
+    }
+
     /// Move the pointer to a pixel.
     pub fn pointer(&mut self, at: Vec2) -> Result<()> {
+        // No window tells it if there is none, and whoever looks around by hand asks for it.
+        let captured = self.session.state.game.mouse() == Mouse::Captured;
+        self.session.controls.capture(captured);
+        if !self.session.smooth && !captured {
+            // Nobody has drawn this state, and the game wants to know what is under the pointer.
+            let shot = Shot::new(self.size);
+            self.look_only(|host| host.prepare(&shot).map(drop))?;
+        }
         if !self.event(agentengine_ui::Event::Pointer(at))? {
             self.session.controls.point(self.to_canvas(at));
         }
         Ok(())
+    }
+
+    /// Move the mouse by so many points. While the game has captured it, that turns the view, and otherwise it moves the
+    /// pointer.
+    pub fn turn(&mut self, by: Vec2) -> Result<()> {
+        let captured = self.session.state.game.mouse() == Mouse::Captured;
+        if captured {
+            self.session.controls.capture(true);
+            self.session.controls.turn(by);
+            return Ok(());
+        }
+        let scale = crate::frame::scale(self.size, self.session.settings.canvas.into());
+        self.pointer((self.session.controls.pointer() + by) * scale)
     }
 
     /// The middle of an entity in the picture of the player.
@@ -454,7 +619,7 @@ impl<G: Game> Host<G> {
     }
 
     /// What lies at a pixel, from front to back.
-    fn pick(&mut self, shot: &Shot, at: Vec2) -> Result<Value> {
+    pub fn pick(&mut self, shot: &Shot, at: Vec2) -> Result<Value> {
         let picture = self.compose(shot)?;
         let live = self.session.live();
         let art = self.composer.library.art();
@@ -481,6 +646,20 @@ impl<G: Game> Host<G> {
             _ if !args["at"].is_null() => Err(Fault::new("`at` is no pixel").fix("use a list such as [640, 360]")),
             _ => self.inspect(&shot, most),
         }
+    }
+
+    /// The settings and the progress of the player. With a path one of them is changed.
+    fn player(&mut self, args: &Value) -> Result<Value> {
+        known(args, "player", &["path", "value"])?;
+        match args["path"].as_str() {
+            Some(path) => self.session.change_player(path, &args["value"])?,
+            None if args["path"].is_null() && args["value"].is_null() => {}
+            None => {
+                return Err(Fault::new("`player` needs a `path`")
+                    .fix("give one such as `preferences/volume`, `kept/levels` or `keys/jump`"));
+            }
+        }
+        Ok(self.session.show_player())
     }
 
     fn restart(&mut self, args: &Value) -> Result<Value> {

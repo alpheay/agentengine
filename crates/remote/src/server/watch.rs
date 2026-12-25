@@ -123,8 +123,9 @@ fn clean(shared: &Shared) {
 
 /// What a crash tells about a request. One that only looks says nothing about the reason.
 pub fn remember(shared: &Shared, verb: &str, args: &Value) {
-    const LOOKS: [&str; 13] = [
+    const LOOKS: [&str; 14] = [
         "state",
+        "meant",
         "hash",
         "stats",
         "log",
@@ -168,7 +169,8 @@ pub fn remember(shared: &Shared, verb: &str, args: &Value) {
     }
 }
 
-/// End the game when nobody has asked for anything for `keep`. An agent that is gone cannot do it.
+/// End the game when nobody has asked for anything and nobody was connected for `keep`. An agent that is gone cannot do
+/// it.
 pub fn end_when_forgotten(shared: Arc<Shared>, keep: Duration) {
     let since = |shared: &Shared| shared.heard.lock().map_or(Duration::ZERO, |heard| heard.elapsed());
     // Whoever starts and ends many games should not wait for this thread.

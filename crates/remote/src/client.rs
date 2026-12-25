@@ -130,6 +130,16 @@ impl Client {
         {
             return Err(Failure::new(format!("the request has {size} bytes, at most {REQUEST_LIMIT} can be sent"), ""));
         }
+        self.receive(until, sent.err())
+    }
+
+    /// Wait for the answer to the last call once more, after a [`Lost::Silent`].
+    pub fn again(&mut self) -> Result<Answer, Failure> {
+        (self.lost, self.crash) = (None, None);
+        self.receive(deadline(self.timeout), None)
+    }
+
+    fn receive(&mut self, until: Instant, mut broken: Option<io::Error>) -> Result<Answer, Failure> {
         loop {
             let left = until.saturating_duration_since(Instant::now());
             let line = match self.lines.next(left) {
@@ -140,7 +150,7 @@ impl Client {
                     return Err(Failure::new(cause, "it may be stuck, or the work needs more time"));
                 }
                 Ok(Next::TooLong) => return Err(Failure::new("the answer is too long", "ask for a smaller part")),
-                Ok(Next::End) => return Err(self.ended(sent.err())),
+                Ok(Next::End) => return Err(self.ended(broken.take())),
                 Err(e) => return Err(self.ended(Some(e))),
             };
             let answer: Value = serde_json::from_slice(&line)

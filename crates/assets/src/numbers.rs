@@ -86,6 +86,17 @@ pub(crate) fn cook(bytes: &[u8]) -> Result<Numbers> {
     Numbers { kind, shape, data: data.to_vec() }.checked()
 }
 
+/// The grey of a picture with 8 or 16 bits as numbers from 0 to 1, row by row.
+pub(crate) fn heights(bytes: &[u8]) -> Result<Numbers> {
+    let image = image::load_from_memory_with_format(bytes, image::ImageFormat::Png).map_err(|e| {
+        Fault::new(format!("this picture of heights cannot be read: {e}")).fix("save it as a PNG with 16 bits of grey")
+    })?;
+    let grey = image.into_luma16();
+    let shape = vec![grey.height() as usize, grey.width() as usize];
+    let data = grey.as_raw().iter().flat_map(|v| (f32::from(*v) / 65535.).to_le_bytes()).collect();
+    Numbers { kind: NumberType::F32, shape, data }.checked()
+}
+
 #[cfg(test)]
 pub(crate) fn sample_file() -> Vec<u8> {
     let header = "{'descr': '<i4', 'fortran_order': False, 'shape': (2, 3), }\n";
@@ -94,6 +105,15 @@ pub(crate) fn sample_file() -> Vec<u8> {
     file.extend(header.bytes());
     file.extend([1i32, 2, 3, 4, 5, -6].iter().flat_map(|n| n.to_le_bytes()));
     file
+}
+
+#[test]
+fn a_picture_of_heights_keeps_its_16_bits() {
+    let picture = image::ImageBuffer::<image::Luma<u16>, _>::from_vec(3, 1, vec![0u16, 257, 65535]).unwrap();
+    let mut file = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::from(picture).write_to(&mut file, image::ImageFormat::Png).unwrap();
+    let numbers = Numbers::decode("", &heights(file.get_ref()).unwrap().encode().unwrap()).unwrap();
+    assert_eq!((numbers.shape.as_slice(), numbers.floats()), (&[1, 3][..], Some(vec![0., 257. / 65535., 1.])));
 }
 
 #[test]

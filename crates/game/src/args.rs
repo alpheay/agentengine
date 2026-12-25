@@ -13,6 +13,9 @@ pub struct Args {
     pub seed: u64,
     /// Go on from a saved state.
     pub state: Option<PathBuf>,
+    /// The settings, keys and progress of a player are read from this file and written there. Without it a window has
+    /// `.x/saves/player.profile.json`, and a game without one a new player who is forgotten.
+    pub player: Option<PathBuf>,
     pub scene: Option<String>,
     /// Play a recording and check that it gives the same states. With `window` it is shown, with `hold` looked into.
     pub replay: Option<PathBuf>,
@@ -28,6 +31,11 @@ pub struct Args {
     pub mute: bool,
     /// Build the game for players into this folder, and end.
     pub export: Option<PathBuf>,
+    /// The folder with the files of the game, if the program knows a better one than that of its `Cargo.toml`.
+    pub files: Option<PathBuf>,
+    /// Let bots play, with these options as JSON, and print the result as one line of JSON. `agentengine playtest` asks
+    /// for it.
+    pub playtest: Option<String>,
     /// For the tests of this crate, and not in `--help`: a window compares itself with `shot`, and ends.
     pub proof: Option<PathBuf>,
     pub help: bool,
@@ -40,6 +48,7 @@ impl Default for Args {
             hold: false,
             seed: 1,
             state: None,
+            player: None,
             scene: None,
             replay: None,
             again: None,
@@ -49,18 +58,21 @@ impl Default for Args {
             speed: 1.,
             mute: false,
             export: None,
+            files: None,
+            playtest: None,
             proof: None,
             help: false,
         }
     }
 }
 
-const NAMES: [&str; 14] = [
+const NAMES: [&str; 16] = [
     "--headless",
     "--window",
     "--hold",
     "--seed",
     "--state",
+    "--player",
     "--scene",
     "--replay",
     "--again",
@@ -69,6 +81,7 @@ const NAMES: [&str; 14] = [
     "--speed",
     "--mute",
     "--export",
+    "--playtest",
     "--help",
 ];
 
@@ -79,6 +92,8 @@ pub const HELP: &str = "\
 --seed N          for everything that is random (default 1)
 --scene NAME      start with this scene of the game
 --state FILE      go on from a saved state
+--player FILE     the settings, keys and progress of the player are in this file. A window has one by itself, and
+                  without a window it is a new player each time
 --replay FILE     play a recording, check it, and print the result as JSON; the exit code is 0 or 1.
                   With --window it is shown instead, and with --hold an agent can look into it tick by tick
 --again FILE      with --replay: play the same commands in the game as it is now, whatever comes out, write that as
@@ -88,6 +103,8 @@ pub const HELP: &str = "\
 --root FOLDER     where `.x` goes, with the socket, saves and recordings. The files of the game are then in the
                   present folder, and without this both are in that of its Cargo.toml
 --mute            no sound
+--playtest JSON   let bots play and look for mistakes, and print what they found as JSON. `agentengine playtest` is
+                  the easy way to it
 --export FOLDER   build the game for players into this folder: `cargo run -- --export dist`. `icon.png` beside
                   Cargo.toml becomes its icon";
 
@@ -125,10 +142,12 @@ impl Args {
                     }
                 }
                 "--state" => out.state = Some(value("a file")?.into()),
+                "--player" => out.player = Some(value("a file")?.into()),
                 "--scene" => out.scene = Some(value("the name of a scene")?),
                 "--replay" => out.replay = Some(value("a file")?.into()),
                 "--again" => out.again = Some(value("a file")?.into()),
                 "--export" => out.export = Some(value("a folder")?.into()),
+                "--playtest" => out.playtest = Some(value("its options, such as {}")?),
                 "--proof" => out.proof = Some(value("a folder")?.into()),
                 "--root" => out.root = Some(value("a folder")?.into()),
                 other => {
@@ -153,6 +172,9 @@ impl Args {
             && let Some(folder) = beside()
         {
             return folder;
+        }
+        if let Some(folder) = &self.files {
+            return folder.clone();
         }
         let here = std::env::current_dir().unwrap_or_default();
         let cargo = std::env::var_os("CARGO_MANIFEST_DIR").filter(|_| self.root.is_none()).map(PathBuf::from);

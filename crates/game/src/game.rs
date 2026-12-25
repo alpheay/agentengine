@@ -1,7 +1,13 @@
 //! What a game is, and what it gets to work with.
 use crate::base::{Base, shown};
+use crate::bot::Bot;
 use crate::controls::{Bindings, Controls};
+use crate::cursor::Cursors;
 use crate::frame::{Frame, Marks};
+use crate::player::{Kept, Preferences};
+use crate::rig;
+use crate::rumble::{Rumble, RumbleCurve};
+use crate::sound::Hearing;
 use crate::tuning::Tuning;
 use crate::view::View;
 use agentengine_core::{Color, Fault, Reload, Result, Tick, Vec2, Vec3};
@@ -19,9 +25,9 @@ use std::path::Path;
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not a game",
     label = "needs `Game`",
-    note = "write `impl Game for {Self}` with `NAME`, `Command`, `new` and `step`"
+    note = "write `impl Game for {Self}` with `NAME`, `Command`, `new` and `step`, and derive `Clone` and `Reflect`"
 )]
-pub trait Game: Reflect + Sized + 'static {
+pub trait Game: Reflect + Clone + 'static {
     /// For files and the socket: letters, digits and `-`.
     const NAME: &'static str;
 
@@ -36,7 +42,7 @@ pub trait Game: Reflect + Sized + 'static {
     fn types(_types: &mut Types) {}
 
     /// The names that `start.scene` can have, beside those of the scene files. Agents can jump to them while the
-    /// game runs.
+    /// game runs. Levels in files of your own are named by `types.files::<Level>("levels").scenes_in("levels")`.
     fn scenes() -> Vec<String> {
         Vec::new()
     }
@@ -105,20 +111,63 @@ pub trait Game: Reflect + Sized + 'static {
     /// The game does not get the keys and clicks that a widget has used.
     fn ui(&self, _ui: &mut Ui, _send: &mut Vec<Self::Command>) {}
 
-    /// What the pointer does in the window.
+    /// What the pointer does in the window. Without a word from the game it is captured while a [`Rig`](crate::Rig) is
+    /// seen that the mouse turns, and visible otherwise. A menu needs `Mouse::Visible`.
     fn mouse(&self) -> Mouse {
-        Mouse::Visible
+        rig::mouse(self.world())
     }
 
-    /// How loud and how large the player wants it, from the page with the settings. Keep the numbers in the state.
+    /// How loud, how large and so on this game is by itself. The player has a say of their own, which is multiplied
+    /// with this: [`ui.preferences`](crate::Pages::preferences) puts it on a page and keeps it apart from the state.
     fn preferences(&self) -> Preferences {
         Preferences::default()
     }
 
-    /// Which way the player looks, if the mouse turns that. [`Frame::view`] is this one at the moment of a picture.
-    fn view(&self) -> Option<View> {
-        None
+    /// How fast the time of the game goes: 0.3 is slow motion, 1 as usual. Each tick stays the same, there are only fewer
+    /// of them in a second, and the picture stays smooth between them. So a recording and a test see no difference, and
+    /// something that counts ticks takes longer.
+    ///
+    /// Whatever depends on it belongs into the state, such as the ticks for which it lasts:
+    /// `if self.slow > 0 { 0.3 } else { 1. }`
+    fn speed(&self) -> f64 {
+        1.
     }
+
+    /// Which way the player looks, if the mouse turns that. [`Frame::view`] is this one at the moment of a picture.
+    /// Without a word from the game it is that of the [`Rig`](crate::Rig).
+    fn view(&self) -> Option<View> {
+        rig::view(self.world())
+    }
+
+    /// What `agentengine playtest` cannot know: when the game is won or lost, what counts, and if you like, what a
+    /// player would do now. The bots ask after every few ticks. Nothing here changes the game.
+    ///
+    /// ```
+    /// # use agentengine_game::prelude::*;
+    /// # #[derive(Clone, Default, Reflect, Component)] struct Foe {}
+    /// # #[derive(Clone, Reflect)] struct Yard { world: World, won: bool, falls: u32, coins: u32 }
+    /// # impl Game for Yard {
+    /// #     const NAME: &str = "yard";
+    /// #     type Command = ();
+    /// #     fn new(start: &mut Start) -> Result<Self> {
+    /// #         Ok(Self { world: start.world(), won: false, falls: 0, coins: 0 })
+    /// #     }
+    /// #     fn step(&mut self, _: &mut Step<()>) {}
+    /// fn playtest(&self, bot: &mut Bot) {
+    ///     bot.won(self.won);
+    ///     bot.deaths(self.falls);
+    ///     bot.score(self.coins);
+    ///     // A goal of its own: walk to the nearest foe and strike.
+    ///     if let Some((_, foe)) = bot.nearest::<Foe>(&self.world) {
+    ///         bot.go(foe);
+    ///         if bot.distance(foe) < 1.5 {
+    ///             bot.press("strike");
+    ///         }
+    ///     }
+    /// }
+    /// # }
+    /// ```
+    fn playtest(&self, _bot: &mut Bot) {}
 
     /// `Some(self.clone())` lets `draw` see the state of the tick before with
     /// [`Frame::previous`], to draw between the two. Entities do not need it.
@@ -136,28 +185,6 @@ pub enum Mouse {
     Captured,
 }
 
-/// What a page with settings offers. See [`Game::preferences`].
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Preferences {
-    /// Of everything, with the clicks of the interface. 0 is silent, 1 as it was made.
-    pub volume: f32,
-    /// Of the music alone, on top of `volume`.
-    pub music: f32,
-    /// The size of all widgets, from 0.5 to 3: 1.25 is a quarter larger than usual. `Ui::size` then tells less room.
-    pub interface: f32,
-}
-impl Preferences {
-    /// Of everything and of the music, as the loudspeaker takes them.
-    pub(crate) fn loudness(&self) -> [f32; 2] {
-        [self.volume, self.music].map(|volume| if volume.is_finite() { volume.clamp(0., 8.) } else { 1. })
-    }
-}
-impl Default for Preferences {
-    fn default() -> Self {
-        Self { volume: 1., music: 1., interface: 1. }
-    }
-}
-
 /// How a game presents itself. The defaults are usable.
 pub struct Settings {
     /// Of the window.
@@ -173,15 +200,27 @@ pub struct Settings {
     pub background: Color,
     /// The names that the game asks for with [`Frame::overlay`], so that agents can find them.
     pub overlays: Vec<String>,
-    /// `false` keeps shadows, glow and edges simple, for a slow computer.
+    /// `false` keeps shadows, glow and edges simple and leaves occlusion out, for a slow computer.
     pub fine: bool,
+    /// Draw large soft effects with half the pixels where many cover each other, as in the smoke of a large fight. That
+    /// takes about half the time, and the difference only shows in an enlarged picture. New games have it on.
+    pub quick_effects: bool,
     /// Stand still while the player looks at another window.
     pub pauses: bool,
     /// Colors and sizes of the interface: `Some(&THEME)` with
     /// `static THEME: Tuning<Theme> = Tuning::new("theme.toml", include_str!("../theme.toml"));`
     pub theme: Option<&'static Tuning<Theme>>,
+    /// Pictures in place of the pointer of the system, see [`Cursors`](crate::Cursors).
+    pub cursors: Option<&'static Tuning<Cursors>>,
     /// The quiet clicks of buttons and menus.
     pub ui_sounds: bool,
+    /// Walls and rooms change what is heard, in all scenes that do not say it themselves.
+    pub hearing: Option<Hearing>,
+    /// The key that opens the panel with sliders for the values of the game, for whoever makes it. A game that uses this
+    /// key itself keeps it. Empty switches the panel off, also for both sticks of a gamepad pressed together.
+    pub tune_key: String,
+    /// Have the panel in a build for players too. It writes no files there.
+    pub tune_exported: bool,
 }
 
 impl Settings {
@@ -199,12 +238,18 @@ impl Settings {
             background: Color::rgb(0.09, 0.1, 0.12),
             overlays: Vec::new(),
             fine: true,
+            quick_effects: false,
             pauses: false,
             theme: None,
+            cursors: None,
             ui_sounds: true,
+            hearing: None,
+            tune_key: "f1".into(),
+            tune_exported: false,
         };
         G::settings(&mut settings);
         settings.tables.extend(settings.theme.map(|theme| theme as &dyn Reload));
+        settings.tables.extend(settings.cursors.map(|cursors| cursors as &dyn Reload));
         settings
     }
 }
@@ -217,9 +262,28 @@ pub struct Start {
     /// Made from the seed. Keep it in the state.
     pub random: Random,
     pub(crate) base: Base,
+    pub(crate) kept: Kept,
+    pub(crate) faults: Vec<Fault>,
 }
 
 impl Start {
+    pub(crate) fn new(seed: u64, scene: Option<&str>, base: &Base, kept: &Kept) -> Self {
+        base.library.begin();
+        Self {
+            seed,
+            scene: scene.map(str::to_owned),
+            random: Random::new(seed),
+            base: base.clone(),
+            kept: kept.clone(),
+            faults: Vec::new(),
+        }
+    }
+
+    /// The `title` of the settings.
+    pub fn title(&self) -> &str {
+        &self.base.title
+    }
+
     /// An empty world that knows all components by name. `World::new` does not.
     pub fn world(&self) -> World {
         self.base.world()
@@ -249,6 +313,15 @@ impl Start {
     pub fn spawn(&self, world: &mut World, prefab: &str, name: &str, changes: impl Into<Changes>) -> Result<Entity> {
         self.base.scenes.spawn(world, prefab, name, changes).map_err(shown)
     }
+    /// What [`Step::keep`] has kept for this player, in an earlier game too: `start.kept::<u32>("levels")`. `None` for
+    /// a new player.
+    pub fn kept<T: Reflect>(&mut self, name: &str) -> Option<T> {
+        self.kept.read(name).unwrap_or_else(|fault| {
+            self.faults.push(fault);
+            None
+        })
+    }
+
     /// All scene files, for everything else that they can do.
     pub fn files(&self) -> &Scenes {
         &self.base.scenes
@@ -332,17 +405,20 @@ pub struct Sound {
     pub range: Option<f32>,
     /// Whose sound it is. Only the log and `inspect` tell it.
     pub by: Option<Entity>,
+    /// Somebody speaks. The music makes room for it, and players can set its volume, see [`Preferences::speech`].
+    pub speech: bool,
 }
 impl Sound {
     pub fn new(name: impl Into<String>, place: impl Into<Place>) -> Self {
-        Self { name: name.into(), place: place.into(), volume: 1., pitch: 1., range: None, by: None }
+        Self { name: name.into(), place: place.into(), volume: 1., pitch: 1., range: None, by: None, speech: false }
     }
 }
 
 /// What the program around the state is asked to do after a tick.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Ask {
-    Save(String),
+    Save { name: String, about: Value, picture: bool },
+    Delete(String),
     Load(String),
     Quit,
 }
@@ -357,8 +433,20 @@ pub(crate) struct Ran {
     #[cfg(feature = "physics")]
     pub navigate: bool,
     pub navigate2: bool,
+    /// Said that nothing shall move in this tick, see [`Step::waits`].
+    pub waits: bool,
 }
 impl Ran {
+    /// Whether there is something that can lie between an ear and a sound.
+    pub fn has_walls(self) -> bool {
+        let ran = [
+            #[cfg(feature = "physics")]
+            self.physics,
+            #[cfg(feature = "physics-flat")]
+            self.physics2,
+        ];
+        ran.contains(&true)
+    }
     /// And what another tick has called.
     pub fn add(&mut self, other: Self) {
         #[cfg(feature = "physics")]
@@ -371,6 +459,8 @@ impl Ran {
             self.physics2 |= other.physics2;
         }
         self.navigate2 |= other.navigate2;
+        // This one is only about its own tick.
+        self.waits = other.waits;
     }
 }
 
@@ -380,11 +470,18 @@ pub(crate) struct Told {
     pub sounds: Vec<Sound>,
     /// `Some(None)` stops the music.
     pub music: Option<Option<String>>,
+    pub heat: Option<f32>,
+    pub stingers: Vec<String>,
+    pub rumbles: Vec<Rumble>,
+    /// Something was kept for the player.
+    pub kept: bool,
     pub log: Vec<Value>,
     pub marks: Marks,
     /// The figures have moved in this tick already.
     pub animated: bool,
     pub cuts: Vec<Entity>,
+    /// Every entity is one of them.
+    pub cut_all: bool,
     pub asks: Vec<Ask>,
     pub faults: Vec<Fault>,
     /// What may be wrong.
@@ -407,12 +504,13 @@ pub struct Step<'a, C> {
     pub sprite_events: &'a [AnimationEvent],
     pub(crate) told: &'a mut Told,
     pub(crate) base: &'a Base,
+    pub(crate) kept: &'a mut Kept,
 }
 
 impl<C> Step<'_, C> {
     /// To begin again: `*self = Self::new(&mut step.start(self.random.bits(), None))?`. The ticks go on counting.
     pub fn start(&self, seed: u64, scene: Option<&str>) -> Start {
-        Start { seed, scene: scene.map(str::to_owned), random: Random::new(seed), base: self.base.clone() }
+        Start::new(seed, scene, self.base, self.kept)
     }
 
     /// Make an entity from `assets/prefabs/<prefab>.toml`, for example
@@ -420,6 +518,9 @@ impl<C> Step<'_, C> {
     ///
     /// The name can be empty. `changes` is what is different in this one: `()`, a place as `Vec3`, `Vec2` or
     /// `Transform`, or `json!({"health": {"now": 5}})`. After a mistake nothing is made, and the log tells why.
+    ///
+    /// A `Transform` takes the place of the whole one in the prefab, also of its size. A `Vec3` or `Vec2` leaves the
+    /// size and the direction as they are, and so does `json!({"transform": {"rotation": [0, 90, 0]}})`.
     pub fn spawn(
         &mut self,
         world: &mut World,
@@ -439,6 +540,7 @@ impl<C> Step<'_, C> {
 
     /// Play a sound: a file below `assets` such as `hit.wav`, or without an ending one that the engine makes,
     /// such as `hit`, `jump` or `coin`. The place is a `Vec3`, a `Vec2` in a flat world, or `()` for everywhere.
+    /// Where there are files `hit-1.wav`, `hit-2.wav` and so on, `hit` is one after the other in changing order.
     ///
     /// Change the sound that comes back to vary it: `step.sound("hit", at).pitch = 1.2;`
     ///
@@ -449,31 +551,183 @@ impl<C> Step<'_, C> {
         self.told.sounds.push(Sound::new(name, place));
         &mut self.told.sounds[at]
     }
-    /// Loop this file until other music or [`silence`](Self::silence). Naming the one that plays changes nothing.
+    /// The same for somebody who speaks: the music gets quieter for that long.
+    pub fn speech(&mut self, name: &str, place: impl Into<Place>) -> &mut Sound {
+        let sound = self.sound(name, place);
+        sound.speech = true;
+        sound
+    }
+    /// Loop this music until other music or [`silence`](Self::silence): a file below `assets`, or a piece with layers,
+    /// `forest` for `assets/music/forest.toml`. Naming the one that plays changes nothing. A piece with a tempo goes over
+    /// into the next one at a bar.
     ///
-    /// Music of a scene needs no code: `[entities.music]` with `sound = { file = "theme.ogg", range = 0 }`.
-    pub fn music(&mut self, file: &str) {
-        self.told.music = Some(Some(file.into()));
+    /// Music of a scene needs no code: `music = { name = "forest" }` on an entity, see [`Music`](crate::Music). That wins.
+    pub fn music(&mut self, name: &str) {
+        self.told.music = Some(Some(name.into()));
+    }
+    /// From 0, calm, to 1, a fight: which layers of the music are heard. It stays until the next call.
+    pub fn heat(&mut self, heat: f32) {
+        self.told.heat = Some(heat);
+    }
+    /// A short sound on the next beat of the music: one of its `[stingers]`, or a sound.
+    pub fn stinger(&mut self, name: &str) {
+        self.told.stingers.push(name.into());
     }
     pub fn silence(&mut self) {
         self.told.music = Some(None);
     }
 
+    /// Let the gamepad rumble for so many seconds, from 0 to 1: `step.rumble(0.5, 0.2)`. The two motors and the curve
+    /// can be changed in what comes back: `step.rumble(1., 0.6).curve = RumbleCurve::Fade;`
+    ///
+    /// Players can turn it off, see [`Preferences::rumble`]. Windows and Linux have it, macOS does not.
+    pub fn rumble(&mut self, strength: f32, seconds: f64) -> &mut Rumble {
+        let at = self.told.rumbles.len();
+        self.told.rumbles.push(Rumble { strong: strength, weak: strength, seconds, curve: RumbleCurve::Steady });
+        &mut self.told.rumbles[at]
+    }
+
     /// Show a particle effect once at a place, such as `explosion`: a file `assets/effects/<name>.toml`, or one of
     /// the engine. The place is a `Vec3`, or a `Vec2` in a flat world. The entity that comes back goes by itself.
     ///
-    /// For an effect that stays, give an entity an [`Emitter`](crate::particles::Emitter).
+    /// For an effect that stays, give an entity an [`Emitter`](crate::particles::Emitter). One with `loop`, such as
+    /// `fire`, `magic` or `healing`, has no end of its own. Here it plays for 10 s, and `agentengine check` and the log
+    /// warn of it: say how long with [`effect_for`](Self::effect_for).
     pub fn effect(&mut self, world: &mut World, name: &str, at: impl Into<Spot>) -> Entity {
         crate::effects::play(world, name, at.into(), self.tick.0)
+    }
+    /// The same for an effect that has no end: it emits for so many seconds, and fades.
+    pub fn effect_for(&mut self, world: &mut World, name: &str, at: impl Into<Spot>, seconds: f64) -> Entity {
+        let entity = self.effect(world, name, at);
+        if let Some(emitter) = world.get_mut::<agentengine_particles::Emitter>(entity) {
+            let until = self.tick.0 + (seconds * Tick::RATE as f64).round() as u64;
+            (emitter.until, emitter.remove_at) = (Some(until), Some(until + 600));
+        }
+        entity
+    }
+
+    /// Let the whole world stand still for some ticks from now on, so that a blow is felt: 3 to 6 are usual. Bodies,
+    /// walkers, figures and sprites wait, while particles, sounds and the interface go on. A longer pause that runs
+    /// already is not made shorter.
+    ///
+    /// What the game itself does in each step waits only if it asks: `if step.is_frozen(&self.world) { return; }`.
+    /// For one figure alone there is [`Animator::pause`](crate::animation::Animator::pause).
+    pub fn freeze(&mut self, world: &mut World, ticks: u32) {
+        crate::freeze::begin(world, ticks);
+    }
+    /// Whether the world stands still in this tick, because of [`freeze`](Self::freeze).
+    pub fn is_frozen(&self, world: &World) -> bool {
+        crate::freeze::left(world) > 0
+    }
+
+    /// Nothing moves in this tick, and that is meant: a title is open, or a pause. Without it a scene whose bodies nobody
+    /// has moved since the start gets a warning that `step.physics` is missing.
+    pub fn waits(&mut self) {
+        self.told.ran.waits = true;
+    }
+
+    /// Shake the camera: 0.2 for a step of a giant, 1 for an explosion. It adds up to 1 and fades by itself. The place
+    /// is where the cause is, a `Vec3`, or a `Vec2` in a flat world: what is far away shakes less. `()` is everywhere.
+    ///
+    /// It is for the [`Rig`](crate::Rig) or `camera2` that is seen. How far and how long are fields of these.
+    pub fn shake(&mut self, world: &mut World, trauma: f32, place: impl Into<Place>) {
+        rig::shake(world, trauma, place.into());
+    }
+    /// Jerk the [`Rig`](crate::Rig) that is seen so many degrees up and to the left, as a shot does. It comes back by
+    /// itself.
+    pub fn kick(&mut self, world: &mut World, up: f32, left: f32) {
+        rig::active_mut(world).into_iter().for_each(|rig| rig.kick(up, left));
+    }
+    /// Show everything larger for a moment, by a tenth with 0.1, for a hit or a dash. A negative number shows more
+    /// around it. To aim, set `zoom` of the [`Rig`](crate::Rig), which stays.
+    pub fn punch(&mut self, world: &mut World, larger: f32) {
+        rig::active_mut(world).into_iter().for_each(|rig| rig.punch(larger));
+    }
+    /// See the scene through this camera from now on: it gets the highest `priority`. If both have a
+    /// [`Rig`](crate::Rig), the picture moves there in so many seconds. 0 is a cut.
+    pub fn camera(&mut self, world: &mut World, camera: Entity, seconds: f32) {
+        rig::choose(world, camera, seconds);
+    }
+
+    /// Whether a tile with this tag is at a place of a flat world, in any map and layer: `"spikes"`, `"water"`, or what else
+    /// the sheet of the tiles calls them.
+    ///
+    /// ```
+    /// # use agentengine_game::prelude::*;
+    /// # fn step(world: &World, step: &Step<()>, feet: Vec2) -> bool {
+    /// step.is_tagged(world, feet + Vec2::new(0., 0.1), "spikes")
+    /// # }
+    /// ```
+    pub fn is_tagged(&self, world: &World, at: Vec2, tag: &str) -> bool {
+        let mut maps = world.all::<agentengine_sprite::Tilemap>().peekable();
+        if maps.peek().is_none() {
+            return false;
+        }
+        let art = self.base.library.art();
+        maps.any(|(entity, map)| {
+            let from = world.get::<agentengine_world::Transform2>(entity).map_or(at, |place| at - place.position);
+            map.is_tagged(&art, map.cell_at(from), tag)
+        })
+    }
+
+    /// The surface of the [`Water`](crate::Water) at a place, with its waves: for what swims, floats or gets wet. Of
+    /// several above each other it is the closest one. `None` where there is none.
+    ///
+    /// ```
+    /// # use agentengine_game::prelude::*;
+    /// # fn step(world: &World, step: &Step<()>, boat: &mut Vec3) {
+    /// if let Some(water) = step.water(world, *boat) {
+    ///     boat.y = water.height as f32;
+    ///     *boat += water.flow * step.seconds;
+    /// }
+    /// # }
+    /// ```
+    pub fn water(&self, world: &World, at: Vec3) -> Option<crate::WaterPoint> {
+        crate::water::point(world, at, self.time)
+    }
+
+    /// Paint something on what is there, such as `scorch` where a shot has hit: a file `assets/decals/<name>.toml`, or one
+    /// of the engine, see `describe assets`. `normal` is that of the wall or the ground, and `size` its width in metres.
+    ///
+    /// The entity that comes back fades and goes by itself, and the oldest ones go when there are too many. For one that
+    /// stays, give an entity a [`Decal`](crate::land::Decal).
+    pub fn decal(&mut self, world: &mut World, name: &str, at: Vec3, normal: Vec3, size: f32) -> Entity {
+        let look = crate::ground::look(name, &self.base.library).unwrap_or_else(|fault| {
+            self.told.faults.push(fault);
+            crate::ground::missing()
+        });
+        agentengine_land::play(world, look, at, normal, size, self.tick.0)
+    }
+    /// The terrain above or below a place: how high it is there, its normal and what was painted on it. `None` beside
+    /// all terrain. Buildings do not count, for them ask the physics.
+    pub fn ground(&self, world: &World, at: Vec3) -> Option<crate::land::Standing> {
+        self.grounds(world).at(at)
+    }
+    /// All terrain of the world, for whoever asks for many places at once: `let grounds = step.grounds(&self.world)`, and
+    /// then `grounds.at(place)`. A function that takes it writes `agentengine_game::land::Grounds`.
+    pub fn grounds(&self, world: &World) -> crate::land::Grounds {
+        self.base.library.land().grounds(world, &self.base.library)
     }
 
     /// Move all figures on by this tick, now and not after the step. Only needed for what depends on it in the same
     /// tick, such as a sword that hangs on a hand.
     pub fn animate(&mut self, world: &mut World) {
-        if !std::mem::replace(&mut self.told.animated, true) {
+        if !self.is_frozen(world) && !std::mem::replace(&mut self.told.animated, true) {
             crate::figures::animate(world, &self.base.library);
         }
     }
+    /// What a figure can do by this name, a state of its graph or a clip of its model, or `None` if it has neither. So a
+    /// game can play the best that somebody has: `hurt_hard`, else `hurt`. It tells the layer, the length in seconds, the
+    /// windows and whether it stays.
+    pub fn movement(&self, world: &World, figure: Entity, name: &str) -> Option<crate::animation::Movement> {
+        self.base.library.figures_of(world).movement(world.get(figure)?, name)
+    }
+    /// Where a bone of a figure is in the world, as the last tick has left it: a hand that lets go, a mouth that spits.
+    /// `None` without a figure or such a bone. What stays there is better `attached` to it in the scene.
+    pub fn bone(&self, world: &World, figure: Entity, bone: &str) -> Option<agentengine_core::Transform3D> {
+        self.base.library.figures_of(world).bone(world, figure, bone)
+    }
+
     /// Let one tick pass in space: bodies fall, characters walk, figures with `turns` look where they go, and those
     /// with [`Feet`](crate::animation::Feet) stand on the ground. Call it once in each step, after everything that
     /// pushes or steers.
@@ -483,12 +737,17 @@ impl<C> Step<'_, C> {
     #[cfg(feature = "physics")]
     pub fn physics(&mut self, world: &mut World, physics: &mut crate::physics::Physics) {
         self.told.ran.physics = true;
+        if self.is_frozen(world) {
+            return physics.rest();
+        }
+        crate::ground::settle(world, self.base);
         crate::bodies::fit(world);
+        crate::ground::fit(world, &self.base.library);
         crate::bodies::give_models(world, physics, &self.base.library);
         let before = crate::sound::standing(world);
-        physics.step(world);
-        crate::sound::heard(world, physics, &before, self.tick.0, &mut self.told.sounds);
-        crate::bodies::turn(world);
+        crate::bodies::step(world, physics, &self.base.library.figures());
+        crate::sound::heard(world, physics, &before, (self.tick.0, &self.base.library), &mut self.told.sounds);
+        crate::bodies::turn(world, &self.base.library.figures());
         crate::bodies::hold(world);
         if world.first::<agentengine_animation::Feet>().is_some() {
             self.plant_feet(world, physics);
@@ -498,10 +757,13 @@ impl<C> Step<'_, C> {
     #[cfg(feature = "physics-flat")]
     pub fn physics2(&mut self, world: &mut World, physics: &mut crate::physics::Physics2) {
         self.told.ran.physics2 = true;
+        if self.is_frozen(world) {
+            return physics.rest();
+        }
         crate::bodies::fit2(world, &self.base.library);
         let before = crate::sound::standing2(world);
         physics.step(world);
-        crate::sound::heard2(world, physics, &before, self.tick.0, &mut self.told.sounds);
+        crate::sound::heard2(world, physics, &before, (self.tick.0, &self.base.library), &mut self.told.sounds);
     }
 
     /// Let everybody with a [`Walker`](crate::nav::Walker) go towards its goal, around walls and each other. Call it
@@ -518,8 +780,12 @@ impl<C> Step<'_, C> {
         physics: &mut crate::physics::Physics,
     ) -> Vec<agentengine_nav::Event> {
         self.told.ran.navigate = true;
+        if self.is_frozen(world) {
+            return Vec::new();
+        }
         if navigation.is_new() {
             crate::bodies::fit(world);
+            crate::ground::fit(world, &self.base.library);
             crate::bodies::give_models(world, physics, &self.base.library);
             physics.sync(world);
         }
@@ -533,6 +799,9 @@ impl<C> Step<'_, C> {
     /// The same in a flat world seen from above: around the tiles with the tag `solid`, colliders and whatever moves.
     pub fn navigate2(&mut self, world: &mut World, navigation: &mut crate::Navigation2) -> Vec<agentengine_nav::Event> {
         self.told.ran.navigate2 = true;
+        if self.is_frozen(world) {
+            return Vec::new();
+        }
         #[cfg(feature = "physics-flat")]
         crate::bodies::fit2(world, &self.base.library);
         let faults = navigation.look(world, &self.base.library.art(), self.tick.0);
@@ -583,9 +852,10 @@ impl<C> Step<'_, C> {
     pub fn plant_feet(&mut self, world: &mut World, physics: &crate::physics::Physics) {
         self.animate(world);
         let library = self.base.library.figures();
-        agentengine_animation::plant_feet(world, &library, Tick::DT, |entity, from, depth| {
+        agentengine_animation::plant_feet_on(world, &library, Tick::DT, |entity, from, depth| {
             let hit = physics.ray(from, Vec3::DOWN, depth as f32, &crate::physics::Filter::all().without(entity))?;
-            Some((hit.point, hit.normal))
+            let moved = physics.velocity_at(hit.entity, hit.point) * Tick::DT;
+            Some(agentengine_animation::Floor { point: hit.point, normal: hit.normal, moved })
         });
     }
 
@@ -603,16 +873,55 @@ impl<C> Step<'_, C> {
         self.told.marks.label(at, text, color);
     }
 
-    /// The entity was put somewhere else in this tick. Without this the picture shows it flying there.
+    /// The entity was put somewhere else in this tick. Without this the picture shows it flying there. A camera that
+    /// follows it is there at once too.
     pub fn cut(&mut self, entity: Entity) {
         self.told.cuts.push(entity);
+    }
+    /// The same for all there is at the end of this tick, also for what is spawned later in it: the world is another one
+    /// now. An entity of the new one can have the number of an old one, and would come flying from its place.
+    pub fn cut_all(&mut self) {
+        self.told.cut_all = true;
+    }
+
+    /// Keep something for the player that no saved game takes back, such as the levels that are open or the best time:
+    /// `step.keep("levels", 3)`. It is written into the folder of the player, and the next game finds it with
+    /// [`Start::kept`]. `None` forgets it.
+    pub fn keep(&mut self, name: &str, value: impl Reflect) {
+        self.told.kept |= self.kept.write(name, value.to_save());
+    }
+    /// What was kept under this name: `step.kept::<u32>("levels").unwrap_or(1)`. A recording begins with all of it, so
+    /// a step may depend on it.
+    pub fn kept<T: Reflect>(&mut self, name: &str) -> Option<T> {
+        self.kept.read(name).unwrap_or_else(|fault| {
+            self.told.faults.push(fault);
+            None
+        })
+    }
+
+    /// Tell of something that went wrong without stopping the game, such as a name in a file that nobody has. The log
+    /// and `agentengine` show it, each one once.
+    pub fn fault(&mut self, fault: Fault) {
+        self.told.faults.push(fault);
     }
 
     /// Save the state after this tick under a name.
     pub fn save(&mut self, name: &str) {
-        self.told.asks.push(Ask::Save(name.into()));
+        self.told.asks.push(Ask::Save { name: name.into(), about: Value::Null, picture: false });
     }
-    /// Go on from a saved state after this tick. If there is none, nothing happens.
+    /// The same for a page on which the player chooses a saved game: with whatever the page shall tell about it, and with
+    /// a small picture of the scene, which costs some milliseconds. [`ui.saved()`](crate::Pages::saved) lists them.
+    ///
+    /// `step.save_with("1", json!({"level": "The cellar", "played": 754}));`
+    pub fn save_with(&mut self, name: &str, about: impl Into<Value>) {
+        self.told.asks.push(Ask::Save { name: name.into(), about: about.into(), picture: true });
+    }
+    /// Remove a saved game after this tick.
+    pub fn delete_save(&mut self, name: &str) {
+        self.told.asks.push(Ask::Delete(name.into()));
+    }
+    /// Go on from a saved state after this tick. If there is none, nothing happens. One that is damaged or does not fit
+    /// changes nothing either: the log tells it, and [`Saved::fault`](crate::Saved::fault).
     pub fn load(&mut self, name: &str) {
         self.told.asks.push(Ask::Load(name.into()));
     }

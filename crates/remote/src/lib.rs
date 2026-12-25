@@ -11,11 +11,11 @@ mod lines;
 mod server;
 
 pub use client::{Answer, Client, Failure, Lost};
-pub use compare::Compare;
+pub use compare::{Compare, Meant};
 pub use crash::{Crash, crashes};
 pub use entry::{Entry, entries};
 #[cfg(feature = "server")]
-pub use server::{Brief, Flow, Input, KEEP, Options, Picture, RenderPort, RenderSide, Server, SimPort, SimSide};
+pub use server::{Brief, Flow, Input, KEEP, Options, Picture, RenderPort, RenderSide, Server, SimPort, SimSide, works};
 
 /// Raised with every change that an older client or game would misunderstand.
 pub const PROTOCOL: u64 = 1;

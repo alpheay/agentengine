@@ -76,6 +76,12 @@ pub enum Input {
         x: f64,
         y: f64,
     },
+    /// In points of the mouse, to the right and down, wherever the pointer is. It turns the view of a game that has
+    /// captured the mouse.
+    Motion {
+        x: f64,
+        y: f64,
+    },
     /// Lines, to the right and up.
     Wheel {
         x: f64,
@@ -190,12 +196,12 @@ fn read(request: &Request) -> Result<Input> {
         "key" => Input::Key { name: name()?, down: down()? },
         "button" => Input::Button { name: name()?, down: down()? },
         "pointer" => Input::Pointer { x: request.number("x")?, y: request.number("y")? },
+        "motion" => Input::Motion { x: request.number("x")?, y: request.number("y")? },
         "wheel" => Input::Wheel { x: request.number("x")?, y: request.number("y")? },
         "text" => Input::Text(request.text("text")?.to_owned()),
         other => {
-            return Err(
-                Fault::new(format!("there is no input `{other}`")).fix("use key, button, pointer, wheel or text")
-            );
+            let fix = "use key, button, pointer, motion, wheel or text";
+            return Err(Fault::new(format!("there is no input `{other}`")).fix(fix));
         }
     })
 }

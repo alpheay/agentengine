@@ -4,20 +4,25 @@ use crate::figures;
 use crate::frame::{self, Frame, Marks, fonts};
 use crate::game::{Game, Mouse};
 use crate::library::Library;
-use crate::look::{Camera, Hidden, Light, Sky};
+use crate::look::{Camera, Light, Sky, Smoothing};
 use crate::menu::{Menu, append};
 use crate::plane;
+use crate::portrait::{self, Second};
+use crate::rig;
+use crate::saves;
 use crate::session::{Live, Session};
 use crate::sky::{Lit, Weather};
 use crate::sound::Ear;
 use crate::stage::{Stage, around, has_scene};
+use crate::veil::Line;
 use crate::view::{self, Eye, Sight};
 use agentengine_canvas::{Align, Canvas, Draw, Fonts, Image, StyleBox, Tessellator};
 use agentengine_core::{Aabb, Color, Fault, Rect2, Result, Transform2D, Vec2, Vec3};
 use agentengine_gpu::{Gpu, Graph};
 use agentengine_particles::FlatEye;
+use agentengine_reflect::{Value, json};
 use agentengine_render::canvas::{CanvasPass, Layer};
-use agentengine_render::{Quality, Renderer, Scene, Target, Texture, View};
+use agentengine_render::{LampQuality, Quality, Renderer, Scene, Target, Texture, View};
 use agentengine_sprite::{self as sprite, SpriteRenderer, View2};
 use agentengine_world::{Entity, Transform2, World};
 use std::collections::{BTreeSet, HashMap};
@@ -39,6 +44,9 @@ pub struct Shot {
     pub motion: Vec2,
     /// Equal states give equal pictures, whatever was drawn before.
     pub exact: bool,
+    /// Only the scene: nothing that the game draws over it, no interface and no marks. A game without a scene is drawn
+    /// by nothing else, so there it stays.
+    pub bare: bool,
     /// Written into a corner.
     pub caption: String,
     /// In the middle, over everything: why the game stands still.
@@ -54,6 +62,7 @@ impl Shot {
             weight: 1.,
             motion: Vec2::ZERO,
             exact: true,
+            bare: false,
             caption: String::new(),
             notice: String::new(),
         }
@@ -71,6 +80,10 @@ pub struct Composed {
     /// Where the scene is seen from. `None` for a flat game.
     pub eye: Option<Eye>,
     pub lit: Option<Lit>,
+    /// `None` is up to the settings of the game.
+    pub smoothing: Option<Smoothing>,
+    /// See [`Sky::lamps`].
+    pub lamps: u32,
     pub background: Color,
     pub time: f64,
     /// What the game has drawn, then the marks, the overlays and the caption.
@@ -88,6 +101,8 @@ pub struct Composed {
     /// How many commands of the canvas belong to a flat world, which particles are in front of.
     pub split: usize,
     pub images: BTreeSet<String>,
+    /// Pictures of the same scene inside this one.
+    pub seconds: Vec<Second>,
     pub faults: Vec<Fault>,
 }
 
@@ -129,6 +144,11 @@ pub struct Composer {
     weather: Weather,
 }
 
+/// Of the interface in a window of this size, in units of the canvas.
+fn unit(size: [u32; 2], wanted: f32, canvas: [f32; 2]) -> f32 {
+    crate::menu::scale(size, wanted) / frame::scale(size, canvas.into()) as f32
+}
+
 fn on(mut look: View2, background: Color) -> View2 {
     look.background = background;
     look
@@ -136,13 +156,7 @@ fn on(mut look: View2, background: Color) -> View2 {
 
 /// The camera with the highest priority.
 pub fn camera(world: &World, places: &crate::places::Places, weight: f64) -> Option<Eye> {
-    let mut best: Option<(Entity, Camera)> = None;
-    for (entity, camera) in world.all::<Camera>() {
-        if best.is_none_or(|(_, b)| camera.priority > b.priority) && !world.has::<Hidden>(entity) {
-            best = Some((entity, *camera));
-        }
-    }
-    best.map(|(entity, lens)| Eye { place: places.global(world, entity, weight), lens })
+    rig::front(world).map(|(entity, lens)| Eye { place: places.global(world, entity, weight), lens: *lens })
 }
 
 impl Composer {
@@ -166,12 +180,12 @@ impl Composer {
         self.fonts.as_mut().ok_or_else(|| Fault::new("no fonts"))
     }
 
-    /// `menu` is the interface over the picture, if it belongs there, and the size that it was described for.
+    /// `menus` are the interfaces over the picture, from below, with the size that they were described for.
     pub fn compose<G: Game>(
         &mut self,
         session: &Session<G>,
         shot: &Shot,
-        menu: Option<(&Menu, [u32; 2])>,
+        menus: &[(&Menu, [u32; 2])],
     ) -> Result<Composed> {
         let size = shot.size;
         let world = session.world();
@@ -182,37 +196,67 @@ impl Composer {
         if let Some(world) = world {
             self.library.prepare(world);
         }
+        let (game, wanted) = (&session.state.game, session.preferences());
+        // A camera that follows somebody, for the player. Whoever looks from elsewhere sees it where the tick put it.
+        let captured = game.mouse() == Mouse::Captured;
+        let motion = if captured { shot.motion } else { Vec2::ZERO };
+        let follows = scene
+            .filter(|_| shot.sight == Sight::Game)
+            .and_then(|_| rig::shown(game, shot.weight, motion, wanted.shake));
+        session.places.camera.set(follows.as_ref().map(|one| (one.camera, one.place)));
+        let mut shown = Vec::new();
         if let Some(world) = scene {
-            let shown = figures::shown(world, &self.library, &session.poses, shot.weight);
+            shown = figures::shown(world, &self.library, &session.poses, shot.weight);
+            self.stage.unseen = follows.as_ref().and_then(|one| Some([one.unseen?, one.camera]));
+            self.stage.thin = follows.as_ref().and_then(|one| Some(([one.thin?.0, one.camera], one.thin?.1)));
+            self.stage.fading = follows.as_ref().and_then(|one| {
+                let (target, radius) = one.fades?;
+                let feet = session.places.global(world, target, shot.weight).origin;
+                Some((Line { eye: one.eye.place.origin, feet, radius: radius.into() }, [target, one.camera]))
+            });
+            self.stage.scenery.tick = session.tick.0 as f64 - (1. - shot.weight);
             self.stage.sync(world, &session.places, shot.weight, &shown, &self.library, shot.exact);
         }
         let art = self.library.art();
         let mut look = world.filter(|world| plane::has_plane(world)).map(|world| {
-            let look = sprite::Shot::new(world, &art, size).between(&session.past, shot.weight).look();
+            let own = sprite::Shot::new(world, &art, size).between(&session.past, shot.weight);
+            let look = own.shaking(wanted.shake).look();
             let own = world.all::<sprite::Camera2>().any(|(_, camera)| camera.active);
             if own { look } else { on(look, session.settings.background) }
         });
-        let sky = scene.and_then(|world| world.first::<Sky>()).map_or_else(Sky::default, |(_, sky)| *sky);
+        let sky = scene.and_then(|world| world.first::<Sky>()).map_or_else(Sky::default, |(_, sky)| sky.clone());
         let tick = session.tick.seconds() - (1. - shot.weight) * agentengine_core::Tick::DT;
         self.fonts()?;
         let Some(fonts) = &mut self.fonts else { return Err(Fault::new("no fonts")) };
-        let game = &session.state.game;
         let now = game.view().unwrap_or_default();
-        let mut view = view::View::between(session.view.as_ref().unwrap_or(&now), &now, shot.weight);
-        if game.mouse() == Mouse::Captured {
-            view = view.followed(shot.motion);
-        }
+        let view = match &follows {
+            // The game has no other view than this camera.
+            Some(one) if rig::view(world) == Some(now) => one.view,
+            _ => {
+                let view = view::View::between(session.view.as_ref().unwrap_or(&now), &now, shot.weight);
+                if captured { view.followed(shot.motion) } else { view }
+            }
+        };
+        let eye = follows.map(|one| one.eye);
         let mut frame = Frame {
             canvas: Canvas::default(),
             size: extent,
+            unit: unit(menus.first().map_or(size, |(_, size)| *size), wanted.interface, session.settings.canvas),
             tick: session.tick,
             time: tick.max(0.),
             weight: shot.weight,
             view,
             motion: shot.motion,
-            eye: scene.and_then(|world| camera(world, &session.places, shot.weight)),
+            eye: eye.or_else(|| scene.and_then(|world| camera(world, &session.places, shot.weight))),
+            pointer: session.controls.pointer(),
             sky,
             background: session.settings.background,
+            preferences: wanted,
+            kept: &session.state.kept,
+            grip: session.grip(),
+            cursors: session.settings.cursors,
+            cursor: None,
+            faults: Vec::new(),
             marks: session.marks.clone(),
             overlays: &shot.overlays,
             world,
@@ -225,7 +269,15 @@ impl Composer {
         };
         crate::crash::guard(|| session.state.game.draw(&mut frame))
             .map_err(|fault| Fault { cause: format!("{} while it drew", fault.cause), ..fault })?;
-        let Frame { mut canvas, eye, mut sky, background, mut marks, images, mut flat, mut split, .. } = frame;
+        let Frame {
+            mut canvas, eye, mut sky, background, mut marks, images, mut flat, mut split, cursors, cursor, ..
+        } = frame;
+        let told = frame.faults;
+        if shot.bare && (scene.is_some() || look.is_some()) {
+            canvas.clear();
+            marks = Marks::default();
+            split = 0;
+        }
         let known = || session.settings.overlays.iter().map(String::as_str).chain(OVERLAYS).chain(plane::OVERLAYS);
         if let Some(name) = shot.overlays.iter().find(|name| !known().any(|own| own == *name)) {
             return Err(
@@ -234,6 +286,10 @@ impl Composer {
         }
         let mut faults = self.library.take_faults();
         faults.append(&mut self.stage.faults);
+        faults.extend(told);
+        if let (Sight::Free { eye, .. }, Some(world)) = (&shot.sight, scene) {
+            faults.extend(crate::ground::below_ground(world, *eye, &self.library));
+        }
 
         let mut place =
             Transform2D { x: Vec2::new(scale as f32, 0.), y: Vec2::new(0., scale as f32), origin: Vec2::ZERO };
@@ -295,6 +351,9 @@ impl Composer {
                     }
                     Sight::Alone(what) => return Err(only_drawn(what)),
                     Sight::Free { eye, target, fov } => Eye::looking(*eye, *target, Camera::fov(*fov)),
+                    Sight::Plan(name) => {
+                        view::plan(world.find(name).map_or(Vec3::ZERO, |one| world.global(one).origin))
+                    }
                     Sight::Entity(name) => self.near(session, world, name, aspect, shot.weight)?,
                 })
             }
@@ -303,10 +362,20 @@ impl Composer {
             self.overlay(world, session, shot, eye.is_some(), look.is_none() && flat.is_some(), &mut marks);
         }
         let back = place.affine_inverse();
-        if let Some((menu, laid_out)) = menu.filter(|(menu, _)| !menu.canvas.commands.is_empty()) {
+        for (at, (menu, laid_out)) in menus.iter().enumerate() {
             let pixels = menu.scale * (f64::from(size[1]) / f64::from(laid_out[1].max(1))) as f32;
             let view = Transform2D { x: Vec2::new(pixels, 0.), y: Vec2::new(0., pixels), origin: Vec2::ZERO };
-            append(&mut canvas, &menu.canvas, back * view, pixels);
+            if !menu.canvas.commands.is_empty() {
+                append(&mut canvas, &menu.canvas, back * view, pixels);
+            }
+            // The pointer lies above everything.
+            let last = at + 1 == menus.len() && session.state.game.mouse() == Mouse::Visible;
+            let cursors = cursors.filter(|_| last);
+            match cursors.map(|cursors| cursors.get().draw(menu, cursor.as_deref())).transpose() {
+                Ok(Some(Some(pointer))) => append(&mut canvas, &pointer, back * view, pixels),
+                Ok(_) => {}
+                Err(fault) => faults.push(fault),
+            }
         }
         let own = canvas.commands.len();
         // From here on in pixels, so that it is as clear in a small picture.
@@ -345,23 +414,55 @@ impl Composer {
             notice(&mut canvas, &shot.notice, pixels, unit);
         }
         // The fog is made for the player, who is not as far away as somebody who sees all.
-        if matches!(shot.sight, Sight::Side(_) | Sight::All) {
+        if matches!(shot.sight, Sight::Side(_) | Sight::All | Sight::Plan(_)) {
             sky.fog = None;
         }
-        let lit = eye.as_ref().map(|eye| self.weather.light(&sky, eye, bounds, session.settings.fine));
+        let lit = eye.as_ref().map(|eye| self.weather.light(&sky, eye, bounds, session.settings.fine, &self.library));
         if let Some(lit) = &lit {
             let [radius, strength] = lit.contact;
             self.stage.contact(radius, strength);
+        }
+        if let Some(eye) = &eye {
+            self.stage.look(eye, size);
         }
         let drawn = canvas.commands.iter().filter_map(|command| match command {
             Draw::Image { image, .. } => Some(image.path.to_string()),
             _ => None,
         });
-        let images = images.into_iter().chain(drawn).collect();
+        let images = images.into_iter().chain(drawn).filter(|name: &String| !portrait::is_alive(name)).collect();
+        let mut seconds = Vec::new();
+        if let (Some(world), Some(lit)) = (scene, &lit) {
+            let asked = portrait::asked(&canvas);
+            let figures = portrait::figures(&asked, world);
+            // Only now is it known who stands alone. It changes when a page opens or closes.
+            if self.stage.alone != figures {
+                self.stage.alone.clone_from(&figures);
+                self.stage.sync(world, &session.places, shot.weight, &shown, &self.library, shot.exact);
+                self.stage.faults.clear();
+                if let Some(eye) = &eye {
+                    self.stage.look(eye, size);
+                }
+            }
+            self.stage.set_apart(world, &figures);
+            for (name, size) in asked {
+                let (places, items) = (&session.places, &self.stage.items);
+                match portrait::eye((&name, size), world, places, shot.weight, items, &self.library) {
+                    Ok(eye) => {
+                        let eye = portrait::follow(eye, &name, world, &session.poses, shot.weight, &self.library);
+                        let lit = portrait::light(&name, &eye, lit, &self.weather);
+                        let layers = portrait::layers(&name, world, &figures);
+                        seconds.push(Second { name, size, eye, lit, layers });
+                    }
+                    Err(fault) => faults.push(fault),
+                }
+            }
+        }
         Ok(Composed {
             size,
             eye,
             lit,
+            smoothing: session.preferences().smoothing.or(sky.smoothing),
+            lamps: sky.lamps,
             background,
             time: tick,
             canvas,
@@ -373,6 +474,7 @@ impl Composer {
             weight: shot.weight,
             split,
             images,
+            seconds,
             faults,
         })
     }
@@ -529,6 +631,8 @@ pub struct Painter {
     library: u32,
     /// Of pictures beside the window, by their size.
     targets: Vec<([u32; 2], Texture)>,
+    /// Of pictures inside the picture, by their names.
+    seconds: HashMap<String, Texture>,
     flat: Option<([u32; 2], wgpu::Texture)>,
     sprites: Option<SpriteRenderer>,
     pub effects: Effects,
@@ -537,6 +641,8 @@ pub struct Painter {
     shaders: std::path::PathBuf,
     fine: bool,
     timings: Vec<(String, Duration)>,
+    /// What the last picture of a scene was made of.
+    drawn: Option<agentengine_render::Stats>,
     pending: Vec<agentengine_gpu::Frame>,
 }
 
@@ -556,6 +662,7 @@ impl Painter {
             images: HashMap::new(),
             library: 0,
             targets: Vec::new(),
+            seconds: HashMap::new(),
             flat: None,
             sprites: None,
             effects: Effects::default(),
@@ -563,6 +670,7 @@ impl Painter {
             shaders: root.join("shaders"),
             fine,
             timings: Vec::new(),
+            drawn: None,
             pending: Vec::new(),
             gpu,
         })
@@ -573,15 +681,23 @@ impl Painter {
         if flat {
             self.sprites = Some(SpriteRenderer::new(&self.gpu, OUTPUT)?);
         } else {
-            let quality = self.quality([1280, 720]);
+            let quality = self.quality([1280, 720], None);
             self.renderer = Some(Renderer::new(&self.gpu, &self.shaders, quality)?);
         }
         Ok(())
     }
 
-    fn quality(&self, size: [u32; 2]) -> Quality {
-        let (samples, shadow_size) = if self.fine { (4, 4096) } else { (1, 2048) };
-        Quality { size, samples, shadow_size, ..Quality::default() }
+    fn quality(&self, size: [u32; 2], wanted: Option<Smoothing>) -> Quality {
+        use agentengine_render::Smoothing as How;
+        let usual = if self.fine { Smoothing::Samples } else { Smoothing::None };
+        let (samples, smoothing) = match wanted.unwrap_or(usual) {
+            Smoothing::None => (1, How::Samples),
+            Smoothing::Soft => (1, How::Picture),
+            Smoothing::Samples => (4, How::Samples),
+            Smoothing::Best => (4, How::Best),
+        };
+        let shadow_size = if self.fine { 4096 } else { 2048 };
+        Quality { size, samples, shadow_size, smoothing, ..Quality::default() }
     }
 
     /// Draw. For the window the renderer keeps its own target, whatever other pictures are taken.
@@ -594,23 +710,34 @@ impl Painter {
     ) -> Result<Painted> {
         self.register(&mut picture, &composer.library)?;
         self.effects.follow(&self.gpu, live.trail, &composer.library, picture.weight)?;
+        if let Some(particles) = &mut self.effects.particles {
+            particles.hide(composer.stage.gone.clone());
+        }
         let size = picture.size;
+        self.drawn = None;
         let (painted, view) = match (&picture.eye, &picture.lit) {
             (Some(eye), Some(lit)) => {
-                let view = self.view(eye, lit, picture.time, size, window)?;
-                let quality = self.quality(size);
+                let view = seen(eye, lit, picture.time, self.target(size, window)?);
+                let inside = self.inside(&picture)?;
+                let quality = self.quality(size, picture.smoothing);
                 let renderer = match &mut self.renderer {
                     Some(renderer) => renderer,
                     None => self.renderer.insert(Renderer::new(&self.gpu, &self.shaders, quality)?),
                 };
+                renderer.set_smoothing(quality.samples, quality.smoothing);
+                renderer.set_lamp_quality(LampQuality { lamps: picture.lamps, ..LampQuality::default() });
                 if window {
                     renderer.resize(size[0], size[1]);
                 }
                 let scene = &composer.stage.scene;
-                match self.effects.scene(&self.gpu, renderer, quality.samples)? {
+                for (image, target, view) in &inside {
+                    renderer.record(&self.gpu, &mut self.graph, scene, view)?;
+                    self.pass.image(&self.gpu, image.clone(), &renderer.texture(&self.gpu, target)?)?;
+                }
+                self.drawn = Some(match self.effects.scene(&self.gpu, renderer, quality.samples)? {
                     Some(particles) => renderer.record_with(&self.gpu, &mut self.graph, scene, &view, particles)?,
                     None => renderer.record(&self.gpu, &mut self.graph, scene, &view)?,
-                };
+                });
                 (Painted::Scene, renderer.output()?)
             }
             _ => {
@@ -686,38 +813,65 @@ impl Painter {
         Ok(painted)
     }
 
-    fn view(&mut self, eye: &Eye, lit: &Lit, time: f64, size: [u32; 2], window: bool) -> Result<View> {
-        let target = if window {
-            Target::Window
-        } else {
-            let known = self.targets.iter().position(|(own, _)| *own == size);
-            let index = known.map_or_else(
-                || {
-                    if self.targets.len() >= 3 {
-                        self.targets.remove(0);
-                    }
-                    self.targets.push((size, Texture::target(size[0], size[1])?));
-                    Ok::<_, Fault>(self.targets.len() - 1)
-                },
-                Ok,
-            )?;
-            Target::Texture(self.targets[index].1.clone())
+    fn target(&mut self, size: [u32; 2], window: bool) -> Result<Target> {
+        if window {
+            return Ok(Target::Window);
+        }
+        let known = self.targets.iter().position(|(own, _)| *own == size);
+        let index = known.map_or_else(
+            || {
+                if self.targets.len() >= 3 {
+                    self.targets.remove(0);
+                }
+                self.targets.push((size, Texture::target(size[0], size[1])?));
+                Ok::<_, Fault>(self.targets.len() - 1)
+            },
+            Ok,
+        )?;
+        Ok(Target::Texture(self.targets[index].1.clone()))
+    }
+
+    /// What is drawn before the picture, because it is shown in it.
+    fn inside(&mut self, picture: &Composed) -> Result<Vec<(Image, Texture, View)>> {
+        let asked = |name: &String, target: &Texture| {
+            picture.seconds.iter().any(|one| one.name == *name && Some(one.size) == size_of(target))
         };
-        let near = f64::from(eye.lens.near).max(1e-4);
-        Ok(View {
-            camera: eye.pose(),
-            projection: eye.projection(),
-            near,
-            far: f64::from(eye.lens.far).max(near * 2.),
-            environment: lit.environment.clone(),
-            target,
-            time: time as f32,
-            ..View::default()
-        })
+        let mut free: Vec<Texture> = Vec::new();
+        for (name, target) in self.seconds.extract_if(|name, target| !asked(name, target)) {
+            if let Some([width, height]) = size_of(&target) {
+                self.pass.remove_image(&Image::new(name.as_str(), width, height));
+            }
+            free.push(target);
+        }
+        let mut all = Vec::new();
+        for one in &picture.seconds {
+            let target = match self.seconds.get(&one.name) {
+                Some(target) => target.clone(),
+                None => {
+                    // A figure that turns has another name in each picture.
+                    let old = free.iter().position(|old| size_of(old) == Some(one.size));
+                    let target = match old {
+                        Some(old) => free.swap_remove(old),
+                        None => Texture::target(one.size[0], one.size[1])?,
+                    };
+                    self.seconds.insert(one.name.clone(), target.clone());
+                    target
+                }
+            };
+            let target_view = Target::Texture(target.clone());
+            let view = View { layers: one.layers, ..seen(&one.eye, &one.lit, picture.time, target_view) };
+            all.push((Image::new(one.name.as_str(), one.size[0], one.size[1]), target, view));
+        }
+        Ok(all)
     }
 
     /// Give the canvas its pictures, and the pictures their size.
     fn register(&mut self, picture: &mut Composed, library: &Library) -> Result<()> {
+        // Pictures of saved games come and go with their page.
+        let gone = |file: &String| file.starts_with(saves::PREFIX) && !picture.images.contains(file);
+        for (_, image) in self.images.extract_if(|file, _| gone(file)) {
+            image.iter().for_each(|image| self.pass.remove_image(image));
+        }
         if self.library != library.version() {
             self.library = library.version();
             for image in self.images.drain().filter_map(|(_, image)| image) {
@@ -741,6 +895,17 @@ impl Painter {
         }
         for command in &mut picture.canvas.commands {
             if let Draw::Image { image, rect, tint, .. } = command {
+                if portrait::is_alive(&image.path) {
+                    match picture.seconds.iter().find(|one| *one.name == *image.path) {
+                        Some(one) => image.size = one.size,
+                        // Nobody is there, or the game is flat. The fault was told.
+                        None => {
+                            let (rect, color) = (*rect, Color::new(0., 0., 0., 0.));
+                            *command = Draw::Rect { rect, color, filled: true, width: -1., antialiased: false };
+                        }
+                    }
+                    continue;
+                }
                 match self.images.get(&*image.path) {
                     Some(Some(known)) => *image = known.clone(),
                     // A missing file is a rectangle in a color that nobody chooses.
@@ -806,6 +971,16 @@ impl Painter {
     pub fn latest(&self) -> &[(String, Duration)] {
         &self.timings
     }
+    /// The name of the graphics card, and how much it had to draw for the last picture. A flat one is not counted.
+    pub fn drawn(&self) -> Value {
+        let mut value = json!({"card": self.gpu.adapter.get_info().name});
+        if let Some(stats) = &self.drawn {
+            value["triangles"] = stats.visible.into();
+            value["shadow_triangles"] = stats.shadow.into();
+            value["draws"] = stats.draws.into();
+        }
+        value
+    }
     /// How long the passes of the last picture took on the graphics card.
     pub fn times(&mut self) -> Vec<(String, Duration)> {
         if let Some(frame) = self.pending.pop() {
@@ -823,6 +998,24 @@ impl Painter {
         let Some(renderer) = &mut self.renderer else { return Ok(()) };
         let view = View::to(&Texture::target(size[0], size[1])?)?;
         renderer.reload(&self.gpu, stage, &view)
+    }
+}
+
+fn size_of(target: &Texture) -> Option<[u32; 2]> {
+    if let Texture::Target(size) = target { Some(**size) } else { None }
+}
+
+fn seen(eye: &Eye, lit: &Lit, time: f64, target: Target) -> View {
+    let near = f64::from(eye.lens.near).max(1e-4);
+    View {
+        camera: eye.pose(),
+        projection: eye.projection(),
+        near,
+        far: f64::from(eye.lens.far).max(near * 2.),
+        environment: lit.environment.clone(),
+        target,
+        time: time as f32,
+        ..View::default()
     }
 }
 
@@ -920,6 +1113,9 @@ mod tests {
     #[derive(Clone, Reflect)]
     struct Boxes {
         world: World,
+        smoothing: Option<Smoothing>,
+        /// A picture over all of it.
+        page: String,
     }
     impl Game for Boxes {
         const NAME: &str = "boxes";
@@ -936,9 +1132,18 @@ mod tests {
                 Some("boxes") => boxes(&mut world),
                 _ => {}
             }
-            Ok(Self { world })
+            Ok(Self { world, smoothing: None, page: String::new() })
         }
         fn step(&mut self, _: &mut Step<()>) {}
+        fn draw(&self, frame: &mut Frame) {
+            if !self.page.is_empty() {
+                let page = Image::new(self.page.as_str(), 320, 180);
+                frame.canvas.draw_texture_rect(&page, Rect2::new(Vec2::ZERO, frame.size), false, Color::WHITE, false);
+            }
+        }
+        fn preferences(&self) -> crate::Preferences {
+            crate::Preferences { smoothing: self.smoothing, ..Default::default() }
+        }
         fn world(&self) -> Option<&World> {
             Some(&self.world)
         }
@@ -1000,12 +1205,33 @@ mod tests {
         old.session.load(&fresh.session.save()).unwrap();
         assert_eq!(old.take(&shot).unwrap().mismatches(&first).unwrap(), 0);
         // As a window draws it.
-        let picture = old.composer.compose(&old.session, &shot, None).unwrap();
+        let picture = old.composer.compose(&old.session, &shot, &[]).unwrap();
         let Host { composer, session, .. } = &mut fresh;
         let fresh_live = session.live();
         let mut painter = Painter::new(Arc::new(Gpu::headless().unwrap()), std::path::Path::new(""), true).unwrap();
         let painted = painter.paint(picture, composer, fresh_live, true).unwrap();
         assert_eq!(painter.read(&painted, shot.size).unwrap().mismatches(&first).unwrap(), 0);
+    }
+
+    /// Not even with something beside it that looks the same.
+    #[test]
+    fn a_figure_stands_alone_in_its_picture() {
+        let mut host = host("post");
+        let world = &mut host.session.state.game.world;
+        let (one, two) = (world.spawn("one"), world.spawn("two"));
+        world.with(one, Mesh::cube(1.)).with(two, Mesh::cube(1.));
+        world.with(two, Transform::at(Vec3::new(1.2, 0., 0.)));
+        let bare = |host: &mut Host<Boxes>, page: &str| {
+            host.session.state.game.page = page.into();
+            let picture = host.take(&Shot::new([320, 180])).unwrap();
+            picture.rgba.chunks(4).filter(|pixel| pixel[..3] == [255, 0, 255]).count()
+        };
+        assert_eq!(bare(&mut host, ""), 0);
+        let both = ["figure:one#ff00ff", "figure:two#ff00ff"].map(|page| bare(&mut host, page));
+        host.session.state.game.world.despawn(two);
+        let alone = bare(&mut host, "figure:one#ff00ff");
+        assert!((20_000..55_000).contains(&alone), "{alone} of 57600");
+        assert_eq!(both, [alone; 2]);
     }
 
     #[test]
@@ -1044,6 +1270,85 @@ mod tests {
         assert!(thin.mismatches(&thick).unwrap() > 0);
     }
 
+    /// A sky can ask for both, and what the player wants comes first.
+    #[test]
+    fn occlusion_and_smoothing_come_from_the_sky() {
+        let mut host = host("boxes");
+        let sky = host.session.state.game.world.spawn("sky");
+        let mut seen = |wanted: Sky, player| {
+            host.session.state.game.world.with(sky, wanted);
+            host.session.state.game.smoothing = player;
+            host.take(&Shot::new([320, 180])).unwrap()
+        };
+        let day = || Sky::new(Mood::Day);
+        let plain = seen(day(), None);
+        let mut apart = |wanted, player| seen(wanted, player).mismatches(&plain).unwrap();
+        assert!(apart(Sky { occlusion: 1., ..day() }, None) > 500);
+        let best = || Sky { smoothing: Some(Smoothing::Best), ..day() };
+        assert!(apart(best(), None) > 0);
+        assert_eq!(apart(best(), Some(Smoothing::Samples)), 0);
+        assert!(apart(day(), Some(Smoothing::Soft)) > 100);
+        assert_eq!(apart(day(), None), 0);
+    }
+
+    /// Whoever is behind a wall can be seen through it, the rest of the picture stays, and the shadow too.
+    #[test]
+    fn what_hides_the_target_of_a_rig_fades() {
+        let mut host = host("post");
+        let world = &mut host.session.state.game.world;
+        let red = |p: &[u8]| u32::from(p[0]) > 2 * u32::from(p[1]);
+        let hero = world.spawn("hero");
+        world.with(hero, Mesh::cuboid(0.6, 1.8, 0.6)).with(hero, Transform::at(Vec3::new(0., 0.9, 0.)));
+        world.with(hero, Material::color(Color::rgb(0.9, 0.05, 0.05)));
+        let eye = world.spawn("eye");
+        world.with(eye, crate::Camera::default());
+        for (name, x) in [("wall", 0.), ("beside", 4.)] {
+            let wall = world.spawn(name);
+            world.with(wall, Mesh::cuboid(2.5, 3., 0.2)).with(wall, Transform::at(Vec3::new(x, 1.5, 2.)));
+        }
+        let mut seen = |fades| {
+            let rig = crate::Rig { target: Some(hero), distance: Some(7.), fades, ..Default::default() };
+            host.session.state.game.world.with(eye, rig);
+            host.take(&Shot::new([320, 180])).unwrap()
+        };
+        let (closed, open) = (seen(0.), seen(1.));
+        let reds = |picture: &Pixels| picture.rgba.chunks(4).filter(|p| red(p)).count();
+        assert_eq!(reds(&closed), 0);
+        assert!(reds(&open) > 200, "{}", reds(&open));
+        // The right quarter has the wall that is in nobody's way.
+        let right = |picture: &Pixels| -> Vec<u8> {
+            picture.rgba.chunks(320 * 4).flat_map(|row| row[270 * 4..].to_vec()).collect()
+        };
+        assert_eq!(right(&closed), right(&open));
+        assert_eq!(seen(0.).mismatches(&closed).unwrap(), 0);
+    }
+
+    /// Eight lamps are enough for one thing, and more need `Sky::lamps`.
+    #[test]
+    fn a_floor_can_have_more_lamps_than_eight() {
+        let mut host = host("boxes");
+        let world = &mut host.session.state.game.world;
+        for i in 0..12 {
+            let lamp = world.spawn("");
+            world.with(lamp, Light::lamp(Color::WHITE, 3., 3.));
+            world.with(lamp, Transform::at(Vec3::new(i as f32 * 1.6 - 8.8, 1.5, 3.)));
+        }
+        let sky = world.spawn("sky");
+        let mut seen = |lamps| {
+            host.session
+                .state
+                .game
+                .world
+                .with(sky, Sky { lamps, ambient: 0.1, sun_energy: 0., ..Sky::new(Mood::Night) });
+            let sight = Sight::parse(&"top".into(), host.session.world()).unwrap();
+            host.take(&Shot { sight, ..Shot::new([320, 320]) }).unwrap()
+        };
+        let bright = |picture: &Pixels| picture.rgba.iter().map(|part| u64::from(*part)).sum::<u64>();
+        let (few, many) = (seen(32), seen(33));
+        assert!(bright(&many) > bright(&few) * 103 / 100, "{} {}", bright(&many), bright(&few));
+        assert_eq!(seen(32).mismatches(&few).unwrap(), 0);
+    }
+
     /// Pictures to look at, with `LOOK=<folder>`.
     #[test]
     #[ignore = "for people"]
@@ -1061,7 +1366,7 @@ mod tests {
                 session.state.game.world.with(sky, Sky::new(mood));
                 let shot = Shot { caption: format!("{mood:?}"), ..Shot::new([960, 540]) };
                 let began = std::time::Instant::now();
-                let picture = composer.compose(&session, &shot, None).unwrap();
+                let picture = composer.compose(&session, &shot, &[]).unwrap();
                 assert!(picture.faults.is_empty(), "{:?}", picture.faults);
                 let painted = painter.paint(picture, &mut composer, session.live(), false).unwrap();
                 cells.push(painter.read(&painted, shot.size).unwrap());
@@ -1086,7 +1391,7 @@ mod tests {
             if let Some(renderer) = &mut painter.renderer {
                 renderer.skip = skip.map(str::to_owned);
             }
-            let picture = host.composer.compose(&host.session, &shot, None).unwrap();
+            let picture = host.composer.compose(&host.session, &shot, &[]).unwrap();
             let painted = painter.paint(picture, &mut host.composer, host.session.live(), false).unwrap();
             painter.read(&painted, shot.size).unwrap().rgba
         };
@@ -1118,7 +1423,7 @@ mod tests {
                 }
                 let began = std::time::Instant::now();
                 for _ in 0..count {
-                    let picture = composer.compose(&session, &shot, None).unwrap();
+                    let picture = composer.compose(&session, &shot, &[]).unwrap();
                     painter.paint(picture, &mut composer, session.live(), false).unwrap();
                     gpu.device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
                 }

@@ -145,6 +145,14 @@ fn waits_for_a_part_to_come_and_to_go() {
     let gone = |path: &str| json!({"path": path, "compare": "gone", "max": 5});
     assert!(refused(&mut client, "until", gone("pushes/wind")).cause.ends_with("it is 1"));
     assert_eq!(ask(&mut client, "until", gone("pushes/r*"))["steps"], 0);
+    // Whatever comes first ends it, and the goal counts before the rest.
+    let unless = |path: &str| json!({"path": "pushes/rain", "compare": "there", "max": 5, "unless": [{"path": path, "compare": "ge", "value": "1"}]});
+    assert_eq!(
+        ask(&mut client, "until", unless("pushes/w*")),
+        json!({"steps": 0, "path": "pushes/wind", "value": 1, "unless": 0})
+    );
+    ask(&mut client, "send", json!({"command": {"push": 1.0, "by": "rain"}}));
+    assert_eq!(ask(&mut client, "until", unless("pushes/r*")), json!({"steps": 1, "path": "pushes/rain", "value": 1}));
     // A mistake in a name is not an end.
     assert!(refused(&mut client, "until", gone("pushes/wnd")).cause.contains("no `wnd`"));
 }
@@ -170,14 +178,23 @@ fn a_stuck_simulation_is_told_from_an_idle_one() {
     let (_folder, running) = start();
     let mut client = running.client();
     let tick = client.call("pause", Value::Null).unwrap().tick;
-    assert_eq!(ask(&mut client, "alive", Value::Null), json!({"tick": tick, "moves": true, "requests": []}));
+    let alive = |client: &mut Client| {
+        let mut state = ask(client, "alive", Value::Null);
+        let beat = state.as_object_mut().unwrap().remove("beat").unwrap().as_u64().unwrap();
+        (state, beat)
+    };
+    let (state, beat) = alive(&mut client);
+    assert_eq!(state, json!({"tick": tick, "moves": true, "requests": []}));
     client.timeout = Duration::from_millis(50);
     refused(&mut client, "nap", json!({"ms": 1500}));
     assert_eq!((client.lost, client.crash.clone()), (Some(Lost::Silent), None));
-    assert_eq!(
-        ask(&mut running.client(), "alive", Value::Null),
-        json!({"tick": tick, "moves": false, "requests": ["nap {\"ms\":1500}"]})
-    );
+    let (state, stuck) = alive(&mut running.client());
+    assert_eq!(state, json!({"tick": tick, "moves": false, "requests": ["nap {\"ms\":1500}"]}));
+    // It says that it works, and the answer still comes to whoever waits on.
+    agentengine_remote::works();
+    assert!(stuck >= beat && alive(&mut running.client()).1 > stuck);
+    client.timeout = Duration::from_secs(20);
+    client.again().unwrap();
 }
 
 /// One look at the state takes longer than a call of `serve` should.

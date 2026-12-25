@@ -1,6 +1,9 @@
 //! What the code of a game can call, as text for an agent who has not read the engine: `describe Step`.
 //!
 //! It is taken from the source itself, so it is never older than the code.
+mod source;
+
+use source::{functions, heads, inside, names, types};
 use std::fmt::Write;
 
 /// Where the types of a game come from: the path that a game writes, and the files.
@@ -14,8 +17,8 @@ const PARTS: &[Part] = &[
     (
         "",
         sources![
-            "game.rs" "frame.rs" "controls.rs" "play.rs" "walking.rs" "walking/space.rs" "tuning.rs" "view.rs"
-            "sound/parts.rs"
+            "game.rs" "bot.rs" "frame.rs" "controls.rs" "play.rs" "walking.rs" "walking/space.rs" "tuning.rs" "view.rs" "rig.rs"
+            "sound/parts.rs" "look.rs" "player.rs" "pages.rs" "rumble.rs" "water.rs"
         ],
     ),
     (
@@ -38,7 +41,8 @@ const PARTS: &[Part] = &[
             "../../ui/src/ui.rs" "../../ui/src/build.rs" "../../ui/src/paint.rs" "../../ui/src/response.rs"
             "../../ui/src/widgets/choice.rs" "../../ui/src/widgets/radial.rs" "../../ui/src/widgets/list.rs"
             "../../ui/src/widgets/overlay.rs" "../../ui/src/widgets/field.rs" "../../ui/src/widgets/show.rs"
-            "../../ui/src/widgets/value.rs"
+            "../../ui/src/widgets/value.rs" "../../ui/src/node.rs" "../../ui/src/theme.rs" "../../ui/src/icon.rs"
+            "../../ui/src/input.rs" "../../ui/src/inspect.rs" "../../ui/src/text.rs"
         ],
     ),
     #[cfg(feature = "physics")]
@@ -72,14 +76,36 @@ const PARTS: &[Part] = &[
             "../../nav/src/navigate.rs"
         ],
     ),
-    ("animation::", sources!["../../animation/src/animator.rs" "../../animation/src/attach.rs"]),
+    (
+        "land::",
+        sources!["../../land/src/grounds.rs" "../../land/src/field.rs" "../../land/src/decal.rs" "../../land/src/scatter.rs"],
+    ),
+    (
+        "animation::",
+        sources![
+            "../../animation/src/animator.rs" "../../animation/src/attach.rs" "../../animation/src/body.rs"
+            "../../animation/src/feet.rs"
+        ],
+    ),
+    (
+        "sprite::",
+        sources![
+            "../../sprite/src/sprite.rs" "../../sprite/src/light.rs" "../../sprite/src/shape.rs" "../../sprite/src/text.rs"
+            "../../sprite/src/tilemap.rs" "../../sprite/src/camera.rs" "../../sprite/src/animation.rs"
+            "../../sprite/src/sheet.rs"
+        ],
+    ),
+    ("particles::", sources!["../../particles/src/emitter.rs" "../../particles/src/effect.rs"]),
+    ("canvas::", sources!["../../canvas/src/lib.rs"]),
+    ("motion::", sources!["motion.rs" "motion/answer.rs"]),
+    ("critic::", sources!["critic.rs"]),
 ];
 
 /// The flat ones have the same source, and another name outside.
 const FLAT: &[&str] = &["Physics2", "Filter2", "Hit2", "Event2", "Touch2"];
 
 /// What a game calls most, to begin with.
-pub const NAMES: &str = "Game, Settings, Bindings, Start, Step, Sound, Frame, View, Controls, Ui, Play, World, Entity, Transform, \
+pub const NAMES: &str = "Game, Settings, Bindings, Start, Step, Sound, Frame, View, Eye, Rig, Gaze, Controls, Ui, Pages, Preferences, Rumble, Play, Bot, World, Entity, Transform, \
                          Random, Physics, Filter, Hit, Navigation, NavMesh, Walker, Animator, Vec3, Quat, Color";
 
 /// The functions of a type, a trait or an enum with exactly this name, and its fields unless they are known.
@@ -104,7 +130,11 @@ pub fn one(name: &str, with_fields: bool) -> Option<String> {
         if what.is_none() && blocks.is_empty() {
             continue;
         }
-        let _ = writeln!(out, "// In code: agentengine_game::{path}{name}");
+        let _ = writeln!(
+            out,
+            "// In code: agentengine_game::{path}{name}{}",
+            if in_prelude(path, name) { ", in the prelude" } else { "" }
+        );
         if let Some(what) = what {
             let what = if with_fields { what.replacen(inside, name, 1) } else { example(&what) };
             out.push_str(&what);
@@ -120,29 +150,82 @@ pub fn one(name: &str, with_fields: bool) -> Option<String> {
             let _ = writeln!(out, "{head}\n{}\n}}", found.join("\n"));
         }
     }
+    if name == "Ui" {
+        out.push_str("// With the prelude also these:\n");
+        out += &one("Pages", true).unwrap_or_default();
+    }
     let out = out.trim_end();
     (!out.is_empty()).then(|| format!("{out}\n"))
 }
 
-/// Only the examples of a comment, which the description of the data leaves out.
-fn example(what: &str) -> String {
-    let mut code = false;
-    let shown = |line: &&str| {
-        let fence = line.strip_prefix("/// ```");
-        let begins = fence.is_some_and(|kind| !code && matches!(kind, "" | "no_run"));
-        let ends = fence.is_some() && code;
-        code = begins || code && !ends;
-        code || ends
-    };
-    what.lines().filter(shown).collect::<Vec<_>>().join("\n")
+/// `path` says which of two with this name it is.
+fn in_prelude(path: &str, name: &str) -> bool {
+    let prelude = include_str!("lib.rs").split_once("pub mod prelude {").and_then(|(_, rest)| rest.split_once("\n}"));
+    let part = path.trim_end_matches("::");
+    let has = |line: &str| names(line, name) && (part.is_empty() || line.contains(part));
+    prelude.is_some_and(|(all, _)| all.split(';').any(has))
 }
 
-/// Whether a line names this and not something longer.
-fn names(line: &str, name: &str) -> bool {
-    line.match_indices(name).any(|(i, _)| {
-        let part = |c: char| c.is_alphanumeric() || c == '_';
-        !line[..i].ends_with(part) && !line[i + name.len()..].starts_with(part)
-    })
+/// Everything in the code that has this name, whatever its case: types, and the fields and functions of others.
+pub fn called(about: &str) -> Vec<String> {
+    let same = |name: &str| name.eq_ignore_ascii_case(about) || name.replace('_', "").eq_ignore_ascii_case(about);
+    let (mut kinds, mut parts) = (Vec::new(), Vec::new());
+    for (path, files) in PARTS {
+        for file in *files {
+            for (name, _) in types(file) {
+                if same(name) {
+                    kinds.push(format!("agentengine_game::{path}{name}"));
+                }
+                let own = inside(file, name).into_iter().filter(|(part, _)| same(part));
+                parts.extend(own.map(|(part, _)| format!("{name}::{part}")));
+            }
+        }
+    }
+    kinds.extend(parts);
+    let mut known = std::collections::BTreeSet::new();
+    kinds.retain(|name| known.insert(name.clone()));
+    kinds
+}
+
+/// Fields and functions of this name with their types, for somebody who does not know whose they are.
+pub fn member(name: &str) -> Option<String> {
+    let files = PARTS.iter().flat_map(|(_, files)| files.iter());
+    let mut types: Vec<&str> = files.flat_map(|file| types(file)).map(|(name, _)| name).collect();
+    types.sort_unstable();
+    types.dedup();
+    let own = [format!("pub {name}:"), format!("pub fn {name}("), format!("pub fn {name}<"), format!("fn {name}(")];
+    let mut out = String::new();
+    for kind in types {
+        let Some(text) = one(kind, true) else { continue };
+        let mut comment: Vec<&str> = Vec::new();
+        for line in text.lines() {
+            let text = line.trim_start();
+            if text.starts_with("///") {
+                comment.push(line);
+                continue;
+            }
+            if own.iter().any(|own| text.starts_with(own)) {
+                let _ = writeln!(out, "// In code, of `{kind}`:");
+                comment.iter().chain([&line]).for_each(|line| {
+                    let _ = writeln!(out, "{line}");
+                });
+            }
+            comment.clear();
+        }
+    }
+    (!out.is_empty()).then_some(out)
+}
+
+/// Only the examples of a comment, which the description of the data leaves out.
+fn example(what: &str) -> String {
+    // Whether it is code of a game, between two fences.
+    let mut inside: Option<bool> = None;
+    let shown = |line: &&str| match line.strip_prefix("/// ```") {
+        Some(_) if inside.is_some() => inside.take() == Some(true),
+        Some(kind) => *inside.insert(matches!(kind, "" | "no_run")),
+        None => inside == Some(true),
+    };
+    what.lines().filter(shown).collect::<Vec<_>>().join("\n")
 }
 
 /// A type with its comment, without what is private.
@@ -163,7 +246,7 @@ fn definition(file: &str, name: &str) -> Option<String> {
     let head = lines[at];
     out.push(head.to_owned());
     if head.starts_with("pub trait") {
-        out.extend(members(&lines[at + 1..], &["fn ", "const ", "type "]));
+        out.extend(heads(&lines[at + 1..], &["fn ", "const ", "type "]));
         out.push("}".into());
     } else if !head.ends_with(['}', ';']) {
         let mut pending = Vec::new();
@@ -185,61 +268,6 @@ fn definition(file: &str, name: &str) -> Option<String> {
     Some(out.join("\n"))
 }
 
-/// The public functions of a type in a file, each with its comment, below the head of their block.
-fn functions(file: &str, name: &str) -> Vec<(String, Vec<String>)> {
-    let lines: Vec<&str> = file.lines().collect();
-    let mut out = Vec::new();
-    for (i, line) in lines.iter().enumerate() {
-        let is_own = line.starts_with("impl") && line.ends_with('{') && !line.contains(" for ") && names(line, name);
-        if is_own {
-            let found = members(&lines[i + 1..], &["pub fn ", "pub const "]);
-            if !found.is_empty() {
-                out.push(((*line).to_owned(), found));
-            }
-        }
-    }
-    out
-}
-
-/// The first paragraph of the comment and the head of everything up to the end of a block that begins so.
-fn members(lines: &[&str], begins: &[&str]) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut comment: Vec<&str> = Vec::new();
-    let mut block = lines.iter().take_while(|line| **line != "}");
-    while let Some(line) = block.next() {
-        let Some(text) = line.strip_prefix("    ").filter(|text| !text.starts_with(' ')) else {
-            // Within a function.
-            comment.clear();
-            continue;
-        };
-        if text.starts_with("///") {
-            comment.push(text);
-        } else if text.starts_with("#[") {
-        } else if begins.iter().any(|begin| text.starts_with(begin)) {
-            let mut head = text.to_owned();
-            while !head.ends_with(['{', ';', '}']) {
-                let Some(more) = block.next() else { break };
-                let more = more.trim();
-                let space = !head.ends_with('(') && !more.starts_with(')') && !more.starts_with('.');
-                if space {
-                    head.push(' ');
-                }
-                head.push_str(more);
-            }
-            // What it does is not of interest, a value is.
-            let cut = if text.contains("fn ") { head.find(" {").unwrap_or(head.len()) } else { head.len() };
-            let head = head[..cut].trim_end_matches(';').replace(",)", ")");
-            let first = comment.iter().take_while(|line| line.trim() != "///");
-            out.extend(first.map(|line| format!("    {line}")));
-            out.push(format!("    {head}"));
-            comment.clear();
-        } else {
-            comment.clear();
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -253,6 +281,13 @@ mod tests {
             assert!(text.contains(name) && !text.contains("pub(crate)"), "{text}");
         }
         assert_eq!(one("Stepp", true), None);
+        let focus = member("quick_effects").unwrap();
+        assert!(focus.contains("of `Settings`") && focus.contains("pub quick_effects: bool"), "{focus}");
+        assert!(one("Clip", true).unwrap().contains("sprite::Clip\n") && in_prelude("sprite::", "Ambient2"));
+        let clips = called("clip");
+        assert!(clips.contains(&"agentengine_game::sprite::Clip".into()), "{clips:?}");
+        assert!(clips.contains(&"SpriteAnimation::clip".into()), "{clips:?}");
+        assert!(member("decal").unwrap().contains("of `Step`") && member("nothing").is_none());
     }
 
     #[test]
@@ -277,7 +312,8 @@ mod tests {
     fn a_type_in_space_and_the_flat_one_are_not_mixed_up() {
         let space = one("Filter", true).unwrap();
         assert!(
-            space.starts_with("// In code: agentengine_game::physics::Filter\n") && space.contains("pub fn on(layers"),
+            space.starts_with("// In code: agentengine_game::physics::Filter, in the prelude\n")
+                && space.contains("pub fn on(layers"),
             "{space}"
         );
         assert!(one("Physics", true).unwrap().contains("pub fn ray(&self"));

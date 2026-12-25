@@ -26,6 +26,21 @@ pub(crate) struct TextureRule {
     mipmaps: Option<bool>,
     alpha_border: Option<bool>,
     scale: Option<f32>,
+    compress: Option<Compress>,
+}
+
+/// A quarter of the memory, for a small loss.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Compress {
+    #[default]
+    None,
+    Color,
+    /// Bumps, of which only red and green are kept.
+    Normal,
+    /// Like `Color` if it is large and twice as wide as high, as the picture of a sky is.
+    #[serde(skip_deserializing)]
+    Sky,
 }
 
 #[derive(Debug, Deserialize)]
@@ -61,11 +76,12 @@ pub(crate) struct TextureSettings {
     pub alpha_border: bool,
     /// Size of a vector image relative to its own.
     pub scale: f32,
+    pub compress: Compress,
 }
 
 impl Default for TextureSettings {
     fn default() -> Self {
-        Self { mipmaps: true, alpha_border: true, scale: 1.0 }
+        Self { mipmaps: true, alpha_border: true, scale: 1.0, compress: Compress::None }
     }
 }
 
@@ -110,6 +126,7 @@ impl RecipeFile {
             settings.mipmaps = rule.mipmaps.unwrap_or(settings.mipmaps);
             settings.alpha_border = rule.alpha_border.unwrap_or(settings.alpha_border);
             settings.scale = rule.scale.unwrap_or(settings.scale);
+            settings.compress = rule.compress.unwrap_or(settings.compress);
         }
     }
 
