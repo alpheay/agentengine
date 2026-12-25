@@ -1,0 +1,24 @@
+[package]
+name = "recipes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Builds every recipe into a new game, and plays what it promises. No crate and no game depends on it"
+
+[lib]
+test = false
+doctest = false
+
+[dependencies]
+agentengine-game = { workspace = true, features = ["physics", "physics-flat"] }
+agentengine-reflect.workspace = true
+agentengine-remote.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+
+[build-dependencies]
+toml.workspace = true
+
+[lints]
+workspace = true
