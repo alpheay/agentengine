@@ -20,7 +20,7 @@ which your program may ask permission once.
 | let time pass | `step 60`, `until PATH == 1 --max 300`, `bot 10s` (a bot plays) |
 | decide | `if menu { press escape }`, `while distance(player, door) > 2 --max 90 { hold d; step 10 }` |
 | ask | `state`, `state world/player`, `expect menu == false`, `log`, `ui`, `inspect` (what is in the picture, as data) |
-| look | `shot`, `shot --around player` (that part, large and sharp), `shot --overlay names,physics,nav`, `sheet prefab:crate` |
+| look | `shot`, `shot --around player` (large), `shot --overlay names,physics`, `sheet prefab:crate`, `sheet "shots/*.png"` |
 | change | `set PATH VALUE`, `scene main` (begins it anew), `save a`, `load a`. A PATH is as `state` shows it: `world/player` |
 
 `agentengine try "set ..; step 60; shot"` plays and takes all of it back. `run --window` is for a person.

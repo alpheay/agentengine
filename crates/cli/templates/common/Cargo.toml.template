@@ -25,8 +25,12 @@ agentengine-game = { {{engine}}, default-features = false, features = [{{physics
 [profile.dev]
 opt-level = 1
 debug = "line-tables-only"
+# Otherwise the parts of each crate are optimized together once more: two thirds of the build after an edit.
+lto = "off"
+# The engine is built once. In one part each of its crates is as fast without that.
 [profile.dev.package."*"]
 debug = false
+codegen-units = 1
 
 # The engine draws text with its own build of FreeType. Cargo takes patches only from this file.
 [patch.crates-io]

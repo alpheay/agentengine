@@ -45,8 +45,8 @@ lack any of them. `describe` with `about: commands` should return the commands a
   window. One whose start was interrupted before it answered is ended by the next `run` or `quit`.
 - Force only ends a process that this program has started (`.x/tool/<pid>.json`) and that is still the same
   program. Everything else is asked, or left alone and named.
-- Every wait has an end: 100 s for a call (50 s in `mcp`), 12 s for one answer, or `--timeout`. A call that builds goes
-  on in a process of its own (`src/calls.rs`), which has its [turn](../turns), and `wait` brings its answer.
+- Every wait has an end: 100 s for a call (50 s in `mcp`, 12 s while a first build goes on), 12 s for one answer, or
+  `--timeout`. A call that builds goes on by itself (`src/calls.rs`), in its [turn](../turns). `wait` brings its answer.
 - What an answer leaves out is said in its last line, with the option that shows it. `--json` leaves out nothing.
 - A script is read as a whole before its first step runs, and stops at the first step that fails. It goes on when
   nobody reads its answers any more, as in `| head`.

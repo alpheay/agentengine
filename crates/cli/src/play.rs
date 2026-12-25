@@ -2,10 +2,11 @@
 use crate::brief;
 use crate::compile::many;
 use crate::digest::{Marks, digest};
-use crate::games::{self, Game, folder, prune};
+use crate::games::{self, Game, folder, prune, prune_those};
 use crate::out::Context;
 use crate::problem::{Kind, Problem, Result};
 use crate::process;
+use crate::sheets;
 use crate::show;
 use crate::step::{Action, Condition, Step, Watch};
 use crate::words::{self, Word};
@@ -22,6 +23,8 @@ const SLICE: Duration = Duration::from_millis(1500);
 const PICTURES: usize = 200;
 /// The same of videos, which are larger.
 const CLIPS: usize = 30;
+/// So many pictures `stats` draws by itself. The first ones are slow, because the graphics card has rested.
+const WARM: u64 = 8;
 
 /// What a step has to say.
 #[derive(Default)]
@@ -319,7 +322,14 @@ impl<'a> Player<'a> {
             Action::Reload => self.reload(),
             Action::Quit => Ok(Done::default()),
             Action::Stats { pictures, size } => {
-                let frames = self.frames(*pictures, size)?;
+                // In a window one picture follows the other anyway. Without one the last can be old, and was alone.
+                let window = self.game.record.as_ref().is_none_or(|record| record.window);
+                let count = pictures.unwrap_or(if window { 0 } else { WARM });
+                let frames = match self.frames(count, size) {
+                    // Nobody has asked for them, and the times of the ticks are an answer too.
+                    Err(problem) if problem.kind == Kind::No && pictures.is_none() => None,
+                    frames => frames?,
+                };
                 let answer = self.call("stats", Value::Null)?;
                 let mut value = json!({"ticks": answer.value});
                 let ms = |key: &str| show::brief_with(&value["ticks"][key], 3);
@@ -333,10 +343,13 @@ impl<'a> Player<'a> {
                 let mut text = vec![line];
                 // A game without a renderer has no frames.
                 if let Some(frame) = frames {
-                    text.push(format!("{pictures} pictures of this moment, in ms:"));
+                    text.push(format!("{} of this moment, in ms:", many(count as usize, "picture")));
                     text.extend(show::table_of(&frame, 3));
                     value["frame"] = frame;
                 } else if let Ok(frame) = self.optional("frame")? {
+                    if !window && frame.as_array().is_some_and(|passes| !passes.is_empty()) {
+                        text.push("the last picture alone, in ms; `stats 30` draws some, which tells more:".into());
+                    }
                     text.extend(show::table_of(&frame, 3));
                     value["frame"] = frame;
                 }
@@ -897,16 +910,11 @@ impl<'a> Player<'a> {
     /// A given name, or `.x/shots/<tick>-<label>.png` with a number if there is one already.
     fn picture(&mut self, file: Option<&str>, label: &str) -> Result<PathBuf> {
         if let Some(file) = file {
-            let file = self.context.folder.join(file);
-            let file = if file.extension().is_none() { file.with_extension("png") } else { file };
-            if let Some(folder) = file.parent() {
-                std::fs::create_dir_all(folder).map_err(|e| Problem::file(folder, &e))?;
-            }
-            return Ok(file);
+            return sheets::place(&self.context.folder, &self.game.root, file);
         }
         let tick = self.call("hash", Value::Null)?.tick;
         let folder = folder(&self.game.root, "shots")?;
-        prune(&folder, "png", PICTURES);
+        prune_those(&folder, "png", PICTURES, sheets::is_numbered);
         let label: String = label.chars().filter(|c| c.is_alphanumeric() || "-_".contains(*c)).collect();
         let base = if label.is_empty() { format!("t{tick}") } else { format!("t{tick}-{label}") };
         let numbered = |i: u32| if i == 1 { format!("{base}.png") } else { format!("{base}-{i}.png") };
@@ -1415,10 +1423,7 @@ pub fn sheet(context: &mut Context, root: &Path, file: &str) -> Result<()> {
         );
     }
     let named: Vec<(&str, PathBuf)> = shots.iter().map(|(name, file)| (name.as_str(), file.clone())).collect();
-    let file = if file.is_empty() { folder(root, "shots")?.join("sheet.png") } else { context.folder.join(file) };
-    if let Some(folder) = file.parent() {
-        std::fs::create_dir_all(folder).map_err(|e| Problem::file(folder, &e))?;
-    }
+    let file = sheets::place(&context.folder, root, if file.is_empty() { "sheet" } else { file })?;
     crate::pictures::sheet(&named, true)?.write(&file)?;
     context.pictures.retain(|picture| !shots.iter().any(|(_, shot)| shot == picture));
     let text = vec![format!("{} in {}", crate::compile::many(shots.len(), "picture"), crate::pictures::named(&file))];

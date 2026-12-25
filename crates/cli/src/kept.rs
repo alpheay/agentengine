@@ -51,6 +51,8 @@ struct Site {
     root: PathBuf,
     profile: String,
     engine: Engine,
+    /// What the `Cargo.toml` of the game says about its profiles. Cargo builds the engine anew for others.
+    settings: String,
     /// The features of the engine that the game has chosen. Others need other crates.
     features: String,
 }
@@ -97,7 +99,9 @@ impl Kept {
         let site = Site::of(folder, &root, words)?;
         let rust = rust(&root)?;
         let same = |seed: &Value| seed["engine"] == site.engine.name();
-        let fits = |seed: &Value| seed["rust"] == *rust && seed["profile"] == *site.profile;
+        let fits = |seed: &Value| {
+            seed["rust"] == *rust && seed["profile"] == *site.profile && seed["settings"] == *site.settings
+        };
         let seeds = self.all().into_iter().filter(|(_, _, seed)| fits(seed));
         let (_, from, seed) = seeds.max_by_key(|(used, _, seed)| (same(seed), *used))?;
         // Of another engine only the crates that it did not write are of use.
@@ -138,15 +142,20 @@ impl Kept {
             return;
         }
         if let Some(site) = Site::of(folder, &root, words) {
-            // It is only about time, so the build is as good without it.
-            let _ = self.take(&site, messages, built >= MANY);
+            // It is only about time, so the build is as good without it. But somebody who has called while the first
+            // build went on has his turn right after it, and then the next one keeps it.
+            let taken = self.take(&site, messages, built >= MANY);
+            if taken.is_err_and(|e| e.kind() == io::ErrorKind::WouldBlock) {
+                return;
+            }
         }
         let _ = fs::write(mark, "");
     }
 
     fn take(&self, site: &Site, messages: &[Value], again: bool) -> io::Result<()> {
         let Some(rust) = rust(&site.root) else { return Ok(()) };
-        let mut seed = json!({"engine": site.engine.name(), "profile": site.profile, "rust": rust});
+        let mut seed =
+            json!({"engine": site.engine.name(), "profile": site.profile, "settings": site.settings, "rust": rust});
         let place = self.folder.join(format!("{:016x}", hash(&seed.to_string())));
         if place.join("seed.json").exists() && !again {
             return Ok(());
@@ -154,9 +163,7 @@ impl Kept {
         let profile = site.root.join("target").join(&site.profile);
         // Another cargo could be in the middle of something here.
         let lock = File::open(profile.join(".cargo-build-lock"))?;
-        if lock.try_lock_shared().is_err() {
-            return Ok(());
-        }
+        lock.try_lock_shared()?;
         // Only what cargo has named, and nothing old that lies beside it.
         let (from, mut fresh, mut own) = (profile.join("build"), Units::new(), BTreeSet::new());
         for message in messages {
@@ -288,7 +295,8 @@ impl Site {
             _ => return None,
         };
         let features = format!("{:?} {:?}", from.get("default-features"), from.get("features"));
-        (!elsewhere(root)).then(|| Self { root: root.to_owned(), profile: profile(words), engine, features })
+        let settings = manifest(root)?.get("profile").map(toml::Value::to_string).unwrap_or_default();
+        (!elsewhere(root)).then(|| Self { root: root.to_owned(), profile: profile(words), engine, settings, features })
     }
     /// Whether a package is a part of the engine, and not of the game or from the registry.
     fn is_engine(&self, id: &str, manifest: Option<&Path>) -> bool {
@@ -331,6 +339,15 @@ fn elsewhere(root: &Path) -> bool {
         let build = table.as_ref().and_then(|table| table.get("build"));
         build.is_some_and(|build| ["target-dir", "build-dir", "target"].iter().any(|key| build.get(key).is_some()))
     })
+}
+/// Whether cargo has never finished a program here. It writes a file with this ending beside each one.
+pub fn is_first(folder: &Path, words: &[&str]) -> bool {
+    let set = std::env::var_os("CARGO_TARGET_DIR").filter(|value| !value.is_empty());
+    let Some(target) = set.map(|own| folder.join(own)).or_else(|| Some(root(folder)?.join("target"))) else {
+        return false;
+    };
+    let files = fs::read_dir(target.join(profile(words))).into_iter().flatten().flatten();
+    !files.map(|file| file.path()).any(|file| file.extension().is_some_and(|ending| ending == "d"))
 }
 /// The name that cargo gives the folder of a profile.
 fn profile(words: &[&str]) -> String {
@@ -518,6 +535,12 @@ mod tests {
         let (first, messages) = game(folder.path(), "first", beside);
         assert_eq!(kept.plant(&first, &["build"]), None);
         build(&first, &messages);
+        // While another cargo is at work here, nothing is kept, and the next build does it.
+        let other = File::open(first.join("target/debug/.cargo-build-lock")).unwrap();
+        other.lock().unwrap();
+        kept.keep(&first, &["build"], &messages);
+        assert!(!kept.folder.exists());
+        drop(other);
         kept.keep(&first, &["build"], &messages);
         assert!(Kept::told(&kept.folder).starts_with("1 build of the engine"));
 
@@ -530,6 +553,11 @@ mod tests {
         assert_eq!(file.metadata().unwrap().modified().unwrap(), old());
         let lock = fs::read_to_string(second.join("Cargo.lock")).unwrap();
         assert_eq!(lock, "version = 4\n\n[[package]]\nname = \"serde\"\nsource = \"registry\"\n");
+        // For cargo the engine is another one with other settings.
+        let (fast, _) = game(folder.path(), "fast", beside);
+        let own = fs::read_to_string(fast.join("Cargo.toml")).unwrap() + "[profile.dev]\nopt-level = 3\n";
+        fs::write(fast.join("Cargo.toml"), own).unwrap();
+        assert_eq!(kept.plant(&fast, &["build"]), None);
         // The other parts of the engine still have to be compiled.
         let (flat, _) = game(folder.path(), "flat", &format!("{beside}, features = [\"physics-flat\"]"));
         assert_eq!(kept.plant(&flat, &["build"]), Some(false));

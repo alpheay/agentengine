@@ -39,7 +39,7 @@ Steps, alone as commands or in a SCRIPT:
   repeat N { STEPS }, if PATH [OP VALUE] { STEPS } [else { STEPS }], while PATH [OP VALUE] [--max N] { STEPS }
   shot [FILE] [--view NAME | --eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME,..]     prints the path.
        [--around PATH | --crop X,Y,W,H] [--zoom N]     only this part of it, large and sharp
-  sheet VIEW,VIEW [FILE]             several views in one picture; effect:, prefab:, model: or material:NAME alone
+  sheet VIEW,VIEW | A.png B.png ..   views, or pictures that exist, in one; effect:, prefab:, material:NAME alone
   film { STEPS } [FILE] [--around PATH | --whole] [--frames N | --every K | --at TICK,..]     play them: one strip
   film --last 10s [--clip]           of pictures of what moves, or of what just happened, whoever played; a video
   motion { STEPS } [--plot [PNG]] [--check]     play them and measure what no picture shows: a camera or figure
@@ -116,8 +116,9 @@ run [SCRIPT] [OPTIONS]
   --keep 2h         when a forgotten game ends: 90s, 15m, 2h or forever
   --beside          leave the old game running next to the new one
   -p PACKAGE, --bin NAME, --example NAME, --release, --features A,B    what cargo builds
-  A build that takes longer than the call (--timeout, 100 s) is no failure: the call says how far it is and ends
-  with exit code 6, and all of it goes on, script too. `agentengine wait` brings the answer.
+  The first build of a game compiles the engine. A call says after 12 s how far it is and ends with exit code 6.
+  All of it goes on, script too, and `agentengine wait` brings the answer. So does any call that takes longer than
+  its --timeout (100 s). After an edit there is nothing to wait for: the same call brings the answer.
   The output of the game is in .x/log, and `log` shows its end."),
     ("restart", "\
 restart [SCRIPT]
@@ -279,9 +280,10 @@ if PATH [OP VALUE] { STEPS } [else { STEPS }] | while PATH [OP VALUE] [--max N] 
     ("shot", "\
 shot [FILE] [--view V] [--eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME,..]
      [--around PATH | --crop X,Y,W,H] [--zoom N]
-  Draws the present state and prints the path of the PNG, .x/shots/t<TICK>.png without a FILE. A view is a
-  place to look from: `front`, `iso`, `top`, `all`, the name of an entity, `plan` for the rooms around the player
-  from above without their ceilings (`plan:door` around another), or in a flat game a part of it,
+  Draws the present state and prints the path of the PNG, .x/shots/t<TICK>.png without a FILE. `shot before` is
+  .x/shots/before.png, and a FILE with an ending or a folder is what it says, also for `film` and `sheet`. A view
+  is a place to look from: `front`, `iso`, `top`, `all`, the name of an entity, `plan` for the rooms around the
+  player from above without their ceilings (`plan:door` around another), or in a flat game a part of it,
   --view '{\"center\": [40, 8], \"height\": 20}', which shows a level well with `--size 1600x400`. An overlay
   draws on top what is else invisible, such as `physics` or `names`.
   A part of the picture is drawn anew as large as it is useful, or N times, and not blown up: `--around hero` is
@@ -321,6 +323,9 @@ bot TIME [--skill beginner|average|good] [--seed N]
   `watch` tells a whole game from its start, `playtest` looks for what is broken."),
     ("sheet", "\
 sheet VIEW,VIEW,.. [FILE]
+sheet A.png B.png .. [--out FILE]     as a command: pictures that exist, each with its name, without a game
+  A pattern in quotes takes all that fit, such as those that a test has written with `play.shot(\"shots/a.png\")`:
+  `agentengine sheet \"shots/*.png\"`. A name is looked for here and in .x/shots.
   Several views side by side in one picture, each with its name. `game+30` is 30 ticks later. Without the
   game around them, which stays as it is:
     effect:NAME      an effect in 8 moments of its life; effect:NAME+30 is only the one after 30 ticks
@@ -440,9 +445,10 @@ player [PATH VALUE]
     ("reload", "reload\n  Reads shaders, tables and scenes again. What has a mistake keeps its old contents, and the mistake is told."),
     ("stats", "\
 stats [PICTURES] [--size WxH]
-  How long the last ticks took, and each pass of the last picture, in ms. With a number it first draws so many
-  pictures of this moment, and tells the median and the worst: one alone is slower, as the card has rested.
-  `whole` is the time on the graphics card. Measure a build with `run --release`."),
+  How long the last ticks took, and each pass of a picture, in ms. It draws 8 pictures of this moment, or as many
+  as you say, and tells the median and the worst: one alone is slower, as the card has rested. `stats 0` draws none
+  and tells of the last one, as it does for a game in a window. `whole` is the time on the graphics card. Measure
+  a build with `run --release`."),
     ("wait", "\
 wait                      as a command: blocks until the call that was not done yet has ended, however long that
                           takes, and prints its whole answer, with its exit code. Let it run in the background, and
