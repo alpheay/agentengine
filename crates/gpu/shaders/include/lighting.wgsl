@@ -1,6 +1,7 @@
 // The light on a material with ALBEDO, ROUGHNESS, METALLIC and so on. The
 // shader's DIFFUSE, SPECULAR_LIGHT, SHADOWS and FOG constants pick the variant.
 #include "seen.wgsl"
+#include "exit.wgsl"
 
 const DIFFUSE_BURLEY = 0;
 const DIFFUSE_WRAP = 1;
@@ -207,7 +208,8 @@ fn add_lamps(lit: ptr<function, Lit>, s: Surface, front_normal: vec3f) {
     }
 }
 
-fn lit() -> vec4f {
+// All that `lit()` finds out about this pixel.
+fn lit_surface() -> SurfaceLight {
     let geometry_normal = normalize(NORMAL);
     // A shadow is looked up away from the front, also where the back is seen and lit.
     let front_normal = select(-geometry_normal, geometry_normal, FRONT_FACING);
@@ -307,6 +309,20 @@ fn lit() -> vec4f {
         color = mix(color, fog.rgb, fog.a);
         sunlight *= 1.0 - fog.a;
     }
-    // Like Godot's compatibility renderer, add a sun with shadows after encoding to sRGB.
-    return vec4f(linear_to_srgb(color) + linear_to_srgb(sunlight), ALPHA);
+    var out: SurfaceLight;
+    out.color = color;
+    out.sun = sunlight;
+    out.alpha = ALPHA;
+    out.albedo = albedo;
+    out.normal = s.normal;
+    out.roughness = s.roughness;
+    out.metallic = METALLIC;
+    out.occlusion = AO * SEEN;
+    out.diffuse = base.diffuse + sun.diffuse + frame.ambient * AO * SEEN;
+    out.specular = base.specular + sun.specular;
+    out.emission = emission;
+    return out;
+}
+fn lit() -> vec4f {
+    return surface_exit(lit_surface());
 }

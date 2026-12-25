@@ -97,18 +97,20 @@ fn own_light() -> vec3f {
     return light;
 }
 
-// `glow` is light of its own, which may be brighter than 1.
-fn soft_lit(glow: vec3f) -> vec4f {
+// All that `soft_lit()` finds out about this pixel.
+fn soft_surface(glow: vec3f) -> SurfaceLight {
     // Light from the sky above, and less from the ground.
     let up = dot(normalize(NORMAL), frame.view[1].xyz);
     AO *= 0.72 + 0.28 * up;
     let front = select(-normalize(NORMAL), normalize(NORMAL), FRONT_FACING);
     let albedo = srgb_to_linear(max(ALBEDO, vec3f(0.0)));
     // Metal only mirrors, and in an empty scene there is little to mirror. Keep its own colour visible.
-    var calm = srgb_to_linear(lit().rgb) + albedo * (METALLIC * AO * (0.16 + 0.12 * up));
+    var out = lit_surface();
+    var calm = surface_seen(out) + albedo * (METALLIC * AO * (0.16 + 0.12 * up));
     if SKY_SIDES {
         let to = mat3_from4(frame.inv_view) * normalize(NORMAL);
         let more = (frame.ambient_along * to).rgb * AO * (1.0 - METALLIC);
+        out.diffuse += more;
         // The picture of a sky is enough to mirror.
         calm = max(calm + albedo * (more - METALLIC * AO * (0.16 + 0.12 * up)), vec3f(0.0));
     }
@@ -136,5 +138,14 @@ fn soft_lit(glow: vec3f) -> vec4f {
         direct *= clear;
         own *= clear;
     }
-    return vec4f(linear_to_srgb(shoulder(calm + direct - dark) + own), ALPHA);
+    out.color = shoulder(calm + direct - dark) + own;
+    out.sun = vec3f(0.0);
+    out.diffuse += sun.diffuse;
+    out.specular += min(sun.specular, vec3f(4.0));
+    out.emission += glow;
+    return out;
+}
+// `glow` is light of its own, which may be brighter than 1.
+fn soft_lit(glow: vec3f) -> vec4f {
+    return surface_exit(soft_surface(glow));
 }

@@ -48,6 +48,7 @@ macro_rules! library {
 library![
     "include/canvas.wgsl",
     "include/early.wgsl",
+    "include/exit.wgsl",
     "include/floating_origin.wgsl",
     "include/frame.wgsl",
     "include/land.wgsl",

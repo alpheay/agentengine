@@ -230,7 +230,8 @@ fn fs(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     ROUGHNESS = mix(sqrt(sqrt(0.00004 + hidden)), 0.8, foam);
     SPECULAR = 0.38;
     METALLIC = 0.0;
-    var color = srgb_to_linear(soft_lit(vec3f(0.0)).rgb);
+    var out = soft_surface(vec3f(0.0));
+    var color = surface_seen(out);
     let left = (1.0 - hides) * (1.0 - foam);
     var fog = vec4f(0.0);
     if frame.fog > 0.0 {
@@ -256,5 +257,7 @@ fn fs(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     if m.round != 0u && length(in.sheet / m.extent) > 1.0 {
         discard;
     }
-    return vec4f(linear_to_srgb(color), 1.0);
+    out.color = color;
+    out.alpha = 1.0;
+    return surface_exit(out);
 }

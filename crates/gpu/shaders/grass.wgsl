@@ -216,7 +216,7 @@ fn sun_here() -> f32 {
 
 // The light of `soft_lit` for many thin blades one behind the other: four looks at the shadows instead of forty, and
 // nothing that mirrors.
-fn grass_lit() -> vec4f {
+fn grass_surface() -> SurfaceLight {
     let albedo = srgb_to_linear(ALBEDO);
     var s: Surface;
     s.normal = NORMAL;
@@ -254,7 +254,15 @@ fn grass_lit() -> vec4f {
         color = mix(color, fog.rgb, fog.a);
         direct *= 1.0 - fog.a;
     }
-    return vec4f(linear_to_srgb(shoulder(color + direct)), 1.0);
+    var out: SurfaceLight;
+    out.color = shoulder(color + direct);
+    out.alpha = 1.0;
+    out.albedo = albedo;
+    out.normal = NORMAL;
+    out.roughness = 1.0;
+    out.occlusion = AO;
+    out.diffuse = lamps.diffuse + sun.diffuse + frame.ambient * AO * (0.72 + 0.28 * up);
+    return out;
 }
 
 @fragment
@@ -264,5 +272,5 @@ fn fs(in: Varyings) -> @location(0) vec4f {
     ALBEDO = max(in.color, vec3f(0.0));
     AO = in.open;
     BACKLIGHT = srgb_to_linear(ALBEDO) * 0.35;
-    return grass_lit();
+    return surface_exit(grass_surface());
 }
