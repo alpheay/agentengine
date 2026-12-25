@@ -143,6 +143,24 @@ fn a_script_decides_by_what_is_there() {
     );
 }
 
+/// This one has a frame of its own around the engine, and knows only how to draw one picture.
+#[test]
+fn a_game_that_takes_no_films_is_filmed_all_the_same() {
+    let game = Project::new();
+    let said = game.good(&["run", "film a.png { until ball/on_floor --max 100; step 40 }; hash"]);
+    says(&said, &["/a.png (", "12 of ", "the whole picture"]);
+    says(&game.good(&["film", "step 9", "--every", "4"]), &["3 of 10 ticks"]);
+    let said = game.bad(1, &["film", "step 20; expect ball/height > 90"]);
+    says(&said, &["ball/height", "until then:", "of 21 ticks"]);
+    says(&game.bad(1, &["film", "--last", "5s"]), &["does not remember", "film { step 300 }"]);
+    let left = std::fs::read_dir(game.root.join(".x/film")).unwrap().count();
+    assert_eq!(left, 0, "its pictures are only for the strip");
+    if cfg!(target_os = "macos") {
+        says(&game.good(&["film", "step 60", "jump", "--clip"]), &["/.x/shots/jump.mp4, ", "1.0 s, 30 a second"]);
+        assert!(game.root.join(".x/shots/jump.mp4").is_file());
+    }
+}
+
 #[test]
 fn a_bot_plays_as_a_step_of_a_script() {
     let game = Project::new();

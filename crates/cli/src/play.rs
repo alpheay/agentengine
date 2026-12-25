@@ -6,6 +6,7 @@ use crate::games::{self, Game, folder, prune, prune_those};
 use crate::out::Context;
 use crate::problem::{Kind, Problem, Result};
 use crate::process;
+use crate::reel::Reel;
 use crate::sheets;
 use crate::show;
 use crate::step::{Action, Condition, Step, Watch};
@@ -64,6 +65,8 @@ pub struct Player<'a> {
     printed: bool,
     /// A command waits for the next tick.
     waiting: bool,
+    /// It is filmed from here, because the game cannot do it.
+    pub reel: Option<Reel>,
 }
 
 /// Run a script from its first step to its last, or to the first that fails.
@@ -74,7 +77,8 @@ pub fn run(game: &mut Game, context: &mut Context, steps: &[Step]) -> Result<()>
 impl<'a> Player<'a> {
     pub fn new(game: &'a mut Game, context: &'a mut Context) -> Self {
         let (variables, there) = (Map::new(), HashSet::new());
-        Self { game, context, variables, there, inside: false, told: None, held: 0, printed: false, waiting: false }
+        let (inside, printed, waiting) = (false, false, false);
+        Self { game, context, variables, there, inside, told: None, held: 0, printed, waiting, reel: None }
     }
 
     pub fn script(&mut self, steps: &[Step]) -> Result<()> {
@@ -506,8 +510,10 @@ impl<'a> Player<'a> {
         self.waiting &= count == 0;
         loop {
             self.context.go_on()?;
-            let answer = self.call("step", json!({"count": count - done, "ms": self.slice()}))?;
-            done += answer.value["steps"].as_u64().unwrap_or(count - done);
+            let part = self.reel.as_ref().map_or(u64::MAX, Reel::room).min(count - done);
+            let answer = self.call("step", json!({"count": part, "ms": self.slice()}))?;
+            done += answer.value["steps"].as_u64().unwrap_or(part);
+            self.seen_at(answer.tick)?;
             if done >= count {
                 return Ok(answer.tick);
             }
@@ -516,6 +522,14 @@ impl<'a> Player<'a> {
                 &format!("`step {}` goes on", count - done),
             )?;
         }
+    }
+
+    /// The game stands at this tick, and somebody could want a picture of it.
+    pub fn seen_at(&mut self, tick: u64) -> Result<()> {
+        let Some(mut reel) = self.reel.take() else { return Ok(()) };
+        let done = reel.pass(tick, |ask| self.call("shot", ask).map(drop));
+        self.reel = Some(reel);
+        done
     }
 
     /// A bot plays, a part of the time after the other.
@@ -660,10 +674,12 @@ impl<'a> Player<'a> {
                     if rows.is_empty() { self.leaves(&watch.paths) } else { self.leaves_that_are_left(&watch.paths) };
                 rows.push(row?);
             }
-            args["max"] = stride.min(max - done).into();
+            let room = self.reel.as_ref().map_or(u64::MAX, Reel::room);
+            args["max"] = stride.min(max - done).min(room).into();
             args["ms"] = self.slice().into();
             let answer = self.call("until", args.clone())?;
             done += answer.value["steps"].as_u64().unwrap_or(0);
+            self.seen_at(answer.tick)?;
             if answer.value["unfinished"] != true {
                 break Some(answer);
             }
