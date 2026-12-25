@@ -60,13 +60,28 @@ fn a_restart_keeps_a_game_in_a_window_held_or_going() {
 #[test]
 fn a_build_that_takes_long_goes_on_alone() {
     let game = Project::new();
-    game.write("build.rs", "fn main() { std::thread::sleep(std::time::Duration::from_secs(2)); }\n");
+    // It runs again after each change of a file.
+    game.write("build.rs", "fn main() { std::thread::sleep(std::time::Duration::from_secs(3)); }\n");
+    // As `new` leaves it, for a build ahead after the first `run`.
+    let ahead = || std::fs::read_to_string(game.root.join(".x/tool/ahead")).ok();
+    std::fs::create_dir_all(game.root.join(".x/tool")).unwrap();
+    game.write(".x/tool/ahead", "");
     says(
-        &game.bad(6, &["run", "--timeout", "1"]),
-        &["cargo still builds", "goes on in the background", "call the same again"],
+        &game.bad(6, &["run", "--timeout", "1", "step 3; state seed"]),
+        &["not done yet after ", "nothing is wrong: ", "`agentengine wait`"],
     );
     assert!(game.games().is_empty());
-    says(&game.good(&["run", "step 3"]), &["runs without a window", "tick 3"]);
+    // Whoever waits gets the whole answer, once.
+    says(&game.good(&["wait"]), &["run \"step 3; state seed\":\nball", "runs without a window", "tick 3\nseed = 0"]);
+    says(&game.good(&["wait"]), &["nothing goes on here"]);
+    assert_eq!(game.games().len(), 1);
+    // It has begun although the one who called `run` was gone, and the next build ends it.
+    assert!(ahead().is_some_and(|number| number.parse::<u32>().is_ok()));
+    // So does its end when it is none.
+    game.edit("src/main.rs", "const JUMP: f64 = 3.0", "const JUMP: f64 = \"x\"");
+    game.bad(6, &["restart", "--timeout", "1"]);
+    says(&game.bad(5, &["wait"]), &["restart:", "E0308", "the old game goes on"]);
+    assert_eq!(ahead(), None);
 }
 
 #[test]

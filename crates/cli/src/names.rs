@@ -52,7 +52,7 @@ const OTHERWISE: &[(&[&str], &str)] = &[
     (&["entities", "world", "tree"], "`state world --depth 1` lists the entities"),
     (&["find", "search", "grep"], "`state \"world/*crate*\"`: a * stands for any part of a name"),
     (
-        &["mouse", "pointer", "move", "turn", "rotate"],
+        &["mouse", "pointer", "move", "rotate"],
         "`click X Y`, `input pointer X Y` without a click, or `input motion 40 0` to turn a view that has captured the \
          mouse",
     ),

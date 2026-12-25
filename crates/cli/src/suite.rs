@@ -1,10 +1,12 @@
 //! `test`: the tests of cargo, and the scripts and recordings in `tests/`.
+use crate::calls;
 use crate::compile::{self, Built, many, took};
 use crate::launch::{self, Start};
-use crate::out::Context;
+use crate::out::{Context, LONG};
 use crate::play;
 use crate::problem::{Kind, Problem, Result};
 use crate::step::{self, Step};
+use crate::turn;
 use crate::words::{self, Word};
 use serde_json::{Value, json};
 use std::ffi::OsStr;
@@ -89,7 +91,7 @@ fn unit_tests(context: &Context, target: &[String], filter: Option<&str>) -> Res
     // `cargo test` has no use for the name of an example to start.
     let mut args = vec!["test", "--no-fail-fast"];
     args.extend(target.iter().map(String::as_str));
-    args.extend(["--", "--test-threads", "8"]);
+    args.push("--");
     // Whoever names a test wants to read what it prints.
     args.extend(filter.map(|_| "--show-output"));
     args.extend(filter);
@@ -193,17 +195,30 @@ fn all(context: &Context, built: &Built, start: &Start, files: &[PathBuf], jobs:
 pub fn each<T: Send>(files: &[PathBuf], jobs: Option<usize>, work: impl Fn(&Path) -> T + Sync) -> Vec<T> {
     // A game has several threads of its own.
     let cores = std::thread::available_parallelism().map_or(4, |count| count.get());
+    let given = jobs.is_some();
     let jobs = jobs.unwrap_or(cores.div_ceil(2)).clamp(1, files.len().max(1));
     let next = AtomicUsize::new(0);
     let results = Mutex::new(Vec::new());
     std::thread::scope(|scope| {
-        for _ in 0..jobs {
-            scope.spawn(|| {
-                loop {
+        for number in 0..jobs {
+            let (next, results, work) = (&next, &results, &work);
+            scope.spawn(move || {
+                // One works in any case, and the others when the computer has room for them.
+                let mut places = if number == 0 || given { None } else { turn::places() };
+                while next.load(Ordering::Relaxed) < files.len() {
+                    if places.as_mut().is_some_and(|places| places.take(1, false, 0) == 0) {
+                        std::thread::sleep(Duration::from_millis(20));
+                        continue;
+                    }
                     let at = next.fetch_add(1, Ordering::Relaxed);
-                    let Some(file) = files.get(at) else { break };
-                    let result = work(file);
-                    results.lock().unwrap_or_else(|e| e.into_inner()).push((at, result));
+                    calls::tell(|| {
+                        format!("{} of {} scripts and recordings have begun", at.min(files.len()), files.len())
+                    });
+                    if let Some(file) = files.get(at) {
+                        let result = work(file);
+                        results.lock().unwrap_or_else(|e| e.into_inner()).push((at, result));
+                    }
+                    places.iter_mut().for_each(|places| places.give(1));
                 }
             });
         }
@@ -351,11 +366,12 @@ pub fn program(
         .map_err(|e| Problem::file(&built.exe, &e))?;
     // A full pipe would stop the game, so somebody has to read all the time.
     let pipes = [child.stdout.take().map(reader), child.stderr.take().map(reader)];
+    let until = Instant::now() + context.one(LONG);
     let status = loop {
         if let Some(status) = child.try_wait().map_err(|e| Problem::file(&built.exe, &e))? {
             break status;
         }
-        if context.left().is_zero() || context.go_on().is_err() {
+        if Instant::now() > until || context.go_on().is_err() {
             let _ = child.kill();
             let _ = child.wait();
             let cause = format!("the time is over, and {what} still plays");

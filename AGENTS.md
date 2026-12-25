@@ -31,10 +31,15 @@ make a small one in the test.
 
 ```sh
 cargo fmt --all --check                    # for the code of pieces: rustfmt --edition 2024 --check kits/*/*/*/*.rs
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-cargo test -p agentengine-cli --test all -- --ignored   # before a merge: a game from every starting point
+turn() { cargo run -q -p agentengine-cli -- turn "$@"; }    # on Windows an installed `agentengine turn`
+turn --long -- cargo clippy --workspace --all-targets -- -D warnings
+turn --long -- cargo test --workspace
+turn --long -- cargo test -p agentengine-cli --test all -- --ignored   # before a merge: a game from every start
 ```
+
+Others may build on this computer too. In a [turn](crates/turns) all share its processors: `--long` for what takes
+minutes, and `turn -- cargo test -p NAME` for the rest, which never waits. Do not write loops that wait: run it in the
+background.
 
 Type check the other platform when you touch `gpu`, `platform`, `audio` or `cli`: `sh tools/check-windows.sh` on a Mac.
 [docs/Windows.md](docs/Windows.md) proves the rest on a PC. The tests need a graphics card with Metal or Direct3D 12.

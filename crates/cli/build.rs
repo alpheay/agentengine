@@ -25,6 +25,8 @@ fn main() {
     let text = std::fs::read_to_string(toolchain).unwrap_or_default();
     let channel = text.lines().find_map(|line| line.strip_prefix("channel = ")).unwrap_or("\"stable\"");
     println!("cargo::rustc-env=AGENTENGINE_RUST={}", channel.trim_matches('"'));
+    // Cargo has a setting for each target with a program that starts its tests, see `src/turn.rs`.
+    println!("cargo::rustc-env=AGENTENGINE_TARGET={}", std::env::var("TARGET").unwrap());
     let git = |args: &[&str]| {
         let out = Command::new("git").args(args).current_dir(&here).output().ok()?;
         out.status.success().then(|| String::from_utf8_lossy(&out.stdout).trim().to_owned())

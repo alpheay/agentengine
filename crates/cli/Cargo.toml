@@ -20,6 +20,7 @@ path = "src/main.rs"
 # Keep this list short: the program has to build in seconds.
 [dependencies]
 agentengine-remote.workspace = true
+agentengine-turns.workspace = true
 png.workspace = true
 serde_json.workspace = true
 # Only to find mistakes in the syntax of files. What they mean, only the game knows.

@@ -98,9 +98,9 @@ impl Project {
     pub fn good(&self, words: &[&str]) -> String {
         let began = Instant::now();
         let (mut code, mut text) = self.call(words, "");
-        // Others build on this computer too. A build that goes on is no fault, and the same call waits for it again.
-        while code != 0 && text.contains("cargo still builds") && began.elapsed() < LONG {
-            (code, text) = self.call(words, "");
+        // Others build on this computer too. A build that goes on is no fault.
+        while code == 6 && text.contains("not done yet") && began.elapsed() < LONG {
+            (code, text) = self.call(&["wait", "--timeout", "100"], "");
         }
         assert_eq!(code, 0, "{words:?}\n{text}");
         text

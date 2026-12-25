@@ -23,7 +23,9 @@ A round is one call: agentengine restart \"until player/on_floor; send jump; ste
   critic [SCRIPT | FILE]       before you call it finished: play it and tell what players would criticise, with
                                places and fixes. Then `motion` for what moves, playtest, and `tune` with a person
   playtest [--time 30s]        bots play the game: crashes, traps, dead ends, what nobody comes to, how hard it is
+  wait                         blocks until a call that was not done yet has ended, and prints its answer
   list, log, quit [--all]      what runs here; what happened and was printed; end it
+  turn [--long] -- COMMAND     cargo typed by hand, sharing the processors with all who build on this computer
   doctor, mcp, help NAME       check this computer; server for MCP; details of a command or step
 
 Steps, alone as commands or in a SCRIPT:
@@ -56,7 +58,7 @@ Everywhere: --json, --all or --lines N (longer answers), --timeout S (default 10
 A PATH is world/player/health. JSON may lack its quotes. Numbers are shown with 7 digits, --json has all.
 A game ends by itself 15 minutes after the last call (--keep 2h), and never because a call ended.
 Exit codes: 0 good, 1 the answer is no (refused, failed, different), 2 wrong usage, 3 no game runs,
-  4 the game crashed, ended or is stuck, 5 it does not compile, 6 the time was over: call again to go on";
+  4 the game crashed, ended or is stuck, 5 it does not compile, 6 not done yet, and nothing is wrong: wait";
 
 /// Details, by the name of a command or a step.
 const DETAILS: &[(&str, &str)] = &[
@@ -111,7 +113,8 @@ run [SCRIPT] [OPTIONS]
   --keep 2h         when a forgotten game ends: 90s, 15m, 2h or forever
   --beside          leave the old game running next to the new one
   -p PACKAGE, --bin NAME, --example NAME, --release, --features A,B    what cargo builds
-  When the time is over during a long build, it goes on in the background: call the same again.
+  A build that takes longer than the call (--timeout, 100 s) is no failure: the call says how far it is and ends
+  with exit code 6, and all of it goes on, script too. `agentengine wait` brings the answer.
   The output of the game is in .x/log, and `log` shows its end."),
     ("restart", "\
 restart [SCRIPT]
@@ -370,7 +373,23 @@ stats [PICTURES] [--size WxH]
   How long the last ticks took, and each pass of the last picture, in ms. With a number it first draws so many
   pictures of this moment, and tells the median and the worst: one alone is slower, as the card has rested.
   `whole` is the time on the graphics card. Measure a build with `run --release`."),
-    ("wait", "wait 0.5s\n  Lets real time pass, for a game that runs in a window."),
+    ("wait", "\
+wait                      as a command: blocks until the call that was not done yet has ended, however long that
+                          takes, and prints its whole answer, with its exit code. Let it run in the background, and
+                          do something else. Nobody needs a loop. --timeout S says how far it is after that time
+wait 0.5s                 as a step: lets real time pass, for a game that runs in a window
+  run, restart, check, test, critic, playtest, replay and `record --again` can be not done yet, with exit code 6:
+  during a first build, or on a busy computer. What they do goes on. Ctrl-C ends it."),
+    ("turn", "\
+turn [--long] -- COMMAND ..     run any command in the line of this computer, and pass its exit code on
+turn                            who builds and tests now, and who waits
+  Many builds at once slow each other down. In a turn all of them together have as many jobs and test threads as
+  there are processors, and what is short stays fast. All commands of this program do so by themselves. Use it for
+  cargo typed by hand: `agentengine turn -- cargo test -p NAME`.
+  --long    for what takes minutes, such as `cargo test --workspace` or clippy. Two of them run at a time, in the
+            order in which they came, and who waits says for whom. A process that is killed is not waited for
+  --spare   for what nobody waits for: it begins at once, and only gets the processors that all others leave
+  AGENTENGINE_TURNS=off ends all this for whoever sets it, AGENTENGINE_TURNS=FOLDER makes another line."),
     ("call", "call VERB [name=value ..] | call VERB {name: value}\n  Any verb of the socket or of the game itself, with its arguments."),
 ];
 

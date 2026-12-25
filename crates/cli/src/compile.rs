@@ -1,10 +1,12 @@
 //! Calls cargo, and makes its errors short enough to read.
 use crate::ahead;
 use crate::args::Args;
+use crate::calls;
 use crate::games::prune_older;
 use crate::kept::Kept;
 use crate::out::Context;
 use crate::problem::{Kind, Problem, Result};
+use crate::turn;
 use serde_json::Value;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
@@ -160,6 +162,16 @@ pub fn cargo(context: &Context, args: &[&str]) -> Result<Output> {
     // The numbers of the progress bar tell how far a long build is.
     let settings = [("COLOR", "never"), ("PROGRESS_WHEN", "always"), ("PROGRESS_WIDTH", "100")];
     command.envs(settings.map(|(key, value)| (format!("CARGO_TERM_{key}"), value)));
+    if std::env::var_os("RUST_TEST_THREADS").is_none() {
+        command.env("RUST_TEST_THREADS", "8");
+    }
+    // All who build on this computer share its processors. It is no work to ask for the names of the crates.
+    let turn = form.and_then(|_| {
+        turn::take(format!("cargo {}", args.join(" ")).trim_end_matches(" --"), agentengine_turns::Kind::Short)
+    });
+    if let Some(turn) = &turn {
+        turn::equip(turn, &mut command);
+    }
     let mut child = command.spawn().map_err(|e| {
         Problem::new(Kind::Build, format!("cargo does not start: {e}")).fix("install Rust from https://rustup.rs")
     })?;
@@ -177,7 +189,7 @@ pub fn cargo(context: &Context, args: &[&str]) -> Result<Output> {
         }
         if context.left().is_zero() {
             // Somebody has to take its end while this process lives, as in `mcp`.
-            std::thread::spawn(move || child.wait());
+            std::thread::spawn(move || (child.wait(), turn));
             let how =
                 progress(&read(&files[1])).map_or_else(String::new, |(done, all)| format!(" ({done} of {all} crates)"));
             return Err(Problem::new(
@@ -186,9 +198,11 @@ pub fn cargo(context: &Context, args: &[&str]) -> Result<Output> {
             )
             .fix("call the same again: it waits for the rest. `--timeout 600` waits longer"));
         }
+        calls::tell(|| how_far(&read(&files[1])));
         std::thread::sleep(pause);
         pause = (pause * 2).min(Duration::from_millis(25));
     };
+    drop(turn);
     // Without them a good build would look like one without a program.
     if let Some(gone) = files.iter().find(|file| !file.exists()) {
         return Err(Problem::new(Kind::Build, format!("somebody has deleted {}, what cargo said", gone.display()))
@@ -210,6 +224,18 @@ pub fn cargo(context: &Context, args: &[&str]) -> Result<Output> {
     let errors = errors.lines().map(|line| line.rsplit('\r').find(|part| !part.trim().is_empty()).unwrap_or(""));
     let errors = errors.filter(|line| !line.contains("Building [")).collect::<Vec<_>>().join("\n");
     Ok(Output { success: status.success(), messages, text, errors })
+}
+
+/// What cargo does, in words.
+fn how_far(errors: &str) -> String {
+    match progress(errors) {
+        _ if errors.contains("Finished `") => "it is built, and its tests run".into(),
+        Some((done, all)) => format!("{done} of {all} crates are built"),
+        None if errors.contains("Blocking waiting for file lock") => {
+            "it waits for another cargo that builds in this folder".into()
+        }
+        None => "the build begins".into(),
+    }
 }
 
 /// The last `12/85` of the progress bar.
@@ -386,6 +412,14 @@ mod tests {
   src/main.rs:3:12: expected due to this
   help: write a number: `\"a\"` -> `1` at 3:18"
         );
+    }
+
+    #[test]
+    fn a_build_tells_how_far_it_is() {
+        let bar = "   Compiling a\n    Building [==>    ] 12/85: a, b\r    Building [===>   ] 45/210: b\r";
+        assert_eq!(how_far(bar), "45 of 210 crates are built");
+        assert_eq!(how_far("Blocking waiting for file lock on build directory\n").matches("another cargo").count(), 1);
+        assert!(how_far(&format!("{bar}\n    Finished `test` profile in 3 s\n")).contains("tests run"));
     }
 
     #[test]

@@ -23,6 +23,8 @@ pub struct Context {
     pub timeout: Option<Duration>,
     /// Whoever has called waits for as long as a game says that it works. Others hang up after a time of their own.
     pub waits: bool,
+    /// This process does the work of a call, see `calls`. The time is for whoever waits for it, and the work has none.
+    pub works: bool,
     /// Somebody has lost interest.
     pub cancelled: Arc<AtomicBool>,
     /// The answer as text, when it is not printed at once.
@@ -55,6 +57,7 @@ impl Context {
             until: Instant::now() + timeout.unwrap_or(patience),
             timeout,
             waits: false,
+            works: false,
             cancelled: Arc::default(),
             collected: None,
             pictures: Vec::new(),
@@ -68,6 +71,7 @@ impl Context {
         let mut part = Self::new(folder, timeout, self.left());
         part.cancelled = self.cancelled.clone();
         part.waits = self.waits;
+        part.works = self.works;
         part.game.clone_from(&self.game);
         part
     }
@@ -115,6 +119,15 @@ impl Context {
     pub fn is_built(&mut self) {
         if self.timeout.is_none() {
             self.until = self.until.max(Instant::now() + AFTER_BUILD);
+        }
+    }
+
+    /// How long one part of the work may take that says nothing meanwhile, such as an answer of the game.
+    pub fn one(&self, usual: Duration) -> Duration {
+        match self.timeout {
+            Some(time) if self.works => time.max(usual),
+            Some(_) => self.left().max(Duration::from_secs(1)),
+            None => self.left().min(usual),
         }
     }
 

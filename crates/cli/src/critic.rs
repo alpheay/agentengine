@@ -6,7 +6,7 @@ use crate::launch::{self, Aside, Start};
 use crate::out::Context;
 use crate::problem::{Kind, Problem, Result};
 use crate::step::{Action, Step};
-use crate::{kits, new, play, suite};
+use crate::{calls, kits, new, play, suite, turn};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -81,6 +81,12 @@ pub fn run(context: &mut Context, mut args: Args) -> Result<()> {
 fn judge(context: &mut Context, wish: Wish, began: Instant) -> Result<()> {
     let built = compile::build(context, &wish.start.build)?;
     context.be_patient();
+    // Four games play at once. They play also when there is no room, for somebody waits for the answer.
+    let mut places = turn::places();
+    if let Some(places) = &mut places {
+        places.take(4, false, 0);
+    }
+    calls::tell(|| "the critic plays".into());
     let mut script = String::new();
     let how = match wish.how {
         How::Alone(ticks) => {

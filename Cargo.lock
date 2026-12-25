@@ -120,6 +120,7 @@ dependencies = [
  "agentengine-core",
  "agentengine-remote",
  "agentengine-sim",
+ "agentengine-turns",
  "png",
  "serde_json",
  "tempfile",
@@ -350,6 +351,10 @@ dependencies = [
  "png",
  "tempfile",
 ]
+
+[[package]]
+name = "agentengine-turns"
+version = "0.1.0"
 
 [[package]]
 name = "agentengine-ui"

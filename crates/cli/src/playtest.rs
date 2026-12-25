@@ -4,7 +4,7 @@ use crate::args::{Args, duration};
 use crate::compile::{self, many};
 use crate::out::Context;
 use crate::problem::{Kind, Problem, Result};
-use crate::suite;
+use crate::{calls, suite, turn};
 use serde_json::{Value, json};
 use std::path::Path;
 use std::time::Duration;
@@ -108,6 +108,13 @@ pub fn run(context: &mut Context, args: &mut Args) -> Result<()> {
     // Whoever says how long they play has said how long to wait.
     let mut patient = context.part(context.folder.clone(), Some(wish.time + REST + wish.time / 2));
     patient.json = context.json;
+    // Half of the processors, and less when others work.
+    let mut places = turn::places().filter(|_| wish.options["jobs"].is_null());
+    if let Some(places) = &mut places {
+        let half = std::thread::available_parallelism().map_or(4, usize::from) / 2;
+        wish.options["jobs"] = places.take(half, false, 0).max(2).into();
+    }
+    calls::tell(|| format!("the bots play for {} s", wish.time.as_secs()));
     let options = wish.options.to_string();
     let (status, out, errors) = suite::program(&patient, &built, &["--playtest", &options], "the bots")?;
     let answer = suite::said(&out).unwrap_or_default();
