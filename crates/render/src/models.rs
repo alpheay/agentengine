@@ -113,9 +113,9 @@ pub fn shaders(shaders: &mut Shaders, folder: impl AsRef<Path>) -> Result<()> {
 pub fn texture(image: &agentengine_assets::Texture) -> Result<Texture> {
     use agentengine_assets::Format as Stored;
     let format = match image.format {
-        // The shader of models wants the blue of bumps, which these blocks do not have.
-        Stored::Rgba8 | Stored::Bc5 => crate::Format::Rgba8,
+        Stored::Rgba8 => crate::Format::Rgba8,
         Stored::Bc3 => crate::Format::Bc3,
+        Stored::Bc5 => crate::Format::Bc5,
         Stored::Bc7 => crate::Format::Bc7,
     };
     let size = [image.width, image.height, image.layers];
@@ -251,15 +251,17 @@ pub fn skin(model: &Model, materials: &[Material]) -> Result<Skin> {
         let (skin, whole) = model.joints_of(i as u32);
         // A mirrored part would show its inside.
         let first = &joints[skin.unwrap_or(whole) as usize];
-        let mirrored = (places[first.node as usize] * first.inverse_bind).basis.determinant() < 0.;
+        let basis = (places[first.node as usize] * first.inverse_bind).basis;
+        let mirrored = basis.determinant() < 0.;
+        let scale = basis.get_scale().to_array().into_iter().fold(0., |a: f32, b| a.max(b.abs()));
         let morph = model.morph(mesh);
         if node.visible {
             for (k, source) in model.meshes[mesh as usize].surfaces.iter().enumerate() {
-                let (mut surface, mut own) = part(model, source, materials, skin, whole)?;
+                let (mut surface, mut own) = part(model, source, materials, (skin, whole, scale))?;
                 if mirrored {
                     mirror(&mut surface);
                 }
-                let joined = morph.is_none() && surface.lods.is_empty();
+                let joined = morph.is_none();
                 if let Some(known) = open.get(&source.material).filter(|_| joined) {
                     join(&mut surfaces[*known], surface);
                     bends[*known].joints.extend(own.joints);
@@ -291,8 +293,7 @@ fn part(
     model: &Model,
     source: &agentengine_assets::Surface,
     materials: &[Material],
-    skin: Option<u32>,
-    whole: u32,
+    (skin, whole, scale): (Option<u32>, u32, f32),
 ) -> Result<(Surface, Bends)> {
     let count = source.vertices as usize;
     let wide = |joint: u32| u16::try_from(joint).map_err(|_| Fault::new("A model can have at most 65536 joints"));
@@ -309,10 +310,14 @@ fn part(
         }
     }
     let bumpy = source.material.is_some_and(|m| model.materials[m as usize].normal_map.is_some());
-    let level = |lod: &agentengine_assets::Lod| Lod {
-        pixels: 1. / lod.edge.max(1e-6),
-        indices: model.corners(lod.first_index, lod.indices),
-    };
+    let mut lods: Vec<Lod> = Vec::new();
+    for lod in source.lods.iter().filter(|lod| lod.indices > 0) {
+        // No point of it is further off than one pixel.
+        let pixels = 1. / (lod.edge * scale).max(1e-6);
+        if lods.last().is_none_or(|last| pixels < last.pixels) {
+            lods.push(Lod { pixels, indices: model.corners(lod.first_index, lod.indices) });
+        }
+    }
     let surface = Surface {
         positions: model.points(source),
         normals: model.directions(source),
@@ -321,7 +326,7 @@ fn part(
         uv: model.uvs(source),
         uv2: model.uvs2(source),
         indices: model.corners(source.first_index, source.indices),
-        lods: source.lods.iter().map(level).collect(),
+        lods,
         material: Some(match source.material {
             Some(i) => materials.get(i as usize).cloned().ok_or_else(|| {
                 Fault::new(format!("{} materials for a model with {}", materials.len(), model.materials.len()))
@@ -345,6 +350,22 @@ fn mirror(surface: &mut Surface) {
 
 fn join(into: &mut Surface, more: Surface) {
     let first = into.positions.len() as u32;
+    // Each level holds the level of both that is as coarse. One without so many stays as it is.
+    let mut lods: Vec<Lod> = Vec::new();
+    for i in 0..into.lods.len().max(more.lods.len()) {
+        let of = |surface: &Surface| match surface.lods.get(i).or(surface.lods.last()) {
+            Some(lod) => (lod.pixels, lod.indices.clone()),
+            None => (f32::INFINITY, surface.indices.clone()),
+        };
+        let ((a, mut indices), (b, others)) = (of(into), of(&more));
+        indices.extend(others.iter().map(|i| first + i));
+        let pixels = a.min(b);
+        if lods.last().is_some_and(|last| last.pixels <= pixels) {
+            lods.pop();
+        }
+        lods.push(Lod { pixels, indices });
+    }
+    into.lods = lods;
     into.positions.extend(more.positions);
     into.normals.extend(more.normals);
     into.tangents.extend(more.tangents);

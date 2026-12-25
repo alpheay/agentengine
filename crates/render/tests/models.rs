@@ -184,6 +184,33 @@ fn a_mirrored_part_shows_its_outside() -> Result<()> {
     Ok(())
 }
 
+/// They are one draw, so each step has the coarser one of all parts, and is taken when the worst of them is right.
+#[test]
+fn the_joined_parts_of_a_figure_keep_their_levels() -> Result<()> {
+    let mut file = square("{}")?;
+    // Half of the square is a level of it, and the second one is twice as large.
+    let level = |edge| agentengine_assets::Lod { edge, first_index: 0, indices: 3 };
+    file.model.meshes[0].surfaces[0].lods = vec![level(0.01), level(0.1)];
+    let mut second = file.model.nodes[0].clone();
+    second.transform.basis = agentengine_core::Basis::from_scale(Vec3::ONE * 2.);
+    file.model.nodes.push(second);
+    let figure = models::skin(&file.model, &looks(&file)?)?.figure();
+    let mesh = figure.mesh();
+    let [surface] = mesh.surfaces() else { panic!("they are joined") };
+    let levels: Vec<_> = surface.lods.iter().map(|lod| (lod.pixels.round(), lod.indices.clone())).collect();
+    let corners = [&surface.indices[..3], &surface.indices[6..9]].concat();
+    assert_eq!(levels, [(50., corners.clone()), (5., corners)]);
+    // One without levels stays as it is in each of them.
+    file.model.meshes.push(file.model.meshes[0].clone());
+    file.model.meshes[1].surfaces[0].lods.clear();
+    file.model.nodes[1].mesh = Some(1);
+    let figure = models::skin(&file.model, &looks(&file)?)?.figure();
+    let levels: Vec<_> =
+        figure.mesh().surfaces()[0].lods.iter().map(|lod| (lod.pixels.round(), lod.indices.len())).collect();
+    assert_eq!(levels, [(100., 9), (10., 9)]);
+    Ok(())
+}
+
 #[test]
 fn a_surface_with_holes_has_a_shadow_with_holes() -> Result<()> {
     let gpu = Gpu::headless()?;

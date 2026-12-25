@@ -64,6 +64,27 @@ pub fn run(context: &mut Context, start: &Start, types_only: bool) -> Result<()>
     }
 }
 
+/// What there is to know about one model before it is in a scene: a file anywhere, or the name of one in the game.
+pub fn model(context: &mut Context, start: &Start, name: &str) -> Result<()> {
+    let built = compile::build(context, &start.build)?;
+    context.is_built();
+    let mut aside = launch::aside(context, &built, &start.args)?;
+    // The game runs elsewhere, and `assets/hero.glb` is what a shell completes.
+    let near = [context.folder.join(name), context.folder.join("assets").join(name)];
+    let file = near.iter().find(|path| path.is_file()).and_then(|path| std::path::absolute(path).ok());
+    let name = file.map_or_else(|| name.to_owned(), |path| path.display().to_string());
+    let answer = aside.game.call(context, "check", json!({"model": name})).map_err(|problem| {
+        if !problem.cause.contains("unknown verb") {
+            return problem;
+        }
+        Problem::no("this game has no models: it is made without `agentengine-game`")
+            .fix("ask in a game that `agentengine new` has made")
+    })?;
+    let text = answer.value["model"].as_str().unwrap_or_default();
+    context.answer(text.lines().map(str::to_owned).collect(), &answer.value, "`--all` shows all");
+    Ok(())
+}
+
 /// A game writes this word before the cause, and a problem has another one before all of it.
 fn warning(hint: &Problem) -> String {
     let cause = hint.cause.trim_start_matches("warning: ").to_owned();

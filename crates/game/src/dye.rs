@@ -75,14 +75,20 @@ pub struct Found {
 
 /// Each triangle with the color that is seen in its middle. `other` is a picture in place of its own.
 fn faces(file: &Model, other: Option<&str>, library: &Library, visit: &mut dyn FnMut(usize, Color, f64, u32)) {
-    let mut pictures: BTreeMap<String, Option<Arc<Stored>>> = BTreeMap::new();
+    struct Picture {
+        width: u32,
+        height: u32,
+        texels: Vec<u8>,
+    }
+    let open = |stored: Arc<Stored>| Picture { width: stored.width, height: stored.height, texels: stored.rgba(0, 0) };
+    let mut pictures: BTreeMap<String, Option<Picture>> = BTreeMap::new();
     let image = |material: &'_ Material| material.image.as_deref().map(|own| other.unwrap_or(own).to_owned());
     for material in &file.materials {
         if let Some(path) = image(material) {
             // A missing one is told where it is drawn.
             pictures.entry(path).or_insert_with_key(|path| {
                 let found = library.find::<Stored>(path).ok().map(|(_, stored)| stored);
-                found.filter(|stored| stored.format == agentengine_assets::Format::Rgba8 && stored.layers == 1)
+                found.filter(|stored| stored.layers == 1).map(open)
             });
         }
     }
@@ -104,7 +110,7 @@ fn faces(file: &Model, other: Option<&str>, library: &Library, visit: &mut dyn F
                     let at: Vec2 = (uvs[a] + uvs[b] + uvs[c]) / 3.;
                     let side = |v: f32, size: u32| ((v.rem_euclid(1.) * size as f32) as u32).min(size - 1);
                     let texel = side(at.y, picture.height) * picture.width + side(at.x, picture.width);
-                    let texel = &picture.data()[texel as usize * 4..][..3];
+                    let texel = &picture.texels[texel as usize * 4..][..3];
                     let part = |k: usize| f32::from(texel[k]) / 255.;
                     color = Color { r: color.r * part(0), g: color.g * part(1), b: color.b * part(2), a: 1. };
                 }

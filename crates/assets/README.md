@@ -19,7 +19,7 @@ binary does the same: `cargo run -p agentengine-assets --bin cook -- --out FOLDE
 | `.toml` `.json` `.tmj` `.tsj` | `Text`: scenes, sheets, maps and other data, so that they are in the pack |
 
 An asset has the path of its source, extension included. `assets.toml` holds the exceptions: files to ignore,
-mipmaps, alpha border, compression, loops, texture arrays and atlases. One in a folder further down counts for that
+mipmaps, alpha border, compression, loops, models, texture arrays and atlases. One in a folder further down counts for that
 folder and wins there, so that a folder can be copied with it.
 
 ```toml
@@ -34,26 +34,26 @@ below a folder `skies` that is 1024 texels wide or more and twice as wide as hig
 `"none"`.
 
 `out` holds `manifest.json`, `blobs/<hash>`, `state.json` and `lock`. The last two
-belong to this computer. `write_pack(out, file)` joins the rest into one file
-for players.
+belong to this computer. `write_pack(out, file)` joins the rest into one file for players.
 
 ## Models
 
-A model comes from Blender or any other tool that writes glTF 2.0: skins, animations, morph targets, metallic-roughness
-materials, lights, embedded data and images, sparse and small numbers. `read_gltf(name, bytes, file)`
-reads one without cooking.
+A model comes from Blender or any other tool that writes glTF 2.0: skins, animations, morph targets, materials, lights,
+data and images inside the file. An image in there is the asset `robot.glb#name of the image`. `read_gltf(name, bytes,
+file)` reads a model without cooking.
 
-- What has no place in the engine is a plain sentence in `Model::notes`. A fault is only what would make the picture
-  wrong: a damaged file, compressed vertices, an extension the file requires.
-- An image inside a file is the asset `robot.glb#name of the image`.
-- Vertices keep their 4 strongest joints. Surfaces without normals become flat, as glTF demands. Tangents
-  that are missing are computed by `Model::tangents_of`, not while cooking.
-- Colours of materials and vertices are sRGB numbers here. Vertex colours stored as bytes are taken as they
-  are, others are converted from linear. Every texture repeats, whatever its sampler says.
-- `extras` add what glTF lacks: `id` and `visible` of a node, `lods` of a surface, `shader`, `color`, `glow`
-  and `lens` of a material, `events` (`[{"time": 0.2, "name": "footstep"}]`) of an animation.
-- New fields of `Model` are optional and not written when empty, so old files cook to the same content. A
-  test compares it bit by bit.
+A file with 10,000 triangles or more gets up to three coarser versions while it is cooked, and the renderer takes the
+one that nobody can tell from the file at that distance. A rule changes that:
+
+```toml
+[[model]]
+files = ["ships/*.glb"]
+lods = false     # `true`: also for a file with fewer triangles
+compress = true  # Pictures inside it that are large in blocks. The game of `agentengine new` has it for all
+```
+
+[Models](Models.md) has the rest: what is read and what is left out, `extras`, how the versions are made and what they
+save. `agentengine check --model FILE` tells how large a file is, where it looks, what it costs and what is wrong.
 
 ## Loading
 
@@ -66,7 +66,7 @@ let sheet = assets.get::<Texture>("ships/sheet.png")?; // now
 ```
 
 An asset stays in memory while someone has its handle or its value, and all who ask for it share one. `memory` is a
-small file in the player's folder. It says which pack was checked last, so that only a new one is checked.
+file in the player's folder that says which pack was checked last, so that only a new one is checked.
 
 ## Changes while the game runs
 
@@ -75,14 +75,14 @@ let watcher = Watcher::start(assets.clone(), roots, out, repository, tables())?;
 for change in watcher.poll() { /* `hull.version()` has grown, or see change.faults */ }
 ```
 
-`tables()` are the `agentengine_core::Table`s of the game. A changed file goes straight to
-its table, which takes it over if nothing is wrong with it. A problem is reported
-once, and its end too.
+`tables()` are the `agentengine_core::Table`s of the game. A changed file goes straight to its table, which takes it
+over if nothing is wrong with it. A problem is reported once, and its end too.
 
 ## Invariants
 
 - The same sources give the same bytes, whatever the folder, thread count or order. No absolute path or time is in a
-  blob, the manifest or a pack. Only SVG drawing could differ between processor types, which has not been tested.
+  blob, the manifest or a pack. Only SVG drawing could differ between processor types, which has not been tested. Tests
+  hold the hashes of coarser versions and of blocks.
 - A source at fault is reported on every run and keeps its last good version. A running game keeps the version it has.
 - An array or atlas is published only with all its images, and a model only with all its images good. Every asset a
   manifest entry uses is in the manifest.

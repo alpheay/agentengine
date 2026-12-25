@@ -14,7 +14,7 @@ A round is one call: agentengine restart \"until player/on_floor; send jump; ste
   restart [SCRIPT]             build again and go on from the present state; the old game stays if that fails
   do SCRIPT | FILE | -         steps separated by ; or lines, up to the first that fails. --sheet: all shots in one
   try SCRIPT [--diff PATH]     the same, tell what changed that matters (--all: everything), put all back
-  check [--types]              compiler errors, warnings, and mistakes in scene and data files
+  check [--types]              compiler errors, mistakes in scenes, data and models; --model FILE: all about one
   test [NAME]                  tests of cargo, tests/*.play (scripts) and tests/*.replay (recordings)
   record FILE SCRIPT           play a script and keep its commands and hashes; replay FILE checks them;
                                record --again [FILE ..] tells what is different now, and accepts it
@@ -138,10 +138,13 @@ try SCRIPT [--diff PATH]
   that only sends, sets and steps is followed by what it has changed; --diff PATH asks for a part. Changes
   too small to matter and what the engine notes for itself are named in the last line; --all shows them."),
     ("check", "\
-check [--types]
+check [--types | --model FILE]
   Compiles everything including tests and shows errors and warnings, parses every .toml file, then starts
   the game for a moment and lets it read its scenes and tables: all mistakes at once. It does not touch the
-  running game. --types leaves out the start of the game. What it compiles, `run` and `test` need not compile."),
+  running game. --types leaves out the start of the game. What it compiles, `run` and `test` need not compile.
+  A model that is a hundred times too large, lies on its back or has a picture without UVs is told too.
+  --model FILE  only one model, also a .glb that is not in the game yet. Ask before you use it: size, where it
+                looks, its origin, triangles near and far, draws, pictures and memory, mistakes with fixes."),
     ("critic", "\
 critic [SCRIPT | FILE] [--ticks N] [--sheet FILE.png] [--check] [--scene NAME] [--seed N] [--release]
   Judges the game as somebody would who plays it for the first time. Without a script the game plays itself for

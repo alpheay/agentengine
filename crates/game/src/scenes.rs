@@ -18,7 +18,7 @@ impl<G: Game> Host<G> {
                 base.scenes.outline(&base.types, name).map(Value::from).map_err(shown)
             }),
             "where_from" => self.where_from(args),
-            "check" => known(args, verb, &[]).map(|()| self.check()),
+            "check" => known(args, verb, &["model"]).and_then(|()| self.check(args["model"].as_str())),
             "scene_text" => self.scene_text(args),
             "spawn" => self.spawn(args),
             "reload_scenes" => known(args, verb, &[]).map(|()| match self.session.reload_scenes() {
@@ -63,9 +63,14 @@ impl<G: Game> Host<G> {
     }
 
     /// The files, and whether there is what they name.
-    fn check(&self) -> Value {
-        let (errors, warnings) = crate::absent::mistakes(self.session.base());
-        json!({"errors": errors, "warnings": warnings})
+    fn check(&self, model: Option<&str>) -> Result<Value> {
+        let base = self.session.base();
+        if let Some(name) = model {
+            return Ok(json!({"model": crate::review::one(base, name)?}));
+        }
+        let (errors, mut warnings) = crate::absent::mistakes(base);
+        warnings.extend(crate::review::warnings(&base.library));
+        Ok(json!({"errors": errors, "warnings": warnings}))
     }
 
     fn world_mut(&mut self) -> Result<&mut World> {

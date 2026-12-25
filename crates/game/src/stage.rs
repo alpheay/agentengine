@@ -89,7 +89,8 @@ struct Key {
     shadow: bool,
     /// Only its shadow is drawn.
     unseen: bool,
-    /// Glass is sorted by distance and a mirrored mesh is turned inside out, so each has a node of its own.
+    /// Glass is sorted by distance, a mirrored mesh is turned inside out, and copies of a heavy one that are drawn at
+    /// once would all be as fine as the nearest. So each has a node of its own.
     alone: Option<usize>,
     /// The first bit: it moves, and the decals on the scenery leave it out. The others: which of `Stage::alone` it is a
     /// part of, from 1, as a picture of one figure must not show another one of the same swords.
@@ -114,6 +115,8 @@ struct Group {
     /// How a flash is mixed into its copies.
     flash: Mix,
     mesh: render::Mesh,
+    /// It is of a file and has coarser versions, which are chosen by how large the node is.
+    levels: bool,
     material: render::Material,
     shadow: bool,
     unseen: bool,
@@ -1152,7 +1155,8 @@ impl Stage {
     ) -> usize {
         let mirrored = (place * offset).basis.determinant() < 0.;
         let (shadow, unseen) = (shadow && !glass, self.is_unseen);
-        let alone = (glass || mirrored).then_some(entity.index());
+        let heavy = self.meshes.get(&form).is_some_and(|mesh| has_levels(&form, mesh) && triangles(mesh) >= HEAVY);
+        let alone = (glass || mirrored || heavy).then_some(entity.index());
         let key = Key { form, skin, shadow, unseen, alone, apart: self.apart };
         if let Some(&group) = self.keys.get(&key) {
             self.spare.retain(|spare| *spare != group);
@@ -1184,6 +1188,7 @@ impl Stage {
             Finish::Glass | Finish::Tinted | Finish::Unshaded => Mix::Color,
         };
         let (index, first) = (self.groups.len(), (0, 0));
+        let levels = has_levels(&key.form, &mesh);
         self.keys.insert(key.clone(), index);
         self.groups.push(Group {
             key,
@@ -1191,6 +1196,7 @@ impl Stage {
             glass,
             flash,
             mesh,
+            levels,
             material,
             shadow,
             unseen,
@@ -1324,18 +1330,26 @@ impl Group {
             }
             return;
         }
-        let mirrored = self.next.len() == 1 && self.next[0].transform.basis.determinant() < 0.;
-        let place = if mirrored { self.next[0].transform } else { Transform3D::IDENTITY };
+        let single = self.next.len() == 1 && (self.levels || self.next[0].transform.basis.determinant() < 0.);
+        let place = if single { self.next[0].transform } else { Transform3D::IDENTITY };
         let copies =
-            if mirrored { vec![Instance { transform: Transform3D::IDENTITY, ..self.next[0] }] } else { Vec::new() };
-        let copies = if mirrored { &copies } else { &self.next };
+            if single { vec![Instance { transform: Transform3D::IDENTITY, ..self.next[0] }] } else { Vec::new() };
+        let copies = if single { &copies } else { &self.next };
+        // The node does not know how large its copies are.
+        let largest = |copy: &Instance| {
+            copy.transform.basis.get_scale().to_array().into_iter().fold(0., |a: f32, b| a.max(b.abs()))
+        };
+        let bias = if self.levels && !single { copies.iter().map(largest).fold(0., f32::max).into() } else { 1. };
         if let Some(node) = self.node {
             let old = &scene[node];
-            if old.transform == place && matches!(&old.content, Content::MultiMesh(m) if m.instances == *copies) {
+            if old.transform == place
+                && old.lod_bias == bias
+                && matches!(&old.content, Content::MultiMesh(m) if m.instances == *copies)
+            {
                 return;
             }
             let node = &mut scene[node];
-            node.transform = place;
+            (node.transform, node.lod_bias) = (place, bias);
             if let Content::MultiMesh(m) = &mut node.content {
                 m.instances.clone_from(copies);
             }
@@ -1343,6 +1357,7 @@ impl Group {
         }
         self.node = Some(scene.add(Node {
             transform: place,
+            lod_bias: bias,
             shadow: match (self.shadow, self.unseen) {
                 (false, _) => Shadow::Off,
                 (true, true) => Shadow::Only,
@@ -1655,6 +1670,17 @@ fn make(kind: Kind, size: Vec3, [a, b]: [f32; 2], repeat: f64) -> agentengine_co
     }
 }
 
+/// A surface with more triangles than this is worth a draw for each of its copies.
+const HEAVY: usize = 2000;
+
+fn triangles(mesh: &render::Mesh) -> usize {
+    mesh.surfaces().iter().map(|surface| surface.indices.len() / 3).sum()
+}
+
+fn has_levels(form: &Form, mesh: &render::Mesh) -> bool {
+    matches!(form, Form::Piece(..) | Form::Whole(..)) && mesh.surfaces().iter().any(|surface| !surface.lods.is_empty())
+}
+
 pub fn surface_mesh(
     model: &agentengine_assets::Model,
     surface: &agentengine_assets::Surface,
@@ -1672,8 +1698,8 @@ pub fn surface_mesh(
     let mut lods = Vec::new();
     let mut last = f32::INFINITY;
     for lod in &surface.lods {
-        // Nobody sees less than half a pixel.
-        let pixels = 0.5 / lod.edge.max(1e-6);
+        // No point of it is further off than one pixel, and most are off much less.
+        let pixels = 1. / lod.edge.max(1e-6);
         if pixels < last && lod.indices > 0 {
             lods.push(render::Lod { pixels, indices: model.corners(lod.first_index, lod.indices) });
             last = pixels;

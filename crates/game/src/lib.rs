@@ -57,6 +57,7 @@ mod playtest;
 mod portrait;
 mod proof;
 mod recording;
+mod review;
 mod rig;
 mod rumble;
 mod run;

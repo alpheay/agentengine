@@ -4,10 +4,11 @@
 //! `blobs/`, and `state.json`, which only this computer uses to skip work. An
 //! asset is cooked again when its files, its settings or the cooker change.
 use crate::manifest::{Entry, Kind, Manifest};
-use crate::recipe::{self, Compress, RecipeFile, SoundSettings, TextureSettings};
+use crate::model::Model;
+use crate::recipe::{self, Compress, ModelSettings, RecipeFile, SoundSettings, TextureSettings};
 use crate::sources::{self, Source, Stamps, hash, stamp};
 use crate::texture::Texture;
-use crate::{font, gltf, numbers, sound, store, text, texture};
+use crate::{font, gltf, levels, numbers, sound, store, text, texture};
 use agentengine_core::{Fault, Result, jobs};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -66,7 +67,7 @@ enum Recipe {
         settings: Vec<TextureSettings>,
     },
     Sound(SoundSettings),
-    Model,
+    Model(ModelSettings),
     Font,
     Numbers,
     /// A grey picture as numbers from 0 to 1.
@@ -270,6 +271,11 @@ fn plan<'a>(files: &'a [Source], recipes: &[RecipeFile], faults: &mut Vec<Fault>
         recipes.iter().for_each(|r| r.adjust_texture(name, &mut settings));
         settings
     };
+    let model_settings = |name: &str| {
+        let mut settings = ModelSettings::default();
+        recipes.iter().for_each(|r| r.adjust_model(name, &mut settings));
+        settings
+    };
     let mut jobs = Vec::new();
     // Images on a sheet are not assets of their own.
     let mut taken = BTreeSet::new();
@@ -318,9 +324,9 @@ fn plan<'a>(files: &'a [Source], recipes: &[RecipeFile], faults: &mut Vec<Fault>
             }
             "gltf" => {
                 inputs.extend(data_of.remove(&*file.name).unwrap_or_default());
-                Recipe::Model
+                Recipe::Model(model_settings(&file.name))
             }
-            "glb" => Recipe::Model,
+            "glb" => Recipe::Model(model_settings(&file.name)),
             "bin" if data.contains(&*file.name) => continue,
             "ttf" | "otf" => Recipe::Font,
             "npy" => Recipe::Numbers,
@@ -354,7 +360,7 @@ impl Job<'_> {
         match self.recipe {
             Recipe::Texture(_) | Recipe::Sheet { .. } => Kind::Texture,
             Recipe::Sound(_) => Kind::Sound,
-            Recipe::Model => Kind::Model,
+            Recipe::Model(_) => Kind::Model,
             Recipe::Font => Kind::Font,
             Recipe::Numbers | Recipe::Heights => Kind::Numbers,
             Recipe::Text => Kind::Text,
@@ -372,6 +378,7 @@ impl Job<'_> {
             Recipe::Texture(settings) => format!("{settings:?}"),
             Recipe::Sheet { atlas, settings } => format!("{atlas} {settings:?}"),
             Recipe::Sound(settings) => format!("{settings:?}"),
+            Recipe::Model(settings) => format!("{settings:?}"),
             _ => String::new(),
         };
         let files: Vec<_> = self.files.iter().map(|file| (&file.name, hash_of(file))).collect();
@@ -425,15 +432,18 @@ impl Job<'_> {
         match &self.recipe {
             Recipe::Texture(settings) => texture::cook(name, &first, settings)?.encode(),
             Recipe::Sound(settings) => sound::cook(name, first, settings)?.encode(),
-            Recipe::Model => {
+            Recipe::Model(settings) => {
                 let data: BTreeMap<&str, Vec<u8>> =
                     self.files.iter().skip(1).map(|file| &*file.name).zip(contents).collect();
-                let (model, images) = gltf::read(name, &first, &|path| data.get(path).cloned())?;
-                for (path, bytes) in images {
-                    let image = gltf::embedded_texture(&bytes)
+                let (mut model, images) = gltf::read(name, &first, &|path| data.get(path).cloned())?;
+                levels::make(&mut model, settings.lods);
+                let made = jobs::map(&images, |(path, bytes)| {
+                    let compress = if settings.compress { blocks_for(&model, path) } else { Compress::None };
+                    let image = gltf::embedded_texture(bytes, compress)
                         .map_err(|fault| Fault { cause: format!("the image {path}: {}", fault.cause), ..fault })?;
-                    inside.push((path, image.encode()?));
-                }
+                    Ok((path.clone(), image.encode()?))
+                });
+                inside.extend(made.into_iter().collect::<Result<Vec<_>>>()?);
                 entry.uses = model.images().into_iter().map(str::to_owned).collect();
                 let shaders = model.materials.iter().filter_map(|m| m.shader.clone());
                 entry.shaders = shaders.collect::<BTreeSet<_>>().into_iter().collect();
@@ -446,6 +456,19 @@ impl Job<'_> {
             Recipe::Sheet { .. } => Err(Fault::new("a sheet is made from several images")),
         }
     }
+}
+
+/// What an image inside a model shows. One for bumps that is something else too keeps all of its colors.
+fn blocks_for(model: &Model, path: &str) -> Compress {
+    let is = |image: Option<&String>| image.is_some_and(|image| image == path);
+    let bumps = model.materials.iter().any(|m| is(m.normal_map.as_ref().map(|(image, _)| image)));
+    let more = model.materials.iter().any(|m| is(m.image.as_ref()))
+        || model.finishes.iter().any(|f| {
+            is(f.metallic_roughness_image.as_ref())
+                || is(f.occlusion_image.as_ref().map(|(image, _)| image))
+                || is(f.emission_image.as_ref())
+        });
+    if bumps && !more { Compress::Normal } else { Compress::Color }
 }
 
 /// Changes with the code that decides what a cooked file contains, so an old
@@ -465,6 +488,7 @@ static COOKER: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
         include_str!("gltf/reader.rs"),
         include_str!("gltf/source.rs"),
         include_str!("gltf/surfaces.rs"),
+        include_str!("levels.rs"),
         include_str!("model.rs"),
         include_str!("numbers.rs"),
         include_str!("ogg.rs"),

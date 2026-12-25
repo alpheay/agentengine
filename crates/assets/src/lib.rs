@@ -12,6 +12,7 @@ mod dds;
 mod figure;
 mod font;
 mod gltf;
+mod levels;
 mod manifest;
 mod model;
 mod numbers;
