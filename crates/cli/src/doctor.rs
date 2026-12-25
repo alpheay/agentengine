@@ -1,6 +1,7 @@
 //! `list` and `doctor`: what runs, and whether this computer has what a game needs.
 use crate::compile::{many, program_of};
 use crate::games::{self, Game, age, ago};
+use crate::kept::Kept;
 use crate::out::Context;
 use crate::problem::Result;
 use crate::process::ask;
@@ -145,7 +146,8 @@ fn graphics() -> Vec<Check> {
     vec![check("graphics", format!("{} with {api}", found.join(", ")), "")]
 }
 
-fn space(folder: &std::path::Path) -> Vec<Check> {
+/// Gigabytes on the disk of a folder.
+pub fn free(folder: &std::path::Path) -> Option<f64> {
     let free = if cfg!(windows) {
         let drive = folder.to_string_lossy().chars().next().unwrap_or('C');
         ask("powershell", &["-NoProfile", "-Command", &format!("(Get-PSDrive {drive}).Free / 1KB")])
@@ -154,9 +156,15 @@ fn space(folder: &std::path::Path) -> Vec<Check> {
         let table = ask("df", &["-Pk", &folder.to_string_lossy()]);
         table.and_then(|text| text.lines().nth(1)?.split_whitespace().nth(3)?.parse::<f64>().ok())
     };
-    let Some(free) = free.map(|kilobytes| kilobytes / 1_048_576.0) else { return Vec::new() };
+    free.map(|kilobytes| kilobytes / 1_048_576.0)
+}
+
+fn space(folder: &std::path::Path) -> Vec<Check> {
+    let Some(free) = free(folder) else { return Vec::new() };
     let fix = if free < SPACE { "`cargo clean` in projects that rest gives space back" } else { "" };
-    vec![check("disk", format!("{free:.0} GB free"), fix)]
+    let mut checks = vec![check("disk", format!("{free:.0} GB free"), fix)];
+    checks.extend(Kept::place().map(|place| check("kept builds", Kept::told(&place), "")));
+    checks
 }
 
 fn project(context: &Context) -> Check {

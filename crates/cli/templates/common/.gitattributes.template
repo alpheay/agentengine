@@ -1,0 +1,2 @@
+# Text has the same bytes on Windows, because a recording fits only the files that it was made with.
+* text=auto eol=lf

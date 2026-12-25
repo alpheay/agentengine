@@ -78,7 +78,7 @@ fn again(context: &Context, built: &Built, file: &Path) -> Result<Done> {
         return Err(Problem::no(cause).fix("record it anew, and steer the game only with `send`, `press` and `input`"));
     }
     // Beside it, so that it can take its place in one step.
-    let new = play::beside(file, ".new");
+    let new = play::beside(file, play::NEW);
     let (status, out, errors) = suite::played(context, built, file, Some(&new)).inspect_err(|_| {
         let _ = std::fs::remove_file(&new);
     })?;
@@ -119,9 +119,15 @@ fn changes(answer: &Value, all: bool) -> Vec<String> {
     out
 }
 
+/// `; lost at tick 812`, if the game says such things.
+fn ends(answer: &Value) -> String {
+    let until = answer["until"].as_u64().unwrap_or_default();
+    suite::end(answer, until).map_or_else(String::new, |end| format!("; {end}"))
+}
+
 fn told(name: &str, answer: &Value, changes: Vec<String>) -> Vec<String> {
     if answer["same"] == true {
-        return vec![format!("{name}: the same as before")];
+        return vec![format!("{name}: the same as before{}", ends(answer))];
     }
     let end = &answer["until"];
     let seen = answer["differs_at"].as_u64().map(|tick| {
@@ -135,6 +141,7 @@ fn told(name: &str, answer: &Value, changes: Vec<String>) -> Vec<String> {
         (Some(seen), _, true) => format!("{name}: another way{seen}, to the same end at tick {end}"),
         (Some(seen), ..) => format!("{name}: another end at tick {end}{seen}"),
     }];
+    out[0] += &ends(answer);
     out.extend(changes.into_iter().map(|line| format!("  {line}")));
     if answer["scenes_changed"] == true && answer["anew"] != true {
         out.push(
@@ -169,5 +176,7 @@ mod tests {
         (other["before"], other["anew"]) = (Value::Null, false.into());
         assert!(tell(&other).contains("not known") && tell(&other).contains("record it anew after `run`"));
         assert_eq!(tell(&json!({"same": true})), "a.replay: the same as before");
+        let lost = json!({"same": true, "until": 90, "end": "lost", "end_since": 70});
+        assert_eq!(tell(&lost), "a.replay: the same as before; LOST at tick 70");
     }
 }

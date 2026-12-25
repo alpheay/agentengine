@@ -1,14 +1,27 @@
 # The first scene. Change it while the game runs: `agentengine reload` or the next step takes it over.
 # `agentengine describe scenes` tells how such a file is written, and `describe NAME` what a component can do.
 
+# The light and the colors of the whole picture. `agentengine kits light` has finished ones with pictures of a sky, from
+# noon to night, and `agentengine kits material` has grass, stone, wood and metal for `material = "grass"`.
 [entities.sky]
 sky.mood = "day"
+sky.sun = [32, 240]             # Degrees above the horizon, and around from the north by the east.
+sky.sun_energy = 1.3
+sky.sun_color = "#ffdfb4"
+sky.ambient = 1.15              # The light from all sides, compared to that of the mood.
+sky.color = "#cfe2ee"           # The horizon, and what everything vanishes in after `fog` metres.
+sky.fog = 140
+sky.contrast = 1.05
+sky.tint_dark = "#a9b2d8"       # What shadows turn towards.
+sky.occlusion = 1               # Corners are darker.
+sky.halo = 0.4                  # Light around what shines, also if it is small.
+sky.smoothing = "best"
 sound = { file = "wind", volume = 0.15 }    # Without a place it is as loud everywhere. Music is written the same way.
 
 [entities.ground]
 at = [0, -0.5, 0]
-mesh.box.size = [32, 1, 32]
-material = { color = "#8fae7c", texture = "grid", tile = 4 }
+mesh.box.size = [160, 1, 160]               # So large that it ends in the haze.
+material = { color = "#86ad69", texture = "grid", tile = 4 }
 solid = {}                                  # Its collider is what is drawn. Walkers go around by themselves.
 
 # With a `character` it walks and falls, `animator` shows it, `turns` lets it look where it goes, and `sounds` are
@@ -19,7 +32,13 @@ character = {}
 animator = { model = "mannequin", graph = "person" }
 turns = {}
 sounds = {}
-player = { speed = 4.5, jump = 5.5 }
+player = { speed = 4.5, jump = 1.25 }       # `agentengine add move/third-person` has more: sprint, crouch, dodge.
+
+# It follows the player, stays out of walls, and the mouse turns it. Other kinds are `eyes`, `top`, `side`, `orbit`,
+# `free` and `still`: `agentengine describe rig` has all that it can do.
+[entities.camera]
+camera = { fov = 60 }
+rig = { kind = "behind", target = "player", distance = 4.5 }
 
 # It goes to its goal around everything that is solid. Nobody has to tell it the way.
 [entities.friend]
@@ -27,14 +46,14 @@ at = [-7, 0, -4]
 character = {}
 animator = { model = "mannequin", graph = "person" }
 material.color = "#e08a4f"
-turns = {}
+turns.ease = 0.35                           # Seconds. The way to somebody who moves is a new one again and again.
 sounds = {}
-walker = { goal.entity = "player", speed = 3, reach = 1.6 }
+walker = { goal.entity = "player", speed = 3, reach = 1.6, approach = true }
 
 [entities.wall]
 at = [-3.5, 1, -1]
 mesh.box.size = [6, 2, 0.5]
-material.color = "#d8c3a5"
+material.color = "#e2d3b2"
 solid = {}
 
 [entities.step]

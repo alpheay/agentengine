@@ -1,14 +1,20 @@
 //! `new`: the files of a small game that already runs.
 //!
 //! Everything in `templates/common` goes into every game, and `templates/flat` or `templates/space` on
-//! top of it. A file whose name ends in `.template` loses that ending: it keeps cargo and git from
-//! taking `Cargo.toml` and `.gitignore` for their own. In text, `{{name}}` and the others are filled in.
+//! top of it. With `--start` a piece of the group `start` comes on top of that, with the pieces that it needs. A file
+//! whose name ends in `.template` loses that ending: it keeps cargo and git from taking `Cargo.toml` and `.gitignore`
+//! for their own. In text, `{{name}}` and the others are filled in.
+use crate::engine::{self, Game};
+use crate::kept::{Kept, real};
+use crate::kit::{self, Kit, START, World};
 use crate::out::Context;
-use crate::problem::{Problem, Result};
+use crate::problem::{Kind, Problem, Result};
 use crate::process::ask;
+use crate::{add, compile, kits};
 use serde_json::json;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
+use std::time::Duration;
 
 include!(concat!(env!("OUT_DIR"), "/templates.rs"));
 
@@ -33,29 +39,67 @@ const FLAT: &str = "\
 | `walker` with a goal | seen from above, finds its way around all that is solid, with `step.navigate2` in the code |
 | `area` | ground that costs walkers more or less, or is closed to them |
 | `camera2`, `light2`, `ambient2`, `parallax`, `emitter` | the view, light, the distance, effects |
-| `sound`, `sounds` | a sound or music that goes on; those of jumps, landings, hits and events of a sprite sheet |
+| `sound`, `sounds` | one that goes on; those of jumps, landings, hits and events of a sprite sheet |
+| `music`, `room`, `hearing`, `surface` | music in layers; an echo; walls that muffle; steps on wood or stone |
 ";
 const SPACE: &str = "\
 | | |
 | --- | --- |
 | `mesh`, `material`, `light`, `sky`, `camera` | what can be seen |
+| `rig` beside a `camera` | it follows somebody: from behind, through the eyes, from above, from the side, around |
 | `solid = {}` | a collider in the form of the mesh or model |
 | `body`, `character`, `joint` | what falls and rolls, what walks and jumps, what holds them together |
 | `walker` with a goal | finds its way around everything solid and whatever moves |
 | `link`, `area` | a ladder, jump or door for walkers; mud, a road or a closed place |
 | `animator` with a model and `graph = \"person\"` | stands, walks, runs and jumps as its `character` does |
 | `emitter`, `attached`, `turns` | effects, what is held in a hand, looking where one goes |
-| `sound`, `sounds` | a sound or music that goes on; those of steps, jumps, landings and hits |
+| `trail = {}` | the streak behind a blade that strikes, or behind the tip of a wing |
+| `terrain`, `scatter`, `grass`, `on_ground` | hills with forests and meadows, see `agentengine describe land` |
+| `decal` | marks and signs on the ground and on walls, also for a moment with `step.decal` |
+| `sound`, `sounds` | one that goes on; those of steps, jumps, landings and hits |
+| `music`, `room`, `hearing`, `surface` | music in layers; an echo; walls that muffle; steps on wood or stone |
 ";
 
 /// Where the engine of the new game comes from.
 #[derive(Clone, Debug, PartialEq)]
-enum Engine {
+pub enum Engine {
     Path(PathBuf),
     Git { url: String, rev: String },
 }
 
-pub fn run(context: &mut Context, name: &str, flat: bool, engine: Option<&str>) -> Result<()> {
+/// How somebody wants it.
+#[derive(Default)]
+pub struct Wish {
+    /// Two dimensions, or three. The starting point knows it without that.
+    pub flat: Option<bool>,
+    pub engine: Option<String>,
+    /// A piece of the group `start`.
+    pub start: Option<String>,
+    /// Do not begin to build it.
+    pub waits: bool,
+}
+
+/// The starting point with all pieces of its engine.
+struct Start {
+    engine: engine::Engine,
+    kits: Vec<Kit>,
+    flaws: Vec<kit::Flaw>,
+    name: String,
+}
+
+impl Start {
+    fn kit(&self) -> &Kit {
+        // It was found among them.
+        self.kits.iter().find(|kit| kit.name == self.name).unwrap_or(&self.kits[0])
+    }
+    /// What it and its needs want of the engine.
+    fn features(&self) -> Vec<&'static str> {
+        let needs = kit::with_needs(&self.kits, std::slice::from_ref(&self.name));
+        kit::FEATURES.into_iter().filter(|one| needs.iter().any(|kit| kit.features.contains(one))).collect()
+    }
+}
+
+pub fn run(context: &mut Context, name: &str, wish: &Wish) -> Result<()> {
     let folder = context.folder.join(name);
     let name = folder.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
     let plain = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
@@ -68,7 +112,7 @@ pub fn run(context: &mut Context, name: &str, flat: bool, engine: Option<&str>) 
     }
     let made = !folder.exists();
     fs::create_dir_all(&folder).map_err(|e| Problem::file(&folder, &e))?;
-    let done = fill_in(context, &name, &folder, flat, engine);
+    let done = fill_in(context, &name, &folder, wish);
     if done.is_err() && made {
         // Nothing is in it that somebody could miss, and the next try finds its place free.
         let _ = fs::remove_dir_all(&folder);
@@ -76,13 +120,13 @@ pub fn run(context: &mut Context, name: &str, flat: bool, engine: Option<&str>) 
     done
 }
 
-fn fill_in(context: &mut Context, name: &str, folder: &Path, flat: bool, engine: Option<&str>) -> Result<()> {
+fn fill_in(context: &mut Context, name: &str, folder: &Path, wish: &Wish) -> Result<()> {
     let top = |folder: &Path| ask("git", &["-C", &folder.to_string_lossy(), "rev-parse", "--show-toplevel"]);
     if top(folder).is_none() {
         // As cargo does. Without git the game works as well.
         ask("git", &["init", "-q", &folder.to_string_lossy()]);
     }
-    let engine = match engine {
+    let engine = match wish.engine.as_deref() {
         None => found(folder),
         Some("git") => Engine::Git { url: REPOSITORY.into(), rev: COMMIT.into() },
         Some("submodule") => submodule(folder, REPOSITORY)?,
@@ -101,42 +145,155 @@ fn fill_in(context: &mut Context, name: &str, folder: &Path, flat: bool, engine:
         let problem = Problem::usage(format!("there is no Agent Engine in {}", path.display()));
         return Err(problem.fix("name its folder, `git`, `submodule` or an address with `--engine`"));
     }
+    let start = wish.start.as_deref().map(|name| find_start(context, &engine, name)).transpose()?;
+    let flat = match (start.as_ref().map(|start| start.kit().world), wish.flat) {
+        (Some(World::Space), Some(true)) | (Some(World::Flat), Some(false)) => {
+            let world = if wish.flat == Some(true) { "space" } else { "flat" };
+            let name = start.as_ref().map(|start| start.name.clone()).unwrap_or_default();
+            return Err(Problem::usage(format!("`{name}` is a game of the world `{world}`"))
+                .fix("leave out `--flat` and `--space`"));
+        }
+        (Some(World::Flat), _) => true,
+        (Some(World::Space), _) => false,
+        (_, flat) => flat.unwrap_or(false),
+    };
+    let features = match &start {
+        Some(start) => start.features(),
+        None => vec![if flat { "physics-flat" } else { "physics" }],
+    };
     let mut values = values(name, folder, &engine);
     let kind = if flat { "flat" } else { "space" };
-    values.push(("physics", if flat { "physics-flat" } else { "physics" }.to_owned()));
+    values.push(("physics", features.iter().map(|one| format!("{one:?}")).collect::<Vec<_>>().join(", ")));
     values.push(("parts", if flat { FLAT } else { SPACE }.trim_end().to_owned()));
-    let mut count = 0;
-    // What is in the second folder replaces the first.
-    for part in ["common", kind] {
+    let begins = start.as_ref().map(|start| start.kit().game()).unwrap_or_default();
+    // What is later replaces the first. A starting point with a state of its own needs no example.
+    let example = !begins.iter().any(|file| file.to == "src/state.rs");
+    let mut files: Vec<(String, Vec<u8>)> = Vec::new();
+    for part in ["common", kind].into_iter().take(1 + usize::from(example)) {
         for (path, content) in FILES {
             let Some(path) = path.strip_prefix(part).and_then(|path| path.strip_prefix('/')) else { continue };
-            let file = folder.join(path.strip_suffix(".template").unwrap_or(path));
-            if let Some(folder) = file.parent() {
-                fs::create_dir_all(folder).map_err(|e| Problem::file(folder, &e))?;
-            }
-            count += usize::from(!file.exists());
-            let filled = std::str::from_utf8(content).map(|text| fill(text, &values));
-            let content = filled.as_ref().map_or(*content, |text| text.as_bytes());
-            fs::write(&file, content).map_err(|e| Problem::file(&file, &e))?;
+            files.push((path.strip_suffix(".template").unwrap_or(path).to_owned(), content.to_vec()));
         }
     }
+    let value = |key: &str| values.iter().find(|(own, _)| *own == key).map_or("", |(_, value)| value.as_str());
+    for file in begins {
+        let mut content = fs::read(&file.from).map_err(|e| Problem::file(&file.from, &e))?;
+        if file.to.ends_with(".rs") {
+            content = called(&String::from_utf8_lossy(&content), value("name"), value("title")).into_bytes();
+        } else if file.to == "assets/menus.toml" {
+            content = titled(&String::from_utf8_lossy(&content), value("title")).into_bytes();
+        }
+        files.push((file.to, content));
+    }
+    let mut count = 0;
+    for (path, content) in files {
+        let file = folder.join(path);
+        if let Some(folder) = file.parent() {
+            fs::create_dir_all(folder).map_err(|e| Problem::file(folder, &e))?;
+        }
+        count += usize::from(!file.exists());
+        let filled = std::str::from_utf8(&content).map(|text| fill(text, &values).into_bytes());
+        fs::write(&file, filled.unwrap_or(content)).map_err(|e| Problem::file(&file, &e))?;
+    }
+    // Here and not only before the first build, which can also be a `cargo run` typed by hand.
+    let ready = Kept::here().and_then(|kept| kept.plant(folder, &["build"]));
     let shown = folder.strip_prefix(&context.folder).unwrap_or(folder).display().to_string();
     let source = match &engine {
         Engine::Path(path) => format!("the engine in {}", relative(folder, path)),
         Engine::Git { url, rev } => format!("{url} at {}", if rev.is_empty() { "its newest commit" } else { rev }),
     };
-    let mut text = vec![
-        format!(
-            "made {shown}, a game in {} dimensions with {count} files and {source}",
-            if flat { "two" } else { "three" }
-        ),
-        format!("next: cd {shown} && agentengine run \"step 60; state\"    (the first build takes some minutes)"),
-    ];
+    let from = start.as_ref().map(|start| format!(" from {}", start.name)).unwrap_or_default();
+    let mut text = vec![format!(
+        "made {shown}, a game in {} dimensions{from} with {} and {source}",
+        if flat { "two" } else { "three" },
+        compile::many(count, "file")
+    )];
+    let mut value = json!({"folder": folder, "files": count});
+    if let Some(start) = &start {
+        let game = Game {
+            root: folder.to_owned(),
+            features: features.iter().map(|one| (*one).to_owned()).collect(),
+            crates: vec![folder.join("src").join("main.rs")],
+        };
+        let own = std::slice::from_ref(&start.name);
+        let done = add::copy(&start.engine, &game, &start.kits, &start.flaws, own, false, false)?;
+        let needs: Vec<&str> = done.kits.iter().filter(|name| **name != start.name).map(String::as_str).collect();
+        if !needs.is_empty() {
+            text.push(format!("it has these pieces: {}", needs.join(", ")));
+        }
+        text.extend(done.text());
+        text.push(format!("{}:\n{}", start.name, kits::indented(&start.kit().usage)));
+        value["kits"] = json!(done.kits);
+        value["use"] = start.kit().usage.as_str().into();
+    }
+    if start.is_none() {
+        text.extend(others(&engine));
+    }
+    text.push(format!(
+        "next: cd {shown} && agentengine run \"step 60; state\"    ({})",
+        begun(context, folder, wish, ready)
+    ));
     text.extend(claimed(folder).map(|(manifest, member)| {
         format!("fix: add \"{member}\" to `exclude` in {}, whose `members` would take it in", manifest.display())
     }));
-    context.answer(text, &json!({"folder": folder, "files": count}), "");
+    kits::whole(context, text, &value);
     Ok(())
+}
+
+/// Begin with the first build while somebody still reads, and say how long it takes. `ready` is what a game before this
+/// one has left.
+fn begun(context: &Context, folder: &Path, wish: &Wish, ready: Option<bool>) -> String {
+    let long = match ready {
+        Some(true) => "the engine is built already, for a game before this one",
+        Some(false) => "a part of the first build is there, from a game before this one",
+        None => "the first build takes 1 to 3 minutes, and up to 10 when others work on this computer",
+    };
+    if wish.waits {
+        return long.into();
+    }
+    // It waits for no answer: the time is over at once, and cargo goes on alone.
+    let at_once = context.part(folder.to_owned(), Some(Duration::ZERO));
+    match compile::build(&at_once, &[]) {
+        Err(problem) if problem.kind == Kind::Late => format!("it is being built already; {long}"),
+        _ => long.into(),
+    }
+}
+
+/// That there are whole games to begin with, for somebody who has made a small one.
+fn others(engine: &Engine) -> Option<String> {
+    let name = |kits: Vec<Kit>| {
+        let names: Vec<&str> = kits.iter().filter(|kit| kit.is_start()).map(Kit::short).collect();
+        (!names.is_empty()).then(|| names.join("|"))
+    };
+    let names = match engine {
+        Engine::Path(folder) => name(kit::all(&folder.join("kits")).0)?,
+        // To look into it would take a download.
+        Engine::Git { .. } => "NAME".into(),
+    };
+    Some(format!("a whole game to begin with instead: --start {names}. `agentengine kits {START}` shows them"))
+}
+
+/// The starting point with this name, in the engine that the new game will have.
+fn find_start(context: &Context, engine: &Engine, name: &str) -> Result<Start> {
+    let engine = match engine {
+        Engine::Path(folder) => engine::Engine { folder: folder.clone() },
+        Engine::Git { .. } => engine::fetch(context, &source(engine, Path::new(""), "crates/game"))?,
+    };
+    let (all, flaws) = kit::all(&engine.kits()?);
+    let (starts, others): (Vec<Kit>, Vec<Kit>) = all.into_iter().partition(Kit::is_start);
+    if starts.is_empty() {
+        return Err(Problem::no(format!("there is no starting point `{name}`, and no other"))
+            .fix("leave out `--start`, and add pieces: `agentengine kits` lists them"));
+    }
+    let name = match kits::one(&starts, name) {
+        Ok(kit) => kit.name.clone(),
+        Err(problem) if problem.fix.starts_with("did you mean") => return Err(problem),
+        Err(problem) => {
+            let known: Vec<&str> = starts.iter().map(Kit::short).collect();
+            return Err(problem.fix(format!("use one of: {}. `agentengine kits {START}` tells more", known.join(", "))));
+        }
+    };
+    Ok(Start { engine, kits: starts.into_iter().chain(others).collect(), flaws, name })
 }
 
 fn is_engine(folder: &Path) -> bool {
@@ -144,7 +301,7 @@ fn is_engine(folder: &Path) -> bool {
 }
 
 /// The engine that is already there: in the repository of the new game, or where this program was built.
-fn found(folder: &Path) -> Engine {
+pub fn found(folder: &Path) -> Engine {
     for above in folder.ancestors().skip(1) {
         if is_engine(above) {
             return Engine::Path(above.to_owned());
@@ -158,8 +315,8 @@ fn found(folder: &Path) -> Engine {
     let built = Path::new(HERE).join("..").join("..");
     // `cargo install --git` builds in a folder that cargo can remove at any time.
     let passing = HERE.replace('\\', "/").contains("/git/checkouts/");
-    match built.canonicalize() {
-        Ok(built) if is_engine(&built) && !passing => Engine::Path(built),
+    match real(&built) {
+        Some(built) if is_engine(&built) && !passing => Engine::Path(built),
         _ => Engine::Git { url: REPOSITORY.into(), rev: COMMIT.into() },
     }
 }
@@ -175,12 +332,16 @@ fn submodule(folder: &Path, url: &str) -> Result<Engine> {
     Ok(Engine::Path(folder.join(SUBMODULE)))
 }
 
-fn values(name: &str, folder: &Path, engine: &Engine) -> Vec<(&'static str, String)> {
-    let source = |inside: &str| match engine {
+/// How `Cargo.toml` of a game names a crate of the engine.
+fn source(engine: &Engine, folder: &Path, inside: &str) -> String {
+    match engine {
         Engine::Path(path) => format!("path = {:?}", format!("{}/{inside}", relative(folder, path))),
         Engine::Git { url, rev } if rev.is_empty() => format!("git = {url:?}"),
         Engine::Git { url, rev } => format!("git = {url:?}, rev = {rev:?}"),
-    };
+    }
+}
+
+fn values(name: &str, folder: &Path, engine: &Engine) -> Vec<(&'static str, String)> {
     let inside = match engine {
         Engine::Path(path) => {
             path.strip_prefix(folder).ok().map(|path| format!("exclude = [{:?}]\n", path.to_string_lossy()))
@@ -196,8 +357,8 @@ fn values(name: &str, folder: &Path, engine: &Engine) -> Vec<(&'static str, Stri
         ("name", name.to_owned()),
         ("title", title.trim_end().to_owned()),
         ("crate", name.replace('-', "_")),
-        ("engine", source("crates/game")),
-        ("freetype", source("vendor/freetype-sys")),
+        ("engine", source(engine, folder, "crates/game")),
+        ("freetype", source(engine, folder, "vendor/freetype-sys")),
         ("exclude", inside.unwrap_or_default()),
         ("rust", env!("AGENTENGINE_RUST").to_owned()),
     ]
@@ -207,9 +368,34 @@ fn fill(text: &str, values: &[(&str, String)]) -> String {
     values.iter().fold(text.to_owned(), |text, (key, value)| text.replace(&format!("{{{{{key}}}}}"), value))
 }
 
+/// The code of a starting point is a game with a name of its own, where the new game puts its name.
+fn called(code: &str, name: &str, title: &str) -> String {
+    let line = |line: &str| {
+        for (key, value) in [("const NAME: &str = \"", name), ("settings.title = \"", title)] {
+            if let Some((before, rest)) = line.split_once(key)
+                && let Some((_, after)) = rest.split_once('"')
+            {
+                return format!("{before}{key}{value}\"{after}\n");
+            }
+        }
+        format!("{line}\n")
+    };
+    code.lines().map(line).collect()
+}
+
+/// The same for the pages of `system/menus`, whose title is the first line with this key. Left empty, they ask the
+/// settings.
+fn titled(table: &str, title: &str) -> String {
+    let own = |line: &&str| line.starts_with("title = \"") && !line.starts_with("title = \"\"");
+    match table.lines().take_while(|line| !line.starts_with('[')).find(own) {
+        Some(line) => table.replacen(line, &format!("title = \"{title}\""), 1),
+        None => table.to_owned(),
+    }
+}
+
 /// The way from one folder to another, as every system reads it.
 fn relative(from: &Path, to: &Path) -> String {
-    let real = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_owned());
+    let real = |path: &Path| real(path).unwrap_or_else(|| path.to_owned());
     let (from, to) = (real(from), real(to));
     let (a, b): (Vec<Component>, Vec<Component>) = (from.components().collect(), to.components().collect());
     let same = a.iter().zip(&b).take_while(|(a, b)| a == b).count();
@@ -254,6 +440,18 @@ mod tests {
         assert_eq!(way("/no/games/ball", "/no/engine"), "../../engine");
         assert_eq!(way("/no/ball", "/no/ball/engine"), "engine");
         assert_eq!(way("/no/a/b/c/d/ball", "/no/engine"), "/no/engine");
+    }
+
+    #[test]
+    fn a_start_gets_the_name_of_the_game() {
+        let code = "    const NAME: &str = \"old\";\n    settings.title = \"Old\".into();\n";
+        let new = "    const NAME: &str = \"ball\";\n    settings.title = \"Ball\".into();\n";
+        assert_eq!(called(code, "ball", "Ball"), new);
+        let table =
+            |title: &str| format!("style = \"calm\"\ntitle = \"{title}\" # large\n[[levels]]\ntitle = \"One\"\n");
+        assert_eq!(titled(&table("Old"), "Ball"), table("Ball").replace(" # large", ""));
+        assert_eq!(titled(&table(""), "Ball"), table(""), "the settings have it");
+        assert_eq!(titled("[words]\ntitle = \"One\"\n", "Ball"), "[words]\ntitle = \"One\"\n");
     }
 
     #[test]

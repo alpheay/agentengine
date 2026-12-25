@@ -6,7 +6,7 @@ use std::process::{Child, ChildStdin, Stdio};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
-struct Client {
+pub struct Client {
     child: Child,
     input: Option<ChildStdin>,
     lines: Receiver<Value>,
@@ -14,7 +14,7 @@ struct Client {
 }
 
 impl Client {
-    fn start(game: &Project) -> Self {
+    pub fn start(game: &Project) -> Self {
         let mut child = game.command(&["mcp"]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
         let (send, lines) = channel();
         let out = BufReader::new(child.stdout.take().unwrap());
@@ -42,12 +42,16 @@ impl Client {
         answer
     }
     /// The text of a tool, whether it failed, and how many pictures came with it.
-    fn tool(&mut self, name: &str, args: Value) -> (String, bool, usize) {
+    pub fn tool(&mut self, name: &str, args: Value) -> (String, bool, usize) {
         let answer = self.ask("tools/call", json!({"name": name, "arguments": args}));
         let parts = answer["result"]["content"].as_array().unwrap();
+        let begins = |part: &Value| match part["mimeType"].as_str() {
+            Some("image/png") => "iVBOR",
+            _ => "/9j/",
+        };
         let pictures = parts
             .iter()
-            .filter(|part| part["type"] == "image" && part["data"].as_str().unwrap().starts_with("iVBOR"))
+            .filter(|part| part["type"] == "image" && part["data"].as_str().unwrap().starts_with(begins(part)))
             .count();
         (parts[0]["text"].as_str().unwrap().to_owned(), answer["result"]["isError"] == true, pictures)
     }
@@ -107,7 +111,7 @@ fn a_session() {
     assert_eq!(client.ask("ping", Value::Null)["result"], json!({}));
     let tools = client.ask("tools/list", json!({}))["result"]["tools"].clone();
     let names: Vec<&str> = tools.as_array().unwrap().iter().map(|tool| tool["name"].as_str().unwrap()).collect();
-    assert_eq!(names, ["game", "play", "look", "picture", "check", "test"]);
+    assert_eq!(names, ["game", "play", "look", "picture", "kits", "recipes", "check", "test"]);
     assert!(tools.as_array().unwrap().iter().all(|tool| tool["inputSchema"]["type"] == "object"));
     assert_eq!(client.ask("resources/list", json!({}))["error"]["code"], -32601);
     client.input.as_mut().unwrap().write_all(b"no json\n").unwrap();

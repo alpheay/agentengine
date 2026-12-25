@@ -3,7 +3,18 @@ step 10
 expect world/player/character/on_ground
 send walk x=0 y=1 --for 20
 expect world/player/transform/position/z < 5
-send jump
-step 10
-expect world/player/transform/position/y > 0.5
+send jump --for 15
+expect world/player/transform/position/y > 1
 until world/player/character/on_ground
+# With the menu open the mouse is free, and nothing moves.
+press escape
+step 2
+expect menu
+let before = world/friend/transform/position/x
+send walk x=0 y=1 --for 30
+expect world/friend/transform/position/x == $before
+act menu/go-on click
+step 2
+expect menu == false
+step 30
+expect world/friend/transform/position/x != $before

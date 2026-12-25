@@ -1,13 +1,14 @@
 //! Runs the steps of a script in a game.
+use crate::compile::many;
 use crate::digest::{Marks, digest};
 use crate::games::{self, Game, folder, prune};
 use crate::out::Context;
 use crate::problem::{Kind, Problem, Result};
 use crate::process;
 use crate::show;
-use crate::step::{Action, Step, Watch};
+use crate::step::{Action, Condition, Step, Watch};
 use crate::words::{self, Word};
-use agentengine_remote::Compare;
+use agentengine_remote::{Answer, Compare, Meant};
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -80,13 +81,17 @@ impl<'a> Player<'a> {
         let mut tick = 0;
         // Whoever has read the script ends the game.
         for (i, step) in steps.iter().enumerate().filter(|(_, step)| !step.quits()) {
-            let done = self.step(step).map_err(|problem| place(problem, steps, i, alone))?;
+            let usual = self.context.most;
+            self.context.most = step.most.unwrap_or(usual);
+            let done = self.step(step).map_err(|problem| place(problem, steps, i, alone));
+            let most = std::mem::replace(&mut self.context.most, usual);
+            let done = done?;
             tick = done.tick;
             if self.context.json {
                 let value = json!({"step": step.text, "tick": tick, "ok": done.value});
                 self.context.say(&value.to_string());
             } else if !done.text.is_empty() && (alone || !done.quiet) {
-                let mut text = show::cut(done.text, self.context.most, done.advice);
+                let mut text = show::cut(done.text, most, done.advice);
                 text.extend((!done.note.is_empty()).then_some(done.note));
                 self.say(tick, &text);
             }
@@ -116,9 +121,12 @@ impl<'a> Player<'a> {
         self.context.go_on()?;
         match &step.action {
             Action::Step { count, watch, diff } => self.pass(*count, watch, diff.as_deref()),
-            Action::Until { path, compare, value, max, watch } => {
-                let value = self.filled(value)?;
-                self.until(path, *compare, &value, *max, watch)
+            Action::Until { path, compare, value, unless, max, watch } => {
+                let mut all = vec![(path.clone(), *compare, self.filled(value)?)];
+                for (path, compare, value) in unless {
+                    all.push((path.clone(), *compare, self.filled(value)?));
+                }
+                self.until(&all[0], &all[1..], *max, watch)
             }
             Action::State { paths, depth, full } => {
                 let whole = *full || self.context.json || self.context.most == usize::MAX;
@@ -180,6 +188,7 @@ impl<'a> Player<'a> {
                 }
                 Ok(Done { tick, ..Done::default() })
             }
+            Action::Motion { steps, plot, rate, check } => self.motion(steps, plot.as_deref(), *rate, *check),
             Action::Shot { file, size, view, overlays } => self.shot(file.as_deref(), size, view, overlays),
             Action::Sheet { file, views } => {
                 let file = self.picture(file.as_deref(), "sheet")?;
@@ -221,16 +230,20 @@ impl<'a> Player<'a> {
                 let quiet = text.len() == 1;
                 Ok(Done { tick: answer.tick, value: answer.value, text, quiet, ..Done::default() })
             }
-            Action::Record { start, file, replace } => self.record(*start, file.as_deref(), *replace),
+            Action::Record { start, file, replace, won } => self.record(*start, file.as_deref(), *replace, *won),
             Action::Log { since, level } => self.log(*since, level.as_deref()),
             Action::Wait(time) => {
                 let time = (*time).min(self.context.left());
+                let before = self.call("hash", Value::Null)?.tick;
                 std::thread::sleep(time);
                 let answer = self.call("hash", Value::Null)?;
+                // Whoever waits for something to happen would wait for ever.
+                let held = answer.tick == before && time > Duration::from_millis(100);
+                let more = if held { ", and it stands still: `step 60` moves it, `resume` lets it run" } else { "" };
                 Ok(Done {
                     tick: answer.tick,
-                    text: vec![format!("tick {}", answer.tick)],
-                    quiet: true,
+                    text: vec![format!("tick {}{more}", answer.tick)],
+                    quiet: !held,
                     ..Done::default()
                 })
             }
@@ -258,11 +271,28 @@ impl<'a> Player<'a> {
                     text.extend(show::table_of(&frame, 3));
                     value["frame"] = frame;
                 }
+                if let Ok(drawn) = self.optional("drawn")? {
+                    let count = |key: &str| drawn[key].as_u64().unwrap_or(0) as usize;
+                    if !drawn["triangles"].is_null() {
+                        text.push(format!(
+                            "{} in {}, and {} for the shadows, on {}",
+                            many(count("triangles"), "triangle"),
+                            many(count("draws"), "draw call"),
+                            count("shadow_triangles"),
+                            drawn["card"].as_str().unwrap_or_default()
+                        ));
+                    }
+                    value["drawn"] = drawn;
+                }
                 Ok(Done { tick: answer.tick, value, text, ..Done::default() })
             }
             Action::Call { verb, args } => {
                 let answer = self.call(verb, args.clone())?;
-                let show = if verb == "inspect" { show::seen } else { show::anything };
+                let show = match verb.as_str() {
+                    "inspect" => show::seen,
+                    "tune" if args["do"] == "changes" => show::changes,
+                    _ => show::anything,
+                };
                 let mut text = show(&answer.value);
                 let empty = text.is_empty();
                 if empty {
@@ -474,9 +504,17 @@ impl<'a> Player<'a> {
         })
     }
 
-    fn until(&mut self, path: &str, compare: Compare, value: &str, max: u64, watch: &Watch) -> Result<Done> {
-        let word = sign(compare);
-        let mut args = json!({"path": path, "compare": word, "value": value, "soft": true});
+    fn until(&mut self, wanted: &Condition, unless: &[Condition], max: u64, watch: &Watch) -> Result<Done> {
+        let asked =
+            |(path, compare, value): &Condition| json!({"path": path, "compare": sign(*compare), "value": value});
+        let said = |(path, compare, value): &Condition| format!("{path} {} {value}", sign(*compare));
+        let (path, compare) = (wanted.0.as_str(), wanted.1);
+        let mut args = asked(wanted);
+        args["soft"] = true.into();
+        // An older game does not know it.
+        if !unless.is_empty() {
+            args["unless"] = unless.iter().map(asked).collect();
+        }
         let (mut rows, mut done) = (Vec::new(), 0);
         // `send jump; until on_floor` means the floor after the jump, not the one before it.
         if self.waiting && max > 0 {
@@ -503,13 +541,22 @@ impl<'a> Player<'a> {
             }
             self.in_time(&format!("after {done} ticks `{path}` is not there yet"), "the same `until` goes on")?;
         };
-        let wanted = format!("{path} {word} {value}").trim_end().to_owned();
+        let wanted = said(wanted).trim_end().to_owned();
+        let other = met.as_ref().and_then(|answer| unless.get(answer.value["unless"].as_u64()? as usize));
+        if let (Some(answer), Some(other)) = (&met, other) {
+            let (part, value) = (answer.value["path"].as_str().unwrap_or(&other.0), &answer.value["value"]);
+            let state = if other.1 == Compare::Gone { "gone".into() } else { format!("= {}", show::brief(value)) };
+            let problem = Problem::no(format!(
+                "`{}` came first, at tick {} after {}: {part} {state}. `{wanted}` had not come true{}",
+                said(other).trim_end(),
+                answer.tick,
+                many(done as usize, "step"),
+                self.table(&rows, watch)?
+            ));
+            return Err(problem.fix("the game stands at that tick: `shot`, `state` and `log` tell more"));
+        }
         let Some(answer) = met else {
-            let table = if rows.is_empty() {
-                String::new()
-            } else {
-                format!("\n  {}", self.history(&rows, watch)?.join("\n  "))
-            };
+            let table = self.table(&rows, watch)?;
             let (_, parts) = self.look(&[path.to_owned()]).unwrap_or_default();
             return Err(Problem::no(format!(
                 "`{wanted}` did not come true in {done} ticks: {}{table}",
@@ -527,13 +574,17 @@ impl<'a> Player<'a> {
         let part = answer.value["path"].as_str().unwrap_or(path);
         let state =
             if compare == Compare::Gone { "gone".into() } else { format!("= {}", show::brief(&answer.value["value"])) };
-        text.push(format!(
-            "tick {} after {}: {part} {state}",
-            answer.tick,
-            crate::compile::many(done as usize, "step")
-        ));
+        text.push(format!("tick {} after {}: {part} {state}", answer.tick, many(done as usize, "step")));
         let value = json!({"steps": done, "path": part, "value": answer.value["value"]});
         Ok(Done { tick: answer.tick, value, text, ..Done::default() })
+    }
+
+    /// What was watched, for the end of a problem.
+    fn table(&mut self, rows: &[(u64, Vec<(String, Value)>)], watch: &Watch) -> Result<String> {
+        if rows.is_empty() {
+            return Ok(String::new());
+        }
+        Ok(format!("\n  {}", self.history(rows, watch)?.join("\n  ")))
     }
 
     fn send(&mut self, command: &Value, count: Option<u64>) -> Result<Done> {
@@ -572,10 +623,11 @@ impl<'a> Player<'a> {
             Err(problem) => return Err(problem),
         };
         let mut wrong = Vec::new();
+        let meant = self.meant(path, compare, value, &parts)?;
         for (path, found) in &parts {
             let fits = match within {
                 Some(within) => close(found, value, within),
-                None => compare.fits(found, value),
+                None => meant.fits(compare, found),
             };
             if !fits.map_err(|cause| Problem::no(format!("{path}: {cause}")))? {
                 wrong.push((path.clone(), found.clone()));
@@ -593,6 +645,24 @@ impl<'a> Player<'a> {
         Ok(Done { tick, value: Value::Object(parts.into_iter().collect()), text, quiet: true, ..Done::default() })
     }
 
+    /// The value as the game writes it. Only the game knows the names of its variants.
+    fn meant(&mut self, path: &str, compare: Compare, value: &str, parts: &[(String, Value)]) -> Result<Meant> {
+        let named = |value: &Value| value.is_string() || value.is_object() || value.is_null();
+        let as_it_is = Meant { text: value.to_owned(), variant: false };
+        if !compare.is_for_same() || !parts.iter().any(|(_, value)| named(value)) {
+            return Ok(as_it_is);
+        }
+        match self.call("meant", json!({"path": path, "compare": sign(compare), "value": value})) {
+            Ok(answer) => Ok(Meant {
+                text: answer.value["text"].as_str().unwrap_or(value).to_owned(),
+                variant: answer.value["variant"] == true,
+            }),
+            // An older game does not know the verb.
+            Err(problem) if problem.cause.contains("`meant`") => Ok(as_it_is),
+            Err(problem) => Err(problem),
+        }
+    }
+
     fn shot(&mut self, file: Option<&str>, size: &Value, view: &Value, overlays: &[String]) -> Result<Done> {
         let label = view.as_str().unwrap_or(if view.is_null() { "" } else { "view" });
         let file = self.picture(file, label)?;
@@ -602,7 +672,54 @@ impl<'a> Player<'a> {
             args["overlays"] = overlays.into();
         }
         let tick = self.call("shot", args)?.tick;
-        Ok(self.pictured(tick, file))
+        let plain = crate::pictures::plain(&file);
+        self.context.shots.push((shot_name(tick, &file, label), file.clone()));
+        let mut done = self.pictured(tick, file);
+        // At its first tick a game with a title is often still black, and looks broken.
+        if let Some(color) = plain {
+            done.text.push(format!(
+                "note: all of the picture is {color}. Something covers it, as a page that fades in does at first, or \
+                 there is nothing to see from here: `step 60; shot` looks again, `ui` tells what is open"
+            ));
+            done.value["plain"] = color.into();
+        }
+        Ok(done)
+    }
+
+    /// Play steps, and let the game tell how it has moved meanwhile.
+    fn motion(&mut self, steps: &[Step], plot: Option<&str>, rate: Option<u64>, check: bool) -> Result<Done> {
+        let mut args = json!({"start": true});
+        if let Some(rate) = rate {
+            args["rate"] = rate.into();
+        }
+        self.call("motion", args)?;
+        if let Err(mut problem) = self.steps(steps, false) {
+            // What was measured until then is still worth reading. It also ends the watch, which would cost time.
+            let seen = self.call("motion", json!({})).map(|answer| answer.value).unwrap_or_default();
+            if let (Kind::No, Some(text)) = (problem.kind, seen["text"].as_str()) {
+                problem.cause = format!("{}\nuntil then:\n{}", problem.cause.trim_end(), text.trim_end());
+            }
+            return Err(problem);
+        }
+        let mut args = json!({});
+        let plot = plot.map(|file| self.picture(Some(file).filter(|file| !file.is_empty()), "motion")).transpose()?;
+        if let Some(file) = &plot {
+            args["plot"] = json!(file);
+        }
+        let answer = self.call("motion", args)?;
+        let (tick, mut value) = (answer.tick, answer.value);
+        let text = value.as_object_mut().and_then(|all| all.shift_remove("text")).unwrap_or_default();
+        let text = text.as_str().unwrap_or_default().trim_end();
+        if check && value["good"] == false {
+            return Err(Problem::no(format!("something moves badly\n{text}")));
+        }
+        let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+        if let Some(file) = plot {
+            let done = self.pictured(tick, file);
+            lines.extend(done.text);
+            value["plot"] = done.value["file"].clone();
+        }
+        Ok(Done { tick, value, text: lines, advice: "`--lines N` or `--all`", ..Done::default() })
     }
 
     fn pictured(&mut self, tick: u64, file: PathBuf) -> Done {
@@ -641,8 +758,10 @@ impl<'a> Player<'a> {
         Ok(folder(&self.game.root, "saves")?.join(format!("{name}.state")))
     }
 
-    fn record(&mut self, start: bool, file: Option<&str>, replace: bool) -> Result<Done> {
-        let file = file.map(|file| self.context.folder.join(file));
+    fn record(&mut self, start: bool, file: Option<&str>, replace: bool, won: bool) -> Result<Done> {
+        // The old one stays until the new one is there.
+        let place = |file: PathBuf| if replace { beside(&file, NEW) } else { file };
+        let file = file.map(|file| place(self.context.folder.join(file)));
         let file = match (file, start) {
             // The game wants to know the file at the latest when it stops.
             (None, true) => {
@@ -664,21 +783,34 @@ impl<'a> Player<'a> {
             }
         }
         let action = if start { "start" } else { "stop" };
-        let answer = self.call("record", json!({"action": action, "file": file})).map_err(|problem| {
-            if problem.cause.contains("already exists") {
-                problem.fix("add `--replace`, or choose another name")
-            } else {
-                problem
-            }
-        })?;
+        let mut answer =
+            self.call("record", json!({"action": action, "file": file, "won": won})).map_err(|problem| {
+                if problem.cause.contains("already exists") {
+                    problem.fix("add `--replace`, or choose another name")
+                } else {
+                    problem
+                }
+            })?;
         let text = if start {
             format!("recording from tick {}", answer.tick)
         } else {
             let edited = answer.value["edited"].as_str().map_or_else(String::new, |edited| {
                 format!("; it proves nothing after `{edited}`, which was no command")
             });
-            let file = PathBuf::from(answer.value["file"].as_str().unwrap_or_default());
-            format!("{}{edited}", file.strip_prefix(&self.context.folder).unwrap_or(&file).display())
+            let file = answer.value["file"].as_str().unwrap_or_default().to_owned();
+            let file = match file.strip_suffix(NEW) {
+                Some(old) => {
+                    let old = PathBuf::from(old);
+                    let _ = std::fs::remove_file(self::edited(&old));
+                    let _ = std::fs::rename(self::edited(Path::new(&file)), self::edited(&old));
+                    std::fs::rename(&file, &old).map_err(|e| Problem::file(&old, &e))?;
+                    answer.value["file"] = old.display().to_string().into();
+                    old
+                }
+                None => PathBuf::from(file),
+            };
+            let end = crate::suite::end(&answer.value, answer.tick).map_or_else(String::new, |end| format!(": {end}"));
+            format!("{}{end}{edited}", file.strip_prefix(&self.context.folder).unwrap_or(&file).display())
         };
         Ok(Done { tick: answer.tick, value: answer.value, text: vec![text], quiet: start, ..Done::default() })
     }
@@ -795,46 +927,65 @@ impl<'a> Player<'a> {
 }
 
 /// Keep a script as a recording between its first and its last step.
-pub fn recorded(game: &mut Game, context: &mut Context, start: Step, steps: &[Step], stop: Step) -> Result<()> {
+pub fn recorded(game: &mut Game, context: &mut Context, start: &[Step], steps: &[Step], stop: Step) -> Result<()> {
     let mut player = Player::new(game, context);
-    player.steps(&[start], false).map_err(|problem| Problem { place: String::new(), ..problem })?;
+    player.steps(start, false).map_err(|problem| Problem { place: String::new(), ..problem })?;
+    let tick = player.call("hash", Value::Null)?.tick;
+    if let Some(scene) = scene(player.game, player.context)? {
+        let text = format!("recorded in the scene `{scene}`, from tick {tick} (`--scene NAME` begins in another)");
+        player.context.answer(vec![text], &json!({"scene": scene, "from": tick}), "");
+    }
     let played = player.script(steps);
     // Also after a failed step, or the game would go on recording.
     let stopped = player.steps(&[stop], true);
     played.and(stopped.map(drop))
 }
 
+/// The scene that a game is in, by the name with which it can start there. `None` when it is where every game begins, or
+/// has no scenes.
+pub fn scene(game: &mut Game, context: &Context) -> Result<Option<String>> {
+    let answer = asked(game, context, "scenes")?;
+    Ok(answer.and_then(|answer| Some(answer.value["now"].as_str()?.to_owned())))
+}
+
 /// Read everything again that the game can read again, and return what is wrong with it.
 pub fn faults(game: &mut Game, context: &Context) -> Result<(Vec<Problem>, u64)> {
     let (mut faults, mut tick, mut known) = (Vec::new(), 0, false);
     for verb in ["reload", "reload_scenes"] {
-        let answer = match game.call(context, verb, Value::Null) {
-            Ok(answer) => answer,
-            // Without a renderer there is no `reload`, and without scenes no `reload_scenes`.
-            Err(problem)
-                if problem.kind == Kind::No
-                    && (problem.cause.contains("runs without") || problem.cause.contains("unknown verb")) =>
-            {
-                continue;
-            }
-            Err(problem) => return Err(problem),
-        };
+        let Some(answer) = asked(game, context, verb)? else { continue };
         (known, tick) = (true, answer.tick);
-        let list = answer.value.get("errors").unwrap_or(&answer.value).as_array().cloned().unwrap_or_default();
-        let fault = |value: &Value| {
-            let text = |key: &str| value[key].as_str().unwrap_or_default().to_owned();
-            let line =
-                value["line"].as_u64().filter(|line| *line > 0).map_or_else(String::new, |line| format!(":{line}"));
-            let cause = value.as_str().map_or_else(|| text("cause"), str::to_owned);
-            Problem { place: text("file") + &line, ..Problem::no(cause).fix(text("fix")) }
-        };
-        for fault in list.iter().map(fault) {
+        for fault in listed(answer.value.get("errors").unwrap_or(&answer.value)) {
             if !faults.contains(&fault) {
                 faults.push(fault);
             }
         }
     }
     if known { Ok((faults, tick)) } else { Err(Problem::no("this game has nothing that can be read again")) }
+}
+
+/// Without a renderer there is no `reload`, and without scenes no `reload_scenes` and no `check`.
+pub fn asked(game: &mut Game, context: &Context, verb: &str) -> Result<Option<Answer>> {
+    match game.call(context, verb, Value::Null) {
+        Ok(answer) => Ok(Some(answer)),
+        Err(problem)
+            if problem.kind == Kind::No
+                && (problem.cause.contains("runs without") || problem.cause.contains("unknown verb")) =>
+        {
+            Ok(None)
+        }
+        Err(problem) => Err(problem),
+    }
+}
+
+/// A list of faults, as a game tells them.
+pub fn listed(list: &Value) -> Vec<Problem> {
+    let fault = |value: &Value| {
+        let text = |key: &str| value[key].as_str().unwrap_or_default().to_owned();
+        let line = value["line"].as_u64().filter(|line| *line > 0).map_or_else(String::new, |line| format!(":{line}"));
+        let cause = value.as_str().map_or_else(|| text("cause"), str::to_owned);
+        Problem { place: text("file") + &line, ..Problem::no(cause).fix(text("fix")) }
+    };
+    list.as_array().into_iter().flatten().map(fault).collect()
 }
 
 /// What a short look at the state does not show.
@@ -930,6 +1081,9 @@ fn changes(path: &str, before: &Value, after: &Value) -> Vec<String> {
     }
     out
 }
+
+/// What the new file is called until it takes the place of the old one.
+pub const NEW: &str = ".new";
 
 /// It tells that a recording is only true up to some step.
 pub fn edited(file: &Path) -> PathBuf {
@@ -1049,4 +1203,33 @@ pub fn attempt(game: &mut Game, context: &mut Context, steps: &[Step], diff: Opt
     };
     context.answer(vec![format!("back at tick {}{note}", back.tick)], &json!({"tick": back.tick, "same": same}), "");
     result
+}
+/// What stands below a picture in a sheet: the tick, and the name that somebody has given it.
+fn shot_name(tick: u64, file: &Path, view: &str) -> String {
+    let stem = file.file_stem().unwrap_or_default().to_string_lossy();
+    let named = !stem.starts_with(&format!("t{tick}"));
+    let name = [if named { &stem } else { "" }, view].into_iter().find(|name| !name.is_empty() && *name != "view");
+    name.map_or_else(|| format!("tick {tick}"), |name| format!("tick {tick}: {name}"))
+}
+
+/// All pictures of this call in one, instead of each alone.
+pub fn sheet(context: &mut Context, root: &Path, file: &str) -> Result<()> {
+    let shots = std::mem::take(&mut context.shots);
+    if shots.is_empty() {
+        return Err(
+            Problem::no("the script takes no picture").fix("`shot` in it takes one: `step 60; shot; step 60; shot`")
+        );
+    }
+    let named: Vec<(&str, PathBuf)> = shots.iter().map(|(name, file)| (name.as_str(), file.clone())).collect();
+    let file = if file.is_empty() { folder(root, "shots")?.join("sheet.png") } else { context.folder.join(file) };
+    if let Some(folder) = file.parent() {
+        std::fs::create_dir_all(folder).map_err(|e| Problem::file(folder, &e))?;
+    }
+    crate::pictures::sheet(&named, true)?.write(&file)?;
+    context.pictures.retain(|picture| !shots.iter().any(|(_, shot)| shot == picture));
+    let text = vec![format!("{} in {}", crate::compile::many(shots.len(), "picture"), file.display())];
+    let value = json!({"sheet": file, "pictures": shots.iter().map(|(name, _)| name).collect::<Vec<_>>()});
+    context.pictures.push(file);
+    context.answer(text, &value, "");
+    Ok(())
 }

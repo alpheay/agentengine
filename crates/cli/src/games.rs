@@ -2,12 +2,12 @@
 use crate::out::Context;
 use crate::problem::{Kind, Problem, Result};
 use crate::process;
-use agentengine_remote::{Answer, Client, Crash, Entry, Lost, crashes, entries};
+use agentengine_remote::{Answer, Client, Crash, Entry, Failure, Lost, crashes, entries};
 use serde_json::{Value, json};
 use std::fs;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// A single answer that takes longer means that the game is stuck.
 const ANSWER: Duration = Duration::from_secs(12);
@@ -259,10 +259,56 @@ impl Game {
     /// a reason that can be acted on.
     pub fn call(&mut self, context: &Context, verb: &str, args: Value) -> Result<Answer> {
         let heavy = ["shot", "sheet", "save", "load", "scene", "scenario", "reload", "reload_scenes"].contains(&verb);
-        let usual = if heavy { HEAVY } else { ANSWER };
+        // The critic and `motion` compute everything once more, `check` makes every scene, and nobody asks for that by
+        // the way.
+        let long = ["critic", "motion", "check"].contains(&verb);
+        let usual = if long {
+            context.left()
+        } else if heavy {
+            HEAVY
+        } else {
+            ANSWER
+        };
         // Somebody who gives a time wants it for a single slow answer too. The least is enough to say no.
         self.client.timeout = context.timeout.map_or(usual, |_| context.left().max(Duration::from_secs(1)));
-        self.client.call(verb, args).map_err(|failure| self.explain(failure.into()))
+        let answer = self.client.call(verb, args).or_else(|failure| self.wait_on(context, verb, failure));
+        answer.map_err(|failure| self.explain(failure.into()))
+    }
+
+    /// A game that works is not stuck, however long an answer takes on a busy computer. Without a time of somebody's own
+    /// this waits for as long as the game says that it gets on.
+    fn wait_on(&mut self, context: &Context, verb: &str, mut failure: Failure) -> std::result::Result<Answer, Failure> {
+        let (began, first) = (Instant::now(), self.client.timeout);
+        let (mut before, mut told) = (None, false);
+        while self.client.lost == Some(Lost::Silent) && context.timeout.is_none() && !context.left().is_zero() {
+            let Some(state) = self.state().map(|answer| answer.value) else { break };
+            let beat = state["beat"].as_u64();
+            let moves = state["moves"] == true || before.is_some_and(|before| before != beat);
+            // One long step, such as the first picture, says nothing meanwhile. So look twice.
+            if !moves && before.is_some() {
+                break;
+            }
+            before = Some(beat);
+            if context.waits && !told && began.elapsed() > Duration::from_secs(45) {
+                told = true;
+                eprintln!("{} still works on `{verb}`. `--timeout S` sets an end to that", self.entry.name);
+            }
+            self.client.timeout = Duration::from_secs(if moves { 10 } else { 4 }).min(context.left());
+            match self.client.again() {
+                Ok(answer) => return Ok(answer),
+                Err(new) => failure = new,
+            }
+        }
+        // For the words about it.
+        self.client.timeout = first + began.elapsed();
+        Err(failure)
+    }
+
+    fn state(&self) -> Option<Answer> {
+        self.entry.connect().ok().flatten().and_then(|mut client| {
+            client.timeout = Duration::from_secs(2);
+            client.call("alive", Value::Null).ok()
+        })
     }
 
     fn explain(&self, problem: Problem) -> Problem {
@@ -283,10 +329,7 @@ impl Game {
     }
 
     fn stuck(&self) -> Problem {
-        let state = self.entry.connect().ok().flatten().and_then(|mut client| {
-            client.timeout = Duration::from_secs(2);
-            client.call("alive", Value::Null).ok()
-        });
+        let state = self.state();
         let seconds = self.client.timeout.as_secs();
         let name = &self.entry.name;
         let Some(answer) = state else {

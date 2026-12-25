@@ -7,6 +7,24 @@ use std::time::Duration;
 /// How long a helper of the system may take.
 const HELPER: Duration = Duration::from_secs(10);
 
+/// Windows gives a new process every handle that may be inherited. A game would hold the pipes of whoever has called this
+/// program, and whoever reads them to their end would wait until the game is over. What a child shall have it still gets.
+pub fn keep_pipes() {
+    #[cfg(windows)]
+    {
+        use std::io::{stderr, stdin, stdout};
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::Foundation::{HANDLE_FLAG_INHERIT, SetHandleInformation};
+        for handle in [stdin().as_raw_handle(), stdout().as_raw_handle(), stderr().as_raw_handle()] {
+            // SAFETY: it only changes a flag of a handle of this process, and refuses what is none.
+            #[allow(unsafe_code)]
+            unsafe {
+                SetHandleInformation(handle, HANDLE_FLAG_INHERIT, 0);
+            }
+        }
+    }
+}
+
 /// The game does not end with the terminal or with Ctrl-C of a later command.
 pub fn detach(command: &mut Command) {
     #[cfg(unix)]

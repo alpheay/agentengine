@@ -5,22 +5,30 @@ pub const ALL: &str = "\
 agentengine: build, run, inspect and test a game. Call it in the folder of the game.
 A round is one call: agentengine restart \"until player/on_floor; send jump; step 20; state player; shot\"
 
-  new NAME [--flat]            make a small game that runs (--engine PATH|git|submodule|URL)
+  new NAME [--start NAME]      a game that runs: a whole one (kits start shows which), or a bare one (or --flat)
+  kits [WORDS]                 finished pieces for games: characters, cameras, levels, systems. Look here before
+                               you make one. kits NAME tells all about it, kits --sheet shows their pictures
+  add NAME ..                  copy pieces into the game with what they need; without a NAME bring them up to date
+  recipes [WORDS]              how games do it, with the lines to copy: recipes door key; for who knows Unity,
+                               Godot or Unreal: recipes coroutine, and the table recipes unity
   run [SCRIPT]                 build, start without a window, held at its first tick; replaces the old one
   restart [SCRIPT]             build again and go on from the present state; the old game stays if that fails
-  do SCRIPT | FILE | -         steps separated by ; or lines, up to the first that fails
+  do SCRIPT | FILE | -         steps separated by ; or lines, up to the first that fails. --sheet: all shots in one
   try SCRIPT [--diff PATH]     the same, tell what changed that matters (--all: everything), put all back
   check [--types]              compiler errors, warnings, and mistakes in scene and data files
   test [NAME]                  tests of cargo, tests/*.play (scripts) and tests/*.replay (recordings)
   record FILE SCRIPT           play a script and keep its commands and hashes; replay FILE checks them;
                                record --again [FILE ..] tells what is different now, and accepts it
   compare A B [--out PNG]      two recordings, pictures or saves: where they differ
+  critic [SCRIPT | FILE]       before you call it finished: play it and tell what players would criticise, with
+                               places and fixes. Then `motion` for what moves, playtest, and `tune` with a person
+  playtest [--time 30s]        bots play the game: crashes, traps, dead ends, what nobody comes to, how hard it is
   list, log, quit [--all]      what runs here; what happened and was printed; end it
   doctor, mcp, help NAME       check this computer; server for MCP; details of a command or step
 
 Steps, alone as commands or in a SCRIPT:
   step [N] [--watch PATH,..] [--every K] [--diff [PATH]]     let ticks pass (60 a second); table or changes
-  until PATH [OP VALUE] [--max N] [--watch PATH,..]          step until it is so. OP: == != < <= > >= in gone there
+  until PATH [OP VALUE] [--unless ..] [--max N]     step until it is so. OP: == != < <= > >= in gone there
   state [PATH ..] [--depth N] [--full]     values; * within one key; --full with those at their default
   set PATH VALUE                     change the state itself (a recording is then no proof any more)
   send jump | send move x=1 y=0 | send {move: {x: 1}} [--for N]     give a command; it counts in the next step
@@ -28,13 +36,18 @@ Steps, alone as commands or in a SCRIPT:
   let NAME PATH; ... $NAME           keep a value, to compare with it later
   repeat N { STEPS }
   shot [FILE] [--view NAME | --eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME,..]     prints the path
-  sheet VIEW,VIEW [FILE]             several views in one picture; effect:NAME, prefab:NAME, model:NAME alone
+  sheet VIEW,VIEW [FILE]             several views in one picture; effect:, prefab:, model: or material:NAME alone
+  motion { STEPS } [--plot [PNG]] [--check]     play them and measure what no picture shows: a camera or figure
+                                     that trembles, sliding feet, the jump, late answers, late pictures
   press KEY [--for N], hold KEY, release KEY, axis NAME VALUE, click X Y, type TEXT, input ..     as a player does
   ui [WIDGET], act WIDGET ACTION [VALUE]     the widgets as text; use one
   inspect [--view NAME] [--at X,Y]   what is visible in the picture, as data; what is at one of its pixels
   describe [NAME]                    commands and state with their comments and limits
   scenes, scene NAME, scenarios, scenario NAME, controls, reload
   save [NAME], load [NAME]           keep the whole state, go back to it
+  tune [PATH]                        a panel with sliders in the window, for a person who tries out values
+  tune PATH VALUE, --save, --changes     the same without a hand; it writes files, and `set` does not
+  player [PATH VALUE]                volume, keys and progress of the player, which are in no saved game
   record start|stop [FILE], hash, stats, log [--since TICK] [--level warn], pause, resume, wait 0.5s
   call VERB [name=x ..]              a verb of the game itself
 
@@ -48,14 +61,41 @@ Exit codes: 0 good, 1 the answer is no (refused, failed, different), 2 wrong usa
 /// Details, by the name of a command or a step.
 const DETAILS: &[(&str, &str)] = &[
     ("new", "\
-new NAME [--flat | --space] [--engine FROM]
+new NAME [--flat | --space] [--start START] [--engine FROM] [--no-build]
   Makes the folder NAME with a game in two (--flat) or three dimensions, its AGENTS.md and a first test.
+  --start START   begin with a finished small game of some kind: `agentengine kits start` lists them
   --engine FROM   where the engine comes from. Without it: the one in this repository, or else the one that
                   this program was built from.
                   PATH            a folder with the engine
                   git             the public repository at the commit of this program
                   submodule       the same as a git submodule in NAME/engine (submodule=URL for another)
-                  URL[#COMMIT]    another repository"),
+                   URL[#COMMIT]    another repository
+  The first game on a computer compiles the engine: 1 to 3 minutes, and up to 10 when others work there too. It
+  begins at once in the background, unless --no-build says no, and `run` waits for the rest. The next games begin
+  with a copy of that, also for `cargo run` typed by hand, and only compile themselves. `doctor` says where it is.
+  AGENTENGINE_CACHE=FOLDER puts them elsewhere, AGENTENGINE_CACHE=off keeps none."),
+    ("kits", "\
+kits [WORDS]              the pieces that fit the words, or all, one line each. The name of a group is all of it
+kits NAME                 what it is and how to use it, the path of its picture, its files, what it costs and needs
+kits --sheet [WORDS | NAMES] [FILE.png]     the pictures of these pieces in one
+  Finished pieces that belong to the engine of this game, so they fit it and nothing is downloaded. A NAME is
+  character/knight, or knight if no other piece is called so."),
+    ("recipes", "\
+recipes [WORDS]           those that answer the words, best first, and the best one whole if it is clearly ahead.
+                          Ask as you like: `recipes how does an enemy patrol`, `recipes NavMeshAgent`
+recipes NAME              one: the question, the lines for the scene and the code with their places, and how to
+                          see that it works. The lines fit a new game as `new` makes it
+recipes unity             a table: how Unity, Godot and Unreal say it, how it is said here, and the recipe
+recipes thinking          what differs from them in how one thinks: state, step, commands, ui, playback
+  They belong to the engine of this game, so they fit it. All of them are built and played by a test."),
+    ("add", "\
+add NAME .. [--force]     copy pieces into this game, and what they need
+add                       bring all pieces of the game up to date with its engine
+  Files go to assets/.. and src/kit/NAME.rs. The answer says how to use the piece, and names what is left to do
+  by hand. From then on all of it belongs to the game: change what you want. A file that the game has changed, or
+  had before, is left alone and named; --force takes the new one for the pieces that are named, and keeps the old
+  one in .x/kits. To take a piece out, delete its files and call `add`. kits.toml lists the pieces, and CREDITS.md
+  who made the files of others."),
     ("run", "\
 run [SCRIPT] [OPTIONS]
   Builds the game, starts it in the background, waits until it answers and plays the SCRIPT. A game of the
@@ -63,6 +103,8 @@ run [SCRIPT] [OPTIONS]
   and end with the fix that rustc suggests; the old game then goes on.
   --window          with a window, not held (--hold holds it). It ends 2 h after the last call
   --scene NAME, --seed N, --state FILE (from `save`), --speed X    how the game starts
+  --player FILE     settings, keys and progress of a player, and what comes to it. Without a window everybody is
+                    new without it, and what was won in one run is forgotten in the next
   --keep 2h         when a forgotten game ends: 90s, 15m, 2h or forever
   --beside          leave the old game running next to the new one
   -p PACKAGE, --bin NAME, --example NAME, --release, --features A,B    what cargo builds
@@ -74,11 +116,12 @@ restart [SCRIPT]
   starts the new program with the options of `run` and this state, then ends the old one. When the build,
   the start or the loading fails, the old game goes on as it was. New fields get their defaults."),
     ("do", "\
-do SCRIPT | do FILE | do -
+do SCRIPT | do FILE | do -  [--sheet [FILE.png]]
   Runs steps in the running game: `do \"send jump; step 20; state player\"`. A file or stdin (-) has one
   step in each line; # starts a comment. A mistake in any step is found before the first one runs. The
   first step that fails ends the script and says which steps have not run.
-  Brackets and quotes keep `;` and spaces together. Without `do`, one step is a command of its own."),
+  Brackets and quotes keep `;` and spaces together. Without `do`, one step is a command of its own.
+  --sheet puts all pictures that `shot` takes in the script into one, each with its tick."),
     ("try", "\
 try SCRIPT [--diff PATH]
   Saves the state, runs the script, and goes back to the state before, also after a failed step. A script
@@ -89,22 +132,51 @@ check [--types]
   Compiles everything including tests and shows errors and warnings, parses every .toml file, then starts
   the game for a moment and lets it read its scenes and tables: all mistakes at once. It does not touch the
   running game. --types leaves out the start of the game."),
+    ("critic", "\
+critic [SCRIPT | FILE] [--ticks N] [--sheet FILE.png] [--check] [--scene NAME] [--seed N] [--release]
+  Judges the game as somebody would who plays it for the first time. Without a script the game plays itself for
+  900 ticks (--ticks) with keys and clicks that lead somewhere, and keeps what it did in .x/critic/alone.play: name
+  that file to judge the same run again. FILE is such a script or a .replay recording. A script of your own that
+  shows the fights, the menus and the end sees more. It plays in games of its own, several at once, and never
+  touches the one that runs, but begins in the scene that this is in. It looks for:
+    art        boxes, the mannequin and files of a new game, plain ground, no icon, no title
+    text       too small, too faint before what is really behind it, cut off, over other text or outside; also in
+               a small, a wide and a 4:3 window, and in a language with longer words
+    sound      jumps, blows, steps, pick-ups, keys and buttons that are silent; no music
+    animation  figures that slide in their rest pose, clips and states that never play, no answer to a blow
+    motion, camera, keys     what `motion` finds, a camera inside a thing, a player who is hidden, dead keys
+    picture    nothing moves for long, too dark, burnt out, surfaces that flicker
+    world      what floats, sinks, or can be walked through
+    speed      ticks and pictures that take too long, and why. `--release` measures it as players have it
+    menu       no title, no pause, a world that goes on behind the pause, settings that are forgotten
+  BAD is what hurts the game and is at least likely, a note is small or can be meant so. Each has the file with its
+  line, the tick, the place in the picture and a fix, with a finished piece (`kits`) where one fits. The picture
+  (.x/critic/critic.png) has the marks of all. The questions at the end are for you: look at the picture and
+  answer them. --check fails when something is BAD, --json has all. In a test of cargo:
+  `play.critic(|play| ..)?.check()?`, see `describe Critique`. It cannot tell whether a game is fun."),
     ("test", "\
 test [NAME] [--jobs N]
   Runs `cargo test`, every tests/**/*.play and every tests/**/*.replay, the last two each in a game of its
-  own, several at once. NAME runs only what contains it. A .play file is a script with `expect`:
+  own, several at once. NAME runs only what contains it, and shows all that the tests print. A .play file is a
+  script with `expect`:
       start --scene arena --seed 5     # optional first line: options of `run`
       let before = player/health
       until player/hit
       expect player/health < $before
   A .replay file comes from `record FILE SCRIPT` and fails when a hash differs."),
     ("record", "\
-record FILE SCRIPT [--replace]     play a script in the running game and keep it as a recording
+record FILE SCRIPT [--won] [--replace] [--scene NAME]
+                                   play a script in the running game and keep it as a recording. It goes on from
+                                   where the game is, or begins anew in a scene
 record --again [FILE ..]           play the commands of recordings again, in the game as it is now
 record start [FILE] | record stop [FILE]     the same as steps
   A recording holds the first state, every command and a hash of the state after the ticks. Written to
   tests/NAME.replay it becomes a test. What `set`, `load` or `scenario` change is no command, so a
   recording across them is only true up to there, and the answer says so.
+  When the game says in `Game::playtest` whether it is won or lost, `record` and `test` tell how each recording
+  ends: `won at tick 812`, `LOST at tick 300`. --won writes only a game that is won at its end, for a test that a
+  level can be won. What was won once has to be won always: `test` fails when it is not, and --again refuses it.
+  A test of cargo writes the same file from its own keys: `play.record_win(\"tests/way.replay\")?`.
   --again is for a change that is wanted: it takes the present behaviour as the right one, for all recordings
   in tests/ or for those that are named. It tells what each has at its end that it had not before, so read
   that before you keep it. The old files go to .x/recordings. A recording that began in a new game begins
@@ -147,11 +219,13 @@ step [N] [--watch PATH,..] [--every K] [--diff [PATH]]
                  too small to matter, and the notes of the engine, are named in the last line. --all or a
                  PATH to one value shows them"),
     ("until", "\
-until PATH [OP VALUE] [--max N] [--watch PATH,..] [--every K]
+until PATH [OP VALUE] [--unless PATH [OP VALUE]] [--max N] [--watch PATH,..] [--every K]
   Steps until the value at PATH fits, at most N ticks (3600), and fails if it never does. Without OP the
   value has to be true. A command that was just sent counts first: `send jump; until on_floor` is the floor
   after the jump. With a * one match is enough. `gone` waits until nothing is there any more, and `there`
-  until something is. In a shell without quotes: eq ne lt le gt ge."),
+  until something is. --unless ends it at once when something else comes first, such as `until page == won
+  --unless page == lost`: that is a failure, and the game stands at that tick to be looked at.
+  In a shell without quotes: eq ne lt le gt ge."),
     ("state", "\
 state [PATH ..] [--depth N] [--full]
   `path = value`, one line for each part of what is long. * stands for any characters within one key:
@@ -175,12 +249,14 @@ expect PATH [OP VALUE] [--within X]
   number of a list, to be X away: `expect player/position == [0, 1, 0] --within 0.01`."),
     ("let", "\
 let NAME PATH
-  Keeps one value of the state. In the values of later steps of the same script $NAME stands for it."),
+  Keeps one value of the state. In the values of later steps of the same script $NAME stands for it. A script
+  that has it stands in single quotes, because a shell takes $NAME for its own between double ones."),
     ("repeat", "repeat N { STEPS }\n  `repeat 5 { send jump; until player/on_floor }`. The steps in it can be on lines of their own."),
     ("shot", "\
 shot [FILE] [--view V] [--eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME,..]
   Draws the present state and prints the path of the PNG, .x/shots/t<TICK>.png without a FILE. A view is a
-  place to look from: `front`, `iso`, `top`, `all`, the name of an entity, or in a flat game a part of it,
+  place to look from: `front`, `iso`, `top`, `all`, the name of an entity, `plan` for the rooms around the player
+  from above without their ceilings (`plan:door` around another), or in a flat game a part of it,
   --view '{\"center\": [40, 8], \"height\": 20}', which shows a level well with `--size 1600x400`. An overlay
   draws on top what is else invisible, such as `physics` or `names`."),
     ("sheet", "\
@@ -189,26 +265,101 @@ sheet VIEW,VIEW,.. [FILE]
   game around them, which stays as it is:
     effect:NAME      an effect in 8 moments of its life; effect:NAME+30 is only the one after 30 ticks
     prefab:NAME      a prefab, and model:NAME a model from both sides
-  Both are views of `shot` too. `describe assets` lists the names."),
+    material:NAME    a file of assets/materials on a ball, a box, a floor and a wall
+  All are views of `shot` too. `describe assets` lists the names."),
+    ("motion", "\
+motion { STEPS } [--plot [FILE]] [--check] [--rate 144]     alone: agentengine motion \"hold right; step 90\"
+  Single pictures hide a stutter. This plays the steps and looks at every picture that screens of 60 and of 144
+  (--rate) pictures a second would show, also between two ticks. Use it after a change of the camera, of how
+  something moves, or of an animation. Walk, turn and jump in the steps, at least a second each. They play in the
+  game that runs and go on from where it is (`critic` starts games of its own). It tells, with
+  the entity, the tick, the size, the reason and what to do (BAD, a note, or ok):
+    camera     it trembles, leaps without a `step.cut`, or depends on how many pictures are drawn
+    figures    what trembles, leaps, or turns at once
+    feet       how far a foot slides while it stands, in each state of the animator; soles in or above the ground
+    jump       its height, times and curve; whether it floats; how soon after the key it leaves the ground
+    answer     ticks from a key, a stick or a command to the first change that can be seen
+    pictures   which ones would come late at 60 and at 120 a second, and whether the step, the scene or the
+               graphics card took the time. `run --release` first shows it as players have it
+  Pixels are those of the size of the game. A shaking that fades, cuts and stairs are no faults. --plot draws the
+  curves into a PNG, --json has all numbers, and with --check it fails when something is bad, late pictures aside:
+  a line for tests/NAME.play. In a test of cargo: `play.motion(|play| ..)?.check()?`, see `describe Motion`."),
+    ("playtest", "\
+playtest [--time 30s] [--scene NAME] [--seed N] [--jobs N] [--check]
+         [--won \"page == Won\"] [--lost RULE] [--deaths PATH] [--score PATH] [--progress PATH] [--limit 2m]
+         [--games N] [--compare KEY=10,14 | --values] [--keep tests/win.replay]
+  Bots play the game without a window, many times faster than a person. They need nothing from it: they press what
+  it listens to, click its buttons, go back to a moment that promises something new, and go on from there. It tells
+    findings      crashes, errors, ticks that never end or are slow, places and menus without a way out, falls
+                  without an end, a game that cannot be won, commands without an effect, a state that grows
+                  forever, runs that are not deterministic. Each with a script, .x/playtest/1-crash.play, as
+                  short as possible: `agentengine run` it and look
+    seen          what they never came to: things, scenes, pages, commands
+    played        games of a beginner, an average and a good player: how often won, how long, deaths, score
+    map           .x/playtest/map.png: where they were, where they died, where the findings are
+    best game     .x/playtest/best.play: won, or who came farthest. `agentengine run` it and look
+  What counts as won comes from `Game::playtest` (see `describe playtest`), from the options, a PATH of the state
+  with OP and VALUE as for `until`, or is guessed from names. There a game can also tell a bot what to do.
+  --games     only how hard it is: up to N games of each skill, which get most of the time. No looking for mistakes
+  --compare   the same games with other values of a table of the game, such as tune.toml:foe/harm=10,14 (without
+              the file if there is only one) or grades/hard.toml:harm=.., and whether it is more than luck
+  --values    which numbers of the tables matter most for how hard it is
+  --keep      write the best game that was won as a test: a recording, or a script with a name such as win.play
+  --limit     game time after which a game is not won any more
+  --jobs      bots at the same time. Without it half of the processor, so that others can work
+  --check     fail when there is a finding, for a script of your own before a release"),
     ("press", "\
 press KEY [--for N] | hold KEY | release KEY | axis NAME [VALUE] | click X Y [--button right] | type TEXT
-input key NAME down|up | input button NAME down|up | input pointer X Y | input wheel X Y | input text TEXT
-  What a player does. `press` holds the key for N ticks (1), `click` for one. KEY is an action of the game or
-  a key or button: `press jump`, `hold shift`, `press pad south`. `axis right 1` moves an axis until another
-  VALUE from -1 to 1, or none, comes. What is held stays so in `until` and after `load`. `controls`
-  lists what this game uses, `describe keys` all names.
+input key NAME down|up | input button NAME down|up | input pointer X Y | input motion X Y | input wheel X Y |
+input text TEXT
+  What a player does. `press` holds the key for N ticks (1) and `click` for one, and these ticks pass here:
+  `press jump; step 20` is 21 ticks. In a test of cargo `play.press(\"jump\")` lets none pass, only the `step`
+  after it does. So write no script from a test by hand: `play.record(\"tests/way.replay\")?` keeps what was
+  played. KEY is an action of the game or a key or button: `press jump`, `hold shift`, `press pad south`.
+  `axis right 1` moves an axis until another VALUE from -1 to 1, or none, comes. What is held stays so in
+  `until` and after `load`, and `restart` lets go. `input motion 40 0` moves the mouse 40 points to the right,
+  which turns the camera of a `rig` in a game that has captured it. `controls` lists what this game uses,
+  `describe keys` all names.
   Commands (`send`) are more exact; use these to test the input itself."),
     ("act", "\
 ui [WIDGET] | act WIDGET ACTION [VALUE]
   `ui` shows the widgets as text with their paths, `ui menu` only those in `menu`.
   `act menu/start click`, `act settings/volume set 0.5`."),
     ("describe", "describe [NAME]\n  The commands and the state as types with their comments, limits and defaults. NAME asks for one of them,
-  or for a type of the code, such as Step, Frame, World or Physics: its functions with their comments. Also
-  `describe code` (the calls that most games need, as a program), `describe scenes`, `assets`, `sheets`,
-  `effects` and `keys`."),
+  or for a type of the code, such as Step, Frame, World or Physics: its functions with their comments. While no
+  game runs, as during the first build, it answers from the source of the engine, the pieces and the game. Also
+  `describe code` (the calls that most games need, as a program), `describe scenes`, `surfaces`, `assets`,
+  `sheets`, `effects`, `keys`, `dials` and `playtest`."),
     ("save", "\
 save [NAME] | load [NAME]
   The whole state in .x/saves/NAME.state (`quick` without a name), or in a file when NAME is a path."),
+    ("tune", "\
+tune [PATH]                opens a panel with sliders over the game, at an entity, a file or a value
+tune PATH VALUE [--every | --only]     changes a value at once. Nothing is in a file yet
+tune PATH --every | --only             whom it is for, if several entities get it from the same place
+tune --list [PATH]         what can be changed, with limits and comments; without a PATH the dials and the files
+tune --save [--every | --only]         writes each value to where it comes from, and tells file and line
+tune --changes             what was changed, by a person too, and what is not saved. It also answers after the game
+                           has ended (--json: as data, also in .x/tune/changes.json)
+tune --undo [PATH], --redo, --compare (as before, and back), --forget (all), --close
+  A PATH is hero/health/most, tune.toml/jump, effects/dust.toml/emitters/puff/rate, or a prefab for all of it.
+  As a command, `tune` is for a person: a game without a window goes on in one, and it starts one if none runs.
+  In a script it only opens the panel, and `ui tune` and `act tune/...` use it like any page.
+  In the window F1 opens it, or both sticks of a gamepad. F2 gives it the keys, F4 shows how it was before.
+  To ask a person: write the few values worth trying out into dials.toml, call `tune`, and read `tune --changes`:
+      ask = \"Does the jump feel right?\"
+      [[dial]]
+      name = \"Jump height\"
+      path = \"hero/jumper/height\"
+      min = 1
+      max = 6
+  Values that only the code has are named with their line and how it would read. docs/Tuning.md has the rest."),
+    ("player", "\
+player [PATH VALUE]
+  What belongs to the player and not to the state: `player preferences/music 0.5`, `player keys/jump [\"j\"]`,
+  `player kept/level 3`, and null for what it was. The game finds what is kept when it starts, so `scenario
+  start` comes after. In a window it is written into .x/saves/player.profile.json; without one it is forgotten
+  at the end, unless the game runs with --player FILE. `describe profile` tells how a game uses it."),
     ("reload", "reload\n  Reads shaders, tables and scenes again. What has a mistake keeps its old contents, and the mistake is told."),
     ("stats", "\
 stats [PICTURES] [--size WxH]

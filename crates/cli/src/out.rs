@@ -21,18 +21,27 @@ pub struct Context {
     pub until: Instant,
     /// The time that somebody has asked for. Without it a single answer gets less.
     pub timeout: Option<Duration>,
+    /// Whoever has called waits for as long as a game says that it works. Others hang up after a time of their own.
+    pub waits: bool,
     /// Somebody has lost interest.
     pub cancelled: Arc<AtomicBool>,
     /// The answer as text, when it is not printed at once.
     collected: Option<String>,
     /// The pictures of this call.
     pub pictures: Vec<PathBuf>,
+    /// Those that `shot` has taken, with what a sheet writes below them.
+    pub shots: Vec<(String, PathBuf)>,
     /// Whoever read the answers has closed the other end, such as `head`.
     unread: bool,
 }
 
 /// Agents often stop a command after two minutes. It is better to say before that how far it is.
 pub const PATIENCE: Duration = Duration::from_secs(100);
+/// What comes after a build has this long at least, or a build that ends just in time leaves nothing for the game.
+const AFTER_BUILD: Duration = Duration::from_secs(15);
+/// For the critic, who plays a whole game several times. On a busy computer that takes minutes, and nobody gets anything
+/// from half of it.
+pub const LONG: Duration = Duration::from_secs(900);
 /// Enough for a look at a part of a state, and little enough to pay for.
 pub const LINES: usize = 80;
 
@@ -45,9 +54,11 @@ impl Context {
             folder,
             until: Instant::now() + timeout.unwrap_or(patience),
             timeout,
+            waits: false,
             cancelled: Arc::default(),
             collected: None,
             pictures: Vec::new(),
+            shots: Vec::new(),
             unread: false,
         }
     }
@@ -56,6 +67,7 @@ impl Context {
     pub fn part(&self, folder: PathBuf, timeout: Option<Duration>) -> Self {
         let mut part = Self::new(folder, timeout, self.left());
         part.cancelled = self.cancelled.clone();
+        part.waits = self.waits;
         part.game.clone_from(&self.game);
         part
     }
@@ -89,6 +101,20 @@ impl Context {
         } else if !text.is_empty() {
             let most = self.most;
             self.say(&show::cut(text, most, advice).join("\n"));
+        }
+    }
+
+    /// Work that takes long begins, and nobody has said how long it may take.
+    pub fn be_patient(&mut self) {
+        if self.waits && self.timeout.is_none() {
+            self.until = self.until.max(Instant::now() + LONG);
+        }
+    }
+
+    /// It is built, and the game still has to answer.
+    pub fn is_built(&mut self) {
+        if self.timeout.is_none() {
+            self.until = self.until.max(Instant::now() + AFTER_BUILD);
         }
     }
 

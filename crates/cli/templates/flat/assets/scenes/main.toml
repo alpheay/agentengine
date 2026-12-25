@@ -3,7 +3,7 @@
 
 [entities.camera]
 at = [8, 5]
-camera2 = { height = 12, follow = "player", offset = [0, 1.5], smoothing = 0.12, background = "#8ecbe8", limits = { position = [0, 0], size = [43, 16] } }
+camera2 = { height = 12, follow = "player", offset = [0, 1.5], dead_zone = [0, 3], smoothing = 0.12, background = "#8ecbe8", limits = { position = [0, 0], size = [43, 16] } }
 
 [entities.wind]
 sound = { file = "wind", volume = 0.15 }    # Without a place it is as loud everywhere. Music is written the same way.
@@ -38,11 +38,11 @@ cells = { rows = "$plan", legend = { g = "grass", s = "stone", w = "water", P = 
 # A `character2` walks, falls and jumps, and `sounds` lets that be heard. What can be seen of it is made of shapes.
 [entities.player]
 at = { letter = "P", rows = "$plan" }
-character2 = {}
+character2 = { corner = 0.25 }              # So far it slips past an edge that it has only just hit.
 shape2 = { form.capsule = { radius = 0.36, height = 0.96 }, fill = "#e8574a", layer = 2 }
 solid = {}
 sounds = {}
-player = { speed = 6, jump = 9.5 }
+player = { speed = 7, jump = 3.3 }          # `agentengine add move/platformer` has more: walls, ladders, water, a dash.
 [entities.player.parts.eye]
 at = [[-0.12, 0.16], [0.12, 0.16]]
 shape2 = { form.circle = { radius = 0.07 }, fill = "#2b1d1d", layer = 3 }

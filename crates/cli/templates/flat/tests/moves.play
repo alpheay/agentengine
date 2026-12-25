@@ -3,7 +3,16 @@ until world/player/character2/on_ground
 let before = world/player/transform2/position/x
 send walk 1 --for 20
 expect world/player/transform2/position/x > $before
-send jump
-step 10
+send jump --for 15
 expect world/player/transform2/position/y > 3
 until world/player/character2/on_ground
+# With the menu open nothing moves.
+press escape
+step 2
+expect menu
+let before = world/player/transform2/position/x
+send walk 1 --for 20
+expect world/player/transform2/position/x == $before
+act menu/go-on click
+step 2
+expect menu == false

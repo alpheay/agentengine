@@ -5,10 +5,25 @@ A game on Agent Engine. `agentengine help` is one page about the program that bu
 - `src/state.rs`: the state, its commands, one step of the game, and its panels. Everything in the state can be
   seen and set by path.
 - `assets/scenes/*.toml`: what stands where. `assets/prefabs/*.toml`: things that are used more than once.
+- `src/kit.rs`, `src/kit/*.rs`, `kits.toml`: pieces that `agentengine add` has copied into this game.
 - `tests/*.play`: scripts with expectations. `agentengine test` runs them with the tests of cargo.
-- `tests/*.replay`: recordings, made with `agentengine record tests/jump.replay "send jump; step 60"`. They fail when
-  the game does anything else than then. After a change that is wanted, `agentengine record --again` tells what comes
-  out differently, and accepts it.
+- `tests/*.replay`: recordings, made with `agentengine record tests/jump.replay "send jump; step 60"`. They fail when the
+  game does anything else than then. `agentengine record --again` tells what is different, and accepts it. For a way
+  through a level add `--won`: it keeps only a game that is won, and `test` fails as soon as it is not any more.
+  `agentengine test` says how each one ends. `play.record_win("tests/way.replay")?` writes one from a test of cargo.
+
+## What is finished already
+
+Look before you make a character, a camera, a level or a system yourself: `agentengine kits` lists pieces that are
+ready, `agentengine kits sword fight` those that fit, `agentengine kits NAME` tells all about one with the path of its
+picture and the whole games that use it, and `kits --sheet` shows the pictures of all. `agentengine add NAME` copies one
+with what it needs, wires it and tells the lines that use it. From then on it belongs to this game: change it like all
+other code. A scene looks finished sooner with `light/day` and `material/ground`, or others of their groups.
+`agentengine add` alone takes over what is new in the engine, and leaves alone what this game has changed.
+
+How something is done, with the lines to copy and their places: `agentengine recipes` lists the questions, and
+`agentengine recipes an enemy patrols` finds the answer, also by words of Unity, Godot or Unreal such as `coroutine` or
+`NavMeshAgent`. `agentengine recipes unity` is a table of what is what, `agentengine recipes thinking` tells what differs.
 
 ## One round
 
@@ -21,15 +36,34 @@ After a change of the code, the same situation goes on with the new program:
     agentengine restart "step 60; state world/player; shot"
 
 `shot` prints the path of a picture. `inspect` says the same as data, `--overlay names,physics,nav` draws over it what
-cannot be seen, and `sheet game,game+30,game+60` shows several moments in one picture. `sheet effect:fire` shows an
-effect alone over its life, `sheet prefab:crate` a prefab. `inspect` also tells what is heard, from where and how loud,
-and `log` when it began.
+cannot be seen, and `sheet game,game+30,game+60` shows several moments in one picture, `sheet effect:fire` an effect over
+its life, `sheet prefab:crate` a prefab. `inspect` also tells what is heard and how loud, and `log` when it began.
 Try something without keeping it: `agentengine try "set world/player/player/jump 12; send jump; step 30; shot"`.
 
+## Before you call it finished
+
+`agentengine critic` plays the game and tells what players would criticise, such as placeholders, texts that nobody can
+read, silent actions, stiff figures, dead keys or a missing pause, each with its place and a fix. Give it a script that
+shows what you made: `agentengine critic "hold right; step 200; press jump"`.
+Correct what is BAD, then look at the picture it names and answer its questions by eye: it cannot see what is ugly.
+No picture shows a stutter: after a change of the camera, of how something moves or of an animation, run
+`agentengine motion "hold right; step 60; press jump; step 90"`. It finds trembling, sliding feet, floaty jumps and late
+answers, and says what to do. `--plot` draws the curves.
+Before you say that a level or a rule is done, let bots play it for half a minute: `agentengine playtest`. It finds
+crashes, places and menus without a way out, coins that nobody can reach and levels that nobody can win, each with a
+script that shows it, and tells how often a beginner, an average and a good player win. `Game::playtest` in
+`src/state.rs` says what counts as won, and what a player would do where walking around is not enough, such as in a
+fight: `agentengine describe playtest`. `--compare tune.toml:foe/harm=10,14` tells which value is harder.
+Whether it feels right is a question for a person. Write the few values worth trying out into `dials.toml` (`describe
+dials`), run `agentengine tune`, which opens the window with sliders for them, and ask. `agentengine tune --changes`
+tells what the person has changed and saved. F1 in the window opens the same panel with every value of the game.
+
 For players: `cargo run -- --export dist` builds the program with all files, and without the socket or anything else for
-agents. `NOTICES.txt` in it has the licences of others and belongs to the game. On a Mac it is an application with the `title` of the settings, on Windows and Linux a folder. The icon is
-`icon.png` beside this file, a square of 1024 pixels, or one that is made up. Before others can open it without a
-warning, its owner signs it: on a Mac with `codesign --options runtime` and `notarytool`, on Windows with `signtool`.
+agents. `NOTICES.txt` in it has the licences of others and belongs to the game, and so does `CREDITS.md` if there is
+one. On a Mac it is an application with the `title` of the settings, on Windows and Linux a folder. The icon is
+`assets/icon.png`, a square of 1024 pixels, or one that is made up. `shot assets/icon.png --view player --size 512x512`
+makes a first one. Before others can open the game without a warning, its owner signs it: on a Mac with
+`codesign --options runtime` and `notarytool`, on Windows with `signtool`.
 
 ## What needs no code
 
@@ -50,16 +84,22 @@ compiles, and `describe Step` or `describe World` everything of one type.
 - `Step`: `commands`, `tick`, `time` and `seconds` (of one tick); `sound("coin", ()).volume = 0.5`,
   `effect(&mut world, "sparks", at)`, `spawn(&mut world, "crate", "name", at)`, `load_scene(&mut world, "two")`,
   `physics` or `physics2`, `sprite_events`, `cut(entity)` after a jump to another place, `log(json!({"won": 3}))`,
-  `save`, `load`, `quit`.
+  `music("theme.ogg")`, `rumble(0.5, 0.2)`, `save`, `load`, `quit`. `keep("level", 3)` is for the player and in no saved
+  game, and `start.kept("level")` finds it the next time.
 - `World`: `find("door")`, `first::<Door>()`, `all::<Coin>()`, `get`, `get_mut`, `insert`, `remove`, `despawn`,
   and `each::<(&mut Transform2, &Coin)>(|entity, (place, coin)| ..)`.
 - `Controls`: `pressed`, `held`, `released`, `axis`, `vector`. Names come from `settings.bindings`, with the gamepad.
 - `Ui`: containers `panel`, `column`, `row`, `hud`, `modal`; `title`, `label`, `button("Play").clicked()`, `back()`.
   What is said before a widget is for that one: `ui.anchor(Anchor::Top).id("menu").width(300).panel(|ui| ..)`.
-- `View`: a camera that the mouse turns, for the first or the third person. Do not make your own: pictures come between
-  the ticks, and this one is right in all of them. `describe View` has a game with it.
+  `ui.preferences(&Preference::ALL)` and `ui.keys()` are a whole page with settings, see `describe profile`.
+- `Rig`: the camera of a game in space, `rig = { kind = "behind", target = "player" }` in the scene. Do not make your
+  own: pictures come between the ticks, and this one is right in all of them. `describe rig` has its kinds and numbers,
+  `describe Gaze` the two lines for mouse and stick. `View::of(&world).along(walk)` walks as it looks, `Eye::of(&world)`
+  aims where it looks, `step.shake`, `kick`, `punch` and `camera` (to another one) move it.
+- The pointer in space: `input.ground(0.)` is its place on the ground, `input.hit(&physics)` the thing under it.
 - `Tuning<T>`: numbers in a file of their own, which the running game reads again.
-- Tests: `Play::<State>::new(1)?`, then `press`, `hold`, `axis`, `send`, `step`, `until`, `click`, `shows`, `shot`.
+- Tests: `Play::<State>::new(1)?`, then `press`, `hold`, `axis`, `send`, `step`, `until`, `click`, `shows`, `shot`, and
+  `motion(|play| ..)?.check()?`, and the same with `critic`.
 - Numbers: the engine keeps `f32` in its components and counts in `f64`: `v.x()`, `length()`, `v * 2.0`. Let your own
   components have `f64` fields, build with `vec2(x, y)` and `vec3(x, y, z)`, and write `as f32` only into a field of
   the engine. `Vec2::new` takes `f32`.
