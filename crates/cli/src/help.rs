@@ -9,8 +9,7 @@ A round is one call: agentengine restart \"until player/on_floor; send jump; ste
   kits [WORDS]                 finished pieces for games: characters, cameras, levels, systems. Look here before
                                you make one. kits NAME tells all about it, kits --sheet shows their pictures
   add NAME ..                  copy pieces into the game with what they need; without a NAME bring them up to date
-  recipes [WORDS]              how games do it, with the lines to copy: recipes door key, recipes ten things; or in
-                               words of Unity, Godot or Unreal: recipes coroutine
+  recipes [WORDS]              how games do it, with lines to copy: ten things, door key, or in words of Unity
   run [SCRIPT]                 build, start without a window, held at its first tick; replaces the old one
   restart [SCRIPT]             build again and go on from the present state; the old game stays if that fails
   do SCRIPT | FILE | -         steps separated by ; or lines, up to the first that fails. --sheet: all shots in one
@@ -23,6 +22,7 @@ A round is one call: agentengine restart \"until player/on_floor; send jump; ste
   critic [SCRIPT | FILE]       before you call it finished: play it and tell what players would criticise, with
                                places and fixes. Then `motion` for what moves, playtest, and `tune` with a person
   playtest [--time 30s]        bots play the game: crashes, traps, dead ends, what nobody comes to, how hard it is
+  watch [--scene NAME]         a bot plays once and tells what happened, with pictures; --games 8 how often it wins
   wait                         blocks until a call that was not done yet has ended, and prints its answer
   list, log, quit [--all]      what runs here; what happened and was printed; end it
   turn [--long] -- COMMAND     cargo typed by hand, sharing the processors with all who build on this computer
@@ -359,6 +359,23 @@ playtest [--time 30s] [--scene NAME] [--seed N] [--jobs N] [--check]
   --limit     game time after which a game is not won any more
   --jobs      bots at the same time. Without it half of the processor, so that others can work
   --check     fail when there is a finding, for a script of your own before a release"),
+    ("watch", "\
+watch [--scene NAME] [--skill good|average|beginner] [--seed N] [--set PATH=VALUE] [--limit 5m]
+      [--games N] [--time 30s] [--state FILE] [--won RULE] [--lost RULE] [--no-pictures]
+  A bot plays one game, in seconds, and tells it line by line: who is hurt, falls or is beaten, what is taken,
+  doors, waves, pages, what `step.log` says, no way on for some seconds, and the numbers of `Game::playtest`.
+  Each line has its tick, the place, and which numbers have changed. Then
+    play it again   .x/watch/SCENE-SKILL-SEED.play, a script for `run`. Beside it lies the same as a .replay
+    worth a look    the ticks of deaths, hard hits, the end and the like, all in one picture
+  The same seed is the same game again. What to do and what counts the game says in `Game::playtest`, see
+  `describe playtest`: `bot.tell(\"the boss is awake\")` is a line of its own. Without a plan the bot looks
+  around first.
+  --games N   no diary, but how N such games end, for each scene, skill and value: `--scene crypt,halls
+              --skill all --set choice/hero=mage,knight`. With where they die, and the seeds that are worth a diary
+  --set       the state at the first tick, as with the step `set`
+  --time      how long the bots may think. What is not finished then is told
+  --limit     the longest game, in game time
+  `playtest` looks for mistakes instead, and its `--compare` tells whether a value makes a difference."),
     ("press", "\
 press KEY [--for N] | hold KEY | release KEY | axis NAME [VALUE] | click X Y [--button right] | type TEXT
 input key NAME down|up | input button NAME down|up | input pointer X Y | input motion X Y | input wheel X Y |

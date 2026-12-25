@@ -50,7 +50,7 @@ const OTHERWISE: &[(&[&str], &str)] = &[
         "`load` goes back to what `save` kept, `back 5s` by some seconds; `try` puts all back by itself",
     ),
     (&["snapshot"], "`save` keeps the state, and `shot` takes a picture"),
-    (&["watch", "trace", "monitor", "follow"], "`step 60 --watch PATH` shows how a value changes"),
+    (&["trace", "monitor", "follow"], "`step 60 --watch PATH` shows how a value changes"),
     (&["build", "compile"], "`check` shows all mistakes, and `run` and `restart` build by themselves"),
     (&["export", "package", "dist"], "`cargo run -- --export dist` builds the game for players"),
     (&["entities", "world", "tree"], "`state world --depth 1` lists the entities"),

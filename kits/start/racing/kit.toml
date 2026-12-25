@@ -38,7 +38,8 @@ agentengine new my-game --start racing      # Then read AGENTS.md of the new gam
 //   way = "2 straight, right, jump, right, tight left, boost, boxes, wide right, up, 4 straight, down, right"
 // Without any code: tracks, light and rain, drivers (`assets/pilots`), classes and points (`assets/rules.toml`), texts.
 // `dials.toml` has ten values to turn while it runs: `agentengine tune`.
-// `cargo test --release races -- --ignored --nocapture` drives 100 races and tells who won, by how much, and who got stuck.
+// `agentengine watch --scene coast` drives one race and tells it with pictures. `cargo test --release races -- --ignored
+// --nocapture` drives 100 with nobody but the computer: who won, by how much, and who got stuck.
 """
 
 [picture]

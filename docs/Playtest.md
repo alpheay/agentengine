@@ -130,6 +130,59 @@ beginner answers after 14 ticks, a good player after 4. All of them know that an
 the moment in which the hands follow. So the plan of a good player is enough for all three.
 `agentengine describe Bot` has all functions.
 
+## Watch one game
+
+`playtest` tells what is broken and how hard it is. How a level goes, one bot tells that plays it once. This is the first
+level of `agentengine new NAME --start platformer`, after 3 s:
+
+```text
+$ agentengine watch --scene one
+one, a bot that is `good`, seed 1: won in 0:37
+
+    tick   time  place        what                                   numbers
+       0   0:00  2.5, 3.0     begins                                 stars 0, score 0, deaths 0, progress 2.5
+     121   0:02  16.8, 4.7    score 0 -> 4                           progress 20.8
+     449   0:07  52.3, 3.7    level.slime-1 is beaten                progress 52.3
+     655   0:11  68.8, 4.2    hurt by 20                             progress 68.8
+     825   0:14  80.7, 3.0    level.flag-1/respawn/on no -> yes      progress 80.7
+     ..
+    2193   0:37  186.6, 3.0   menus/page game -> end; won            progress 187
+
+Play it again  agentengine run --scene one .x/watch/one-good-1.play
+Worth a look   ticks 449, 655, 825, 1436, 1546, 2193
+               .x/watch/one-good-1.png
+```
+
+The picture shows these ticks side by side, as `film --whole --at` does. The same seed is the same game again, `--skill beginner` plays worse. What a
+line tells comes from `Game::playtest`, from what the game writes with `step.log`, and from the state: health, doors,
+pages, things that come and go, a player who comes no further. What else counts the game says itself:
+
+```rust,ignore
+if self.boss.is_awake() {
+    bot.tell("the boss is awake"); // One line, for as long as it goes on to say so.
+}
+```
+
+`--games 4` tells no diary, but how so many games end, for each scene, skill and value that is named. It says which games
+the time was not enough for, and which value makes no difference:
+
+    agentengine watch --scene crypt,throne --skill all --set choice/hero=knight,mage --games 4 --time 3m
+
+For something late in the game, go there once and keep it: `run "..; save .x/late.state"`, then `watch --state
+.x/late.state`. Without a plan (see above) the bot looks around first, which takes longer and may not lead to the end.
+
+To try one thing by hand a script can look before it acts, and `distance(A, B)` stands where a path does. This one runs
+to the first slime, and jumps where a wall is in the way:
+
+```sh
+agentengine run --scene one '
+axis right 1; step 10
+while distance(level.hero, level.slime-1) > 4 --max 400 {
+  if world/level.hero/platformer/doing = push { press jump --for 16 }
+  step 4
+}'
+```
+
 ## How hard is it
 
 ```text

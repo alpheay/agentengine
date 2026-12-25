@@ -135,10 +135,7 @@ impl<G: Game> Host<G> {
             self.session.step();
         }
         self.tune.stepped(&mut self.session);
-        if let Some(mut film) = self.film.take() {
-            film.after(self);
-            self.film = Some(film);
-        }
+        self.film_now();
         self.take_unseen();
     }
     /// The pictures of the games that were just saved. A test without any picture opens no graphics card for them.

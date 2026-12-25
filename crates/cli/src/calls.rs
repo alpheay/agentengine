@@ -30,7 +30,9 @@ const FAREWELL: Duration = Duration::from_secs(10);
 fn is_long(command: &str, words: &[Word]) -> bool {
     let has = |option: &str| words.iter().any(|word| word.text == option);
     match command {
-        "run" | "restart" | "check" | "test" | "critic" | "playtest" | "replay" => !(has("--help") || has("-h")),
+        "run" | "restart" | "check" | "test" | "critic" | "playtest" | "watch" | "replay" => {
+            !(has("--help") || has("-h"))
+        }
         "record" => has("--again"),
         _ => false,
     }

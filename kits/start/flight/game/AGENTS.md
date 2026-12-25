@@ -27,9 +27,10 @@ How a ship flies is `src/kit/flight.rs`: `agentengine describe flight`. Title, p
    the metres.
 4. Give it a line in `levels` of `assets/menus.toml`, and a picture of it, twice as wide as high:
    `scene NAME; until race/clock > 1; shot assets/sprites/courses/NAME.png --eye X,Y,Z --target X,Y,Z --size 480x240`.
-5. `COURSE=NAME cargo test courses -- --ignored --nocapture` races on it in all classes, as a beginner, an average and a
-   good player with keys. It tells their places, how far behind the others are, missed rings and crashes. As it is, a
-   beginner comes in close behind as a Cadet, a good player wins as a Pilot, and as an Ace only without a mistake.
+5. `agentengine watch --scene NAME --set race/class=1` lets a bot fly it once and tells what happens, with pictures.
+   `agentengine watch --scene NAME --skill all --set race/class=0,1,2 --games 2 --time 1m` tells who wins in which class, in
+   how many seconds, with how many missed rings and crashes. As it is, a beginner wins now and then as a Cadet and never
+   as an Ace, an average player nearly always as a Cadet, and a good one in all classes.
    Look at `rivals` and `band` in `assets/rules.toml` if that changes.
 
 A thing that moves is a part with `slides = { by = [0, -7, 0], seconds = 4.4 }`, such as in

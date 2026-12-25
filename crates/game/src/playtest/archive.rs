@@ -4,12 +4,12 @@ use super::moves::Move;
 use super::policy::is_menu;
 use super::runner::{Moment, Runner, Usable};
 use super::sense::{Code, Facts, Id};
+use super::{HashMap, HashSet};
 use crate::bot::Said;
 use crate::controls::Heard;
 use crate::game::Game;
 use agentengine_core::{Aabb, Vec3};
 use agentengine_world::Random;
-use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 /// What a bot sees at one moment.
@@ -257,13 +257,13 @@ impl<G: Game> Archive<G> {
         let mut archive = Self {
             grid: Arc::default(),
             cells: Vec::new(),
-            by_key: HashMap::new(),
+            by_key: HashMap::default(),
             roots: vec![Vec::new(); roots.len()],
-            edges: HashMap::new(),
+            edges: HashMap::default(),
             facts: Vec::new(),
-            modes: HashMap::new(),
+            modes: HashMap::default(),
             spots: Vec::new(),
-            by_spot: HashMap::new(),
+            by_spot: HashMap::default(),
             visits: 0,
             last_new: 0,
             last_best: 0,

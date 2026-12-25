@@ -500,6 +500,13 @@ fn command(name: &str, args: &Value) -> Result<(String, Vec<Word>)> {
             words.extend(text("name").map(|name| name.as_str().into()));
             "test".into()
         }
+        "watch" => {
+            for key in ["scene", "skill", "seed", "limit", "games", "time"] {
+                option(&mut words, &format!("--{key}"), text(key));
+            }
+            list("set").into_iter().for_each(|one| option(&mut words, "--set", Some(one)));
+            "watch".into()
+        }
         _ => return Err(Problem::usage(format!("there is no tool `{name}`"))),
     };
     Ok((command, words))
@@ -668,6 +675,16 @@ fn tools(commands: &str) -> Value {
             "accept": text("Instead, after a wanted change: a recording such as tests/jump.replay, or `all`. Tells what comes out differently, and takes that as right from now on"),
             "folder": folder,
         })),
+        tool("watch", "A bot plays one game in seconds and tells it as a diary: who is hurt, falls or is beaten, what is taken, doors, waves, pages, the end, each with its tick, its place and the numbers that have changed. Comes with a picture of the moments that matter and a script that plays the same again. The way to see what a change of a level or a number does.".into(), false, &[], json!({
+            "scene": text("Where it begins. The usual start without it"),
+            "skill": text("beginner, average or good, which it is without it"),
+            "seed": number("Another number is another game, and the same one is the same game again"),
+            "set": list("string", "The state at the first tick, such as `choice/hero=mage`"),
+            "limit": text("The longest game in game time, such as 2m. 5m without it"),
+            "games": number("Instead of a diary: how so many games end, for each scene, skill and value. `scene` and `skill` can be lists then, such as `crypt,halls` and `all`, and values too: `choice/hero=mage,knight`"),
+            "time": text("How long the bots may think, such as 1m. 30s without it"),
+            "folder": folder,
+        })),
     ])
 }
 
@@ -788,6 +805,10 @@ mod tests {
         assert_eq!(line("kits", json!({"add": ["a/b", "c"], "force": true})), "add|--force|a/b|c");
         assert_eq!(line("kits", json!({"update": true})), "add");
         assert_eq!(line("recipes", json!({"words": "door key"})), "recipes|door|key");
+        assert_eq!(
+            line("watch", json!({"scene": "crypt", "seed": 3, "set": ["choice/hero=mage", "gold=5"]})),
+            "watch|--scene|crypt|--seed|3|--set|choice/hero=mage|--set|gold=5"
+        );
         assert_eq!(
             line("game", json!({"action": "new", "name": "hold", "start": "shooter"})),
             "new|hold|--start|shooter"

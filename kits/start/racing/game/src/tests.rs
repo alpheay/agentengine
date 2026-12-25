@@ -1,15 +1,14 @@
-//! What has to stay true, and three tools for whoever changes the numbers of `assets/rules.toml`, a car or a track. They
-//! take a minute or more: `cargo test --release fair -- --ignored --nocapture`, and the same with `hands` or `races`.
+//! What has to stay true, and two tools for whoever changes the numbers of `assets/rules.toml`, a car or a track. They
+//! take a minute or more: `cargo test --release fair -- --ignored --nocapture`, and the same with `races`.
 #![cfg(test)]
-use super::bots;
 use super::pages::is_open;
 use super::race::{self, Entrant, Mode, RULES, Race};
 use super::state::{Choice, Command, PODIUM, Score, State};
-use crate::kit::car::{Car, Wish};
+use crate::kit::car::Car;
 use crate::kit::driver::{Driver, Racer};
 use crate::kit::menus;
 use agentengine_game::prelude::*;
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 
 /// On the grid of a track, right before the lights.
 fn enter(seed: u64, track: &str, class: usize, mode: Mode, pilot: &str) -> Result<(Play<State>, Entity)> {
@@ -181,50 +180,6 @@ fn fair() -> Result<()> {
     Ok(())
 }
 
-/// Somebody at the wheel who drives as `src/bots.rs` says, sees all some ticks later and decides only every few ticks: a
-/// good player and one who is new. `TRACK=coast` tries only that one.
-#[test]
-#[ignore = "a tool"]
-fn hands() -> Result<()> {
-    for (class, about) in RULES.classes.iter().enumerate() {
-        for track in only() {
-            for (who, late, every) in [("good", 4, 8), ("new", 9, 11)] {
-                let (mut play, player) = enter(3, &track, class, Mode::Cup, "oobi")?;
-                let mut wishes = VecDeque::from(vec![Wish::default(); late]);
-                for tick in 0..60 * 240 {
-                    let game = play.game();
-                    if game.race.is_over() {
-                        break;
-                    }
-                    let last = wishes.back().copied().unwrap_or_default();
-                    wishes.push_back(if tick % every == 0 { bots::drive(game, player) } else { last });
-                    let wish = wishes.pop_front().unwrap_or_default();
-                    let uses = wish.steer.abs() < 0.3
-                        && game.world.get::<Entrant>(player).is_some_and(|own| own.item.is_some());
-                    play.axis("steer", wish.steer.into()).axis("gas", wish.gas.into());
-                    if wish.drift {
-                        play.hold("drift")
-                    } else {
-                        play.release("drift")
-                    };
-                    if uses {
-                        play.press("item");
-                    }
-                    play.step(1);
-                }
-                let race = &play.game().race;
-                let mine = race.results.iter().find(|line| line.player).map_or(999., |line| line.seconds);
-                let first = race.results.first().map_or(0., |line| line.seconds);
-                println!(
-                    "{:7} {track:7} {who:4} {}. in {mine:6.2} s, the first in {first:6.2}",
-                    about.name,
-                    race.place()
-                );
-            }
-        }
-    }
-    Ok(())
-}
 fn only() -> Vec<String> {
     let only = std::env::var("TRACK").unwrap_or_default();
     RULES.tracks.iter().map(|own| own.scene.clone()).filter(|own| only.is_empty() || *own == only).collect()

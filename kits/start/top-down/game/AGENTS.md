@@ -47,7 +47,9 @@ night has no end, only a best result.
 ## All is well when
 
     # The fourth night alone, with somebody who plays it:
-    agentengine run --scene valley "step 20; press 2; step 1; set run/night 4; set run/ticks 4200; set run/pilot 15; step 1500; shot"
+    agentengine run --scene valley "step 20; press 2; step 1; set run/night 4; set run/ticks 4200; save .x/night-4.state"
+    agentengine watch --state .x/night-4.state --limit 2m               # as a diary, with pictures of what counts
+    agentengine watch --state .x/night-4.state --limit 2m --games 8     # and how often it goes well
     agentengine test                                    # each night can be survived, saves, recordings
     agentengine playtest --limit 5m                     # bots: crashes, dead ends, how hard it is
     agentengine critic tests/tour.play                  # what players would criticise, on all pages

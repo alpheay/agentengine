@@ -144,6 +144,7 @@ pub struct Moment<G: Game> {
     pub(crate) seed: u64,
     /// In a lock, because what the game asks of them is written down in a cell.
     controls: std::sync::Mutex<Controls>,
+    aimed: Option<Eye>,
     saves: Saves,
 }
 
@@ -177,7 +178,7 @@ pub(crate) struct Session<G: Game> {
     /// The same for the drawing of sprites and of figures.
     pub past: Past,
     /// Where the camera was when no picture had shown it.
-    aimed: Option<Eye>,
+    pub(crate) aimed: Option<Eye>,
     pub poses: Poses,
     pub smooth: bool,
     /// Where the particles come from.
@@ -911,6 +912,7 @@ impl<G: Game> Session<G> {
             tick: self.tick,
             seed: self.seed,
             controls: std::sync::Mutex::new(self.controls.clone()),
+            aimed: self.aimed,
             saves: self.saves.borrow().kept(),
         }
     }
@@ -925,6 +927,7 @@ impl<G: Game> Session<G> {
         if let Ok(controls) = moment.controls.lock() {
             self.controls.clone_from(&controls);
         }
+        self.aimed = moment.aimed;
         self.saves = shared(moment.saves.clone());
         self.unseen.clear();
         self.edited();
