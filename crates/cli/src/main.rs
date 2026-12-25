@@ -392,7 +392,9 @@ fn record(context: &mut Context, mut args: Args) -> Result<()> {
     }
     // A script that says how its game starts gets such a game, as in `test`.
     let built = compile::build(context, &[])?;
-    let options: Vec<String> = options.into_iter().map(|word| word.text).collect();
+    // Without a window it is held at its first tick.
+    let options: Vec<String> =
+        ["--headless".into()].into_iter().chain(options.into_iter().map(|word| word.text)).collect();
     let mut game = launch::aside(context, &built, &options)?;
     // The recording belongs to the project and not to the folder of this game, which is removed.
     game.game.root = built.root.clone();

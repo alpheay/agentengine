@@ -292,7 +292,7 @@ fn recordings_and_scripts_are_tests() {
     says(&game.good(&["replay", "tests/jump.replay"]), &["the recording agrees", "61"]);
     // Its first line is `start --scene arena`, so it gets a game of its own and the one that runs stays where it is.
     let said = game.good(&["record", "falls.replay", "tests/falls.play"]);
-    says(&said, &["recording from tick 0", "falls.replay: neither won nor lost at its end"]);
+    says(&said, &["tick 54 after 54 steps", "3 expectations hold", "neither won nor lost at its end, tick 84"]);
     says(&game.good(&["replay", "falls.replay"]), &["the recording agrees"]);
     game.good(&["step"]);
     game.good(&["record", "other.replay", "send push 1; step 5"]);
