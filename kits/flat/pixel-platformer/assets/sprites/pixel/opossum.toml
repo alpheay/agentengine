@@ -1,0 +1,34 @@
+# An opossum. It runs, and `die` is a cloud. It looks to the right, and its origin is the ground.
+pixels_per_unit = 16
+
+clips.idle = { frames = ["run-1"], fps = 4, mode = "loop" }
+clips.walk = { frames = ["run-0", "run-1", "run-2", "run-3", "run-4", "run-5"], fps = 10, mode = "loop" }
+clips.hurt = { frames = ["run-3", "run-3"], fps = 8, mode = "once" }
+clips.die = { frames = ["puff-0", "puff-1", "puff-2", "puff-3", "puff-4", "none"], fps = 14, mode = "once" }
+
+[frames]
+none = [37, 65, 1, 1]
+puff-0 = [107, 0, 31, 31]
+puff-1 = [138, 0, 30, 28]
+puff-2 = [73, 0, 34, 34]
+puff-3 = [36, 0, 37, 36]
+puff-4 = [0, 0, 36, 39]
+run-0 = [0, 39, 30, 26]
+run-1 = [63, 39, 31, 23]
+run-2 = [94, 39, 34, 21]
+run-3 = [128, 39, 37, 21]
+run-4 = [0, 65, 37, 21]
+run-5 = [30, 39, 33, 24]
+
+[pivots]
+puff-0 = [0.516129, 0.258065]
+puff-1 = [0.533333, 0.214286]
+puff-2 = [0.529412, 0.294118]
+puff-3 = [0.513514, 0.305556]
+puff-4 = [0.500000, 0.307692]
+run-0 = [0.400000, -0.038462]
+run-1 = [0.419355, 0.000000]
+run-2 = [0.470588, 0.000000]
+run-3 = [0.513514, 0.000000]
+run-4 = [0.513514, 0.000000]
+run-5 = [0.454545, 0.000000]

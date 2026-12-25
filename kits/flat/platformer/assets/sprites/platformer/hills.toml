@@ -1,0 +1,9 @@
+# Green hills. Each part is 1024 pixels wide, goes on at its sides, and has the colour of its lower end below it.
+pixels_per_unit = 102.4
+filter = "smooth"
+pivot = [0.5, 0]
+
+[frames]
+near = [0, 0, 1024, 432]
+middle = [0, 432, 1024, 412]
+far = [0, 844, 1024, 492]

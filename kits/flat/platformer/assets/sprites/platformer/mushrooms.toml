@@ -1,0 +1,9 @@
+# Red earth with great mushrooms. Each part is 1024 pixels wide, goes on at its sides, and has the colour of its lower end below it.
+pixels_per_unit = 102.4
+filter = "smooth"
+pivot = [0.5, 0]
+
+[frames]
+near = [0, 0, 1024, 648]
+middle = [0, 648, 1024, 632]
+far = [0, 1280, 1024, 596]

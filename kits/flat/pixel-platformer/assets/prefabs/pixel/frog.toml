@@ -1,0 +1,6 @@
+# A frog. Clips: idle walk (small hops on the spot) jump fall land hurt die. Its origin is the ground.
+spawned = true
+sprite = { image = "sprites/pixel/frog.webp", layer = 4, lighting = "unlit" }     # Seen in the dark too, without a lamp.
+sprite_animation = { clip = "idle" }
+character2 = { gravity = 40 }
+collider2 = { shape.box.size = [1.1, 1], offset = [0, 0.5], friction = 0 }

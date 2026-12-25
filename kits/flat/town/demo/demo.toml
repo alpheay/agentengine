@@ -1,0 +1,153 @@
+# A village out of two plans: `land` is the ground, and `stands` has what is on it, by a letter for each kind.
+[values]
+land = '''
+,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,#,,,,,,##,,,,,,,,,,,,,,,,,,,
+,,,,,#,,,,,,#,,,,,,##,,,,#,,,,,,,,#,,,,,
+,,,,,#,,,,,,#,,,,,,##,,,,#,,,,,,,,#,,,,,
+#######################################,
+#######################################,
+,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,##,,,~~~~~~~~~~~,,,,,
+,,,,,,,,,,,,,,,,,,,##,,~~~~~~~~~~~~~~,,,
+,,,,,,,,,,,,,,,,,,,###=====~~~~~~~~~~,,,
+,,,,,,,,,,,,,,,,,,,##,,~~~~~~~~~~~~~~,,,
+,,,,,,,,,,,,,,,,,,,##,,,~~~~~~~~~~~~,,,,
+,,,,,,,,,,,,,,,,,,,##,,,,,~~~~~~~~,,,,,,
+,,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,,,,,,,,,
+'''
+stands = '''
+G...G...G...G..T......G...G...G...G...G.
+........................................
+O..O...O.................C.......O....O.
+........................................
+........................................
+....h.......H....u...................O..
+.........d......t.......I....d...F......
+.......d......d.........................
+........................................
+........................................
+.O......d...c.........d..d...........C..
+........................................
+..........S..Z.......................d..
+......................................O.
+ffffffffff.........u.d...............u..
+f........f............................d.
+f........f...d...s.s....................
+ffffffffff.......s.s.O............O.....
+'''
+
+[entities.camera]
+at = [20, 9.4]
+camera2 = { height = 11.25, background = "#aabd3e", pixel_perfect = "snap" }
+
+[entities.land]
+solid = {}                             # For the water and the fences.
+[entities.land.tilemap]
+sets = ["sprites/town/tiles.webp"]
+[[entities.land.tilemap.layers]]
+cells = { at = [0, 0], rows = "$land", legend = { "," = "grass", "#" = "path", "~" = "water", "=" = "dock" } }
+[[entities.land.tilemap.layers]]       # Fences and plants: who stands lower is before them.
+layer = 2
+by_y = true
+cells = { at = [0, 0], rows = "$stands", legend = { f = "fence", d = "daisy", s = "sunflower", t = "tuft", u = "poppy", c = "stones", "*" = "." } }
+
+[entities.grove]
+prefab = "town/grove-pine"
+at = { letter = "G", rows = "$stands", corner = [0.5, -0.5] }
+[entities.oak]
+prefab = "town/oak"
+at = { letter = "O", rows = "$stands", corner = [0, -0.5] }
+[entities.cherry]
+prefab = "town/cherry"
+at = { letter = "C", rows = "$stands", corner = [0, -0.5] }
+[entities.tree]
+prefab = "town/tree"
+at = { letter = "T", rows = "$stands", corner = [0.5, -0.5] }
+[entities.house]
+prefab = "town/house"
+at = { letter = "H", rows = "$stands", corner = [1, -0.5] }
+[entities.inn]
+prefab = "town/inn"
+at = { letter = "I", rows = "$stands", corner = [1.5, -0.5] }
+[entities.dojo]
+prefab = "town/dojo"
+at = { letter = "h", rows = "$stands", corner = [1, -0.5] }
+[entities.smithy]
+prefab = "town/smithy"
+at = { letter = "F", rows = "$stands", corner = [1, -0.5] }
+[entities.stall]
+prefab = "town/stall"
+at = { letter = "S", rows = "$stands", corner = [1, -0.5] }
+[entities.stall-2]
+prefab = "town/stall-2"
+at = { letter = "Z", rows = "$stands", corner = [1, -0.5] }
+[entities.player]
+prefab = "town/ninja"
+at = [17.2, 8.7]
+sprite_animation.clip = "walk-side"
+[entities.dog]
+prefab = "town/dog"
+at = [15.9, 8.5]
+sprite_animation.clip = "run"
+[entities.mother]
+prefab = "town/mother"
+at = [23.4, 9.2]
+sprite_animation.clip = "idle-side"
+sprite.flip_x = true
+[entities.boy]
+prefab = "town/boy"
+at = [21.2, 8.3]
+sprite_animation.clip = "run-side"
+[entities.old-man]
+prefab = "town/old-man"
+at = [14.6, 10.9]
+[entities.princess]
+prefab = "town/princess"
+at = [20.1, 11.2]
+sprite_animation.clip = "walk-down"
+[entities.hunter]
+prefab = "town/hunter"
+at = [26.3, 4.5]
+sprite_animation.clip = "idle-side"
+[entities.monk]
+prefab = "town/monk"
+at = [28.4, 10.5]
+[entities.merchant]
+prefab = "town/grandpa"
+at = [11.5, 6.3]
+[entities.merchant-2]
+prefab = "town/girl"
+at = [14.5, 6.3]
+[entities.cow]
+prefab = "town/cow"
+at = [[3.2, 2.2], [6.6, 1.6]]
+[entities.hen]
+prefab = "town/chicken"
+at = [[16.9, 6.9], [16.2, 6.2], [6.8, 3.0]]
+[entities.cat]
+prefab = "town/cat"
+at = [24.9, 11.4]
+sprite.flip_x = true
+[entities.gate]
+prefab = "town/gate"
+at = [20, 13.2]
+[entities.lamp]
+at = [[17.9, 13.0], [22.1, 13.0]]
+sprite = { image = "sprites/town/things.webp", frame = "statue-frog", layer = 2, by_y = true }
+[entities.goods]
+at = [[12.4, 4.55]]
+sprite = { image = "sprites/town/things.webp", frame = "barrel-apples", layer = 2, by_y = true }
+[entities.box]
+at = [[11.4, 4.5], [15.4, 4.5]]
+sprite = { image = "sprites/town/things.webp", frame = "box-greens", layer = 2, by_y = true }
+[entities.fish]
+at = [[14.4, 4.55]]
+sprite = { image = "sprites/town/things.webp", frame = "barrel-fish", layer = 2, by_y = true }
+[entities.sign]
+at = [[18.4, 7.1]]
+sprite = { image = "sprites/town/things.webp", frame = "sign", layer = 2, by_y = true }

@@ -1,0 +1,6 @@
+# A block that sleeps until somebody is below it. Its origin is its middle. Clips: idle sleep wake fall land.
+spawned = true
+sprite = { image = "sprites/platformer/crusher.webp", layer = 4 }
+sprite_animation = { clip = "sleep" }
+body2 = { kind = "kinematic" }
+collider2 = { shape.box.size = [1, 1] }

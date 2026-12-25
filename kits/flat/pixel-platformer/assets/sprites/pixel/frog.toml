@@ -1,0 +1,39 @@
+# A frog that blows up its throat, and leaps. It looks to the right, and its origin is the ground.
+pixels_per_unit = 16
+
+clips.idle = { frames = ["sit-0", "sit-0", "sit-0", "sit-0", "sit-0", "sit-0", "sit-0", "sit-0", "sit-1", "sit-2", "sit-2", "sit-3"], fps = 8, mode = "loop" }
+clips.walk = { frames = ["leap-0", "leap-0", "leap-0", "leap-1", "leap-1", "leap-2", "leap-2", "leap-0"], fps = 8, mode = "loop" }
+clips.jump = { frames = ["leap-0", "leap-1"], fps = 12, mode = "once" }
+clips.fall = { frames = ["leap-2"], fps = 8, mode = "loop" }
+clips.land = { frames = ["leap-0"], fps = 8, mode = "once" }
+clips.hurt = { frames = ["leap-2", "leap-2"], fps = 8, mode = "once" }
+clips.die = { frames = ["puff-0", "puff-1", "puff-2", "puff-3", "puff-4", "none"], fps = 14, mode = "once" }
+
+[frames]
+leap-0 = [125, 39, 28, 20]
+leap-1 = [143, 0, 35, 31]
+leap-2 = [107, 0, 36, 33]
+none = [153, 39, 1, 1]
+puff-0 = [0, 39, 31, 31]
+puff-1 = [31, 39, 30, 28]
+puff-2 = [73, 0, 34, 34]
+puff-3 = [36, 0, 37, 36]
+puff-4 = [0, 0, 36, 39]
+sit-0 = [125, 39, 28, 20]
+sit-1 = [94, 39, 31, 21]
+sit-2 = [61, 39, 33, 22]
+sit-3 = [94, 39, 31, 21]
+
+[pivots]
+leap-0 = [0.464286, 0.000000]
+leap-1 = [0.514286, 0.161290]
+leap-2 = [0.472222, 0.151515]
+puff-0 = [0.516129, 0.225806]
+puff-1 = [0.533333, 0.178571]
+puff-2 = [0.529412, 0.264706]
+puff-3 = [0.513514, 0.277778]
+puff-4 = [0.500000, 0.282051]
+sit-0 = [0.464286, 0.000000]
+sit-1 = [0.451613, 0.000000]
+sit-2 = [0.454545, 0.000000]
+sit-3 = [0.451613, 0.000000]

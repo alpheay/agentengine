@@ -1,0 +1,324 @@
+# What a platformer has besides its ground, 128 pixels for each unit. A sprite shows a part by its name, as in
+# `sprite = { image = "sprites/platformer/things.webp", frame = "gem-red" }`, and moves with a clip, such as `coin-gold`.
+# The place of a sprite is the middle of its picture: `pivot = [0.5, 0.07]` lets a cactus or a rock stand on it.
+# In a tile map, the names of the terrains below are tiles: `rows` with a legend of `S = "1:spikes"`.
+pixels_per_unit = 128
+filter = "smooth"
+terrains.ladder-top = { kind = "one", tiles = ["ladder-top"], tags = ["ladder"] }
+terrains.ladder = { kind = "one", tiles = ["ladder"], tags = ["ladder"] }
+terrains.ladder-foot = { kind = "one", tiles = ["ladder-foot"], tags = ["ladder"] }
+terrains.chain = { kind = "one", tiles = ["chain"], tags = ["ladder"] }
+terrains.rope = { kind = "one", tiles = ["rope"], tags = ["ladder"] }
+terrains.rope-top = { kind = "one", tiles = ["rope-top"], tags = ["ladder"] }
+terrains.box = { kind = "one", tiles = ["box"], tags = ["solid"] }
+terrains.box-coin = { kind = "one", tiles = ["box-coin"], tags = ["solid"] }
+terrains.box-coin-on = { kind = "one", tiles = ["box-coin-on"], tags = ["solid"] }
+terrains.box-alert = { kind = "one", tiles = ["box-alert"], tags = ["solid"] }
+terrains.box-alert-on = { kind = "one", tiles = ["box-alert-on"], tags = ["solid"] }
+terrains.box-plank = { kind = "one", tiles = ["box-plank"], tags = ["solid"] }
+terrains.box-planks = { kind = "one", tiles = ["box-planks"], tags = ["solid"] }
+terrains.box-dark = { kind = "one", tiles = ["box-dark"], tags = ["solid"] }
+terrains.box-glow = { kind = "one", tiles = ["box-glow"], tags = ["solid"] }
+terrains.bricks = { kind = "one", tiles = ["bricks"], tags = ["solid"] }
+terrains.bricks-grey = { kind = "one", tiles = ["bricks-grey"], tags = ["solid"] }
+terrains.block-blue = { kind = "one", tiles = ["block-blue"], tags = ["solid"] }
+terrains.block-green = { kind = "one", tiles = ["block-green"], tags = ["solid"] }
+terrains.block-red = { kind = "one", tiles = ["block-red"], tags = ["solid"] }
+terrains.block-yellow = { kind = "one", tiles = ["block-yellow"], tags = ["solid"] }
+terrains.block-spikes = { kind = "one", tiles = ["block-spikes"], tags = ["solid"] }
+terrains.lock-blue = { kind = "one", tiles = ["lock-blue"], tags = ["solid"] }
+terrains.lock-green = { kind = "one", tiles = ["lock-green"], tags = ["solid"] }
+terrains.lock-red = { kind = "one", tiles = ["lock-red"], tags = ["solid"] }
+terrains.lock-yellow = { kind = "one", tiles = ["lock-yellow"], tags = ["solid"] }
+terrains.bridge = { kind = "one", tiles = ["bridge"], tags = ["solid"] }
+terrains.bridge-logs = { kind = "one", tiles = ["bridge-logs"], tags = ["solid"] }
+terrains.spikes = { kind = "one", tiles = ["spikes"], tags = ["spikes"] }
+terrains.water-top = { kind = "one", tiles = ["water-top-00"], tags = ["water"] }
+terrains.water = { kind = "one", tiles = ["water-00"], tags = ["water"] }
+terrains.lava-top = { kind = "one", tiles = ["lava-top-00"], tags = ["lava"] }
+terrains.lava = { kind = "one", tiles = ["lava-00"], tags = ["lava"] }
+terrains.weight = { kind = "one", tiles = ["weight"] }
+terrains.window = { kind = "one", tiles = ["window"] }
+terrains.fence = { kind = "one", tiles = ["fence"] }
+terrains.fence-broken = { kind = "one", tiles = ["fence-broken"] }
+terrains.hill = { kind = "one", tiles = ["hill"] }
+terrains.hill-top = { kind = "one", tiles = ["hill-top"] }
+terrains.hill-smile = { kind = "one", tiles = ["hill-smile"] }
+terrains.rock = { kind = "one", tiles = ["rock"] }
+terrains.snow-heap = { kind = "one", tiles = ["snow-heap"] }
+terrains.bush = { kind = "one", tiles = ["bush"] }
+terrains.cactus = { kind = "one", tiles = ["cactus"] }
+terrains.grass = { kind = "one", tiles = ["grass"] }
+terrains.grass-purple = { kind = "one", tiles = ["grass-purple"] }
+terrains.mushroom = { kind = "one", tiles = ["mushroom"] }
+terrains.mushroom-red = { kind = "one", tiles = ["mushroom-red"] }
+terrains.sign = { kind = "one", tiles = ["sign"] }
+terrains.sign-exit = { kind = "one", tiles = ["sign-exit"] }
+terrains.sign-left = { kind = "one", tiles = ["sign-left"] }
+terrains.sign-right = { kind = "one", tiles = ["sign-right"] }
+terrains.gem-blue = { kind = "one", tiles = ["gem-blue"] }
+terrains.gem-green = { kind = "one", tiles = ["gem-green"] }
+terrains.gem-red = { kind = "one", tiles = ["gem-red"] }
+terrains.gem-yellow = { kind = "one", tiles = ["gem-yellow"] }
+terrains.key-blue = { kind = "one", tiles = ["key-blue"] }
+terrains.key-green = { kind = "one", tiles = ["key-green"] }
+terrains.key-red = { kind = "one", tiles = ["key-red"] }
+terrains.key-yellow = { kind = "one", tiles = ["key-yellow"] }
+terrains.heart = { kind = "one", tiles = ["heart"] }
+terrains.star = { kind = "one", tiles = ["star"] }
+terrains.bomb = { kind = "one", tiles = ["bomb"] }
+terrains.bomb-flash = { kind = "one", tiles = ["bomb-flash"] }
+terrains.fireball = { kind = "one", tiles = ["fireball"] }
+terrains.lever-left = { kind = "one", tiles = ["lever-left"] }
+terrains.lever = { kind = "one", tiles = ["lever"] }
+terrains.lever-right = { kind = "one", tiles = ["lever-right"] }
+terrains.torch-off = { kind = "one", tiles = ["torch-off"] }
+terrains.switch-blue = { kind = "one", tiles = ["switch-blue"] }
+terrains.switch-blue-down = { kind = "one", tiles = ["switch-blue-down"] }
+terrains.switch-green = { kind = "one", tiles = ["switch-green"] }
+terrains.switch-green-down = { kind = "one", tiles = ["switch-green-down"] }
+terrains.switch-red = { kind = "one", tiles = ["switch-red"] }
+terrains.switch-red-down = { kind = "one", tiles = ["switch-red-down"] }
+terrains.switch-yellow = { kind = "one", tiles = ["switch-yellow"] }
+terrains.switch-yellow-down = { kind = "one", tiles = ["switch-yellow-down"] }
+terrains.flag-off = { kind = "one", tiles = ["flag-off"] }
+
+moving = { 205 = "water-top", 193 = "water", 132 = "lava-top", 120 = "lava" }
+
+clips.door = { frames = "47-53", fps = 16, mode = "once" }
+clips.coin-gold = { frames = "31-38", fps = 12, mode = "loop" }
+clips.coin-silver = { frames = "39-46", fps = 12, mode = "loop" }
+clips.coin-bronze = { frames = "23-30", fps = 12, mode = "loop" }
+clips.water-top = { frames = "205-216", fps = 8, mode = "loop" }
+clips.water = { frames = "193-204", fps = 8, mode = "loop" }
+clips.lava-top = { frames = "132-143", fps = 5, mode = "loop" }
+clips.lava = { frames = "120-131", fps = 5, mode = "loop" }
+clips.flag-red = { frames = "74-81", fps = 12, mode = "loop" }
+clips.flag-blue = { frames = "57-64", fps = 12, mode = "loop" }
+clips.flag-green = { frames = "65-72", fps = 12, mode = "loop" }
+clips.flag-yellow = { frames = "82-89", fps = 12, mode = "loop" }
+clips.torch = { frames = "184-191", fps = 14, mode = "loop" }
+clips.spring = { frames = "167-171, 171-174, 166", fps = 30, mode = "once" }
+clips.door-shut = { frames = "53-47", fps = 16, mode = "once" }
+clips.bomb = { frames = "5-6", fps = 8, mode = "loop" }
+
+[frames]
+block-blue = [896, 0, 128, 128]
+block-green = [1024, 0, 128, 128]
+block-red = [1152, 0, 128, 128]
+block-spikes = [1280, 0, 128, 128]
+block-yellow = [1408, 0, 128, 128]
+bomb = [1536, 0, 128, 128]
+bomb-flash = [1664, 0, 128, 128]
+box = [1792, 0, 128, 128]
+box-alert = [1920, 0, 128, 128]
+box-alert-on = [0, 256, 128, 128]
+box-coin = [128, 256, 128, 128]
+box-coin-on = [256, 256, 128, 128]
+box-dark = [384, 256, 128, 128]
+box-glow = [512, 256, 128, 128]
+box-plank = [640, 256, 128, 128]
+box-planks = [768, 256, 128, 128]
+bricks = [896, 256, 128, 128]
+bricks-grey = [1024, 256, 128, 128]
+bridge = [1152, 256, 128, 128]
+bridge-logs = [1280, 256, 128, 128]
+bush = [1408, 256, 128, 128]
+cactus = [1536, 256, 128, 128]
+chain = [1664, 256, 128, 128]
+coin-bronze-00 = [1792, 256, 128, 128]
+coin-bronze-01 = [1920, 256, 128, 128]
+coin-bronze-02 = [0, 384, 128, 128]
+coin-bronze-03 = [128, 384, 128, 128]
+coin-bronze-04 = [256, 384, 128, 128]
+coin-bronze-05 = [384, 384, 128, 128]
+coin-bronze-06 = [512, 384, 128, 128]
+coin-bronze-07 = [640, 384, 128, 128]
+coin-gold-00 = [768, 384, 128, 128]
+coin-gold-01 = [896, 384, 128, 128]
+coin-gold-02 = [1024, 384, 128, 128]
+coin-gold-03 = [1152, 384, 128, 128]
+coin-gold-04 = [1280, 384, 128, 128]
+coin-gold-05 = [1408, 384, 128, 128]
+coin-gold-06 = [1536, 384, 128, 128]
+coin-gold-07 = [1664, 384, 128, 128]
+coin-silver-00 = [1792, 384, 128, 128]
+coin-silver-01 = [1920, 384, 128, 128]
+coin-silver-02 = [0, 512, 128, 128]
+coin-silver-03 = [128, 512, 128, 128]
+coin-silver-04 = [256, 512, 128, 128]
+coin-silver-05 = [384, 512, 128, 128]
+coin-silver-06 = [512, 512, 128, 128]
+coin-silver-07 = [640, 512, 128, 128]
+door-00 = [0, 0, 128, 256]
+door-01 = [128, 0, 128, 256]
+door-02 = [256, 0, 128, 256]
+door-03 = [384, 0, 128, 256]
+door-04 = [512, 0, 128, 256]
+door-05 = [640, 0, 128, 256]
+door-06 = [768, 0, 128, 256]
+fence = [768, 512, 128, 128]
+fence-broken = [896, 512, 128, 128]
+fireball = [1024, 512, 128, 128]
+flag-blue-00 = [1152, 512, 128, 128]
+flag-blue-01 = [1280, 512, 128, 128]
+flag-blue-02 = [1408, 512, 128, 128]
+flag-blue-03 = [1536, 512, 128, 128]
+flag-blue-04 = [1664, 512, 128, 128]
+flag-blue-05 = [1792, 512, 128, 128]
+flag-blue-06 = [1920, 512, 128, 128]
+flag-blue-07 = [0, 640, 128, 128]
+flag-green-00 = [128, 640, 128, 128]
+flag-green-01 = [256, 640, 128, 128]
+flag-green-02 = [384, 640, 128, 128]
+flag-green-03 = [512, 640, 128, 128]
+flag-green-04 = [640, 640, 128, 128]
+flag-green-05 = [768, 640, 128, 128]
+flag-green-06 = [896, 640, 128, 128]
+flag-green-07 = [1024, 640, 128, 128]
+flag-off = [1152, 640, 128, 128]
+flag-red-00 = [1280, 640, 128, 128]
+flag-red-01 = [1408, 640, 128, 128]
+flag-red-02 = [1536, 640, 128, 128]
+flag-red-03 = [1664, 640, 128, 128]
+flag-red-04 = [1792, 640, 128, 128]
+flag-red-05 = [1920, 640, 128, 128]
+flag-red-06 = [0, 768, 128, 128]
+flag-red-07 = [128, 768, 128, 128]
+flag-yellow-00 = [256, 768, 128, 128]
+flag-yellow-01 = [384, 768, 128, 128]
+flag-yellow-02 = [512, 768, 128, 128]
+flag-yellow-03 = [640, 768, 128, 128]
+flag-yellow-04 = [768, 768, 128, 128]
+flag-yellow-05 = [896, 768, 128, 128]
+flag-yellow-06 = [1024, 768, 128, 128]
+flag-yellow-07 = [1152, 768, 128, 128]
+gem-blue = [1280, 768, 128, 128]
+gem-green = [1408, 768, 128, 128]
+gem-red = [1536, 768, 128, 128]
+gem-yellow = [1664, 768, 128, 128]
+grass = [1792, 768, 128, 128]
+grass-purple = [1920, 768, 128, 128]
+heart = [0, 896, 128, 128]
+hill = [128, 896, 128, 128]
+hill-smile = [256, 896, 128, 128]
+hill-top = [384, 896, 128, 128]
+hud-coin = [512, 896, 128, 128]
+hud-heart = [640, 896, 128, 128]
+hud-heart-empty = [768, 896, 128, 128]
+hud-heart-half = [896, 896, 128, 128]
+hud-hero-beige = [1024, 896, 128, 128]
+hud-hero-green = [1152, 896, 128, 128]
+hud-hero-pink = [1280, 896, 128, 128]
+hud-hero-purple = [1408, 896, 128, 128]
+hud-hero-yellow = [1536, 896, 128, 128]
+hud-key-blue = [1664, 896, 128, 128]
+hud-key-green = [1792, 896, 128, 128]
+hud-key-red = [1920, 896, 128, 128]
+hud-key-yellow = [0, 1024, 128, 128]
+key-blue = [128, 1024, 128, 128]
+key-green = [256, 1024, 128, 128]
+key-red = [384, 1024, 128, 128]
+key-yellow = [512, 1024, 128, 128]
+ladder = [640, 1024, 128, 128]
+ladder-foot = [768, 1024, 128, 128]
+ladder-top = [896, 1024, 128, 128]
+lava-00 = [1024, 1024, 128, 128]
+lava-01 = [1152, 1024, 128, 128]
+lava-02 = [1280, 1024, 128, 128]
+lava-03 = [1408, 1024, 128, 128]
+lava-04 = [1536, 1024, 128, 128]
+lava-05 = [1664, 1024, 128, 128]
+lava-06 = [1792, 1024, 128, 128]
+lava-07 = [1920, 1024, 128, 128]
+lava-08 = [0, 1152, 128, 128]
+lava-09 = [128, 1152, 128, 128]
+lava-10 = [256, 1152, 128, 128]
+lava-11 = [384, 1152, 128, 128]
+lava-top-00 = [512, 1152, 128, 128]
+lava-top-01 = [640, 1152, 128, 128]
+lava-top-02 = [768, 1152, 128, 128]
+lava-top-03 = [896, 1152, 128, 128]
+lava-top-04 = [1024, 1152, 128, 128]
+lava-top-05 = [1152, 1152, 128, 128]
+lava-top-06 = [1280, 1152, 128, 128]
+lava-top-07 = [1408, 1152, 128, 128]
+lava-top-08 = [1536, 1152, 128, 128]
+lava-top-09 = [1664, 1152, 128, 128]
+lava-top-10 = [1792, 1152, 128, 128]
+lava-top-11 = [1920, 1152, 128, 128]
+lever = [0, 1280, 128, 128]
+lever-left = [128, 1280, 128, 128]
+lever-right = [256, 1280, 128, 128]
+lock-blue = [384, 1280, 128, 128]
+lock-green = [512, 1280, 128, 128]
+lock-red = [640, 1280, 128, 128]
+lock-yellow = [768, 1280, 128, 128]
+mushroom = [896, 1280, 128, 128]
+mushroom-red = [1024, 1280, 128, 128]
+piece = [1152, 1280, 128, 128]
+piece-grey = [1280, 1280, 128, 128]
+piece-grey-turned = [1408, 1280, 128, 128]
+piece-turned = [1536, 1280, 128, 128]
+rock = [1664, 1280, 128, 128]
+rope = [1792, 1280, 128, 128]
+rope-top = [1920, 1280, 128, 128]
+sign = [0, 1408, 128, 128]
+sign-exit = [128, 1408, 128, 128]
+sign-left = [256, 1408, 128, 128]
+sign-right = [384, 1408, 128, 128]
+snow-heap = [512, 1408, 128, 128]
+spikes = [640, 1408, 128, 128]
+spring-00 = [768, 1408, 128, 128]
+spring-01 = [896, 1408, 128, 128]
+spring-02 = [1024, 1408, 128, 128]
+spring-03 = [1152, 1408, 128, 128]
+spring-04 = [1280, 1408, 128, 128]
+spring-05 = [1408, 1408, 128, 128]
+spring-06 = [1536, 1408, 128, 128]
+spring-07 = [1664, 1408, 128, 128]
+spring-08 = [1792, 1408, 128, 128]
+star = [1920, 1408, 128, 128]
+switch-blue = [0, 1536, 128, 128]
+switch-blue-down = [128, 1536, 128, 128]
+switch-green = [256, 1536, 128, 128]
+switch-green-down = [384, 1536, 128, 128]
+switch-red = [512, 1536, 128, 128]
+switch-red-down = [640, 1536, 128, 128]
+switch-yellow = [768, 1536, 128, 128]
+switch-yellow-down = [896, 1536, 128, 128]
+torch-00 = [1024, 1536, 128, 128]
+torch-01 = [1152, 1536, 128, 128]
+torch-02 = [1280, 1536, 128, 128]
+torch-03 = [1408, 1536, 128, 128]
+torch-04 = [1536, 1536, 128, 128]
+torch-05 = [1664, 1536, 128, 128]
+torch-06 = [1792, 1536, 128, 128]
+torch-07 = [1920, 1536, 128, 128]
+torch-off = [0, 1664, 128, 128]
+water-00 = [128, 1664, 128, 128]
+water-01 = [256, 1664, 128, 128]
+water-02 = [384, 1664, 128, 128]
+water-03 = [512, 1664, 128, 128]
+water-04 = [640, 1664, 128, 128]
+water-05 = [768, 1664, 128, 128]
+water-06 = [896, 1664, 128, 128]
+water-07 = [1024, 1664, 128, 128]
+water-08 = [1152, 1664, 128, 128]
+water-09 = [1280, 1664, 128, 128]
+water-10 = [1408, 1664, 128, 128]
+water-11 = [1536, 1664, 128, 128]
+water-top-00 = [1664, 1664, 128, 128]
+water-top-01 = [1792, 1664, 128, 128]
+water-top-02 = [1920, 1664, 128, 128]
+water-top-03 = [0, 1792, 128, 128]
+water-top-04 = [128, 1792, 128, 128]
+water-top-05 = [256, 1792, 128, 128]
+water-top-06 = [384, 1792, 128, 128]
+water-top-07 = [512, 1792, 128, 128]
+water-top-08 = [640, 1792, 128, 128]
+water-top-09 = [768, 1792, 128, 128]
+water-top-10 = [896, 1792, 128, 128]
+water-top-11 = [1024, 1792, 128, 128]
+weight = [1152, 1792, 128, 128]
+window = [1280, 1792, 128, 128]

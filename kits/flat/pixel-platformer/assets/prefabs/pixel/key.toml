@@ -1,0 +1,4 @@
+# A key. Its origin is its middle. It has its own colours in the dark too.
+spawned = true
+sprite = { image = "sprites/pixel/night.webp", frame = "key", layer = 3, lighting = "unlit" }
+collider2 = { shape.ball = { radius = 0.45 }, sensor = true }

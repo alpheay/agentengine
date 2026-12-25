@@ -1,0 +1,4 @@
+# Of the picture, by `cargo run -p kits -- --pictures`. `draw` is the shortest time that was measured for so many
+# triangles and draw calls, because other programs only make it longer. Delete this file to begin again.
+draw = 1.05
+on = "Apple M5 Pro"

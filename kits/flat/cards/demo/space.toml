@@ -1,0 +1,26 @@
+# A hand of cards over a hall in space: the cards are painted by `ui`, as the tests in demo.rs show.
+[entities.sky]
+prefab = "light-dungeon"
+[entities.hall]
+prefab = "dungeon/set"
+at = [-13.5, 0, 8.5]
+plan.rows = """
+##L#F#L##
+#b.....c#
+#.......#
+#.......#
+#.......#
+"""
+[entities.camera]
+at = [0, 2.6, 7.4]
+transform.rotation = [-14, 0, 0]
+camera.fov = 40
+[entities.knight]
+prefab = "knight"
+at = [-1.6, 0, 0.6]
+transform.rotation = [0, 250, 0]
+animator.state = "block"
+[entities.skeleton]
+prefab = "skeleton-warrior"
+at = [1.6, 0, 0.2]
+transform.rotation = [0, 110, 0]

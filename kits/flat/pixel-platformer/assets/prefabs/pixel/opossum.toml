@@ -1,0 +1,6 @@
+# An opossum that runs. Clips: idle walk hurt die. Its origin is the ground, and it looks to the right.
+spawned = true
+sprite = { image = "sprites/pixel/opossum.webp", layer = 4, lighting = "unlit" }     # Seen in the dark too, without a lamp.
+sprite_animation = { clip = "walk" }
+character2 = { gravity = 40 }
+collider2 = { shape.box.size = [1.3, 0.9], offset = [0, 0.45], friction = 0 }

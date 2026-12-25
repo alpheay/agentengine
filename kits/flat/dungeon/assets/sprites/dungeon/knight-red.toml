@@ -1,0 +1,47 @@
+# 1.75 units high. It looks to the right, and its origin is the ground between its feet.
+pixels_per_unit = 16
+
+clips.idle = { frames = ["stand-0", "stand-1", "stand-2", "stand-3"], fps = 5, mode = "loop" }
+clips.walk = { frames = ["run-0", "run-1", "run-2", "run-3"], fps = 7, mode = "loop", events = { 0 = "footstep", 2 = "footstep" } }
+clips.run = { frames = ["run-0", "run-1", "run-2", "run-3"], fps = 11, mode = "loop", events = { 0 = "footstep", 2 = "footstep" } }
+clips.hurt = { frames = ["white", "white", "pain", "pain", "stand-0"], fps = 16, mode = "once" }
+clips.strike = { frames = ["blow-0", "blow-0", "blow-1", "blow-2", "blow-2", "blow-3"], fps = 18, mode = "once", events = { 2 = "swing", 3 = "hit", 5 = "cancel" } }
+clips.die = { frames = ["white", "pain", "falls", "falls", "lying"], fps = 12, mode = "once" }
+
+[frames]
+blow-0 = [58, 0, 15, 20]
+blow-1 = [73, 0, 15, 20]
+blow-2 = [73, 0, 15, 20]
+blow-3 = [88, 0, 15, 20]
+falls = [0, 0, 14, 23]
+hit-0 = [0, 0, 14, 23]
+lying = [0, 23, 23, 14]
+pain = [0, 0, 14, 23]
+run-0 = [103, 0, 15, 20]
+run-1 = [73, 0, 15, 20]
+run-2 = [43, 0, 15, 21]
+run-3 = [28, 0, 15, 22]
+stand-0 = [88, 0, 15, 20]
+stand-1 = [118, 0, 15, 20]
+stand-2 = [58, 0, 15, 20]
+stand-3 = [133, 0, 15, 19]
+white = [14, 0, 14, 23]
+
+[pivots]
+blow-0 = [0.666667, 0.000000]
+blow-1 = [0.333333, -0.150000]
+blow-2 = [0.200000, -0.100000]
+blow-3 = [0.400000, 0.000000]
+falls = [0.714286, -0.304348]
+hit-0 = [0.500000, -0.173913]
+lying = [0.782609, 0.142857]
+pain = [0.571429, -0.173913]
+run-0 = [0.533333, -0.050000]
+run-1 = [0.533333, -0.100000]
+run-2 = [0.533333, -0.047619]
+run-3 = [0.533333, 0.000000]
+stand-0 = [0.533333, 0.000000]
+stand-1 = [0.533333, 0.000000]
+stand-2 = [0.533333, 0.000000]
+stand-3 = [0.533333, 0.000000]
+white = [0.500000, -0.173913]

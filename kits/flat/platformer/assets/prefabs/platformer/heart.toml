@@ -1,0 +1,4 @@
+# A heart. Also as sprites: `star`, `bomb`, `fireball` and all other parts of `things.toml`.
+spawned = true
+sprite = { image = "sprites/platformer/things.webp", frame = "heart", layer = 3 }
+collider2 = { shape.ball = { radius = 0.35 }, sensor = true }

@@ -1,0 +1,32 @@
+about = "Grains to both sides, when somebody lands hard."
+duration = 0.05
+loop = false
+flat = true
+[emitters.left]
+burst = 6
+offset = [-0.2, 0.08, 0]
+direction = [-1, 0.3, 0]
+spread = 16
+lifetime = [0.22, 0.45]
+speed = [1.6, 4.4]
+drag = 5
+gravity = 3
+size = { value = [0.125, 0.25], over_life = [[0, 1], [0.5, 1], [1, 0.4]] }
+color = { any = ["#e3cfa6", "#c9a57c", "#a4795f"] }
+alpha = [[0, 1], [0.99, 1], [1, 0]]
+texture = "square"
+lit = true
+[emitters.right]
+burst = 6
+offset = [0.2, 0.08, 0]
+direction = [1, 0.3, 0]
+spread = 16
+lifetime = [0.22, 0.45]
+speed = [1.6, 4.4]
+drag = 5
+gravity = 3
+size = { value = [0.125, 0.25], over_life = [[0, 1], [0.5, 1], [1, 0.4]] }
+color = { any = ["#e3cfa6", "#c9a57c", "#a4795f"] }
+alpha = [[0, 1], [0.99, 1], [1, 0]]
+texture = "square"
+lit = true

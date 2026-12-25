@@ -1,0 +1,6 @@
+# A flag that waves, one unit high, with its pole at the left. Others: `sprite_animation.clip = "flag-blue"`, `"flag-green"` or
+# `"flag-yellow"`. `sprite.frame = "flag-off"` without the animation is the pole alone.
+spawned = true
+sprite = { image = "sprites/platformer/things.webp", pivot = [0.16, 0], layer = 2 }
+sprite_animation = { clip = "flag-red" }
+collider2 = { shape.box.size = [0.7, 1], offset = [0.3, 0.5], sensor = true }

@@ -1,0 +1,8 @@
+# A bowl of stone with a fire in it, 2 units high: for the end of a level. Its origin is the ground. The fire is its part `fire`.
+spawned = true
+sprite = { image = "sprites/pixel/night.webp", frame = "bowl", layer = -1 }
+[parts.fire]
+at = [0, 0.75]
+sprite = { image = "sprites/pixel/night.webp", layer = -1, order = 1, lighting = "unlit" }
+sprite_animation = { clip = "flame" }
+parts.light = { at = [0, 0.5], light2 = { color = "#ffa050", energy = 1.5, radius = 9 } }

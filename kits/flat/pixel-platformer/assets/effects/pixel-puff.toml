@@ -1,0 +1,17 @@
+about = "A cloud of grains in which somebody is gone."
+duration = 0.05
+loop = false
+flat = true
+[emitters.cloud]
+burst = 22
+offset = [0, 0.6, 0]
+shape = { disc = { radius = 0.35, outwards = true } }
+direction = [0, 0, 1]
+lifetime = [0.3, 0.65]
+speed = [1.4, 4]
+drag = 4
+size = { value = [0.1875, 0.3125], over_life = [[0, 1], [0.5, 1], [1, 0.4]] }
+color = { any = ["#e3cfa6", "#c9a57c", "#a4795f"] }
+alpha = [[0, 1], [0.99, 1], [1, 0]]
+texture = "square"
+lit = true

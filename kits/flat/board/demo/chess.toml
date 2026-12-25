@@ -1,0 +1,125 @@
+# A chess board of wood. The rules are a matter of the game: `board::go` moves the men.
+[values]
+men = """
+rnbqkbnr
+ppp..ppp
+...p....
+....p...
+....P...
+.....N..
+PPPP.PPP
+RNBQKB.R
+"""
+
+[entities.camera]
+at = [4, 4]
+camera2 = { height = 10, background = "#3a2a2c" }
+
+[entities.cloth]
+at = [-8, -3]
+tilemap.sets = ["sprites/board/chess.webp"]
+[[entities.cloth.tilemap.layers]]
+layer = -5
+tint = "#7a3440"
+cells.at = [0, 0]
+cells.rows = """
+########################
+########################
+########################
+########################
+########################
+########################
+########################
+########################
+########################
+########################
+########################
+########################
+########################
+########################
+"""
+cells.legend = { "#" = "felt" }
+
+[entities.wood]
+at = [-1, -1]
+tilemap.sets = ["sprites/board/chess.webp"]
+[[entities.wood.tilemap.layers]]
+layer = -2
+cells.at = [0, 0]
+cells.rows = """
+1tttttttt2
+l.#.#.#.#r
+l#.#.#.#.r
+l.#.#.#.#r
+l#.#.#.#.r
+l.#.#.#.#r
+l#.#.#.#.r
+l.#.#.#.#r
+l#.#.#.#.r
+3bbbbbbbb4
+"""
+[entities.wood.tilemap.layers.cells.legend]
+"." = "light"
+"#" = "dark"
+1 = "corner-top-left"
+2 = "corner-top-right"
+3 = "corner-bottom-left"
+4 = "corner-bottom-right"
+t = "edge-top"
+b = "edge-bottom"
+l = "edge-left"
+r = "edge-right"
+
+[entities.white-king]
+prefab = "board/chess-king"
+at = { letter = "K", rows = "$men", corner = [0, -0.3] }
+
+[entities.black-king]
+prefab = "board/chess-king"
+at = { letter = "k", rows = "$men", corner = [0, -0.3] }
+parts.body.sprite.tint = "#564c5e"
+
+[entities.white-queen]
+prefab = "board/chess-queen"
+at = { letter = "Q", rows = "$men", corner = [0, -0.3] }
+
+[entities.black-queen]
+prefab = "board/chess-queen"
+at = { letter = "q", rows = "$men", corner = [0, -0.3] }
+parts.body.sprite.tint = "#564c5e"
+
+[entities.white-rook]
+prefab = "board/chess-rook"
+at = { letter = "R", rows = "$men", corner = [0, -0.3] }
+
+[entities.black-rook]
+prefab = "board/chess-rook"
+at = { letter = "r", rows = "$men", corner = [0, -0.3] }
+parts.body.sprite.tint = "#564c5e"
+
+[entities.white-bishop]
+prefab = "board/chess-bishop"
+at = { letter = "B", rows = "$men", corner = [0, -0.3] }
+
+[entities.black-bishop]
+prefab = "board/chess-bishop"
+at = { letter = "b", rows = "$men", corner = [0, -0.3] }
+parts.body.sprite.tint = "#564c5e"
+
+[entities.white-knight]
+prefab = "board/chess-knight"
+at = { letter = "N", rows = "$men", corner = [0, -0.3] }
+
+[entities.black-knight]
+prefab = "board/chess-knight"
+at = { letter = "n", rows = "$men", corner = [0, -0.3] }
+parts.body.sprite.tint = "#564c5e"
+
+[entities.white-pawn]
+prefab = "board/chess-pawn"
+at = { letter = "P", rows = "$men", corner = [0, -0.3] }
+
+[entities.black-pawn]
+prefab = "board/chess-pawn"
+at = { letter = "p", rows = "$men", corner = [0, -0.3] }
+parts.body.sprite.tint = "#564c5e"

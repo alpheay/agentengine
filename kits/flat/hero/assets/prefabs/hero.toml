@@ -1,0 +1,8 @@
+# The hero of a flat game, 1.5 units high. Its origin is the ground between its feet, and it looks to the right.
+# Another colour: sprite.image = "sprites/hero/pink.webp", or beige, purple, yellow.
+spawned = true
+sprite = { image = "sprites/hero/green.webp", layer = 5 }
+sprite_animation = { clip = "idle" }
+character2 = { acceleration = 70, air_acceleration = 45 }
+collider2 = { shape.capsule = { radius = 0.42, height = 1.4 }, offset = [0, 0.7], friction = 0 }
+sounds = { events = { swing = "whoosh" } }

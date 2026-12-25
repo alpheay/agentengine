@@ -1,0 +1,5 @@
+# A torch on a wall. In a dark level give it a light: `light2 = { color = "#ffb066", radius = 5 }`. As soon as there is one,
+# the scene needs an `ambient2` for how bright it is everywhere else.
+spawned = true
+sprite = { image = "sprites/platformer/things.webp", layer = 2, lighting = "unlit" }
+sprite_animation = { clip = "torch" }

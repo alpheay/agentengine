@@ -1,0 +1,5 @@
+# A coin that turns. Others: `sprite_animation.clip = "coin-silver"` or `"coin-bronze"`.
+spawned = true
+sprite = { image = "sprites/platformer/things.webp", layer = 3 }
+sprite_animation = { clip = "coin-gold" }
+collider2 = { shape.ball = { radius = 0.35 }, sensor = true }

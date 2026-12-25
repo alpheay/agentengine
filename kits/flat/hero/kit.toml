@@ -1,0 +1,34 @@
+about = "A small astronaut for flat platformers, in five colours, each with a face of its own. 21 smooth clips: stands, walks, runs, skids, jumps, falls, lands, flips, crouches, crawls, climbs, slides down walls, dashes, swims, pushes, strikes, throws, gets hurt, dies, cheers and leaves through a door."
+tags = ["person", "player", "platformer", "sprite", "animation", "alien", "astronaut", "side view", "cartoon"]
+world = "flat"
+made = "The clips by art/hero.py, out of the shapes in the SVG files of the pack."
+use = """
+[entities.player]                          # In a flat scene. Its origin is the ground between its feet.
+prefab = "hero"
+at = [3, 1]
+sprite.image = "sprites/hero/pink.webp"    # Or green, beige, purple, yellow. Without this line it is green.
+
+// It has a collider and a `character2`. `move/platformer` moves it and chooses the clips. In code of your own, in `step`:
+let animation = self.world.get_mut::<SpriteAnimation>(player).unwrap();
+animation.play("run");                     // Goes on, if it runs already. `restart("land")` begins anew.
+self.world.get_mut::<Sprite>(player).unwrap().flip_x = true;      // Looks to the left.
+
+// Go on for as long as you play them: idle walk run crawl climb swim push wall fall cheer leave.
+// Once, and stay at the last frame:   jump land flip skid crouch dash strike throw hurt die.
+// Feet do not slide when `walk` goes 1.3 units in a second and `run` 4.7. For another speed:
+animation.speed = speed.abs() / 4.7;       // And 0 stops halfway up a ladder.
+// Events of the clips are in `step.sprite_events`: footstep, swing, hit, cancel (strike), release (throw).
+"""
+
+[picture]
+scene = "demo"
+script = "step 68"
+
+[[from]]
+files = ["assets/sprites/hero"]
+title = "New Platformer Pack 1.0"
+author = "Kenney"
+licence = "CC0-1.0"
+source = "https://opengameart.org/content/new-platformer-pack"
+date = "2026-12-24"
+changed = "clips made from the shapes of the drawings, packed into one picture for each colour"

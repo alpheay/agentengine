@@ -1,0 +1,6 @@
+# A fish. It swims where `character2.walk` says. Its origin is its middle. Clips: idle swim hurt die.
+spawned = true
+sprite = { image = "sprites/platformer/fish.webp", layer = 4 }
+sprite_animation = { clip = "swim" }
+character2 = { gravity_scale = 0, acceleration = 8, air_acceleration = 8 }
+collider2 = { shape.ball = { radius = 0.32 }, friction = 0 }

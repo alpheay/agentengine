@@ -1,0 +1,6 @@
+# An eagle. It flies where `character2.walk` says. Clips: idle walk strike (a dive) hurt die. Its origin is its middle.
+spawned = true
+sprite = { image = "sprites/pixel/eagle.webp", layer = 4, lighting = "unlit" }     # Seen in the dark too, without a lamp.
+sprite_animation = { clip = "idle" }
+character2 = { gravity_scale = 0, acceleration = 12, air_acceleration = 12 }
+collider2 = { shape.ball = { radius = 0.6 }, friction = 0 }

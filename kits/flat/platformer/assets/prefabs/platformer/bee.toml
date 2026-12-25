@@ -1,0 +1,6 @@
+# A bee. It flies where `character2.walk` says. Its origin is its middle. Clips: idle walk strike hurt die.
+spawned = true
+sprite = { image = "sprites/platformer/bee.webp", layer = 4 }
+sprite_animation = { clip = "idle" }
+character2 = { gravity_scale = 0, acceleration = 12, air_acceleration = 12 }
+collider2 = { shape.ball = { radius = 0.34 }, friction = 0 }

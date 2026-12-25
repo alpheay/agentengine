@@ -1,0 +1,5 @@
+# A chess man for `board::go`, white. Black: `parts.body.sprite.tint = "#4a4350"`.
+spawned = true
+piece = { spot = [0, -0.3], seconds = 0.4 }
+parts.shadow = { at = [0.03, 0.03], sprite = { image = "sprites/board/pieces.webp", frame = "shadow", layer = 1, order = 1, size = [0.8, 0.34] } }
+parts.body = { sprite = { image = "sprites/board/pieces.webp", frame = "chess-queen", layer = 2, by_y = true, tint = "#fff6e6" } }

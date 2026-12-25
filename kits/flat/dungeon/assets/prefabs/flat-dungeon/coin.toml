@@ -1,0 +1,6 @@
+# A coin that turns, to be taken.
+spawned = true
+sprite = { image = "sprites/dungeon/things.webp", layer = 2, by_y = true }
+sprite_animation = { clip = "coin" }
+collider2 = { shape.ball = { radius = 0.35 }, sensor = true }
+parts.shadow = { at = [0, -0.3], sprite = { image = "sprites/dungeon/things.webp", frame = "shadow", size = [0.45, 0], layer = 1, tint = "#ffffff70" } }

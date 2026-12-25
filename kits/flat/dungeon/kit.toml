@@ -1,0 +1,106 @@
+about = "A pixel dungeon seen from above: walls that find their corners and that one can stand behind, floors with cracks and shadows, water, lava, slime, spikes, doors, chests, torches, 10 heroes and 22 monsters with clips, 23 weapons, flasks, coins and hearts."
+tags = ["dungeon", "top-down", "pixel", "pixel art", "roguelike", "tiles", "tileset", "hero", "knight", "wizard", "elf", "dwarf", "monster", "enemy", "goblin", "orc", "ogre", "demon", "skeleton", "zombie", "door", "chest", "coin", "potion", "torch", "lava", "water", "spikes", "weapon", "sword", "heart", "rpg", "crawler"]
+world = "flat"
+made = "Packed by art/dungeon.py, which also draws the water, the lava, the fires and the clouds, and makes the clips strike, hurt and die."
+use = """
+# A dungeon is a plan of letters in a flat scene. All that is not a wall has a floor, also below what stands there.
+[values]
+plan = '''
+########################
+########################
+########################
+#####t##b##D,##b##t#####
+###,,,,,,,,,,,,,,,,,,###
+###,,,k,,,~~~~,,,,o,,###
+###,,,,,,,~~~~,,,,,,,###
+###,,c,,,,,,,,,,^^,B,###
+########################
+########################
+########################
+'''
+[entities.camera]
+at = [12, 5.8]
+camera2 = { height = 11.25, background = "#222222", pixel_perfect = "snap" }    # 4 pixels for one at 720p, 6 at 1080p.
+[entities.dark]                           # Torches and braziers bring lamps, and this is how bright it is elsewhere.
+ambient2 = { color = "#a9a2e6", energy = 0.6 }
+
+[entities.floor.tilemap]
+sets = ["sprites/dungeon/tiles.webp"]
+[[entities.floor.tilemap.layers]]
+cells.at = [0, 0]                         # The lower left letter.
+cells.rows = "$plan"
+[entities.floor.tilemap.layers.cells.legend]
+"*" = "floor"
+"#" = "floor-under"                       # So below all letters that are walls.
+t = "floor-under"
+b = "floor-under"
+"~" = "lava"                              # Or water, slime, hole, stairs, ladder-down: see assets/sprites/dungeon/tiles.toml.
+"^" = "spikes"
+
+[entities.walls]
+solid = {}                                # The collider comes from the tiles.
+[entities.walls.tilemap]
+sets = ["sprites/dungeon/tiles.webp"]
+[[entities.walls.tilemap.layers]]         # Walls are two cells high. These are the lower halves,
+layer = 2
+by_y = true
+cells = { at = [0, 0], rows = "$plan", legend = { "#" = "wall", t = "wall", b = "wall", "*" = "." } }
+[[entities.walls.tilemap.layers]]         # and these the upper ones: one cell higher, and `order` 1.
+layer = 2
+by_y = true
+order = 1
+cells = { at = [0, 1], rows = "$plan", legend = { "#" = "wall-top", t = "wall-top", b = "wall-top", "*" = "." } }
+[[entities.walls.tilemap.layers]]         # What hangs on them.
+layer = 2
+by_y = true
+order = 0.1
+cells = { at = [0, 0], rows = "$plan", legend = { b = "banner-red", "*" = "." } }
+
+[entities.player]
+prefab = "flat-dungeon/knight"                 # knight-red elf elf-boy wizard witch lizard lizard-red dwarf dwarf-red
+at = { letter = "k", rows = "$plan", corner = [0, -0.5] }     # Its origin is the ground, half a cell lower.
+[entities.player.parts.weapon]            # 23 of them, by their names in assets/sprites/dungeon/things.toml.
+transform2 = { position = [0.42, 0.34], degrees = -28 }
+sprite = { image = "sprites/dungeon/things.webp", frame = "sword", layer = 2, by_y = true, order = 0.4 }
+[entities.ogre]                           # Also goblin orc masked-orc orc-shaman skeleton imp chort zombie slug pumpkin ..
+prefab = "flat-dungeon/ogre"
+at = { letter = "o", rows = "$plan", corner = [0, -0.5] }
+sprite.flip_x = true
+[entities.door]                           # Its letter is the left one of a gap of two cells.
+prefab = "flat-dungeon/door"
+at = { letter = "D", rows = "$plan", corner = [0.5, -0.5] }
+[entities.torch]
+prefab = "flat-dungeon/torch"                  # On a wall. `flat-dungeon/brazier` stands on the floor.
+at = { letter = "t", rows = "$plan", corner = [0, 0.25] }
+[entities.chest]
+prefab = "flat-dungeon/chest"                  # Also column and crate.
+at = { letter = "B", rows = "$plan", corner = [0, -0.3] }
+[entities.coin]
+prefab = "flat-dungeon/coin"
+at = { letter = "c", rows = "$plan" }
+
+# To walk, take `move/flat-top-down`, and give the player
+#     flat_top_down = { player = true }
+#     walks = { clips = ["idle", "walk", "run", "hurt", "die"] }
+
+# In `step`, when something happens:
+#     world.get_mut::<SpriteAnimation>(chest).unwrap().restart("chest-full");      // Or "chest-empty", "mimic-bites".
+#     world.get_mut::<SpriteAnimation>(door).unwrap().restart("door-opens");       // And world.remove::<Collider2>(door);
+#     world.get_mut::<SpriteAnimation>(ogre).unwrap().restart("strike");           // Tells `swing` and `hit`. Also hurt, die.
+# On lava or spikes: let map = world.get::<Tilemap>(floor).unwrap();
+#     map.get(0, map.cell_at(place)) == Some("lava".into())
+# Another blow or cloud is a sprite of things.webp with the clip "slash" or "cloud". Despawn it once it is `finished`.
+"""
+
+[picture]
+scene = "demo"
+script = "step 44"
+
+[[from]]
+files = ["assets/sprites/dungeon"]
+title = "16x16 DungeonTileset II"
+author = "0x72 (Robert Norenberg)"
+licence = "CC0-1.0"
+source = "https://0x72.itch.io/dungeontileset-ii"
+date = "2026-12-24"
+changed = "walls sorted for the engine and cut into halves, shadows on the floor, water, lava, slime, fires, clouds and trails drawn, clips made, packed without empty cells"

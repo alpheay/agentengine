@@ -1,0 +1,19 @@
+about = "Grains under the shoes of somebody who turns round while running."
+duration = 0.12
+loop = false
+flat = true
+[emitters.dust]
+rate = 60
+shape = { box = { size = [0.4, 0.04, 0] } }
+offset = [0, 0.06, 0]
+direction = [0, 1, 0]
+spread = 60
+lifetime = [0.18, 0.36]
+speed = [0.6, 1.8]
+drag = 3
+gravity = 4
+size = { value = [0.125, 0.1875], over_life = [[0, 1], [0.5, 1], [1, 0.4]] }
+color = { any = ["#e3cfa6", "#c9a57c", "#a4795f"] }
+alpha = [[0, 1], [0.99, 1], [1, 0]]
+texture = "square"
+lit = true

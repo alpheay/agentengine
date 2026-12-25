@@ -1,0 +1,5 @@
+# A lamp on a post, 2 units high. Its origin is the ground. The first lamp of a world makes everything else dark, so write an
+# `ambient2` too. Out it is `sprite.frame = "lamp-out"` with `energy = 0` for the light of its part `light`.
+spawned = true
+sprite = { image = "sprites/pixel/night.webp", frame = "lamp", layer = -1 }
+parts.light = { at = [0, 1.6], light2 = { color = "#ffb765", energy = 1.15, radius = 6.5 } }

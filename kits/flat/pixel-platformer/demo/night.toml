@@ -1,0 +1,125 @@
+# The same world by night, and a level that is not flat: every screen has two heights and two ways, above over ledges with gems
+# or below through a cave, and after each danger there is a lamp and a rest.
+[values]
+plan = '''
+..................................................................
+..................................................................
+..................................................................
+..................................................................
+..................................................................
+..................................................................
+...........................................oooo...................
+........................................o..<==>...................
+..................................................................
+......................oo............o..<=>.......<=>..............
+..............................................e........oo.........
+......................<>...........<=>............................
+......................................................[__]........
+..............g.q..P.......L.n..g............L....tg.......S.D.gB.
+............/########....#####H###^^^^^^^^^^###H#####~~~~~########
+.........../(########....#####H################H#####wwwww#####s##
+.T.f..L.g./(#########^^^^#####H################H#####wwwww###p##s#
+##########(######p###########bHbbbblbbbbblbbbbbHb####wwwww########
+##############s######p#######bHbbbbbb#bbbbbbubbHb#p############p##
+######s################p#####bHbbubb###bbbrbbbbHb##p######s#######
+#####p###p##############p#########################pp##########s###
+##################################################################
+'''
+
+[entities.camera]
+at = [38, 9]
+camera2 = { height = 11.25, background = "#10183c", pixel_perfect = "snap" }     # The colour of the sky by night.
+[entities.moonlight]
+ambient2 = { color = "#8fa4ff", energy = 0.55 }                                 # Without it a lamp makes all else dark.
+[entities.behind]
+prefab = "pixel/behind-night"
+at = [0, 6.5]
+
+[entities.level]
+solid = {}
+[entities.level.tilemap]
+sets = ["sprites/pixel/tiles.webp"]
+# The back wall of the cave has a layer of its own, far behind: in that of the ground it would hide lamps, signs and lanterns,
+# whose layer is -1. It also goes on behind the ladders.
+[[entities.level.tilemap.layers]]
+name = "back"
+layer = -4
+cells = { at = [0, 0], rows = "$plan", legend = { b = "bricks", r = "bricks", l = "bricks", u = "bricks", H = "bricks", "*" = "." } }
+[[entities.level.tilemap.layers]]
+cells.at = [0, 0]
+cells.rows = "$plan"
+[entities.level.tilemap.layers.cells.legend]
+"*" = "."
+"#" = "ground"
+"/" = "up"
+"(" = "up-foot"
+"~" = "water-top"
+w = "water"
+"^" = "spikes"
+H = "ladder"
+s = "stones"
+p = "pebbles"
+g = "grass"
+
+[entities.ledges]
+solid = {}
+collider2.one_way = true
+[entities.ledges.tilemap]
+sets = ["sprites/pixel/tiles.webp"]
+[[entities.ledges.tilemap.layers]]
+cells = { at = [0, 0], rows = "$plan", legend = { "<" = "ledge", "=" = "ledge", ">" = "ledge", "[" = "log", "_" = "log", "]" = "log", "*" = "." } }
+
+[entities.player]
+prefab = "pixel/fox"
+at = [38.2, 13]
+sprite_animation.clip = "jump"
+[entities.player.parts.lantern]
+at = [0.55, 0.7]
+sprite = { image = "sprites/pixel/night.webp", frame = "lantern", layer = 6, lighting = "unlit" }
+light2 = { color = "#ffc27a", energy = 1.3, radius = 7 }
+
+[entities.lamp]
+prefab = "pixel/lamp"
+at = { letter = "L", rows = "$plan", corner = [0, -0.5] }
+[entities.hanging]
+prefab = "pixel/hanging"
+at = { letter = "l", rows = "$plan", corner = [0, 0.5] }
+[entities.door]
+prefab = "pixel/door"
+at = { letter = "D", rows = "$plan", corner = [0, -0.5] }
+sprite.frame = "door-open"
+parts.light = { at = [0, 0.9], light2 = { color = "#ffc27a", energy = 1.1, radius = 4 } }
+[entities.brazier]
+prefab = "pixel/brazier"
+at = { letter = "B", rows = "$plan", corner = [0, -0.5] }
+[entities.gem]
+prefab = "pixel/gem"
+at = { letter = "o", rows = "$plan" }
+[entities.gem-below]
+prefab = "pixel/gem"
+at = { letter = "u", rows = "$plan" }
+[entities.frog]
+prefab = "pixel/frog"
+at = { letter = "q", rows = "$plan", corner = [0, -0.5] }
+[entities.opossum]
+prefab = "pixel/opossum"
+at = { letter = "r", rows = "$plan", corner = [0, -0.5] }
+[entities.eagle]
+prefab = "pixel/eagle"
+at = { letter = "e", rows = "$plan" }
+
+[entities.tree]
+at = { letter = "T", rows = "$plan", corner = [0, -0.5] }
+sprite = { image = "sprites/pixel/things.webp", frame = "tree", layer = -3 }
+[entities.pine]
+at = { letter = "P", rows = "$plan", corner = [0, -0.5] }
+sprite = { image = "sprites/pixel/things.webp", frame = "pine", layer = -3 }
+[entities.bush]
+at = { letter = "t", rows = "$plan", corner = [0, -0.5] }
+sprite = { image = "sprites/pixel/things.webp", frame = "bush", layer = -2 }
+[entities.mushrooms]
+at = { letter = "n", rows = "$plan", corner = [0, -0.5] }
+sprite = { image = "sprites/pixel/things.webp", frame = "mushrooms", layer = 1 }
+[entities.sign]
+at = { letter = "S", rows = "$plan", corner = [0, -0.5] }
+sprite = { image = "sprites/pixel/things.webp", frame = "sign", layer = -1 }

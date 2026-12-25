@@ -1,0 +1,36 @@
+# The night: the sky and the jungle of `back.webp` in its colours, a moon, and what gives light. `lamp`, `bowl`, `flame-0` and
+# the door stand on their origin, `hanging` hangs from it, and that of all others is their middle.
+# `flame` and `door-opens` are clips. Drawn by art/night.py.
+pixels_per_unit = 16
+pivot = [0.5, 0]
+
+clips.flame = { frames = ["flame-0", "flame-1", "flame-2", "flame-3"], fps = 9, mode = "loop" }
+clips.door-opens = { frames = ["door", "door-1", "door-2", "door-3", "door-open"], fps = 12, mode = "once" }
+
+[frames]
+bowl = [267, 442, 28, 14]
+door = [57, 442, 22, 33]
+door-1 = [80, 442, 22, 33]
+door-2 = [103, 442, 22, 33]
+door-3 = [126, 442, 22, 33]
+door-open = [149, 442, 22, 33]
+flame-0 = [207, 442, 14, 20]
+flame-1 = [222, 442, 14, 20]
+flame-2 = [237, 442, 14, 20]
+flame-3 = [252, 442, 14, 20]
+hanging = [198, 442, 8, 24]
+jungle = [0, 0, 176, 240]
+key = [314, 442, 14, 6]
+lamp = [172, 442, 12, 32]
+lamp-out = [185, 442, 12, 32]
+lantern = [296, 442, 8, 12]
+lantern-out = [305, 442, 8, 12]
+moon = [0, 442, 56, 56]
+sky = [0, 241, 384, 200]
+
+[pivots]
+hanging = [0.5, 1]
+key = [0.5, 0.5]
+lantern = [0.5, 0.5]
+lantern-out = [0.5, 0.5]
+moon = [0.5, 0.5]

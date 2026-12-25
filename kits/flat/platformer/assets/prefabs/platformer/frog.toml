@@ -1,0 +1,6 @@
+# A frog. Clips: idle walk (small hops on the spot) jump fall land hurt die.
+spawned = true
+sprite = { image = "sprites/platformer/frog.webp", layer = 4 }
+sprite_animation = { clip = "idle" }
+character2 = { gravity = 40 }
+collider2 = { shape.box.size = [0.8, 0.8], offset = [0, 0.4], friction = 0 }
