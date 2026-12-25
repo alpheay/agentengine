@@ -11,6 +11,8 @@ What is in an image: `assets/hero.toml` beside `assets/hero.png`. Without this f
 
     grid = { size = [16, 16] }                              # Frames are numbered row by row from the upper left.
     clips.run = { frames = \"0-5\", fps = 12, events = { 2 = \"step\" } }
+    frames.door = [0, 48, 16, 32]                           # One with a name and a size of its own: x, y, width, height.
+    pivots.door = [0.5, 0]                                  # Its point at the place of the entity, from the lower left.
     tags.solid = \"8-15\"                                     # Tiles that stop a body.
     terrains.grass = { kind = \"nine\", tiles = \"16-24\" }     # A tilemap says \"grass\", its neighbours choose the tile.
     slopes = { 30 = [0, 1] }                                # Ground that rises to the right, for a `solid` tilemap.
@@ -213,6 +215,10 @@ fn own_files(base: &Base, folder: &str) -> Result<String> {
 
 /// Everything, or what has to do with `about`: a type, a component, a command or a field.
 pub fn describe<G: Game>(base: &Base, about: &str) -> Result<String> {
+    // Of two with the same name one is meant by its path, as the page of both writes it.
+    if let Some((_, name)) = about.rsplit_once("::") {
+        return crate::api::at(about).map_or_else(|| describe::<G>(base, name), |text| Ok(plain(&text)));
+    }
     let types = &*base.types;
     match about {
         "scenes" => return Ok(agentengine_scene::describe(types)),

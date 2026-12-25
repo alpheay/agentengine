@@ -60,9 +60,15 @@ impl Block {
     }
 }
 
-/// `Step.sound`, `Step::sound` or `Step sound`: the type, and the part of it.
+/// `Step.sound`, `Step::sound` or `Step sound`: the type, and the part of it. The type can have its path, as in
+/// `sprite::Terrain`.
 pub fn split(about: &str) -> (&str, Option<&str>) {
-    let end = about.find([' ', '.', ':']).filter(|end| *end > 0);
+    let modules = about.rmatch_indices("::").map(|(at, _)| at + 2);
+    let own = modules
+        .filter(|at| !about[..*at].contains(char::is_uppercase))
+        .find(|at| about[*at..].starts_with(char::is_uppercase));
+    let start = own.unwrap_or(0);
+    let end = about[start..].find([' ', '.', ':']).map(|end| start + end).filter(|end| *end > 0);
     match end.map(|end| (&about[..end], about[end..].trim_matches([' ', '.', ':']))) {
         Some((name, part)) if !part.is_empty() => (name, Some(part)),
         _ => (about, None),
@@ -71,7 +77,12 @@ pub fn split(about: &str) -> (&str, Option<&str>) {
 
 /// What to show of what `describe` has said: one part, all with `--all`, or the short form.
 pub fn told(context: &Context, text: Vec<String>, about: &str, one: Option<&str>) -> Result<Vec<String>> {
+    let about = last(about);
     match one {
+        Some(word) if about == "assets" => named(&text, word).ok_or_else(|| {
+            Problem::no(format!("nothing in `describe assets` has `{word}` in its name"))
+                .fix("`agentengine describe assets` lists all")
+        }),
         Some(one) => part(&text, one).ok_or_else(|| {
             let fix = format!("`agentengine describe {about}` lists its parts");
             Problem::no(format!("`{about}` has no part `{one}`")).fix(fix)
@@ -79,6 +90,25 @@ pub fn told(context: &Context, text: Vec<String>, about: &str, one: Option<&str>
         None if context.most == usize::MAX => Ok(text),
         None => Ok(describe(text, about)),
     }
+}
+
+/// Of the names in lists such as `Sounds: bell, step (on stone)` those that have to do with a word.
+fn named(text: &[String], word: &str) -> Option<Vec<String>> {
+    let word = word.to_lowercase();
+    let mut out = Vec::new();
+    for line in text {
+        let Some((what, names)) = line.split_once(": ") else { continue };
+        let mut deep = 0;
+        let names = names.split(|c: char| {
+            deep += i32::from(c == '(') - i32::from(c == ')');
+            c == ',' && deep == 0
+        });
+        let found: Vec<&str> = names.map(str::trim).filter(|name| name.to_lowercase().contains(&word)).collect();
+        if !found.is_empty() {
+            out.push(format!("{what}: {}", found.join(", ")));
+        }
+    }
+    (!out.is_empty()).then_some(out)
 }
 
 /// The short form.
@@ -422,6 +452,34 @@ impl<C> Character<'_, C> {
 Goal = one of
     { point: Vec3 }
     \"home\"";
+
+    #[test]
+    fn a_path_is_no_part() {
+        for (about, name, part) in [
+            ("Step", "Step", None),
+            ("Step sound", "Step", Some("sound")),
+            ("Step::sound", "Step", Some("sound")),
+            ("world.at", "world", Some("at")),
+            ("agentengine_game::sprite::Terrain", "agentengine_game::sprite::Terrain", None),
+            ("sprite::Clip::fps", "sprite::Clip", Some("fps")),
+            ("assets.bell", "assets", Some("bell")),
+        ] {
+            assert_eq!(split(about), (name, part), "{about}");
+        }
+    }
+
+    #[test]
+    fn assets_are_found_by_a_word() {
+        let all = lines(
+            "All that is there.\n\nSounds of `step.sound`: bell, step (on stone, or snow), doorbell\nModels: snowman",
+        );
+        assert_eq!(named(&all, "Bell").unwrap(), ["Sounds of `step.sound`: bell, doorbell"]);
+        assert_eq!(
+            named(&all, "snow").unwrap(),
+            ["Sounds of `step.sound`: step (on stone, or snow)", "Models: snowman"]
+        );
+        assert_eq!(named(&all, "harp"), None);
+    }
 
     #[test]
     fn a_type_has_a_line_for_each_part() {

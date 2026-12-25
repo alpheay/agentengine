@@ -32,7 +32,7 @@ struct Found<'a> {
 }
 
 /// What `describe` knows by itself, and where that is written: in a file of its own, or as a constant with the type that
-/// such a file is.
+/// such a file is, and its module where others have the same name.
 const PAGES: [(&str, &str); 4] = [
     ("code", "docs/Interface.md"),
     ("playtest", "docs/Playtest.md"),
@@ -41,7 +41,7 @@ const PAGES: [(&str, &str); 4] = [
 ];
 const TOPICS: [(&str, &str, &str); 9] = [
     ("scenes", "GRAMMAR", ""),
-    ("sheets", "SHEETS", "Sheet"),
+    ("sheets", "SHEETS", "sprite::Sheet"),
     ("effects", "EFFECTS", "Effect"),
     ("graphs", "GRAPHS", "Graph"),
     ("music", "MUSIC", "Piece"),
@@ -188,15 +188,24 @@ fn all(files: &[File]) -> Vec<Found<'_>> {
     out
 }
 
+/// `sprite::Sheet` as `sprite::` and `Sheet`.
+fn module(path: &str) -> (&str, &str) {
+    path.split_at(path.rfind("::").map_or(0, |at| at + 2))
+}
+
 fn answer(engine: &Path, files: &[File], about: &str) -> Option<String> {
     let all = all(files);
     if about.is_empty() {
         return Some(overview(&all));
     }
+    // Of two with the same name one is meant by its path, as the page of both writes it.
+    let (module, about) = module(about);
     if let Some((_, name, kind)) = TOPICS.iter().find(|(topic, ..)| *topic == about) {
+        let (module, kind) = self::module(kind);
         let file = if *name == "GRAMMAR" { "crates/scene/src/schema.rs" } else { "crates/game/src/describe.rs" };
         let mut text = constant(&fs::read_to_string(engine.join(file)).ok()?, name)?;
-        let holds = |file: &&File| types(&file.text).iter().any(|(name, _)| name == kind);
+        let holds =
+            |file: &&File| file.path.ends_with(module) && types(&file.text).iter().any(|(name, _)| *name == kind);
         if let Some(file) = files.iter().find(holds) {
             let _ = write!(text, "\n{}", with_what_it_names(&all, &Found { file, name: kind, component: None }));
         } else if about == "scenes" {
@@ -205,8 +214,11 @@ fn answer(engine: &Path, files: &[File], about: &str) -> Option<String> {
         return Some(text);
     }
     let same = |name: &str| name.eq_ignore_ascii_case(about) || name.replace('_', "").eq_ignore_ascii_case(about);
-    let mut found: Vec<&Found<'_>> =
-        all.iter().filter(|one| same(one.name) || one.component.as_deref().is_some_and(same)).collect();
+    let mut found: Vec<&Found<'_>> = all
+        .iter()
+        .filter(|one| one.file.path.ends_with(module))
+        .filter(|one| same(one.name) || one.component.as_deref().is_some_and(same))
+        .collect();
     // The component, which a scene can have, before what only the code knows.
     found.sort_by_key(|one| one.component.is_none());
     // `Step` is the type, and `step` can be a field or a function too.
@@ -432,6 +444,8 @@ const RAW: &str = r##"a "b""##;
             ("clip", &["agentengine_game::animation::Clip", "agentengine_game::sprite::Clip", "SpriteAnimation::clip"]),
             ("quick_effects", &["In agentengine_game::Settings", "pub quick_effects: bool"]),
             ("effects", &["[emitters.puff]", "pub struct Effect"]),
+            ("sheets", &["terrains.grass", "in code agentengine_game::sprite::Sheet", "47 tiles by sides and corners"]),
+            ("agentengine_game::sprite::Terrain", &["in code agentengine_game::sprite::Terrain"]),
             ("scenes", &["[entities.crate]", "ambient2, "]),
             ("", &["`playtest`", "sprite_animation"]),
         ] {
@@ -445,6 +459,7 @@ const RAW: &str = r##"a "b""##;
             assert!(engine.join(file).is_file(), "{name}");
         }
         TOPICS.iter().for_each(|(name, ..)| assert!(tell(name).lines().count() > 9, "{name}"));
+        assert!(!tell("sprite::Terrain").contains("land::Terrain"));
         assert_eq!(answer(engine, &files, "ambiant2"), None);
         assert!(unknown(engine, &files, "ambiant2").to_string().contains("did you mean `ambient2`"));
         assert!(unknown(engine, &files, "enemy_flat").to_string().contains("agentengine add system/enemy-flat"));

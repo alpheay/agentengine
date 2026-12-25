@@ -382,18 +382,37 @@ fn record(context: &mut Context, mut args: Args) -> Result<()> {
     let start = step::action("record", start.collect(), 1)?;
     let stop = ["stop".into()].into_iter().chain(won.then(|| "--won".into()));
     let stop = step::action("record", stop.collect(), 1)?;
-    let steps = script(context, words)?;
+    let (options, steps) = with_options(context, words)?;
     let scene = scene.map(|name| step::action("scene", vec![name.as_str().into()], 1)).transpose()?;
     let step = |text: &str, action| Step { line: 1, text: text.into(), action, most: None };
     let (start, stop) = (step("record start", start), step("record stop", stop));
     let first = scene.map(|scene| step("scene", scene)).into_iter().chain([start]).collect::<Vec<_>>();
-    play::recorded(&mut play::find(context)?, context, &first, &steps, stop)
+    if options.is_empty() {
+        return play::recorded(&mut play::find(context)?, context, &first, &steps, stop);
+    }
+    // A script that says how its game starts gets such a game, as in `test`.
+    let built = compile::build(context, &[])?;
+    let options: Vec<String> = options.into_iter().map(|word| word.text).collect();
+    let mut game = launch::aside(context, &built, &options)?;
+    // The recording belongs to the project and not to the folder of this game, which is removed.
+    game.game.root = built.root.clone();
+    play::recorded(&mut game.game, context, &first, &steps, stop)
 }
 
 /// The steps in some words: a script, the name of a file with one, or `-` for stdin.
 pub fn script(context: &Context, words: Vec<Word>) -> Result<Vec<Step>> {
+    let (options, steps) = with_options(context, words)?;
+    if options.is_empty() {
+        return Ok(steps);
+    }
+    Err(Problem::usage("`start` is only for files that `test` runs, and for `record`")
+        .fix("give these options to `run`"))
+}
+
+/// The same, and what its line `start` says of the game.
+fn with_options(context: &Context, words: Vec<Word>) -> Result<(Vec<Word>, Vec<Step>)> {
     let text = match &words[..] {
-        [] => return Ok(Vec::new()),
+        [] => return Ok((Vec::new(), Vec::new())),
         [one] if one.text == "-" => {
             std::io::read_to_string(std::io::stdin()).map_err(|e| Problem::usage(format!("stdin: {e}")))?
         }
@@ -407,11 +426,7 @@ pub fn script(context: &Context, words: Vec<Word>) -> Result<Vec<Step>> {
             words.iter().map(|word| word.text.as_str()).collect::<Vec<_>>().join(if apart { "\n" } else { " " })
         }
     };
-    let (options, steps) = suite::read_script(&text)?;
-    if options.is_empty() {
-        return Ok(steps);
-    }
-    Err(Problem::usage("`start` is only for files that `test` runs").fix("give these options to `run`"))
+    suite::read_script(&text)
 }
 
 fn help(context: &mut Context, name: &str) -> Result<()> {

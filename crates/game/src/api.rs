@@ -110,11 +110,26 @@ pub const NAMES: &str = "Game, Settings, Bindings, Start, Step, Sound, Frame, Vi
 
 /// The functions of a type, a trait or an enum with exactly this name, and its fields unless they are known.
 pub fn one(name: &str, with_fields: bool) -> Option<String> {
+    within("", name, with_fields)
+}
+
+/// The one of several with the same name that is meant by its module: `agentengine_game::sprite::Terrain`, or
+/// `sprite::Terrain`.
+pub fn at(path: &str) -> Option<String> {
+    let (module, name) = path.rsplit_once("::")?;
+    within(&format!("{module}::"), name, true)
+}
+
+/// The same in all modules that end so.
+fn within(module: &str, name: &str, with_fields: bool) -> Option<String> {
     let inside = if FLAT.contains(&name) { name.trim_end_matches('2') } else { name };
     let mut out = String::new();
     for (path, files) in PARTS {
         let is_flat = files.iter().any(|file| file.contains("struct Body2"));
         if (inside != name) != is_flat && FLAT.iter().any(|flat| flat.trim_end_matches('2') == inside) {
+            continue;
+        }
+        if !format!("agentengine_game::{path}").ends_with(module) {
             continue;
         }
         // A macro makes the vectors, so only their functions can be read.
@@ -150,7 +165,7 @@ pub fn one(name: &str, with_fields: bool) -> Option<String> {
             let _ = writeln!(out, "{head}\n{}\n}}", found.join("\n"));
         }
     }
-    if name == "Ui" {
+    if name == "Ui" && !out.is_empty() {
         out.push_str("// With the prelude also these:\n");
         out += &one("Pages", true).unwrap_or_default();
     }
@@ -287,6 +302,14 @@ mod tests {
         let clips = called("clip");
         assert!(clips.contains(&"agentengine_game::sprite::Clip".into()), "{clips:?}");
         assert!(clips.contains(&"SpriteAnimation::clip".into()), "{clips:?}");
+        // The land in space has the same name.
+        let tiles = at("agentengine_game::sprite::Terrain").unwrap();
+        assert!(
+            tiles.starts_with("// In code: agentengine_game::sprite::Terrain") && !tiles.contains("land::"),
+            "{tiles}"
+        );
+        assert_eq!(at("sprite::Terrain"), Some(tiles));
+        assert!(at("agentengine_game::Step").is_some() && at("sprite::Step").is_none());
         assert!(member("decal").unwrap().contains("of `Step`") && member("nothing").is_none());
     }
 

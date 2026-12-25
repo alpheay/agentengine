@@ -49,6 +49,8 @@ fn a_round_is_one_call() {
     assert!(!log.contains("a thud"), "{log}");
     says(&game.good(&["log", "--level", "debug"]), &["debug: a thud"]);
     says(&game.good(&["press", "space", "--for", "3"]), &["tick "]);
+    // It does not know the word, only keys that go down and up.
+    says(&game.good(&["do", "hold space; step 3; release space"]), &["tick "]);
     says(&game.good(&["call", "keys"]), &["space", "down: true", "down: false"]);
     says(&game.good(&["act", "menu/start", "click"]), &["done"]);
     says(&game.good(&["ui"]), &["  start  button \"1 clicks\""]);
@@ -288,6 +290,10 @@ fn recordings_and_scripts_are_tests() {
     game.good(&["do", "load first"]);
     says(&game.bad(1, &["record", "tests/jump.replay", "step"]), &["already exists", "`--replace`"]);
     says(&game.good(&["replay", "tests/jump.replay"]), &["the recording agrees", "61"]);
+    // Its first line is `start --scene arena`, so it gets a game of its own and the one that runs stays where it is.
+    let said = game.good(&["record", "falls.replay", "tests/falls.play"]);
+    says(&said, &["recording from tick 0", "falls.replay: neither won nor lost at its end"]);
+    says(&game.good(&["replay", "falls.replay"]), &["the recording agrees"]);
     game.good(&["step"]);
     game.good(&["record", "other.replay", "send push 1; step 5"]);
     says(&game.bad(1, &["compare", "tests/jump.replay", "other.replay"]), &["no tick has a hash in both"]);

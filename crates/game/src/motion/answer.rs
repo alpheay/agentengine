@@ -41,7 +41,8 @@ pub struct Answer {
     pub waited: u64,
     /// Somebody had changed the state with `set` shortly before, and what is in it can still fall or come to rest.
     pub edited: bool,
-    /// Whoever the player moves was struck, strikes, lies or could not move just then, so that a key may have to wait.
+    /// Whoever the player moves was struck, strikes, lies, was in the air or could not move just then, so that a key may
+    /// have to wait.
     pub busy: bool,
 }
 
@@ -198,12 +199,15 @@ fn differences(a: &Look, b: &Look, size: [u32; 2]) -> BTreeSet<Part> {
     all
 }
 
-/// Whether whoever the player moves is in the middle of something: a blow, a fall, a moment that stands still.
+/// Whether whoever the player moves is in the middle of something: a blow, a jump, a fall, a moment that stands still.
 fn is_busy(world: &World) -> bool {
     let Some(player) = crate::critic::eye::player(world) else { return false };
     let own = std::iter::once(player).chain(world.children(player).iter().copied());
     let acts = |own: &Animator| own.down || own.paused > 0 || own.playing.last().is_some_and(|one| one.once);
-    crate::freeze::left(world) > 0 || own.filter_map(|one| world.get::<Animator>(one)).any(acts)
+    // A jump that is pressed shortly before the ground is kept until there.
+    let is_in_air =
+        own.clone().filter_map(|one| super::record::walk(world, one)).any(|one| !one.on_ground && !one.flies);
+    is_in_air || crate::freeze::left(world) > 0 || own.filter_map(|one| world.get::<Animator>(one)).any(acts)
 }
 
 impl<G: Game> Answers<G> {

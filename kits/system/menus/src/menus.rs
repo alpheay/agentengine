@@ -1705,9 +1705,10 @@ fn lines(text: &str, letters: usize) -> Vec<String> {
     all
 }
 
-/// How wide the ground of a page on the left is.
+/// How wide the ground of a page on the left is. It ends between two pixels of most windows, or a line would be seen
+/// where its shade begins.
 fn side(size: Vec2) -> f32 {
-    (size.x * 0.42).max(size.x.min(420.))
+    (size.x * 0.42).max(size.x.min(420.)).div_euclid(4.) * 4.
 }
 
 /// The name of a page, on the ribbon of a theme that has one.

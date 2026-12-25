@@ -515,6 +515,10 @@ fn a_jump_and_an_answer_have_numbers() {
     let soon = yard("late answer", &format!("{moved}press jump; step 60"));
     assert!(soon.answers[0].edited && !blames(&soon), "{soon}");
     assert!(blames(&yard("late answer", &format!("{moved}step 40; press jump; step 60"))));
+    // In the air a key can have to wait for the ground.
+    let high = "set world/hero/transform/position/y 14; step 40; ";
+    let air = yard("late answer", &format!("{high}right 1; step 15"));
+    assert!(air.answers[0].busy && !air.answers[0].edited && air.answers[0].first.is_some() && !blames(&air), "{air}");
 }
 
 #[test]
