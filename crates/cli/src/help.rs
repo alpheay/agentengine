@@ -523,8 +523,8 @@ wait                      as a command: blocks until the call that was not done 
                           takes, and prints its whole answer, with its exit code. Let it run in the background, and
                           do something else. Nobody needs a loop. --timeout S says how far it is after that time
 wait 0.5s                 as a step: lets real time pass, for a game that runs in a window
-  run, restart, check, test, critic, playtest, replay and `record --again` can be not done yet, with exit code 6:
-  during a first build, or on a busy computer. What they do goes on. Ctrl-C ends it."),
+  run, restart, check, test, critic, playtest, replay, worktree and `record --again` can be not done yet, with exit
+  code 6: during a first build, or on a busy computer. What they do goes on. Ctrl-C ends it."),
     ("turn", "\
 turn [--long] -- COMMAND ..     run any command in the line of this computer, and pass its exit code on
 turn                            who builds and tests now, and who waits
@@ -538,7 +538,7 @@ turn                            who builds and tests now, and who waits
     ("worktree", "\
 worktree NAME [--branch B]      a git worktree in ../NAME, on the branch B or NAME. If there is none, also
                                 not at `origin`, it begins at the commit of here. A NAME with a / is a path
-worktree --remove NAME          remove it. The branch stays
+worktree --remove NAME          remove ../NAME, or else the only one that is called so. The branch stays
   The new worktree begins with a copy of every `target`, so cargo compiles there only what is different. The copy
   takes a few seconds, and no space until something changes. Each one has a build folder of its own, so none waits
   for another. Submodules are filled from here, and files that cargo reads and git ignores come along: Cargo.lock,
@@ -547,10 +547,12 @@ worktree --remove NAME          remove it. The branch stays
   here, such as an edit that was taken back, it builds again there. What holds the path of this folder is left out
   and built again too: code that reads CARGO_MANIFEST_DIR, and build scripts that write a path. The answer names
   it.
-  It waits for a build that runs here. Until a program is built again there, the lines of its backtrace come from
-  the objects of this folder. On a disk whose copies share no space, such as NTFS, the worktree is a plain one.
+  Before it makes anything it waits for a build that runs here. Until a program is built again there, the lines of
+  its backtrace come from the objects of this folder. On a disk whose copies share no space, such as NTFS, the
+  worktree is a plain one.
   --remove refuses while there is work that would be lost: files that are not committed, commits that are on no
-  branch, and in submodules commits that are on no remote. It says which. What git ignores goes with the folder."),
+  branch, and in submodules commits that are on no remote and in no other worktree. It says which. What git ignores
+  goes with the folder."),
     ("call", "call VERB [name=value ..] | call VERB {name: value}\n  Any verb of the socket or of the game itself, with its arguments."),
 ];
 

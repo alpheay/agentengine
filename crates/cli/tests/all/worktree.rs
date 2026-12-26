@@ -101,6 +101,11 @@ impl Repository {
 fn a_new_worktree_compiles_only_what_is_different() {
     let one = Repository::new();
     let root = &one.root;
+    // A check leaves nothing that a build can use.
+    good(root, "cargo", &["check"]);
+    let said = tool(root, &["worktree", "checked"]);
+    says(&said, &["All that was built here is ready there", "Only checked here", ": low, near, top"]);
+    assert_eq!(built(&root.with_file_name("checked")), ["low", "near", "top"]);
     assert_eq!(built(root), ["low", "near", "top"]);
     let two = one.worktree("two");
     assert_eq!(built(&two), [""; 0]);
@@ -139,10 +144,18 @@ fn a_new_worktree_compiles_only_what_is_different() {
     BufReader::new(four.stderr.take().unwrap()).read_line(&mut line).unwrap();
     says(&line, &["waits for the build that runs in", "three"]);
     let folder = root.with_file_name("three-b");
-    assert!(!folder.join("target").exists());
+    assert!(!folder.exists(), "whoever is stopped now has half a worktree");
     build.unlock().unwrap();
     assert!(four.wait().unwrap().success());
     assert_eq!(built(&folder), [""; 0]);
+    // Nobody has to wait for that.
+    build.lock().unwrap();
+    let words = ["worktree", "three-c", "--timeout", "0.2"];
+    let (code, text) = call(&three, env!("CARGO_BIN_EXE_agentengine"), &words);
+    assert_eq!(code, 6, "{text}");
+    says(&text, &["not done yet", "goes on by itself", "agentengine wait"]);
+    build.unlock().unwrap();
+    says(&tool(&three, &["wait"]), &["three-c is there", "MB of builds"]);
 }
 
 /// What holds the place where it was built is wrong anywhere else, and cargo does not see it.
@@ -171,17 +184,28 @@ fn what_holds_the_old_place_is_built_again() {
         "",
     );
     write(root, "parts/last/src/main.rs", "fn main() { println!(\"{} {} {}\", here::HERE, lays::LAID, made::TEXT) }");
+    // This one lays it beside its package.
+    one.package("wide", "", "include!(\"../../../shared/wide.rs\");");
+    let script = r#"fn main() {
+        println!("cargo::rerun-if-changed=build.rs");
+        std::fs::create_dir_all("../../shared").unwrap();
+        std::fs::write("../../shared/wide.rs", "").unwrap();
+    }"#;
+    write(root, "parts/wide/build.rs", script);
+    write(root, ".gitignore", "target\nCargo.lock\nshared\n");
     commit(root);
-    assert_eq!(built(root), ["here", "last", "lays", "low", "made", "near", "top"]);
+    assert_eq!(built(root), ["here", "last", "lays", "low", "made", "near", "top", "wide"]);
+    // Git then says nothing about files that it ignores either.
+    good(root, "git", &["config", "status.showUntrackedFiles", "no"]);
     // A check that builds in another folder is no build, though it runs the scripts of packages.
     good(root, "cargo", &["check", "--target-dir", "target/other"]);
     let said = tool(root, &["worktree", "two", "--json"]);
     says(&said, &["\"profile\":\"debug\""]);
     let mut left: Vec<_> = said.split_once("\"again\":[").unwrap().1.split(']').next().unwrap().split(',').collect();
     left.sort_unstable();
-    assert_eq!(left, ["\"here\"", "\"last\"", "\"lays\"", "\"made\""], "{said}");
+    assert_eq!(left, ["\"here\"", "\"last\"", "\"lays\"", "\"made\"", "\"wide\""], "{said}");
     let two = root.with_file_name("two");
-    assert_eq!(built(&two), ["here", "last", "lays", "made"]);
+    assert_eq!(built(&two), ["here", "last", "lays", "made", "wide"]);
     let last = |folder: &Path| good(&folder.join("target/debug"), "./last", &[]);
     assert_eq!(last(&two), format!("{} laid made", two.join("parts/here").display()));
     write(&two, "parts/made/text.txt", "new");
@@ -197,7 +221,8 @@ fn a_worktree_with_work_that_would_be_lost_is_not_removed() {
     says(&tool(root, &["worktree", "two", "--branch", "work"]), &["on the branch `work`", "nothing is built here"]);
     let two = root.with_file_name("two");
     says(&refused(root, &["worktree", "two"]), &["is there already"]);
-    says(&refused(root, &["worktree", "three", "--branch", "work"]), &["work"]);
+    let fix = "agentengine worktree three --branch OTHER";
+    says(&refused(root, &["worktree", "three", "--branch", "work"]), &["work", "already", fix]);
     says(&refused(root, &["worktree", "--remove", "tow"]), &["no worktree `tow`", "did you mean `two`?"]);
     says(&refused(&two, &["worktree", "--remove", "two"]), &["itself", "call it in"]);
     says(&refused(root, &["worktree", "--remove", "one"]), &["no worktree `one`"]);
@@ -215,13 +240,40 @@ fn a_worktree_with_work_that_would_be_lost_is_not_removed() {
     assert_eq!(good(root, "git", &["show", "work:new.txt"]), "work");
     // A branch that only others have begun goes on where they are.
     good(root, "git", &["update-ref", "refs/remotes/origin/far", "work"]);
-    tool(root, &["worktree", "far"]);
+    says(&tool(root, &["worktree", "far"]), &["`far`, which goes on from `origin` (1 commit ahead of here, 0 behind)"]);
     assert!(root.with_file_name("far").join("new.txt").is_file());
     // Git still knows one that somebody has deleted by hand.
-    tool(root, &["worktree", "two", "--branch", "work"]);
+    let said = tool(root, &["worktree", "two", "--branch", "work"]);
+    says(&said, &["`work`, which was there already (1 commit ahead of here, 0 behind)"]);
     fs::remove_dir_all(&two).unwrap();
     says(&tool(root, &["worktree", "--remove", "two"]), &["is gone"]);
     tool(root, &["worktree", "two", "--branch", "work"]);
+}
+
+#[test]
+fn a_name_means_the_worktree_beside_this_one() {
+    let one = Repository::new();
+    let root = &one.root;
+    let (two, far) = (root.with_file_name("two"), root.with_file_name("a").join("two"));
+    good(root, "git", &["worktree", "add", "-q", "-b", "far", &far.to_string_lossy()]);
+    tool(root, &["worktree", "two"]);
+    // Git names the other one first.
+    tool(root, &["worktree", "--remove", "two"]);
+    assert_eq!((two.exists(), far.exists()), (false, true));
+    // A folder of somebody is none, and no reason to take the other one.
+    fs::create_dir(&two).unwrap();
+    assert!(!refused(root, &["worktree", "two"]).contains("--remove"));
+    says(&refused(root, &["worktree", "--remove", "two"]), &["is no worktree", "with its path", "a/two"]);
+    fs::remove_dir(&two).unwrap();
+    // Of two that are both elsewhere nobody knows which one is meant.
+    let other = root.with_file_name("b").join("two");
+    good(root, "git", &["worktree", "add", "-q", "-b", "other", &other.to_string_lossy()]);
+    says(&refused(root, &["worktree", "--remove", "two"]), &["a/two or ", "b/two"]);
+    fs::remove_dir_all(&other).unwrap();
+    says(&refused(root, &["worktree", "--remove", "c/two"]), &["no worktree `c/two`"]);
+    tool(root, &["worktree", "--remove", "../b/two"]);
+    tool(root, &["worktree", "--remove", "two"]);
+    assert!(!far.exists());
 }
 
 /// A game with the engine in a submodule, and with files that git ignores and cargo reads.
@@ -265,4 +317,32 @@ fn a_submodule_is_filled_from_here() {
     good(&two.join("wheel"), "git", &["push", "-q", "origin", "fix"]);
     tool(root, &["worktree", "--remove", "two"]);
     assert!(!two.exists());
+
+    // Now the branch `two` needs a commit that the submodule here has never seen.
+    fs::rename(&wheel.root, &gone).unwrap();
+    says(&tool(root, &["worktree", "two"]), &["wheel is empty", "`origin` did not give it: git submodule update"]);
+    assert_eq!(fs::read_dir(two.join("wheel")).unwrap().count(), 0);
+    tool(root, &["worktree", "--remove", "two"]);
+    fs::rename(&gone, &wheel.root).unwrap();
+    tool(root, &["worktree", "two"]);
+    assert!(two.join("wheel/new.txt").is_file());
+    assert_eq!(good(&two.join("wheel"), "git", &["remote", "get-url", "origin"]), url);
+    tool(root, &["worktree", "--remove", "two"]);
+
+    // What nobody but the submodule here has is no work of the new worktree, and does not go away with it.
+    good(&root.join("wheel"), "git", &["checkout", "-q", "-b", "own"]);
+    write(&root.join("wheel"), "own.txt", "own");
+    commit(&root.join("wheel"));
+    good(&root.join("wheel"), "git", &["tag", "mine"]);
+    commit(root);
+    tool(root, &["worktree", "three"]);
+    let three = root.with_file_name("three/wheel");
+    assert!(three.join("own.txt").is_file());
+    assert_eq!(good(&three, "git", &["for-each-ref", "refs/heads"]), "");
+    tool(root, &["worktree", "--remove", "three"]);
+    tool(root, &["worktree", "three"]);
+    write(&three, "more.txt", "more");
+    commit(&three);
+    good(&root.with_file_name("three"), "git", &["commit", "-qam", "more"]);
+    says(&refused(root, &["worktree", "--remove", "three"]), &["three/wheel has 1 commit that is on no remote"]);
 }

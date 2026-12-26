@@ -46,7 +46,7 @@ game can lack any of them. `describe` with `about: commands` should return the c
 - Force only ends a process that this program has started (`.x/tool/<pid>.json`) and that is still the same
   program. Everything else is asked, or left alone and named.
 - Every wait has an end: 100 s for a call (50 s in `mcp`, 12 s while a first build goes on), 12 s for one answer, or
-  `--timeout`. A call that builds goes on by itself (`src/calls.rs`), in its [turn](../turns). `wait` brings its answer.
+  `--timeout`. Long calls go on by themselves (`src/calls.rs`), builds in a [turn](../turns). `wait` brings the answer.
 - What an answer leaves out is said in its last line, with the option that shows it. `--json` leaves out nothing.
 - A script is read as a whole before its first step runs, and stops at the first step that fails. It goes on when
   nobody reads its answers any more, as in `| head`.

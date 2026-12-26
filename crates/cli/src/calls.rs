@@ -29,13 +29,14 @@ const OFTEN: Duration = Duration::from_millis(250);
 /// So long the work has to end by itself after it was given up.
 const FAREWELL: Duration = Duration::from_secs(10);
 
-/// Whether this command can take long before the game is there.
+/// Whether this command can take long, such as until the game is there.
 fn is_long(command: &str, words: &[Word]) -> bool {
     let has = |option: &str| words.iter().any(|word| word.text == option);
+    let asks = has("--help") || has("-h");
     match command {
-        "run" | "restart" | "check" | "test" | "critic" | "playtest" | "watch" | "replay" => {
-            !(has("--help") || has("-h"))
-        }
+        "run" | "restart" | "check" | "test" | "critic" | "playtest" | "watch" | "replay" => !asks,
+        // It waits for a build that runs.
+        "worktree" => !(asks || has("--remove")),
         "record" => has("--again"),
         _ => false,
     }
