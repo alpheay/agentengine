@@ -254,8 +254,8 @@ pub fn aside(context: &Context, built: &Built, args: &[String], script: Option<&
     let mut command = Command::new(&built.exe);
     command.args(args).arg("--root").arg(&own).current_dir(&built.root);
     if script.is_some_and(|steps| !step::draw(steps)) {
-        // Also a name of the server. When a picture is wanted all the same, the game opens the card then.
-        command.env("AGENTENGINE_LATE_CARD", "1");
+        // When a picture is wanted all the same, the game opens the card then.
+        command.env(agentengine_remote::LATE_CARD, "1");
     }
     // It stays in the group of this process, so Ctrl-C ends it too. If all else fails, it ends by itself.
     let started = spawn(&mut command, &log, ASIDE);
@@ -289,8 +289,7 @@ pub fn spawn(command: &mut Command, log: &Path, keep: u64) -> Result<Child> {
     let file = File::create(log).map_err(|e| Problem::file(log, &e))?;
     let second = file.try_clone().map_err(|e| Problem::file(log, &e))?;
     command.stdin(Stdio::null()).stdout(file).stderr(second);
-    // The same name as in the server, whose half of the crate is not part of this program.
-    command.env("AGENTENGINE_KEEP", keep.to_string());
+    command.env(agentengine_remote::KEEP, keep.to_string());
     let program = command.get_program().to_string_lossy().into_owned();
     command.spawn().map_err(|e| Problem::new(Kind::Lost, format!("{program} does not start: {e}")))
 }

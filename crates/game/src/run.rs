@@ -276,10 +276,7 @@ mod socket {
         let mut socket = Socket::open(&host, true)?;
         // The tool that has started the game says itself when it ends.
         let kept = std::env::var_os(agentengine_remote::KEEP).is_some();
-        match std::env::var_os(agentengine_remote::LATE_CARD) {
-            Some(_) => host.warm_later(),
-            None => host.warm(),
-        }
+        host.warm_as(|name| std::env::var_os(name));
         let mut clock = Clock::default();
         let mut last = Instant::now();
         while !host.session.quit {

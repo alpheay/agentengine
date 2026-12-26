@@ -58,6 +58,7 @@ pub fn run(context: &mut Context, mut args: Args) -> Result<()> {
     if ticks.is_some() && !matches!(how, How::Alone(_)) {
         return Err(Problem::usage("`--ticks` is only for a game that plays by itself").fix("let the script `step`"));
     }
+    can_see(&start.args)?;
     let place = placed(context, &mut start.args, &how);
     judge(context, Wish { start, how, sheet, check, place }, began)
 }
@@ -78,6 +79,15 @@ fn played(context: &Context, words: Vec<Word>, args: &mut Vec<String>) -> Result
         }
         None => How::Script(crate::script(context, words)?),
     })
+}
+
+/// Otherwise it would build and play, and only then find out that nobody gets a picture.
+fn can_see(args: &[String]) -> Result<()> {
+    if args.iter().any(|arg| arg == "--no-gpu") {
+        let problem = Problem::usage("the critic judges pictures, so it needs the graphics card");
+        return Err(problem.fix("leave out `--no-gpu`. `playtest --no-gpu` finds what is broken without a picture"));
+    }
+    Ok(())
 }
 
 /// The scene to begin in: what somebody has in front of him is meant, unless he says otherwise. A recording brings its

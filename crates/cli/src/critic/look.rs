@@ -1,5 +1,5 @@
 //! `critic --look`: measures how the game looks against `assets/lookdev.toml`, and writes a first one from a picture.
-use super::{How, perform, placed, played, silent};
+use super::{How, can_see, perform, placed, played, silent};
 use crate::args::Args;
 use crate::compile::{self, took};
 use crate::launch::{self, Start};
@@ -28,6 +28,7 @@ pub fn run(context: &mut Context, mut args: Args, began: Instant) -> Result<()> 
     // The file can have a script of its own, and only the game reads it.
     let words = if words.is_empty() { vec!["step 60\n".into()] } else { words };
     let mut how = played(context, words, &mut start.args)?;
+    can_see(&start.args)?;
     placed(context, &mut start.args, &how);
     let built = compile::build(context, &start.build)?;
     context.is_built();

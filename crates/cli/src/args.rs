@@ -27,6 +27,12 @@ impl Args {
         self.find(name).map(|at| self.words.remove(at)).is_some()
     }
 
+    /// `--no-pictures`. Whoever knows `run` says `--no-gpu` for it.
+    pub fn no_pictures(&mut self) -> bool {
+        let no_gpu = self.flag("--no-gpu");
+        self.flag("--no-pictures") || no_gpu
+    }
+
     /// The word behind `--name`, or behind its `=`.
     pub fn word(&mut self, name: &'static str) -> Result<Option<Word>> {
         let Some(at) = self.find(name) else { return Ok(None) };

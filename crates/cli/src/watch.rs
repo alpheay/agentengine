@@ -69,7 +69,7 @@ fn read(args: &mut Args) -> Result<Wish> {
     if let Some(limit) = args.text("--limit")? {
         options["limit"] = ((duration(&limit)?.as_secs_f64() * 60.).round() as u64).into();
     }
-    if args.flag("--no-pictures") {
+    if args.no_pictures() {
         options["pictures"] = false.into();
     }
     let target = compile::target(args)?;
@@ -156,6 +156,9 @@ mod tests {
             (&json!(4), &json!(SKILLS), &json!(["a", "b"]))
         );
         assert_eq!((&watch["set"], many.time.as_secs()), (&json!([["hero", ["mage", "knight"]]]), 10));
+        for text in ["--no-pictures", "--no-gpu", "--no-gpu|--no-pictures"] {
+            assert_eq!(wish(text).unwrap().options["pictures"], false, "{text}");
+        }
         for (text, told) in [("--skill|god", "good"), ("--scene|a,b", "--games"), ("--set|hero", "choice/hero=mage")] {
             let problem = wish(text).map(|_| ()).unwrap_err().to_string();
             assert!(problem.contains(told), "{problem}");

@@ -305,6 +305,12 @@ fn recordings_and_scripts_are_tests() {
     says(&game.good(&["test", "falls"]), &["1 script passed"]);
 
     says(&game.bad(1, &["test", "flies"]), &["no test, script or recording has `flies` in its name"]);
+    // One without a picture leaves the graphics card closed. What it was told is only seen when it fails.
+    for (picture, late) in [("", "late_card = true"), ("; shot", "late_card = false")] {
+        game.write("tests/told.play", &format!("call where; expect clicks == 9{picture}\n"));
+        says(&game.bad(1, &["test", "told"]), &["FAILED tests/told.play", late]);
+    }
+    std::fs::remove_file(game.root.join("tests/told.play")).unwrap();
 
     // A change of the behaviour makes all three fail, and each says how.
     game.edit("src/main.rs", "9.81", "0.81");

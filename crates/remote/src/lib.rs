@@ -17,9 +17,14 @@ pub use crash::{Crash, crashes};
 pub use distance::distance;
 pub use entry::{Entry, entries};
 #[cfg(feature = "server")]
-pub use server::{
-    Brief, Flow, Input, KEEP, LATE_CARD, Options, Picture, RenderPort, RenderSide, Server, SimPort, SimSide, works,
-};
+pub use server::{Brief, Flow, Input, Options, Picture, RenderPort, RenderSide, Server, SimPort, SimSide, works};
+
+/// Whoever starts a game for a while sets this variable to a number of seconds. When nobody has been
+/// connected for so long, the game ends. It is no field of `Options`, since the tool decides it.
+pub const KEEP: &str = "AGENTENGINE_KEEP";
+/// Whoever starts a game and expects no picture sets this variable. The game may then open the graphics card only for the
+/// first one. Its answers are the same.
+pub const LATE_CARD: &str = "AGENTENGINE_LATE_CARD";
 
 /// Raised with every change that an older client or game would misunderstand.
 pub const PROTOCOL: u64 = 1;

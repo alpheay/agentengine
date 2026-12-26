@@ -114,6 +114,14 @@ impl<G: Game> Host<G> {
             self.graphics = Graphics::Opening(thread);
         }
     }
+    /// As whoever has started this program wants it. `said` reads the variables of the process.
+    #[cfg(all(feature = "remote", not(feature = "packaged")))]
+    pub fn warm_as(&mut self, said: impl Fn(&str) -> Option<std::ffi::OsString>) {
+        match said(agentengine_remote::LATE_CARD) {
+            Some(_) => self.warm_later(),
+            None => self.warm(),
+        }
+    }
     /// The same, but not before somebody wants a picture. The answers are the same.
     pub fn warm_later(&mut self) {
         if let Graphics::Closed = self.graphics {
@@ -197,13 +205,17 @@ impl<G: Game> Host<G> {
     /// The pictures of the games that were just saved. A test without any picture opens no graphics card for them.
     pub fn take_unseen(&mut self) {
         let names = std::mem::take(&mut self.session.unseen);
-        if names.is_empty() || self.ahead || matches!(self.graphics, Graphics::Closed | Graphics::Never) {
+        if names.is_empty() || self.ahead || matches!(self.graphics, Graphics::Closed) {
             return;
         }
-        match self.take_later(&Shot { bare: true, ..Shot::new(saves::PICTURE) }) {
+        let picture = match self.graphics {
+            Graphics::Never => Ok(None),
+            _ => self.take_later(&Shot { bare: true, ..Shot::new(saves::PICTURE) }).map(Some),
+        };
+        match picture {
             Ok(picture) => {
                 let mut saves = self.session.saves.borrow_mut();
-                names.iter().for_each(|name| saves.write_picture(name, &picture));
+                names.iter().for_each(|name| saves.write_picture(name, picture.as_ref()));
             }
             Err(fault) => self.session.once(&fault),
         }
@@ -858,5 +870,57 @@ pub fn whole(args: &Value, key: &str, usual: u64) -> Result<u64> {
     match &args[key] {
         Value::Null => Ok(usual),
         value => value.as_u64().ok_or_else(|| Fault::new(format!("`{key}` is no whole number: {value}"))),
+    }
+}
+
+#[cfg(all(test, feature = "remote", not(feature = "packaged")))]
+mod tests {
+    use super::*;
+    use crate::prelude::*;
+
+    #[derive(Clone, Reflect)]
+    struct Counter(u32);
+    impl Game for Counter {
+        const NAME: &str = "counter";
+        type Command = ();
+        fn new(_: &mut Start) -> Result<Self> {
+            Ok(Self(0))
+        }
+        fn step(&mut self, _: &mut Step<()>) {
+            self.0 += 1;
+        }
+    }
+
+    /// All answers are the same if it is opened too early. Only the time is gone that this was made for.
+    #[test]
+    fn the_graphics_card_stays_closed_until_somebody_wants_a_picture() {
+        let folder = tempfile::tempdir().unwrap();
+        let host = || Host::new(Session::<Counter>::new(1, None, folder.path().into()).unwrap());
+        let play = |host: &mut Host<Counter>| {
+            for _ in 0..3 {
+                host.step();
+            }
+            for verb in ["inspect", "ui", "controls"] {
+                host.other(verb, &json!({})).unwrap().unwrap();
+            }
+        };
+        let picture = Shot::new([64, 36]);
+        let mut late = host();
+        late.warm_as(|name| (name == agentengine_remote::LATE_CARD).then(|| "1".into()));
+        play(&mut late);
+        assert!(matches!(late.graphics, Graphics::Later));
+        late.take(&picture).unwrap();
+        assert!(matches!(late.graphics, Graphics::Open(_)));
+
+        let mut never = host();
+        never.without_card();
+        never.warm();
+        play(&mut never);
+        assert!(never.take(&picture).is_err() && matches!(never.graphics, Graphics::Never));
+
+        let mut usual = host();
+        usual.warm_as(|_| None);
+        assert!(matches!(usual.graphics, Graphics::Opening(_)));
+        usual.take(&picture).unwrap();
     }
 }
