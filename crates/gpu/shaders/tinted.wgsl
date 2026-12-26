@@ -43,8 +43,12 @@ fn fs(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     }
     // Light that goes through takes the color of the glass, more of it where the glass is less clear.
     let paint = srgb_to_linear(ALBEDO);
-    let through = sum.rgb / sum.a * mix(vec3f(1.0), paint / max(max(paint.r, max(paint.g, paint.b)), 1e-3),
-                                        saturate(0.35 + alpha));
+    let stain = mix(vec3f(1.0), paint / max(max(paint.r, max(paint.g, paint.b)), 1e-3), saturate(0.35 + alpha));
+    var through = sum.rgb / sum.a * stain;
+    if AIR != 0u {
+        // The air before the glass is in that picture too, and does not go through it.
+        through = HAZE + max(sum.rgb / sum.a - HAZE, vec3f(0.0)) * stain;
+    }
     out.color = mix(through, scene_to_light(color), seen);
     out.alpha = 1.0;
     return surface_exit(out);

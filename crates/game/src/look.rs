@@ -734,7 +734,8 @@ impl Default for SkyAir {
 
 /// More air in one place, for lamps and the sun to shine through: mist over a pond, dust in a beam, smoke, steam. It has
 /// soft edges, casts no shadow and stands still. It needs no `air` of the [`Sky`], which adds to it. A picture has the
-/// nearest 64.
+/// nearest 64, up to 160 metres from the eye. The first one makes pipelines, which can stop the game for a second or two.
+/// So if they only come in play, as smoke does, give the sky `air = { density = 0 }` from the start.
 #[derive(Clone, Copy, Debug, PartialEq, Reflect, Component)]
 #[reflect(default)]
 pub struct Air {

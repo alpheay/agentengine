@@ -358,7 +358,7 @@ fn shade(in: Seen) -> vec4f {
 }
 @fragment
 fn fs(in: Seen) -> @location(0) vec4f {
-    return into_scene(shade(in), has(ADD) || has(PREMULTIPLIED));
+    return aired(into_scene(shade(in), has(ADD) || has(PREMULTIPLIED)), in.view);
 }
 // Between the layers of a flat world with lamps: they cover what gets light, and glow by themselves.
 struct Glowing {

@@ -161,6 +161,8 @@ pub struct Room {
     own: [BindGroup; 2],
     /// The groups of the scene. None after one of their parts was replaced.
     scene: Option<[BindGroup; 2]>,
+    /// There is no air in this picture, so nobody has to find out how bright it is.
+    empty: bool,
 }
 
 impl Room {
@@ -187,10 +189,10 @@ impl Room {
             gpu.device.create_bind_group(&BindGroupDescriptor { label: Some("air"), layout, entries: &entries })
         };
         let own = [group(0, &[at(1, &light)]), group(1, &[at(1, &seen), at(2, &light)])];
-        Self { quality, cells, numbers, seen, own, scene: None }
+        Self { quality, cells, numbers, seen, own, scene: None, empty: true }
     }
-    /// The nearest clouds in the picture.
-    fn write(&self, gpu: &Gpu, air: &Air, view: &View, origin: V3, lamps: usize, amount: f32) {
+    /// The nearest clouds in the picture. An `amount` of 0 leaves out the air, to find out what it costs.
+    fn write(&mut self, gpu: &Gpu, air: &Air, view: &View, origin: V3, lamps: usize, amount: f32) {
         let planes = view.frustum(view.near, view.far.min(END).max(view.near * 2.)).planes;
         let to_view = view.pose.inverse();
         let mut rows: Vec<_> = air
@@ -220,6 +222,8 @@ impl Room {
             .collect();
         rows.sort_by(|a, b| a.0.total_cmp(&b.0));
         let rows: Vec<_> = rows.into_iter().take(CLOUDS).map(|(_, row)| row).collect();
+        self.empty = amount == 0. || (air.density <= 0. && rows.is_empty());
+        let amount = if self.empty { 0. } else { amount };
         let head = Head { lamps: lamps as u32, clouds: rows.len() as u32, amount, lamp_strength: air.lamps.max(0.) };
         gpu.queue.write_buffer(&self.numbers, 0, bytemuck::bytes_of(&head));
         gpu.queue.write_buffer(&self.numbers, size_of::<Head>() as u64, bytemuck::cast_slice(&rows));
@@ -295,7 +299,7 @@ impl ScenePass {
         let [x, y, z] = room.cells;
         let mut pass = graph.compute("air");
         pass.set_bind_group(0, frame, &[]);
-        if !self.skips("air") {
+        if !room.empty {
             pass.set_pipeline(&tools.light);
             pass.set_bind_group(1, &room.own[0], &[]);
             pass.set_bind_group(2, shadows, &[]);

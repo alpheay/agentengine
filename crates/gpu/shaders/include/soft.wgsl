@@ -91,6 +91,16 @@ fn shoulder(color: vec3f) -> vec3f {
     }
     return soft_end(color);
 }
+// The same for light with the `HAZE` of `fog_at` in it. The sky and all that has no shoulder show that as it is, because
+// it has its end already. So it must not get another one here, or land would be darker than the sky above it.
+fn shoulder_in_air(color: vec3f) -> vec3f {
+    if AIR == 0u || SCENE_LIGHT {
+        return shoulder(color);
+    }
+    // `soft_end` the other way around.
+    let over = clamp(HAZE - 0.7, vec3f(0.0), vec3f(0.2999));
+    return soft_end(color + over / (1.0 - over / 0.3) - over);
+}
 // The brightest highlight of the sun. Much more than what a curve shows as white only makes hard edges.
 fn most_shine() -> vec3f {
     return vec3f(select(4.0, 16.0, SCENE_LIGHT));
@@ -112,13 +122,18 @@ fn soft_surface(glow: vec3f) -> SurfaceLight {
     let albedo = srgb_to_linear(sound_color(ALBEDO));
     // Metal only mirrors, and in an empty scene there is little to mirror. Keep its own colour visible.
     var out = lit_surface();
-    var calm = surface_seen(out) + albedo * (METALLIC * AO * (0.16 + 0.12 * up));
+    // The air before it, which `lit_surface` has looked up, takes a part of all that is added from here on.
+    var clear = 1.0;
+    if AIR != 0u {
+        clear -= COVERED;
+    }
+    var calm = surface_seen(out) + albedo * (METALLIC * AO * (0.16 + 0.12 * up) * clear);
     if SKY_SIDES {
         let to = mat3_from4(frame.inv_view) * normalize(NORMAL);
         let more = (frame.ambient_along * to).rgb * AO * (1.0 - METALLIC);
         out.diffuse += more;
         // The picture of a sky is enough to mirror.
-        calm = max(calm + albedo * (more - METALLIC * AO * (0.16 + 0.12 * up)), vec3f(0.0));
+        calm = max(calm + albedo * ((more - METALLIC * AO * (0.16 + 0.12 * up)) * clear), vec3f(0.0));
     }
     var s: Surface;
     s.normal = normalize(NORMAL);
@@ -135,22 +150,18 @@ fn soft_surface(glow: vec3f) -> SurfaceLight {
     // What `calm` has too much of.
     var dark = vec3f(0.0);
     if OCCLUDED != 0u {
-        dark = albedo * (METALLIC * AO * (0.16 + 0.12 * up) * (1.0 - SEEN));
+        dark = albedo * (METALLIC * AO * (0.16 + 0.12 * up) * (1.0 - SEEN) * clear);
     }
     var direct = sun.diffuse * albedo * (1.0 - METALLIC) + min(sun.specular, most_shine());
     var own = glow;
     if FOG && frame.fog > 0.0 {
-        var clear = 1.0;
-        if AIR != 0u {
-            // `lit_surface` has looked it up.
-            clear -= COVERED;
-        } else {
+        if AIR == 0u {
             clear -= fog_at(VERTEX).a;
         }
         direct *= clear;
         own *= clear;
     }
-    out.color = shoulder(calm + direct - dark) + own;
+    out.color = shoulder_in_air(calm + direct - dark) + own;
     out.sun = vec3f(0.0);
     out.diffuse += sun.diffuse;
     out.specular += min(sun.specular, most_shine());

@@ -200,6 +200,18 @@ fn street(lanterns: u32) -> Result<Stage> {
     Ok(Stage { name: "street", scene, environment, from, to })
 }
 
+/// As many lamps as there are without a grid of them, which only a shadow brings.
+fn plain() -> Result<Stage> {
+    let mut scene = Scene::new();
+    scene.add(Node::from(plane(Vec2::new(60., 160.))?).material(paint(0.12, 0.12, 0.13)).at(at(0., 0., -60.)));
+    let light = Light { color: Color::rgb(1., 0.72, 0.42), energy: 6., range: 9., ..Default::default() };
+    for i in 0..32 {
+        let side = if i % 2 == 0 { -4.6 } else { 4.6 };
+        scene.add(Node::from(light).at(at(side, 4.2, 4. - i as f32 * 3.5)));
+    }
+    Ok(Stage { name: "32 plain lamps", scene, ..street(0)? })
+}
+
 /// A lamp beside a fan, seen from the side, with smoke in its beam alone.
 fn beam() -> Result<Stage> {
     let mut scene = Scene::new();
@@ -291,7 +303,10 @@ fn times(gpu: &Gpu) -> Result<()> {
     let mut lamps = street(8)?;
     lamps.environment = Environment { air: lamps.environment.air.clone(), ..sunny(30., 150., 3., 60., 0.2) };
     lamps.name = "sun, 8 lamps";
-    for stage in [lamps, church(false)?, wood()?, street(12)?, beam()?] {
+    let mut empty = beam()?;
+    empty.name = "no air in it";
+    empty.environment.air = Some(Air { density: 0., ..Default::default() });
+    for stage in [lamps, church(false)?, wood()?, street(12)?, beam()?, plain()?, empty] {
         let mut found = vec![];
         let air = stage.environment.air.clone().unwrap_or_default();
         let low = Air { quality: AirQuality::Low, ..air.clone() };

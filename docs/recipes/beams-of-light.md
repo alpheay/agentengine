@@ -34,6 +34,9 @@ After 1 / `density` metres a third of the light is left. Towards the sun beams a
 are hardly seen: that is `scatter`. What is far away vanishes in `fog` as before, which costs nothing. The air costs about
 half a millisecond, and `quality = "low"` half of that.
 
+If entities with `air` only come in play, as smoke does, give the sky `air = { density = 0 }` from the start. Otherwise the
+game stops for a second or two at the first one, to make its pipelines. They are seen up to 160 metres from the eye.
+
 ```sh
 agentengine run "step 30; expect world/sky/sky/air/density == 0.03; shot"
 ```

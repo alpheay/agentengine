@@ -255,7 +255,7 @@ fn grass_surface() -> SurfaceLight {
         direct *= 1.0 - fog.a;
     }
     var out: SurfaceLight;
-    out.color = shoulder(color + direct);
+    out.color = shoulder_in_air(color + direct);
     out.alpha = 1.0;
     out.albedo = albedo;
     out.normal = NORMAL;

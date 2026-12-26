@@ -175,12 +175,14 @@ fn fog_at(point: vec3f) -> vec4f {
     if AIR != 0u {
         let both = air_and_fog(fog, point);
         COVERED = both.a;
+        HAZE = both.rgb * both.a;
         return both;
     }
     return fog;
 }
-// How much of this pixel the last `fog_at` found covered by air and fog.
+// In a picture with air: how much of this pixel the last `fog_at` found covered by air and fog, and their light.
 var<private> COVERED: f32;
+var<private> HAZE: vec3f;
 
 // What a lit surface throws back, in sRGB. Between the points of a tiny triangle and its edge a color can grow far beyond
 // theirs. The range of the display ends that at white, and light would be a spark.

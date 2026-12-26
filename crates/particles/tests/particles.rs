@@ -785,3 +785,44 @@ fn particles_stand_in_the_air() -> Result<()> {
     }
     Ok(())
 }
+
+/// The first half of its picture is empty, a quarter only shines, and the last one covers half of what is behind it.
+#[test]
+fn air_shows_nothing_of_an_empty_part_of_a_flame() -> Result<()> {
+    let texel = |x: u32| match x {
+        0..32 => [0; 4],
+        32..48 => [160, 80, 40, 0],
+        _ => [128, 64, 32, 128],
+    };
+    let flame = Picture::new([64, 1], (0..64).flat_map(texel).collect())?;
+    for (range, lit) in [Range::Display, Range::Scene { tone: Tone::Neutral, exposure: 0. }]
+        .into_iter()
+        .flat_map(|range| [(range, false), (range, true)])
+    {
+        let text = format!(
+            "[emitters.a]\nburst = 1\nspeed = 0\nlifetime = 9\nsize = 4\nblend = \"Premultiplied\"\ncolor = \"white\"\n\
+             texture = \"flame\"\nalpha = 1\nsoft = 0\nlit = {lit}\n"
+        );
+        let (mut stage, mut particles, world, _) = setup(&text, [0.; 3])?;
+        particles.add_texture(&stage.gpu, "flame", &flame)?;
+        stage.look([0., 0., 3.], [0.; 3]);
+        (stage.view.environment.range, stage.view.environment.ambient_energy) = (range, 0.4);
+        particles.for_air(&stage.gpu, &stage.renderer, 1, !matches!(range, Range::Display))?;
+        particles.follow(&world, 1);
+        // How much brighter each part of it makes the picture.
+        let mut shown = |density| -> Result<[i32; 3]> {
+            stage.view.environment.air = Some(Air { density, height: 0., ..Air::default() });
+            let with = stage.draw(&mut particles)?;
+            stage.renderer.draw(&stage.gpu, &mut stage.graph, &stage.scene, &stage.view)?.0.wait(&stage.gpu)?;
+            let without = stage.renderer.read_back(&stage.gpu)?;
+            let row = (SMALL[0] * SMALL[1] / 2) as f32;
+            let at = [0.25, 0.6, 0.9].map(|part| (row + part * SMALL[0] as f32) as usize * 4);
+            Ok(at.map(|at| i32::from(with.rgba[at]) - i32::from(without[at])))
+        };
+        let (thin, middle, thick) = (shown(0.01)?, shown(0.3)?, shown(9.)?);
+        let told = format!("{range:?} {lit}: {thin:?} {middle:?} {thick:?}");
+        assert!([thin, middle, thick].iter().all(|v| v[0].abs() <= 1), "{told}");
+        assert!(thick.iter().all(|v| v.abs() <= 1) && thin[1] > middle[1] && middle[1] > 9, "{told}");
+    }
+    Ok(())
+}
