@@ -66,6 +66,30 @@ fn typed_parameters_and_variants() -> Result<()> {
     Ok(())
 }
 #[test]
+fn a_shader_that_is_there_is_compared_and_not_read_again() -> Result<()> {
+    let folder = std::env::temp_dir().join(format!("agentengine-again-{}", std::process::id()));
+    std::fs::create_dir_all(&folder)?;
+    let (head, body) = SOURCE.split_once('\n').expect("a first line");
+    std::fs::write(folder.join("ground.wgsl"), format!("{head}\n#include \"rest.wgsl\"\n"))?;
+    let part = folder.join("rest.wgsl");
+    std::fs::write(&part, body)?;
+    let mut shaders = Shaders::default();
+    let first = shaders.load::<Ground>(&folder)?.module.clone();
+    assert!(std::sync::Arc::ptr_eq(&first, &shaders.load::<Ground>(&folder)?.module));
+    params! {struct Incomplete("ground"){wetness:f32=0.}}
+    let error = shaders.load::<Incomplete>(&folder).err().expect("other parameters");
+    assert!(error.cause.contains("Missing parameter") && error.file.ends_with("ground.wgsl"), "{error:?}");
+    std::fs::write(&part, format!("{body}\nfn more() {{}}"))?;
+    let error = shaders.load::<Ground>(&folder).err().expect("another text");
+    assert!(error.cause.contains("different source"), "{error:?}");
+    std::fs::write(&part, format!("{body}\nfn more( {{}}"))?;
+    let error = shaders.load::<Ground>(&folder).err().expect("a broken text");
+    let line = body.lines().count() as u32 + 1;
+    assert!(error.file.ends_with("rest.wgsl") && error.line == line, "{error:?}");
+    std::fs::remove_dir_all(folder)?;
+    Ok(())
+}
+#[test]
 fn render_modes() -> Result<()> {
     for pass in ["opaque", "transparent", "sky", "shadow", "screen", "post", "compute", "canvas"] {
         ShaderState::parse(&format!("//! pass={pass}"))?;

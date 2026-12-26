@@ -9,7 +9,9 @@ use std::{
 struct Shader {
     seen: std::collections::BTreeSet<PathBuf>,
     text: String,
-    lines: Vec<(PathBuf, u32)>,
+    files: Vec<PathBuf>,
+    /// Where each line of the text comes from: the place in `files` and the number there.
+    lines: Vec<(u32, u32)>,
 }
 impl Shader {
     fn expand(&mut self, path: &Path, stack: &mut Vec<PathBuf>) -> Result<()> {
@@ -23,14 +25,17 @@ impl Shader {
         if !self.seen.insert(name.clone()) {
             return Ok(());
         }
-        stack.push(name.clone());
+        let file = self.files.len() as u32;
+        self.files.push(name.clone());
+        stack.push(name);
+        self.text.reserve(source.len());
         for (i, line) in source.lines().enumerate() {
-            if let Some(file) = line.trim().strip_prefix("#include \"").and_then(|s| s.strip_suffix('"')) {
+            if let Some(include) = line.trim().strip_prefix("#include \"").and_then(|s| s.strip_suffix('"')) {
                 // Relative to where the file was asked for, so a shader of the engine sees the includes
                 // that the application puts in its place.
-                self.expand(&path.with_file_name(file), stack)?;
+                self.expand(&path.with_file_name(include), stack)?;
             } else {
-                self.lines.push((name.clone(), i as u32 + 1));
+                self.lines.push((file, i as u32 + 1));
                 self.text.push_str(line);
                 self.text.push('\n');
             }
@@ -167,14 +172,22 @@ pub struct Reflected {
     pub info: naga::valid::ModuleInfo,
 }
 pub fn reflect(path: impl AsRef<Path>) -> Result<Reflected> {
+    validate(expand(path.as_ref())?, path.as_ref())
+}
+/// The text of a shader with its includes, as `reflect` gives it, but nothing has checked it.
+pub fn unchecked(path: impl AsRef<Path>) -> Result<String> {
+    Ok(expand(path.as_ref())?.text)
+}
+fn expand(path: &Path) -> Result<Shader> {
     let mut shader = Shader::default();
-    shader.expand(path.as_ref(), &mut Vec::new())?;
-    validate(shader, path.as_ref())
+    shader.expand(path, &mut Vec::new())?;
+    Ok(shader)
 }
 fn validate(shader: Shader, path: &Path) -> Result<Reflected> {
     let message = |location: Option<naga::SourceLocation>, cause: String| {
         let n = location.map_or(1, |l| l.line_number);
-        let (file, line) = shader.lines.get(n.saturating_sub(1) as usize).cloned().unwrap_or((path.to_owned(), n));
+        let known = shader.lines.get(n.saturating_sub(1) as usize);
+        let (file, line) = known.map_or((path, n), |&(file, line)| (&shader.files[file as usize], line));
         Fault::new(cause).at(file.display().to_string(), line).fix("Correct the WGSL at the reported location")
     };
     let module = naga::front::wgsl::parse_str(&shader.text)
@@ -246,10 +259,7 @@ impl Recipe {
     fn module(&self, gpu: &Gpu, first: bool) -> Result<ShaderModule> {
         let read = match (first, &self.prepared, self.embedded) {
             (true, Some(shader), _) => return Ok(shader.clone()),
-            (true, None, Some(text)) => {
-                let lines = text.lines().enumerate().map(|(i, _)| (self.path.clone(), i as u32 + 1)).collect();
-                validate(Shader { text: text.into(), lines, ..Default::default() }, &self.path)?
-            }
+            (true, None, Some(text)) => validate(Shader { text: text.into(), ..Default::default() }, &self.path)?,
             _ => reflect(&self.path)?,
         };
         Ok(gpu.module(&self.name, read.module))
