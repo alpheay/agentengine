@@ -6,7 +6,7 @@ use crate::games::{self, Game, Record, crashed, folder, last_words, prune};
 use crate::out::{Context, PATIENCE};
 use crate::problem::{Kind, Problem, Result};
 use crate::process;
-use crate::step::Step;
+use crate::step::{self, Step};
 use agentengine_remote::{crashes, entries};
 use serde_json::{Value, json};
 use std::fs::File;
@@ -47,6 +47,12 @@ impl Start {
         if window && headless {
             return Err(args.wrong("`--window` and `--headless` exclude each other".into()));
         }
+        let no_gpu = args.flag("--no-gpu");
+        if window && no_gpu {
+            return Err(
+                args.wrong("a window needs the graphics card, so `--no-gpu` does not go with `--window`".into())
+            );
+        }
         let keep = match args.text("--keep")?.as_deref() {
             Some("forever" | "0") => 0,
             Some(text) => duration(text)?.as_secs().max(1),
@@ -54,6 +60,9 @@ impl Start {
         };
         let beside = args.flag("--beside");
         let mut words = vec![if window { "--window" } else { "--headless" }.to_owned()];
+        if no_gpu {
+            words.push("--no-gpu".into());
+        }
         if args.flag("--hold") {
             words.push("--hold".into());
         }
@@ -150,7 +159,11 @@ fn greet(
 ) -> Result<()> {
     let tick = game.call(context, "hash", Value::Null)?.tick;
     let held = game.client.held;
-    let how = if start.window { "in a window" } else { "without a window" };
+    let how = match start.window {
+        true => "in a window",
+        false if start.args.iter().any(|arg| arg == "--no-gpu") => "without a window and a graphics card",
+        false => "without a window",
+    };
     let state = if held { "held at" } else { "running from" };
     let warnings = if built.warnings > 0 { format!(", {}", many(built.warnings, "warning")) } else { String::new() };
     let end = match start.keep {
@@ -230,7 +243,9 @@ impl Drop for Aside {
     }
 }
 
-pub fn aside(context: &Context, built: &Built, args: &[String]) -> Result<Aside> {
+/// `script` is what it will play. A game that draws nothing in it starts without the graphics card. `None` is for one
+/// that draws in any case.
+pub fn aside(context: &Context, built: &Built, args: &[String], script: Option<&[Step]>) -> Result<Aside> {
     static COUNT: AtomicU32 = AtomicU32::new(0);
     let own =
         folder(&built.root, "aside")?.join(format!("{}-{}", std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed)));
@@ -238,6 +253,10 @@ pub fn aside(context: &Context, built: &Built, args: &[String]) -> Result<Aside>
     let log = own.join("output.log");
     let mut command = Command::new(&built.exe);
     command.args(args).arg("--root").arg(&own).current_dir(&built.root);
+    if script.is_some_and(|steps| !step::draw(steps)) {
+        // Also a name of the server. When a picture is wanted all the same, the game opens the card then.
+        command.env("AGENTENGINE_LATE_CARD", "1");
+    }
     // It stays in the group of this process, so Ctrl-C ends it too. If all else fails, it ends by itself.
     let started = spawn(&mut command, &log, ASIDE);
     let mut child = started.inspect_err(|_| drop(std::fs::remove_dir_all(&own)))?;
@@ -346,7 +365,7 @@ pub fn restart(context: &mut Context, script: &[Step], window: bool) -> Result<G
     let mut start =
         Start { build: record.build, args: record.start, window: record.window, keep: record.keep, beside: false };
     if window && !start.window {
-        start.args.retain(|arg| arg != "--headless" && arg != "--hold");
+        start.args.retain(|arg| arg != "--headless" && arg != "--hold" && arg != "--no-gpu");
         start.args.insert(0, "--window".into());
         (start.window, start.keep) = (true, KEEP_WINDOW.as_secs());
     }

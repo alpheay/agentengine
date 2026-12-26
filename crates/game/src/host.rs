@@ -23,7 +23,12 @@ use std::time::{Duration, Instant};
 
 /// Opening the graphics card takes longer than everything else together, so it happens beside it.
 enum Graphics {
+    /// The first picture opens it. That of a saved game is no reason: tests save too.
     Closed,
+    /// The first picture opens it, whatever it is for.
+    Later,
+    /// Nobody gets a picture, see [`Host::without_card`].
+    Never,
     Opening(JoinHandle<Result<Painter>>),
     Open(Box<Painter>),
 }
@@ -106,6 +111,26 @@ impl<G: Game> Host<G> {
             self.graphics = Graphics::Opening(thread);
         }
     }
+    /// The same, but not before somebody wants a picture. The answers are the same.
+    pub fn warm_later(&mut self) {
+        if let Graphics::Closed = self.graphics {
+            self.graphics = Graphics::Later;
+        }
+    }
+    /// Never open the graphics card. Whoever wants a picture gets a fault, and all else is as it is with one.
+    pub fn without_card(&mut self) {
+        self.graphics = Graphics::Never;
+    }
+    /// Asked before anything that ends in a picture and takes its time.
+    pub(crate) fn can_draw(&self) -> Result<()> {
+        if !matches!(self.graphics, Graphics::Never) {
+            return Ok(());
+        }
+        Err(Fault::new("this game was started with `--no-gpu`, so it draws nothing").fix(
+            "`inspect` tells what is in the picture. To see it, `save now`, and go on from that file in a game without \
+             `--no-gpu`: `run --state FILE`",
+        ))
+    }
     /// The one of a window.
     pub fn open(&mut self, gpu: Gpu) -> Result<()> {
         let mut painter = Painter::new(Arc::new(gpu), &self.session.base().folder, self.session.settings.fine)?;
@@ -114,6 +139,7 @@ impl<G: Game> Host<G> {
         Ok(())
     }
     pub fn painter(&mut self) -> Result<&mut Painter> {
+        self.can_draw()?;
         if !matches!(self.graphics, Graphics::Open(_)) {
             match std::mem::replace(&mut self.graphics, Graphics::Closed) {
                 Graphics::Opening(thread) => {
@@ -168,7 +194,7 @@ impl<G: Game> Host<G> {
     /// The pictures of the games that were just saved. A test without any picture opens no graphics card for them.
     pub fn take_unseen(&mut self) {
         let names = std::mem::take(&mut self.session.unseen);
-        if names.is_empty() || self.ahead || matches!(self.graphics, Graphics::Closed) {
+        if names.is_empty() || self.ahead || matches!(self.graphics, Graphics::Closed | Graphics::Never) {
             return;
         }
         match self.take_later(&Shot { bare: true, ..Shot::new(saves::PICTURE) }) {
@@ -224,6 +250,7 @@ impl<G: Game> Host<G> {
 
     /// Take a picture and bring it into main memory.
     pub fn take(&mut self, shot: &Shot) -> Result<Pixels> {
+        self.can_draw()?;
         if let Sight::Alone(what) = &shot.sight {
             if shot.fine != 1 {
                 return Err(
@@ -382,6 +409,7 @@ impl<G: Game> Host<G> {
         views: impl Iterator<Item = (usize, &'a String)>,
         mut take: impl FnMut(&mut Self, &str, Sight) -> Result<T>,
     ) -> Result<Vec<(usize, T)>> {
+        self.can_draw()?;
         let mut jobs: Vec<_> = views
             .map(|(i, name)| {
                 let (view, ticks) = moment(name);
@@ -491,7 +519,7 @@ impl<G: Game> Host<G> {
             "pace" => self.pace_verb(args),
             "drawn" => known(args, verb, &[]).and_then(|()| match &self.graphics {
                 Graphics::Open(painter) => Ok(painter.drawn()),
-                _ => Err(Fault::new("no picture was taken yet").fix("ask for `shot` first")),
+                _ => self.can_draw().and(Err(Fault::new("no picture was taken yet").fix("ask for `shot` first"))),
             }),
             "ui" => self.tree(args),
             "act" => self.act_verb(args),

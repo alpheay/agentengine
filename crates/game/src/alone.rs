@@ -293,6 +293,7 @@ impl<G: Game> Host<G> {
 
     /// Draw it alone: one picture, or some of an effect from its beginning to its end.
     pub fn alone(&mut self, what: &Alone, size: [u32; 2]) -> Result<Vec<Pixels>> {
+        self.can_draw()?;
         let effect = match what.kind {
             Kind::Effect => Some(self.effect(&what.name)?),
             _ => None,

@@ -331,7 +331,7 @@ fn play() -> Result<ExitCode> {
         let mut value = || args.next().ok_or_else(|| Fault::new(format!("`{arg}` needs a value")));
         let number = |text: String| text.parse::<f64>().map_err(|_| Fault::new(format!("`{text}` is no number")));
         match arg.as_str() {
-            "--headless" | "--hold" => held = true,
+            "--headless" | "--no-gpu" | "--hold" => held = true,
             "--window" => {}
             "--seed" => game.driver.sim_mut().seed = number(value()?)? as u64,
             "--ticks" => ticks = number(value()?)? as u64,

@@ -32,7 +32,7 @@ them stays. They call `agentengine` by its name, or by its path when it is not i
 
 ## What a game has to do
 
-A program that serves `agentengine-remote` and knows these options: `--headless` (held at its first tick),
+A program that serves `agentengine-remote` and knows these options: `--headless` (held at its first tick), `--no-gpu`,
 `--window`, `--hold`, `--seed N`, `--state FILE`, `--scene NAME`, `--speed X`, `--root FOLDER` for `.x/run`, and
 `--replay FILE`, which ends with 0 or 1 and a line of JSON, and with `--again NEW` writes what the same commands do
 now. `tests/ball` is a small one. Beyond the verbs of `remote` this program knows `ui`, `act`, `scenes`, `scene`,

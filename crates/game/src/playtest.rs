@@ -605,8 +605,9 @@ fn runs<G: Game>(
 }
 
 /// For the program of a game: one line of JSON.
-pub fn program<G: Game>(folder: &Path, text: &str) -> Value {
-    let done = Options::read(text).and_then(|options| match &options.watch {
+pub fn program<G: Game>(folder: &Path, text: &str, draws: bool) -> Value {
+    let read = Options::read(text).map(|all| Options { pictures: all.pictures && draws, ..all });
+    let done = read.and_then(|options| match &options.watch {
         Some(wish) => watch::watch::<G>(folder, &options, wish),
         None => playtest::<G>(folder, &options),
     });

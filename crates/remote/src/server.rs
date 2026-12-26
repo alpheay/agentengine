@@ -44,6 +44,9 @@ const GLANCE: Duration = Duration::from_millis(150);
 /// Whoever starts a game for a while sets this variable to a number of seconds. When nobody has been
 /// connected for so long, the game ends. It is no field of `Options`, since the tool decides it.
 pub const KEEP: &str = "AGENTENGINE_KEEP";
+/// Whoever starts a game and expects no picture sets this variable. The game may then open the graphics card only for the
+/// first one. Its answers are the same.
+pub const LATE_CARD: &str = "AGENTENGINE_LATE_CARD";
 
 pub struct Options {
     /// The worktree. The file with the port and the token goes to its `.x/run`.

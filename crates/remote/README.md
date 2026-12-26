@@ -82,13 +82,13 @@ game: first to its simulation, then to its renderer (`other` in the traits).
   given up within 100 ms.
 - `step` and `until` hold the world and leave it held, also after the client is gone, until `resume`. They run in
   slices of 20 ms, so the loop of the game still sees its own orders and other clients are answered in between.
-- With the variable `AGENTENGINE_KEEP=<seconds>` a game to which nobody was connected for so long ends itself.
+- With the variable `AGENTENGINE_KEEP=<seconds>` a game to which nobody was connected for so long ends itself. With
+  `AGENTENGINE_LATE_CARD=1` it opens the graphics card only for the first picture: `test` has none in most scripts.
 - The hook for panics comes after the one of the game, never waits for a lock and ends nothing.
 - `set`, `load` and `scenario` are no commands. A replay recorded across one is true
   only up to there, so `record` writes `<file>.edited` beside it.
 - `record` replaces no file, `shot` and `sheet` only a `.png`, and never what a link leads to.
-- A request has at most 1 MiB, an answer 256 MiB. A longer line gives an error, and the next one is read again.
-  A path has at most 64 steps.
+- A request has at most 1 MiB, an answer 256 MiB, a path 64 steps. After a longer line the next one is read again.
 - It does not speak HTTP, and the first line must be right, so a web page cannot reach it.
 - On Windows `icacls` gives the file to the user alone. Nobody has tried it yet.
 - Without the feature `server` the crate needs only `serde_json`. Keep it so,

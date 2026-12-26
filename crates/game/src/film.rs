@@ -644,6 +644,7 @@ impl<G: Game> Host<G> {
         ];
         known(args, "film", &NAMES)?;
         if args["start"] == true {
+            self.can_draw()?;
             let wish = self.filming(args)?;
             self.film(wish)?;
             if self.history.is_none() && args["clip"] == true {
@@ -659,6 +660,7 @@ impl<G: Game> Host<G> {
             let ticks = self.film.as_ref().map(|film| film.ticks);
             return Ok(json!({"filming": ticks.is_some(), "ticks": ticks}));
         };
+        self.can_draw()?;
         let (strip, pressed) = match args["last"].as_u64() {
             Some(ticks) => {
                 self.film_last(ticks, &mut |host| host.filming(args)).map(|(one, told)| (one, Some(told)))?

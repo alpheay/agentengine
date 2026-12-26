@@ -11,6 +11,7 @@ impl<G: Game> Host<G> {
     /// as many `shot`s.
     pub(crate) fn pace_verb(&mut self, args: &Value) -> Result<Value> {
         known(args, "pace", &["count", "size"])?;
+        self.can_draw()?;
         let shot = Shot::new(size(args)?.unwrap_or(self.size));
         let ms = |time: Duration| time.as_secs_f64() * 1e3;
         let mut all = Vec::new();

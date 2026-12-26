@@ -41,6 +41,14 @@ fn a_restart_keeps_the_situation() {
     // And again, with the options of the first start.
     says(&game.good(&["restart", "state seed"]), &["tick 36", "seed = 7"]);
 
+    // One that never draws stays so.
+    says(
+        &game.good(&["run", "--no-gpu", "step 2"]),
+        &["ball runs without a window and a graphics card, held at tick 0"],
+    );
+    says(&game.good(&["restart"]), &["goes on without a window and a graphics card, held at tick 2"]);
+    says(&game.bad(2, &["run", "--no-gpu", "--window"]), &["a window needs the graphics card"]);
+
     // `run` starts anew in its place.
     says(&game.good(&["run", "state seed wind"]), &["held at tick 0", "seed = 0"]);
     assert_eq!(game.games().len(), 1);

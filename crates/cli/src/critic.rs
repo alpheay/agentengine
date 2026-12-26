@@ -90,7 +90,7 @@ fn judge(context: &mut Context, wish: Wish, began: Instant) -> Result<()> {
     let mut script = String::new();
     let how = match wish.how {
         How::Alone(ticks) => {
-            let mut game = launch::aside(context, &built, &wish.start.args)?;
+            let mut game = launch::aside(context, &built, &wish.start.args, Some(&[]))?;
             let lines = game.game.call(context, "critic", json!({"alone": ticks}))?.value;
             let lines: Vec<&str> = lines["script"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
             let file = folder(&built.root, "critic")?.join("alone.play");
@@ -116,7 +116,7 @@ fn judge(context: &mut Context, wish: Wish, began: Instant) -> Result<()> {
     let failed = Mutex::new(None);
     let critique = {
         let context = &*context;
-        let game = || launch::aside(context, &built, &wish.start.args);
+        let game = || launch::aside(context, &built, &wish.start.args, None);
         let played = |verb: &str| -> Result<Aside> {
             let mut game = game()?;
             game.game.call(context, verb, json!({"start": true}))?;

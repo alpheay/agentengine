@@ -433,7 +433,7 @@ fn watched(level: &str, more: Value, folder: &std::path::Path) -> Value {
     for (key, value) in more.as_object().into_iter().flatten() {
         options["watch"][key] = value.clone();
     }
-    program::<Hop>(folder, &options.to_string())
+    program::<Hop>(folder, &options.to_string(), true)
 }
 fn text(told: &Value) -> String {
     told["text"].as_array().unwrap().iter().map(|line| line.as_str().unwrap()).collect::<Vec<_>>().join("\n")
@@ -462,7 +462,7 @@ fn games_of_several_kinds_are_counted() {
     let rows = told["rows"].as_array().unwrap();
     assert_eq!((rows.len(), &told["games"], &told["missing"]), (2, &json!(6), &json!(0)), "{}", text(&told));
     assert!(rows.iter().all(|row| row["seeds"]["won"] == json!([1, 2, 3])), "{told}");
-    let fault = program::<Hop>(folder.path(), &json!({"watch": {"set": [["deahts", ["1"]]]}}).to_string());
+    let fault = program::<Hop>(folder.path(), &json!({"watch": {"set": [["deahts", ["1"]]]}}).to_string(), true);
     assert!(fault["fault"].as_str().unwrap().contains("deahts"));
 }
 
@@ -533,7 +533,7 @@ fn whoever_aims_with_a_camera_that_moves_plays_the_same_a_second_time() {
     let folder = tempfile::tempdir().unwrap();
     for skill in ["beginner", "average", "good"] {
         let options = json!({"time": 1, "pictures": false, "watch": {"time": 20, "skills": [skill]}});
-        let told = program::<Walk>(folder.path(), &options.to_string());
+        let told = program::<Walk>(folder.path(), &options.to_string(), true);
         assert!(told["won"] == true && told["same"] == true, "{skill}: {}", text(&told));
     }
 }

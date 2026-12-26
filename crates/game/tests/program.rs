@@ -16,6 +16,7 @@ struct Trap {
 enum Command {
     Add(u32),
     Break,
+    Save,
 }
 
 impl Game for Trap {
@@ -40,6 +41,7 @@ impl Game for Trap {
                 // As if somebody has repaired it.
                 Command::Break if std::env::var_os("REPAIRED").is_some() => {}
                 Command::Break => self.armed = true,
+                Command::Save => step.save_with("one", json!({})),
             }
         }
         self.count += 1;
@@ -131,6 +133,62 @@ fn agents_steer_a_game_without_a_window(root: &Path) {
     assert_eq!(ask("state", json!({"paths": ["count"]}))["count"], 0);
     ask("quit", json!({}));
     assert!(child.0.wait().unwrap().success());
+}
+
+/// Many games at once need no graphics card, and what they answer is the same as with one.
+fn without_a_graphics_card_all_else_is_the_same(root: &Path) {
+    let said = |failure: agentengine_remote::Failure| format!("{} {}", failure.cause, failure.fix);
+    let play = |name: &str, change: fn(&mut Process) -> &mut Process| {
+        let root = root.join(name);
+        std::fs::create_dir(&root).unwrap();
+        let mut child = Running(change(&mut game(&root, &[])).spawn().unwrap());
+        let mut client = connect(&root);
+        let (tape, picture) = (root.join("a.replay"), root.join("a.png"));
+        let mut told = Vec::new();
+        let asked = [
+            ("record", json!({"action": "start", "file": tape})),
+            ("press", json!({"name": "add"})),
+            ("send", json!({"command": "save"})),
+            ("step", json!({"count": 70})),
+            ("inspect", json!({})),
+            ("state", json!({"paths": ["*"]})),
+            ("critic", json!({"alone": 30})),
+            ("motion", json!({"start": true})),
+            ("step", json!({"count": 20})),
+        ];
+        for (verb, args) in asked {
+            told.push(client.call(verb, args).unwrap_or_else(|e| panic!("{name}, {verb}: {e}")).value);
+        }
+        assert_eq!(client.call("motion", json!({})).unwrap().value["good"], true);
+        told.push(client.call("hash", json!({})).unwrap().value);
+        client.call("record", json!({"action": "stop"})).unwrap();
+        let shot = client.call("shot", json!({"file": picture, "size": [64, 36]})).map_err(said);
+        let refused = [
+            ("sheet", json!({"file": picture, "views": ["game", "game+600"]})),
+            ("film", json!({"start": true})),
+            ("pace", json!({"count": 1})),
+            ("particles", json!({})),
+            ("critic", json!({"start": true})),
+            ("drawn", json!({})),
+        ];
+        let refused = refused.map(|(verb, args)| client.call(verb, args).map_or_else(said, |_| "ok".into()));
+        client.call("quit", json!({})).unwrap();
+        assert!(child.0.wait().unwrap().success());
+        let saved = root.join(".x/saves/one.png").is_file();
+        ((told, std::fs::read(tape).unwrap()), saved, shot.map(|_| std::fs::read(picture).unwrap()), refused)
+    };
+    let usual = play("usual", |process| process.arg("--headless"));
+    let late = play("late", |process| process.arg("--headless").env("AGENTENGINE_LATE_CARD", "1"));
+    let none = play("none", |process| process.arg("--no-gpu"));
+    assert!(usual.1 && usual.2.is_ok() && usual.3.iter().all(|answer| answer == "ok"), "{:?}", usual.3);
+    // Whoever wants a picture after all gets the same one.
+    assert!(late == usual, "{:?} {:?}", late.0, late.3);
+    assert_eq!(none.0.0, usual.0.0);
+    assert!(none.0.1 == usual.0.1 && !none.1, "another recording, or a picture of the saved game");
+    for refused in none.3.iter().chain(none.2.as_ref().err()) {
+        assert!(refused.contains("started with `--no-gpu`") && refused.contains("`inspect`"), "{refused}");
+    }
+    assert!(none.2.is_err());
 }
 
 /// Whoever tests the game must not find the keys of the person who develops it, nor change them.
@@ -270,8 +328,9 @@ fn main() {
     if std::env::args().any(|arg| arg == "--root") {
         return agentengine_game::run::<Trap>();
     }
-    let tests: [(&str, fn(&Path)); 6] = [
+    let tests: [(&str, fn(&Path)); 7] = [
         ("agents_steer_a_game_without_a_window", agents_steer_a_game_without_a_window),
+        ("without_a_graphics_card_all_else_is_the_same", without_a_graphics_card_all_else_is_the_same),
         ("without_a_window_everybody_is_new", without_a_window_everybody_is_new),
         ("a_panic_leaves_what_is_needed_to_repair_it", a_panic_leaves_what_is_needed_to_repair_it),
         ("a_recording_is_played_again_in_the_game_of_now", a_recording_is_played_again_in_the_game_of_now),

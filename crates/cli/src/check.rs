@@ -68,7 +68,7 @@ pub fn run(context: &mut Context, start: &Start, types_only: bool) -> Result<()>
 pub fn model(context: &mut Context, start: &Start, name: &str) -> Result<()> {
     let built = compile::build(context, &start.build)?;
     context.is_built();
-    let mut aside = launch::aside(context, &built, &start.args)?;
+    let mut aside = launch::aside(context, &built, &start.args, Some(&[]))?;
     // The game runs elsewhere, and `assets/hero.glb` is what a shell completes.
     let near = [context.folder.join(name), context.folder.join("assets").join(name)];
     let file = near.iter().find(|path| path.is_file()).and_then(|path| std::path::absolute(path).ok());
@@ -107,7 +107,7 @@ fn file(problem: &Problem) -> PathBuf {
 fn read_by_the_game(context: &mut Context, start: &Start) -> Result<(Vec<Problem>, Vec<Problem>)> {
     let built = compile::build(context, &start.build)?;
     context.is_built();
-    let mut aside = launch::aside(context, &built, &start.args)?;
+    let mut aside = launch::aside(context, &built, &start.args, Some(&[]))?;
     let mut faults = play::faults(&mut aside.game, context)?.0;
     let checked = play::asked(&mut aside.game, context, "check")?;
     drop(aside);

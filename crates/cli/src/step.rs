@@ -276,6 +276,20 @@ impl Step {
     }
 }
 
+/// Whether one of the steps takes a picture, or measures how long one takes.
+pub fn draw(steps: &[Step]) -> bool {
+    steps.iter().any(|step| match &step.action {
+        Action::Shot { .. } | Action::Sheet { .. } | Action::Film { .. } => true,
+        Action::Motion { .. } | Action::Stats { .. } => true,
+        Action::Call { verb, .. } => {
+            ["critic", "film", "motion", "pace", "particles", "passes", "sheet", "shot"].contains(&verb.as_str())
+        }
+        Action::Repeat { steps, .. } | Action::While { steps, .. } | Action::Trace { steps, .. } => draw(steps),
+        Action::If { then, other, .. } => draw(then) || draw(other),
+        _ => false,
+    })
+}
+
 /// The meaning of one line. All of a script is read before the first step runs.
 pub fn read(line: Line) -> Result<Step> {
     let mut own = line.words;
@@ -841,6 +855,18 @@ mod tests {
         let mut steps = script(text, 1)?;
         assert_eq!(steps.len(), 1);
         Ok(steps.remove(0).action)
+    }
+
+    #[test]
+    fn a_script_without_pictures_is_known() {
+        let draws = |text: &str| draw(&script(text, 1).unwrap());
+        assert!(!draws("step 60; press jump; repeat 3 { inspect; step 2 }; expect a/b > 5; save a; quit"));
+        for text in
+            ["shot", "sheet front,top", "repeat 2 { step; shot }", "motion { step 60 }", "call particles", "stats"]
+        {
+            assert!(draws(&format!("step 5; {text}")), "{text}");
+        }
+        assert!(draws("if a/b > 3 { step } else { film { step 9 } }"));
     }
 
     #[test]

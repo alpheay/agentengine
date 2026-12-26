@@ -649,7 +649,7 @@ fn tools(commands: &str) -> Value {
             "name": text("new: the name of the game, which is also its folder"),
             "flat": flag("new: a game in two dimensions"),
             "start": text("new: begin with a finished small game, a piece of the group `start` of `kits`"),
-            "options": text("More options as on the command line, such as `--release --bin NAME`"),
+            "options": text("More options as on the command line, such as `--release --bin NAME`, or `--no-gpu` for many games at once that take no pictures"),
             "folder": folder,
         })),
         tool("play", format!("Run steps in the game, separated by ; or lines, up to the first that fails. Pictures of `shot` come back too.\n{steps}{known}"), false, &[], json!({
