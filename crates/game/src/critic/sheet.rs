@@ -87,15 +87,15 @@ fn fitted(window: [u32; 2], cell: [u32; 2]) -> ([u32; 2], [u32; 2]) {
     (size, [0, 1].map(|i| (cell[i] - size[i]) / 2))
 }
 
-struct Pen<'a> {
-    canvas: Canvas,
-    fonts: &'a mut Fonts,
+pub(super) struct Pen<'a> {
+    pub canvas: Canvas,
+    pub fonts: &'a mut Fonts,
 }
 impl Pen<'_> {
-    fn wide(&mut self, text: &str, size: u16) -> f32 {
+    pub fn wide(&mut self, text: &str, size: u16) -> f32 {
         self.fonts.get_string_size(fonts::TEXT, text, Align::Left, -1., size).map_or(0., |size| size.x)
     }
-    fn write(&mut self, text: &str, at: Vec2, size: u16, color: Color) {
+    pub fn write(&mut self, text: &str, at: Vec2, size: u16, color: Color) {
         self.canvas.draw_string(fonts::TEXT, at, text, Align::Left, -1., size, color);
     }
     /// A number in a filled circle, with its middle here.
@@ -109,7 +109,7 @@ impl Pen<'_> {
         self.write(&text, at + Vec2::new(-wide * 0.5, 6.), 17, Color::hex(0x101014ff));
     }
     /// Not wider than this, with three dots for what is left out.
-    fn cut(&mut self, text: &str, most: f32) -> String {
+    pub fn cut(&mut self, text: &str, most: f32) -> String {
         if self.wide(text, LETTERS) <= most {
             return text.to_owned();
         }

@@ -240,6 +240,11 @@ pub fn describe<G: Game>(base: &Base, about: &str) -> Result<String> {
         }
         "decals" => return Ok(file::<agentengine_land::Decal>(DECALS)),
         "materials" => return Ok(file::<crate::Material>(MATERIALS)),
+        #[cfg(not(feature = "packaged"))]
+        "lookdev" => {
+            use crate::critic::lookdev::{EXAMPLE, Limits, names};
+            return Ok(format!("{}\nColors: {}.\n", file::<Limits>(EXAMPLE), names()));
+        }
         "land" | "landscape" => return Ok(LAND.to_owned()),
         "keys" => return Ok(crate::controls::describe()),
         "code" => return Ok(include_str!("../../../docs/Interface.md").to_owned()),
@@ -324,7 +329,8 @@ pub fn describe<G: Game>(base: &Base, about: &str) -> Result<String> {
              skies, materials, wind and water. `describe land`: hills, forests and meadows. `describe decals`: marks on\n\
              the ground and on walls. `describe materials`: surfaces with a name. `describe keys`: the names of keys.\n\
              `describe profile`: settings and progress of the player, a page for the keys, and rumble. `describe dials`:\n\
-             sliders for a person who tries out values. `describe playtest`: what a game tells the bots that play it.\n",
+             sliders for a person who tries out values. `describe playtest`: what a game tells the bots that play it.\n\
+             `describe lookdev`: limits for how the game looks.\n",
         );
         let _ = writeln!(
             out,

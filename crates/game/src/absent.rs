@@ -2,7 +2,7 @@
 //! The game goes on without it, so somebody who plays another scene never hears of it.
 use crate::alone::{Stand, advance};
 use crate::base::{Base, shown};
-use crate::game::Settings;
+use crate::game::{Game, Settings};
 use crate::library::Library;
 use crate::picture::{Composer, Shot};
 use crate::session::Session;
@@ -42,10 +42,12 @@ pub(crate) struct Page {
 }
 
 /// What is wrong in the files, with what they and the code name and nobody has, and the warnings.
-pub fn mistakes(base: &Base) -> (Vec<Fault>, Vec<Fault>) {
+pub fn mistakes<G: Game>(base: &Base) -> (Vec<Fault>, Vec<Fault>) {
     let named = crate::names::mistakes(base);
     let (warnings, mut errors): (Vec<Fault>, Vec<Fault>) = base.check().into_iter().chain(named).partition(is_warning);
     errors.extend(look(base));
+    #[cfg(not(feature = "packaged"))]
+    errors.extend(crate::critic::lookdev::mistakes::<G>(base));
     // What a scene shows is told there already.
     let told: BTreeSet<(String, u32)> = errors.iter().map(|fault| (fault.file.clone(), fault.line)).collect();
     errors.extend(files(base).into_iter().filter(|fault| !told.contains(&(fault.file.clone(), fault.line))));
@@ -356,7 +358,7 @@ material = { color = \"red\", texture = \"bricks.png\" }
             ("animations/cat.toml", "startt = \"idle\"\n"),
         ]);
         let base = Base::open::<Empty>(folder.path()).unwrap();
-        let all: Vec<String> = mistakes(&base).0.iter().map(ToString::to_string).collect();
+        let all: Vec<String> = mistakes::<Empty>(&base).0.iter().map(ToString::to_string).collect();
         for (place, cause) in [
             ("materials/moss.toml:2", "moss.png"),
             ("effects/dust.toml:5", "there is no texture `smok`"),

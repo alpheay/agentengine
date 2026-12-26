@@ -369,10 +369,13 @@ fn checked(name: &str, args: &Value) -> Result<()> {
     if given(&args["crop"]) {
         clash("crop", &["around"])?;
     }
-    if name == "check" && args["critic"] == true {
+    if name == "check" && args["look"] == true {
+        clash("look", &["types", "model"])?;
+    } else if name == "check" && args["critic"] == true {
         clash("critic", &["types", "model"])?;
     } else if name == "check" && given(&args["script"]) {
-        return Err(Problem::usage("`script` is only for `critic`").fix("set `critic` too, or use the tool `play`"));
+        return Err(Problem::usage("`script` is only for `critic` and `look`")
+            .fix("set one of them too, or use the tool `play`"));
     }
     if args["try"] == true { clash("try", &["record"]) } else { Ok(()) }
 }
@@ -524,7 +527,8 @@ fn command(name: &str, args: &Value) -> Result<(String, Vec<Word>)> {
             words.extend(text("words").iter().flat_map(|words| words.split_whitespace()).map(Word::from));
             "recipes".into()
         }
-        "check" if args["critic"] == true => {
+        "check" if args["critic"] == true || args["look"] == true => {
+            words.extend((args["look"] == true).then(|| "--look".into()));
             // A single word would be taken for a file.
             words.extend(text("script").map(|script| (script + "\n").as_str().into()));
             "critic".into()
@@ -721,7 +725,8 @@ fn tools(commands: &str) -> Value {
             "types": flag("Only compile and parse, without starting the game"),
             "model": text("Instead: what a .glb file is like, also before it is in the game: size, front, origin, triangles, draws, pictures, mistakes with fixes"),
             "critic": flag("Instead: play the game in copies and judge it: placeholders, texts that cannot be read, silent actions, stiff figures, dead keys, menus, speed. With places, fixes and a picture"),
-            "script": text("What `critic` plays, as in `play`: show fights, menus and the end. Without it the game plays itself"),
+            "look": flag("Instead: measure light, colors and how the player stands out against assets/lookdev.toml, and tell what to change"),
+            "script": text("What `critic` or `look` plays, as in `play`: show fights, menus and the end. Without it the game plays itself"),
             "folder": folder,
         })),
         tool("test", "Run the tests of cargo, the scripts tests/*.play and the recordings tests/*.replay. Or let bots play the game.".into(), false, &[], json!({
@@ -850,6 +855,9 @@ mod tests {
         assert!(command("play", &json!({})).unwrap_err().cause.contains("`script`"));
         assert_eq!(line("check", json!({"critic": true, "script": "step"})), "critic|step\n");
         assert_eq!(line("check", json!({"critic": true})), "critic");
+        assert_eq!(line("check", json!({"look": true, "script": "step"})), "critic|--look|step\n");
+        assert_eq!(line("check", json!({"look": true})), "critic|--look");
+        assert!(checked("check", &json!({"look": true, "model": "a.glb"})).is_err());
         assert!(checked("check", &json!({"script": "step"})).is_err());
         assert!(checked("check", &json!({"critic": true, "types": true})).is_err());
         assert_eq!(line("look", json!({"paths": ["a", "b"], "depth": 2})), "state|--depth|2|a|b");

@@ -8,11 +8,14 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 /// Lightness, then green to red and blue to yellow, as an eye sees them (Oklab).
-type Seen = [f64; 3];
+pub(crate) type Seen = [f64; 3];
 
-fn seen(color: Color) -> Seen {
+pub(crate) fn seen(color: Color) -> Seen {
     let c = color.srgb_to_linear();
-    let [r, g, b] = [c.r, c.g, c.b].map(f64::from);
+    of_light([c.r, c.g, c.b].map(f64::from))
+}
+/// The same for linear light.
+pub(crate) fn of_light([r, g, b]: [f64; 3]) -> Seen {
     let l = (0.412_221_470_8 * r + 0.536_332_536_3 * g + 0.051_445_994_9 * b).cbrt();
     let m = (0.211_903_498_2 * r + 0.680_699_545_1 * g + 0.107_396_956_6 * b).cbrt();
     let s = (0.088_302_461_9 * r + 0.281_718_837_6 * g + 0.629_978_700_5 * b).cbrt();
@@ -22,7 +25,7 @@ fn seen(color: Color) -> Seen {
         0.025_904_037_1 * l + 0.782_771_766_2 * m - 0.808_675_766_0 * s,
     ]
 }
-fn shown([lightness, a, b]: Seen) -> Color {
+pub(crate) fn shown([lightness, a, b]: Seen) -> Color {
     let l = (lightness + 0.396_337_777_4 * a + 0.215_803_757_3 * b).powi(3);
     let m = (lightness - 0.105_561_345_8 * a - 0.063_854_172_8 * b).powi(3);
     let s = (lightness - 0.089_484_177_5 * a - 1.291_485_548_0 * b).powi(3);

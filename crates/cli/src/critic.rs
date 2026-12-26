@@ -1,4 +1,6 @@
 //! `critic`: plays the game in several copies at once, and puts together what each of them finds wrong with it.
+mod look;
+
 use crate::args::Args;
 use crate::compile::{self, Built, took};
 use crate::games::{self, folder};
@@ -6,6 +8,7 @@ use crate::launch::{self, Aside, Start};
 use crate::out::Context;
 use crate::problem::{Kind, Problem, Result};
 use crate::step::{Action, Step};
+use crate::words::Word;
 use crate::{calls, kits, new, play, sheets, suite, turn};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -43,39 +46,53 @@ enum How {
 
 pub fn run(context: &mut Context, mut args: Args) -> Result<()> {
     let began = Instant::now();
+    if args.flag("--look") {
+        return look::run(context, args, began);
+    }
     let (sheet, check) = (args.text("--sheet")?, args.flag("--check"));
     let ticks = args.number("--ticks")?;
     let mut start = Start::read(&mut args)?;
     let words = args.rest()?;
+    let how =
+        if words.is_empty() { How::Alone(ticks.unwrap_or(TICKS)) } else { played(context, words, &mut start.args)? };
+    if ticks.is_some() && !matches!(how, How::Alone(_)) {
+        return Err(Problem::usage("`--ticks` is only for a game that plays by itself").fix("let the script `step`"));
+    }
+    let place = placed(context, &mut start.args, &how);
+    judge(context, Wish { start, how, sheet, check, place }, began)
+}
+
+/// What somebody wants to be played: a recording, a file with a script, or its words. A file can say how the game starts.
+fn played(context: &Context, words: Vec<Word>, args: &mut Vec<String>) -> Result<How> {
     let file = match &words[..] {
         [one] if !one.text.contains([';', '\n']) => Some(context.folder.join(&one.text)).filter(|file| file.is_file()),
         _ => None,
     };
-    let how = match file {
+    Ok(match file {
         Some(file) if file.extension().is_some_and(|ending| ending == "replay") => How::Recording(file),
         Some(file) => {
             let text = std::fs::read_to_string(&file).map_err(|e| Problem::file(&file, &e))?;
             let (options, steps) = suite::read_script(&text)?;
-            start.args.extend(options.into_iter().map(|word| word.text));
+            args.extend(options.into_iter().map(|word| word.text));
             How::Script(steps)
         }
-        None if words.is_empty() => How::Alone(ticks.unwrap_or(TICKS)),
         None => How::Script(crate::script(context, words)?),
-    };
-    if ticks.is_some() && !matches!(how, How::Alone(_)) {
-        return Err(Problem::usage("`--ticks` is only for a game that plays by itself").fix("let the script `step`"));
-    }
-    // What somebody has in front of him is meant, unless he says otherwise. A recording brings its own.
-    let mut place = start.args.iter().skip_while(|arg| *arg != "--scene").nth(1).cloned();
+    })
+}
+
+/// The scene to begin in: what somebody has in front of him is meant, unless he says otherwise. A recording brings its
+/// own.
+fn placed(context: &mut Context, args: &mut Vec<String>, how: &How) -> Option<String> {
+    let mut place = args.iter().skip_while(|arg| *arg != "--scene").nth(1).cloned();
     if place.is_none()
         && !matches!(how, How::Recording(_))
         && let Ok(mut game) = games::find(context)
         && let Ok(Some(scene)) = play::scene(&mut game, context)
     {
-        start.args.extend(["--scene".into(), scene.clone()]);
+        args.extend(["--scene".into(), scene.clone()]);
         place = Some(scene);
     }
-    judge(context, Wish { start, how, sheet, check, place }, began)
+    place
 }
 
 fn judge(context: &mut Context, wish: Wish, began: Instant) -> Result<()> {
@@ -177,7 +194,7 @@ fn judge(context: &mut Context, wish: Wish, began: Instant) -> Result<()> {
         (_, Some(scene)) => format!("played in the scene `{scene}` (`--scene NAME` is for another)"),
         _ => "played from the start of the game (`--scene NAME` begins in a scene)".into(),
     };
-    tell(context, critique, failed.as_ref(), (&file, place), &script, began);
+    tell(context, critique, failed.as_ref(), (&file, place), &script, built.root.join(look::FILE).is_file(), began);
     if let Some(problem) = failed {
         return Err(Problem { cause: format!("the script did not come to its end: {}", problem.cause), ..problem });
     }
@@ -194,6 +211,7 @@ fn tell(
     failed: Option<&Problem>,
     (sheet, place): (&Path, String),
     script: &str,
+    has_limits: bool,
     began: Instant,
 ) {
     let text = critique.as_object_mut().and_then(|all| all.shift_remove("text")).unwrap_or_default();
@@ -216,6 +234,9 @@ fn tell(
     }
     lines.extend(text.as_str().unwrap_or_default().trim_end().lines().map(str::to_owned));
     lines.push(format!("the numbers are on {}", crate::pictures::named(sheet)));
+    if has_limits {
+        lines.push(format!("whether it looks as {} wants it: agentengine critic --look", look::FILE));
+    }
     if !script.is_empty() {
         lines.push(format!("it has played by itself: {script}"));
         lines.push(
