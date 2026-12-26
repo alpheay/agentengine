@@ -45,6 +45,7 @@ mod turn;
 mod watch;
 mod wish;
 mod words;
+mod worktree;
 
 use args::{Args, duration};
 use launch::Start;
@@ -59,7 +60,7 @@ use words::Word;
 /// Every command that is not a step of a script.
 const COMMANDS: &[&str] = &[
     "new", "run", "restart", "do", "try", "check", "critic", "test", "record", "replay", "compare", "playtest",
-    "watch", "list", "log", "quit", "kits", "add", "recipes", "turn", "doctor", "mcp", "help",
+    "watch", "list", "log", "quit", "kits", "add", "recipes", "turn", "worktree", "doctor", "mcp", "help",
 ];
 
 fn main() -> ExitCode {
@@ -280,6 +281,16 @@ pub fn execute(context: &mut Context, command: &str, words: Vec<Word>) -> Result
         }
         "playtest" => playtest::run(context, &mut args),
         "watch" => watch::run(context, &mut args),
+        "worktree" => {
+            let (gone, branch) = (args.flag("--remove"), args.text("--branch")?);
+            let name = args.need("a name")?.text;
+            args.end()?;
+            match branch {
+                Some(_) if gone => Err(Problem::usage("`--remove` keeps the branch").fix("leave out `--branch`")),
+                _ if gone => worktree::remove(context, &name),
+                branch => worktree::make(context, &name, branch),
+            }
+        }
         "list" => args.end().and_then(|()| doctor::list(context)),
         "doctor" => args.end().and_then(|()| doctor::doctor(context)),
         "quit" => {

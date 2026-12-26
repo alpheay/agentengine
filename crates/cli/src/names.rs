@@ -11,6 +11,7 @@ const SAME: &[(&str, &[&str])] = &[
     ("new", &["init", "create"]),
     ("kits", &["kit", "pieces", "piece", "catalog", "library", "store", "templates"]),
     ("add", &["install", "import"]),
+    ("worktree", &["worktrees", "wt"]),
     ("recipes", &["recipe", "how", "howto", "cookbook", "examples", "example", "tutorial", "docs", "guide"]),
     ("check", &["lint", "validate"]),
     ("critic", &["criticise", "criticize", "critique", "judge", "review", "rate"]),

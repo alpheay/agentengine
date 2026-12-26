@@ -2,7 +2,7 @@
 
 /// Everything on one screen.
 pub const ALL: &str = "\
-agentengine: build, run, inspect and test a game. Call it in the folder of the game.
+agentengine: build, run, inspect and test a game. Call it in its folder. All about a command or step: help NAME
 A round is one call: agentengine restart \"until player/on_floor; send jump; step 20; state player; shot\"
 
   new NAME [--start NAME]      a game that runs: a whole one (kits start shows which), or a bare one (or --flat)
@@ -26,7 +26,7 @@ A round is one call: agentengine restart \"until player/on_floor; send jump; ste
   wait                         blocks until a call that was not done yet has ended, and prints its answer
   list, log, quit [--all]      what runs here; what happened and was printed; end it
   turn [--long] -- COMMAND     cargo typed by hand, sharing the processors with all who build on this computer
-  doctor, mcp, help NAME       check this computer; server for MCP; details of a command or step
+  worktree NAME, doctor, mcp   a git worktree with all that is built here; check this computer; server for MCP
 
 Steps, alone as commands or in a SCRIPT:
   step [N] [--watch PATH,..] [--every K] [--diff [PATH]]     let ticks pass (60 a second); table or changes
@@ -499,6 +499,22 @@ turn                            who builds and tests now, and who waits
             order in which they came, and who waits says for whom. A process that is killed is not waited for
   --spare   for what nobody waits for: it begins at once, and only gets the processors that all others leave
   AGENTENGINE_TURNS=off ends all this for whoever sets it, AGENTENGINE_TURNS=FOLDER makes another line."),
+    ("worktree", "\
+worktree NAME [--branch B]      a git worktree in ../NAME, on the branch B or NAME. If there is none, also
+                                not at `origin`, it begins at the commit of here. A NAME with a / is a path
+worktree --remove NAME          remove it. The branch stays
+  The new worktree begins with a copy of every `target`, so cargo compiles there only what is different. The copy
+  takes a few seconds, and no space until something changes. Each one has a build folder of its own, so none waits
+  for another. Submodules are filled from here, and files that cargo reads and git ignores come along: Cargo.lock,
+  .cargo and rust-toolchain. Work that is not committed stays here.
+  A file that says the same as here is as old as here, and all others are new. So what cargo would build again
+  here, such as an edit that was taken back, it builds again there. What holds the path of this folder is left out
+  and built again too: code that reads CARGO_MANIFEST_DIR, and build scripts that write a path. The answer names
+  it.
+  It waits for a build that runs here. Until a program is built again there, the lines of its backtrace come from
+  the objects of this folder. On a disk whose copies share no space, such as NTFS, the worktree is a plain one.
+  --remove refuses while there is work that would be lost: files that are not committed, commits that are on no
+  branch, and in submodules commits that are on no remote. It says which. What git ignores goes with the folder."),
     ("call", "call VERB [name=value ..] | call VERB {name: value}\n  Any verb of the socket or of the game itself, with its arguments."),
 ];
 

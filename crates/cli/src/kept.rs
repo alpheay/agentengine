@@ -24,7 +24,7 @@ const MANY: usize = 10;
 /// In the folder of a profile: what this program has done there.
 const MARK: &str = ".agentengine";
 /// The file with which backups and searches know a folder that can be made again.
-const TAG: &str = "Signature: 8a477f597d28d172789f06886806bc55\n# Made by cargo and agentengine.\n";
+pub const TAG: &str = "Signature: 8a477f597d28d172789f06886806bc55\n# Made by cargo and agentengine.\n";
 
 /// The builds on this computer.
 pub struct Kept {
@@ -60,11 +60,7 @@ struct Site {
 impl Kept {
     /// `None` when somebody has switched it off, or builds elsewhere.
     pub fn here() -> Option<Self> {
-        let set = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
-        if ["CARGO_TARGET_DIR", "CARGO_BUILD_TARGET_DIR", "CARGO_BUILD_BUILD_DIR", "CARGO_BUILD_TARGET"]
-            .iter()
-            .any(|name| set(name).is_some())
-        {
+        if is_set() {
             return None;
         }
         Self::place().map(|folder| Self { folder, free: FREE })
@@ -330,7 +326,16 @@ pub fn root(folder: &Path) -> Option<PathBuf> {
     };
     real(game.ancestors().find(top).unwrap_or(game))
 }
-/// Whether a file of cargo names another folder or another computer to build for.
+/// Whether a variable names another folder or another computer to build for.
+fn is_set() -> bool {
+    let all = ["CARGO_TARGET_DIR", "CARGO_BUILD_TARGET_DIR", "CARGO_BUILD_BUILD_DIR", "CARGO_BUILD_TARGET"];
+    all.iter().any(|name| std::env::var_os(name).is_some_and(|value| !value.is_empty()))
+}
+/// Whether cargo builds a workspace in another folder than its `target`.
+pub fn is_elsewhere(root: &Path) -> bool {
+    is_set() || elsewhere(root)
+}
+/// Whether a file of cargo names one.
 fn elsewhere(root: &Path) -> bool {
     let home = std::env::var_os("CARGO_HOME").map(PathBuf::from).or_else(|| Some(std::env::home_dir()?.join(".cargo")));
     let folders = root.ancestors().map(|folder| folder.join(".cargo")).chain(home);
@@ -403,7 +408,7 @@ fn plain(path: PathBuf) -> PathBuf {
     // A place in the network, `\\?\UNC\server`, has no shorter name that is as good.
     short.filter(|short| short.as_bytes().get(1) == Some(&b':')).map(PathBuf::from).unwrap_or(path)
 }
-fn names(folder: &Path) -> impl Iterator<Item = String> {
+pub fn names(folder: &Path) -> impl Iterator<Item = String> + use<> {
     let entries = fs::read_dir(folder).into_iter().flatten().flatten();
     entries.map(|entry| entry.file_name().to_string_lossy().into_owned())
 }
@@ -412,7 +417,7 @@ fn units(build: &Path) -> Units {
     names(build).flat_map(of).collect()
 }
 /// All files below a folder, by their way from there.
-fn files(folder: &Path) -> io::Result<Vec<PathBuf>> {
+pub fn files(folder: &Path) -> io::Result<Vec<PathBuf>> {
     let (mut found, mut open) = (Vec::new(), vec![PathBuf::new()]);
     while let Some(inside) = open.pop() {
         for entry in fs::read_dir(folder.join(&inside))? {
@@ -439,7 +444,7 @@ fn content(engine: &Path) -> u64 {
     })
 }
 /// The bytes of all files in a folder.
-fn weight(folder: &Path) -> u64 {
+pub fn weight(folder: &Path) -> u64 {
     let files = files(folder).unwrap_or_default();
     files.iter().filter_map(|file| folder.join(file).metadata().ok()).map(|data| data.len()).sum()
 }
