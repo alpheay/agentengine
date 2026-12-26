@@ -167,9 +167,9 @@ fn colors() -> String {
     (0..33 * 1089).map(|i| line(color(i))).fold("LUT_3D_SIZE 33\n".into(), |all: String, line| all + &line)
 }
 
-/// Starts and plays of a round, and rounds of a measurement. A round is short, so that both programs meet the same load,
-/// and its starts are new, because each start puts code and data elsewhere, which alone makes a few percent.
-const STARTS: usize = 3;
+/// Starts and plays of one half of a round, and rounds of a measurement. A round is short, so that both programs meet the
+/// same load, and its starts are new, because each start puts code and data elsewhere, which alone makes a few percent.
+const STARTS: usize = 2;
 const PLAYS: usize = 3;
 const ROUNDS: usize = 9;
 /// What is slower by more than this part is told, if it is no noise.
@@ -321,17 +321,19 @@ fn measure(programs: &[Program]) -> Result<Vec<(Vec<Times>, Counts)>> {
     for program in &programs {
         Running::start(*program, &mut Times::new(), &mut Counts::default())?;
     }
-    for round in 0..ROUNDS {
-        // Who comes second finds the caches warm, so they change places.
-        let order = |turn: usize| (0..count).map(move |i| (i + round + turn) % count);
+    for _ in 0..ROUNDS {
         let mut times = vec![Times::new(); count];
-        let mut running: Vec<Option<Running>> = programs.iter().map(|_| None).collect();
-        for i in (0..STARTS).flat_map(order) {
-            running[i] = None;
-            running[i] = Some(Running::start(programs[i], &mut times[i], &mut all[i].1)?);
-        }
-        for i in (0..PLAYS).flat_map(order) {
-            running[i].as_mut().expect("it was started").play(&mut times[i], &mut all[i].1)?;
+        // Who begins starts a few percent faster, also the next times. So each program begins once in every round.
+        for first in 0..count {
+            let order = |turn: usize| (0..count).map(move |i| (i + first + turn) % count);
+            let mut running: Vec<Option<Running>> = programs.iter().map(|_| None).collect();
+            for i in (0..STARTS).flat_map(order) {
+                running[i] = None;
+                running[i] = Some(Running::start(programs[i], &mut times[i], &mut all[i].1)?);
+            }
+            for i in (0..PLAYS).flat_map(order) {
+                running[i].as_mut().expect("it was started").play(&mut times[i], &mut all[i].1)?;
+            }
         }
         times.into_iter().zip(&mut all).for_each(|(times, (rounds, _))| rounds.push(times));
     }
