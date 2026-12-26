@@ -67,10 +67,10 @@ let same = srgb_to_linear(scene_color(SCREEN_UV).rgb); // The same. scene_color(
 
 ## The order of the last step
 
-`grade.wgsl` has it at its top, with the place for what may come: what spreads or hides light (fog in beams, the
-blur of a lens, [bloom](Bloom.md)) comes before the curve, and what belongs to the picture (a table of colors, grain) at
-the end. Glow and halo come after the curve and look for what is bright by `glare_color()`, see above for how strong a
-lamp has to be. With bloom they rest.
+`grade.wgsl` has it at its top, with the place for what may come: what spreads or hides light (the blur of a lens,
+[bloom](Bloom.md)) comes before the curve, and what belongs to the picture (a table of colors, grain) at the end. Glow
+and halo come after the curve and look for what is bright by `glare_color()`, see above for how strong a lamp has to be.
+With bloom they rest.
 
 `Tone::Log` is no curve but the light as numbers from 0 to 1, for a table of colors that brings one, see
 [there](Bloom.md#tables-of-colors).

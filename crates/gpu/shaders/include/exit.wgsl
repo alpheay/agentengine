@@ -62,7 +62,11 @@ fn surface_exit(s: SurfaceLight) -> vec4f {
     if SURFACE_PASS != 0u {
         return surface_value(s);
     }
-    return surface_held(s);
+    let held = surface_held(s);
+    if AIR != 0u {
+        return vec4f(air_grain(held.rgb, FRAGCOORD.xy), held.a);
+    }
+    return held;
 }
 // The same color as light, for a shader that goes on with it. The two conversions are approximations and no exact
 // inverses, and the pictures were tuned with both.

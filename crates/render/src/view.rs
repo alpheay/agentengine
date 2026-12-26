@@ -137,6 +137,75 @@ impl Default for Bloom {
         Self { strength: 0.1, halation: 0., part: 1. }
     }
 }
+/// How finely [`Air`] is worked out, always the same for pictures of all sizes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum AirQuality {
+    /// 128 x 72 cells in 48 slices, in about half of the time.
+    Low,
+    #[default]
+    /// 160 x 90 cells in 64 slices.
+    Medium,
+    /// 256 x 144 cells in 96 slices, in about four times the time.
+    High,
+}
+/// Air that one can see, as haze, mist or dust. It takes light away from what is behind it, and throws that of the sun
+/// and the lamps to the eye, but not in their shadows. So a window, a crown of a tree and a street lamp have beams.
+///
+/// The light has shadows up to 160 metres from the eye, and up to where the [`Shadows`] end. Behind that the air is even.
+/// `Air.md` beside the README tells more.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Air {
+    /// How much light a metre of it takes away: after 1 / `density` metres a third is left. 0.01 is a hazy day, 0.05 mist
+    /// and dust, and 0.2 thick fog. 0 is only for `clouds`.
+    pub density: f32,
+    /// After so many metres up it has a third of the density. 0 is the same at all heights, which hides the sky.
+    pub height: f32,
+    /// Where that begins, as a height in the world. Below it the density is the same.
+    pub floor: f32,
+    /// Where the light goes on to, from -1 to 1: 0 is to all sides, and 0.6 mostly ahead, as in mist. Then it is bright
+    /// towards the sun and dim with the sun behind.
+    pub scatter: f32,
+    /// What it throws back of white light. Dark is smoke.
+    pub color: Color,
+    /// How bright lamps make it, compared to what they do in reality.
+    pub lamps: f32,
+    /// Places with more of it. A picture has the nearest 64.
+    pub clouds: Vec<Cloud>,
+    pub quality: AirQuality,
+}
+impl Default for Air {
+    fn default() -> Self {
+        Self {
+            density: 0.02,
+            height: 30.,
+            floor: 0.,
+            scatter: 0.6,
+            color: Color::WHITE,
+            lamps: 1.,
+            clouds: Vec::new(),
+            quality: AirQuality::Medium,
+        }
+    }
+}
+/// Thicker air in one place, with soft edges. It casts no shadow.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Cloud {
+    /// Of its middle, in the world.
+    pub place: Pose,
+    pub size: Vec3,
+    /// A ball that fills `size` instead of a box.
+    pub round: bool,
+    /// As that of [`Air`], and comes on top of it.
+    pub density: f32,
+    pub color: Color,
+    /// Which part of the way from its side to its middle is soft, up to 1.
+    pub edge: f32,
+}
+impl Default for Cloud {
+    fn default() -> Self {
+        Self { place: Pose::default(), size: Vec3::ONE, round: true, density: 0.5, color: Color::WHITE, edge: 0.5 }
+    }
+}
 #[derive(Clone, Debug)]
 pub struct Environment {
     pub background: Color,
@@ -159,6 +228,8 @@ pub struct Environment {
     pub fill: Option<Directional>,
     /// `None` costs nothing.
     pub occlusion: Option<Occlusion>,
+    /// `None` costs nothing.
+    pub air: Option<Air>,
     /// What the scene is drawn as before the lens makes a picture of it.
     pub range: Range,
     /// Make a blurred picture of only what is as bright as can be, for a `lens` that uses it, as `Grade` does with its
@@ -185,6 +256,7 @@ impl Default for Environment {
             shadows: None,
             fill: None,
             occlusion: None,
+            air: None,
             range: Range::Display,
             halo: false,
             bloom: None,
@@ -196,6 +268,12 @@ impl Environment {
     pub(crate) fn spread(&self) -> Option<&Bloom> {
         let is_light = matches!(self.range, Range::Scene { .. });
         self.bloom.as_ref().filter(|bloom| is_light && (bloom.strength > 0. || bloom.halation > 0.))
+    }
+    /// The sky, or at least its background if there is air before it. What one can see through stays free of it.
+    pub(crate) fn behind(&self) -> Option<&Material> {
+        static EMPTY: LazyLock<Material> = LazyLock::new(|| Material::new(crate::library::EmptySky {}));
+        let full = self.air.is_some() && self.background.to_array()[3] >= 1.;
+        self.sky.as_ref().or_else(|| full.then(|| &*EMPTY))
     }
     /// The lens, or in the range of the scene at least its curve.
     pub(crate) fn post(&self) -> Option<&Material> {
@@ -340,6 +418,17 @@ impl View {
         {
             return Err(Fault::new(format!("A bloom of {strength}, halation {halation} and part {part}"))
                 .fix("Give numbers from 0 to 1"));
+        }
+        if let Some(air) = &self.environment.air {
+            let numbers = [air.density, air.height, air.floor, air.scatter, air.lamps];
+            let clouds =
+                air.clouds.iter().all(|c| c.density.is_finite() && c.place.origin.iter().all(|v| v.is_finite()));
+            if !numbers.iter().all(|v| v.is_finite()) || !clouds {
+                return Err(Fault::new(format!(
+                    "Air with a number that is none: density, height, floor, scatter and lamps are {numbers:?}"
+                ))
+                .fix("Give finite numbers, also to the clouds in it"));
+            }
         }
         Ok(())
     }

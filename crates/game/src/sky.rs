@@ -1,13 +1,17 @@
 //! The light and the background of a scene, from a mood.
 use crate::library::Library;
-use crate::look::{Detail, Mood, Sky, Tone};
+use crate::look::{Air, Detail, Mood, Sky, SkyAir, Tone};
+use crate::places::Places;
 use crate::skies::{Light, Skies, brightness};
+use crate::stage::hidden;
 use crate::view::Eye;
 use agentengine_core::{Aabb, Color, Fault, Tick, Transform3D, Vec3, Vec4};
 use agentengine_render::library::{Grade, GradientSky};
 use agentengine_render::{
-    Bloom, Directional, Environment, Fog, Material, Occlusion, OcclusionQuality, Range, Shadows, Texture, params,
+    AirQuality, Bloom, Cloud, Directional, Environment, Fog, Material, Occlusion, OcclusionQuality, Range, Shadows,
+    Texture, params,
 };
+use agentengine_world::World;
 
 params! {
     /// Of the shader `stars`.
@@ -234,6 +238,23 @@ impl Sky {
             tone: near.tone,
             shadows: near.shadows,
             occlusion_quality: near.occlusion_quality,
+            air: match (from.air, to.air) {
+                (None, None) => None,
+                (a, b) => {
+                    // Air that comes or goes gets thicker or thinner and keeps the rest.
+                    let gone = |air: SkyAir| SkyAir { density: 0., ..air };
+                    let (a, b) = (a.or(b.map(gone)), b.or(a.map(gone)));
+                    a.zip(b).map(|(a, b)| SkyAir {
+                        density: mix(a.density, b.density),
+                        height: mix(a.height, b.height),
+                        floor: mix(a.floor, b.floor),
+                        scatter: mix(a.scatter, b.scatter),
+                        color: color(Some(a.color), Some(b.color)).unwrap_or(a.color),
+                        lamps: mix(a.lamps, b.lamps),
+                        quality: if by < 0.5 { a.quality } else { b.quality },
+                    })
+                }
+            },
             smoothing: near.smoothing,
             lamps: near.lamps,
         }
@@ -262,6 +283,43 @@ fn idle(sky: &Sky) -> Option<Fault> {
                 .fix("name a `.cube` for ACEScct in `lut`, or write `tone = \"agx\"`"),
         ),
         _ => None,
+    }
+}
+
+fn around(air: SkyAir, fine: bool) -> agentengine_render::Air {
+    agentengine_render::Air {
+        density: air.density,
+        height: air.height,
+        floor: air.floor,
+        scatter: air.scatter,
+        color: air.color,
+        lamps: air.lamps,
+        clouds: Vec::new(),
+        quality: match air.quality {
+            _ if !fine => AirQuality::Low,
+            Detail::Low => AirQuality::Low,
+            Detail::Medium => AirQuality::Medium,
+            Detail::High => AirQuality::High,
+        },
+    }
+}
+/// Add the entities with [`Air`] to that of the sky.
+pub fn add_air(environment: &mut Environment, world: &World, places: &Places, weight: f64, fine: bool) {
+    let clouds: Vec<_> = world
+        .all::<Air>()
+        .filter(|(entity, air)| air.density > 0. && !hidden(world, *entity))
+        .map(|(entity, air)| Cloud {
+            place: places.global(world, entity, weight).into(),
+            size: air.size,
+            round: air.round,
+            density: air.density,
+            color: air.color,
+            ..Cloud::default()
+        })
+        .collect();
+    if !clouds.is_empty() {
+        let none = || around(SkyAir { density: 0., ..SkyAir::default() }, fine);
+        environment.air.get_or_insert_with(none).clouds = clouds;
     }
 }
 
@@ -490,6 +548,7 @@ impl Weather {
                     opacity: 1.,
                 }),
                 occlusion,
+                air: sky.air.map(|air| around(air, fine)),
                 range: match sky.tone {
                     None => Range::Display,
                     Some(tone) => Range::Scene { tone: curve(tone), exposure: sky.exposure },
@@ -595,6 +654,13 @@ mod tests {
         assert_eq!((half.blend, half.exposure, half.sun), (0.5, 0.5, Some([34., 360.])), "the short way around");
         // The glow of the mood counts where a sky says nothing.
         assert_eq!(half.glow, Some((0.2 + numbers(Mood::Day).glow) / 2.));
+
+        // Air that only one of them has gets thicker or thinner, and stays what it is otherwise.
+        let air = SkyAir { density: 0.04, height: 12., ..SkyAir::default() };
+        let misty = Sky { air: Some(air), ..day.clone() };
+        for (from, to) in [(&day, &misty), (&misty, &day)] {
+            assert_eq!(Sky::between(from, to, 0.5).air, Some(SkyAir { density: 0.02, ..air }));
+        }
 
         // The moon stands on the other side: the sun goes out, and then the moon comes.
         let night = Sky { sun: Some([40., 180.]), sun_energy: 0.4, ..Sky::picture("skies/night.jpg") };

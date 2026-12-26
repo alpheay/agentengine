@@ -8,8 +8,7 @@ Nothing here is promised or dated. What a crate leaves out is also in its own RE
 - **Windows.** All of it is type checked for it, but the newer crates (world, scene, physics, navigation,
   animation, sprites, particles, widgets, the command line) and all pieces have only run on macOS. The same steps
   should give the same bits on both. [docs/Windows.md](docs/Windows.md) has the one command that proves it.
-- **Pictures.** Volumetric fog and beams of light, smoothing over time for what is thinner than a pixel. Particles
-  cast no shadows.
+- **Pictures.** Smoothing over time for what is thinner than a pixel. Particles and the air cast no shadows.
 - **Ears and hands.** The sounds, the music and the feel of the pieces have been measured and played by bots, but
   nobody has listened to them or played with their own hands yet.
 - **Sound.** Doppler in the mixer, and sound that comes through a door from its side.

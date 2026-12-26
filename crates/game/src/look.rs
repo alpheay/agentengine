@@ -666,6 +666,11 @@ pub struct Sky {
     pub occlusion_radius: Option<f32>,
     #[reflect(added)]
     pub occlusion_quality: Detail,
+    /// Air that one can see: haze, mist or dust with beams of light, where the sun comes through a window or between
+    /// leaves and around the lamps, for example `{ density = 0.02 }`. It is best with a `tone`: without one a strong
+    /// beam ends at white. The old `fog` hides only what is far away, and both go together. It costs about 0.5 ms.
+    #[reflect(added)]
+    pub air: Option<SkyAir>,
     /// How the edges get smooth. `null` is `samples`, or `none` in a game whose settings are not `fine`. What the player
     /// chooses, `Preferences::smoothing`, comes first.
     #[reflect(added)]
@@ -684,8 +689,68 @@ pub enum Detail {
     Low,
     #[default]
     Medium,
-    /// For every pixel instead of every fourth one, in about eight times the time.
+    /// Occlusion for every pixel instead of every fourth one, in about eight times the time. Air with a
+    /// finer grid, in about four times the time.
     High,
+}
+
+/// The air of a [`Sky`], which lamps and the sun make bright. In the shadow of something it stays dark.
+#[derive(Clone, Copy, Debug, PartialEq, Reflect)]
+#[reflect(default)]
+pub struct SkyAir {
+    /// How much light a metre takes away: after 1 / `density` metres a third is left. 0.005 is a hazy day in the open,
+    /// 0.02 to 0.05 mist or a dusty room, and 0.2 thick fog. 0 leaves only the entities with [`Air`].
+    #[reflect(min = 0)]
+    pub density: f32,
+    /// So many metres higher there is a third of it. 0 is the same everywhere, and then no sky is left.
+    #[reflect(min = 0)]
+    pub height: f32,
+    /// The height in the world where that begins. Below it the air is as thick as there.
+    pub floor: f32,
+    /// How much of the light goes on ahead: 0 is to all sides, and 0.6 makes the air bright towards the sun and dim with
+    /// the sun behind. Below 0 it is the other way around.
+    #[reflect(min = -0.9, max = 0.9)]
+    pub scatter: f32,
+    /// Of the light that it throws back. Dark is smoke.
+    pub color: Color,
+    /// How bright lamps make the air, compared to what they do in reality. More lets one see their cones better.
+    #[reflect(min = 0)]
+    pub lamps: f32,
+    pub quality: Detail,
+}
+impl Default for SkyAir {
+    fn default() -> Self {
+        Self {
+            density: 0.02,
+            height: 30.,
+            floor: 0.,
+            scatter: 0.6,
+            color: Color::WHITE,
+            lamps: 1.,
+            quality: Detail::Medium,
+        }
+    }
+}
+
+/// More air in one place, for lamps and the sun to shine through: mist over a pond, dust in a beam, smoke, steam. It has
+/// soft edges, casts no shadow and stands still. It needs no `air` of the [`Sky`], which adds to it. A picture has the
+/// nearest 64.
+#[derive(Clone, Copy, Debug, PartialEq, Reflect, Component)]
+#[reflect(default)]
+pub struct Air {
+    /// In metres, around the place of the entity.
+    pub size: Vec3,
+    /// A ball that fills `size` instead of a box.
+    pub round: bool,
+    /// How much light a metre takes away, see [`SkyAir::density`].
+    #[reflect(min = 0)]
+    pub density: f32,
+    pub color: Color,
+}
+impl Default for Air {
+    fn default() -> Self {
+        Self { size: Vec3::new(6., 2., 6.), round: true, density: 0.1, color: Color::WHITE }
+    }
 }
 
 /// A curve from the light of a scene to its picture.
@@ -754,6 +819,7 @@ impl Default for Sky {
             occlusion: 0.,
             occlusion_radius: None,
             occlusion_quality: Detail::Medium,
+            air: None,
             smoothing: None,
             lamps: 32,
         }
@@ -797,5 +863,5 @@ pub fn types(types: &mut Types) {
     types.offer::<crate::Room>().offer::<crate::Hearing>().offer::<crate::Surface>().offer::<crate::Music>();
     types.add::<Mesh>().add::<Material>().add::<Light>().add::<Camera>().add::<Sky>().add::<Hidden>();
     // Games may have had their own before.
-    types.offer::<crate::Sway>().offer::<crate::Water>().offer::<crate::Fades>().offer::<crate::Trail>();
+    types.offer::<crate::Sway>().offer::<crate::Water>().offer::<crate::Fades>().offer::<crate::Trail>().offer::<Air>();
 }

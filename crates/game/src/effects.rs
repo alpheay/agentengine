@@ -5,7 +5,7 @@ use agentengine_core::{Fault, Result, Tick, Vec3};
 use agentengine_gpu::{Gpu, Graph, wgpu};
 use agentengine_particles::{self as particles, Emitter, Emitters, FlatEye, FlatTarget, Particles};
 use agentengine_reflect::closest;
-use agentengine_render::{Range, Renderer};
+use agentengine_render::{Environment, Range, Renderer};
 use agentengine_sprite::{PixelPerfect, View2, is_lit};
 use agentengine_world::{Entity, Transform, Transform2, World};
 use std::collections::{BTreeSet, VecDeque};
@@ -244,18 +244,19 @@ impl Effects {
         Ok(Spray { items, layers })
     }
 
-    /// For a scene, in the range of the view. `None` if there are no particles.
+    /// For a scene, in the range of the view and in its air. `None` if there are no particles.
     pub fn scene(
         &mut self,
         gpu: &Gpu,
         renderer: &Renderer,
         samples: u32,
-        range: Range,
+        environment: &Environment,
     ) -> Result<Option<&mut Particles>> {
         let Some(particles) = self.particles.as_mut().filter(|_| self.epoch != 0) else { return Ok(None) };
-        match range {
-            Range::Display => particles.for_scene(gpu, renderer, samples)?,
-            Range::Scene { .. } => particles.for_light(gpu, renderer, samples)?,
+        match (environment.air.is_some(), environment.range) {
+            (true, range) => particles.for_air(gpu, renderer, samples, range != Range::Display)?,
+            (false, Range::Display) => particles.for_scene(gpu, renderer, samples)?,
+            (false, Range::Scene { .. }) => particles.for_light(gpu, renderer, samples)?,
         }
         Ok(Some(particles))
     }
@@ -264,7 +265,7 @@ impl Effects {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use agentengine_render::{Quality, Scene, View};
+    use agentengine_render::{Air, Quality, Scene, View};
 
     #[test]
     fn whoever_plays_an_effect_without_an_end_is_told() {
@@ -284,24 +285,27 @@ mod tests {
     }
 
     #[test]
-    fn a_view_makes_the_pipelines_of_its_own_range_only() -> Result<()> {
+    fn a_view_makes_only_its_own_pipelines() -> Result<()> {
         let gpu = Gpu::headless()?;
-        let made = |range| -> Result<usize> {
+        let made = |range, air: Option<Air>| -> Result<usize> {
             let quality = Quality { size: [32; 2], samples: 1, shadow_size: 64, ..Quality::default() };
             let mut renderer = Renderer::new(&gpu, "no folder", quality)?;
             let (scene, mut view, mut graph) = (Scene::new(), View::default(), Graph::new(&gpu, 0)?);
-            view.environment.range = range;
+            (view.environment.range, view.environment.air) = (range, air);
             renderer.record(&gpu, &mut graph, &scene, &view)?;
             let particles = Some(Particles::new(&gpu, Tick::RATE)?);
             let mut effects = Effects { particles, epoch: 1, ..Effects::default() };
             let before = gpu.pipelines_made();
-            if let Some(particles) = effects.scene(&gpu, &renderer, 1, range)? {
+            if let Some(particles) = effects.scene(&gpu, &renderer, 1, &view.environment)? {
                 renderer.record_with(&gpu, &mut graph, &scene, &view, particles)?;
             }
             Ok(gpu.pipelines_made() - before)
         };
         let light = Range::Scene { tone: agentengine_render::Tone::Agx, exposure: 0. };
-        assert_eq!(made(light)?, made(Range::Display)?);
+        let plain = made(Range::Display, None)?;
+        let others =
+            [made(light, None)?, made(Range::Display, Some(Air::default()))?, made(light, Some(Air::default()))?];
+        assert_eq!(others, [plain; 3]);
         Ok(())
     }
 }

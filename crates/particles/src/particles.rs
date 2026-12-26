@@ -1,6 +1,6 @@
 //! The particles of a world: they follow its emitters, and draw themselves inside a scene or a flat game.
 use crate::bake::{Baked, BakedSource, Reach, Surroundings, Walls};
-use crate::draw::{FLAT_LIT, FlatTarget, Look, Pipelines, flat_name, half_name};
+use crate::draw::{FLAT_LIT, FlatTarget, Holds, Look, Pipelines, flat_name, half_name};
 use crate::emitters::{Emitters, Emitting};
 use crate::layout::{BLOCK, Eye, RIBBON, Seen, Show, Step, TRAIL};
 use crate::meshes::Models;
@@ -161,18 +161,23 @@ impl Particles {
     /// every other number that the player can choose.
     ///
     /// A view with a tone, [`Range::Scene`](agentengine_render::Range), has others. They are made with its first picture,
-    /// or before [`finish_loading`](Self::finish_loading) with [`for_light`](Self::for_light).
+    /// or before [`finish_loading`](Self::finish_loading) with [`for_light`](Self::for_light). So are those of a view with
+    /// air, with [`for_air`](Self::for_air).
     pub fn for_scene(&mut self, gpu: &Gpu, renderer: &Renderer, samples: u32) -> Result<()> {
-        self.scenes(gpu, renderer, samples, false)
+        self.scenes(gpu, renderer, samples, Holds::default())
     }
     /// The same for scenes that hold light. Load the views of the renderer first.
     pub fn for_light(&mut self, gpu: &Gpu, renderer: &Renderer, samples: u32) -> Result<()> {
-        self.scenes(gpu, renderer, samples, true)
+        self.scenes(gpu, renderer, samples, Holds { light: true, air: false })
     }
-    fn scenes(&mut self, gpu: &Gpu, renderer: &Renderer, samples: u32, light: bool) -> Result<()> {
-        self.pipelines.for_scene(gpu, renderer.guest_layouts(), samples, light)?;
+    /// The same for views with [`Air`](agentengine_render::Air), which hold light or do not.
+    pub fn for_air(&mut self, gpu: &Gpu, renderer: &Renderer, samples: u32, light: bool) -> Result<()> {
+        self.scenes(gpu, renderer, samples, Holds { light, air: true })
+    }
+    fn scenes(&mut self, gpu: &Gpu, renderer: &Renderer, samples: u32, holds: Holds) -> Result<()> {
+        self.pipelines.for_scene(gpu, renderer.guest_layouts(), samples, holds)?;
         if self.halves {
-            self.pipelines.for_half(gpu, light)?;
+            self.pipelines.for_half(gpu, holds)?;
             renderer.prepare_halves(gpu, samples)?;
         }
         Ok(())
@@ -576,7 +581,7 @@ impl Particles {
         let items = items.into_iter().map(|i| i.0).collect();
         let old = self.flat.take().map(|drawn| drawn.stage);
         let stage = self.stages.prepare(gpu, graph, &self.store, &self.pictures, &eye, items, old)?;
-        self.flat = Some(Drawn { stage, target: (name, target.samples), light: false });
+        self.flat = Some(Drawn { stage, target: (name, target.samples), holds: Holds::default() });
         Ok(list)
     }
     /// Draw one item of [`prepare_flat`](Self::prepare_flat). It uses bind group 1 and vertex buffer 0.
@@ -879,17 +884,19 @@ impl Run {
 impl Guest for Particles {
     fn prepare(&mut self, gpu: &Gpu, graph: &mut Graph, sight: &Sight) -> Result<Offers> {
         self.update(gpu)?;
-        let name = format!("{:?}", sight.format);
+        let holds = Holds { light: sight.light, air: sight.air };
+        let name = holds.name(sight.format);
         if !self.pipelines.has(&name, sight.samples) {
             let layouts = self.pipelines.layouts().filter(|_| !self.pipelines.sealed);
             let Some(layouts) = layouts else {
-                let range = if sight.light { " and a tone" } else { "" };
-                return Err(Pipelines::missing(&format!("{} samples{range}", sight.samples)));
+                let more = [(holds.light, " and a tone"), (holds.air, " and air")]
+                    .map(|(is, name)| if is { name } else { "" });
+                return Err(Pipelines::missing(&format!("{} samples{}", sight.samples, more.concat())));
             };
-            self.pipelines.for_scene(gpu, layouts, sight.samples, sight.light)?;
+            self.pipelines.for_scene(gpu, layouts, sight.samples, holds)?;
         }
-        if self.halves && sight.halves && sight.light && !self.pipelines.sealed {
-            self.pipelines.for_half(gpu, true)?;
+        if self.halves && sight.halves && holds != Holds::default() && !self.pipelines.sealed {
+            self.pipelines.for_half(gpu, holds)?;
         }
         let view = sight.camera.inverse();
         let c = sight.clip;
@@ -916,7 +923,7 @@ impl Guest for Particles {
             nearest: sight.near as f32,
         };
         let (mut items, mut offers, mut distances) = (Vec::new(), Offers::default(), BTreeMap::new());
-        let halves = self.halves && sight.halves && self.pipelines.has(half_name(sight.light), 1);
+        let halves = self.halves && sight.halves && self.pipelines.has(half_name(holds), 1);
         let mut all = self.items(&view, sight.origin, false, true);
         all.retain(|(_, source)| !self.hidden.contains(&source.entity));
         for (_, source) in &all {
@@ -965,7 +972,7 @@ impl Guest for Particles {
         }
         let old = self.scene.take().map(|drawn| drawn.stage);
         let stage = self.stages.prepare(gpu, graph, &self.store, &self.pictures, &eye, items, old)?;
-        self.scene = Some(Drawn { stage, target: (name, sight.samples), light: sight.light });
+        self.scene = Some(Drawn { stage, target: (name, sight.samples), holds });
         self.eye = Some(View { eye, camera: sight.camera, origin: sight.origin, size: sight.size });
         if offers.keeps_depth {
             let seen = Seen { view: eye.view, clip: eye.clip, size: eye.size, exists: 1, pad: 0 };
@@ -986,7 +993,7 @@ impl Guest for Particles {
         }
     }
     fn draw_half(&self, pass: &mut RenderPass<'_>, offer: usize) {
-        let light = self.scene.as_ref().is_some_and(|drawn| drawn.light);
-        self.draw_item(&self.scene, Some(half_name(light)), pass, offer);
+        let holds = self.scene.as_ref().map_or_else(Holds::default, |drawn| drawn.holds);
+        self.draw_item(&self.scene, Some(half_name(holds)), pass, offer);
     }
 }

@@ -3,6 +3,25 @@
 #include "range.wgsl"
 #include "tone.wgsl"
 
+// What `air.wgsl` in this folder needs. All 0 in a picture without air.
+struct AirNumbers {
+    // Scale and shape of the slices, how far the grid reaches in metres, and how far one sees at all.
+    depth: vec4f,
+    // The light that has shadows, as all lights with the factor of `sun_color`.
+    sun: vec3f,
+    // What a metre at the ground takes away of the light, and all that follows below.
+    density: f32,
+    sun_way: vec3f,
+    scatter: f32,
+    color: vec3f,
+    // One over the height in which it gets thin.
+    thinner: f32,
+    // The background of a view without a sky, in sRGB.
+    behind: vec3f,
+    // Of the camera above the ground of the air.
+    height: f32,
+}
+
 struct Frame {
     // View space looks along -z. The shaders' own projection has z from 1 at the
     // near plane to -1 at the far plane and y pointing down the screen.
@@ -63,6 +82,7 @@ struct Frame {
     tone: u32,
     // How much of the light leaves its place, see `bloom.wgsl`.
     bloom: vec3f,
+    air: AirNumbers,
 }
 
 struct Light {

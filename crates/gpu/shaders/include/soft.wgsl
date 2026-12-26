@@ -140,7 +140,13 @@ fn soft_surface(glow: vec3f) -> SurfaceLight {
     var direct = sun.diffuse * albedo * (1.0 - METALLIC) + min(sun.specular, most_shine());
     var own = glow;
     if FOG && frame.fog > 0.0 {
-        let clear = 1.0 - fog_at(VERTEX).a;
+        var clear = 1.0;
+        if AIR != 0u {
+            // `lit_surface` has looked it up.
+            clear -= COVERED;
+        } else {
+            clear -= fog_at(VERTEX).a;
+        }
         direct *= clear;
         own *= clear;
     }

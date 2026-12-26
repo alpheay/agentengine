@@ -3,7 +3,7 @@ use agentengine_core::{Aabb, Basis, Fault, Result, Transform3D, Vec2, Vec3};
 use agentengine_gpu::{Graph, wgpu::*};
 use agentengine_particles::*;
 use agentengine_render::library::{Glass, Unshaded, cuboid};
-use agentengine_render::{LampQuality, LampShadow, Light, Material, Node, Range, Target, Tone};
+use agentengine_render::{Air, LampQuality, LampShadow, Light, Material, Node, Range, Target, Tone};
 use agentengine_testkit::Image;
 use agentengine_world::{Entity, Transform, Transform2, World};
 use common::{Stage, difference, pixels};
@@ -747,6 +747,41 @@ fn smoke_in_strong_light_is_as_bright_as_a_wall() -> Result<()> {
             let (smoke, wall) = (at(SMALL[0] / 2), at(4));
             assert!((smoke - wall).abs() <= 3, "{blend} {alpha} in a light of {energy}: {smoke} before {wall}");
         }
+    }
+    Ok(())
+}
+
+/// Air takes their light too, up to where they are, and that of those that only add light. It gives its own light once.
+#[test]
+fn particles_stand_in_the_air() -> Result<()> {
+    let text = |blend: &str| {
+        format!(
+            "[emitters.a]\nburst = 1\nspeed = 0\nlifetime = 9\nsize = 40\nblend = \"{blend}\"\ncolor = \"#a0a0a0\"\n\
+             texture = \"square\"\nalpha = 0.6\nsoft = 0\n"
+        )
+    };
+    for (blend, range) in
+        ["Alpha", "Add"].into_iter().zip([Range::Display, Range::Scene { tone: Tone::Neutral, exposure: 0. }])
+    {
+        let (mut stage, mut particles, world, _) = setup(&text(blend), [0.; 3])?;
+        stage.look([0., 0., 3.], [0.; 3]);
+        stage.view.environment.range = range;
+        stage.view.environment.ambient_energy = 0.;
+        particles.follow(&world, 1);
+        let light = !matches!(range, Range::Display);
+        particles.for_air(&stage.gpu, &stage.renderer, 1, light)?;
+        let mut middle = |density: Option<f32>, ambient, blows| -> Result<i32> {
+            stage.view.environment.ambient_energy = ambient;
+            stage.view.environment.air = density.map(|density| Air { density, height: 0., ..Air::default() });
+            particles.follow(&world, if blows { 1 } else { 900 });
+            let picture = stage.draw(&mut particles)?;
+            Ok(i32::from(picture.rgba[(SMALL[0] * SMALL[1] / 2 + SMALL[0] / 2) as usize * 4]))
+        };
+        let [clear, thin, thick] = [None, Some(0.2), Some(9.)].map(|density| middle(density, 0., true));
+        let [clear, thin, thick] = [clear?, thin?, thick?];
+        assert!(clear > thin + 15 && thin > thick + 30 && thick <= 2, "{blend}: {clear} {thin} {thick}");
+        let (with, without) = (middle(Some(9.), 1., true)?, middle(Some(9.), 1., false)?);
+        assert!(with.abs_diff(without) <= 2 && without > 60, "{blend}: {with} {without}");
     }
     Ok(())
 }

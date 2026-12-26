@@ -46,6 +46,7 @@ macro_rules! library {
     };
 }
 library![
+    "include/air.wgsl",
     "include/bloom.wgsl",
     "include/canvas.wgsl",
     "include/early.wgsl",
@@ -57,6 +58,7 @@ library![
     "include/model.wgsl",
     "include/noise.wgsl",
     "include/range.wgsl",
+    "include/reach.wgsl",
     "include/rich.wgsl",
     "include/seen.wgsl",
     "include/shine.wgsl",
@@ -66,11 +68,13 @@ library![
     "include/std.wgsl",
     "include/tone.wgsl",
     "include/trail.wgsl",
+    "air.wgsl",
     "bloom.wgsl",
     "blur.wgsl",
     "contact.wgsl",
     "copy_depth.wgsl",
     "decal.wgsl",
+    "empty_sky.wgsl",
     "foliage.wgsl",
     "grade.wgsl",
     "gradient_sky.wgsl",

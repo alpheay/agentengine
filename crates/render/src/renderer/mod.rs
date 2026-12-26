@@ -1,5 +1,6 @@
 //! One frame: shadows, the sky's reflection, the solid scene, the transparent
 //! scene, then the lens.
+mod air;
 mod batch;
 mod bloom;
 mod device;
@@ -264,6 +265,10 @@ struct ScenePass {
     shade: Option<occlusion::Shade>,
     /// For `Shade::seen` without a shade.
     white: TextureView,
+    air_tools: Option<Arc<air::Tools>>,
+    air: Option<air::Room>,
+    /// For `Room::seen` without a room.
+    no_air: TextureView,
     smooth: Option<smooth::Smooth>,
     output: Texture,
 }
@@ -329,7 +334,7 @@ impl ScenePass {
         compare: &Sampler,
         cube: &TextureView,
         atlas: Option<&TextureView>,
-        seen: &TextureView,
+        [seen, air]: [&TextureView; 2],
     ) -> (Option<TextureView>, BindGroup) {
         let spot = enabled.then(|| {
             device
@@ -347,14 +352,14 @@ impl ScenePass {
                 .create_view(&Default::default())
         });
         let lamp = spot.as_ref().or(atlas).unwrap_or(shadow);
-        let light = Self::light_group(device, layout, compare, [shadow, cube, lamp, seen]);
+        let light = Self::light_group(device, layout, compare, [shadow, cube, lamp, seen, air]);
         (spot, light)
     }
     fn light_group(
         device: &Device,
         layout: &BindGroupLayout,
         compare: &Sampler,
-        [shadow, cube, lamp, seen]: [&TextureView; 4],
+        [shadow, cube, lamp, seen, air]: [&TextureView; 5],
     ) -> BindGroup {
         device.create_bind_group(&BindGroupDescriptor {
             label: Some("light"),
@@ -365,17 +370,24 @@ impl ScenePass {
                 at(2, cube),
                 at(3, lamp),
                 at(4, seen),
+                at(5, air),
             ],
         })
     }
-    fn seen(&self) -> &TextureView {
-        self.shade.as_ref().map_or(&self.white, |shade| &shade.seen)
+    /// How much of the light from everywhere arrives, and the air.
+    fn seen(&self) -> [&TextureView; 2] {
+        [
+            self.shade.as_ref().map_or(&self.white, |shade| &shade.seen),
+            self.air.as_ref().map_or(&self.no_air, |room| &room.seen),
+        ]
     }
     /// Bind the same pictures again, after one of them has changed.
     fn relight(&mut self) {
         let lamp = self.spot.as_ref().or(self.lamps.atlas.as_ref()).unwrap_or(&self.shadow);
-        let views = [&self.shadow, &self.cube, lamp, self.seen()];
+        let [seen, air] = self.seen();
+        let views = [&self.shadow, &self.cube, lamp, seen, air];
         self.light_group = Self::light_group(&self.device, &self.layouts[1], &self.compare, views);
+        self.stale_air();
     }
     /// Replace scene tables while keeping the view targets and samplers,
     /// and with `same_materials` also those.
@@ -420,6 +432,7 @@ impl ScenePass {
                 self.lamps.atlas.as_ref(),
                 self.seen(),
             );
+            self.stale_air();
         }
         self.frame_groups = groups;
         self.world = world;
@@ -558,8 +571,17 @@ impl ScenePass {
         let white = cache.textures.bind(gpu, &crate::Texture::White, TextureViewDimension::D2)?;
         let white = cache.textures.views[white].clone();
         let own_map = batch.spot().is_some();
-        let (spot, light_group) =
-            Self::lamp_map(device, own_map, &layouts.light, &shadow, &compare, &reflection_cube, None, &white);
+        let no_air = air::nothing(device);
+        let (spot, light_group) = Self::lamp_map(
+            device,
+            own_map,
+            &layouts.light,
+            &shadow,
+            &compare,
+            &reflection_cube,
+            None,
+            [&white, &no_air],
+        );
         let smooth = smooth::Smooth::new(gpu, &mut cache.programs, shaders, quality)?;
         let behind_group = bind("behind", &layouts.scene, &[View(&behind), View(&behind_depth)]);
         // The first lens pass needs only the pyramid. Bind its base level
@@ -681,6 +703,9 @@ impl ScenePass {
             occlusion: cache.programs.occlusion.clone(),
             shade: None,
             white,
+            air_tools: cache.programs.air.clone(),
+            air: None,
+            no_air,
             smooth,
             output,
         })
@@ -774,7 +799,7 @@ impl ScenePass {
         } else {
             (clip, projection, inverse)
         };
-        let sky = scene.sky.is_some();
+        let sky = env.sky.is_some();
         let reflects = env.reflection;
         let direction = |l: &Directional| v3(normalize(world_to_view.turn(l.pose.orthonormal().axes[2])));
         let size = [self.width as f32, self.height as f32];
@@ -804,8 +829,14 @@ impl ScenePass {
             sun: [0.0, 1.0, 0.0],
             fill: [0.0, 1.0, 0.0],
             origin: v3(scene.origin),
+            air: air::Numbers::new(env, view, scene.origin),
             ..Default::default()
         };
+        if env.air.is_some() {
+            // The surfaces look for both at once.
+            main.fog = 1.;
+            main.fog_density = env.fog.map_or(0., |fog| fog.density);
+        }
         if let crate::Range::Scene { tone, exposure } = env.range {
             (main.exposure, main.tone) = (exposure.exp2(), tone as u32);
         }
@@ -932,6 +963,7 @@ impl ScenePass {
             }
         }
         self.shade(gpu, camera.environment.occlusion, &frames[0]);
+        self.breathe(gpu, view);
         self.halo(gpu, camera.environment.halo && self.bloom.is_none());
         let mut plan = self.world.plan(&self.materials, view, &casters, self.width);
         if let Some(name) = &self.general
@@ -1007,7 +1039,8 @@ impl ScenePass {
         let [layout, light] = &self.layouts;
         if rebind.atlas {
             let lamp = self.lamps.atlas.as_ref().unwrap_or(&self.shadow);
-            let views = [&self.shadow, &self.cube, lamp, self.seen()];
+            let [seen, air] = self.seen();
+            let views = [&self.shadow, &self.cube, lamp, seen, air];
             self.light_group = Self::light_group(device, light, &self.compare, views);
         }
         if rebind.buffers {
@@ -1018,6 +1051,9 @@ impl ScenePass {
             let (lamps, offset) = (&self.lamps, i * lamps::stride(device));
             let group = Self::group(device, layout, &lamps.faces, offset, lamps, &self.samplers, &self.world);
             self.lamps.groups.push(group);
+        }
+        if rebind.atlas || rebind.buffers {
+            self.stale_air();
         }
         Ok(drawn)
     }
@@ -1104,6 +1140,7 @@ impl ScenePass {
             }
         }
         self.occlude(graph, plan);
+        self.fill_air(graph);
         let is_early = |c: &&Call| self.early(c.kind).is_some();
         if plan.opaque.iter().any(|c| is_early(&c)) {
             let targets =
@@ -1281,6 +1318,7 @@ impl ScenePass {
         let passes = ["all", "second pass", "solid", "transparent", "shadow", "reflection", "blur"].map(str::to_owned);
         let own = [
             ("occlusion", self.shade.is_some()),
+            ("air", self.air.is_some()),
             ("smoothing", self.smooth.is_some()),
             ("halo", self.halo.is_some()),
             ("bloom", self.bloom.is_some()),
@@ -1311,6 +1349,7 @@ impl ScenePass {
         if let Some((_, (group, row))) = self.full_screen(material) {
             pass.set_bind_group(0, &self.frame_groups[0], &[]);
             pass.set_bind_group(1, group, row);
+            pass.set_bind_group(2, &self.light_group, &[]);
             if !faces.is_empty() {
                 pass.draw(0..3, faces);
             }

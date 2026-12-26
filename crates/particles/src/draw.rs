@@ -14,6 +14,27 @@ pub(crate) struct Look {
     pub soft: bool,
     pub solid: bool,
 }
+/// What a scene does with the light, each with pipelines of its own.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Holds {
+    /// Its target holds light, see `include/range.wgsl` of agentengine-gpu.
+    pub light: bool,
+    /// One can see its air, see `include/air.wgsl` there.
+    pub air: bool,
+}
+impl Holds {
+    fn constants(self) -> Vec<(&'static str, f64)> {
+        [(self.light, "SCENE_LIGHT"), (self.air, "AIR")]
+            .into_iter()
+            .filter(|(is, _)| *is)
+            .map(|(_, name)| (name, 1.))
+            .collect()
+    }
+    /// The name of a target of this format.
+    pub fn name(self, format: TextureFormat) -> String {
+        format!("{format:?}{}", if self.air { " in air" } else { "" })
+    }
+}
 /// Where particles of a flat game are drawn into.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct FlatTarget {
@@ -52,8 +73,8 @@ impl Pipelines {
     pub fn new(layout: &BindGroupLayout) -> Self {
         Self { scene: None, flat: None, layout: layout.clone(), made: BTreeMap::new(), sealed: false }
     }
-    /// Everything that a scene can need with this number of samples, in one of the two ranges.
-    pub fn for_scene(&mut self, gpu: &Gpu, layouts: GuestLayouts, samples: u32, light: bool) -> Result<()> {
+    /// Everything that a scene can need with this number of samples, of this kind.
+    pub fn for_scene(&mut self, gpu: &Gpu, layouts: GuestLayouts, samples: u32, holds: Holds) -> Result<()> {
         if self.scene.as_ref().is_none_or(|(old, ..)| old.frame != layouts.frame) {
             let hard = module(gpu, "particles in a scene", &["draw.wgsl", "scene.wgsl", "hard.wgsl"])?;
             let soft =
@@ -70,9 +91,9 @@ impl Pipelines {
             bias: Default::default(),
         };
         let mut wanted = Vec::new();
-        for format in Renderer::guest_formats(light) {
+        for format in Renderer::guest_formats(holds.light) {
             for look in LOOKS {
-                let key = (look, format!("{format:?}"), samples);
+                let key = (look, holds.name(format), samples);
                 if !self.made.contains_key(&key) {
                     wanted.push((key, format));
                 }
@@ -84,7 +105,7 @@ impl Pipelines {
                 groups.push(Some(&layouts.scene));
             }
             let module = if look.soft { soft } else { hard };
-            pipeline(gpu, module, &groups, *look, *format, *samples, Some(depth(look.solid)), light)
+            pipeline(gpu, module, &groups, *look, *format, *samples, Some(depth(look.solid)), holds)
         });
         for ((key, _), pipeline) in wanted.into_iter().zip(made) {
             self.made.insert(key, pipeline?);
@@ -92,13 +113,13 @@ impl Pipelines {
         Ok(())
     }
     /// What draws soft particles at half size.
-    pub fn for_half(&mut self, gpu: &Gpu, light: bool) -> Result<()> {
-        let name = half_name(light);
+    pub fn for_half(&mut self, gpu: &Gpu, holds: Holds) -> Result<()> {
+        let name = half_name(holds);
         let Some((layouts, ..)) = self.scene.as_ref().filter(|_| !self.has(name, 1)) else { return Ok(()) };
         let files = ["draw.wgsl", "scene.wgsl", "near.wgsl", "half.wgsl"];
         let module = module(gpu, "particles at half size", &files)?;
         let groups = [&layouts.frame, &self.layout, &layouts.light, &layouts.scene].map(Some);
-        let made = pipeline(gpu, &module, &groups, BIG, Renderer::GUEST_HALF, 1, None, light)?;
+        let made = pipeline(gpu, &module, &groups, BIG, Renderer::GUEST_HALF, 1, None, holds)?;
         self.made.insert((BIG, name.into(), 1), made);
         Ok(())
     }
@@ -122,7 +143,16 @@ impl Pipelines {
             let key = (look, flat_name(&target), target.samples);
             if !self.made.contains_key(&key) {
                 let groups = [None, Some(&self.layout)];
-                let made = pipeline(gpu, module, &groups, look, target.format, target.samples, depth.clone(), false)?;
+                let made = pipeline(
+                    gpu,
+                    module,
+                    &groups,
+                    look,
+                    target.format,
+                    target.samples,
+                    depth.clone(),
+                    Holds::default(),
+                )?;
                 self.made.insert(key, made);
             }
         }
@@ -138,7 +168,7 @@ impl Pipelines {
                     Some(ColorTargetState { format: TextureFormat::Rgba8Unorm, blend: Some(OVER), write_mask })
                 });
                 let groups = [None, Some(&self.layout)];
-                let made = pipeline_into(gpu, module, &groups, look, ("fs_lit", &targets), 1, None, false)?;
+                let made = pipeline_into(gpu, module, &groups, look, ("fs_lit", &targets), 1, None, Holds::default())?;
                 self.made.insert(key, made);
             }
         }
@@ -162,8 +192,13 @@ impl Pipelines {
 }
 /// The name of the target of [`Pipelines::for_half`], and all that is drawn there.
 const HALF: &str = "half";
-pub(crate) fn half_name(light: bool) -> &'static str {
-    if light { "half of light" } else { HALF }
+pub(crate) fn half_name(holds: Holds) -> &'static str {
+    match holds {
+        Holds { light: false, air: false } => HALF,
+        Holds { light: true, air: false } => "half of light",
+        Holds { light: false, air: true } => "half in air",
+        Holds { light: true, air: true } => "half of light in air",
+    }
 }
 pub(crate) const BIG: Look = Look { shape: Shape::Quad, soft: true, solid: false };
 /// The name of the target of [`Pipelines::for_flat_lit`].
@@ -183,10 +218,10 @@ fn pipeline(
     format: TextureFormat,
     samples: u32,
     depth: Option<DepthStencilState>,
-    light: bool,
+    holds: Holds,
 ) -> Result<RenderPipeline> {
     let target = ColorTargetState { format, blend: (!look.solid).then_some(OVER), write_mask: ColorWrites::ALL };
-    pipeline_into(gpu, module, groups, look, ("fs", &[Some(target)]), samples, depth, light)
+    pipeline_into(gpu, module, groups, look, ("fs", &[Some(target)]), samples, depth, holds)
 }
 
 fn pipeline_into(
@@ -197,10 +232,9 @@ fn pipeline_into(
     (pixel, targets): (&str, &[Option<ColorTargetState>]),
     samples: u32,
     depth: Option<DepthStencilState>,
-    light: bool,
+    holds: Holds,
 ) -> Result<RenderPipeline> {
-    // See `include/range.wgsl` of agentengine-gpu.
-    let constants: &[_] = if light { &[("SCENE_LIGHT", 1.)] } else { &[] };
+    let constants = &holds.constants();
     let scope = gpu.device.push_error_scope(ErrorFilter::Validation);
     let layout = gpu.device.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some("particles"),

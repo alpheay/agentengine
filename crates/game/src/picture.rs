@@ -538,14 +538,18 @@ impl Composer {
             notice(&mut canvas, &shot.notice, pixels, unit);
         }
         // The fog is made for the player, who is not as far away as somebody who sees all.
-        if matches!(shot.sight, Sight::Side(_) | Sight::All | Sight::Plan(_) | Sight::Orbit { .. }) {
-            sky.fog = None;
+        let far = matches!(shot.sight, Sight::Side(_) | Sight::All | Sight::Plan(_) | Sight::Orbit { .. });
+        if far {
+            (sky.fog, sky.air) = (None, None);
         }
         let (fine, now) = (session.settings.fine, session.tick);
         let mut lit = eye.as_ref().map(|eye| self.weather.light(&sky, eye, bounds, fine, now, &self.library));
         if let Some(lit) = &lit {
             let [radius, strength] = lit.contact;
             self.stage.contact(radius, strength);
+        }
+        if let (Some(lit), Some(world), false) = (&mut lit, scene, far) {
+            crate::sky::add_air(&mut lit.environment, world, &session.places, shot.weight, session.settings.fine);
         }
         if let Some(eye) = &eye {
             self.stage.look(eye, size);
@@ -887,7 +891,7 @@ impl Painter {
                     self.pass.image(&self.gpu, image.clone(), &renderer.texture(&self.gpu, target)?)?;
                 }
                 self.drawn =
-                    Some(match self.effects.scene(&self.gpu, renderer, quality.samples, view.environment.range)? {
+                    Some(match self.effects.scene(&self.gpu, renderer, quality.samples, &view.environment)? {
                         Some(particles) => renderer.record_with(&self.gpu, &mut self.graph, scene, &view, particles)?,
                         None => renderer.record(&self.gpu, &mut self.graph, scene, &view)?,
                     });
@@ -1281,7 +1285,7 @@ pub fn encode(image: &Pixels, to: impl std::io::Write) -> Result<()> {
 mod tests {
     use super::*;
     use crate::host::Host;
-    use crate::{Light, Material, Mesh, Mood, Start, Step};
+    use crate::{Light, Material, Mesh, Mood, SkyAir, Start, Step};
     use agentengine_reflect::Reflect;
     use agentengine_world::Transform;
 
@@ -1576,6 +1580,36 @@ mod tests {
         assert_eq!(host.take(&Shot { fine: 16, ..shot.clone() }).unwrap().mismatches(&fine).unwrap(), 0);
         assert_eq!(host.take(&shot).unwrap().mismatches(&plain).unwrap(), 0);
         assert!(host.take(&Shot { fine: 65, ..shot }).is_err());
+    }
+
+    /// The sky and an entity can have it, and both only in the picture of the player.
+    #[test]
+    fn air_is_in_the_picture_of_the_player_alone() {
+        let mut host = host("boxes");
+        let world = &mut host.session.state.game.world;
+        let (sky, mist) = (world.spawn("sky"), world.spawn("mist"));
+        world.with(mist, Transform::at(Vec3::new(0., 1., 0.)));
+        let mut seen = |air: Option<SkyAir>, cloud: Option<f32>, view: &str| {
+            let world = &mut host.session.state.game.world;
+            world.with(sky, Sky { air, ..Sky::new(Mood::Day) });
+            world.remove::<crate::Air>(mist);
+            if let Some(density) = cloud {
+                world.with(mist, crate::Air { density, ..Default::default() });
+            }
+            let sight = Sight::parse(&view.into(), host.session.world()).unwrap();
+            host.take(&Shot { sight, ..Shot::new([320, 180]) }).unwrap()
+        };
+        let thick = Some(SkyAir { density: 0.1, ..SkyAir::default() });
+        for view in ["top", "game"] {
+            let plain = seen(None, None, view);
+            let mut apart = |air, cloud| seen(air, cloud, view).mismatches(&plain).unwrap();
+            let [all, mist, off] = [apart(thick, None), apart(None, Some(0.5)), apart(None, Some(0.))];
+            assert!(
+                off == 0 && if view == "top" { all + mist == 0 } else { all > mist && mist > 500 },
+                "{view} {all} {mist}"
+            );
+            assert_eq!(apart(None, None), 0);
+        }
     }
 
     /// Whoever is behind a wall can be seen through it, the rest of the picture stays, and the shadow too.

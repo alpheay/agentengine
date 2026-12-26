@@ -11,7 +11,7 @@
 //!
 //! Other programs use the computer too, so no time is compared with one of yesterday: both programs play in turns, a
 //! tenth of a second each, and what seems slower is played again, up to three times as many rounds.
-use agentengine_game::{Solid, Tone, Turns, Water, land::Scatter, math::real, prelude::*, reflect::closest};
+use agentengine_game::{SkyAir, Solid, Tone, Turns, Water, land::Scatter, math::real, prelude::*, reflect::closest};
 use agentengine_remote::{Client, entries};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command as Process, ExitCode, Stdio};
@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 
 /// What can be added to the camp. It is off without `--with NAME`. One line each.
 const WITH: &[(&str, fn(&mut World))] = &[
+    ("air", |world| sky(world).air = Some(SkyAir { density: 0.03, ..SkyAir::default() })),
     ("bloom", |world| {
         let sky = sky(world);
         (sky.tone, sky.bloom, sky.halation) = (Some(Tone::Agx), 0.3, 0.5);

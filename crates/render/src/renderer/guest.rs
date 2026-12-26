@@ -97,6 +97,9 @@ pub struct Sight<'a> {
     /// Whether that holds light and no colors, see [`Range`](crate::Range). A shader of the guest says so with the
     /// constant `SCENE_LIGHT` of `include/range.wgsl`.
     pub light: bool,
+    /// Whether there is air to see, see [`Air`](crate::Air). A shader of the guest that includes `include/air.wgsl` says so
+    /// with its constant `AIR`.
+    pub air: bool,
     pub samples: u32,
     /// The distance in front of which nothing is drawn.
     pub near: f64,
@@ -206,6 +209,7 @@ impl<'a> Visit<'a> {
             size: [pass.width, pass.height],
             format,
             light: materials::holds_light(format),
+            air: pass.batch.environment.air.is_some(),
             samples: pass.quality.samples,
             near: view.near,
             depth: &pass.behind_depth,
