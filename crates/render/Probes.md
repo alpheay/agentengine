@@ -21,7 +21,8 @@ probes`. `None` is the default and costs nothing: no pipeline, no pass, no byte 
 
 | What changes | What it costs |
 |---|---|
-| Color and energy of a lamp, of the sun, of `ambient` | nothing |
+| Color and energy of a lamp, of the sun, of `ambient`, `ambient_along` | nothing |
+| A lamp goes on that was off when the scene was baked | nothing |
 | A lamp or sun goes where none was yet | step 2 for this one |
 | It goes where one was before | nothing. 6 MB of that are kept, for 500 probes 260 places |
 | A node of `Probes::layers`: its place, mesh, material, or whether it is there | everything |
@@ -29,13 +30,16 @@ probes`. `None` is the default and costs nothing: no pipeline, no pass, no byte 
 
 A picture is what follows from the scene, whatever was drawn before: it waits until the probes are right. With
 `renderer.wait_for_probes(false)`, as games do in a window, each picture only does one step of a bake and shows the light
-of before until the new one is there.
+of before until the new one is there. The last step has all lamps at once, and a lamp in a new place holds up its picture.
 
-`renderer.keep_probes(store)` keeps bakes between two starts, by a name of 128 bits that holds everything of influence:
-meshes, materials with their pictures, the text of the shaders, places, the grids and the version of this code. The light
+A sky that is brighter on one side counts as six sources, one for each side. So one that turns into another costs nothing.
+
+`renderer.keep_probes(store)` keeps bakes between two starts, by a name that holds everything of influence: meshes,
+materials with their pictures, the text of the shaders, places, the grids and the version of this code. It begins with
+`Probes::name()`, that of the grids alone, so a store can tell the old bakes of a scene from those of another. The light
 of a lamp gets into the file when two pictures one after the other have it in the same place, or the first one of a bake.
 So a lamp that swings is worked out in each picture, but not written.
-`renderer.probes()` tells where the probes are, their light, and what the last bake took.
+`renderer.probes()` tells where the probes are, their light, and what the last bake took. A picture without probes has none.
 
 ## Why no light comes through a wall
 
@@ -60,7 +64,8 @@ still does, up to a `roughness` of 0.3, as light from everywhere shows no shapes
 
 ## Limits
 
-- 8192 probes in up to 16 grids, and 250 beside each other. On an M5 Pro 500 take 0.4 s, and 2.7 MB on the disk.
+- 8192 probes in up to 16 grids, and 250 beside each other. On an M5 Pro 500 take 0.4 s, and 2.7 MB on the disk. 6900
+  take 2 s with a wide spacing, and then one picture of a window waits for most of that.
 - Reading them takes 0.12 ms of a picture of 1920 x 1080, and 0.2 ms where walls fill all of it, or 0.24 ms with two grids
   there. 2560 x 1440 takes 0.2 and 0.3 ms. A slow clock of the card doubles that, as it does with all else.
 - A wall holds the light back from 20 cm on. A thinner one does too where the probes are asked, and not surely elsewhere.

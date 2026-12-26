@@ -486,7 +486,7 @@ impl Stage {
         self.commit(exact, library);
         let mut changed = None;
         if probed {
-            changed = self.still.commit(&mut self.scene);
+            changed = self.still.commit(&mut self.scene).or(self.still.moved(world, places, weight));
         } else {
             self.still.clear(&mut self.scene);
         }
@@ -871,7 +871,7 @@ impl Stage {
         }
     }
 
-    /// Gives back a lamp that has gone elsewhere, although the probes take it for one that stands still.
+    /// Gives back a lamp that has gone elsewhere and shines on the probes, although they take it for one that stands still.
     fn shine(&mut self, world: &World, places: &Places, weight: f64, hides: bool) -> Option<Entity> {
         let lamps: Vec<_> = world.all::<Light>().filter(|(entity, _)| !(hides && hidden(world, *entity))).collect();
         if !self.lights.iter().map(|(entity, ..)| *entity).eq(lamps.iter().map(|(entity, _)| *entity)) {
@@ -899,6 +899,7 @@ impl Stage {
             if let Some((old, true)) = known
                 && stands
                 && way(old, &node.transform) != way(&light, &place)
+                && probes::reaches(world, places, weight, place.origin, light.range)
             {
                 gone = Some(*entity);
             }

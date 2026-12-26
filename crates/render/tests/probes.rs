@@ -420,3 +420,124 @@ fn a_grid_that_is_too_fine_says_what_fits() -> Result<()> {
     assert!(fault.cause.contains("8192") && fault.fix.contains("spacing"), "{fault}");
     Ok(())
 }
+
+/// The card takes only so many groups of work at once, and a wide spacing cuts each cell into the most parts.
+#[test]
+fn large_boxes_are_baked_as_they_were_promised() -> Result<()> {
+    let mut stage = Stage::new()?;
+    let mut scene = Scene::new();
+    scene.add(block([-20., -0.2, -20.], [20., 0., 20.], white())?);
+    // The second is what the fault for a finer one says that fits.
+    for (size, spacing, count) in [(Vec3::new(40., 6., 40.), 1.5, 2916), (Vec3::splat(100.), 5.3, 6859)] {
+        let picture = stage.draw(&scene, &view([0., 2., 6.], [0., 0., 0.], 0., around(size, spacing)))?;
+        assert_eq!(stage.report().probes.len(), count);
+        assert!(picture[(SIZE[0] * (SIZE[1] - 8)) as usize][1] > 100);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_view_without_perspective_reads_the_light_where_the_surface_is() -> Result<()> {
+    let mut stage = Stage::new()?;
+    let mut own = rooms(false, 0.)?;
+    own.scene[own.lamp].layers = 2;
+    // From above, without the roof. Around the rooms is a bright sky.
+    let mut look = |x: f32, high: f32| {
+        let mut view =
+            View { layers: 1, ..view([x, high, 0.01], [x, 0., 0.], 0., around(Vec3::new(11., 5.6, 7.), 1.)) };
+        (view.near, view.far) = (f64::from(high) - 2.5, f64::from(high) + 1.);
+        view.projection = Projection::Orthographic { height: 2.4 };
+        stage.draw(&own.scene, &view)
+    };
+    let (near, far) = (look(-2., 6.)?, look(-2., 60.)?);
+    let apart = near.iter().zip(&far).filter(|(a, b)| a[1].abs_diff(b[1]) > 3).count();
+    assert!(apart < 20 && near.iter().all(|p| p[1] > 100), "{apart} pixels are others from far away");
+    for high in [6., 60.] {
+        assert_eq!(most(&look(2., high)?), 0, "the dark room from {high} m above");
+    }
+    Ok(())
+}
+
+/// Its map has few texels for each metre there, and one can lie half beside the house.
+#[test]
+fn a_strong_lamp_far_away_does_not_shine_into_a_closed_house() -> Result<()> {
+    let mut stage = Stage::new()?;
+    for (range, place) in
+        [(60., at(-42., 8., 3.)), (60., at(12.7, 12., 13.)), (30., at(-15., 9., 21.)), (12., at(0.5, 3.7, 6.9))]
+    {
+        // The rooms are the same as before and made anew. Only the lamp has to be worked out.
+        let mut own = rooms(false, 0.)?;
+        own.scene[own.lamp].layers = 2;
+        own.scene[own.lamp].transform = place;
+        let far = place.origin.length() as f32;
+        *light_of(&mut own.scene, own.lamp) = Light { energy: 20. * far, range, specular: 0., ..Default::default() };
+        for (from, to) in DARK {
+            for side in [1f32, -1.] {
+                let [from, to] = [from, to].map(|[x, y, z]| [side * x, y, z]);
+                let mut view = View { layers: 1, ..view(from, to, 0., around(Vec3::new(11., 5.6, 7.), 1.)) };
+                view.environment.ambient_energy = 0.;
+                let picture = stage.draw(&own.scene, &view)?;
+                assert_eq!(most(&picture), 0, "a lamp at {:?}, from {from:?} to {to:?}", place.origin);
+            }
+        }
+    }
+    assert_eq!((stage.report().bakes, stage.report().lamps), (1, 1));
+    Ok(())
+}
+
+#[test]
+fn a_sky_that_changes_costs_nothing_and_is_as_bright_as_it_says() -> Result<()> {
+    let mut stage = Stage::new()?;
+    let mut own = view([-3.5, 1.5, 0.], [0., 1.5, 0.], 0., around(Vec3::splat(4.), 2.));
+    let mut lit = Vec::new();
+    for part in [0.1, 0.2, 0.3] {
+        own.environment.ambient_along = [Vec3::new(part, 0., 0.), Vec3::splat(0.3 - part), Vec3::ZERO];
+        stage.draw(&Scene::new(), &own)?;
+        lit.push(stage.report().lit);
+        for one in stage.report().probes {
+            let light = one.light.unwrap();
+            assert!((light - Vec3::ONE).length() < 0.02, "{light:?}");
+        }
+    }
+    assert!(lit.iter().all(|now| *now == lit[0]), "{lit:?}");
+    Ok(())
+}
+
+#[test]
+fn a_lamp_that_is_off_is_known_when_it_goes_on() -> Result<()> {
+    let mut stage = Stage::new()?;
+    let (files, own) = (Files::default(), view([-3.5, 1.5, 0.], [0., 1.5, 0.], 0., probes(1.)));
+    let fresh = stage.draw(&rooms(true, 0.)?.scene, &own)?;
+    for bakes in [1, 0] {
+        let (mut stage, mut rooms) = (Stage::new()?, rooms(true, 0.)?);
+        stage.renderer.keep_probes(Some(Box::new(files.clone())));
+        light_of(&mut rooms.scene, rooms.lamp).energy = 0.;
+        stage.draw(&rooms.scene, &own)?;
+        let before = stage.report();
+        assert_eq!((before.lamps, before.bakes), (0, bakes));
+        light_of(&mut rooms.scene, rooms.lamp).energy = 8.;
+        assert_eq!(stage.draw(&rooms.scene, &own)?, fresh);
+        assert_eq!((stage.report().lamps, stage.report().lit), (1, before.lit));
+    }
+    Ok(())
+}
+
+#[test]
+fn a_view_without_probes_has_no_report_of_others() -> Result<()> {
+    let mut stage = Stage::new()?;
+    let (own, with) = (rooms(true, 0.)?, view([-3.5, 1.5, 0.], [0., 1.5, 0.], 0., probes(1.)));
+    let mut without = with.clone();
+    without.environment.probes = None;
+    let first = stage.draw(&own.scene, &with)?;
+    // Long enough that it lets go of what it only needs for more light.
+    for _ in 0..70 {
+        stage.draw(&own.scene, &without)?;
+        assert!(stage.renderer.probes().is_none());
+    }
+    assert_eq!(stage.draw(&own.scene, &with)?, first);
+    assert_eq!(stage.report().bakes, 1);
+    without.environment.probes = Some(Arc::new(Probes::default()));
+    let fault = stage.draw(&own.scene, &without).unwrap_err();
+    assert!(fault.fix.contains("ProbeGrid"), "{fault}");
+    Ok(())
+}

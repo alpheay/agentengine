@@ -24,8 +24,9 @@ fn ambient_around(point: vec3f, normal: vec3f, view: vec3f) -> vec3f {
         return frame.ambient;
     }
     let to_world = mat3_from4(frame.inv_view);
-    // Far away a pixel is larger than that.
-    let pull = PROBE_PULL - 6.0 * point.z * frame.pixel.y * abs(frame.inv_projection[1][1]);
+    // Far away a pixel is larger than that, but not in a view without perspective.
+    let far = frame.clip[2].w * point.z + frame.clip[3].w;
+    let pull = PROBE_PULL + 6.0 * far * frame.pixel.y * abs(frame.inv_projection[1][1]);
     let before = point + normal * PROBE_LIFT + view * pull;
     let at = (frame.inv_view * vec4f(before, 1.0)).xyz + frame.origin;
     let light = probe_light(at, to_world * normal, to_world * reflect(-view, normal), PROBES == 1u);

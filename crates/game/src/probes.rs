@@ -1,4 +1,6 @@
 //! The component for light that goes from wall to wall, and what of a scene throws it.
+use crate::base::Base;
+use crate::library::walk;
 use crate::places::Places;
 use crate::view::Eye;
 use agentengine_canvas::Canvas;
@@ -11,6 +13,7 @@ use agentengine_world::{Entity, World};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::SystemTime;
 
 #[cfg(test)]
 mod tests;
@@ -65,6 +68,15 @@ pub fn wanted(world: &World, places: &Places, weight: f64, faults: &mut Vec<Faul
     (!all.grids.is_empty()).then(|| Arc::new(all))
 }
 
+/// Whether light that goes so far from this place comes into a box.
+pub fn reaches(world: &World, places: &Places, weight: f64, from: Vec3, range: f32) -> bool {
+    world.all::<Probes>().any(|(entity, own)| {
+        let past =
+            (from - places.global(world, entity, weight).origin).abs() - (own.size + Vec3::splat(own.spacing)) * 0.5;
+        past.maxf(0.).length() < f64::from(range)
+    })
+}
+
 /// Copies of one mesh in one material.
 struct Group {
     mesh: render::Mesh,
@@ -81,6 +93,8 @@ pub struct Still {
     groups: Vec<Group>,
     /// Which of them has the copies of a group of the stage. Several can share one.
     known: HashMap<usize, usize>,
+    /// Where the boxes were in the last picture.
+    boxes: Vec<(Entity, Vec3)>,
     /// Somebody who has changed in each of the last pictures, and in how many.
     restless: Option<(Entity, u32)>,
 }
@@ -137,6 +151,14 @@ impl Still {
         });
         changed
     }
+    /// A box that is elsewhere than in the last picture.
+    pub fn moved(&mut self, world: &World, places: &Places, weight: f64) -> Option<Entity> {
+        let now =
+            world.all::<Probes>().map(|(entity, _)| (entity, places.global(world, entity, weight).origin)).collect();
+        let old = std::mem::replace(&mut self.boxes, now);
+        let is_moved = |(entity, at): &&(Entity, Vec3)| old.iter().any(|(one, old)| one == entity && old != at);
+        self.boxes.iter().find(is_moved).map(|(entity, _)| *entity)
+    }
     /// The fault names somebody who has changed in many pictures one after the other.
     pub fn watch(&mut self, world: &World, changed: Option<Entity>) -> Option<Fault> {
         self.restless = changed.map(|who| match self.restless {
@@ -144,13 +166,14 @@ impl Still {
             _ => (who, 1),
         });
         let (who, _) = self.restless.filter(|(_, times)| *times >= OFTEN)?;
-        let who = world.label(who);
+        let (is_box, who) = (world.has::<Probes>(who), world.label(who));
         let cause =
             format!("`{who}` changes in every picture, and each time the light of the probes is worked out again");
-        Some(
-            Fault::new(cause)
-                .fix(format!("give `{who}` the component `movable = {{}}`: then the probes do without it")),
-        )
+        Some(Fault::new(cause).fix(if is_box {
+            format!("take `probes` away from `{who}`, and give them to an entity that stands still")
+        } else {
+            format!("give `{who}` the component `movable = {{}}`: then the probes do without it")
+        }))
     }
     pub fn clear(&mut self, scene: &mut Scene) {
         for node in self.groups.drain(..).filter_map(|group| group.node) {
@@ -220,8 +243,9 @@ pub fn below(root: &Path) -> PathBuf {
     root.join(".x").join(FOLDER)
 }
 pub const FOLDER: &str = "probes";
-/// So many files are kept, those that were used last.
-const FILES: usize = 24;
+/// So many files are kept for the same boxes and in all, those that were used last. Each edit of a wall makes another one.
+const SAME: usize = 4;
+const FILES: usize = 48;
 
 impl ProbeStore for Kept {
     fn load(&self, name: &str) -> Option<Vec<u8>> {
@@ -246,16 +270,64 @@ impl ProbeStore for Kept {
         if std::fs::write(&new, bytes).and_then(|()| std::fs::rename(&new, file)).is_err() {
             let _ = std::fs::remove_file(&new);
         }
-        files(folder).into_iter().skip(FILES).for_each(|file| _ = std::fs::remove_file(file));
+        for (at, (nth, _, file)) in files(folder).into_iter().enumerate() {
+            if nth >= SAME || at >= FILES {
+                let _ = std::fs::remove_file(file);
+            }
+        }
     }
 }
-/// The files of a folder, the last one that was used first.
-pub fn files(folder: &Path) -> Vec<PathBuf> {
-    let all = std::fs::read_dir(folder).into_iter().flatten().flatten().map(|entry| entry.path());
-    let mut all: Vec<_> = all
-        .filter(|file| file.extension().is_some_and(|ending| ending == "bake"))
-        .map(|file| (std::cmp::Reverse(file.metadata().and_then(|data| data.modified()).ok()), file))
-        .collect();
-    all.sort();
-    all.into_iter().map(|(_, file)| file).collect()
+/// The files of a folder, the last one that was used first, with the time of that. The number counts those of the same boxes.
+fn files(folder: &Path) -> Vec<(usize, SystemTime, PathBuf)> {
+    let mut all = Vec::new();
+    walk(folder, 0, "bake", &mut |file, data| {
+        all.push((data.modified().unwrap_or(SystemTime::UNIX_EPOCH), file.to_owned()));
+    });
+    all.sort_by(|a, b| b.cmp(a));
+    let mut known: HashMap<String, usize> = HashMap::new();
+    let numbered = all.into_iter().map(|(used, file)| {
+        let count = known.entry(boxes_of(&file)).or_default();
+        *count += 1;
+        (*count - 1, used, file)
+    });
+    numbered.collect()
+}
+/// The [`name`](render::Probes::name) of the boxes that a file is of.
+fn boxes_of(file: &Path) -> String {
+    let name = file.file_stem().unwrap_or_default().to_string_lossy();
+    name.split_once('-').map_or(String::new(), |(boxes, _)| boxes.to_owned())
+}
+
+/// The files that players need. For the same boxes that is the one that was used last, and all that were used since a file of
+/// the game has changed, as a door can be open and shut. The others are of walls that are no more.
+pub fn current(root: &Path) -> Vec<PathBuf> {
+    let mut changed = SystemTime::UNIX_EPOCH;
+    each_file(&root.join("assets"), &mut |data| changed = changed.max(data.modified().unwrap_or(changed)));
+    let all = files(&below(root)).into_iter();
+    all.filter(|(nth, used, _)| *nth == 0 || *used > changed).map(|(.., file)| file).collect()
+}
+fn each_file(folder: &Path, visit: &mut dyn FnMut(&std::fs::Metadata)) {
+    for item in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+        match item.metadata() {
+            Ok(data) if data.is_dir() => each_file(&item.path(), visit),
+            Ok(data) => visit(&data),
+            Err(_) => {}
+        }
+    }
+}
+/// The scenes with probes whose light is in none of these files. Boxes that only the code makes are not known here.
+pub fn without_light(base: &Base, files: &[PathBuf]) -> Vec<String> {
+    let known: Vec<String> = files.iter().map(|file| boxes_of(file)).collect();
+    let parts = base.scenes.included();
+    let lacks = |scene: &&str| {
+        if parts.contains(scene) {
+            return false;
+        }
+        let mut world = World::with_types((*base.types).clone());
+        // What is wrong in a scene was told before.
+        let _ = base.scenes.load(&mut world, scene);
+        let boxes = wanted(&world, &Places::default(), 1., &mut Vec::new());
+        boxes.is_some_and(|boxes| !known.contains(&boxes.name()))
+    };
+    base.scenes.scenes().filter(lacks).map(str::to_owned).collect()
 }
