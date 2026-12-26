@@ -95,7 +95,7 @@ fn start<G: Game>(args: &Args, prepare: fn()) -> Result<bool> {
     }
     #[cfg(not(feature = "packaged"))]
     if let Some(options) = &args.playtest {
-        let answer = crate::playtest::program::<G>(&args.folder(), options);
+        let answer = crate::playtest::program::<G>(&args.folder(), options, !args.no_gpu);
         println!("{answer}");
         return Ok(answer["fault"].is_null());
     }
@@ -140,6 +140,9 @@ fn start<G: Game>(args: &Args, prepare: fn()) -> Result<bool> {
         session.play(replay)?;
     }
     let mut host = Host::new(session);
+    if args.no_gpu {
+        host.without_card();
+    }
     if cfg!(all(feature = "remote", not(feature = "packaged"))) && args.ticks.is_none() {
         host.remember();
     }
@@ -273,7 +276,10 @@ mod socket {
         let mut socket = Socket::open(&host, true)?;
         // The tool that has started the game says itself when it ends.
         let kept = std::env::var_os(agentengine_remote::KEEP).is_some();
-        host.warm();
+        match std::env::var_os(agentengine_remote::LATE_CARD) {
+            Some(_) => host.warm_later(),
+            None => host.warm(),
+        }
         let mut clock = Clock::default();
         let mut last = Instant::now();
         while !host.session.quit {

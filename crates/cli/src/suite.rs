@@ -241,7 +241,7 @@ fn script(context: &Context, built: &Built, start: &Start, file: &Path) -> Resul
     let (options, steps) = read_script(&text)?;
     let mut args = start.args.clone();
     args.extend(options.into_iter().map(|word| word.text));
-    let mut game = launch::aside(context, built, &args)?;
+    let mut game = launch::aside(context, built, &args, Some(&steps))?;
     let mut own = context.part(context.folder.clone(), None);
     own.collect();
     // Pictures belong to the project and not to the folder of this game, which is removed.

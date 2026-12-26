@@ -327,6 +327,10 @@ impl<G: Game> Host<G> {
         if args["stop"] == true {
             return Ok(json!({"playing": self.tape.take().is_none()}));
         }
+        // The critic plays without the card, but judges pictures.
+        if args["alone"].is_null() && args["play"].is_null() {
+            self.can_draw()?;
+        }
         if args["start"] == true {
             self.tape = Some(Box::new(Tape::new()));
             return Ok(json!({"playing": true}));

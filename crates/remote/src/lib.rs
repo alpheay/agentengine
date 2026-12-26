@@ -17,7 +17,9 @@ pub use crash::{Crash, crashes};
 pub use distance::distance;
 pub use entry::{Entry, entries};
 #[cfg(feature = "server")]
-pub use server::{Brief, Flow, Input, KEEP, Options, Picture, RenderPort, RenderSide, Server, SimPort, SimSide, works};
+pub use server::{
+    Brief, Flow, Input, KEEP, LATE_CARD, Options, Picture, RenderPort, RenderSide, Server, SimPort, SimSide, works,
+};
 
 /// Raised with every change that an older client or game would misunderstand.
 pub const PROTOCOL: u64 = 1;

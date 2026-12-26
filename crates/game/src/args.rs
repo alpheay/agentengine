@@ -8,6 +8,8 @@ use std::path::{Path, PathBuf};
 pub struct Args {
     /// No window. The game stands still at its first tick and answers on the socket until `quit`.
     pub headless: bool,
+    /// Without a window, and nobody can take a picture. The graphics card is never opened.
+    pub no_gpu: bool,
     /// Stand still at the first tick, in a window too.
     pub hold: bool,
     pub seed: u64,
@@ -45,6 +47,7 @@ impl Default for Args {
     fn default() -> Self {
         Self {
             headless: false,
+            no_gpu: false,
             hold: false,
             seed: 1,
             state: None,
@@ -66,8 +69,9 @@ impl Default for Args {
     }
 }
 
-const NAMES: [&str; 16] = [
+const NAMES: [&str; 17] = [
     "--headless",
+    "--no-gpu",
     "--window",
     "--hold",
     "--seed",
@@ -88,6 +92,7 @@ const NAMES: [&str; 16] = [
 pub const HELP: &str = "\
 --window          play in a window (the default)
 --headless        no window: hold at the first tick and answer on the socket until `quit`
+--no-gpu          as --headless, and without the graphics card: nothing is drawn, all else is the same
 --hold            hold at the first tick, also in a window
 --seed N          for everything that is random (default 1)
 --scene NAME      start with this scene of the game
@@ -129,6 +134,7 @@ impl Args {
             }
             match name.as_str() {
                 "--headless" => out.headless = true,
+                "--no-gpu" => (out.headless, out.no_gpu) = (true, true),
                 "--window" => out.window = true,
                 "--hold" => out.hold = true,
                 "--mute" => out.mute = true,
@@ -158,6 +164,9 @@ impl Args {
         }
         if out.again.is_some() && out.replay.is_none() {
             return Err(Fault::new("`--again` needs the recording to play").fix("add --replay FILE"));
+        }
+        if out.no_gpu && out.window {
+            return Err(Fault::new("a window needs the graphics card").fix("leave out --window or --no-gpu"));
         }
         if out.headless && out.window {
             return Err(Fault::new("a game has a window or not").fix("leave out --headless or --window"));
@@ -210,5 +219,7 @@ fn arguments_are_read_and_mistakes_named() {
     assert_eq!(args.scene.as_deref(), Some("cave"));
     assert!(parse("--sed 3").unwrap_err().fix.contains("`--seed`"));
     assert!(parse("--seed three").unwrap_err().cause.contains("three"));
+    let blind = parse("--no-gpu").unwrap();
+    assert!(blind.no_gpu && blind.headless && parse("--no-gpu --window").unwrap_err().cause.contains("window"));
     assert!(parse("--ticks").is_err() && parse("--speed 0").is_err() && parse("--window --headless").is_err());
 }

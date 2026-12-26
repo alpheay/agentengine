@@ -411,7 +411,7 @@ fn record(context: &mut Context, mut args: Args) -> Result<()> {
     // Without a window it is held at its first tick.
     let options: Vec<String> =
         ["--headless".into()].into_iter().chain(options.into_iter().map(|word| word.text)).collect();
-    let mut game = launch::aside(context, &built, &options)?;
+    let mut game = launch::aside(context, &built, &options, Some(&steps))?;
     // The recording belongs to the project and not to the folder of this game, which is removed.
     game.game.root = built.root.clone();
     play::recorded(&mut game.game, context, &first, &steps, stop)

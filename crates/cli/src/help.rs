@@ -113,6 +113,8 @@ run [SCRIPT] [OPTIONS]
   --scene NAME, --seed N, --state FILE (from `save`), --speed X    how the game starts
   --player FILE     settings, keys and progress of a player, and what comes to it. Without a window everybody is
                     new without it, and what was won in one run is forgotten in the next
+  --no-gpu          for many games at once: the graphics card stays closed, and `shot` is refused as all that needs
+                    a picture. `inspect` tells what would be in it. All else is the same, bit for bit
   --keep 2h         when a forgotten game ends: 90s, 15m, 2h or forever
   --beside          leave the old game running next to the new one
   -p PACKAGE, --bin NAME, --example NAME, --release, --features A,B    what cargo builds
@@ -426,6 +428,7 @@ playtest [--time 30s] [--scene NAME] [--seed N] [--jobs N] [--check]
   --keep      write the best game that was won as a test: a recording, or a script with a name such as win.play
   --limit     game time after which a game is not won any more
   --jobs      bots at the same time. Without it half of the processor, so that others can work
+  --no-pictures   no picture behind the map and none of a finding, so the graphics card stays closed
   --check     fail when there is a finding, for a script of your own before a release"),
     ("watch", "\
 watch [--scene NAME] [--skill good|average|beginner] [--seed N] [--set PATH=VALUE] [--limit 5m]
