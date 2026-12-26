@@ -17,6 +17,7 @@ pub(crate) use follow::with_physics;
 pub(crate) use picture::shown;
 pub use pose::Pose;
 
+use crate::framing::RigFrame;
 use crate::look::{Camera, Hidden};
 use crate::view::{Eye, View};
 use crate::{Controls, Mouse, Place};
@@ -82,6 +83,11 @@ pub struct Rig {
     pub target: Option<Entity>,
     /// `top`, `side` and `orbit` keep these in the picture too, and go farther away for that.
     pub also: Vec<Entity>,
+    /// How much of its target it shows, instead of `distance`, `height` and `side`: `frame = "medium"` or `{ size =
+    /// "full", thirds = "left" }`, for a `lens` of any length and a target of any size. A number that is given counts
+    /// more. For `behind`, `top`, `side` and `orbit`. It is the size at rest, so nothing breathes with an animation.
+    #[reflect(added)]
+    pub frame: Option<RigFrame>,
     /// From the eye to what it looks at. `null` is 3.6 for `behind`, 12 for `top`, 11 for `side`, 6 for `orbit`.
     #[reflect(min = 0)]
     pub distance: Option<f32>,
@@ -338,6 +344,7 @@ impl Default for Rig {
             kind: RigKind::Behind,
             target: None,
             also: Vec::new(),
+            frame: None,
             distance: None,
             height: None,
             side: None,

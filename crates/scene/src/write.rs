@@ -692,6 +692,24 @@ impl<'a> Writer<'a> {
                 (body, remove)
             })
         })?;
+        // A field with two names keeps the one that the file has for it, such as `lens` for `fov`.
+        if let (Value::Object(body), Some(own)) = (&mut body, own.and_then(Node::table)) {
+            for (key, node) in own {
+                let field = now.item().other_name(key).filter(|field| body.contains_key(*field));
+                let Some(field) = field else { continue };
+                let mut shown = None;
+                now.item().with_part(key, &mut |part| shown = Some(part.to_value()));
+                let ways = [Some(node.value()), shown].into_iter().flatten().map(|value| {
+                    let mut way = body.clone();
+                    way.shift_remove(field);
+                    way.insert(key.clone(), value);
+                    Value::Object(way)
+                });
+                if let Some(Value::Object(way)) = ways.into_iter().find(|way| gives(way, &remove)) {
+                    *body = way;
+                }
+            }
+        }
         // What the file says already stays as it is written.
         if let (Value::Object(body), Some(own)) = (&mut body, own.and_then(Node::table)) {
             for (key, node) in own {

@@ -1,6 +1,6 @@
 //! What an entity looks like. Everything here works without a file.
-use agentengine_core::{Color, Vec2, Vec3};
-use agentengine_reflect::{Component, Reflect};
+use agentengine_core::{Color, Vec2, Vec3, real};
+use agentengine_reflect::{Also, Component, Reflect};
 use agentengine_world::{Types, World};
 use std::collections::BTreeMap;
 
@@ -480,13 +480,28 @@ impl Light {
     }
 }
 
+/// Half of the height of a picture on film or on a sensor of 36 x 24 millimetres.
+const HALF: f64 = 12.;
+
+/// The other way to write `fov`.
+const LENS: Also = Also {
+    key: "lens",
+    doc: "In mm: 24 for rooms, 35 for people, 50 for things, 85 for faces. As photographers say it, on a sensor \
+          of 36 x 24 mm:\nthey are 53, 38, 27 and 16 degrees. A longer one brings near what is behind somebody, a \
+          shorter one makes a\nroom deep.",
+    min: 1.05,
+    max: 1375.,
+    read: |millimetres| (2. * real::atan(HALF / millimetres)).to_degrees(),
+    show: |degrees| (HALF / real::tan((degrees * 0.5).to_radians()) * 100.).round() / 100.,
+};
+
 /// Looks forward, along -Z, from the [`Transform`](agentengine_world::Transform) of its entity. Without any
 /// camera a picture shows the whole scene. A `rig` beside it lets it follow somebody.
 #[derive(Clone, Copy, Debug, PartialEq, Reflect, Component)]
 #[reflect(default)]
 pub struct Camera {
     /// From the lower to the upper edge of the picture, in degrees.
-    #[reflect(min = 1, max = 170)]
+    #[reflect(min = 1, max = 170, also = LENS)]
     pub fov: f32,
     /// Without perspective, this many metres high.
     #[reflect(min = 0.001)]
@@ -509,8 +524,21 @@ impl Camera {
     pub fn fov(fov: f32) -> Self {
         Self { fov, ..Self::default() }
     }
+    /// With a lens of so many millimetres on a sensor of 36 x 24, as `lens` in a file: 35 is 37.8 degrees.
+    pub fn lens(millimetres: f32) -> Self {
+        Self::fov((LENS.read)(millimetres.into()) as f32)
+    }
     pub fn ortho(height: f32) -> Self {
         Self { ortho: Some(height), ..Self::default() }
+    }
+
+    /// The millimetres that `fov` stands for.
+    pub fn millimetres(&self) -> f32 {
+        (LENS.show)(self.fov.into()) as f32
+    }
+    /// Half of the height that it sees one metre away, with perspective.
+    pub(crate) fn half(&self) -> f64 {
+        (f64::from(self.fov).to_radians() * 0.5).tan()
     }
 }
 

@@ -40,6 +40,26 @@ impl Args {
         Err(self.wrong(format!("`{name}` needs a value")))
     }
 
+    /// The word behind `--name` if it is one of these. Any other is left for whoever asks for it next.
+    pub fn one_of(&mut self, name: &'static str, words: &[&'static str]) -> Option<&'static str> {
+        self.known.push(name);
+        let known = |text: &str| words.iter().copied().find(|word| *word == text);
+        for at in 0..self.words.len() {
+            let word = &self.words[at];
+            let Some(rest) = word.text.strip_prefix(name).filter(|_| !word.quoted) else { continue };
+            let (found, count) = match rest.strip_prefix('=') {
+                Some(value) => (known(value), 1),
+                None if rest.is_empty() => (self.words.get(at + 1).and_then(|next| known(&next.text)), 2),
+                None => (None, 0),
+            };
+            if found.is_some() {
+                self.words.drain(at..at + count);
+                return found;
+            }
+        }
+        None
+    }
+
     /// All words behind `--name`, up to the next option.
     pub fn words(&mut self, name: &'static str) -> Result<Option<Vec<Word>>> {
         let Some(at) = self.find(name) else { return Ok(None) };

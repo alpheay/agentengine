@@ -141,7 +141,7 @@ pub fn data(file: &str, name: &str) -> Option<String> {
         return Some(out.join("\n"));
     }
     let is_enum = lines[at].starts_with("pub enum");
-    let (mut comment, mut about) = (Vec::new(), Vec::new());
+    let (mut comment, mut about, mut other) = (Vec::new(), Vec::new(), None);
     for line in lines[at + 1..].iter().take_while(|line| **line != "}") {
         let text = line.trim_start();
         // What is deeper belongs to a variant.
@@ -150,6 +150,7 @@ pub fn data(file: &str, name: &str) -> Option<String> {
             comment.push((*line).to_owned());
         } else if let Some(inside) = text.strip_prefix("#[reflect(").and_then(|text| text.strip_suffix(")]")) {
             about.extend(limits(inside));
+            other = value(inside, "also").and_then(|also| other_way(file, &also));
         } else if text == "#[default]" {
             about.push("at first".to_owned());
         } else if !text.is_empty() && !text.starts_with("#[") {
@@ -160,6 +161,7 @@ pub fn data(file: &str, name: &str) -> Option<String> {
                 let notes: Vec<String> = about.drain(..).chain(value).collect();
                 let notes = if notes.is_empty() { String::new() } else { format!(" // {}", notes.join(", ")) };
                 out.push(format!("{line}{notes}"));
+                out.extend(other.take().into_iter().flatten().map(|line| format!("    {}", line.replace("$", field))));
             }
             comment.clear();
             about.clear();
@@ -190,13 +192,29 @@ pub fn inside(file: &str, name: &str) -> Vec<(String, Vec<String>)> {
     out
 }
 
+/// What stands behind `key = ` in an attribute.
+fn value(inside: &str, key: &str) -> Option<String> {
+    let mut parts = inside.split(',');
+    parts.find_map(|part| part.trim().strip_prefix(key)?.trim_start().strip_prefix("= ").map(str::to_owned))
+}
+
+/// Another way to write a field, `const LENS: Also = Also { .. }`: its comment and its line, with a `$` for the field.
+fn other_way(file: &str, name: &str) -> Option<Vec<String>> {
+    let (_, block) = file.split_once(&format!("const {name}: Also = Also {{"))?;
+    let (block, _) = block.split_once("\n};")?;
+    let text = |key: &str| Some(block.split_once(&format!(" {key}: \""))?.1.split_once('"')?.0);
+    let number = |key: &str| Some(block.split_once(&format!(" {key}: "))?.1.split_once(',')?.0.trim_end_matches('.'));
+    // A text over several lines, as Rust writes it.
+    let doc: String = text("doc")?.split("\\\n").map(str::trim_start).collect();
+    let mut out: Vec<String> = doc.split("\\n").map(|line| format!("/// {line}")).collect();
+    let (key, min, max) = (text("key")?, number("min")?, number("max")?);
+    out.push(format!("pub {key}: number, // {min} to {max}, instead of `$`"));
+    Some(out)
+}
+
 /// `min = 0, max = 90` in words.
 fn limits(inside: &str) -> Option<String> {
-    let value = |key: &str| {
-        inside
-            .split(',')
-            .find_map(|part| part.trim().strip_prefix(key)?.trim_start().strip_prefix("= ").map(str::to_owned))
-    };
+    let value = |key: &str| value(inside, key);
     match (value("min"), value("max")) {
         (Some(least), Some(most)) => Some(format!("{least} to {most}")),
         (Some(least), None) => Some(format!("at least {least}")),
@@ -248,6 +266,12 @@ pub enum Mood {
         let wanted = "/// Bites.\npub struct Wolf {\n    /// How far it sees.\n    pub sight: f32, // 0 to 90, = 7.\n    \
                       pub legs: u32, // at least 1, = 4\n    pub place: Vec3, // = Vec3::new(0., 1., 0.)\n}";
         assert_eq!(text, wanted);
+        let other = "\nconst PACES: Also = Also {\n    key: \"paces\",\n    doc: \"In paces: \\\n          2 are near.\",\n    \
+                     min: 0.5,\n    max: 90.,\n};\n";
+        let two = FILE.replace("max = 90", "max = 90, also = PACES") + other;
+        let line =
+            "0 to 90, = 7.\n    /// In paces: 2 are near.\n    pub paces: number, // 0.5 to 90, instead of `sight`\n";
+        assert!(data(&two, "Wolf").unwrap().contains(line), "{}", data(&two, "Wolf").unwrap());
         let mood = data(FILE, "Mood").unwrap();
         assert!(mood.contains("Calm, // at first\n    /// Runs.\n    Wild { speed: f32 },"), "{mood}");
         assert_eq!(data(FILE, "Wol"), None);

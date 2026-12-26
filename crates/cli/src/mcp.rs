@@ -492,11 +492,17 @@ fn command(name: &str, args: &Value) -> Result<(String, Vec<Word>)> {
                 option(&mut words, "--view", views.first().cloned().or_else(|| text("view")));
                 option(&mut words, "--eye", numbers("eye"));
                 option(&mut words, "--target", numbers("target"));
+                let framing = [("--frame", text("frame")), ("--thirds", text("thirds")), ("--lens", text("lens"))];
+                framing.into_iter().for_each(|(name, value)| option(&mut words, name, value));
+                // How much of somebody it shows. The picture is as large as usual.
+                let of = text("size").filter(|size| crate::step::SIZES.contains(&size.as_str()));
+                let size = text("size").filter(|_| of.is_none());
+                option(&mut words, "--size", of);
                 let part = [("--around", text("around")), ("--crop", numbers("crop")), ("--zoom", text("zoom"))];
                 // The pixels of a part are those that `inspect` tells, in a picture of the usual size.
                 let usual = part.iter().all(|(_, value)| value.is_none()).then(|| SIZE.into());
                 part.into_iter().for_each(|(name, value)| option(&mut words, name, value));
-                option(&mut words, "--size", text("size").or(usual));
+                option(&mut words, "--size", size.or(usual));
                 option(&mut words, "--fine", text("fine"));
                 option(&mut words, "--overlay", numbers("overlays").filter(|names| !names.is_empty()));
                 option(&mut words, "--pass", numbers("passes").filter(|names| !names.is_empty()));
@@ -686,6 +692,9 @@ fn tools(commands: &str) -> Value {
             "view": text("A view of the game by its name, `orbit` for all sides, or one thing alone: `effect:fire` in moments of its life, `prefab:coin`, `model:fox`, `material:oak`"),
             "eye": list("number", "Instead: the place to look from, x y z"),
             "target": list("number", "and the place to look at"),
+            "frame": text("Instead: an entity that a camera shall show well. It finds the place, and gives its lines for the scene"),
+            "thirds": text("with `frame`: left or right, where it stands. In the middle without it"),
+            "lens": number("with `frame`: in millimetres, such as 35"),
             "views": list("string", "Several views side by side in one picture"),
             "files": list("string", "Instead: pictures that exist on one sheet, each with its name, such as those of a test: paths, or a pattern like `shots/*.png`. No game has to run"),
             "overlays": list("string", "What to draw on top, such as `physics` or `names`"),
@@ -694,7 +703,7 @@ fn tools(commands: &str) -> Value {
             "crop": list("number", "Only this part, large and sharp: left, top, width and height in a picture of 1280x720, as in `rect` of `inspect`"),
             "zoom": number("So many times as large, for a part"),
             "fine": number("Smoother edges for a picture to show: the mean of so many, such as 16"),
-            "size": text("1024x576 without it"),
+            "size": text("1024x576 without it. With `frame`: close, medium, full or wide"),
         })),
         tool("kits", "Finished pieces for a game: characters, cameras, movements, materials, levels, sounds, systems, starting points. One line each; a name tells all about one with its picture and how to use it; `add` copies pieces into the game, where they can be changed.".into(), false, &[], json!({
             "words": text("What it should be, such as `sword fight`, a group such as `character`, or the name of one. Without it the names of all"),
@@ -855,6 +864,10 @@ mod tests {
         assert_eq!(line("picture", json!({"passes": ["all"], "around": "a"})), "shot|--around|a|--pass|all");
         assert_eq!(line("picture", json!({"view": "orbit", "around": "a"})), "sheet|orbit|--around|a");
         assert_eq!(line("picture", json!({"view": "orbiter"})), "shot|--view|orbiter|--size|1024x576");
+        assert_eq!(
+            line("picture", json!({"frame": "hero", "size": "close", "thirds": "left", "lens": 50})),
+            "shot|--frame|hero|--thirds|left|--lens|50|--size|close|--size|1024x576"
+        );
         assert_eq!(line("picture", json!({"files": ["shots/*.png"]})), "sheet|--out=sheet|shots/*.png");
         assert_eq!(line("picture", json!({"around": "hero", "zoom": 2})), "shot|--around|hero|--zoom|2");
         assert_eq!(line("picture", json!({"size": "8x8", "fine": 16})), "shot|--size|8x8|--fine|16");

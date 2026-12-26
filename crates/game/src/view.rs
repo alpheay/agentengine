@@ -1,11 +1,12 @@
 //! From where a scene is seen: the camera of the game, a side of the scene, or any other place.
 use crate::Controls;
 use crate::alone::Alone;
+use crate::framing::{Framing, unknown};
 use crate::look::Camera;
 use crate::rig;
 use agentengine_core::math::scalar::single::wrapf;
 use agentengine_core::{Aabb, Basis, Fault, Quat, Result, Transform3D, Vec2, Vec3};
-use agentengine_reflect::{Reflect, Value, closest};
+use agentengine_reflect::{Reader, Reflect, Value, closest};
 use agentengine_render::{Pose, Projection};
 use agentengine_world::World;
 
@@ -43,7 +44,7 @@ impl Eye {
     fn half(&self, distance: f64) -> f64 {
         match self.lens.ortho {
             Some(height) => f64::from(height) * 0.5,
-            None => distance * (f64::from(self.lens.fov).to_radians() * 0.5).tan(),
+            None => distance * self.lens.half(),
         }
     }
     /// From the space of the eye to a picture of this size, from its upper left corner.
@@ -284,6 +285,10 @@ pub enum Sight {
     },
     /// An effect, a prefab or a model without the game around it.
     Alone(Alone),
+    /// From a place that shows somebody well, see [`Framing`].
+    Framed(Framing),
+    /// From exactly here.
+    Through(Eye),
 }
 
 /// The names of the views, with the direction to the eye.
@@ -341,7 +346,8 @@ impl Sight {
     }
 
     /// A name, or an object: `{"eye": [0, 3, 8], "target": [0, 1, 0], "fov": 40}`, `{"entity": "player"}`,
-    /// or both to look at an entity from a place. In a flat world `{"center": [3, 2], "height": 8}`.
+    /// or both to look at an entity from a place. In a flat world `{"center": [3, 2], "height": 8}`. And [`Framing`]
+    /// finds a place: `{"frame": "player", "size": "close"}`.
     pub fn parse(value: &Value, world: Option<&World>) -> Result<Self> {
         let entity = |name: &str| {
             let world = world.ok_or_else(|| Fault::new("this game has no entities to look at"))?;
@@ -399,6 +405,17 @@ impl Sight {
                 .fix(r#"use a name, {"entity": "player"}, or {"eye": [0, 3, 8], "target": [0, 1, 0], "fov": 50}"#)
         };
         let object = value.as_object().ok_or_else(|| odd("there is no name or object"))?;
+        if object.contains_key("frame") {
+            let mut reader = Reader::strict();
+            let framing = Framing::from_value(value, &mut reader);
+            reader.finish()?;
+            let framing = framing.ok_or_else(|| odd("there is no name"))?;
+            let world = world.ok_or_else(|| Fault::new("this game has no entities to look at"))?;
+            return match world.find(&framing.frame) {
+                Some(_) => Ok(Self::Framed(framing)),
+                None => Err(unknown(world, &framing.frame)),
+            };
+        }
         if let Some(flat) = crate::plane::parse(object) {
             return flat.map(|(center, height)| Self::Flat { center, height });
         }

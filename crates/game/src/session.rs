@@ -117,7 +117,7 @@ impl<G: Game> Simulation for State<G> {
             let jumped = sprite::follow_cuts(world, Tick::DT, &self.told.cuts);
             self.told.cuts.extend(jumped);
         }
-        rig::follow(&mut self.game, &self.told.cuts);
+        rig::follow(&mut self.game, library, &self.told.cuts);
         let Some(world) = self.game.world_mut() else { return };
         trail::pass(world, &self.told.cuts, still);
         sound::figures(world, &sprite_events, tick.0, library, &mut self.told.sounds);

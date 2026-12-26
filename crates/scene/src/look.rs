@@ -215,8 +215,9 @@ impl Scenes {
         // Parts of a vector have names, but are shown as a list.
         let part = piece.get(component).and_then(|c| agentengine_reflect::find(c.item(), &rest.join("/")).ok());
         source.value = found.cloned().or_else(|| part?.pop().map(|(_, value)| value)).unwrap_or_default();
+        let other = piece.get(component).and_then(|component| otherwise(component.item(), rest));
         for layer in &layers {
-            let (at, last) = says(layer, component, rest);
+            let (at, last) = says_either(layer, component, rest, other.as_deref());
             at.into_iter().for_each(|at| source.add(layer.file, at));
             if last {
                 break;
@@ -289,6 +290,30 @@ pub(crate) fn says(layer: &Layer<'_>, component: &str, rest: &[&str]) -> (Option
         }
     }
     (Some(node.key), node.table().is_none() || removed.is_some())
+}
+
+/// The same for a field that can be written in two ways. `other` is the path with its other name.
+pub(crate) fn says_either(
+    layer: &Layer<'_>,
+    component: &str,
+    rest: &[&str],
+    other: Option<&[&str]>,
+) -> (Option<u32>, bool) {
+    match (says(layer, component, rest), other) {
+        ((None, false), Some(other)) => says(layer, component, other),
+        (found, _) => found,
+    }
+}
+
+/// The path with the other name of its last field, if that can be written in two ways: `fov` for `lens`.
+pub(crate) fn otherwise<'a>(item: &dyn Reflect, path: &[&'a str]) -> Option<Vec<&'a str>> {
+    let (first, rest) = path.split_first()?;
+    if rest.is_empty() {
+        return item.other_name(first).map(|name| vec![name]);
+    }
+    let mut found = None;
+    item.with_part(first, &mut |part| found = otherwise(part, rest));
+    found.map(|rest| [&[*first], &rest[..]].concat())
 }
 
 fn list_item(node: &Node, step: &str) -> u32 {

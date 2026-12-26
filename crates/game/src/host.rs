@@ -59,6 +59,8 @@ pub struct Host<G: Game> {
     graphics: Graphics,
     /// Of the window, or of a picture that names no size.
     pub size: [u32; 2],
+    /// Where the camera stands in the last picture that had to find a place for one, for people and for programs.
+    pub framed: Option<Value>,
     /// From where the last picture for the player is heard.
     pub ear: Ear,
     /// How long the last picture took, on the processor and on the graphics card.
@@ -88,6 +90,7 @@ impl<G: Game> Host<G> {
             guest: None,
             graphics: Graphics::Closed,
             size,
+            framed: None,
             ear: Ear::Nowhere,
             spent: Vec::new(),
             asked: Cell::new(Instant::now()),
@@ -234,7 +237,9 @@ impl<G: Game> Host<G> {
             self.session.look_at_files();
         }
         if shot.sight != Sight::Game || shot.bare {
-            return self.composer.compose(&self.session, shot, &[]);
+            let picture = self.composer.compose(&self.session, shot, &[])?;
+            self.framed = picture.framed.as_ref().map(|framed| framed.told.clone());
+            return Ok(picture);
         }
         // A smaller picture shows the same interface, only smaller.
         let part = |i: usize| f64::from(self.size[i]) / f64::from(shot.size[i].max(1));
@@ -461,6 +466,9 @@ impl<G: Game> Host<G> {
                     seen[key] = list.into();
                 }
             }
+        }
+        if let Some(framed) = picture.framed {
+            seen["frame"] = framed.told;
         }
         Ok(seen)
     }

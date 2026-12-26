@@ -2,7 +2,7 @@
 use crate::build::value_at;
 use crate::file::{File, Kind, Node, VALUES, short};
 use crate::layers::{Layer, copy_number, layers};
-use crate::look::{PLACES, says};
+use crate::look::{PLACES, otherwise, says_either};
 use crate::write::{Writer, looks, merge, short_number};
 use crate::{Origin, Scenes, Written};
 use agentengine_core::{Fault, Result};
@@ -81,7 +81,8 @@ impl Scenes {
         };
         let layers = layers(self, &origin.file, &origin.name);
         let known = |layer: &Layer<'_>| layer.node.get(component).is_some();
-        let decides = layers.iter().position(|layer| says(layer, component, rest).0.is_some());
+        let other = world.component(entity, component).and_then(|item| otherwise(item, rest));
+        let decides = layers.iter().position(|layer| says_either(layer, component, rest, other.as_deref()).0.is_some());
         let Some(from) = decides.or_else(|| layers.iter().rposition(known)) else {
             return Err(Fault::new(format!("no file gives `{name}` a `{component}`: the program has")));
         };
@@ -176,14 +177,17 @@ impl Scenes {
         let file = self.files.get(&home.file).ok_or_else(|| {
             Fault::new("there is no such file any more").at(&home.file, 0).fix("read the scene files again")
         })?;
-        let before = self.line_of(home, component, rest).map_or_else(String::new, |(_, text)| text);
+        let usual = types.read(component, &Value::Null, &mut Reader::tolerant());
+        let other = usual.and_then(|usual| otherwise(usual.item(), rest));
+        let line_of = |scenes: &Self| scenes.line_of(home, component, rest, other.as_deref());
+        let before = line_of(self).map_or_else(String::new, |(_, text)| text);
         let written = match &home.reach {
             Reach::Shared(name) => self.put_constant(file, name, rest, value)?,
             _ => self.put_component(types, file, home, component, rest, value)?,
         };
         let scenes = self.with([(home.file.clone(), Some(Ok(written.text.clone())))]);
         scenes.template_or_values(types, home)?;
-        let (line, now) = scenes.line_of(home, component, rest).unwrap_or_default();
+        let (line, now) = line_of(&scenes).unwrap_or_default();
         Ok((scenes, Put { written, line, now, before }))
     }
 
@@ -263,7 +267,7 @@ impl Scenes {
     }
 
     /// The line of a file that says a value, with its text.
-    fn line_of(&self, home: &Home, component: &str, rest: &[&str]) -> Option<(u32, String)> {
+    fn line_of(&self, home: &Home, component: &str, rest: &[&str], other: Option<&[&str]>) -> Option<(u32, String)> {
         let file = self.files.get(&home.file)?;
         let at = match &home.reach {
             Reach::Shared(name) => {
@@ -274,11 +278,11 @@ impl Scenes {
             Reach::One => {
                 let own = layers(self, &home.file, &home.entity);
                 let mut own = own.iter().filter(|layer| layer.file.path == home.file);
-                own.find_map(|layer| says(layer, component, rest).0)?
+                own.find_map(|layer| says_either(layer, component, rest, other).0)?
             }
             _ => {
                 let node = self.node_of(home)?;
-                says(&Layer { file, node, copy: None }, component, rest).0?
+                says_either(&Layer { file, node, copy: None }, component, rest, other).0?
             }
         };
         let (line, _) = file.place(at);

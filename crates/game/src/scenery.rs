@@ -57,7 +57,7 @@ impl Sight {
         let pixels = f64::from(size[1].max(1));
         let detail = match eye.lens.ortho {
             Some(height) => [0., f64::from(height) / pixels],
-            None => [2. * (f64::from(eye.lens.fov).to_radians() * 0.5).tan() / pixels, 0.],
+            None => [2. * eye.lens.half() / pixels, 0.],
         };
         Self { eye: *eye, detail, aspect: f64::from(size[0]) / pixels }
     }

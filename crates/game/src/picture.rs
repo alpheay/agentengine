@@ -2,6 +2,7 @@
 use crate::effects::{Effects, Spray};
 use crate::figures;
 use crate::frame::{self, Frame, Marks, fonts};
+use crate::framing::{self, Framed};
 use crate::game::{Game, Mouse};
 use crate::library::Library;
 use crate::look::{Camera, Light, Sky, Smoothing};
@@ -140,6 +141,8 @@ pub struct Composed {
     pub whole: Option<([u32; 2], [u32; 2])>,
     /// Where the scene is seen from. `None` for a flat game.
     pub eye: Option<Eye>,
+    /// How that place was found, if somebody has asked for one.
+    pub framed: Option<Framed>,
     pub lit: Option<Lit>,
     /// `None` is up to the settings of the game.
     pub smoothing: Option<Smoothing>,
@@ -290,7 +293,7 @@ impl Composer {
         let motion = if captured { shot.motion } else { Vec2::ZERO };
         let follows = scene
             .filter(|_| shot.sight == Sight::Game)
-            .and_then(|_| rig::shown(game, shot.weight, motion, wanted.shake));
+            .and_then(|_| rig::shown(game, &self.library, shot.weight, motion, wanted.shake));
         session.places.camera.set(follows.as_ref().map(|one| (one.camera, one.place)));
         let mut shown = Vec::new();
         if let Some(world) = scene {
@@ -404,7 +407,14 @@ impl Composer {
             flat = look.map(|look| plane::on_canvas(&look, scale));
         }
         let scene = scene.filter(|_| flat_sight.is_none());
+        let mut framed = None;
         let eye = match (scene, &shot.sight) {
+            (None, Sight::Framed(framing)) => {
+                return Err(Fault::new(
+                    "a camera finds its place in a scene with `mesh` and `transform`, and this game is flat",
+                )
+                .fix(format!("`--view {0}` is near it, and `--around {0}` a part of the picture", framing.frame)));
+            }
             (None, Sight::Game) => None,
             (None, _) if look.is_some() => None,
             (None, Sight::Entity(name)) => {
@@ -452,6 +462,19 @@ impl Composer {
                             None => whole,
                         };
                         view::fit(whole, view::turned(*degrees), aspect)
+                    }
+                    Sight::Through(eye) => *eye,
+                    Sight::Framed(framing) => {
+                        let around = framing::Around {
+                            stage: &self.stage,
+                            world,
+                            places: &session.places,
+                            poses: &session.poses,
+                            weight: shot.weight,
+                            library: &self.library,
+                        };
+                        // A part of the picture is taken from the same place.
+                        framed.insert(framing::find(framing, &around, shot.size)?).eye
                     }
                 })
             }
@@ -574,6 +597,7 @@ impl Composer {
             shift: [0.; 2],
             whole: None,
             eye,
+            framed,
             lit,
             smoothing: session.preferences().smoothing.or(sky.smoothing),
             lamps: sky.lamps,

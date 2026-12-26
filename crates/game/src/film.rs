@@ -478,7 +478,13 @@ impl<G: Game> Host<G> {
         let stride = if let Pick::Every(ticks) = wish.pick { ticks } else { wish.ticks.div_ceil(KEPT as u64).max(1) };
         // Where the pixels of the art are to be equally large, a small picture has one for each.
         let shot = Shot { sight: wish.sight.clone(), bare: true, ..Shot::new(self.size) };
-        let grain = self.look_only(|host| host.compose(&shot))?.look.and_then(|look| look.grain());
+        let first = self.look_only(|host| host.compose(&shot))?;
+        // A camera that looks for a better place in every picture would jump. It shows all that it was put up for.
+        let wish = match &first.framed {
+            Some(framed) => Filming { sight: Sight::Through(framed.eye), whole: wish.around.is_none(), ..wish },
+            None => wish,
+        };
+        let grain = first.look.and_then(|look| look.grain());
         let zoom = grain.map_or((ROWS / f64::from(self.size[1])).min(1.), |grain| 1. / grain);
         let mut film = Film { wish, size: self.size, moments: Vec::new(), stride, ticks: 0, zoom, fault: None };
         if film.wants(self.session.tick.0) {

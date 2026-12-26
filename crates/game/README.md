@@ -53,8 +53,8 @@ F1 has [sliders](../../docs/Tuning.md) for all values. `cargo run -- --export di
 - `mesh`, `material`, `light`, `sky`, `camera`, flat `shape2`, `sprite`, `text2`, `tilemap`, `light2`, `camera2`. A
   model keeps its own materials. `material = "oak"` is `assets/materials/oak.toml`. More than 8 lamps: `sky.lamps`.
 - [Surfaces](Surfaces.md): skies, colors, materials, `sway`, `water`. `describe land`: `terrain`, `grass`, `decal`.
-- `rig = { kind = "behind", target = "player" }` beside a `camera` follows and stays out of walls, and `rig.fades = 1`
-  fades what hides the player. Kinds: `eyes top side orbit free still`, in `examples/cameras.rs`. `Gaze` is the mouse.
+- `camera.lens = 35`, in millimetres, or `fov`. `shot --frame NAME` finds a place for it. `rig = { kind = "behind", target
+  = "player" }` follows and stays out of walls, `rig.frame = "full"` finds how far away: `describe rig` has all kinds.
 - `solid = {}` is a collider in the form of what is drawn. `body`, `character`, `joint` need `step.physics` or `physics2`.
 - A `walker` with a goal needs `step.navigate` before that, or `step.navigate2` in a flat world seen from above. It goes
   around whatever is solid, and around bodies that move. `link = { to = [0, 3, -1] }` is a ladder, a jump or a door, and
@@ -74,8 +74,8 @@ All verbs of `agentengine-remote`, `ui` and `act`, `inspect` (what is seen, wher
 `at = [x, y]` for a point), `press`, `hold`, `release`, `axis`, `point`, `controls`, `particles`, `player`, `restart`,
 `marks`, `motion`, `trace` (why a key does nothing), `film` (or the `last` ticks), `back`, `critic`, `drawn` (triangles,
 draw calls), `pace` (times of ticks and pictures), `passes` (what a picture is made of, what is wrong; `Play::measure`
-is for tests). Views of `shot` and `sheet`: `game`, `game+30`, `all`, `top`, `front`, `orbit`, … or `eye` and `target`,
-and `effect:fire`, `prefab:coin` alone. Overlays: `names bounds axes physics nav bones lights grid`, flat
+is for tests). Views of `shot` and `sheet`: `game`, `game+30`, `all`, `top`, `front`, `orbit`, …, `eye` and `target` or
+`frame`, and `effect:fire`, `prefab:coin` alone. Overlays: `names bounds axes physics nav bones lights grid`, flat
 `cells collision`. In a window F3 shows them, F8 is slow, F9 stands still, F10 is a tick, F11 full size, F12 a picture.
 
 ## Invariants

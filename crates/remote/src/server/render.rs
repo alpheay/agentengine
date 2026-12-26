@@ -29,6 +29,11 @@ pub trait RenderSide {
         self.shot(file, picture.size)
     }
 
+    /// Where the camera of the last [`picture`](Self::picture) stands, if it had to find a place for one.
+    fn framed(&mut self) -> Value {
+        Value::Null
+    }
+
     /// One PNG with several views side by side, each with its name.
     fn sheet(&mut self, file: &mut File, views: &[String]) -> Result<()>;
 
@@ -164,7 +169,12 @@ fn shot(request: &Request, game: &mut impl RenderSide) -> Result<Value> {
     let wrong = || Fault::new(format!("`fine` is a number of pictures, not {fine}")).fix("such as 16");
     let count = || fine.as_u64().and_then(|count| u32::try_from(count).ok()).ok_or_else(wrong);
     let fine = (!fine.is_null()).then(count).transpose()?;
-    draw(&file, |new| game.picture(new, &Picture { size, view, overlays, around, crop, zoom, fine }))
+    let mut done = draw(&file, |new| game.picture(new, &Picture { size, view, overlays, around, crop, zoom, fine }))?;
+    let framed = game.framed();
+    if !framed.is_null() {
+        done["frame"] = framed;
+    }
+    Ok(done)
 }
 
 /// Let the game write a new file and then give it the name of the old one. A

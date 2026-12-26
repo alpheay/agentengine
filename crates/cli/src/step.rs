@@ -454,7 +454,8 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
         }
         "shot" | "passes" => {
             let passes = if name == "passes" { vec!["all".to_owned()] } else { passes(args)? };
-            let (overlays, size, view) = (overlays(args)?, args.text("--size")?, view(args)?);
+            // `--size` of a camera that has to find its place is a word, and that of the picture two numbers.
+            let (overlays, view, size) = (overlays(args)?, view(args)?, args.text("--size")?);
             let part = crate::wish::part(args)?;
             Action::Shot {
                 file: args.maybe()?.map(|word| word.text),
@@ -543,7 +544,7 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
         "ui" => plain(name, args.maybe()?.map_or(Value::Null, |word| json!({"path": word.text}))),
         "inspect" => {
             let at = args.text("--at")?.map(|text| side(&text)).transpose()?;
-            plain(name, json!({"view": args.text("--view")?, "at": at}))
+            plain(name, json!({"view": view(args)?, "at": at}))
         }
         "controls" | "scenes" | "scenarios" | "hash" | "pause" | "resume" => plain(name, Value::Null),
         "player" => match args.maybe()? {
@@ -658,12 +659,32 @@ fn tune(args: &mut Args) -> Result<Value> {
 /// From where a picture is taken.
 fn view(args: &mut Args) -> Result<Value> {
     let (view, eye, target) = (args.word("--view")?, args.text("--eye")?, args.text("--target")?);
-    match (view, eye) {
-        (Some(view), None) => words::json(&view),
-        (None, Some(eye)) => Ok(json!({"eye": point(&eye)?, "target": point(target.as_deref().unwrap_or("0,0,0"))?})),
-        (None, None) => Ok(Value::Null),
-        (Some(_), Some(_)) => Err(args.wrong("`--view` and `--eye` exclude each other".into())),
+    match (view, eye, framing(args)?) {
+        (Some(view), None, None) => words::json(&view),
+        (None, Some(eye), None) => {
+            Ok(json!({"eye": point(&eye)?, "target": point(target.as_deref().unwrap_or("0,0,0"))?}))
+        }
+        (None, None, framing) => Ok(framing.unwrap_or_default()),
+        _ => Err(args.wrong("only one of `--view`, `--eye` and `--frame` can say from where".into())),
     }
+}
+/// How much of somebody `--frame` shows.
+pub const SIZES: [&str; 4] = ["close", "medium", "full", "wide"];
+/// `--frame hero --size medium --thirds left --lens 35`: the game looks for a place.
+fn framing(args: &mut Args) -> Result<Option<Value>> {
+    let frame = args.text("--frame")?;
+    let (size, thirds) = (args.one_of("--size", &SIZES), args.text("--thirds")?);
+    let lens = args.number::<f64>("--lens")?;
+    let Some(frame) = frame else {
+        let alone = [("--size", size.is_some()), ("--thirds", thirds.is_some()), ("--lens", lens.is_some())];
+        let Some((name, _)) = alone.into_iter().find(|(_, given)| *given) else { return Ok(None) };
+        let problem = args.wrong(format!("`{name}` tells how to show somebody, and nobody is named"));
+        return Err(problem.fix("write `--frame hero --size medium --thirds left --lens 50`"));
+    };
+    let mut framing = json!({"frame": frame});
+    let given = [("size", size.map(Value::from)), ("thirds", thirds.map(Value::from)), ("lens", lens.map(Value::from))];
+    given.into_iter().filter_map(|(name, value)| Some((name, value?))).for_each(|(name, value)| framing[name] = value);
+    Ok(Some(framing))
 }
 fn overlays(args: &mut Args) -> Result<Vec<String>> {
     Ok([args.list("--overlay")?, args.list("--overlays")?].concat())
@@ -810,9 +831,10 @@ fn point(text: &str) -> Result<Value> {
 /// `1280x720`.
 fn side(text: &str) -> Result<Value> {
     let sides = text.split_once(['x', ',']).and_then(|(w, h)| Some([w.parse::<u32>().ok()?, h.parse::<u32>().ok()?]));
-    sides
-        .map(|sides| json!(sides))
-        .ok_or_else(|| Problem::usage(format!("`{text}` is not two whole numbers")).fix("write 1280x720"))
+    sides.map(|sides| json!(sides)).ok_or_else(|| {
+        let fix = format!("write 1280x720, or with `--frame` one of {}", SIZES.join(", "));
+        Problem::usage(format!("`{text}` is not two whole numbers")).fix(fix)
+    })
 }
 
 /// `key NAME down`, `button NAME up`, `pointer X Y`, `wheel X Y` or `text TEXT`.
@@ -1128,6 +1150,26 @@ mod tests {
         let file = one("sheet a.png b.png").unwrap_err();
         assert!(file.fix.contains("agentengine sheet a.png"), "{file}");
         assert!(one("shot --crop 40,8,320").is_err() && one("shot --crop 1,2,3,4 --around player").is_err());
+    }
+
+    #[test]
+    fn a_place_is_found_for_a_camera() {
+        let read = |text: &str| match one(text) {
+            Ok(Action::Shot { view, size, .. }) => (view, size),
+            Ok(Action::Call { args, .. }) => (args["view"].clone(), json!(null)),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(read("shot --frame hero"), (json!({"frame": "hero"}), json!(null)));
+        let wish = json!({"frame": "hero", "size": "close", "thirds": "left", "lens": 85.0});
+        assert_eq!(read("shot a.png --frame hero --size close --thirds left --lens 85"), (wish, json!(null)));
+        // A size in pixels is still that of the picture.
+        assert_eq!(read("shot --frame hero --size 640x360"), (json!({"frame": "hero"}), json!([640, 360])));
+        assert_eq!(read("inspect --frame hero --size wide").0, json!({"frame": "hero", "size": "wide"}));
+        let fix = |text: &str| one(text).unwrap_err().fix;
+        assert!(fix("shot --lens 35").contains("--frame"));
+        assert!(fix("shot --size close").contains("--frame"));
+        assert!(fix("shot --frame hero --size closed").contains("close"));
+        assert!(one("shot --frame hero --view top").is_err());
     }
 
     #[test]

@@ -98,7 +98,7 @@ impl Edges {
                 }
             }
             None => {
-                let up = (f64::from(sight.eye.lens.fov).to_radians() / 2.).tan();
+                let up = sight.eye.lens.half();
                 let side = up * sight.aspect;
                 let corner = [(-side, -up), (side, -up), (side, up), (-side, up)].map(|(x, y)| at(x, y, -1.) - eye);
                 for i in 0..4 {

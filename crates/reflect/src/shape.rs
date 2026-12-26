@@ -1,5 +1,5 @@
 //! What types look like, for documentation and for tools.
-use crate::{Map, Value, json};
+use crate::{Also, Map, Value, json};
 use std::fmt::Write;
 
 /// The type of a value.
@@ -72,6 +72,8 @@ pub struct Shapes {
     roles: Vec<(&'static str, Roles)>,
     /// The field that a text alone stands for, of the types that have one.
     short: Vec<(&'static str, &'static str)>,
+    /// The fields that can be written in another way: the type, the field, and how.
+    also: Vec<(&'static str, &'static str, Also)>,
 }
 
 /// The names of the fields of a type that are more, or less, than a setting.
@@ -102,6 +104,14 @@ impl Shapes {
     /// Say that a text alone stands for this field of a type. The derive does it, within [`named`](Self::named).
     pub fn text_is(&mut self, full: &'static str, field: &'static str) {
         self.short.push((full, field));
+    }
+    /// Say that a field of a type can be written in another way. The derive does it, within [`named`](Self::named).
+    pub fn also(&mut self, full: &'static str, field: &'static str, also: Also) {
+        self.also.push((full, field, also));
+    }
+    fn also_of(&self, name: &str) -> impl Iterator<Item = (&'static str, &Also)> {
+        let full = self.types.iter().find(|(_, shape)| shape.name == name).map(|(full, _)| *full);
+        self.also.iter().filter(move |(of, ..)| Some(*of) == full).map(|(_, field, also)| (*field, also))
     }
     fn short_of(&self, name: &str) -> Option<&'static str> {
         let (full, _) = self.types.iter().find(|(_, shape)| shape.name == name)?;
@@ -157,7 +167,14 @@ impl Shapes {
             match &shape.kind {
                 TypeKind::Struct { list: false, fields } => {
                     let _ = writeln!(out, "{} {{", shape.name);
-                    fields.iter().for_each(|f| field(&mut out, "    ", f));
+                    for one in fields {
+                        field(&mut out, "    ", one);
+                        for (key, also) in self.also_of(&shape.name).filter(|(key, _)| *key == one.name) {
+                            comment(&mut out, "    ", also.doc);
+                            let (name, min, max) = (also.key, also.min, also.max);
+                            let _ = writeln!(out, "    {name}: number ({min} to {max}), instead of `{key}`");
+                        }
+                    }
                     out.push_str("}\n");
                 }
                 TypeKind::Struct { fields, .. } => {
@@ -221,6 +238,11 @@ impl Shapes {
                 json!({"oneOf": variants.iter().map(choice).collect::<Vec<_>>()})
             }
         };
+        for (key, also) in self.also_of(&shape.name) {
+            let doc = format!("{} Instead of `{key}`.", also.doc);
+            schema["properties"][also.key] =
+                json!({"type": "number", "description": doc, "minimum": also.min, "maximum": also.max});
+        }
         if let Some(key) = self.short_of(&shape.name) {
             schema = json!({"anyOf": [{"type": "string", "description": short(key)}, schema]});
         }

@@ -78,7 +78,7 @@ impl Reader {
     pub fn problem(&mut self, cause: impl Into<String>, fix: impl Into<String>) {
         self.add(None, cause.into(), fix.into());
     }
-    fn add(&mut self, key: Option<&str>, cause: String, fix: String) {
+    pub(crate) fn add(&mut self, key: Option<&str>, cause: String, fix: String) {
         if self.quiet {
             // Only whether there is one matters.
             if self.problems.is_empty() {
