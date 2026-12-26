@@ -129,7 +129,8 @@ struct Shape {
     faces: Vec<[u32; 3]>,
     fixed: Vec<bool>,
     planes: Vec<Planes>,
-    /// What each vertex has besides its place: `slides` numbers for pictures, then normals and colors.
+    /// What each vertex has besides its place: `slides` lengths, for pictures and the bent pose, then normals and
+    /// colors.
     values: Vec<f64>,
     each: usize,
     slides: usize,
@@ -145,7 +146,7 @@ struct Shape {
     drift: Vec<f64>,
     /// Where each place went. `GONE` with a piece that was too small.
     home: Vec<u32>,
-    /// The most that a step has cost apart from the distance.
+    /// The squared length of the worst that the distance does not see: what a step has cost, or a piece that is gone.
     worst: f64,
 }
 
@@ -463,6 +464,7 @@ impl Shape {
             let across = sub(*high, *low);
             if dot(across, across) <= size * size && *area <= *spare {
                 *spare -= area;
+                self.worst = larger(self.worst, dot(across, across));
                 gone[i] = true;
             }
         }
@@ -484,8 +486,8 @@ impl Shape {
         std::mem::swap(&mut self.at, &mut self.bent);
         let more = self.distance_here(whole);
         std::mem::swap(&mut self.at, &mut self.bent);
-        // A third of a turn is more than a joint does in most animations. Half the error is that of 50 degrees.
-        larger(far, more * 0.5)
+        // So bent it is about as far off as an elbow at 55 degrees, as the corners between two bones shrink together.
+        larger(far, more)
     }
 
     fn distance_here(&self, whole: &[[u32; 3]]) -> f64 {
@@ -723,23 +725,23 @@ fn shape(model: &Model, mesh: u32, index: usize, surface: &Surface, welded: &Wel
         let scale = if picture > 1e-9 { (space / picture).sqrt() } else { 1. };
         pair.iter_mut().flatten().for_each(|n| *n *= scale * counts);
     }
-    let mut lists = slides;
-    let count = lists.len();
-    for part in [|n: Vec3| n.x, |n: Vec3| n.y, |n: Vec3| n.z] {
-        lists.push(vertices().map(|v| sane(part(normals[v])) * NORMAL).collect());
-    }
-    if colors.iter().any(|color| *color != colors[0]) {
-        lists.extend((0..4).map(|k| vertices().map(|v| f64::from(colors[v][k]) / 255. * COLOR).collect::<Vec<_>>()));
-    }
     // Numbers near zero keep more of their digits.
     let posed = bent(model, mesh, surface).map(|points| {
         let first = points[0];
         points.into_iter().map(|p| times(sub(p, first), 1. / size)).collect::<Vec<P>>()
     });
     let mut bent = vec![[0.; 3]; if posed.is_some() { at.len() } else { 0 }];
+    let mut lists = slides;
     if let Some(posed) = &posed {
         lists.extend((0..3).map(|k| vertices().map(|v| posed[v][k] * POSE).collect::<Vec<_>>()));
         vertices().zip(&welded.place).for_each(|(v, place)| bent[*place as usize] = posed[v]);
+    }
+    let count = lists.len();
+    for part in [|n: Vec3| n.x, |n: Vec3| n.y, |n: Vec3| n.z] {
+        lists.push(vertices().map(|v| sane(part(normals[v])) * NORMAL).collect());
+    }
+    if colors.iter().any(|color| *color != colors[0]) {
+        lists.extend((0..4).map(|k| vertices().map(|v| f64::from(colors[v][k]) / 255. * COLOR).collect::<Vec<_>>()));
     }
     let targets = offsets(model, mesh, index);
     let morph = |v: usize| targets.iter().map(move |target| times(target[v].map(sane), 1. / size));
@@ -987,6 +989,45 @@ mod tests {
         part
     }
 
+    /// A plate of two metres with boxes of four millimetres on it.
+    fn rivets() -> Part {
+        let mut part = hills(40, 0.);
+        part.at.iter_mut().for_each(|p| p[2] = 0.);
+        for i in 0..60u32 {
+            let corner = [0.11 + 0.2 * (i % 10) as f32, 0.21 + 0.3 * (i / 10) as f32, 0.];
+            for side in 0..6 {
+                let axis = [side % 3, (side + 1) % 3, (side + 2) % 3];
+                let (first, up) = (part.at.len() as u32, side < 3);
+                for (u, v) in [(0., 0.), (1., 0.), (1., 1.), (0., 1.)] {
+                    let mut p = corner;
+                    let own = if up { [1., u, v] } else { [0., v, u] };
+                    (0..3).for_each(|k| p[axis[k]] += own[k] * 0.004);
+                    let mut normal = [0.; 3];
+                    normal[axis[0]] = if up { 1. } else { -1. };
+                    part.at.push(p);
+                    part.normals.push(normal);
+                    part.uvs.push([0., 0.]);
+                }
+                part.faces.extend([[first, first + 1, first + 2], [first, first + 2, first + 3]]);
+            }
+        }
+        part
+    }
+
+    /// A straight tube of four metres along x that bends in its middle, as a limb of a figure that spreads its arms.
+    fn limb() -> Part {
+        let (rings, around) = (80, 24);
+        let mut part = Part { faces: fields(around, rings).collect(), ..Part::default() };
+        for i in 0..(rings + 1) * (around + 1) {
+            let x = 4. * (i / (around + 1)) as f32 / rings as f32 - 2.;
+            let turn = (i % (around + 1) % around) as f32 / around as f32 * std::f32::consts::TAU;
+            part.at.push([x, turn.cos() * 0.3, turn.sin() * 0.3]);
+            part.normals.push([0., turn.cos(), turn.sin()]);
+            part.follows.push((x * 2. + 0.5).clamp(0., 1.));
+        }
+        part
+    }
+
     fn surfaces(model: &Model) -> &[Surface] {
         &model.meshes[0].surfaces
     }
@@ -1051,6 +1092,32 @@ mod tests {
     }
 
     #[test]
+    fn loose_pieces_go_when_nobody_can_see_them() {
+        let mut model = file(&[rivets()]);
+        make(&mut model, Some(true));
+        let surface = &surfaces(&model)[0];
+        let at: Vec<P> = model.points(surface).iter().map(|p| [p.x, p.y, p.z].map(f64::from)).collect();
+        let whole = faces(&model, surface.first_index, surface.indices);
+        let mut left = Vec::new();
+        for lod in &surface.lods {
+            let level = faces(&model, lod.first_index, lod.indices);
+            left.push(level.iter().filter(|face| face.iter().any(|v| at[*v as usize][2] > 0.)).count());
+            let far = gap(&at, &whole, &level);
+            assert!(far <= f64::from(lod.edge) * 1.0001, "{far} and not {}", lod.edge);
+        }
+        assert!(left.first() > Some(&0) && left.last() == Some(&0), "{left:?}");
+    }
+
+    #[test]
+    fn a_straight_limb_keeps_the_rings_that_bend() {
+        let mut model = file(&[limb()]);
+        make(&mut model, Some(true));
+        let lods = &surfaces(&model)[0].lods;
+        // It is made for an error of 4 millimetres.
+        assert!(lods[0].edge < 0.012, "{lods:?}");
+    }
+
+    #[test]
     fn surfaces_keep_the_edge_where_they_meet() {
         let mut model = file(&[hills(24, -2.), hills(24, 0.)]);
         make(&mut model, Some(true));
@@ -1091,7 +1158,7 @@ mod tests {
         for at in [(0..points.len()).map(bent).collect::<Vec<P>>(), (0..points.len()).map(moved).collect()] {
             for lod in &surface.lods {
                 let far = gap(&at, &whole, &faces(&model, lod.first_index, lod.indices));
-                // The bend counts half.
+                // A right angle is more than what is measured.
                 assert!(far <= f64::from(lod.edge) * 2., "{far} and not {}", lod.edge);
             }
         }
@@ -1149,6 +1216,6 @@ mod tests {
             blake3::hash(&[format!("{lods:?}").as_bytes(), &model.data].concat()).to_hex()[..16].to_owned()
         };
         let all = [hash(&[ball(20)]), hash(&[hills(30, -2.), hills(30, 0.)]), hash(&[arm(16)])];
-        assert_eq!(all, ["f7d94527d1855446", "2f413f65199d5847", "7d488403c33bc5c8"]);
+        assert_eq!(all, ["f7d94527d1855446", "2f413f65199d5847", "96c81c716be9e492"]);
     }
 }

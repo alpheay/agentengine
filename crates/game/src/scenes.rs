@@ -69,7 +69,7 @@ impl<G: Game> Host<G> {
             return Ok(json!({"model": crate::review::one(base, name)?}));
         }
         let (errors, mut warnings) = crate::absent::mistakes(base);
-        warnings.extend(crate::review::warnings(&base.library));
+        warnings.extend(crate::review::warnings(base));
         Ok(json!({"errors": errors, "warnings": warnings}))
     }
 

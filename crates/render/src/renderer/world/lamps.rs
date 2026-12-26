@@ -15,11 +15,11 @@ const WIDE: f32 = 60.;
 /// A simpler version of a mesh may be off by this many texels of a shadow map.
 const ERROR: f64 = 0.5;
 
-/// What a node looks like in a shadow map, apart from where it is.
+/// What a node looks like in a shadow map, apart from where it is and `lod_bias`: both change without a new list.
 pub(super) fn key(source: &Object, mesh: &crate::Mesh, scene: &Batch, materials: &Materials) -> u64 {
     let mut h = DefaultHasher::new();
     (mesh.key(), source.cast_shadow as u8, source.generation).hash(&mut h);
-    (source.multimesh.as_ref().map(Arc::as_ptr), source.lod_bias.to_bits()).hash(&mut h);
+    source.multimesh.as_ref().map(Arc::as_ptr).hash(&mut h);
     for m in &source.materials {
         let Some((index, bound)) = m.and_then(|m| Some((m, materials.bound[m].as_ref()?))) else { continue };
         let state = &materials.kinds[bound.kind].state;
@@ -212,9 +212,10 @@ impl World {
         for n in &mut self.nodes {
             let name = number(&mut last, &n.id);
             // Copies that changed just before the new list were never drawn from the old one.
-            let same = known
-                .get(&name)
-                .is_some_and(|(o, source)| n.solid && o.key == n.key && o.pose == n.pose && source.changed.is_empty());
+            let same = known.get(&name).is_some_and(|(o, source)| {
+                let looks = o.key == n.key && o.pose == n.pose && o.lod_bias == n.lod_bias;
+                n.solid && looks && source.changed.is_empty()
+            });
             if same {
                 n.cast = true;
                 known.remove(&name);

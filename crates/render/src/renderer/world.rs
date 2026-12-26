@@ -208,7 +208,9 @@ struct Node {
     plain_normals: bool,
     moved: bool,
     bounds: Bounds,
+    /// Its own, times `lod_bias`.
     scale: f64,
+    lod_bias: f64,
     layers: u32,
     cast_shadow: Shadow,
     sorting_offset: f64,
@@ -656,6 +658,7 @@ impl World {
                 moved,
                 bounds: Bounds::new(&pose, &source.aabb, source.extra_cull_margin),
                 scale: pose.largest_scale() * source.lod_bias,
+                lod_bias: source.lod_bias,
                 pose,
                 layers: source.layers,
                 cast_shadow: source.cast_shadow,
@@ -780,9 +783,10 @@ impl World {
                 n.in_range &= n.margins != [0.; 2];
                 (n.range, n.margins) = (src.range, src.margins);
             }
-            if n.pose != src.pose || !src.changed.is_empty() {
-                n.pose = src.pose;
-                n.moved = true;
+            let moves = n.pose != src.pose || !src.changed.is_empty();
+            if moves || n.lod_bias != src.lod_bias {
+                (n.pose, n.lod_bias) = (src.pose, src.lod_bias);
+                n.moved |= moves;
                 let before = std::mem::replace(&mut n.bounds, Bounds::new(&n.pose, &src.aabb, src.extra_cull_margin));
                 if n.cast {
                     self.disturbed.extend(before.and(n.bounds));

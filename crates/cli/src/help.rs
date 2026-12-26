@@ -144,7 +144,7 @@ check [--types | --model FILE]
   Compiles everything including tests and shows errors and warnings, parses every .toml file, then starts
   the game for a moment and lets it read its scenes and tables: all mistakes at once. It does not touch the
   running game. --types leaves out the start of the game. What it compiles, `run` and `test` need not compile.
-  A model that is a hundred times too large, lies on its back or has a picture without UVs is told too.
+  A model that a scene shows a hundred times too large or on its back, or whose picture has no UVs, is told too.
   --model FILE  only one model, also a .glb that is not in the game yet. Ask before you use it: size, where it
                 looks, its origin, triangles near and far, draws, pictures and memory, mistakes with fixes."),
     ("critic", "\

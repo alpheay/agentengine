@@ -19,8 +19,8 @@ that brings `extras.lods` keeps its own and gets no others. `lods` in `[[model]]
 - They use the vertices of the file, so they cost only corners: about a third more, and a seventh more bytes in
   the pack.
 - `Lod.edge` is how far a version is off at most, in the units of the mesh. It is measured in both directions after
-  the version is made. The renderer takes a version when that is less than a pixel on the screen. `lod_bias` of a node
-  moves that point.
+  the version is made, and a loose piece that is left out counts with its whole length. The renderer takes a version
+  when that is less than a pixel on the screen. `lod_bias` of a node moves that point.
 - A picture on the surface must not slide, and shades of normals and colors must not move, by more than the surface
   itself. A surface with bones is measured with bent joints too, and morph targets count at their full strength.
 - Open edges shrink only along themselves. Where two surfaces of a model meet, the edge stays as it is, so there are no

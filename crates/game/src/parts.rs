@@ -728,13 +728,17 @@ fn glb(points: &[[f32; 3]], normals: &[[f32; 3]], corners: &[u32]) -> Vec<u8> {
         views.push(json!({"buffer": 0, "byteOffset": data.len(), "byteLength": bytes.len()}));
         data.extend(bytes);
     }
-    let mut text = json!({
+    let text = json!({
         "asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"name": "thing", "mesh": 0}],
         "meshes": [{"primitives": [{"attributes": attributes, "indices": 1}]}],
         "accessors": accessors, "bufferViews": views, "buffers": [{"byteLength": data.len()}],
-    })
-    .to_string()
-    .into_bytes();
+    });
+    container(&text, &data)
+}
+
+/// A `.glb` file from its two parts.
+fn container(text: &serde_json::Value, data: &[u8]) -> Vec<u8> {
+    let mut text = text.to_string().into_bytes();
     text.resize(text.len().next_multiple_of(4), b' ');
     let mut file = b"glTF".to_vec();
     let mut word = |number: usize| file.extend((number as u32).to_le_bytes());

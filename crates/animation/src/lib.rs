@@ -29,7 +29,7 @@ pub use graph::{ClipRules, FADE, Figure, Graph, Layer, Root, State, Transition};
 pub use library::{Library, Movement, animate, events, play};
 pub use overlay::{Overlay, overlay};
 pub use poses::Poses;
-pub use review::{Finding, Picture, Review, review};
+pub use review::{Finding, Picture, Remedy, Review, review};
 pub use rig::{Rig, Shown};
 pub use skeleton::{Bone, Local, Mask, Pose, Skeleton};
 pub use value::{Amount, Beginning, Names, Parameter, Spot, Times};

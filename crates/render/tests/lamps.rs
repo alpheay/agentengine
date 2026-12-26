@@ -317,6 +317,43 @@ fn copies_and_parts_cast_shadows_too() -> Result<()> {
     Ok(())
 }
 
+/// The largest of several copies decides how fine all of them are, and while they turn or grow it is another number in
+/// every picture.
+#[test]
+fn copies_that_grow_become_finer_in_the_same_list() -> Result<()> {
+    let mut stage = Stage::new()?;
+    let view = view(Vec3::new(0., 6., 6.), Vec3::ZERO);
+    let mut scene = Scene::new();
+    scene.add(Node::from(plane(Vec2::new(20., 20.))?).material(grey()));
+    scene.add(Node::from(omni(12.)).at(at(0., 4., 0.)).casts(LampShadow::default()));
+    // A square that is a triangle from far away.
+    let square = Mesh::single(Surface {
+        positions: [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)].map(|(x, z)| Vec3::new(x, 0., z)).to_vec(),
+        normals: vec![Vec3::UP; 4],
+        indices: vec![0, 1, 2, 0, 2, 3],
+        lods: vec![Lod { pixels: 1., indices: vec![0, 1, 2] }],
+        ..Default::default()
+    })?;
+    let copies = [-1.5, 1.5].map(|x| Instance { transform: at(x, 1., 0.), ..Default::default() });
+    let copies = scene.add(Node::from(MultiMesh::new(square, copies.to_vec())).material(grey()));
+    let mut check = |scene: &Scene, lists: u64, what: &str| -> Result<()> {
+        let (seen, new) = (stage.draw(scene, &view)?, Stage::new()?.draw(scene, &view)?);
+        assert_eq!(stage.renderer.rebuilds(), lists, "{what}");
+        assert!(apart(&seen, &new, 8).0 < 20, "{what}: {:?}", apart(&seen, &new, 8));
+        Ok(())
+    };
+    for (bias, size) in [(1e-3, 1.), (1., 1.1), (1e-3, 1.1), (1., 1.1)] {
+        scene[copies].lod_bias = bias;
+        let Content::MultiMesh(all) = &mut scene[copies].content else { unreachable!() };
+        all.instances.iter_mut().for_each(|copy| copy.transform.basis = Basis::from_scale(Vec3::splat(size)));
+        check(&scene, 1, &format!("{bias} {size}"))?;
+    }
+    // What the maps show is finer than what the first list had.
+    scene[copies].lod_bias = 1e-3;
+    scene.add(block(Vec3::ONE, at(8., 0.5, 0.))?);
+    check(&scene, 2, "a new list")
+}
+
 #[test]
 fn hundreds_of_lamps_light_one_floor() -> Result<()> {
     let mut stage = Stage::new()?;
