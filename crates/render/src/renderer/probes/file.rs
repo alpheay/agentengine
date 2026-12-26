@@ -3,7 +3,7 @@ use super::{Bake, Plan, Source, Sum};
 use agentengine_gpu::Gpu;
 use std::collections::HashMap;
 
-const MAGIC: &[u8; 8] = b"probes 3";
+const MAGIC: &[u8; 8] = b"probes 4";
 
 fn words(out: &mut Vec<u8>, words: impl IntoIterator<Item = u32>) {
     words.into_iter().for_each(|word| out.extend_from_slice(&word.to_le_bytes()));
@@ -23,14 +23,16 @@ impl Bake {
             words(&mut out, source.iter().copied());
             words(&mut out, light.iter().flatten().flatten().map(|v| v.to_bits()));
         }
-        // Half a file is none.
-        out.extend_from_slice(MAGIC);
+        // Half a file is none, and one with a wrong byte neither.
+        let hash = super::hash(&out);
+        out.extend_from_slice(&hash.to_le_bytes());
         out
     }
     /// None for bytes of another version, or that are broken.
     pub fn read(gpu: &Gpu, key: &str, plan: Plan, bytes: &[u8]) -> Option<Self> {
+        let (bytes, hash) = bytes.split_last_chunk()?;
         let mut rest = Rest(bytes);
-        if rest.take(MAGIC.len())? != MAGIC {
+        if rest.take(MAGIC.len())? != MAGIC || u64::from_le_bytes(*hash) != super::hash(bytes) {
             return None;
         }
         let [count, depths, parts, sources] = *rest.words(4)?.as_chunks().0.first()?;
@@ -54,7 +56,7 @@ impl Bake {
             }
             sums.insert(source, Sum { light, is_kept: true });
         }
-        if rest.0 != MAGIC {
+        if !rest.0.is_empty() {
             return None;
         }
         Some(Self { sums, ..Self::new(gpu, key.to_owned(), plan, places, depths, parts) })

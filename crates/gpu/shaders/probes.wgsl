@@ -10,7 +10,7 @@ struct Job {
     // 0 for what shines by itself, 1 for the sky, 2 for the sun, 3 for a lamp and 4 for one side of a sky. `sort` begins
     // at this part of its grid.
     kind: u32,
-    // Where its sums begin, and which row of `lamp_depths` it has.
+    // Where its sums begin, from which row of `lamp_depths` its maps are, and how many texels a side of one has.
     first: u32,
     row: u32,
     texels: f32,
@@ -152,7 +152,7 @@ fn lit_by(point: vec3f, normal: vec3f) -> f32 {
     let lifted = point + normal * min(3.0 / job.texels * distance, 0.5) - job.position;
     let through = probe_way(lifted);
     let low = floor(clamp((through.at * 0.5 + 0.5) * job.texels, vec2f(0.5), vec2f(job.texels - 1.0)) - 0.5);
-    let corner = vec2f(f32(through.face), f32(job.row)) * job.texels + low;
+    let corner = vec2f(f32(through.face) * job.texels, f32(job.row)) + low;
     // The surface goes on as a plane, so each of the four texels is compared with the depth that it has there. All have to
     // be open: far away a texel is wider than a wall is thick, and lies partly beside the house.
     for (var j = 0u; j < 4u; j++) {

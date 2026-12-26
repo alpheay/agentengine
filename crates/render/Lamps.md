@@ -53,7 +53,8 @@ if that is more. The largest in the picture come first and the last of them fade
   shadow that reads `frame.time` counts as moving. A scene that stands still draws no map.
 - `redraws` limits the maps per picture that are only late. The largest and those that waited
   longest go first. A lamp shows the old shadow from its old place meanwhile, never a torn one.
-  `Quality::exact` turns the limit off.
+  `u32::MAX` and `Quality::exact` turn the limit off. Then the size and the place of each map follow from this picture
+  alone too, where else a map keeps its size until that is clearly wrong. So equal scenes give equal pictures.
 - Smoke of a `Guest` draws no map again. With `Environment::guest_shadows` it goes into a second atlas with half of the
   texels each way, which is drawn anew for each picture, only for the faces that it reaches. These count for
   `redraws`, up to half of it. If that is not enough, the largest lamps come first, and those that are hardly larger than

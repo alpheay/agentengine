@@ -76,6 +76,7 @@ fn apart((samples, format, extra): TargetKey, other: TargetKey) -> Vec<&'static 
         (extra.air != other.2.air, "air"),
         (extra.smoke != other.2.smoke, "guest shadows"),
         (extra.sides != other.2.sides, "light that is not the same on all sides (ambient_along, Fog::around)"),
+        (extra.probes != other.2.probes, "count of probe grids (none, one or several)"),
     ]
     .into_iter()
     .filter_map(|(differs, name)| differs.then_some(name))
@@ -1700,7 +1701,7 @@ impl Programs {
             return Err(Fault::new(format!("Unloaded {what} in play")).fix(
                 "Give a View and a Quality like these, also with or without a tone, to Renderer::preload_with before \
                  finish_loading, together with a scene that has the materials. Each combination needs its own: air alone and \
-                 occlusion alone do not load both.",
+                 occlusion alone do not load both, and one grid of probes does not load two.",
             ));
         }
         Ok(!self.sealed)

@@ -78,7 +78,8 @@ pub struct Names {
 pub struct Still {
     /// Changes with every edit of a node that counts.
     pub stamp: Name,
-    pub lamps: Vec<(Pose, Light)>,
+    /// Each with the way up to which nothing casts a shadow, see `LampShadow::near`.
+    pub lamps: Vec<(Pose, Light, f64)>,
     pub nodes: usize,
 }
 impl Still {
@@ -89,7 +90,7 @@ impl Still {
         let (mut lamps, mut nodes) = (Vec::new(), 0);
         scene.visit(wanted.layers, |id, node, pose| {
             if let Content::Light(light) = &node.content {
-                lamps.push((pose, *light));
+                lamps.push((pose, *light, node.casts.map_or(0., |shadow| shadow.near)));
             }
             if !counts(node) {
                 return;

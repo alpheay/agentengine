@@ -90,3 +90,23 @@ fn bodies_and_characters_stay_on_top_of_it() {
     scene.physics.keep_models(|name| name != "hills");
     assert!(!scene.physics.has_model("hills") && physics.has_model("hills"));
 }
+
+/// The next level brings a world with as many colliders as the last one had.
+#[test]
+fn the_ground_of_another_world_is_taken_over() {
+    let ground = |bump: f32| {
+        let mut heights = vec![0.; 33 * 33];
+        // Between those that are looked at in every step.
+        heights[16 * 33 + 17] = bump;
+        let mut scene = Scene::new();
+        let shape = agentengine_physics::Shape::Heights { size: Vec2::splat(64.), columns: 33, heights };
+        scene.add("land", at(0., 0., 0.), None, shape.into());
+        scene
+    };
+    let (mut scene, next) = (ground(0.), ground(5.));
+    scene.run(1);
+    scene.world = next.world;
+    scene.run(1);
+    let hit = scene.physics.ray(Vec3::new(2., 50., 0.), Vec3::DOWN, 100., &Filter::default()).unwrap();
+    near(hit.point.y, 5., 1e-3);
+}

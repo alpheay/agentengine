@@ -340,7 +340,8 @@ impl World {
     pub fn first<T: Component>(&self) -> Option<(Entity, &T)> {
         self.all::<T>().next()
     }
-    /// Grows with every change of a component of this type, so that a copy knows when it is old.
+    /// Another number after every change of a component of this type, so that whoever keeps something knows when it is old.
+    /// Two worlds have the same one only if one is a copy of the other and nobody has changed that type since.
     pub fn version<T: Component>(&self) -> u64 {
         self.column::<T>().map_or(0, Column::version)
     }

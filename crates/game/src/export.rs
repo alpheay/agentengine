@@ -2,7 +2,9 @@
 //! application, on Windows a program with an icon and without a console.
 use crate::base::Base;
 use crate::game::{Game, Settings};
-use crate::picture::Pixels;
+use crate::host::Host;
+use crate::picture::{Pixels, Shot};
+use crate::session::Session;
 use agentengine_assets::{Root, cook, write_pack};
 use agentengine_core::{Fault, Result};
 use agentengine_reflect::{Value, serde_json};
@@ -77,8 +79,8 @@ pub fn export<G: Game>(folder: &Path, out: &Path) -> Result<String> {
     let files = out.to_owned();
 
     let pack = pack(folder, &files)?;
+    let undrawn = light::<G>(folder, crate::probes::scenes(&base));
     let bakes = probes(folder, &files)?;
-    let dark = crate::probes::without_light(&base, &bakes);
     beside(folder, &files, "input.toml")?;
     let credits = beside(folder, &files, CREDITS)?;
     let program = build(folder, &plan)?;
@@ -107,12 +109,13 @@ pub fn export<G: Game>(folder: &Path, out: &Path) -> Result<String> {
     if credits {
         line += &format!("; {CREDITS} names who made its files");
     }
-    if let Some(scene) = dark.first() {
-        line += &format!(
-            ". The light of the probes is missing for `{}`, so players wait for it at each start: take a picture there, \
-             such as `agentengine run --scene {scene} shot`, and export again",
-            dark.join("`, `")
-        );
+    for (scene, boxes, fault) in undrawn {
+        let got = if crate::probes::has_light(&boxes, &bakes) {
+            "get the light that its probes had in its last picture"
+        } else {
+            "wait for the light of its probes at each start"
+        };
+        line += &format!(".\nPlayers {got}, as the scene `{scene}` cannot be drawn: {fault}");
     }
     Ok(line)
 }
@@ -159,6 +162,28 @@ fn pack(folder: &Path, out: &Path) -> Result<Option<PathBuf>> {
     }
     write_pack(&cooked, &file)?;
     Ok(Some(file))
+}
+
+/// Draw these scenes as they begin, so that the light of their probes is in files. With a change in the code the walls can be
+/// others than when somebody last took a picture. Gives those that cannot be drawn.
+pub fn light<G: Game>(folder: &Path, scenes: Vec<(String, String)>) -> Vec<(String, String, Fault)> {
+    let mut host: Option<Host<G>> = None;
+    let mut draw = |scene: &str| {
+        let host = match &mut host {
+            Some(host) => {
+                host.session.restart(Some(scene))?;
+                host
+            }
+            None => host.insert(Host::new(Session::new(1, Some(scene), folder.to_owned())?)),
+        };
+        // What the code puts there can come with the first step.
+        for _ in 0..2 {
+            host.take(&Shot::new([64, 36]))?;
+            host.step();
+        }
+        Ok(())
+    };
+    scenes.into_iter().filter_map(|(scene, boxes)| draw(&scene).err().map(|fault| (scene, boxes, fault))).collect()
 }
 
 /// The light that is worked out already, so that no player waits for it.

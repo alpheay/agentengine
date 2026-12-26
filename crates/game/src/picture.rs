@@ -935,8 +935,10 @@ impl Painter {
                     None => self.renderer.insert(renderer(&self.gpu, &self.shaders, quality)?),
                 };
                 renderer.set_smoothing(quality.samples, quality.smoothing);
-                renderer.set_lamp_quality(LampQuality { lamps: picture.lamps, ..LampQuality::default() });
-                // A person rather sees the scene without this light for a moment than nothing. A picture on its own waits.
+                // A person rather sees a shadow of before for a moment, or the scene without the light of probes, than
+                // nothing. A picture on its own waits for both, and is the same whatever was drawn before.
+                let redraws = if window { LampQuality::default().redraws } else { u32::MAX };
+                renderer.set_lamp_quality(LampQuality { lamps: picture.lamps, redraws, ..LampQuality::default() });
                 renderer.wait_for_probes(!window);
                 if window {
                     renderer.resize(size[0], size[1]);
@@ -1468,6 +1470,57 @@ mod tests {
         let mut painter = Painter::new(Arc::new(Gpu::headless().unwrap()), std::path::Path::new(""), true).unwrap();
         let painted = painter.paint(picture, composer, fresh_live, true).unwrap();
         assert_eq!(painter.read(&painted, shot.size).unwrap().mismatches(&first).unwrap(), 0);
+    }
+
+    /// The next level can have as many things as the one before, and a window only looks for what has changed.
+    #[test]
+    fn a_window_shows_the_next_level_and_not_the_colors_of_the_last_one() {
+        let level = |color, size| {
+            let mut host = host("post");
+            let world = &mut host.session.state.game.world;
+            let one = world.spawn("one");
+            world.with(one, Mesh::cube(size)).with(one, Material::color(color));
+            host
+        };
+        let shot = Shot { exact: false, ..Shot::new([320, 180]) };
+        let (mut host, mut next) = (level(Color::rgb(1., 0., 0.), 1.), level(Color::rgb(0., 0., 1.), 2.));
+        host.take(&shot).unwrap();
+        host.session.state.game.world = next.session.state.game.world.clone();
+        let (shown, wanted) = (host.take(&shot).unwrap(), next.take(&shot).unwrap());
+        assert_eq!(shown.mismatches(&wanted).unwrap(), 0);
+    }
+
+    /// A lamp that was nearer has a finer shadow map, and in a window it keeps that for a while.
+    #[test]
+    fn shadows_of_lamps_have_nothing_of_the_picture_before() {
+        let take = |ways: &mut dyn Iterator<Item = usize>| -> Vec<(usize, Pixels)> {
+            let mut host = host("post");
+            let world = &mut host.session.state.game.world;
+            let [floor, eye] = ["floor", "eye"].map(|name| world.spawn(name));
+            world.with(floor, Mesh::cuboid(12., 0.2, 8.)).with(floor, Transform::at(Vec3::new(0., -0.7, 0.)));
+            for i in 0..12u8 {
+                let post = world.spawn("post");
+                let at = Vec3::new(f32::from(i % 4) * 2.2 - 3.3, 0., f32::from(i / 4) * 2. - 2.);
+                world.with(post, Mesh::cuboid(0.3, 1.2, 0.3)).with(post, Transform::at(at));
+            }
+            for x in [-2., 2.5] {
+                let lamp = world.spawn("lamp");
+                world.with(lamp, Light { shadow: true, ..Light::lamp(Color::rgb(1., 0.8, 0.6), 3., 8.) });
+                world.with(lamp, Transform::at(Vec3::new(x, 2., 1.)));
+            }
+            world.with(eye, crate::Camera::default());
+            let mut step = |way: usize| {
+                let from = Vec3::new(0., 5. + 5. * way as f32, 4.);
+                host.session.state.game.world.with(eye, Transform::at(from).look_at(Vec3::ZERO));
+                (way, host.take(&Shot::new([320, 180])).unwrap())
+            };
+            ways.map(&mut step).collect()
+        };
+        let mut back = take(&mut (0..6).rev());
+        back.reverse();
+        for ((way, there), (_, back)) in take(&mut (0..6)).iter().zip(&back) {
+            assert_eq!(there.mismatches(back).unwrap(), 0, "step {way}");
+        }
     }
 
     /// Not even with something beside it that looks the same.

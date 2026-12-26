@@ -3,7 +3,7 @@ use super::super::{
     Batch, Call, Frame, Gpu, Graph, Lamps, Result, ScenePass, World, at, depth,
     device::Resources,
     lamps::stride,
-    materials::{DEPTH, Materials, SHADOW, depth_state},
+    materials::{DEPTH, Kind, Materials, SHADOW, depth_state},
     passes::{Recipe, exits},
     target,
     world::{Stream, View, assembly::Assemblies},
@@ -12,7 +12,7 @@ use super::{
     Bake, COLUMNS, LAMP, Light, NOWHERE, Names, ONE_SIDE, Plan, Probes, SIDE, SKY, SUN, Source, buffer, place_of,
     sky_of, solid,
 };
-use crate::{Cull, Environment, Scene, Shadow, pose::*};
+use crate::{Cull, Environment, Scene, Shadow, pose::*, shaders::Pass};
 use agentengine_core::jobs;
 use agentengine_gpu::{Pipeline, Pipelines, wgpu::*};
 use bytemuck::{Pod, Zeroable};
@@ -27,8 +27,11 @@ const FAR: f64 = 4000.;
 /// So many faces are drawn before the card gets them, and so many sources are worked out at once.
 const FACES: usize = 384;
 pub const AT_ONCE: usize = 32;
-/// Texels along a side of the map of a lamp for each face, and of the map of the sun.
+/// Texels along a side of the map of a lamp for each face, for one that reaches further than `FAR_LAMP` metres, and of the
+/// map of the sun. Four texels beside each other have to be open, and far away that is wider than a window.
 const LAMP_SIDE: u32 = 128;
+const FAR_LAMP_SIDE: u32 = 256;
+const FAR_LAMP: f64 = 15.;
 const SUN_SIDE: u32 = 2048;
 /// So many times light is thrown back from a wall.
 const TIMES: usize = 4;
@@ -176,10 +179,15 @@ impl Tools {
         })
     }
     /// Make the pipelines that these materials need, on all cores.
-    fn compile(&mut self, gpu: &Gpu, layouts: &super::super::Layouts, set: &Set) -> Result<()> {
+    pub fn compile<'a>(
+        &mut self,
+        gpu: &Gpu,
+        layouts: &super::super::Layouts,
+        kinds: impl IntoIterator<Item = &'a Kind>,
+    ) -> Result<()> {
         let mut missing: Vec<((ShaderModule, String), Recipe)> = Vec::new();
-        let used = set.world.items.iter().filter_map(|item| item.look);
-        for kind in used.filter_map(|(kind, ..)| set.materials.kinds.get(kind)) {
+        // The others are not drawn here.
+        for kind in kinds.into_iter().filter(|kind| kind.state.pass == Pass::Opaque) {
             let key = (kind.shader.clone(), kind.label.clone());
             if self.made.contains_key(&key) || missing.iter().any(|(known, _)| *known == key) {
                 continue;
@@ -368,7 +376,8 @@ impl Set {
             plan,
         };
         gpu.check()?;
-        tools.compile(gpu, &cache.layouts, &set)?;
+        let used = set.world.items.iter().filter_map(|item| set.materials.kinds.get(item.look?.0));
+        tools.compile(gpu, &cache.layouts, used)?;
         Ok(set)
     }
     fn write(&self, gpu: &Gpu, faces: &[Face]) {
@@ -532,7 +541,8 @@ struct Room {
     sums: usize,
     /// Numbers of 16 bits in `found`.
     found: usize,
-    lamps: u32,
+    /// Texels of the maps of all lamps.
+    lamps: [u32; 2],
     suns: u32,
 }
 impl<'a> Run<'a> {
@@ -564,7 +574,7 @@ impl<'a> Run<'a> {
                 let format = TextureFormat::Rgba16Float;
                 solid(gpu, "light of probes", set.plan.lights(), format, TextureUsages::STORAGE_BINDING)
             }),
-            lamps: map("lamps of probes", 6 * LAMP_SIDE, LAMP_SIDE * room.lamps.max(1)),
+            lamps: map("lamps of probes", room.lamps[0].max(1), room.lamps[1].max(1)),
             suns: (0..room.suns.max(1)).map(|_| map("sun of probes", sun, sun)).collect(),
             gpu,
             tools,
@@ -691,7 +701,8 @@ impl Set {
     pub fn light(&self, gpu: &Gpu, tools: &Tools, bake: &Bake, sources: &[Source]) -> Result<Vec<Vec<Light>>> {
         let count = self.plan.count;
         let (mut jobs, mut faces, mut suns) = (Vec::new(), Vec::new(), Vec::new());
-        let lamps = sources.iter().filter(|source| source[0] == LAMP).count();
+        // How large the picture with the maps of all lamps is.
+        let mut lamps = [0; 2];
         for (i, source) in sources.iter().enumerate() {
             let mut job = Job { kind: source[0], first: (3 * i * count) as u32, ..Job::default() };
             let number = |i: usize| f32::from_bits(source[i + 1]);
@@ -705,29 +716,30 @@ impl Set {
                     suns.push(face);
                 }
                 LAMP => {
-                    let row = (faces.len() / 6) as u32;
                     job.position = [number(0), number(1), number(2)];
                     job.inv_radius = number(3);
                     job.direction = [number(4), number(5), number(6)];
                     job.attenuation = number(7);
                     (job.cone, job.cone_attenuation) = (number(8), number(9));
                     let far = 1. / f64::from(job.inv_radius);
-                    // As its own shadows have it. With a fixed one 16 bits are too few to tell far walls apart.
-                    let near = far / 64.;
+                    // With a fixed one 16 bits would be too few to tell far walls apart.
+                    let near = f64::from(number(10));
+                    let side = if far > FAR_LAMP { FAR_LAMP_SIDE } else { LAMP_SIDE };
                     let k = near / (far - near);
                     job.depth = [-k as f32, (k * far) as f32];
-                    (job.row, job.texels) = (row, LAMP_SIDE as f32);
+                    (job.row, job.texels) = (lamps[1], side as f32);
                     let eye = sub(job.position.map(f64::from), self.origin);
                     faces.extend((0..6).map(|face| {
-                        let at = [face as u32 * LAMP_SIDE, row * LAMP_SIDE];
-                        Face::of_cube(eye, face, 1., [near, far], at, LAMP_SIDE)
+                        let at = [face as u32 * side, job.row];
+                        Face::of_cube(eye, face, 1., [near, far], at, side)
                     }));
+                    lamps = [lamps[0].max(6 * side), lamps[1] + side];
                 }
                 _ => {}
             }
             jobs.push(job);
         }
-        let room = Room { sums: 3 * count * sources.len(), lamps: lamps as u32, suns: suns.len() as u32, found: 0 };
+        let room = Room { sums: 3 * count * sources.len(), lamps, suns: suns.len() as u32, found: 0 };
         let run = Run::new(gpu, tools, self, &bake.places, room);
         run.write(&jobs);
         let mut encoder = gpu.device.create_command_encoder(&Default::default());

@@ -44,7 +44,8 @@ pub struct LampQuality {
     pub shadow_size: u32,
     /// How many maps a picture can draw again because something moved. A lamp that shines
     /// everywhere has up to six. A map that is needed for the first time is always drawn. While particles cast shadows,
-    /// half of it is for theirs, which change in every picture: the largest lamps come first.
+    /// half of it is for theirs, which change in every picture: the largest lamps come first. With `u32::MAX` no map is
+    /// ever late, and size and place of all maps follow from the picture alone, whatever was drawn before.
     pub redraws: u32,
 }
 impl Default for LampQuality {

@@ -349,3 +349,22 @@ fn change(world: &mut World, random: &mut Random) {
         }
     }
 }
+
+#[test]
+fn two_worlds_with_the_same_version_have_the_same_components() {
+    let make = |health| {
+        let mut world = World::new();
+        let one = world.spawn("one");
+        world.with(one, Health(health));
+        (world, one)
+    };
+    let ((mut world, one), (other, _)) = (make(1), make(2));
+    let version = |world: &World| world.version::<Health>();
+    assert_ne!(version(&world), version(&other));
+    // A copy has it too, until somebody changes one of the two.
+    let (mut copy, before) = (world.clone(), version(&world));
+    assert_eq!(version(&copy), before);
+    world.with(one, Health(3));
+    copy.with(one, Health(4));
+    assert!(version(&world) != before && version(&copy) != before && version(&world) != version(&copy));
+}

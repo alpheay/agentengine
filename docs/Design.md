@@ -101,4 +101,5 @@ words and by those of other engines. A test puts each into a new game and plays 
 - A picture is drawn from the state alone. Two pictures of one tick are equal.
 - Libraries that have something to show offer an overlay: lines and labels on top of a picture, such as the
   shapes of the physics or the path of a walker. An agent sees with it what it could only guess otherwise.
-- After loading nothing compiles a shader.
+- After `Renderer::finish_loading` nothing compiles a shader. A game does not call that: what it shows for the first time,
+  such as the first scene with `sky.air` or `probes`, can hold a picture up until the system has its shaders in a cache.

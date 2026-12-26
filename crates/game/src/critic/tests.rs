@@ -377,6 +377,12 @@ fn scene(how: &str) -> String {
             "[entities.eye]\ncamera = { fov = 60 }\nrig = { kind = \"behind\", target = \"hero\", distance = 5 }\n",
             "",
         ),
+        // Nothing there stands still for ever: the code could move all of it.
+        "falls off a platform" => {
+            let all = with("at = [0, 0, 4]", "at = [0, 0, -17]")
+                .replace("solid = {}", "solid = {}\nbody.kind = \"kinematic\"");
+            all.replace("coin = {}", "coin = {}\nbody.kind = \"kinematic\"")
+        }
         // The ground ends before it. A crate has fallen further already.
         "falls out" | "falls after a crate" => {
             let out = with("at = [0, 0, 4]", "at = [0, 0, -17]");
@@ -602,6 +608,7 @@ fn things_in_wrong_places_are_found() {
         ("flickers", Topic::World, "flickers", "ground"),
         ("falls out", Topic::World, "fell out", "hero"),
         ("falls after a crate", Topic::World, "fell out", "hero"),
+        ("falls off a platform", Topic::World, "fell out", "hero"),
     ]);
 }
 

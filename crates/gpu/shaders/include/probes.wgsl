@@ -191,8 +191,15 @@ fn probe_ask(grid: ProbeGrid, at: vec3f, place: vec3f, normal: vec3f, mirror: ve
     let one = 1.0 / max(out.sure, 1e-9);
     out.around *= one;
     out.mirrored *= one;
+    // Beyond the grid. A surface that faces away from it, as the outer side of a wall does, has the light of outside: a probe
+    // that sees it through a door or past a corner is within the house. And the fewer probes see a place, the less they say
+    // about it. Both hold from `PROBE_LIFT` on, with no edge before that where the grid ends in the middle of a room.
+    let far = saturate(past / (grid.scale * PROBE_LIFT));
+    let away = normal * sign(place - grid.last * 0.5) * far;
+    let faces = 1.0 - saturate(2.0 * max(away.x, max(away.y, away.z)));
+    let seen = saturate(out.sure * exp2(6.0 - 6.0 * max(far.x, max(far.y, far.z))));
     // Within the grid a place that no probe sees is dark.
-    out.sure = select(1.0, saturate(out.sure * 64.0) * (1.0 - 2.0 * outside), outside >= 0.0);
+    out.sure = select(1.0, seen * faces * (1.0 - 2.0 * outside), outside >= 0.0);
     return out;
 }
 // `is_one` tells that nothing else is in `probe_parts`, so that beyond the grid it gives what is on its edge.
