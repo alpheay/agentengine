@@ -1,6 +1,7 @@
 //! A new game builds, runs and passes its own test.
 use crate::helper::{CRATES, Project, says};
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 fn a_new_game_runs_at_once(kind: &str, walk: &str) {
     let place = Project::empty();
@@ -88,14 +89,14 @@ fn a_new_game_in_space_runs_at_once() {
 }
 
 /// What `agentengine new --start` makes is a game of its own, that builds, runs and passes its tests.
-fn a_start_is_a_whole_game(place: &Project, start: &str) {
+fn a_start_is_a_whole_game(place: &Project, start: &str, builds: &'static str) {
     let name = format!("my-{start}");
     let engine = Path::new(CRATES).join("..");
     place.good(&["new", &name, "--engine", &engine.to_string_lossy(), "--start", start]);
     let mut game = Project::empty();
     game.root = place.root.join(&name);
     game.lock();
-    game.builds = "new-games";
+    game.builds = builds;
     says(&game.good(&["run", "step 60", "--timeout", "600"]), &[&name, " runs without a window", "tick 60"]);
     says(&game.good(&["test", "--timeout", "600"]), &["ok: "]);
     says(&game.good(&["check", "--timeout", "600"]), &["ok: the code compiles"]);
@@ -104,16 +105,40 @@ fn a_start_is_a_whole_game(place: &Project, start: &str) {
 /// The smallest of them. The tests of the package `kits` hold the code of all of them.
 #[test]
 fn a_new_game_from_a_starting_point_passes_its_own_tests() {
-    a_start_is_a_whole_game(&Project::empty(), "puzzle");
+    a_start_is_a_whole_game(&Project::empty(), "puzzle", "new-games");
 }
 
 #[test]
 #[ignore = "builds a game from every starting point, for minutes: see `Before a commit` in AGENTS.md"]
 fn a_new_game_from_each_starting_point_passes_its_own_tests() {
     let place = Project::empty();
-    for start in std::fs::read_dir(Path::new(CRATES).join("../kits/start")).unwrap().flatten() {
-        a_start_is_a_whole_game(&place, &start.file_name().to_string_lossy());
-    }
+    let names = std::fs::read_dir(Path::new(CRATES).join("../kits/start")).unwrap().flatten();
+    let names: Vec<String> = names.map(|start| start.file_name().to_string_lossy().into_owned()).collect();
+    // The first one builds the engine, and the others go on from copies of that: one build at a time is in a folder.
+    a_start_is_a_whole_game(&place, &names[0], "new-games");
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));
+    let copy = |lane: &str| {
+        let _ = std::fs::remove_dir_all(folder.join(lane));
+        // Where a copy costs time and space there is one lane.
+        let mut cp = std::process::Command::new("cp");
+        cp.arg("-cRp").arg(folder.join("new-games")).arg(folder.join(lane));
+        cfg!(target_os = "macos") && cp.status().is_ok_and(|status| status.success())
+    };
+    let next = AtomicUsize::new(1);
+    let work = |lane| {
+        while let Some(start) = names.get(next.fetch_add(1, Relaxed)) {
+            a_start_is_a_whole_game(&place, start, lane);
+        }
+    };
+    std::thread::scope(|scope| {
+        for lane in ["new-games-2", "new-games-3", "new-games-4"].into_iter().filter(|lane| copy(lane)) {
+            scope.spawn(move || {
+                work(lane);
+                std::fs::remove_dir_all(folder.join(lane)).unwrap();
+            });
+        }
+        work("new-games");
+    });
 }
 
 /// A repository with a page and the tools of an agent is a good place, and keeps both.

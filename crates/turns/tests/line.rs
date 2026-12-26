@@ -157,6 +157,24 @@ fn a_process_that_is_killed_gives_its_places_back() {
     assert!(began.elapsed() < Duration::from_secs(5) && line.jobs().is_empty());
 }
 
+/// As a program with tests whose last one only waits.
+#[test]
+#[cfg(unix)]
+fn a_program_that_only_waits_gives_its_places_back() {
+    let folder = Folder::new("idle");
+    let line = folder.line(6);
+    let mut places = line.places();
+    assert_eq!((places.take(4, true, 0), line.places().free()), (4, 2));
+    let mut program = Command::new("sleep").arg("60").spawn().unwrap();
+    let ((end, ends), process) = (std::sync::mpsc::channel(), program.id());
+    let follower = std::thread::spawn(move || places.follow(process, &ends));
+    wait_until("all are free", || line.places().free() == 6);
+    drop(end);
+    follower.join().unwrap();
+    program.kill().unwrap();
+    program.wait().unwrap();
+}
+
 #[test]
 fn a_folder_that_cannot_be_used_is_no_line() {
     let folder = Folder::new("file");

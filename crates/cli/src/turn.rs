@@ -5,7 +5,9 @@ use crate::out::Context;
 use crate::problem::{Problem, Result};
 use crate::words::Word;
 use agentengine_turns::{Job, Kind, Line, Places, State, Turn, inside};
-use std::process::{Command, ExitStatus};
+use std::process::{Child, Command, ExitStatus};
+use std::sync::mpsc::channel;
+use std::thread::JoinHandle;
 
 /// Cargo starts each program with tests through this one, which gives it as many threads as there is room for now.
 const TESTS: &str = "--tests";
@@ -48,7 +50,7 @@ pub fn run(context: &Context, mut words: Vec<Word>) -> Result<i32> {
     if let Some(turn) = &turn {
         equip(turn, &mut command);
     }
-    let code = ended(&mut command, &program.text);
+    let code = started(&mut command, &program.text).and_then(|child| ended(child, &program.text));
     drop(turn);
     code
 }
@@ -63,10 +65,13 @@ fn command(words: &[Word]) -> Command {
     command
 }
 
-fn ended(command: &mut Command, name: &str) -> Result<i32> {
-    let status = command
-        .status()
-        .map_err(|e| Problem::usage(format!("`{name}` does not start: {e}")).fix("write the program and its words"))?;
+fn started(command: &mut Command, name: &str) -> Result<Child> {
+    let fault = |e| Problem::usage(format!("`{name}` does not start: {e}")).fix("write the program and its words");
+    command.spawn().map_err(fault)
+}
+
+fn ended(mut child: Child, name: &str) -> Result<i32> {
+    let status = child.wait().map_err(|e| Problem::usage(format!("`{name}` is lost: {e}")))?;
     Ok(code(status).unwrap_or_else(|| {
         eprintln!("{name} has ended: {status}");
         128 + signal(status)
@@ -134,7 +139,14 @@ fn tests(words: &[Word]) -> Result<i32> {
         let threads = 1 + places.take(most.saturating_sub(1), !long, 0);
         command.env("RUST_TEST_THREADS", threads.max(least.min(most)).max(1).to_string());
     }
-    ended(&mut command, &words.first().map(|word| word.text.clone()).unwrap_or_default())
+    let name = words.first().map(|word| word.text.clone()).unwrap_or_default();
+    let child = started(&mut command, &name)?;
+    let ((end, ends), process) = (channel(), child.id());
+    let follower = places.map(|places| std::thread::spawn(move || places.follow(process, &ends)));
+    let code = ended(child, &name);
+    drop(end);
+    follower.map(JoinHandle::join);
+    code
 }
 
 /// Who works and who waits, one line for each.

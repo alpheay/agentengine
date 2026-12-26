@@ -38,6 +38,15 @@ impl Rest {
     }
 }
 
+/// Seconds of a processor that the threads of this process have used, without those that it has started. `None` where
+/// nobody can tell.
+pub fn seconds(process: u32) -> Option<f64> {
+    let out =
+        Command::new("ps").args(["-o", "time=", "-p", &process.to_string()]).stdin(Stdio::null()).output().ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    Some(text.trim()).filter(|text| !text.is_empty()).map(time)
+}
+
 /// Seconds of a processor that everything below this process has used.
 fn below(list: &str, root: u32) -> f64 {
     let mut children: BTreeMap<u32, Vec<(u32, f64)>> = BTreeMap::new();
