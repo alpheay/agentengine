@@ -13,7 +13,12 @@ impl Game for Yard {
     const NAME: &str = "yard";
     type Command = ();
     fn new(start: &mut Start) -> Result<Self> {
-        let world = start.load("yard")?;
+        let mut world = start.load("yard")?;
+        // The game turns it down once, and never again.
+        if world.find("dusk").is_some() {
+            let (sky, _) = world.first::<Sky>().unwrap();
+            world.get_mut::<Sky>(sky).unwrap().exposure = -2.;
+        }
         Ok(Self { burns: world.find("fire").is_some(), world })
     }
     fn step(&mut self, _: &mut Step<()>) {
@@ -99,12 +104,21 @@ fn a_light_that_is_told_makes_it_right() {
     let toned = SCENE.replace("ambient = 1", "ambient = 1\nsky.tone = \"agx\"").replace("[35, 140]", "[35, 40]");
     let dark = SCENE.replace("ambient = 1", "ambient = 1\nsky.exposure = -2");
     let burnt = toned.replace("ambient = 1", "ambient = 1\nsky.exposure = 3");
+    // As in space, where nothing else fills the shadows.
+    let filled = toned.replace("ambient = 1", "ambient = 22\nsky.exposure = -6");
     for (name, scene, limits, fields) in [
         ("without a tone", &dark, "brightness = [0.4, 0.5]", vec!["sky.exposure"]),
         ("with a tone", &toned, "brightness = [0.2, 0.25]", vec!["sky.exposure"]),
         ("burnt out", &burnt, "clipped_bright = 0.001\nbrightness = [0.3, 0.7]", vec!["sky.exposure"]),
         ("deep shadows", &toned, "key_to_fill = [2, 3]", vec!["sky.ambient"]),
         ("a flat light", &toned.replace("ambient = 1", "ambient = 6"), "key_to_fill = [4, 9]", vec!["sky.ambient"]),
+        ("much light from everywhere", &filled, "brightness = [0.4, 0.5]", vec!["sky.exposure"]),
+        (
+            "and as flat as it shall be",
+            &filled,
+            "brightness = [0.4, 0.5]\nkey_to_fill = [1.4, 1.7]",
+            vec!["sky.exposure"],
+        ),
         ("both", &toned, "key_to_fill = [2, 3]\nbrightness = [0.25, 0.3]", vec!["sky.ambient", "sky.exposure"]),
     ] {
         let (folder, mut play) = yard(scene, limits);
@@ -153,6 +167,11 @@ fn where_no_light_helps_it_says_why() {
     let (_folder, mut play) = yard(&format!("{toned}[entities.fire]\nat = [0, 0, 0]\n"), "brightness = [0.4, 0.5]");
     let look = play.lookdev().unwrap();
     assert!(look.changes[0].place.contains("the code"), "{look}");
+    let once = toned.replace("ambient = 1", "ambient = 1\nsky.exposure = 0.5");
+    let (_folder, mut play) = yard(&format!("{once}[entities.dusk]\nat = [0, 0, 0]\n"), "brightness = [0.4, 0.5]");
+    let look = play.lookdev().unwrap();
+    let place = &look.changes[0].place;
+    assert!(place.contains("the code") && place.contains("assets/scenes/yard.toml:6"), "{look}");
     // Without a sky the light is that of a studio, and the answer says where one goes.
     let bare = SCENE.replace("sky.", "# sky.");
     let (_folder, mut play) = yard(&bare, "brightness = [0.1, 0.2]");
@@ -258,9 +277,33 @@ fn all_that_is_wrong_in_the_file_is_told_at_once() {
 #[test]
 fn a_scene_has_its_own_limits() {
     let text = "brightness = [0.9, 1]\ncontrast = 0.9\n[scenes.yard]\nbrightness = [0, 1]\ncontrast = 0\n";
-    let (_folder, mut play) = yard(SCENE, text);
+    let (folder, mut play) = yard(SCENE, text);
     let look = play.lookdev().unwrap();
     assert!(look.is_good() && look.checks.len() == 1 && look.scene == "yard", "{look}");
+    // Also when nobody has asked for it, because the game begins there.
+    fs::write(folder.path().join(FILE), format!("{text}script = \"step 7\"\n")).unwrap();
+    let mut play = Play::<Yard>::in_folder(folder.path(), 1, None).unwrap();
+    play.step(2);
+    let look = play.lookdev().unwrap();
+    assert!(look.is_good() && look.checks.len() == 1 && look.scene == "yard", "{look}");
+    assert_eq!(play.host.critic_verb(&json!({"limits": true})).unwrap()["script"], "step 7");
+}
+
+/// Nothing says so later: without a palette no color is measured.
+#[test]
+fn other_colors_need_a_palette_in_each_scene() {
+    let mistakes = |limits: &str| told(&yard(SCENE, limits).1.mistakes());
+    let palette = "[scenes.yard.palette]\nteal = [0, 1]\n";
+    for (limits, place) in [
+        ("others = 0.1\n", ":1: "),
+        ("others = 0.1\n[scenes.yard]\ncontrast = 0.1\n", ":1: "),
+        ("contrast = 0.1\n[scenes.yard]\nothers = 0.1\n", ":3: "),
+    ] {
+        let told = mistakes(limits);
+        assert!(told.contains(place) && told.contains("no palette") && told.lines().count() <= 2, "{limits}{told}");
+    }
+    assert_eq!(mistakes(&format!("others = 0.1\n{palette}")), "");
+    assert_eq!(mistakes("[palette]\nteal = [0, 1]\n[scenes.yard]\nothers = 0.1\n"), "");
 }
 
 #[test]

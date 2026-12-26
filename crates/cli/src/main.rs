@@ -429,8 +429,11 @@ pub fn script(context: &Context, words: Vec<Word>) -> Result<Vec<Step>> {
 
 /// The same, and what its line `start` says of the game.
 fn with_options(context: &Context, words: Vec<Word>) -> Result<(Vec<Word>, Vec<Step>)> {
-    let text = match &words[..] {
-        [] => return Ok((Vec::new(), Vec::new())),
+    suite::read_script(&text(context, &words)?)
+}
+
+fn text(context: &Context, words: &[Word]) -> Result<String> {
+    Ok(match words {
         [one] if one.text == "-" => {
             std::io::read_to_string(std::io::stdin()).map_err(|e| Problem::usage(format!("stdin: {e}")))?
         }
@@ -443,8 +446,7 @@ fn with_options(context: &Context, words: Vec<Word>) -> Result<(Vec<Word>, Vec<S
             let apart = words.iter().any(|word| word.text.contains([' ', ';', '\n']));
             words.iter().map(|word| word.text.as_str()).collect::<Vec<_>>().join(if apart { "\n" } else { " " })
         }
-    };
-    suite::read_script(&text)
+    })
 }
 
 fn help(context: &mut Context, name: &str) -> Result<()> {

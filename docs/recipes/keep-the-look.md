@@ -6,8 +6,10 @@ Take a picture that looks right: a concept, a still of another game, or a shot o
 it, and writes what it has as limits into `assets/lookdev.toml`:
 
 ```sh
-agentengine critic --look --from concept.png "click Play; step 60"
+agentengine critic --look --from concept.png "act title/play click; step 60"
 ```
+
+It keeps what is played too, so the same place is measured another day. `--scene dunes` begins in a scene.
 
 From then on this measures the game, says what is not as it shall be, and draws both side by side:
 

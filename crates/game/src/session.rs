@@ -1048,6 +1048,13 @@ impl<G: Game> Session<G> {
         let is_other = now != *then && now.len() == 1 && self.base().names::<G>().contains(&now[0]);
         if is_other { now.pop() } else { asked.clone() }
     }
+    /// The scene that is seen, also when the game has begun in it by itself. `None` with none, or with several.
+    pub(crate) fn seen(&self) -> Option<String> {
+        self.scene().or_else(|| {
+            let mut now = self.loaded();
+            now.pop().filter(|one| now.is_empty() && self.base().names::<G>().contains(one))
+        })
+    }
 
     pub fn record(&mut self) -> Result<()> {
         if self.broken.is_some() {

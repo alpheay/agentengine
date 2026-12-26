@@ -726,7 +726,7 @@ fn tools(commands: &str) -> Value {
             "model": text("Instead: what a .glb file is like, also before it is in the game: size, front, origin, triangles, draws, pictures, mistakes with fixes"),
             "critic": flag("Instead: play the game in copies and judge it: placeholders, texts that cannot be read, silent actions, stiff figures, dead keys, menus, speed. With places, fixes and a picture"),
             "look": flag("Instead: measure light, colors and how the player stands out against assets/lookdev.toml, and tell what to change"),
-            "script": text("What `critic` or `look` plays, as in `play`: show fights, menus and the end. Without it the game plays itself"),
+            "script": text("What is played, as in `play`: fights, menus, the end. Without it `critic` plays by itself, and `look` as that file says"),
             "folder": folder,
         })),
         tool("test", "Run the tests of cargo, the scripts tests/*.play and the recordings tests/*.replay. Or let bots play the game.".into(), false, &[], json!({
