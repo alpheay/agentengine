@@ -58,7 +58,7 @@ fn read(args: &mut Args) -> Result<Wish> {
     if args.flag("--values") {
         options["values"] = true.into();
     }
-    if args.flag("--no-pictures") {
+    if args.no_pictures() {
         options["pictures"] = false.into();
     }
     let keep = args.text("--keep")?;
@@ -162,6 +162,7 @@ mod tests {
         let expected =
             json!({"time": 120., "won": "page == Won", "compare": "foe/harm", "with": ["10", "14"], "limit": 5400});
         assert_eq!(wish.options, expected);
+        assert_eq!(read(&mut words("--no-gpu")).unwrap().options, read(&mut words("--no-pictures")).unwrap().options);
         assert!(compared("harm").is_err() && compared("harm=10").is_err() && read(&mut words("--wn|x")).is_err());
     }
 }

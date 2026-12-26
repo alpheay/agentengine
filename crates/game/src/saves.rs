@@ -149,6 +149,8 @@ pub(crate) type MakePicture = Box<dyn FnOnce() -> Result<crate::picture::Pixels>
 pub(crate) enum Shown {
     File(PathBuf),
     Pixels(Coming),
+    /// In place of the file that a game without a graphics card does not write. Its pages have the same room for it.
+    Blank,
 }
 
 impl Shown {
@@ -160,6 +162,7 @@ impl Shown {
                 read = crate::picture::Pixels::read_png(file)?;
                 &read
             }
+            Self::Blank => return Ok(Texture::White),
         };
         let size = [picture.width, picture.height, 1];
         let bytes = picture.rgba.clone();
@@ -224,13 +227,14 @@ impl Saves {
         }
         self.known.insert(name.clone(), Known { stamp: (None, 0), saved: Saved { name, ..saved } });
     }
-    /// Beside the file of that name.
-    pub fn write_picture(&mut self, name: &str, picture: &Coming) {
+    /// Beside the file of that name. Without a picture only the list has one, and no file is written.
+    pub fn write_picture(&mut self, name: &str, picture: Option<&Coming>) {
         let name = plain(name);
         let Some(known) = self.known.get_mut(&name) else { return };
         known.saved.picture = picture_of(&known.saved);
-        self.pictures.insert(name.clone(), Shown::Pixels(picture.clone()));
-        if let Place::Folder(folder) = &self.place {
+        let shown = picture.map_or(Shown::Blank, |picture| Shown::Pixels(picture.clone()));
+        self.pictures.insert(name.clone(), shown);
+        if let (Place::Folder(folder), Some(picture)) = (&self.place, picture) {
             let file = Self::file(folder, &name).with_extension("png");
             let picture = picture.clone();
             let write = move || (**picture).as_ref().map_err(Fault::clone)?.write_png(&file).map(|()| None);
@@ -332,11 +336,12 @@ impl Saves {
         self.known = found;
         for (name, known) in &mut self.known {
             let picture = Self::file(folder, name).with_extension("png");
-            known.saved.picture = String::new();
-            if picture.is_file() {
-                known.saved.picture = picture_of(&known.saved);
+            let is_file = picture.is_file();
+            if is_file {
                 self.pictures.insert(name.clone(), Shown::File(picture));
             }
+            let has_one = is_file || matches!(self.pictures.get(name), Some(Shown::Blank));
+            known.saved.picture = if has_one { picture_of(&known.saved) } else { String::new() };
         }
         self.pictures.retain(|name, _| self.known.contains_key(name));
     }
@@ -410,7 +415,7 @@ mod tests {
         let mut saves = Saves::folder(folder.path().join("saves"));
         assert!(saves.list().is_empty());
         save(&mut saves, "auto", "cellar");
-        saves.write_picture("auto", &picture(255));
+        saves.write_picture("auto", Some(&picture(255)));
         // The page has it at once, and a program that ends has written all of it.
         let first = saves.list();
         assert!(!folder.path().join("saves/auto.json").exists() && !first[0].picture.is_empty(), "{first:?}");
@@ -448,13 +453,13 @@ mod tests {
         assert!(saves.pen.waiting <= MOST && saves.take_faults(true).is_empty());
         assert_eq!(saves.list()[0].about["level"], (2 * MOST).to_string());
         assert!(!folder.path().join("auto.tmp").exists());
-        saves.write_picture("auto", &picture(255));
+        saves.write_picture("auto", Some(&picture(255)));
         assert!(saves.take_faults(true).is_empty());
         let before = std::fs::read(folder.path().join("auto.png")).unwrap();
         // Something is in the way of the new one.
         std::fs::create_dir(folder.path().join("auto.tmp")).unwrap();
         save(&mut saves, "auto", "never");
-        saves.write_picture("auto", &picture(0));
+        saves.write_picture("auto", Some(&picture(0)));
         let faults = saves.take_faults(true);
         assert!(
             faults.len() == 1 && faults[0].fix.contains("disk") && faults[0].file.ends_with("auto.json"),
@@ -559,6 +564,35 @@ mod tests {
             told.iter().any(|(_, event)| event["level"] == "error" && event.to_string().contains("disk")),
             "{told:?}"
         );
+        Ok(())
+    }
+
+    /// Otherwise a click at a place hits something else.
+    #[test]
+    fn a_page_is_laid_out_without_a_graphics_card_as_with_one() -> Result<()> {
+        use crate::host::Host;
+        let pages = |card: fn(&mut Host<Diary>)| -> Result<[String; 3]> {
+            let folder = tempfile::tempdir()?;
+            let mut host = Host::new(crate::session::Session::new(1, None, folder.path().to_owned())?);
+            card(&mut host);
+            host.session.send(Command::Save("one".into()));
+            host.step();
+            let saves = host.session.saves.clone();
+            let mut page = || -> Result<String> {
+                saves.borrow_mut().looked = None;
+                let page = host.other("ui", &json!({})).unwrap()?;
+                // The name of a picture has the time in it.
+                let words = page.as_str().unwrap_or_default().split_whitespace();
+                Ok(words.filter(|word| !word.contains("saved:")).collect::<Vec<_>>().join(" "))
+            };
+            let (first, again) = (page()?, page()?);
+            // Somebody has changed the file.
+            std::fs::write(folder.path().join(".x/saves/one.json"), r#"{"about": {"pages": 7}, "state": {}}"#)?;
+            Ok([first, again, page()?])
+        };
+        let (with, without) = (pages(Host::warm)?, pages(Host::without_card)?);
+        assert_eq!(without, with);
+        assert!(with[0] == with[1] && with[0].contains("image") && with[2].contains("one with 7"), "{with:?}");
         Ok(())
     }
 

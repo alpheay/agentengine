@@ -1,5 +1,5 @@
 //! The program of a game as an agent uses it: this file starts itself with the arguments of a game.
-use agentengine_game::{Play, prelude::*};
+use agentengine_game::{Play, canvas::Image, prelude::*};
 use agentengine_remote::{Client, entries};
 use std::path::{Path, PathBuf};
 use std::process::{Command as Process, Output};
@@ -54,6 +54,14 @@ impl Game for Trap {
     }
     fn draw(&self, frame: &mut Frame) {
         frame.text(&format!("count {}", self.count), Vec2::new(40., 40.), 60., Color::WHITE);
+    }
+    fn ui(&self, ui: &mut Ui, _: &mut Vec<Command>) {
+        for saved in ui.saved() {
+            if !saved.picture.is_empty() {
+                ui.width(160).height(90).image(&Image::new(saved.picture.as_str(), 384, 216));
+            }
+            let _ = ui.id(&saved.name).button(&saved.name);
+        }
     }
 }
 
@@ -151,13 +159,20 @@ fn without_a_graphics_card_all_else_is_the_same(root: &Path) {
             ("send", json!({"command": "save"})),
             ("step", json!({"count": 70})),
             ("inspect", json!({})),
+            ("ui", json!({})),
             ("state", json!({"paths": ["*"]})),
             ("critic", json!({"alone": 30})),
             ("motion", json!({"start": true})),
             ("step", json!({"count": 20})),
         ];
         for (verb, args) in asked {
-            told.push(client.call(verb, args).unwrap_or_else(|e| panic!("{name}, {verb}: {e}")).value);
+            let mut value = client.call(verb, args).unwrap_or_else(|e| panic!("{name}, {verb}: {e}")).value;
+            if let Some(page) = value.as_str().filter(|_| verb == "ui") {
+                // The name of a saved picture has the time in it.
+                assert!(page.contains("\"saved:one@") && page.contains("one button"), "{name}: {page}");
+                value = page.split_whitespace().filter(|word| !word.contains("saved:")).collect();
+            }
+            told.push(value);
         }
         assert_eq!(client.call("motion", json!({})).unwrap().value["good"], true);
         told.push(client.call("hash", json!({})).unwrap().value);
@@ -178,7 +193,7 @@ fn without_a_graphics_card_all_else_is_the_same(root: &Path) {
         ((told, std::fs::read(tape).unwrap()), saved, shot.map(|_| std::fs::read(picture).unwrap()), refused)
     };
     let usual = play("usual", |process| process.arg("--headless"));
-    let late = play("late", |process| process.arg("--headless").env("AGENTENGINE_LATE_CARD", "1"));
+    let late = play("late", |process| process.arg("--headless").env(agentengine_remote::LATE_CARD, "1"));
     let none = play("none", |process| process.arg("--no-gpu"));
     assert!(usual.1 && usual.2.is_ok() && usual.3.iter().all(|answer| answer == "ok"), "{:?}", usual.3);
     // Whoever wants a picture after all gets the same one.

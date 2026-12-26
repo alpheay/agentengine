@@ -48,6 +48,10 @@ fn a_restart_keeps_the_situation() {
     );
     says(&game.good(&["restart"]), &["goes on without a window and a graphics card, held at tick 2"]);
     says(&game.bad(2, &["run", "--no-gpu", "--window"]), &["a window needs the graphics card"]);
+    game.write("blind.play", "start --no-gpu\nstep 5\n");
+    for words in [&["critic", "--no-gpu"][..], &["critic", "blind.play"], &["critic", "--look", "--no-gpu"]] {
+        says(&game.bad(2, words), &["the critic judges pictures", "leave out `--no-gpu`"]);
+    }
 
     // `run` starts anew in its place.
     says(&game.good(&["run", "state seed wind"]), &["held at tick 0", "seed = 0"]);

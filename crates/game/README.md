@@ -86,7 +86,7 @@ a picture.
   `press` of an agent goes the way of a key. A panic leaves a recording and the state before it in `.x/crash`.
 - A picture depends on the state, and on the settings of the player, who is new without a window. So equal ticks give
   equal pixels, in a window too. Particles also need the way of their emitters, of which 600 ticks are kept. Sounds,
-  rumble, the log and marks are told by a step and are in no state. `--no-gpu` draws nothing, and the states are equal.
+  rumble, the log and marks are told by a step and in no state. `--no-gpu` draws nothing. States and pages are equal.
 
 ## Speed
 

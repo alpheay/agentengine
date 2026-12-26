@@ -114,7 +114,8 @@ run [SCRIPT] [OPTIONS]
   --player FILE     settings, keys and progress of a player, and what comes to it. Without a window everybody is
                     new without it, and what was won in one run is forgotten in the next
   --no-gpu          for many games at once: the graphics card stays closed, and `shot` is refused as all that needs
-                    a picture. `inspect` tells what would be in it. All else is the same, bit for bit
+                    a picture. `inspect` tells what would be in it. All else is the same, bit for bit, but
+                    the file of a saved game has no picture beside it
   --keep 2h         when a forgotten game ends: 90s, 15m, 2h or forever
   --beside          leave the old game running next to the new one
   -p PACKAGE, --bin NAME, --example NAME, --release, --features A,B    what cargo builds
@@ -447,7 +448,7 @@ playtest [--time 30s] [--scene NAME] [--seed N] [--jobs N] [--check]
   --keep      write the best game that was won as a test: a recording, or a script with a name such as win.play
   --limit     game time after which a game is not won any more
   --jobs      bots at the same time. Without it half of the processor, so that others can work
-  --no-pictures   no picture behind the map and none of a finding, so the graphics card stays closed
+  --no-pictures   or --no-gpu: no picture behind the map and none of a finding, so the graphics card stays closed
   --check     fail when there is a finding, for a script of your own before a release"),
     ("watch", "\
 watch [--scene NAME] [--skill good|average|beginner] [--seed N] [--set PATH=VALUE] [--limit 5m]
@@ -465,6 +466,7 @@ watch [--scene NAME] [--skill good|average|beginner] [--seed N] [--set PATH=VALU
   --set       the state at the first tick, as with the step `set`
   --time      how long the bots may think: 30s for one game, and for --games what they need, 10m at most
   --limit     the longest game, in game time
+  --no-pictures   or --no-gpu: only the ticks of what is worth a look, so the graphics card stays closed
   `playtest` looks for mistakes instead, and its `--compare` tells whether a value makes a difference."),
     ("press", "\
 press KEY [--for N] | hold KEY | release KEY | axis NAME [VALUE] | click X Y [--button right] | type TEXT

@@ -307,7 +307,10 @@ impl SimSide for Game {
                     false => json!({"steps": 1, "unfinished": true}),
                 })
             }
-            "where" => Ok(json!({"root": self.root, "given": args})),
+            "where" => {
+                let late = std::env::var_os(agentengine_remote::LATE_CARD).is_some();
+                Ok(json!({"root": self.root, "given": args, "late_card": late}))
+            }
             _ => return None,
         })
     }
