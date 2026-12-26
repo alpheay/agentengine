@@ -68,7 +68,7 @@ impl<G: Game> Host<G> {
         if let Some(name) = model {
             return Ok(json!({"model": crate::review::one(base, name)?}));
         }
-        let (errors, mut warnings) = crate::absent::mistakes(base);
+        let (errors, mut warnings) = crate::absent::mistakes::<G>(base);
         warnings.extend(crate::review::warnings(base));
         Ok(json!({"errors": errors, "warnings": warnings}))
     }

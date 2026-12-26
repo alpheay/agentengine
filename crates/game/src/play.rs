@@ -50,7 +50,7 @@ use std::path::Path;
 ///
 /// A panic of the game leaves the test with its own message.
 pub struct Play<G: Game> {
-    host: Host<G>,
+    pub(crate) host: Host<G>,
     sounds: Vec<(Tick, Sound)>,
     rumbles: Vec<(Tick, Rumble)>,
 }
@@ -257,7 +257,7 @@ impl<G: Game> Play<G> {
     /// All that is wrong in the scene files and prefabs, and everything that they name and nobody has, such as a model, a
     /// graph, a material or a sound: what `agentengine check` tells. It makes each scene once, which takes a moment.
     pub fn mistakes(&self) -> Vec<Fault> {
-        crate::absent::mistakes(self.host.session.base()).0
+        crate::absent::mistakes::<G>(self.host.session.base()).0
     }
     /// What `step.log` has told, and the faults, as text.
     pub fn log(&self) -> Vec<String> {
@@ -316,6 +316,11 @@ impl<G: Game> Play<G> {
     ) -> Result<()> {
         with_folder(&file)?;
         self.host.critic_sheet(critique, file.as_ref())
+    }
+    /// Measure how the game looks now against `assets/lookdev.toml`. See [`Lookdev`](crate::critic::Lookdev).
+    #[cfg(not(feature = "packaged"))]
+    pub fn lookdev(&mut self) -> Result<crate::critic::Lookdev> {
+        self.host.lookdev(None)
     }
     /// Write the curves of it into a PNG, to look at them.
     pub fn plot(&mut self, motion: &crate::motion::Motion, file: impl AsRef<std::path::Path>) -> Result<()> {

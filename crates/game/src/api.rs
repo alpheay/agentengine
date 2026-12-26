@@ -98,7 +98,7 @@ const PARTS: &[Part] = &[
     ("particles::", sources!["../../particles/src/emitter.rs" "../../particles/src/effect.rs"]),
     ("canvas::", sources!["../../canvas/src/lib.rs"]),
     ("motion::", sources!["motion.rs" "motion/answer.rs"]),
-    ("critic::", sources!["critic.rs"]),
+    ("critic::", sources!["critic.rs" "critic/lookdev.rs"]),
 ];
 
 /// The flat ones have the same source, and another name outside.

@@ -12,6 +12,8 @@ pub(crate) mod eye;
 mod ground;
 mod hands;
 mod look;
+#[cfg(not(feature = "packaged"))]
+pub(crate) mod lookdev;
 mod sheet;
 mod solid;
 mod sources;
@@ -27,6 +29,8 @@ use crate::tape::{self, Tape};
 use agentengine_core::{Fault, Result};
 use agentengine_reflect::{Value, json};
 pub(crate) use events::says;
+#[cfg(not(feature = "packaged"))]
+pub use lookdev::{Change, Check, Lookdev};
 use sources::Sources;
 use std::collections::BTreeSet;
 
@@ -323,7 +327,11 @@ impl Critique {
 impl<G: Game> Host<G> {
     /// `critic`: write down what the player does, play by itself, or judge what was played.
     pub(crate) fn critic_verb(&mut self, args: &Value) -> Result<Value> {
-        known(args, "critic", &["start", "stop", "alone", "play", "parts", "sheet", "critique"])?;
+        #[cfg(not(feature = "packaged"))]
+        if ["limits", "look", "from"].iter().any(|key| !args[key].is_null()) {
+            return self.lookdev_verb(args);
+        }
+        known(args, "critic", &["start", "stop", "alone", "play", "parts", "sheet", "critique", "look"])?;
         if args["stop"] == true {
             return Ok(json!({"playing": self.tape.take().is_none()}));
         }

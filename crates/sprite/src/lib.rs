@@ -27,7 +27,7 @@ pub use cells::{Cells, Tile, TileKind};
 pub use check::problems;
 pub use draw::{Between, Drawn, SpriteRenderer};
 pub use image::Image;
-pub use inspect::{Picked, Seen, Sight, inspect, pick};
+pub use inspect::{Picked, Seen, Sight, inspect, owners, pick};
 pub use light::{Ambient2, Light2, Occluder2, is_lit};
 pub use overlay::Overlay;
 pub use shape::{Form, Shape2};

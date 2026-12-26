@@ -168,7 +168,14 @@ critic [SCRIPT | FILE] [--ticks N] [--sheet FILE.png] [--check] [--scene NAME] [
   line, the tick, the place in the picture and a fix, with a finished piece (`kits`) where one fits. The picture
   (.x/critic/critic.png) has the marks of all. The questions at the end are for you: look at the picture and
   answer them. --check fails when something is BAD, --json has all. In a test of cargo:
-  `play.critic(|play| ..)?.check()?`, see `describe Critique`. It cannot tell whether a game is fun."),
+  `play.critic(|play| ..)?.check()?`, see `describe Critique`. It cannot tell whether a game is fun.
+critic --look [SCRIPT | FILE] [--from STILL.png] [--sheet FILE.png] [--check] [--scene NAME]
+  Whether it looks as you want it: measures one picture against assets/lookdev.toml, which has least and most for
+  brightness, what is only black or white, light against shadow, colors by name, and how much the player stands
+  out. Each FAIL has the number, the limit and what to change. A new `sky.exposure` or `sky.ambient` was tried
+  before it is told. The picture (.x/critic/look.png) has your stills beside the game: judge it by eye. --from
+  writes a first file from a picture that looks right. `describe lookdev` has all fields. In a test:
+  `play.lookdev()?.check()?`."),
     ("test", "\
 test [NAME] [--jobs N]
   Runs `cargo test`, every tests/**/*.play and every tests/**/*.replay, the last two each in a game of its

@@ -188,6 +188,36 @@ pub fn pick(shot: &Shot<'_>, pixel: Vec2) -> Vec<Picked> {
     picked
 }
 
+/// Whose each pixel is, row by row from the top: the item in front that covers it. Texts and what only shines cover
+/// nothing.
+pub fn owners(shot: &Shot<'_>) -> Vec<Option<Entity>> {
+    let view = shot.look();
+    let found = gather(shot, view, true, &Pool::default());
+    let lookup = Lookup::new(shot, &found);
+    let [w, h] = view.size.map(|side| side as usize);
+    let mut whose = vec![None; w * h];
+    for (_, place) in found.order.iter().rev() {
+        let item = found.item(*place);
+        if item.flags & (flag::INVISIBLE | flag::BLEND | flag::ADD) != 0 {
+            continue;
+        }
+        let rect = around(item.corner, item.x, item.y);
+        let range = |low: f32, high: f32, side: usize| {
+            let from = low.floor().max(0.) as usize;
+            from..(high.ceil().max(0.) as usize).min(side).max(from)
+        };
+        for row in range(rect.position.y, rect.end().y, h) {
+            for column in range(rect.position.x, rect.end().x, w) {
+                let own = &mut whose[row * w + column];
+                if own.is_none() && lookup.alpha(*place, Vec2::new(column as f32 + 0.5, row as f32 + 0.5)) > 0.5 {
+                    *own = Some(item.entity);
+                }
+            }
+        }
+    }
+    whose
+}
+
 /// Answers for the items of a picture.
 struct Lookup<'a> {
     shot: &'a Shot<'a>,
@@ -448,6 +478,10 @@ mod tests {
         assert_eq!(names(112., 50.), ["wall"], "a transparent pixel is not the hero");
         assert_eq!(names(107., 50.), ["wall", "coin"]);
         assert!(names(5., 5.).is_empty());
+        let whose = owners(&shot);
+        let front = |x: usize, y: usize| whose[y * 200 + x].map(|entity| world.label(entity));
+        assert_eq!([front(117, 50), front(112, 50)].map(Option::unwrap), ["hero", "wall"]);
+        assert_eq!([front(5, 5), front(57, 50)], [None, None], "nothing, and somebody who cannot be seen");
     }
 
     #[test]

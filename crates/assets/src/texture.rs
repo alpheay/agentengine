@@ -211,6 +211,12 @@ pub(crate) fn cook(name: &str, bytes: &[u8], settings: &TextureSettings) -> Resu
     picture.compressed(settings.compress)
 }
 
+/// A picture file as it is, for tools that measure it or show it: width, height and RGBA with 8 bits, row by row from the
+/// top.
+pub fn picture(name: &str, bytes: &[u8]) -> Result<(u32, u32, Vec<u8>)> {
+    pixels(name, bytes, &TextureSettings::default())
+}
+
 fn pixels(name: &str, bytes: &[u8], settings: &TextureSettings) -> Result<(u32, u32, Vec<u8>)> {
     if name.ends_with(".svg") {
         return svg::draw(bytes, settings.scale);
