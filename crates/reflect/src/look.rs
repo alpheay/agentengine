@@ -1,6 +1,6 @@
 //! Reading and changing state by path.
 use crate::{Kind, Map, Reader, Reflect, StateHash, Value, exact};
-use agentengine_core::{Fault, Result};
+use agentengine_core::{Fault, Result, closest};
 
 /// Everything at `path`, each with its own path. Keys are joined by `/`. `*` stands for any
 /// characters within one key, and may match nothing. The empty path is the whole.
@@ -149,35 +149,6 @@ pub(crate) fn advice<'a>(key: &str, known: impl Iterator<Item = &'a str> + Clone
         }
         _ => closest(key, known),
     }
-}
-
-/// Advice for a name that does not exist: the one that was probably meant, or all.
-pub fn closest<'a>(name: &str, known: impl Iterator<Item = &'a str>) -> String {
-    let known: Vec<&str> = known.collect();
-    let lower = name.to_lowercase();
-    let best = known.iter().map(|k| (distance(&lower, &k.to_lowercase()), *k)).min();
-    match best {
-        Some((far, best)) if far <= 1 + name.len() / 4 => format!("did you mean `{best}`?"),
-        None => String::new(),
-        _ if known.len() <= 24 => format!("use one of: {}", known.join(", ")),
-        _ => format!("use one of {}: {}, ...", known.len(), known[..16].join(", ")),
-    }
-}
-
-/// How many letters have to change.
-fn distance(a: &str, b: &str) -> usize {
-    let b: Vec<char> = b.chars().collect();
-    let mut row: Vec<usize> = (0..=b.len()).collect();
-    for (i, x) in a.chars().enumerate() {
-        let mut corner = row[0];
-        row[0] = i + 1;
-        for (j, y) in b.iter().enumerate() {
-            let change = corner + usize::from(x != *y);
-            corner = row[j + 1];
-            row[j + 1] = change.min(corner + 1).min(row[j] + 1);
-        }
-    }
-    row[b.len()]
 }
 
 /// Change what is at `path`. `text` is JSON or plain text. After a fault everything is as before.

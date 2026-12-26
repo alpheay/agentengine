@@ -15,6 +15,10 @@ use std::collections::BTreeMap;
 const LONG: u64 = 60;
 /// Of whom less can be seen than this is hidden.
 const LEAST: f64 = 0.15;
+/// Whoever sinks this far below all there is has left the world, in metres.
+const BELOW: f32 = 3.;
+/// Nobody stops such a fall any more after so many ticks. A game that begins again below some height does it sooner.
+const FOREVER: u64 = 180;
 
 /// Whether an entity is another one or a part of it.
 pub fn belongs(world: &World, entity: Entity, whole: Entity) -> bool {
@@ -73,6 +77,10 @@ struct Lost {
 #[derive(Default)]
 pub struct Eyes {
     lost: Option<Lost>,
+    /// The last place where the player stood on something.
+    stood: Option<(u64, Vec3)>,
+    /// Since when they are below everything.
+    below: Option<u64>,
     /// Since when it is in what.
     inside: Option<(u64, u64, String)>,
 }
@@ -149,6 +157,60 @@ pub fn sees_flat(world: &World, seen: &[agentengine_sprite::Seen], player: Entit
 }
 
 impl Eyes {
+    /// In every tick, so that the place where a fall begins is known.
+    pub fn treads(&mut self, world: &World, player: Entity, tick: u64) {
+        if crate::motion::record::walk(world, player).is_some_and(|walk| walk.on_ground) {
+            self.stood = Some((tick, world.global(player).origin));
+        }
+    }
+
+    /// Whether the player falls below everything there is. No camera is to blame for what it shows then. It comes before
+    /// [`Self::look`].
+    pub fn falls(
+        &mut self,
+        world: &World,
+        stage: &Stage,
+        player: Entity,
+        tick: u64,
+        every: u64,
+        flaws: &mut Flaws,
+    ) -> bool {
+        let sinks = crate::motion::record::walk(world, player)
+            .is_some_and(|walk| !walk.on_ground && !walk.flies && walk.up.y > 0.9 && walk.velocity.y < 0.);
+        let at = world.global(player).origin;
+        // Others may fall as well.
+        let stays = |entity: Entity| {
+            let mut next = Some(entity);
+            while let Some(one) = next {
+                if one == player || crate::motion::record::walk(world, one).is_some() {
+                    return false;
+                }
+                next = world.parent(one);
+            }
+            true
+        };
+        let mut floors = stage.items.iter().filter(|item| stays(item.entity)).map(|item| item.around().position.y);
+        let is_below = sinks && floors.next().is_some_and(|first| at.y < floors.fold(first, f32::min) - BELOW);
+        if !is_below {
+            self.below = None;
+            return false;
+        }
+        let since = *self.below.get_or_insert(tick);
+        if tick - since + every >= FOREVER {
+            let name = world.label(player);
+            let (tick, from) = self.stood.map_or((since, String::new()), |(tick, Vec3 { x, y, z })| {
+                (tick, format!(" from {x:.1}, {y:.1}, {z:.1}, where nothing holds them back"))
+            });
+            let flaw = Flaw::new(Topic::World, "fell out", 0.85, 0.95)
+                .of(name.clone())
+                .at(tick, None)
+                .what(format!("`{name}`, whom the player moves, falls out of the world{from}"))
+                .fix("close the edge there with something `solid`, or begin again in `Game::step` below some height");
+            flaws.add(flaw);
+        }
+        true
+    }
+
     /// `every` is how many ticks lie between two looks.
     pub fn look(&mut self, tick: u64, every: u64, name: &str, sees: Option<Sees>, flaws: &mut Flaws) {
         // Whatever the camera is inside of hides everything, and that is told already.
@@ -177,7 +239,12 @@ impl Eyes {
                 .fix("let the camera go around it, for example with a `rig`, or make it transparent while it is in the way"),
             None => Flaw::new(Topic::Camera, "lost player", 0.75, 0.8)
                 .what(format!("`{name}`, whom the player moves, is outside of the picture for {seconds:.1} s or longer"))
-                .fix("let the camera follow: `rig.target` in space, `camera2.follow` in a flat world"),
+                .fix(if sees.followed {
+                    "the camera follows them and still loses them: look at that tick with `shot`, and at `distance`, \
+                     `offset` and `damping` of its `rig`, or at the code that turns it"
+                } else {
+                    "let the camera follow: `rig.target` in space, `camera2.follow` in a flat world"
+                }),
         };
         let flaw = flaw.of(name).at(lost.since, lost.rect);
         // The longest time counts.

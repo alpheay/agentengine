@@ -360,6 +360,17 @@ impl Eyes {
         let loose = all.iter().filter(|(rank, _)| *rank >= LOOSE).count();
         (all.into_iter().map(|(_, change)| change).collect(), loose)
     }
+    /// The path of the component that holds this, if it is one of the game itself. Else the same path.
+    fn place<G: Game>(&self, path: &str, session: &Session<G>) -> String {
+        let all = keys(path);
+        let inner = self.world.as_ref().filter(|world| all.starts_with(world)).map(|world| &all[world.len()..]);
+        match inner {
+            Some([_, name, _, ..]) if !is_known(&session.base().types, name) => {
+                all[..all.len() - inner.map_or(0, <[_]>::len) + 2].join("/")
+            }
+            _ => path.to_owned(),
+        }
+    }
     fn rank<G: Game>(&self, path: &[String], session: &Session<G>) -> Option<u8> {
         let is_like = |known: &Vec<String>| {
             known.len() <= path.len() && known.iter().zip(path).all(|(known, key)| known == "*" || known == key)
@@ -455,6 +466,8 @@ struct Twin<G: Game> {
     differs: bool,
     /// All that was ever different, and in how many ticks something was.
     ever: BTreeSet<String>,
+    /// The same, with a component of the game itself as one: it writes down a press in several fields.
+    places: BTreeSet<String>,
     ticks: u64,
     since: Option<u64>,
     /// The first in which the game has said no.
@@ -498,6 +511,7 @@ impl<G: Game> Twin<G> {
             first,
             differs: false,
             ever: BTreeSet::new(),
+            places: BTreeSet::new(),
             ticks: 0,
             since: None,
             refused: None,
@@ -526,7 +540,7 @@ impl<G: Game> Twin<G> {
     /// Whether what is different is no more than a note that the game has made for itself.
     fn is_little(&self) -> bool {
         let input = &self.found.input;
-        self.ever.len() <= 1 && self.ticks <= NOTE && input.events.is_empty() && input.left.is_empty()
+        self.places.len() <= 1 && self.ticks <= NOTE && input.events.is_empty() && input.left.is_empty()
     }
 
     fn step(&mut self, beat: &Beat<G>) -> Result<()> {
@@ -589,6 +603,7 @@ impl<G: Game> Twin<G> {
         if differs && (ends || news || age < FIRST || (age + 1).is_power_of_two()) {
             let (changes, loose) = beat.eyes.differences(&self.without, with);
             self.ever.extend(changes.iter().map(|change| change.path.clone()));
+            self.places.extend(changes.iter().map(|change| beat.eyes.place(&change.path, with)));
             if self.found.input.changed.is_empty() && !changes.is_empty() {
                 self.since.get_or_insert(age as u64 + 1);
                 (self.found.input.when, self.found.input.loose[0]) = (tick, loose);

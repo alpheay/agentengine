@@ -105,8 +105,20 @@ impl Stock {
         }
         let (out, roots) = (self.root.join(".x/assets"), vec![Root::new("", folder)]);
         std::fs::create_dir_all(&out)?;
-        lock(&self.faults).extend(cook(&roots, &out)?.faults);
-        let assets = Assets::open(&out)?;
+        let assets = match cook(&roots, &out) {
+            Ok(report) => {
+                lock(&self.faults).extend(report.faults);
+                Assets::open(&out)?
+            }
+            // A mistake in `assets.toml`: what was made before it is still good, and the watcher goes on from there.
+            Err(fault) => match Assets::open(&out) {
+                Ok(assets) => {
+                    lock(&self.faults).push(fault);
+                    assets
+                }
+                Err(_) => return Err(fault),
+            },
+        };
         match Watcher::start(assets.clone(), roots, out, &self.root, Vec::new()) {
             Ok(started) => *watcher = Some(started),
             Err(fault) => lock(&self.faults).push(fault),

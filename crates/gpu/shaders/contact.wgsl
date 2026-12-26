@@ -59,7 +59,13 @@ fn darkness(pixel: vec2i, center: vec3f, first: i32, share: i32, count: i32, tur
         let angle = n * 2.39996323 + turned;
         let part = (n + 0.5) / f32(count * share);
         let away = vec2i(floor(vec2f(cos(angle), sin(angle)) * far_away.x * part + 0.5));
-        let ray = place(pixel + away) - center;
+        let there = pixel + away;
+        // Outside of the picture the depth of its border would float above the ground. Pictures without a tone have always
+        // had the dark rim that comes of it, and stay as they are.
+        if SCENE_LIGHT && (any(there < vec2i(0)) || any(there >= vec2i(frame.viewport))) {
+            continue;
+        }
+        let ray = place(there) - center;
         let far = dot(ray, ray);
         let above = max(dot(ray, normal) - 0.02 * radius, 0.0);
         let near = max(1.0 - far / (radius * radius), 0.0);

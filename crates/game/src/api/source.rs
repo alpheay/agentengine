@@ -177,14 +177,24 @@ pub fn inside(file: &str, name: &str) -> Vec<(String, Vec<String>)> {
     let fields = text.lines().skip_while(|line| !line.starts_with("pub ")).skip(1).map(str::to_owned);
     let functions = functions(file, name).into_iter().flat_map(|(_, found)| found);
     let (mut out, mut lines) = (Vec::new(), Vec::new());
+    // A variant with fields can have a line for each.
+    let (mut variant, mut depth) = (None::<String>, 0);
     for line in fields.chain(functions) {
         let head = line.trim_start();
         let is_comment = head.starts_with("///");
+        let code = if is_comment { "" } else { head.split(" // ").next().unwrap_or(head) };
+        depth += code.matches(['{', '(']).count() as i32 - code.matches(['}', ')']).count() as i32;
         let head = head.trim_start_matches("pub ").trim_start_matches("const ").trim_start_matches("fn ");
         let end = head.find(|c: char| !c.is_alphanumeric() && c != '_').unwrap_or(head.len());
         let own = head[..end].to_owned();
         lines.push(line);
         if !is_comment {
+            let own = variant.take().unwrap_or(own);
+            if depth > 0 {
+                variant = Some(own);
+                continue;
+            }
+            depth = 0;
             let lines = std::mem::take(&mut lines);
             out.extend((!own.is_empty()).then_some((own, lines)));
         }
@@ -257,6 +267,12 @@ pub enum Mood {
     Calm,
     /// Runs.
     Wild { speed: f32 },
+    /// Waits.
+    Lurks {
+        /// Whom it wants.
+        prey: String,
+        near: f32,
+    },
 }
 "#;
 
@@ -274,6 +290,9 @@ pub enum Mood {
         assert!(data(&two, "Wolf").unwrap().contains(line), "{}", data(&two, "Wolf").unwrap());
         let mood = data(FILE, "Mood").unwrap();
         assert!(mood.contains("Calm, // at first\n    /// Runs.\n    Wild { speed: f32 },"), "{mood}");
+        let all = inside(FILE, "Mood");
+        assert_eq!(all.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>(), ["Calm", "Wild", "Lurks"]);
+        assert!(all[2].1.len() == 6 && all[2].1[5] == "    },", "{all:?}");
         assert_eq!(data(FILE, "Wol"), None);
         let all: Vec<&str> = types(FILE).into_iter().map(|(name, _)| name).collect();
         assert_eq!(all, ["Wolf", "Mood"]);

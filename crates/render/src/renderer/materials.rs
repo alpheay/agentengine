@@ -65,6 +65,23 @@ pub fn target(quality: &super::Quality, env: &crate::Environment) -> TargetKey {
     (quality.samples, screen(env), extra)
 }
 
+/// What the pipelines of two pictures do not have in common.
+fn apart((samples, format, extra): TargetKey, other: TargetKey) -> Vec<&'static str> {
+    [
+        (samples != other.0, "sample count"),
+        (holds_light(format) != holds_light(other.1), "range"),
+        (is_clear(format) != is_clear(other.1), "background alpha"),
+        (extra.holes != other.2.holes, "smoothing"),
+        (extra.occlusion != other.2.occlusion, "occlusion"),
+        (extra.air != other.2.air, "air"),
+        (extra.smoke != other.2.smoke, "guest shadows"),
+        (extra.sides != other.2.sides, "light that is not the same on all sides (ambient_along, Fog::around)"),
+    ]
+    .into_iter()
+    .filter_map(|(differs, name)| differs.then_some(name))
+    .collect()
+}
+
 /// A vertex without its position, which has a buffer of its own for the shadow pass.
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
@@ -1677,13 +1694,14 @@ impl Programs {
     /// Whether pipelines can still be made. In play a target must be there already.
     fn open(&self, key: TargetKey) -> Result<bool> {
         if self.sealed && !self.loaded.contains_key(&key) {
-            let what =
-                "Unloaded sample count, smoothing, occlusion, air, guest shadows, range or background alpha in play";
-            return Err(Fault::new(what)
-                .fix(
-                    "Give each Quality and each View with occlusion, air, guest shadows, a tone or a see-through background to \
-                 Renderer::preload_with, together with a scene that has their materials, before finish_loading.",
-                ));
+            let parts = |loaded: &TargetKey| apart(key, *loaded);
+            let nearest = self.loaded.keys().map(parts).map(|parts| (parts.len(), parts)).min();
+            let what = nearest.map_or_else(|| "sample count".into(), |(_, parts)| parts.join(", "));
+            return Err(Fault::new(format!("Unloaded {what} in play")).fix(
+                "Give a View and a Quality like these, also with or without a tone, to Renderer::preload_with before \
+                 finish_loading, together with a scene that has the materials. Each combination needs its own: air alone and \
+                 occlusion alone do not load both.",
+            ));
         }
         Ok(!self.sealed)
     }

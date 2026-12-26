@@ -1,4 +1,5 @@
-# The first scene. Change it while the game runs: `agentengine reload` or the next step takes it over.
+# The first scene. Change it while the game runs: `agentengine reload` takes it over, or says what is wrong with it.
+# The next step does so too, but a mistake is only told by `agentengine log`.
 # `agentengine describe scenes` tells how such a file is written, and `describe NAME` what a component can do.
 
 # The light and the colors of the whole picture. `agentengine kits light` has finished ones with pictures of a sky, from

@@ -3,6 +3,8 @@ use crate::absent::{Page, pages};
 use crate::base::Base;
 use crate::look::Mesh;
 use crate::places::Places;
+#[cfg(feature = "physics")]
+use agentengine_animation::solid;
 use agentengine_animation::{Animator, Graph, Picture, Remedy, Review, review};
 use agentengine_assets::{Assets, Kind, Model, Root, Rules, Texture, cook, read_gltf};
 use agentengine_core::{Fault, Result, Vec3, jobs};
@@ -24,7 +26,34 @@ pub fn warnings(base: &Base) -> Vec<Fault> {
         let places = shown.get(path).map_or(&[][..], |places| places);
         review.warning(path, |remedy| places.iter().any(|has| !has.contains(&remedy)))
     };
-    reviews.iter().filter_map(warning).collect()
+    let mut all: Vec<Fault> = reviews.iter().filter_map(warning).collect();
+    #[cfg(feature = "physics")]
+    all.extend(heavy(base));
+    all
+}
+
+/// The models that are `solid` with more triangles than a game wants to pay for, each where somebody says so first.
+#[cfg(feature = "physics")]
+fn heavy(base: &Base) -> Vec<Fault> {
+    let (mut told, mut all) = (BTreeSet::new(), Vec::new());
+    for world in pages(base).iter().map(|page| &page.world) {
+        for (entity, _) in world.all::<crate::Solid>() {
+            let Some(Mesh::Model { file, part }) = world.get(entity) else { continue };
+            let name = if part.is_empty() { file.clone() } else { format!("{file}#{part}") };
+            if !told.insert(name.clone()) {
+                continue;
+            }
+            let Some((points, triangles)) = crate::bodies::triangles(&name, &base.library) else { continue };
+            let first = points.first().copied().unwrap_or_default();
+            let (low, high) = points.iter().fold((first, first), |(low, high), one| (low.min(*one), high.max(*one)));
+            let Some((cause, fix)) = solid(triangles.len(), low, high) else { continue };
+            let source = base.scenes.where_from(world, &format!("{}/solid", world.label(entity)));
+            let place = source.ok().and_then(|source| source.lines.first().cloned());
+            let (file, line, _) = place.unwrap_or_default();
+            all.push(crate::base::shown(Fault::new(format!("`{name}`: {cause}")).fix(fix).at(file, line)));
+        }
+    }
+    all
 }
 
 /// By the path of each model, what every entity that shows it has done about it. A prefab counts only for a model that

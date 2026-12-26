@@ -977,7 +977,7 @@ impl ScenePass {
                 upload.slice(start..start + size_of::<Frame>()).copy_from_slice(bytemuck::bytes_of(frame));
             }
         }
-        self.shade(gpu, camera.environment.occlusion, &frames[0]);
+        self.shade(gpu, &camera.environment, &frames[0]);
         self.breathe(gpu, view);
         self.halo(gpu, camera.environment.halo && self.bloom.is_none());
         let mut plan = self.world.plan(&self.materials, view, &casters, self.width);

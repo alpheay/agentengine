@@ -218,15 +218,16 @@ pub fn seen(value: &Value) -> Vec<String> {
     let mut away = Vec::new();
     for (list, why, before) in [("hidden", "hidden_by", "hidden by "), ("outside", "where", "outside, ")] {
         let Some(things) = value.as_object_mut().and_then(|parts| parts.remove(list)) else { continue };
-        let mut groups: Vec<(&str, Vec<&str>)> = Vec::new();
+        let mut groups: Vec<(String, Vec<&str>)> = Vec::new();
         for thing in things.as_array().into_iter().flatten() {
             let [name, why] = ["entity", why].map(|key| thing[key].as_str().unwrap_or_default());
+            let why = if thing["tiny"] == true { "too small to see".into() } else { format!("{before}{why}") };
             match groups.iter_mut().find(|(known, _)| *known == why) {
                 Some((_, names)) => names.push(name),
                 None => groups.push((why, vec![name])),
             }
         }
-        away.extend(groups.iter().map(|(why, names)| format!("{before}{why}: {}", names.join(", "))));
+        away.extend(groups.iter().map(|(why, names)| format!("{why}: {}", names.join(", "))));
     }
     let mut out = anything(&value);
     out.extend(away);
@@ -631,7 +632,7 @@ mod tests {
         let value = json!({
             "size": [64, 36],
             "entities": [{"entity": "wall", "share": 0.5}, {"entity": "ball", "share": 0.1, "hidden_by": "wall"}],
-            "hidden": [{"entity": "coin", "rect": [1, 2, 3, 4], "hidden_by": "wall"}],
+            "hidden": [{"entity": "coin", "rect": [1, 2, 3, 4], "hidden_by": "wall"}, {"entity": "arm", "tiny": true}],
             "outside": [{"entity": "a", "where": "left"}, {"entity": "b", "where": "right"}, {"entity": "c", "where": "left"}],
             "texts": [{"text": "won"}],
         });
@@ -643,6 +644,7 @@ mod tests {
             "  ball    0.1    wall",
             "texts = [{text: won}]",
             "hidden by wall: coin",
+            "too small to see: arm",
             "outside, left: a, c",
             "outside, right: b",
         ];

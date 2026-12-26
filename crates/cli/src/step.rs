@@ -492,6 +492,8 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
         }
         "sheet" => {
             let (overlays, part, passes) = (overlays(args)?, crate::wish::part(args)?, passes(args)?);
+            // As for pictures that exist.
+            let out = args.text("--out")?;
             let views = args.need("names of views, such as `front,top`")?.text;
             if crate::wish::is_picture(&views) {
                 let problem =
@@ -501,7 +503,8 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
                 );
             }
             let views = views.split(',').map(|view| view.trim().to_owned()).collect();
-            Action::Sheet { views, overlays, part, passes, file: args.maybe()?.map(|word| word.text) }
+            let file = if out.is_some() { out } else { args.maybe()?.map(|word| word.text) };
+            Action::Sheet { views, overlays, part, passes, file }
         }
         "press" => {
             let count = args.number("--for")?.unwrap_or(1);
@@ -1147,6 +1150,9 @@ mod tests {
         assert_eq!(part("shot --around player/head --zoom 3"), json!({"around": "player/head", "zoom": 3.0}));
         assert_eq!(part("shot --crop 40,8,320,180 a.png"), json!({"crop": [40.0, 8.0, 320.0, 180.0]}));
         assert_eq!(part("shot --fine 16"), json!({"fine": 16}));
+        for line in ["sheet front,top a.png", "sheet front,top --out a.png", "sheet --out a.png front,top"] {
+            assert!(matches!(one(line).unwrap(), Action::Sheet { file: Some(file), .. } if file == "a.png"), "{line}");
+        }
         let file = one("sheet a.png b.png").unwrap_err();
         assert!(file.fix.contains("agentengine sheet a.png"), "{file}");
         assert!(one("shot --crop 40,8,320").is_err() && one("shot --crop 1,2,3,4 --around player").is_err());

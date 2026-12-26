@@ -44,8 +44,8 @@ bright the surface is asks `surface_held(s)`, which is always that of the pictur
 
 Metal mirrors a cube of the sky with 32 texels a side, made anew for each picture. `Environment::reflection_size` asks
 for a larger one with more levels, which is made only when the material of the sky changes. `Fog::around` and
-`Environment::ambient_along` give haze and soft light that are not the same on all sides. Textures can keep the blocks
-of `Format::Bc3`, `Bc5` and `Bc7`, with sides divisible by 4.
+`Environment::ambient_along` give haze and soft light that are not the same on all sides, with pipelines of their own:
+load such a view too. Textures can keep the blocks of `Format::Bc3`, `Bc5` and `Bc7`, with sides divisible by 4.
 
 ## Changing a live view
 

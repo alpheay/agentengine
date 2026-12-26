@@ -46,8 +46,9 @@ pub fn is_numbered(file: &Path) -> bool {
 
 /// Whether these words name pictures, and not the views of a game.
 pub fn are_pictures(words: &[Word]) -> bool {
-    let out = |word: &Word| !word.quoted && word.text.split('=').next() == Some("--out");
-    words.iter().any(out) || words.first().is_some_and(|word| is_picture(&word.text))
+    let is_out = |at: usize| words.get(at).is_some_and(|word| !word.quoted && word.text == "--out");
+    let is_name = |(at, word): &(usize, &Word)| !word.text.starts_with("--") && (*at == 0 || !is_out(at - 1));
+    words.iter().enumerate().find(is_name).is_some_and(|(_, word)| is_picture(&word.text))
 }
 
 /// `sheet FILE|PATTERN .. [--out FILE]`.
@@ -203,5 +204,6 @@ mod tests {
         let read = |words: &[&str]| are_pictures(&words.iter().map(|word| Word::from(*word)).collect::<Vec<_>>());
         assert!(read(&["a.png", "b.PNG"]) && read(&["shots/*"]) && read(&["--out", "a", "b.jpg"]));
         assert!(!read(&["front,top", "a.png"]) && !read(&["prefab:crate"]) && !read(&[]));
+        assert!(!read(&["front,top", "--out", "a.png"]) && !read(&["--out", "a.png", "front,top"]));
     }
 }

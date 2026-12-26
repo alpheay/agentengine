@@ -60,6 +60,14 @@ impl Reflect for Focus {
     }
 }
 
+/// What this camera says without a use.
+pub fn idle(lens: &Camera) -> Option<Fault> {
+    (lens.focus.is_none() && lens.aperture != Camera::default().aperture).then(|| {
+        Fault::new("warning: `aperture` of the `Camera` does nothing without a `focus`")
+            .fix("write `focus = \"player\"`, or a distance in metres, beside it")
+    })
+}
+
 /// The lens of this eye for the renderer, if it blurs anything. It depends on this state alone, so a cut to somebody
 /// else is one. `unseen` is whom the rig does not draw now, see `Stage::unseen`.
 pub(crate) fn of(

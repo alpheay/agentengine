@@ -5,7 +5,7 @@ use crate::links::{Link, Target, find_links, resolve};
 use crate::place::{self, Place, Places};
 use crate::{Origin, Scenes};
 use agentengine_core::{Fault, Quat, Transform3D, Vec2, Vec3};
-use agentengine_reflect::{Component, Reader, Shape, Shapes, TypeKind, Value, closest};
+use agentengine_reflect::{Component, Reader, Value, closest};
 use agentengine_world::{AnyComponent, Mistake, Transform, Transform2, Types};
 use indexmap::IndexMap;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -812,6 +812,10 @@ impl<'a> Builder<'a> {
                 "is missing" => (format!("{path} is missing"), "give it a value".to_owned()),
                 cause => (format!("{path}: {cause}"), problem.fix),
             };
+            if let Some(field) = problem.key.filter(|_| problem.path.is_empty()) {
+                let value = node.table().and_then(|all| all.get(field.as_str())).map(toml_text).unwrap_or_default();
+                fix = self.types.elsewhere(key, &field, &value).unwrap_or(fix);
+            }
             if matches!(node.data, Data::Value(Value::Bool(false))) {
                 fix = format!("to take a component away, write `remove = [\"{key}\"]`");
             }
@@ -847,42 +851,22 @@ impl<'a> Builder<'a> {
             ("entities", Role::Root) => return "entities inside of a prefab are `[parts.name]`".into(),
             ("at" | "parent", Role::Root) => return "say it where the prefab is used".into(),
             ("parent", Role::Part) => return "leave it out, or make it an entity of the scene".into(),
+            ("lods", _) => return "coarser versions of a model are a rule in `assets/assets.toml`".into(),
             _ => {}
         }
         let words: &[&'static str] = if role == Role::Root { &PREFAB_WORDS } else { &WORDS };
         let known = self.types.names().filter(|name| *name != Origin::NAME).chain(words.iter().copied());
+        if let Some(owner) = self.types.elsewhere("", key, &toml_text(node)) {
+            return owner;
+        }
         let close = closest(key, known);
         if close.starts_with("did") {
             return close;
-        }
-        let owners = self.fields_called(key);
-        if !owners.is_empty() {
-            let one = format!("write `{} = {{ {key} = {} }}`", owners[0], toml_text(node));
-            return format!("it is a field of {}: {one}", owners.join(" and "));
         }
         if role == Role::Root && node.table().is_some() {
             return format!("an entity inside of a prefab is `[parts.{key}]`; {close}");
         }
         format!("{close}; a new component is added in `fn types` of the game")
-    }
-
-    /// The components that have a field with this name.
-    fn fields_called(&self, field: &str) -> Vec<&'static str> {
-        let mut shapes = Shapes::default();
-        let types = self.types.shapes(&mut shapes);
-        let has = |shape: &Shape| match shape {
-            Shape::Named(name) => shapes.get(name).is_some_and(|shape| match &shape.kind {
-                TypeKind::Struct { fields, .. } => fields.iter().any(|f| f.name == field),
-                TypeKind::Enum { .. } => false,
-            }),
-            _ => false,
-        };
-        types
-            .iter()
-            .filter(|(name, shape)| **name != Origin::NAME && has(shape))
-            .map(|(name, _)| *name)
-            .take(3)
-            .collect()
     }
 
     /// `remove = ["target.who"]` empties an optional field, or takes a key out of a map.

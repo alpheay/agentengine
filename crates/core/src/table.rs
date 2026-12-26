@@ -177,7 +177,7 @@ pub fn parse<T: DeserializeOwned>(path: &str, text: &str) -> Result<T, Vec<Fault
             // The line is a field of its own.
             let cause = error.to_string();
             let cause = cause.rsplit_once(" at line ").map_or(cause.as_str(), |(cause, _)| cause);
-            vec![Fault::new(cause).at(path, error.line() as u32).fix(MISFIT)]
+            vec![Fault::new(cause).at(path, error.line() as u32).fix(misfit(cause))]
         });
     }
     let fault = |error: &toml::de::Error, fix: &str| {
@@ -190,10 +190,17 @@ pub fn parse<T: DeserializeOwned>(path: &str, text: &str) -> Result<T, Vec<Fault
         faults.sort_by_key(|fault| fault.line);
         return Err(faults);
     }
-    T::deserialize(toml::Deserializer::from(table)).map_err(|error| vec![fault(&error, MISFIT)])
+    T::deserialize(toml::Deserializer::from(table)).map_err(|error| vec![fault(&error, &misfit(error.message()))])
 }
 
-const MISFIT: &str = "correct the value, or the type that reads it";
+/// What helps against an error of serde. It writes "unknown field `lod`, expected one of `files`, `lods`".
+fn misfit(cause: &str) -> String {
+    let mut names = cause.split('`').skip(1).step_by(2);
+    match names.next() {
+        Some(name) if cause.starts_with("unknown ") => crate::closest(name, names),
+        _ => "correct the value, or the type that reads it".into(),
+    }
+}
 
 /// Byte offset of a key.
 fn locate_toml(table: &DeTable, key: &str) -> usize {
@@ -331,6 +338,7 @@ mod tests {
         assert_eq!((before.thrust, TUNING.get().thrust), (2.5, 3.0));
         let fault = TUNING.reload("{\n\"thurst\": 3.0}").unwrap_err();
         assert_eq!((fault.file.as_str(), fault.line), ("data/tuning.json", 2));
+        assert_eq!(fault.fix, "did you mean `thrust`?");
         assert_eq!(TUNING.get().thrust, 3.0);
     }
     #[test]

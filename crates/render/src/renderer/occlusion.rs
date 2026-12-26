@@ -4,7 +4,7 @@
 //! drawn once more at half the size, without colors and with one sample, which costs little: no pixel of it runs a
 //! shader but those of surfaces with holes. The normals come from that depth.
 use super::{Call, Frame, Gpu, Graph, Plan, Result, ScenePass, World, at, depth, materials::DEPTH, target};
-use crate::{Cull, Depth, Occlusion, OcclusionQuality};
+use crate::{Cull, Depth, Environment, Occlusion, OcclusionQuality, Range};
 use agentengine_gpu::{Pipeline, Pipelines, wgpu::*};
 use std::path::Path;
 
@@ -158,7 +158,7 @@ impl Shade {
         let used = view.map(|n| if whole { n as f32 } else { n as f32 * 0.5 });
         Self { whole, size, used, params, raw, between, seen, groups }
     }
-    fn write(&self, gpu: &Gpu, wanted: &Occlusion, frame: &Frame) {
+    fn write(&self, gpu: &Gpu, wanted: &Occlusion, open: bool, frame: &Frame) {
         let clip = &frame.clip;
         let [slices, steps] = match wanted.quality {
             OcclusionQuality::Low => [1., 3.],
@@ -181,7 +181,7 @@ impl Shade {
             1.5 * wanted.strength,
             slices,
             steps,
-            0.,
+            f32::from(open),
             clip[2][0] - clip[3][0],
             clip[2][1] - clip[3][1],
         ];
@@ -191,8 +191,8 @@ impl Shade {
 
 impl ScenePass {
     /// Make the pictures that this view needs now, or let go of them.
-    pub(super) fn shade(&mut self, gpu: &Gpu, wanted: Option<Occlusion>, frame: &Frame) {
-        let wanted = wanted.filter(Occlusion::is_on).zip(self.occlusion.clone());
+    pub(super) fn shade(&mut self, gpu: &Gpu, environment: &Environment, frame: &Frame) {
+        let wanted = environment.occlusion.filter(Occlusion::is_on).zip(self.occlusion.clone());
         let whole = wanted.as_ref().map(|(o, _)| o.quality == OcclusionQuality::High);
         if whole != self.shade.as_ref().map(|s| s.whole) {
             self.shade =
@@ -200,7 +200,7 @@ impl ScenePass {
             self.relight();
         }
         if let (Some(shade), Some((wanted, _))) = (&self.shade, wanted) {
-            shade.write(gpu, &wanted, frame);
+            shade.write(gpu, &wanted, matches!(environment.range, Range::Scene { .. }), frame);
         }
     }
     pub(super) fn occlude(&self, graph: &mut Graph, plan: &Plan) {

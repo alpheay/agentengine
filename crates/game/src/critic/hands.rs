@@ -9,7 +9,7 @@ use super::{Facts, Flaw, Flaws, Topic};
 use crate::game::Game;
 use crate::host::Host;
 use crate::motion::record::{figures, walk};
-use crate::picture::Shot;
+use crate::picture::{BLIND, Shot};
 use crate::session::Session;
 use agentengine_animation::Animator;
 use agentengine_core::{Result, Vec3};
@@ -301,6 +301,15 @@ impl<G: Game> Host<G> {
                         .fix("call `step.sound(NAME, place)` where the command is carried out, or name it in `sounds.events`")
                         .seek(format!("sound {}", name.replace(['_', '-'], " "))),
                 );
+            }
+        }
+        // They turn a camera, and without one they are not to blame.
+        let turns = |name: &str| ["turn", "tilt"].contains(&name);
+        if dead.iter().any(|(name, _)| turns(name)) {
+            let mut copy = first.copy()?;
+            let faults = self.on_copy(&mut copy, |host| Ok(host.compose(&Shot::new(host.size))?.faults))?;
+            if faults.iter().any(|fault| fault.cause.ends_with(BLIND)) {
+                dead.retain(|(name, _)| !turns(name));
             }
         }
         for (name, key) in dead {
