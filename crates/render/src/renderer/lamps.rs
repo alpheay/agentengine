@@ -186,8 +186,11 @@ impl Lamps {
             maps.disturb(&world.disturbed());
             let (indices, mut wanted): (Vec<_>, Vec<_>) = world.wanted(view, height, scene)?.into_iter().unzip();
             let camera = view.frustum(view.near, view.far);
-            let for_smoke = maps::count_smoky(&wanted, smoke, &camera).min(self.quality.redraws / 2);
-            let budget = (!exact).then_some(self.quality.redraws - for_smoke);
+            let none_waits = exact || self.quality.redraws == u32::MAX;
+            // Smoke changes in every picture, so that has a limit all the same.
+            let redraws = if none_waits { LampQuality::default().redraws } else { self.quality.redraws };
+            let for_smoke = maps::count_smoky(&wanted, smoke, &camera).min(redraws / 2);
+            let budget = (!none_waits).then_some(redraws - for_smoke);
             drawn.jobs = maps.choose(&mut wanted, &camera, budget);
             // From here on an early return counts as commands that were never sent.
             drawn.sent = (!drawn.jobs.is_empty()).then(|| Box::new(maps.sent(&drawn.jobs)) as _);

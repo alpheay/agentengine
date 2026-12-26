@@ -337,7 +337,12 @@ fn average_of(source: &Source) -> [f32; 4] {
 }
 
 /// All light of a scene, each with its color.
-fn sources(env: &Environment, lamps: &[(Pose, crate::Light)], plan: &Plan, wanted: &Probes) -> Vec<(Source, [f32; 3])> {
+fn sources(
+    env: &Environment,
+    lamps: &[(Pose, crate::Light, f64)],
+    plan: &Plan,
+    wanted: &Probes,
+) -> Vec<(Source, [f32; 3])> {
     let mut all = vec![(vec![OWN], [1.; 3])];
     // Straight up it is `above` and straight down `below`.
     let (middle, half) = ((wanted.above + wanted.below) * 0.5, (wanted.above - wanted.below) * 0.5);
@@ -365,7 +370,7 @@ fn sources(env: &Environment, lamps: &[(Pose, crate::Light)], plan: &Plan, wante
         let to = sun_of(sun).map(|v| (v as f32).to_bits());
         all.push(([SUN].into_iter().chain(to).collect(), linear(sun.color.to_array(), sun.energy)));
     }
-    for (pose, light) in lamps {
+    for (pose, light, near) in lamps {
         let at = pose.origin;
         if !(light.range > 0. && light.energy > 0. && plan.is_near(at, light.range)) {
             continue;
@@ -376,7 +381,9 @@ fn sources(env: &Environment, lamps: &[(Pose, crate::Light)], plan: &Plan, wante
             [agentengine_core::real::cos(f64::from(spot.angle).to_radians()) as f32, 1. / spot.attenuation]
         });
         let numbers = at.map(|v| v as f32).into_iter().chain([1. / light.range as f32]);
-        let numbers = numbers.chain(to.map(|v| v as f32)).chain([light.attenuation]).chain(cone);
+        // As its own shadows have it, see `Lamp::shape`.
+        let near = if *near > 0. { near.min(light.range * 0.5) } else { light.range / 64. };
+        let numbers = numbers.chain(to.map(|v| v as f32)).chain([light.attenuation]).chain(cone).chain([near as f32]);
         let source = [LAMP].into_iter().chain(numbers.map(f32::to_bits)).collect();
         all.push((source, linear(light.color.to_array(), light.energy)));
     }
@@ -515,6 +522,21 @@ const UNUSED: u32 = 60;
 const KEPT: usize = 1 << 17;
 
 impl Baker {
+    /// Make all pipelines that views with probes can need, for the materials that are loaded for such views.
+    pub fn load(&mut self, gpu: &Gpu, cache: &Resources) -> Result<()> {
+        let with_probes = cache.programs.loaded.iter().filter(|((.., extra), _)| extra.probes != 0);
+        let mut kinds = with_probes.flat_map(|(_, materials)| &materials.kinds).peekable();
+        if kinds.peek().is_none() {
+            return Ok(());
+        }
+        self.tools(gpu, cache)?.compile(gpu, &cache.layouts, kinds)
+    }
+    fn tools(&mut self, gpu: &Gpu, cache: &Resources) -> Result<&mut Tools> {
+        if self.tools.is_none() {
+            self.tools = Some(Tools::new(gpu, &cache.shaders)?);
+        }
+        Ok(self.tools.as_mut().expect("made above"))
+    }
     /// Everything that a picture needs. It is what follows from the scene, unless `is_patient`.
     pub fn follow(
         &mut self,
@@ -528,12 +550,9 @@ impl Baker {
         let from = &From { scene, env: &view.environment, wanted, pass };
         let still = Still::new(scene, wanted);
         (self.nodes, self.unused) = (still.nodes, 0);
-        if self.tools.is_none() {
-            self.tools = Some(Tools::new(gpu, &cache.shaders)?);
-        }
+        let text = self.tools(gpu, cache)?.text;
         if self.stamp != Some(still.stamp) {
             let (programs, shaders) = (&mut cache.programs, &cache.shaders);
-            let text = self.tools.as_ref().map_or(0, |tools| tools.text);
             let name = self.names.of(scene, wanted, text, |shader| programs.hash(gpu, shaders, shader))?;
             let key = format!("{}-{name}", wanted.name());
             if self.bake.as_ref().is_some_and(|bake| bake.key == key) {
@@ -582,7 +601,13 @@ impl Baker {
     }
 
     /// The sum of all light, for the colors of this picture.
-    fn shine(&mut self, gpu: &Gpu, from: &From, lamps: &[(Pose, crate::Light)], cache: &mut Resources) -> Result<()> {
+    fn shine(
+        &mut self,
+        gpu: &Gpu,
+        from: &From,
+        lamps: &[(Pose, crate::Light, f64)],
+        cache: &mut Resources,
+    ) -> Result<()> {
         let &From { env, wanted, .. } = from;
         let Some(bake) = &mut self.bake else {
             // Nothing is known yet, so it is as light as outside.
@@ -595,7 +620,8 @@ impl Baker {
             self.colors.is_empty() || self.colors.len() == colors.len() && self.colors.iter().zip(&colors).all(is_same);
         // The first time also the lamps that are off, so that nobody waits when they go on.
         let is_first = bake.sums.is_empty();
-        let on = |(pose, light): &(Pose, crate::Light)| (*pose, crate::Light { energy: 1., ..*light });
+        let on =
+            |(pose, light, near): &(Pose, crate::Light, f64)| (*pose, crate::Light { energy: 1., ..*light }, *near);
         let others = is_first.then(|| sources(env, &lamps.iter().map(on).collect::<Vec<_>>(), &bake.plan, wanted));
         let mut missing: Vec<Source> = Vec::new();
         for (source, _) in colors.iter().chain(others.iter().flatten()) {

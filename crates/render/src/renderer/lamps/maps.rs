@@ -228,6 +228,8 @@ pub struct Maps {
     atlas: Atlas,
     pub maps: Vec<Map>,
     level: u32,
+    /// The lamps of the last picture without a budget, in the order in which they got their places, with the size of those.
+    places: Option<Vec<(NodeId, u32, usize)>>,
     picture: u64,
     /// For how many pictures a map has asked in vain for a larger place.
     cramped: u32,
@@ -236,7 +238,7 @@ pub struct Maps {
 impl Maps {
     /// `edge` is a power of two.
     pub fn new(edge: u32) -> Self {
-        Self { edge, atlas: Atlas::new(edge), maps: vec![], level: 0, picture: 0, cramped: 0, last: None }
+        Self { edge, atlas: Atlas::new(edge), maps: vec![], level: 0, places: None, picture: 0, cramped: 0, last: None }
     }
     pub fn edge(&self) -> u32 {
         self.edge
@@ -319,9 +321,12 @@ impl Maps {
     }
 
     /// Give each lamp its maps and list those to draw. `budget` limits how many of them may only
-    /// be late. The lamps must be different ones.
+    /// be late. Without one the maps follow from the lamps of this picture alone, whatever was
+    /// drawn before. The lamps must be different ones.
     pub fn choose(&mut self, wanted: &mut [Wanted], camera: &Frustum, budget: Option<u32>) -> Vec<Job> {
         self.picture += 1;
+        let afresh = budget.is_none();
+        let same = |a: &Shape, b: &Shape| if afresh { a == b } else { a.same(b) };
         if let Some((lost, faces)) = self.last.take()
             && lost.load(Ordering::Acquire)
         {
@@ -334,7 +339,7 @@ impl Maps {
         self.maps.retain(|m| m.size != 0);
         self.maps.iter_mut().for_each(|m| m.drawn = 0);
         let known: Vec<Option<usize>> = wanted.iter().map(|w| self.find(w.node)).collect();
-        self.sizes(wanted, &known);
+        self.sizes(wanted, &known, afresh);
 
         // The largest in the picture come first.
         let mut order: Vec<usize> = (0..wanted.len()).filter(|&i| wanted[i].strength.is_ok()).collect();
@@ -343,6 +348,13 @@ impl Maps {
             .iter()
             .map(|w| if w.strength.is_ok() { w.shape.seen(camera, w.shape.half(w.size())) } else { 0 })
             .collect();
+        let place = |&i: &usize| (wanted[i].node, wanted[i].tile, wanted[i].shape.faces());
+        let places = afresh.then(|| order.iter().map(place).collect());
+        let is_known = self.places == places;
+        self.places = places;
+        if afresh && !is_known {
+            return self.pack(wanted, &order, &seen);
+        }
         for &i in &order {
             if let Some(m) = known[i] {
                 self.maps[m].used = self.picture;
@@ -392,7 +404,7 @@ impl Maps {
             };
             let m = &mut self.maps[index];
             let any = |kind| (0..6).any(|f| mask >> f & 1 != 0 && m.faces[f] == kind);
-            let changed = !m.shape.same(&w.shape) || m.size != w.size();
+            let changed = !same(&m.shape, &w.shape) || m.size != w.size();
             if any(Face::Void) {
                 if changed {
                     self.resize(index, w);
@@ -413,7 +425,7 @@ impl Maps {
                 self.maps[index].waited += 1;
                 continue;
             }
-            let moved = !self.maps[index].shape.same(&w.shape);
+            let moved = !same(&self.maps[index].shape, &w.shape);
             let resized = self.maps[index].size != w.size() && self.resize(index, w);
             cramped |= self.maps[index].tile < w.tile;
             self.draw(index, w.shape, seen[i], moved || resized, &mut jobs);
@@ -424,8 +436,9 @@ impl Maps {
         }
         jobs
     }
-    /// Choose the size of every map so that all fit, or refuse those that come last.
-    fn sizes(&mut self, wanted: &mut [Wanted], known: &[Option<usize>]) {
+    /// Choose the size of every map so that all fit, or refuse those that come last. If not `afresh`, the maps that are in
+    /// use keep theirs for a while.
+    fn sizes(&mut self, wanted: &mut [Wanted], known: &[Option<usize>], afresh: bool) {
         for w in &mut *wanted {
             let strength = smooth(SMALL[0], SMALL[1], w.pixels);
             w.strength = if strength > 0. { Ok(strength) } else { Err(Refusal::TooSmall) };
@@ -434,14 +447,14 @@ impl Maps {
         let size = |w: &Wanted, map: Option<usize>, level: u32| {
             let texels = w.pixels * (-f64::from(level) / 4.).exp2();
             let largest = w.most.next_power_of_two().min(edge / 2).max(TILE);
-            nearest(texels, map.map(|m| self.maps[m].tile)).clamp(TILE, largest)
+            nearest(texels, map.filter(|_| !afresh).map(|m| self.maps[m].tile)).clamp(TILE, largest)
         };
         let space = f64::from(edge).powi(2);
         let area = |level: u32| -> f64 {
             let some = wanted.iter().zip(known).filter(|(w, _)| w.strength.is_ok());
             some.map(|(w, m)| w.shape.faces() as f64 * f64::from(size(w, *m, level)).powi(2)).sum()
         };
-        let mut level = self.level;
+        let mut level = if afresh { 0 } else { self.level };
         while level < LEVELS && area(level) > space {
             level += 1;
         }
@@ -654,6 +667,24 @@ mod tests {
         assert_eq!(again, jobs);
         maps.sent(&again)();
         assert!(maps.choose(&mut make(), &eye, None).is_empty());
+    }
+    #[test]
+    fn maps_without_a_budget_follow_from_their_lamps() {
+        let ids = nodes(9);
+        let eye = camera([0.; 3]);
+        let list =
+            |pixels: f64| wanted(&ids, |i| omni([i as f64 * 4. - 16., 0., -20.], 8.), |i| pixels + 40. * i as f64);
+        let seen = |maps: &Maps| -> Vec<_> { maps.maps.iter().map(|m| (m.node, m.shape, m.size, m.corners)).collect() };
+        let mut fresh = Maps::new(2048);
+        let jobs = fresh.choose(&mut list(300.), &eye, None);
+        // Larger ones, smaller ones and those of a window came before.
+        for (pixels, budget) in [(900., None), (170., None), (500., Some(64))] {
+            let mut maps = Maps::new(2048);
+            maps.choose(&mut list(pixels), &eye, budget);
+            assert_eq!(maps.choose(&mut list(300.), &eye, None), jobs);
+            assert_eq!(seen(&maps), seen(&fresh), "after {pixels}");
+            assert!(maps.choose(&mut list(301.), &eye, None).is_empty(), "nothing has changed");
+        }
     }
     #[test]
     fn smoke_counts_only_for_lamps_that_it_reaches() {

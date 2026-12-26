@@ -73,14 +73,22 @@ pub fn settle(world: &mut World, base: &Base) {
 
 /// Whether the physics or a walk decides where it goes.
 pub fn moves(world: &World, entity: Entity) -> bool {
+    goes(world, entity, true)
+}
+/// The same without what only the code moves, such as a platform.
+pub fn falls(world: &World, entity: Entity) -> bool {
+    goes(world, entity, false)
+}
+fn goes(world: &World, entity: Entity, by_code: bool) -> bool {
     #[cfg(feature = "physics")]
     {
         use crate::physics::{Body, BodyKind, Character};
-        world.has::<Character>(entity) || world.get::<Body>(entity).is_some_and(|body| body.kind != BodyKind::Fixed)
+        let goes = |body: &Body| body.kind == BodyKind::Dynamic || by_code && body.kind == BodyKind::Kinematic;
+        world.has::<Character>(entity) || world.get::<Body>(entity).is_some_and(goes)
     }
     #[cfg(not(feature = "physics"))]
     {
-        let _ = (world, entity);
+        let _ = (world, entity, by_code);
         false
     }
 }

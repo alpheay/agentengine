@@ -9,6 +9,11 @@ A probe is a point that knows how much light comes to it from each side. A surfa
 around it, and takes that in place of `ambient`. In a game that is the component `probes`, see `agentengine describe
 probes`. `None` is the default and costs nothing: no pipeline, no pass, no byte of the pictures.
 
+One grid and several are two kinds of view. `Renderer::load` and `preload_with` make all pipelines for the kinds that they
+are given, also those of a bake. A game does not load in advance: without a cache of the system the first picture of a
+window with probes waits for its pipelines, 0.8 s on an M5 Pro, as the first one with `air` does. A small grid in the scene
+of the title takes that to the start.
+
 ## What is worked out, and when
 
 1. **What each probe sees.** The solid scene is drawn from every probe into six pictures of 16 x 16: color, normal, own
@@ -72,6 +77,14 @@ still does, up to a `roughness` of 0.3, as light from everywhere shows no shapes
 - Every room needs a probe that sees it, and a corner that none sees is black. Three along each side of a room are good.
 - What a probe sees ends in steps of about 15 cm, as coarse as its small pictures, for example on a wall beside the end
   of a roof. A smaller `spacing` makes them smaller and weaker.
+- The light of a grid goes over into that of outside within half a cell beyond it. What faces away from the grid has the
+  light of outside at once. So let a grid end in the outer walls. The ground before an open door still has a little of
+  the light within, up to half a cell far.
+- As in the picture, nothing nearer to a lamp than a 64th of its range stops its light, or than `LampShadow::near`. With a
+  range of 12 m that is 19 cm: a lamp that is nearer to a wall than that also lights the room behind.
+- Through a gap that is narrower than a tenth of the way to a lamp comes less than two thirds of its light, and through a
+  very narrow one nothing. With a range above 15 m that begins at a twentieth. A lamp more than 100 m away can light a
+  corner of a closed house a little.
 - Light is smooth: a probe tells from which side most of it comes, not that a small window throws a sharp patch. The
   shadows of the sun and the lamps are as sharp as before, they are not in the probes. Only what they throw back is.
 - What blends, assemblies (`Assembly`), figures and shaders that read the scene behind them throw no light back. A shader

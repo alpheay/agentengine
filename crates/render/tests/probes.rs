@@ -351,7 +351,8 @@ fn a_file_has_the_same_light_and_a_broken_one_none() -> Result<()> {
     third.renderer.keep_probes(Some(Box::new(files.clone())));
     assert_eq!(third.draw(&moved.scene, &view)?, wanted);
     assert_eq!((third.report().bakes, third.report().lit), (0, 1));
-    for change in [|bytes: &mut Vec<u8>| bytes.truncate(1000), |bytes: &mut Vec<u8>| bytes[0] = 0] {
+    let a_light = |bytes: &mut Vec<u8>| *bytes.iter_mut().rev().nth(20).unwrap() ^= 1;
+    for change in [|bytes: &mut Vec<u8>| bytes.truncate(1000), |bytes: &mut Vec<u8>| bytes[0] = 0, a_light] {
         files.0.lock().unwrap().values_mut().for_each(change);
         let mut stage = Stage::new()?;
         stage.renderer.keep_probes(Some(Box::new(files.clone())));
@@ -391,8 +392,8 @@ fn a_file_has_a_lamp_only_where_it_rests() -> Result<()> {
         assert_eq!((size(), stage.report().lit), (first, lit + u64::from(i)));
     }
     stage.draw(&rooms.scene, &own)?;
-    // Twelve words for the lamp, and as many for each probe.
-    assert_eq!(size(), first + 48 * (1 + stage.report().probes.len()));
+    // Thirteen words for the lamp, and twelve for each probe.
+    assert_eq!(size(), first + 4 * (13 + 12 * stage.report().probes.len()));
     Ok(())
 }
 
@@ -539,5 +540,89 @@ fn a_view_without_probes_has_no_report_of_others() -> Result<()> {
     without.environment.probes = Some(Arc::new(Probes::default()));
     let fault = stage.draw(&own.scene, &without).unwrap_err();
     assert!(fault.fix.contains("ProbeGrid"), "{fault}");
+    Ok(())
+}
+
+/// The shadows of a lamp begin some way from it. Without that the probes would have light that its own shadows stop.
+#[test]
+fn a_lamp_at_a_wall_does_not_shine_through_it() -> Result<()> {
+    let mut stage = Stage::new()?;
+    let mut own = rooms(false, 0.)?;
+    own.scene[own.lamp].transform = at(-0.25, 1.8, 0.3);
+    own.scene[own.lamp].casts = Some(LampShadow { near: 0.02, ..Default::default() });
+    let mut dark = view([3., 1.5, 0.], [0., 1.5, 0.], 0., probes(1.));
+    dark.environment.ambient_energy = 0.;
+    assert_eq!(most(&stage.draw(&own.scene, &dark)?), 0);
+    let mut bright = view([-3., 1.5, 0.], [0., 1.5, 0.], 0., probes(1.));
+    bright.environment.ambient_energy = 0.;
+    assert!(mean(&stage.draw(&own.scene, &bright)?) > 60.);
+    Ok(())
+}
+
+/// Within the house is a light that shines out through a door. The wall around that is as bright as elsewhere.
+#[test]
+fn the_wall_around_a_door_has_the_light_of_outside() -> Result<()> {
+    let mut stage = Stage::new()?;
+    for (spacing, energy) in [(1.5, 1.), (2., 1.), (1.1, 0.1)] {
+        let mut scene = Scene::new();
+        // It is open towards +z, for x from -0.5 to 0.5, and the box ends where the house does.
+        for (low, high) in [
+            ([-3., -0.2, -2.], [3., 0., 2.]),
+            ([-3., 3., -2.], [3., 3.2, 2.]),
+            ([-3., 0., -2.], [3., 3., -1.8]),
+            ([-3., 0., -1.8], [-2.8, 3., 1.8]),
+            ([2.8, 0., -1.8], [3., 3., 1.8]),
+            ([-3., 0., 1.8], [-0.5, 3., 2.]),
+            ([0.5, 0., 1.8], [3., 3., 2.]),
+        ] {
+            scene.add(block(low, high, white())?);
+        }
+        let grid = ProbeGrid { center: Vec3::new(0., 1.5, 0.), size: Vec3::new(6., 3.4, 4.), spacing };
+        let lit = Probes { grids: vec![grid], ..Default::default() };
+        // 2.4 m of the wall, from 2 cm beside the door on.
+        let mut view = view([1.42, 1.5, 6.], [1.42, 1.5, 0.], 0., Some(Arc::new(lit)));
+        view.projection = Projection::Orthographic { height: 1.2 };
+        view.environment.ambient_energy = energy;
+        let picture = stage.draw(&scene, &view)?;
+        let rows = picture.chunks(SIZE[0] as usize);
+        let (low, high) = rows.flat_map(|row| &row[6..180]).fold((255, 0), |(a, b), p| (p[1].min(a), p[1].max(b)));
+        assert!(low > 0 && high - low <= 3, "from {low} to {high} with {spacing} m and {energy}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_loaded_renderer_makes_no_pipeline_for_probes_in_play() -> Result<()> {
+    let own = rooms(true, 0.)?;
+    let view = view([-3.5, 1.5, 0.], [0., 1.5, 0.], 0., probes(1.));
+    let (mut registry, files) = (Shaders::default(), Files::default());
+    registry.load::<Standard>("")?;
+    // By its scene or by a list, with an empty store and from a file, and after an edit of a shader.
+    for (by_scene, again) in [(true, false), (false, false), (true, true), (false, true)] {
+        let Stage { gpu, mut graph, mut renderer } = Stage::new()?;
+        renderer.keep_probes(Some(Box::new(files.clone())));
+        if by_scene {
+            renderer.load(&gpu, &own.scene, &view)?;
+        } else {
+            let quality = Quality { size: SIZE, samples: 1, shadow_size: 64, ..Default::default() };
+            renderer
+                .preload_with(&gpu, &[Preload { shaders: &registry, quality, scenes: vec![(&own.scene, &view)] }])?;
+        }
+        renderer.finish_loading();
+        if again {
+            renderer.reload(&gpu, &own.scene, &view)?;
+        }
+        let made = gpu.pipelines_made();
+        renderer.draw(&gpu, &mut graph, &own.scene, &view)?.0.wait(&gpu)?;
+        assert_eq!(renderer.probes().unwrap().bakes, u64::from(by_scene && !again));
+        assert_eq!(gpu.pipelines_made(), made, "by its scene {by_scene}, again {again}");
+        // Two grids have other pipelines than one.
+        let grid = ProbeGrid { center: Vec3::ZERO, size: Vec3::splat(4.), spacing: 1. };
+        let two = Probes { grids: vec![grid; 2], ..Default::default() };
+        let mut other = view.clone();
+        other.environment.probes = Some(Arc::new(two));
+        let fault = renderer.draw(&gpu, &mut graph, &own.scene, &other).map(|_| ()).unwrap_err();
+        assert!(fault.cause.contains("probe grids"), "{fault}");
+    }
     Ok(())
 }

@@ -17,7 +17,8 @@ impl Game for House {
     const NAME: &str = "house";
     type Command = ();
     fn new(start: &mut Start) -> Result<Self> {
-        Ok(Self { world: start.world(), page: String::new() })
+        let world = if start.scene.is_some() { start.load("")? } else { start.world() };
+        Ok(Self { world, page: String::new() })
     }
     fn step(&mut self, _: &mut Step<()>) {}
     fn draw(&self, frame: &mut crate::Frame) {
@@ -244,40 +245,79 @@ fn a_box_that_moves_is_named_and_a_lamp_far_from_it_is_not() {
 #[test]
 fn players_get_the_light_of_what_is_there_now() {
     let root = tempfile::tempdir().unwrap();
-    let scenes = root.path().join("assets/scenes");
-    std::fs::create_dir_all(&scenes).unwrap();
+    let folder = root.path().join("assets/scenes");
+    std::fs::create_dir_all(&folder).unwrap();
     for (name, probes) in [("cellar", "{ spacing = 1 }"), ("mill", "{ spacing = 2 }"), ("field", "")] {
         let own = if probes.is_empty() { String::new() } else { format!("probes = {probes}\n") };
-        std::fs::write(scenes.join(format!("{name}.toml")), format!("[entities.light]\n{own}")).unwrap();
+        std::fs::write(folder.join(format!("{name}.toml")), format!("[entities.light]\n{own}")).unwrap();
     }
     let base = Base::open::<House>(root.path()).unwrap();
-    assert_eq!(without_light(&base, &current(root.path())), ["cellar", "mill"]);
+    let lit = scenes(&base);
+    let without_light = || -> Vec<&str> {
+        let files = current(root.path());
+        lit.iter().filter(|(_, boxes)| !has_light(boxes, &files)).map(|(scene, _)| scene.as_str()).collect()
+    };
+    assert_eq!(without_light(), ["cellar", "mill"]);
 
     let store = Kept::new(root.path());
     let grid = |spacing| ProbeGrid { center: Vec3::ZERO, size: Probes::default().size, spacing };
     let boxes = |spacing| render::Probes { grids: vec![grid(spacing)], layers: LAYER, above: 1.14, below: 0.3 }.name();
     let (cellar, mill) = (boxes(1.), boxes(2.));
-    // The house in the cellar was built in many steps. That does not push the other one out.
-    let at = |seconds: i64| {
-        let now = SystemTime::now();
-        let past = std::time::Duration::from_secs(seconds.unsigned_abs());
-        if seconds < 0 { now - past } else { now + past }
+    // So many seconds ago.
+    let touch = |file: &Path, ago: u64| {
+        let file = std::fs::File::options().create(true).append(true).open(file).unwrap();
+        file.set_modified(SystemTime::now() - std::time::Duration::from_secs(ago)).unwrap();
     };
-    let used = |name: &str, when: i64| {
+    let edit = |name: &str, ago| touch(&root.path().join("assets").join(name), ago);
+    let used = |name: &str, ago| {
         store.save(name, b"light");
-        let file = std::fs::File::options().append(true).open(store.file(name).unwrap()).unwrap();
-        file.set_modified(at(when)).unwrap();
+        touch(&store.file(name).unwrap(), ago);
     };
-    used(&format!("{mill}-1"), -900);
-    (0..30).for_each(|i| used(&format!("{cellar}-{i}"), i - 800));
     let names = || -> Vec<String> {
         current(root.path()).iter().map(|file| file.file_stem().unwrap().to_string_lossy().into_owned()).collect()
     };
+    ["cellar", "mill", "field"].iter().for_each(|name| edit(&format!("scenes/{name}.toml"), 5000));
+    // The house in the cellar was built in many steps. That does not push the other one out.
+    used(&format!("{mill}-1"), 9000);
+    (0..30).for_each(|i| used(&format!("{cellar}-{i}"), 8000 - i));
     assert_eq!(files(&below(root.path())).len(), 5);
     assert_eq!(names(), [format!("{cellar}-29"), format!("{mill}-1")]);
-    assert_eq!(without_light(&base, &current(root.path())), [""; 0]);
+    assert_eq!(without_light(), [""; 0]);
     // The door is open and shut, after the last edit.
-    used(&format!("{cellar}-shut"), 10);
-    used(&format!("{cellar}-open"), 20);
-    assert_eq!(names(), [format!("{cellar}-open"), format!("{cellar}-shut"), format!("{mill}-1")]);
+    used(&format!("{cellar}-shut"), 4000);
+    used(&format!("{cellar}-open"), 3900);
+    let both = [format!("{cellar}-open"), format!("{cellar}-shut"), format!("{mill}-1")];
+    assert_eq!(names(), both);
+    // What nobody sees does not make them old.
+    ["icon.png", "step.ogg", ".DS_Store"].iter().for_each(|name| edit(name, 3000));
+    assert_eq!(names(), both);
+    // Three doors have eight ways to be open or shut.
+    (0..8).for_each(|i| used(&format!("{cellar}-door{i}"), 2000 - i));
+    assert_eq!(names().iter().filter(|name| name.contains("door")).count(), 8);
+    // Before the next edit there is a limit too, and it is not the other scene that goes.
+    (0..60).for_each(|i| used(&format!("{cellar}-wall{i}"), 1000 - i));
+    assert!(files(&below(root.path())).len() == FILES && names().contains(&format!("{mill}-1")));
+    edit("wall.png", 500);
+    used(&format!("{cellar}-new"), 100);
+    assert_eq!(files(&below(root.path())).len(), SAME + 1);
+    assert_eq!(names(), [format!("{cellar}-new"), format!("{mill}-1")]);
+}
+
+/// Somebody has changed the code since the last picture, so that light is of other walls.
+#[test]
+fn an_export_has_the_light_of_the_walls_that_are_there() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(root.path().join("assets/scenes")).unwrap();
+    let cellar = "[entities.light]\nprobes = { spacing = 4 }\n[entities.wall]\nmesh.box.size = [4, 3, 0.2]\n\
+                  material.color = \"red\"\n[entities.eye]\nat = [0, 1, 5]\ncamera = {}\n";
+    std::fs::write(root.path().join("assets/scenes/cellar.toml"), cellar).unwrap();
+    let lit = scenes(&Base::open::<House>(root.path()).unwrap());
+    let old = format!("{}-old", lit[0].1);
+    Kept::new(root.path()).save(&old, b"light");
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    let lost = ("nowhere".to_owned(), String::new());
+    let undrawn = crate::export::light::<House>(root.path(), vec![lost, lit[0].clone()]);
+    assert!(undrawn.len() == 1 && undrawn[0].0 == "nowhere", "{undrawn:?}");
+    let newest = &current(root.path())[0];
+    assert!(boxes_of(newest) == lit[0].1 && newest.file_stem().unwrap().to_string_lossy() != old, "{newest:?}");
 }

@@ -156,8 +156,15 @@ Too dark: a room in which no point lies gets nothing, so make the `spacing` smal
 `shot --overlay probes` shows every point in its light, and red those within something solid. `stats` tells how many
 there are and what they cost. The brightness of the lamps is what counts: with bounces a room needs less of `sky.ambient`,
 which only comes in through windows and doors now, and more of its lamps.
-What was worked out lies in `.x/probes` for the next start. `--export` gives the players what was used since the last change
-in `assets`, so take a `shot` of each scene before, and says which scenes have nothing there.
+Too bright: a lamp nearer to a wall or a roof than a 64th of its `range` shines through it, 15 cm with 10 m. Hang it lower.
+Before an open door the ground outside has some of the light within, up to half a `spacing` far.
+
+What was worked out lies in `.x/probes` for the next start: up to 48 files, one for each scene and for each way in which
+its doors are open or shut. `--export` draws every scene with `probes` as it begins and gives the players that light, and
+all that was used since the last change in `assets`. So for doors take a `shot` of each state before. A scene that cannot
+be drawn is named.
+The first picture with `probes` that a player ever sees comes up to a second late, as the first with `sky.air` does. If that
+hurts, give the scene of the title a small box too.
 ";
 const DECALS: &str = "\
 Signs and marks on whatever is there: `assets/decals/paint.toml` is the decal `paint` of `step.decal`.

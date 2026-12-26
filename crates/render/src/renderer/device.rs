@@ -486,7 +486,7 @@ impl Renderer {
     pub fn load(&mut self, gpu: &Gpu, scene: &Scene, view: &View) -> Result<()> {
         let i = self.prepare(gpu, scene, view).map_err(|e| gpu.failure(e))?;
         self.slots[i].loaded = true;
-        Ok(())
+        self.baker.load(gpu, &self.resources).map_err(|e| gpu.failure(e))
     }
     /// Compile the registry from this renderer's WGSL directory at the current sample count.
     pub fn preload(&mut self, gpu: &Gpu, shaders: &crate::Shaders) -> Result<()> {

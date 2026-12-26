@@ -227,12 +227,14 @@ pub fn show(report: &ProbeReport, eye: &Eye, size: [u32; 2], canvas: &mut Canvas
 /// Their light in files, so that the next start has it at once.
 pub struct Kept {
     folder: Option<PathBuf>,
+    assets: PathBuf,
 }
 impl Kept {
     /// Of a game in this folder. The program for players has them beside its pack.
     pub fn new(root: &Path) -> Self {
         let is_packaged = cfg!(feature = "packaged");
-        Self { folder: if is_packaged { crate::args::beside().map(|own| own.join(FOLDER)) } else { Some(below(root)) } }
+        let folder = if is_packaged { crate::args::beside().map(|own| own.join(FOLDER)) } else { Some(below(root)) };
+        Self { folder, assets: root.join("assets") }
     }
     fn file(&self, name: &str) -> Option<PathBuf> {
         Some(self.folder.as_ref()?.join(format!("{name}.bake")))
@@ -243,9 +245,10 @@ pub fn below(root: &Path) -> PathBuf {
     root.join(".x").join(FOLDER)
 }
 pub const FOLDER: &str = "probes";
-/// So many files are kept for the same boxes and in all, those that were used last. Each edit of a wall makes another one.
-const SAME: usize = 4;
+/// So many files are kept, those that were used last. Each edit of a wall makes another one, and so does each door that is
+/// open or shut. Of those from before the last change in `assets` only so many stay for the same boxes.
 const FILES: usize = 48;
+const SAME: usize = 4;
 
 impl ProbeStore for Kept {
     fn load(&self, name: &str) -> Option<Vec<u8>> {
@@ -270,8 +273,11 @@ impl ProbeStore for Kept {
         if std::fs::write(&new, bytes).and_then(|()| std::fs::rename(&new, file)).is_err() {
             let _ = std::fs::remove_file(&new);
         }
-        for (at, (nth, _, file)) in files(folder).into_iter().enumerate() {
-            if nth >= SAME || at >= FILES {
+        let changed = changed(&self.assets);
+        // A wall that is moved about for an hour does not push the other scenes out.
+        let (first, more): (Vec<_>, Vec<_>) = files(folder).into_iter().partition(|(nth, ..)| *nth < SAME);
+        for (at, (nth, used, file)) in first.into_iter().chain(more).enumerate() {
+            if at >= FILES || nth >= SAME && used <= changed {
                 let _ = std::fs::remove_file(file);
             }
         }
@@ -301,33 +307,42 @@ fn boxes_of(file: &Path) -> String {
 /// The files that players need. For the same boxes that is the one that was used last, and all that were used since a file of
 /// the game has changed, as a door can be open and shut. The others are of walls that are no more.
 pub fn current(root: &Path) -> Vec<PathBuf> {
-    let mut changed = SystemTime::UNIX_EPOCH;
-    each_file(&root.join("assets"), &mut |data| changed = changed.max(data.modified().unwrap_or(changed)));
+    let changed = changed(&root.join("assets"));
     let all = files(&below(root)).into_iter();
     all.filter(|(nth, used, _)| *nth == 0 || *used > changed).map(|(.., file)| file).collect()
 }
-fn each_file(folder: &Path, visit: &mut dyn FnMut(&std::fs::Metadata)) {
+/// When a file of the game has changed that says how a scene looks.
+fn changed(folder: &Path) -> SystemTime {
+    let mut last = SystemTime::UNIX_EPOCH;
     for item in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+        let (path, name) = (item.path(), item.file_name());
+        let ending = path.extension().and_then(|own| own.to_str()).unwrap_or_default();
+        // The icon of the program, what one hears, letters, and what a system leaves everywhere.
+        let shows_nothing = name == "icon.png"
+            || ["wav", "ogg", "qoa", "ttf", "otf"].contains(&ending)
+            || name.to_string_lossy().starts_with('.');
         match item.metadata() {
-            Ok(data) if data.is_dir() => each_file(&item.path(), visit),
-            Ok(data) => visit(&data),
+            _ if shows_nothing => {}
+            Ok(data) if data.is_dir() => last = last.max(changed(&path)),
+            Ok(data) => last = last.max(data.modified().unwrap_or(last)),
             Err(_) => {}
         }
     }
+    last
 }
-/// The scenes with probes whose light is in none of these files. Boxes that only the code makes are not known here.
-pub fn without_light(base: &Base, files: &[PathBuf]) -> Vec<String> {
-    let known: Vec<String> = files.iter().map(|file| boxes_of(file)).collect();
+/// The scenes with probes, each with the name of its boxes. Boxes that only the code makes are not known here.
+pub fn scenes(base: &Base) -> Vec<(String, String)> {
     let parts = base.scenes.included();
-    let lacks = |scene: &&str| {
-        if parts.contains(scene) {
-            return false;
-        }
+    let boxes = |scene: &str| {
         let mut world = World::with_types((*base.types).clone());
         // What is wrong in a scene was told before.
         let _ = base.scenes.load(&mut world, scene);
-        let boxes = wanted(&world, &Places::default(), 1., &mut Vec::new());
-        boxes.is_some_and(|boxes| !known.contains(&boxes.name()))
+        let boxes = wanted(&world, &Places::default(), 1., &mut Vec::new())?;
+        Some((scene.to_owned(), boxes.name()))
     };
-    base.scenes.scenes().filter(lacks).map(str::to_owned).collect()
+    base.scenes.scenes().filter(|scene| !parts.contains(scene)).filter_map(boxes).collect()
+}
+/// Whether one of these files has light for boxes of this name.
+pub fn has_light(boxes: &str, files: &[PathBuf]) -> bool {
+    files.iter().any(|file| boxes_of(file) == boxes)
 }

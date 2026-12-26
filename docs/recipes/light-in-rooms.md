@@ -44,6 +44,7 @@ light = { color = "#ffd9a0", energy = 8, range = 9, shadow = true }
 - A lamp that flickers or goes out is right in the same picture. A door that the code turns gets `movable = {}`: it takes
   the light, and the walls do not ask where it is.
 - A thin wall holds the light back. A room needs a point of the grid in it, better three along each side.
+- Hang a lamp further from walls and roofs than a 64th of its `range`, or its light goes through them.
 - Too dark? `shot --overlay probes` shows each point in its light, and red those within a wall. Give the lamps more
   `energy`, or the sky a `tone`, which keeps the bright side from ending at white.
 

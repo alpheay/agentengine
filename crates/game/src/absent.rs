@@ -445,12 +445,25 @@ material = { color = \"red\", texture = \"bricks.png\" }
             ("material = { color = \"red\", shadows = false }", "shadow"),
             ("scatter = { model = \"models/urn.glb\", area = [10, 10] }", "models"),
             ("sky = { mood = \"day\", shadow = true }", "shadows"),
-            ("camera = { fog = 50 }", "fov"),
         ] {
             let folder = folder(&[("scenes/yard.toml", &format!("[entities.a]\n{line}\n"))]);
             let base = Base::open::<Empty>(folder.path()).unwrap();
             let all = mistakes::<Empty>(&base).0;
             assert!(all[0].fix.starts_with(&format!("did you mean `{near}`? `")), "{line}: {}", all[0]);
+        }
+    }
+    /// A name that is right elsewhere is no slip, however short it is.
+    #[test]
+    fn a_field_in_the_wrong_component_gets_the_line_to_write() {
+        for (line, fix) in [
+            ("rig = { fov = 60 }", "it is a field of camera: write `camera = { fov = 60 }`"),
+            ("camera = { fog = 50 }", "it is a field of sky: write `sky = { fog = 50 }`"),
+            ("bloom = 0.4", "it is a field of sky: write `sky = { bloom = 0.4 }`"),
+        ] {
+            let folder = folder(&[("scenes/yard.toml", &format!("[entities.a]\n{line}\n"))]);
+            let base = Base::open::<Empty>(folder.path()).unwrap();
+            let all = mistakes::<Empty>(&base).0;
+            assert!(all[0].fix.starts_with(fix), "{line}: {}", all[0]);
         }
     }
 

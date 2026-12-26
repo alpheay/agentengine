@@ -118,8 +118,7 @@ impl Types {
         self.parts.get(name)
     }
     /// Advice for a name that is no field of `component`, but one of another: somebody has put it into the wrong one. `own`
-    /// is the advice without that. It stays if nobody has such a field, or too many do, and it comes first if it knows a
-    /// name that is spelled almost like this one.
+    /// is the advice without that. It stays if nobody has such a field, or too many do, and it comes first for a slip.
     pub fn elsewhere(&self, component: &str, field: &str, value: &str, own: String) -> String {
         let mut shapes = Shapes::default();
         let types = self.shapes(&mut shapes);
@@ -135,10 +134,13 @@ impl Types {
         let owners: Vec<&str> = owners.map(|(name, _)| *name).take(4).collect();
         let Some(first) = owners.first().filter(|_| owners.len() < 4) else { return own };
         let all = owners.join(" and ");
-        if own.starts_with("did you mean") {
-            return format!("{own} `{field}` is a field of {all}");
+        let near = own.strip_prefix("did you mean `").and_then(|rest| rest.split('`').next());
+        let write = format!("it is a field of {all}: write `{first} = {{ {field} = {value} }}`");
+        match near {
+            Some(near) if is_slip(field, near) => format!("{own} `{field}` is a field of {all}"),
+            Some(near) => format!("{write}. Or did you mean `{near}`?"),
+            None => write,
         }
-        format!("it is a field of {all}: write `{first} = {{ {field} = {value} }}`")
     }
     /// What to do about a name that does not exist.
     pub(crate) fn advice(&self, name: &str) -> String {
@@ -165,6 +167,12 @@ impl Types {
     pub fn shapes(&self, shapes: &mut Shapes) -> BTreeMap<&'static str, Shape> {
         self.parts.iter().map(|(name, kind)| (*name, (kind.shape)(shapes))).collect()
     }
+}
+
+/// Whether one is the other with a letter more, such as a plural. Any other name that fits elsewhere is hardly a slip.
+fn is_slip(one: &str, other: &str) -> bool {
+    let is_longer = |long: &str, short: &str| long.strip_prefix(short).is_some_and(|rest| rest.chars().count() == 1);
+    is_longer(one, other) || is_longer(other, one)
 }
 
 impl World {
