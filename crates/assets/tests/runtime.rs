@@ -313,13 +313,28 @@ fn a_model_waits_for_its_images() {
 
 /// A `.glb` file with nothing but a material and the image it uses.
 fn robot(colour: [u8; 4]) -> Vec<u8> {
-    let mut png = std::io::Cursor::new(Vec::new());
-    image::RgbaImage::from_pixel(1, 1, image::Rgba(colour)).write_to(&mut png, image::ImageFormat::Png).unwrap();
-    let mut data = png.into_inner();
+    let image = image::RgbaImage::from_pixel(1, 1, image::Rgba(colour));
+    wearing(&[("skin", image)], r#""pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}"#)
+}
+
+/// A `.glb` file with one material and its images.
+fn wearing(images: &[(&str, image::RgbaImage)], material: &str) -> Vec<u8> {
+    let (mut data, mut list, mut views, mut textures) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for (i, (name, image)) in images.iter().enumerate() {
+        let mut png = std::io::Cursor::new(Vec::new());
+        image.write_to(&mut png, image::ImageFormat::Png).unwrap();
+        let png = png.into_inner();
+        views.push(format!(r#"{{"buffer": 0, "byteOffset": {}, "byteLength": {}}}"#, data.len(), png.len()));
+        list.push(format!(r#"{{"name": "{name}", "bufferView": {i}}}"#));
+        textures.push(format!(r#"{{"source": {i}}}"#));
+        data.extend(png);
+    }
     let mut text = format!(
-        r#"{{"nodes": [{{"name": "robot"}}], "materials": [{{"pbrMetallicRoughness": {{"baseColorTexture": {{"index": 0}}}}}}],
-"textures": [{{"source": 0}}], "images": [{{"name": "skin", "bufferView": 0}}],
-"bufferViews": [{{"buffer": 0, "byteLength": {0}}}], "buffers": [{{"byteLength": {0}}}]}}"#,
+        r#"{{"nodes": [{{"name": "robot"}}], "materials": [{{{material}}}], "textures": [{}], "images": [{}],
+"bufferViews": [{}], "buffers": [{{"byteLength": {}}}]}}"#,
+        textures.join(", "),
+        list.join(", "),
+        views.join(", "),
         data.len()
     );
     text.push_str(&" ".repeat(text.len().next_multiple_of(4) - text.len()));
@@ -327,6 +342,43 @@ fn robot(colour: [u8; 4]) -> Vec<u8> {
     let number = |n: usize| (n as u32).to_le_bytes();
     let head = [number(2), number(28 + text.len() + data.len()), number(text.len())];
     [b"glTF", head.as_flattened(), b"JSON", text.as_bytes(), &number(data.len()), b"BIN\0", &data].concat()
+}
+
+#[test]
+fn large_images_inside_a_model_can_be_kept_in_blocks() {
+    let studio = Studio::new();
+    let soft = |x: u32, y: u32| image::Rgba([(x / 4) as u8, (y / 4) as u8, 200, 255]);
+    let noise = |x: u32, y: u32| {
+        let seed = x.wrapping_mul(73_856_093) ^ y.wrapping_mul(19_349_663);
+        image::Rgba([(seed >> 3) as u8, (seed >> 7) as u8, (seed >> 11) as u8, 255])
+    };
+    let images = [
+        ("color", image::RgbaImage::from_fn(512, 512, soft)),
+        (
+            "bumps",
+            image::RgbaImage::from_fn(512, 512, |x, y| image::Rgba([(x / 8 + 96) as u8, (y / 8 + 96) as u8, 250, 255])),
+        ),
+        ("small", image::RgbaImage::from_fn(256, 256, soft)),
+        ("noise", image::RgbaImage::from_fn(512, 512, noise)),
+    ];
+    let material = r#""normalTexture": {"index": 1}, "emissiveTexture": {"index": 2}, "occlusionTexture": {"index": 3},
+"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}"#;
+    studio.write("robot.glb", wearing(&images, material));
+    let formats = || {
+        assert_eq!(texts(&studio.cook()), Vec::<String>::new());
+        let assets = Assets::open(studio.out()).unwrap();
+        images.each_ref().map(|(name, _)| assets.get::<Texture>(&format!("robot.glb#{name}")).unwrap().format)
+    };
+    let plain = Format::Rgba8;
+    assert_eq!(formats(), [plain; 4]);
+    // Fine noise would suffer, and a small one saves nothing.
+    studio.write("assets.toml", "[[model]]\nfiles = [\"**/*.glb\"]\ncompress = true\n");
+    assert_eq!(formats(), [Format::Bc7, Format::Bc5, plain, plain]);
+    // The same rule is right for a game without such files, and one for a certain file is not.
+    std::fs::remove_file(studio.sources().join("robot.glb")).unwrap();
+    assert_eq!(texts(&studio.cook()), Vec::<String>::new());
+    studio.write("assets.toml", "[[model]]\nfiles = [\"robot.glb\"]\nlods = true\n");
+    assert!(texts(&studio.cook())[0].contains("no file matches `robot.glb`"));
 }
 
 #[test]

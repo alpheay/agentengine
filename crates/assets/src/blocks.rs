@@ -325,6 +325,10 @@ mod tests {
         assert!(error(Format::Bc7, width, height, &leaf, 4) < 40.);
         let wave = picture(|x, y| [0.5 + 0.3 * (x * 9.).sin(), 0.5 + 0.3 * (y * 7.).cos(), 1., 1.]);
         assert!(error(Format::Bc5, width, height, &wave, 2) < 12.);
+        // Every computer makes the same blocks. The pictures here come from products alone.
+        let made = [(Format::Bc7, &soft), (Format::Bc7, &leaf), (Format::Bc5, &soft)];
+        let made = made.map(|(format, picture)| encode(format, width, height, picture)).concat();
+        assert_eq!(&blake3::hash(&made).to_hex()[..16], "0fe945b0159a3b30");
         // A single color stays exactly as it is, and solid is solid.
         let plain = [200, 77, 31, 255].repeat(16);
         assert_eq!(decode(Format::Bc7, 4, 4, &encode(Format::Bc7, 4, 4, &plain))[..4], [201, 77, 31, 255]);

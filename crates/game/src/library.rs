@@ -435,6 +435,9 @@ impl Library {
     pub(crate) fn find<T: Asset>(&self, name: &str) -> Result<(String, Arc<T>)> {
         self.0.stock.find(name)
     }
+    pub(crate) fn assets(&self) -> Option<Assets> {
+        self.0.stock.assets()
+    }
     pub(crate) fn list(&self, kind: Kind, prefix: &str) -> Vec<String> {
         self.0.stock.assets().map(|assets| assets.list(kind, prefix)).unwrap_or_default()
     }

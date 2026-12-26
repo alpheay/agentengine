@@ -265,6 +265,18 @@ impl Model {
         }
     }
 
+    /// Put more corners after those there are.
+    pub(crate) fn add_corners(&mut self, corners: &[u32]) {
+        let end = self.ranges()[4].end;
+        let bytes: Vec<u8> = if self.wide {
+            corners.iter().flat_map(|c| c.to_le_bytes()).collect()
+        } else {
+            corners.iter().flat_map(|c| (*c as u16).to_le_bytes()).collect()
+        };
+        self.data.splice(end..end, bytes);
+        self.indices += corners.len() as u32;
+    }
+
     pub(crate) fn encode(mut self) -> Result<Vec<u8>> {
         let data = std::mem::take(&mut self.data);
         blob::pack(&self, data)

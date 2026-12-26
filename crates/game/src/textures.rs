@@ -22,11 +22,16 @@ fn check(file: &str, stored: &Stored) -> Result<()> {
 /// `dyes` are colors that change, see [`crate::dye`].
 pub fn convert(file: &str, stored: &Stored, dyes: &[crate::dye::Dye]) -> Result<Texture> {
     check(file, stored)?;
-    let mut bytes = stored.data().to_vec();
-    if !dyes.is_empty() {
-        crate::dye::dye(&mut bytes, dyes);
-    }
+    // Blocks have no texels to change, so a picture with other colors goes without them.
+    let bytes = if dyes.is_empty() {
+        stored.data().to_vec()
+    } else {
+        let mut texels = (0..stored.levels).flat_map(|level| stored.rgba(0, level)).collect::<Vec<u8>>();
+        crate::dye::dye(&mut texels, dyes);
+        texels
+    };
     let format = match stored.format {
+        _ if !dyes.is_empty() => Pixel::Rgba8,
         Format::Rgba8 => Pixel::Rgba8,
         Format::Bc3 => Pixel::Bc3,
         Format::Bc5 => Pixel::Bc5,

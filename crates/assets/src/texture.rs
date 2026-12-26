@@ -45,6 +45,10 @@ impl Format {
 /// can hold.
 pub(crate) const WIDEST: u32 = 16384;
 const MOST_LAYERS: u32 = 2048;
+/// From how many texels on an image inside a model is worth blocks. Smaller ones take less than 2 MB.
+const LARGE: usize = 512 * 512;
+/// The mean square by which its blocks may be off, of 255: a signal of 36 dB.
+const WORST: u64 = 16;
 
 /// Where an image went in an array or atlas.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -152,6 +156,23 @@ impl Texture {
         };
         let data = (0..self.levels).flat_map(level).collect();
         Self { format, data, ..self }.checked()
+    }
+
+    /// The same in blocks, if it is large, its sides allow it, and it does not suffer: small patches of many flat
+    /// colors do.
+    pub(crate) fn compressed_if_good(self, compress: Compress) -> Result<Self> {
+        let texels = self.width as usize * self.height as usize;
+        let fits = texels >= LARGE && self.width.is_multiple_of(4) && self.height.is_multiple_of(4);
+        if compress == Compress::None || !fits {
+            return Ok(self);
+        }
+        let blocks = self.clone().compressed(compress)?;
+        let kept = if compress == Compress::Normal { 2 } else { 4 };
+        let shown = blocks.rgba(0, 0);
+        let rows = self.level(0, 0).as_chunks::<4>().0.iter().zip(shown.as_chunks::<4>().0);
+        let off = |(a, b): (&[u8; 4], &[u8; 4])| (0..kept).map(|i| u64::from(a[i].abs_diff(b[i])).pow(2)).sum::<u64>();
+        let sum: u64 = rows.map(off).sum();
+        Ok(if sum <= WORST * (texels * kept) as u64 { blocks } else { self })
     }
 
     /// A level as RGBA8, whatever its format is.

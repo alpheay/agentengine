@@ -45,6 +45,14 @@ fn a_new_game_runs_at_once(kind: &str, walk: &str) {
     assert_eq!(game.good(&["hash"]), hash);
     says(&game.good(&["test", "--timeout", "600"]), &["1 test of cargo, 1 script passed"]);
     says(&game.good(&["check", "--timeout", "600"]), &["ok: the code compiles"]);
+    // A model before it is in the game, and one that is not there.
+    let hood = Path::new(CRATES).join("../kits/character/skeleton/assets/models/skeleton-hood.glb");
+    let said = game.good(&["check", "--model", &hood.to_string_lossy(), "--timeout", "600"]);
+    says(&said, &["skeleton-hood.glb, not in the game yet\nsize: ", "\ntriangles: ", "\ndraws: 1 for each copy"]);
+    says(
+        &game.bad(1, &["check", "--model", "hood", "--timeout", "600"]),
+        &["assets/hood: there is no such file", "fix: "],
+    );
     // Also a scene that nobody has played.
     game.write("assets/scenes/cave.toml", "[entities.wall]\nmesh = { box = {} }\nmaterial = \"roock\"\n");
     let said = game.bad(1, &["check", "--timeout", "600"]);

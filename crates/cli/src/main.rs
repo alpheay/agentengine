@@ -235,9 +235,14 @@ pub fn execute(context: &mut Context, command: &str, words: Vec<Word>) -> Result
         }
         "check" => {
             let types_only = args.flag("--types");
+            let model = args.text("--model")?;
             let start = Start::read(&mut args)?;
             args.end()?;
-            check::run(context, &start, types_only)
+            match model {
+                Some(_) if types_only => Err(Problem::usage("`--types` and `--model` do not go together")),
+                Some(name) => check::model(context, &start, &name),
+                None => check::run(context, &start, types_only),
+            }
         }
         "test" => {
             let jobs = args.number("--jobs")?;

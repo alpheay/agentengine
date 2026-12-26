@@ -1,0 +1,7 @@
+# How files become what the game loads. Most need no line here.
+
+# Large pictures inside models are kept in blocks: a quarter of the memory. A heavy model gets coarser versions for
+# the distance by itself, and `lods = false` leaves it as it is.
+[[model]]
+files = ["**/*.glb"]
+compress = true

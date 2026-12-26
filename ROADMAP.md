@@ -13,7 +13,7 @@ Nothing here is promised or dated. What a crate leaves out is also in its own RE
 - **Ears and hands.** The sounds, the music and the feel of the pieces have been measured and played by bots, but
   nobody has listened to them or played with their own hands yet.
 - **Sound.** Doppler in the mixer, and sound that comes through a door from its side.
-- **Compressed textures** (BC7, ASTC) from the cooker, and in models.
+- **Models.** Coarser versions of leaves, and of faces without smooth normals. ASTC for phones.
 - **Localisation and accessibility:** string tables, screen readers, right-to-left text.
 - **Input:** touch, and rumble on macOS. Texts of the ready page with keys in other languages.
 

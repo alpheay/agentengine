@@ -10,7 +10,7 @@ mod source;
 mod surfaces;
 
 use crate::model::{Model, Node};
-use crate::recipe::TextureSettings;
+use crate::recipe::{Compress, TextureSettings};
 use crate::texture::{self, Texture};
 use agentengine_core::{Basis, Fault, Quat, Result, Transform3D, Vec3};
 use reader::Reader;
@@ -38,19 +38,19 @@ pub struct Gltf {
 /// ```
 pub fn read_gltf(name: &str, bytes: &[u8], file: impl Fn(&str) -> Option<Vec<u8>>) -> Result<Gltf> {
     let (model, images) = read(name, bytes, &file)?;
-    let images = images.into_iter().map(|(path, bytes)| Ok((path, embedded_texture(&bytes)?)));
+    let images = images.into_iter().map(|(path, bytes)| Ok((path, embedded_texture(&bytes, Compress::None)?)));
     Ok(Gltf { model, images: images.collect::<Result<_>>()? })
 }
 
-/// An image from inside a model. One with 16 bits per channel is rounded to 8.
-pub(crate) fn embedded_texture(bytes: &[u8]) -> Result<Texture> {
+/// An image from inside a model, in blocks if they suit it. One with 16 bits per channel is rounded to 8.
+pub(crate) fn embedded_texture(bytes: &[u8], compress: Compress) -> Result<Texture> {
     let settings = TextureSettings::default();
     let deep = image::load_from_memory(bytes).ok().filter(|i| i.color().bytes_per_pixel() > i.color().channel_count());
-    let Some(deep) = deep else { return texture::cook("", bytes, &settings) };
+    let Some(deep) = deep else { return texture::cook("", bytes, &settings)?.compressed_if_good(compress) };
     let mut png = std::io::Cursor::new(Vec::new());
     let written = image::DynamicImage::from(deep.into_rgba8()).write_to(&mut png, image::ImageFormat::Png);
     written.map_err(|e| Fault::new(e.to_string()))?;
-    texture::cook("", png.get_ref(), &settings)
+    texture::cook("", png.get_ref(), &settings)?.compressed_if_good(compress)
 }
 
 /// The JSON and the data of a `.glb` file, or the whole of a `.gltf` file.

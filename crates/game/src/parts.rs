@@ -11,6 +11,7 @@ mod land;
 mod layers;
 mod leaves;
 mod materials;
+mod models;
 mod player;
 mod sounds;
 mod ways;
@@ -702,20 +703,35 @@ fn a_collider_takes_the_triangles_of_a_model_file() {
 
 /// 4 x 4 metres that rise by 1 metre towards -Z.
 fn ramp() -> Vec<u8> {
-    let points: [[f32; 3]; 4] = [[-2., 0., 2.], [2., 0., 2.], [2., 1., -2.], [-2., 1., -2.]];
-    let mut data: Vec<u8> = points.iter().flatten().flat_map(|number| number.to_le_bytes()).collect();
-    data.extend([0u16, 1, 2, 0, 2, 3].iter().flat_map(|corner| corner.to_le_bytes()));
+    glb(&[[-2., 0., 2.], [2., 0., 2.], [2., 1., -2.], [-2., 1., -2.]], &[], &[0, 1, 2, 0, 2, 3])
+}
+
+/// A `.glb` file with one mesh.
+fn glb(points: &[[f32; 3]], normals: &[[f32; 3]], corners: &[u32]) -> Vec<u8> {
+    let floats = |list: &[[f32; 3]]| list.iter().flatten().flat_map(|n| n.to_le_bytes()).collect::<Vec<u8>>();
+    let lists = [
+        (floats(points), json!({"componentType": 5126, "count": points.len(), "type": "VEC3"})),
+        (
+            corners.iter().flat_map(|corner| corner.to_le_bytes()).collect(),
+            json!({"componentType": 5125, "count": corners.len(), "type": "SCALAR"}),
+        ),
+        (floats(normals), json!({"componentType": 5126, "count": normals.len(), "type": "VEC3"})),
+    ];
+    let mut attributes = json!({"POSITION": 0});
+    if !normals.is_empty() {
+        attributes["NORMAL"] = 2.into();
+    }
+    let (mut data, mut views, mut accessors) = (Vec::new(), Vec::new(), Vec::new());
+    for (bytes, mut accessor) in lists.into_iter().filter(|(bytes, _)| !bytes.is_empty()) {
+        accessor["bufferView"] = views.len().into();
+        accessors.push(accessor);
+        views.push(json!({"buffer": 0, "byteOffset": data.len(), "byteLength": bytes.len()}));
+        data.extend(bytes);
+    }
     let mut text = json!({
-        "asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"name": "ramp", "mesh": 0}],
-        "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}],
-        "accessors": [
-            {"bufferView": 0, "componentType": 5126, "count": 4, "type": "VEC3", "min": [-2, 0, -2], "max": [2, 1, 2]},
-            {"bufferView": 1, "componentType": 5123, "count": 6, "type": "SCALAR"}
-        ],
-        "bufferViews": [
-            {"buffer": 0, "byteOffset": 0, "byteLength": 48}, {"buffer": 0, "byteOffset": 48, "byteLength": 12}
-        ],
-        "buffers": [{"byteLength": data.len()}],
+        "asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"name": "thing", "mesh": 0}],
+        "meshes": [{"primitives": [{"attributes": attributes, "indices": 1}]}],
+        "accessors": accessors, "bufferViews": views, "buffers": [{"byteLength": data.len()}],
     })
     .to_string()
     .into_bytes();

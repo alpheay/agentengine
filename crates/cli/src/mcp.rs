@@ -357,7 +357,7 @@ fn checked(name: &str, args: &Value) -> Result<()> {
         clash("crop", &["around"])?;
     }
     if name == "check" && args["critic"] == true {
-        clash("critic", &["types"])?;
+        clash("critic", &["types", "model"])?;
     } else if name == "check" && given(&args["script"]) {
         return Err(Problem::usage("`script` is only for `critic`").fix("set `critic` too, or use the tool `play`"));
     }
@@ -497,6 +497,7 @@ fn command(name: &str, args: &Value) -> Result<(String, Vec<Word>)> {
         }
         "check" => {
             words.extend((args["types"] == true).then(|| "--types".into()));
+            words.extend(text("model").into_iter().flat_map(|file| ["--model".into(), Word::from(file.as_str())]));
             "check".into()
         }
         "test" if text("accept").is_some() => {
@@ -679,6 +680,7 @@ fn tools(commands: &str) -> Value {
         })),
         tool("check", "Find all mistakes at once: compiler errors and warnings, and scene and data files. With `critic` also what players would criticise. The running game is not touched.".into(), true, &[], json!({
             "types": flag("Only compile and parse, without starting the game"),
+            "model": text("Instead: what a .glb file is like, also before it is in the game: size, front, origin, triangles, draws, pictures, mistakes with fixes"),
             "critic": flag("Instead: play the game in copies and judge it: placeholders, texts that cannot be read, silent actions, stiff figures, dead keys, menus, speed. With places, fixes and a picture"),
             "script": text("What `critic` plays, as in `play`: show fights, menus and the end. Without it the game plays itself"),
             "folder": folder,

@@ -13,6 +13,7 @@ pub(crate) struct Recipe {
     pub ignore: Vec<String>,
     pub texture: Vec<TextureRule>,
     pub sound: Vec<SoundRule>,
+    pub model: Vec<ModelRule>,
     pub array: Vec<ArrayRule>,
     pub atlas: Vec<AtlasRule>,
 }
@@ -50,6 +51,14 @@ pub(crate) struct SoundRule {
     compress: Option<bool>,
     #[serde(rename = "loop")]
     looped: Option<[i64; 2]>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ModelRule {
+    files: Patterns,
+    lods: Option<bool>,
+    compress: Option<bool>,
 }
 
 /// Images of one size, uploaded as the layers of one texture.
@@ -98,6 +107,14 @@ impl Default for SoundSettings {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
+pub(crate) struct ModelSettings {
+    /// Whether it gets coarser levels. Without an answer only a heavy one does.
+    pub lods: Option<bool>,
+    /// Keep the images inside it in blocks, if they are large and their sides allow it.
+    pub compress: bool,
+}
+
 /// A recipe with the text it came from, for the lines in faults.
 pub(crate) struct RecipeFile {
     pub recipe: Recipe,
@@ -137,6 +154,13 @@ impl RecipeFile {
         }
     }
 
+    pub fn adjust_model(&self, name: &str, settings: &mut ModelSettings) {
+        for rule in self.recipe.model.iter().filter(|r| self.covers(&r.files, name)) {
+            settings.lods = rule.lods.or(settings.lods);
+            settings.compress = rule.compress.unwrap_or(settings.compress);
+        }
+    }
+
     /// The names a list of patterns stands for, in the order of the patterns.
     pub fn select<'a>(&self, patterns: &Patterns, names: impl Iterator<Item = &'a str> + Clone) -> Vec<&'a str> {
         let mut found: Vec<&str> = Vec::new();
@@ -161,13 +185,15 @@ impl RecipeFile {
         let recipe = &self.recipe;
         let textures = recipe.texture.iter().enumerate().map(|(i, rule)| (format!("texture.{i}.files"), &rule.files));
         let sounds = recipe.sound.iter().enumerate().map(|(i, rule)| (format!("sound.{i}.files"), &rule.files));
-        textures.chain(sounds).flat_map(|(key, patterns)| self.unmatched(&key, patterns, names)).collect()
+        let models = recipe.model.iter().enumerate().map(|(i, rule)| (format!("model.{i}.files"), &rule.files));
+        textures.chain(sounds).chain(models).flat_map(|(key, patterns)| self.unmatched(&key, patterns, names)).collect()
     }
 
     /// The patterns of one list that stand for no file. `key` leads to the list.
     pub fn unmatched(&self, key: &str, patterns: &Patterns, names: &[&str]) -> Vec<Fault> {
         let mut problems = Problems::default();
-        for (i, pattern) in patterns.iter().enumerate() {
+        // All files of a kind, wherever they are, may also be none so far.
+        for (i, pattern) in patterns.iter().enumerate().filter(|(_, pattern)| !pattern.starts_with("**/*.")) {
             let matches = |name: &&str| name.strip_prefix(&*self.prefix).is_some_and(|n| pattern::matches(pattern, n));
             if !names.iter().any(matches) {
                 problems.at(format!("{key}.{i}"), format!("no file matches `{pattern}`"), "correct or remove it");

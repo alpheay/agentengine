@@ -2,7 +2,7 @@
 use super::*;
 
 /// An upright square of 2 x 2 metres that faces the camera. The left half of its image has no alpha.
-fn square(material: serde_json::Value) -> (String, Vec<u8>) {
+pub(super) fn square(material: serde_json::Value) -> (String, Vec<u8>) {
     let mut data: Vec<u8> = Vec::new();
     let points = [[-1f32, 0., 0.], [1., 0., 0.], [1., 2., 0.], [-1., 2., 0.]];
     data.extend(points.iter().flatten().flat_map(|number| number.to_le_bytes()));

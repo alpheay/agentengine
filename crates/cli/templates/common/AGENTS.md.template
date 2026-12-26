@@ -11,7 +11,7 @@ which your program may ask permission once.
     agentengine run "step 60; state world/player; shot"          # from the beginning. `shot` prints the path of a picture: look
     agentengine do "reload; step 30; shot"                       # 0.1 s after a change of a file in `assets`: goes on
     agentengine restart "hold d; step 60; release d; shot"       # after a change of the code: goes on from the same moment
-    agentengine check                                            # mistakes in code and files, with line and fix
+    agentengine check                                            # mistakes in code and files; in one `--model FILE`
     agentengine test                                             # tests of cargo, tests/*.play (scripts), tests/*.replay
 
 | Steps of a script | |

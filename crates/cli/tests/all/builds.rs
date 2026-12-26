@@ -88,6 +88,7 @@ fn a_build_that_takes_long_goes_on_alone() {
 fn a_check_finds_every_mistake_at_once() {
     let game = Project::new();
     says(&game.good(&["check"]), &["ok: the code compiles; 2 data files parse, and the game reads its files"]);
+    says(&game.bad(1, &["check", "--model", "hood.glb"]), &["this game has no models", "fix: "]);
     game.write("scenes/bad.toml", "[ball]\nheight = = 3\n");
     game.write("scenes/wrong.toml", "[ball]\nheigth = 3\n");
     game.edit("src/main.rs", "fn burst(", "fn unused() {}\n\nfn burst(");

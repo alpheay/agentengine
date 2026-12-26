@@ -116,7 +116,10 @@ fn painted(in: Varyings, front: bool) -> vec4f {
         BINORMAL = in.view_binormal;
         // The scale is for the slope alone, as glTF says.
         let slope = (bump.xy * 2.0 - 1.0) * materials[MATERIAL].normal_scale;
-        NORMAL = normalize(TANGENT * slope.x + BINORMAL * slope.y + NORMAL * max(bump.z * 2.0 - 1.0, 0.001));
+        // Blocks for bumps have no blue. It is what red and green leave of the length.
+        let lean = bump.xy * 2.0 - 1.0;
+        let up = select(bump.z * 2.0 - 1.0, sqrt(max(1.0 - dot(lean, lean), 0.0)), bump.z == 0.0);
+        NORMAL = normalize(TANGENT * slope.x + BINORMAL * slope.y + NORMAL * max(up, 0.001));
     }
     NORMAL = select(-NORMAL, NORMAL, front);
     METALLIC = materials[MATERIAL].metallic * metal.b;
