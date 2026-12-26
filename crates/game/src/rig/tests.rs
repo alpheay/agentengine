@@ -951,6 +951,27 @@ fn a_figure_behind_the_eyes_has_only_a_shadow() {
     assert!(inside.mismatches(&shadow).unwrap() > 500);
 }
 
+/// A picture of a head is taken from near, and a wall brings the eye into one.
+#[test]
+fn with_a_frame_only_a_wall_hides_the_player() {
+    let body =
+        "[entities.body]\nparent = \"player\"\nat = [0, 0.9, 0]\nmesh.capsule = { radius = 0.3, height = 1.8 }\n";
+    // Behind him is a wall, and not at the other place.
+    let wall = block("wall", [0., 1.5, 0.55], [9., 3., 0.3]);
+    let mut host = host(&(behind("frame = \"close\", change = 0") + body + &wall));
+    let unseen = |host: &Host<Stroll>, weight: f64| {
+        let library = &host.session.base().library;
+        shown(&host.session.state.game, library, weight, Vec2::ZERO, 1.).unwrap().unseen.is_some()
+    };
+    step(&mut host, 3);
+    assert!(unseen(&host, 1.) && rig(&host).now.seen.arm > 0.1, "{:?}", rig(&host).now);
+    host.session.send(Command::To(Vec3::new(0., 0., 20.)));
+    for _ in 0..60 {
+        step(&mut host, 1);
+        assert!(!unseen(&host, 1.) && !unseen(&host, 0.5), "{:?}", rig(&host).now);
+    }
+}
+
 /// Where the pointer is in the world, for a game that is seen from above.
 #[test]
 fn the_pointer_finds_its_place_in_the_world() {

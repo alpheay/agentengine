@@ -69,6 +69,7 @@ Sole: lift normal
 Solid:
 SoundSource: file volume pitch range repeat on
 Sounds: footstep jump land hit touch events volume range vary
+Span: low high of height height_speed far
 Spans: bone at to during rest stretches
 Sprite: image frame region size pivot tint flip_x flip_y layer order by_y blend lighting visible flash outline outline_width dissolve dissolve_edge
 SpriteAnimation: clip speed time then finished started

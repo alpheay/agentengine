@@ -109,6 +109,33 @@ fn a_strip_shows_what_moves_and_leaves_the_game_alone() {
     }
 }
 
+/// A film and the passes say where the camera stands that they have found a place for, as a picture does.
+#[test]
+fn whoever_looks_for_a_place_tells_it() {
+    let (root, mut host) = host(None);
+    let file = root.path().join("a.png");
+    let file = file.to_str().unwrap();
+    // The post is far too large for this lens to have nothing before it.
+    let view = json!({"frame": "hero", "size": "close"});
+    let shot = Shot { sight: Sight::parse(&view, host.session.world()).unwrap(), ..Shot::new([640, 360]) };
+    let wanted = host.compose(&shot).unwrap().framed.unwrap().told;
+    assert!(wanted["text"].as_str().unwrap().contains("camera = {"));
+    host.film_verb(&json!({"start": true, "view": view})).unwrap();
+    (0..12).for_each(|_| host.step());
+    assert_eq!(host.film_verb(&json!({"file": file})).unwrap()["frame"], wanted);
+    host.film_verb(&json!({"start": true})).unwrap();
+    host.step();
+    assert!(host.film_verb(&json!({"file": file})).unwrap()["frame"].is_null());
+
+    let ask = |view: &Value| json!({"file": file, "view": view, "passes": ["depth"]});
+    let now = host.compose(&shot).unwrap().framed.unwrap().told;
+    assert_eq!(host.passes_verb(&ask(&view)).unwrap()["frame"], now);
+    // Of an older picture nothing is told.
+    assert!(host.framed.is_none());
+    host.compose(&shot).unwrap();
+    assert!(host.passes_verb(&ask(&Value::Null)).unwrap()["frame"].is_null());
+}
+
 #[test]
 fn a_page_that_opens_is_what_happens() {
     let (_root, mut host) = host(None);

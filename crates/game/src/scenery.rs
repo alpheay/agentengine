@@ -84,7 +84,7 @@ pub struct Scenery {
     wind: Vec4,
     movers: Vec<(Vec3, f32)>,
     /// Of the last picture.
-    eye: Vec3,
+    pub eye: Vec3,
 }
 
 /// Whether an entity is a figure, moves by itself, or is attached to something that does.
@@ -287,8 +287,8 @@ impl Scenery {
         self.meadows.iter_mut().for_each(|meadow| meadow.look(&sight, self.wind, &self.movers, scene));
     }
 
-    pub fn shells<'a>(&'a self, all: &mut Vec<Shell<'a>>) {
+    pub fn shells<'a>(&'a self, near: Vec3, all: &mut Vec<Shell<'a>>) {
         all.extend(self.lands.iter().map(Land::shell));
-        self.woods.iter().for_each(|wood| wood.shells(self.eye, all));
+        self.woods.iter().for_each(|wood| wood.shells(near, all));
     }
 }
