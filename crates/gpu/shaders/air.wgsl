@@ -26,7 +26,7 @@ struct Cloud {
     round: f32,
 }
 struct Room {
-    // How many there are. Only a scene without a grid of lamps goes through all of them.
+    // How many there are. Without a grid of lamps that is up to 32.
     lamps: u32,
     clouds: u32,
     // 0 leaves all of it out, to find out what it costs.
@@ -46,10 +46,11 @@ fn point_at(picture: vec2f, depth: f32) -> vec3f {
     return vec3f(flat / vec2f(c[0].x, c[1].y), -depth);
 }
 
-// One bit for each cloud that reaches a block of cells.
+// One bit for each cloud that reaches a block of cells, and for each lamp, which only counts without a grid of lamps.
 var<workgroup> near_clouds: array<u32, 2>;
+var<workgroup> near_lamps: u32;
 
-fn find_clouds(first: vec3u, size: vec3u) {
+fn find_near(first: vec3u, size: vec3u) {
     let low = vec3f(first) / vec3f(size);
     let high = vec3f(min(first + 4u, size)) / vec3f(size);
     let depth = vec2f(air_depth(low.z), air_depth(high.z));
@@ -65,6 +66,12 @@ fn find_clouds(first: vec3u, size: vec3u) {
         clouds[i >> 5u] |= select(0u, 1u << (i & 31u), distance(middle, ball.xyz) < radius + ball.w);
     }
     near_clouds = clouds;
+    var lamps = 0u;
+    for (var i = 0u; i < min(room.lamps, 32u); i++) {
+        let away = distance(middle, lights[i].position) - radius;
+        lamps |= select(0u, 1u << i, away * lights[i].inv_radius < 1.0);
+    }
+    near_lamps = lamps;
 }
 
 // What the air at a point throws back of white light, and what it takes away, both per metre.
@@ -116,8 +123,8 @@ fn lamp_in_air(index: u32, point: vec3f, way: vec3f, size: f32) -> vec3f {
     return light.color * (strength * air_phase(dot(way, to_light)));
 }
 
-// All of them.
-fn lamps_in_air(point: vec3f, way: vec3f, rows: u32) -> vec3f {
+// All of them. `near` has a bit for each one that may reach the point, if there is no grid of lamps.
+fn lamps_in_air(point: vec3f, way: vec3f, rows: u32, near: u32) -> vec3f {
     let wide = 2.0 * (frame.clip[3].w - frame.clip[2].w * -point.z) / (frame.clip[1].y * f32(rows));
     let size = max(wide, 0.25);
     var sum = vec3f(0.0);
@@ -128,8 +135,10 @@ fn lamps_in_air(point: vec3f, way: vec3f, rows: u32) -> vec3f {
         }
         return sum;
     }
-    for (var i = 0u; i < room.lamps; i++) {
-        sum += lamp_in_air(i, point, way, size);
+    var left = near;
+    while left != 0u {
+        sum += lamp_in_air(firstTrailingBit(left), point, way, size);
+        left &= left - 1u;
     }
     return sum;
 }
@@ -141,14 +150,15 @@ fn light(
     @builtin(local_invocation_index) index: u32,
 ) {
     let size = textureDimensions(made);
-    if index == 0u && room.clouds > 0u {
-        find_clouds(block * 4u, size);
+    if index == 0u && (room.clouds > 0u || (room.lamps > 0u && frame.lamp_grid.w == 0u)) {
+        find_near(block * 4u, size);
     }
     workgroupBarrier();
     if any(cell >= size) {
         return;
     }
     let clouds = near_clouds;
+    let lamps = near_lamps;
     // Which of the four cells of its block this one is, in another order in the next slice.
     let turn = ((cell.x & 1u) * 2u + ((cell.x ^ cell.y) & 1u) + cell.z * 3u) & 3u;
     // Evenly spread over the cell, see "The Unreasonable Effectiveness of Quasirandom Sequences" (Roberts, 2018).
@@ -175,7 +185,7 @@ fn light(
             light += sunny * sun_reaches(point);
         }
         if lit {
-            light += lamps_in_air(point, way, size.y) * (room.lamp_strength * f32(TAPS / LAMP_TAPS));
+            light += lamps_in_air(point, way, size.y, lamps) * (room.lamp_strength * f32(TAPS / LAMP_TAPS));
         }
         sum += vec4f(thick.rgb * light, thick.a);
     }

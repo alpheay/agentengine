@@ -1,10 +1,27 @@
 //! Air that one can see is bright where light comes through it, and dark in the shadow of something.
-use agentengine_core::{Color, Result, Transform3D, Vec2, Vec3};
+use agentengine_core::{Color, Result, Transform3D, Vec2, Vec3, Vec4};
 use agentengine_gpu::{Gpu, Graph};
 use agentengine_render::{
     library::{Glass, Standard, Unshaded, cuboid, plane},
     *,
 };
+
+// Two surfaces of a game, a solid one and colored glass. `surface` begins with metal and roughness.
+params! {struct Paint("soft") {
+    unshaded: bool = false, normal_scale: f32 = 0., alone: bool = true,
+    tint: Vec4 = Vec4::ZERO, surface: Vec4 = Vec4::new(0., 1., 0., 0.),
+    albedo_texture: Texture = white, normal_texture: Texture = white, metal_texture: Texture = white,
+}}
+params! {struct Tinted("tinted") {
+    mapping: u32 = 0, vary: u32 = 0, over: u32 = 0, pictures: u32 = 0, wets: bool = false, unshaded: bool = false,
+    alone: bool = true, normal_strength: f32 = 1., tint: Vec4 = Vec4::new(1., 0.1, 0.1, 0.3),
+    surface: Vec4 = Vec4::new(0., 0.05, 0., 0.), tile: f32 = 1., wet: f32 = 0., flow: Vec2 = Vec2::ZERO,
+    over_color: Vec4 = Vec4::ONE, over_numbers: Vec4 = Vec4::ONE, rise: Vec4 = Vec4::ZERO, sway: Vec4 = Vec4::ZERO,
+    painted: bool = false, bend: f32 = 0., alpha_cut: f32 = 0.,
+    albedo_texture: Texture = white, normal_texture: Texture = white, orm_texture: Texture = white,
+    emission_texture: Texture = white, height_texture: Texture = white, over_texture: Texture = white,
+    over_normal_texture: Texture = white, mask_texture: Texture = white,
+}}
 
 const SIZE: [u32; 2] = [240, 160];
 const AGX: Range = Range::Scene { tone: Tone::Agx, exposure: 0. };
@@ -146,6 +163,25 @@ fn a_lamp_glows_but_not_in_the_shadow_of_a_board() -> Result<()> {
     Ok(())
 }
 
+/// The first lamp with a shadow brings maps and longer lists, which the air has to look at too.
+#[test]
+fn a_lamp_that_is_new_has_its_shadow_in_the_air() -> Result<()> {
+    let mut stage = Stage::new(1)?;
+    let mut scene = Scene::new();
+    let lamp = |x: f32, casts| Node {
+        casts,
+        ..Node::from(Light { energy: 5., range: 9., ..Default::default() }).at(at(x, 2., 0.))
+    };
+    scene.add(lamp(-3., None));
+    let view = view(Some(air()));
+    let one = stage.draw(&scene, &view)?;
+    scene.add(lamp(1., Some(LampShadow::default())));
+    scene.add(block(Vec3::new(1.2, 0.1, 2.), at(1., 1., 0.))?);
+    let two = stage.draw(&scene, &view)?;
+    assert!(one != two && two == Stage::new(1)?.draw(&scene, &view)?);
+    Ok(())
+}
+
 /// The grid ends at 160 metres, and the sky has no distance at all.
 #[test]
 fn what_is_far_away_and_the_sky_meet() -> Result<()> {
@@ -171,6 +207,25 @@ fn what_is_far_away_and_the_sky_meet() -> Result<()> {
         if height == 0. {
             assert!((rows[0] - rows[78]).abs() <= 2, "without a height there is no sky: {rows:?}");
         }
+    }
+    Ok(())
+}
+
+/// Where the air is bright too, and without a tone. The soft shaders end what is bright, and the air has ended already.
+#[test]
+fn soft_land_and_the_sky_meet_towards_the_sun() -> Result<()> {
+    let mut stage = Stage::new(1)?;
+    let mut scene = Scene::new();
+    let paint = Paint { tint: Vec4::new(0.3, 0.3, 0.3, 0.), ..Default::default() };
+    scene.add(Node::from(plane(Vec2::new(9000., 9000.))?).material(Material::new(paint)).at(at(0., -3., 0.)));
+    for energy in [1.25, 5.] {
+        let mut view = view(Some(Air { density: 0.3, scatter: 0.6, ..air() }));
+        view.far = 9000.;
+        // As the sky of a game says it.
+        view.environment.fill = sun_from(Vec3::new(0., 0.2, -1.)).map(|sun| Directional { energy, ..sun });
+        let picture = stage.draw(&scene, &view)?;
+        let [sky, land] = [79, 80].map(|y| i32::from(picture[(SIZE[0] * y + SIZE[0] / 2) as usize]));
+        assert!(sky > 240 && (sky - land).abs() <= 2, "{energy}: {sky} above {land}");
     }
     Ok(())
 }
@@ -214,6 +269,40 @@ fn glass_stands_in_the_air() -> Result<()> {
     Ok(())
 }
 
+/// Whatever a shader adds to its light has the air before it, and glass colors only what is behind it.
+#[test]
+fn thick_air_hides_everything() -> Result<()> {
+    let mut stage = Stage::new(1)?;
+    let paint = |metal| Paint {
+        tint: Vec4::new(0.8, 0.8, 0.8, 0.),
+        surface: Vec4::new(metal, 0.5, 0., 0.),
+        ..Default::default()
+    };
+    let things = [
+        ("paint", Material::new(paint(0.))),
+        ("metal", Material::new(paint(1.))),
+        ("glass", Material::new(Tinted::default())),
+    ];
+    for range in [AGX, Range::Display] {
+        let mut view = view(Some(Air { density: 2., ..air() }));
+        view.environment.range = range;
+        view.environment.ambient_energy = 0.3;
+        view.environment.ambient_along = [Vec3::ZERO, Vec3::new(0.2, 0.2, 0.2), Vec3::ZERO];
+        view.environment.occlusion = Some(Occlusion::default());
+        let empty = stage.draw(&Scene::new(), &view)?;
+        assert!(seen(&empty, &view, 0., 0., 0.) > 100);
+        for (name, material) in &things {
+            let mut scene = Scene::new();
+            let place = at(0., 0., 0.).rotated(Vec3::RIGHT, 0.7);
+            scene.add(Node::from(cuboid(Vec3::new(4., 4., 4.))?).material(material.clone()).at(place));
+            let picture = stage.draw(&scene, &view)?;
+            let most = empty.iter().zip(&picture).map(|(a, b)| a.abs_diff(*b)).max();
+            assert!(most <= Some(1), "{range:?} {name}: {most:?}");
+        }
+    }
+    Ok(())
+}
+
 #[test]
 fn a_cloud_is_only_at_its_place() -> Result<()> {
     let mut stage = Stage::new(1)?;
@@ -236,6 +325,9 @@ fn a_cloud_is_only_at_its_place() -> Result<()> {
     for (x, y) in [(0., 0.), (-5.5, 0.), (5.5, 0.), (-2.5, 3.), (2.5, -3.)] {
         assert_eq!(seen(&picture, &view, x, y, 0.), 0, "{x} {y}");
     }
+    // When the last one is gone, nothing of it is left.
+    let gone = view_with(&view, Air { density: 0., ..air() });
+    assert!(stage.draw(&scene, &gone)?.iter().all(|v| *v <= 1));
     // Not when the camera is in the middle of it either.
     view.camera = at(-2.5, 0., 0.).into();
     assert!(seen(&stage.draw(&scene, &view)?, &view, -2.5, 0., -7.) > 40);

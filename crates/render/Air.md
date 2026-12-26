@@ -21,7 +21,8 @@ shadow of something it stays dark, which makes a beam. In a game that is `sky.ai
 - **`lamps`** makes only the lamps brighter in the air. A beam at the side of a bright floor is hard to see in reality.
 - A lamp has a shadow in the air when it has one on surfaces: its own map, or one with `Node::casts`.
 - **`Cloud`** is a box or a ball with soft sides, turned and stretched as you like. It adds to the rest, throws no shadow
-  and stands still. Move it, or change its density, to let it drift.
+  and stands still. Move it, or change its density, to let it drift. A picture has the nearest 64, up to 160 metres from
+  the eye. Behind that the air is even.
 
 ## With a tone and without
 
@@ -61,11 +62,14 @@ second at a lower one, where the scenes themselves take about twice as long.
 | sun and 8 lamps | 0.65 and 1.2 | 0.17 and 0.38 | 0.3 and 0.66 | 1.3 and 2.3 |
 | church, the sun alone | 0.5 and 1.0 | 0.12 and 0.3 | 0.22 and 0.52 | 0.95 and 1.8 |
 | street, 12 lamps | 0.5 and 1.0 | 0.15 and 0.3 | 0.27 and 0.57 | 1.2 and 2.1 |
+| 32 lamps without a shadow | 0.5 and 0.8 | 0.22 and 0.46 | 0.42 and 0.85 | 1.8 and 3.1 |
 
 - Most of it is the grid, which has the same size for a small picture. What costs is how many lamps reach the same place.
 - A pass over the solid scene instead of the lookup in each surface was 0.15 to 0.25 ms slower, because it has to
   keep all samples, and it showed steps at edges.
 - Without `air` there is no pass, no texture and no pipeline, and the pictures are the same bit for bit.
 - A view with air has its own pipelines. Load one before `finish_loading`, and call `Particles::for_air`.
+- If clouds come and go, keep an `Air` with a density of 0. Without it the view is made anew each time, with all of its
+  maps. While there is no cloud in the picture, such air costs about 0.1 ms.
 - `cargo run --release -p agentengine-render --example air -- --time` measures it, and with a folder it draws a church,
   a wood, a street and a beam with and without.

@@ -169,7 +169,7 @@ pub struct Air {
     pub color: Color,
     /// How bright lamps make it, compared to what they do in reality.
     pub lamps: f32,
-    /// Places with more of it. A picture has the nearest 64.
+    /// Places with more of it. A picture has the nearest 64, up to 160 metres from the eye.
     pub clouds: Vec<Cloud>,
     pub quality: AirQuality,
 }
@@ -187,7 +187,7 @@ impl Default for Air {
         }
     }
 }
-/// Thicker air in one place, with soft edges. It casts no shadow.
+/// Thicker air in one place, with soft edges. It casts no shadow, and is not seen from more than 160 metres away.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Cloud {
     /// Of its middle, in the world.

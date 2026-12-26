@@ -1750,6 +1750,21 @@ mod tests {
         normal_texture:crate::Texture=white,
     }}
     #[test]
+    fn tools_are_made_with_the_first_target_that_needs_them() -> Result<()> {
+        let gpu = Gpu::headless()?;
+        let folder = std::path::PathBuf::new();
+        let (layouts, mut programs) = (Layouts::new(&gpu.device), Programs::default());
+        for (air, made) in [(false, 0), (true, 2)] {
+            let before = programs.count();
+            programs.ensure(&gpu, &folder, &layouts, (1, SCREEN, Extra { air, ..Extra::default() }), &[])?;
+            let targets = programs.loaded.len();
+            assert_eq!((programs.air.is_some(), targets), (air, 1 + usize::from(air)));
+            assert_eq!(programs.count() - before, 9 + made);
+        }
+        assert!(programs.occlusion.is_none() && programs.smooth.is_none() && programs.bloom.is_none());
+        Ok(())
+    }
+    #[test]
     fn a_draft_with_a_broken_bundle_still_gives_its_pipelines() -> Result<()> {
         let gpu = Gpu::headless()?;
         let folder = std::path::PathBuf::new();

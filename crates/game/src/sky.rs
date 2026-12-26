@@ -244,9 +244,15 @@ impl Sky {
                     // Air that comes or goes gets thicker or thinner and keeps the rest.
                     let gone = |air: SkyAir| SkyAir { density: 0., ..air };
                     let (a, b) = (a.or(b.map(gone)), b.or(a.map(gone)));
+                    // A height of 0 has no end. So what is mixed is how fast the air gets thinner.
+                    let height = |a: f32, b: f32| {
+                        let thinner = |height: f32| if height > 0. { 1. / height } else { 0. };
+                        let mixed = mix(thinner(a), thinner(b));
+                        if a == b || mixed <= 0. { a } else { 1. / mixed }
+                    };
                     a.zip(b).map(|(a, b)| SkyAir {
                         density: mix(a.density, b.density),
-                        height: mix(a.height, b.height),
+                        height: height(a.height, b.height),
                         floor: mix(a.floor, b.floor),
                         scatter: mix(a.scatter, b.scatter),
                         color: color(Some(a.color), Some(b.color)).unwrap_or(a.color),
@@ -317,7 +323,8 @@ pub fn add_air(environment: &mut Environment, world: &World, places: &Places, we
             ..Cloud::default()
         })
         .collect();
-    if !clouds.is_empty() {
+    // Also while there is none of it to see: a view that gets air has to make pipelines, which takes long in play.
+    if world.all::<Air>().next().is_some() {
         let none = || around(SkyAir { density: 0., ..SkyAir::default() }, fine);
         environment.air.get_or_insert_with(none).clouds = clouds;
     }
@@ -661,6 +668,11 @@ mod tests {
         for (from, to) in [(&day, &misty), (&misty, &day)] {
             assert_eq!(Sky::between(from, to, 0.5).air, Some(SkyAir { density: 0.02, ..air }));
         }
+        // A height of 0 is without an end, and does not begin as a thin layer on the ground.
+        let endless = Sky { air: Some(SkyAir { height: 0., ..air }), ..day.clone() };
+        let heights = [0.01, 0.5].map(|by| Sky::between(&endless, &misty, by).air.map(|air| air.height.round()));
+        assert_eq!(heights, [Some(1200.), Some(24.)]);
+        assert_eq!(Sky::between(&misty, &endless, 0.5).air.map(|air| air.height.round()), Some(24.));
 
         // The moon stands on the other side: the sun goes out, and then the moon comes.
         let night = Sky { sun: Some([40., 180.]), sun_energy: 0.4, ..Sky::picture("skies/night.jpg") };
@@ -670,6 +682,23 @@ mod tests {
         // So it is with a moon where the sun was.
         let night = Sky { mood: Mood::Night, sun: day.sun, ..night };
         assert_eq!(Sky::between(&day, &night, 0.5).sun_energy, 0.);
+    }
+
+    /// It has its pipelines from the start, and not when the mist comes up.
+    #[test]
+    fn an_entity_whose_air_is_gone_still_counts() {
+        let (mut world, mut environment) = (World::new(), Environment::default());
+        let mut clouds = |world: &World| {
+            environment.air = None;
+            add_air(&mut environment, world, &Places::default(), 1., true);
+            environment.air.as_ref().map(|air| (air.density, air.clouds.len()))
+        };
+        assert_eq!(clouds(&world), None);
+        let mist = world.spawn("mist");
+        for (density, seen) in [(0., 0), (0.1, 1)] {
+            world.insert(mist, Air { density, ..Air::default() });
+            assert_eq!(clouds(&world), Some((0., seen)));
+        }
     }
 
     /// 0.45 without a tone looks like 0.9 with one, so nothing gets darker or brighter on the way.

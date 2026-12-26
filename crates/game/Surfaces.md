@@ -83,6 +83,9 @@ The sun and the lamps make it bright, and in their shadows it stays dark: beams 
 a street lamp. A lamp needs `shadow = true` for that. `fog` hides what is far away and costs nothing, and a game can have
 both. The overviews of a scene have neither, so that one sees something. [Air](../render/Air.md) has numbers.
 
+The first picture with air makes its pipelines, which can stop a game for a second or two. Where smoke or mist only comes
+in play, give the sky `air = { density = 0 }` from the start. An entity in the scene with a density of 0 does the same.
+
 ## Materials
 
 ```toml

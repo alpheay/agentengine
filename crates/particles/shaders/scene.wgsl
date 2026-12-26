@@ -17,9 +17,27 @@ fn fog_at(point: vec3f) -> vec4f {
     }
     return fog;
 }
+// Something premultiplied covers less than it shines, or nothing at all. So in air it gets that at the end.
+fn late() -> bool {
+    return AIR != 0u && has(PREMULTIPLIED);
+}
+// It takes on the light of the air only as far as it covers. The rest is light that gets weaker.
+fn aired(color: vec4f, point: vec3f) -> vec4f {
+    if !late() {
+        return color;
+    }
+    let air = fog_at(point);
+    if SCENE_LIGHT {
+        return vec4f(color.rgb * (1.0 - air.a) + light_to_scene(air.rgb * air.a) * color.a, color.a);
+    }
+    // Here it blends in sRGB, but light mixes with light.
+    let body = min(color.rgb / max(color.a, 1e-6), vec3f(1.0));
+    let mixed = linear_to_srgb(mix(srgb_to_linear(body), air.rgb, air.a));
+    return vec4f(mixed * color.a + (color.rgb - body * color.a) * (1.0 - air.a), color.a);
+}
 // Light that is added gets weaker in the fog. What covers takes on its colour.
 fn fogged(color: vec3f, point: vec3f, adds: bool) -> vec3f {
-    if frame.fog <= 0.0 {
+    if frame.fog <= 0.0 || late() {
         return color;
     }
     let fog = fog_at(point);
@@ -96,7 +114,7 @@ fn lit_color(color: vec3f, normal: vec3f, point: vec3f, glow: vec3f, inside: f32
         base += sun;
         sun = vec3f(0.0);
     }
-    if frame.fog > 0.0 {
+    if frame.fog > 0.0 && !late() {
         let fog = fog_at(point);
         base = mix(base, fog.rgb, fog.a);
         sun *= 1.0 - fog.a;
