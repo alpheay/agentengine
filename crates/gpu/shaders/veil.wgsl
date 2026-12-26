@@ -18,9 +18,9 @@ fn fs(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     }
     left = select(left, 1.0, sieve);
     if materials[MATERIAL].unshaded != 0u {
-        let color = unlit().rgb;
-        return vec4f(color, scene_alpha(left, color));
+        let color = unlit_surface();
+        return vec4f(surface_exit(color).rgb, scene_alpha(left, surface_held(color).rgb));
     }
-    let color = soft_lit(light).rgb;
-    return vec4f(color, scene_alpha(left, color));
+    let color = soft_surface(light);
+    return vec4f(surface_exit(color).rgb, scene_alpha(left, surface_held(color).rgb));
 }

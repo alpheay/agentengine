@@ -191,19 +191,51 @@ fn two_surfaces_in_one_plane_are_told() {
 
 #[test]
 fn a_lamp_behind_a_wall_is_told() {
-    let room = |shadow: bool, wall: f32| {
+    let room = |shadow: bool, wall: f32, is_off: bool| {
         told(Pass::Lighting, |world| {
             let sky = world.find("sky").unwrap();
             world.with(sky, Sky { sun_energy: 0., ambient: 0.1, ..Sky::new(Mood::Night) });
             put(world, "wall", Mesh::cuboid(6., 3., 0.2), Material::default(), at(0., wall, -1.5));
             let lamp = world.spawn("torch");
             world.with(lamp, Light { shadow, ..Light::lamp(Color::WHITE, 8., 8.) }).with(lamp, at(0., 1.5, -2.6));
+            if is_off {
+                world.with(lamp, crate::Hidden);
+            }
         })
     };
-    let found = room(false, 1.5);
+    let found = room(false, 1.5, false);
     let [one] = found.as_slice() else { panic!("{found:#?}") };
     assert!(one.entity == "torch" && one.what.starts_with("shines through `wall`"), "{one}");
-    assert_eq!((room(true, 1.5), room(false, 9.)), (vec![], vec![]));
+    assert_eq!([room(true, 1.5, false), room(false, 9., false), room(false, 1.5, true)], [vec![], vec![], vec![]]);
+}
+
+/// Glass over the sky has a short normal, what takes no light can have none, and each row of a floor that is seen from
+/// the side is much farther away than the one below it.
+#[test]
+fn large_triangles_are_not_all_lines() {
+    let root = tempfile::tempdir().unwrap();
+    let mut host = hall(root.path());
+    let world = &mut host.session.state.game.world;
+    let (sky, eye) = (world.spawn("sky"), world.spawn("eye"));
+    world.with(sky, Sky::new(Mood::Day));
+    world.with(eye, Camera::default()).with(eye, at(0., 1., 6.));
+    put(world, "floor", Mesh::plane(20., 20.), Material::default(), at(0., 0., 0.));
+    put(world, "window", Mesh::plane(3., 3.), Material::glass(Color::WHITE), {
+        Transform { rotation: agentengine_core::Quat::from_axis_angle(Vec3::RIGHT, 1.57), ..at(0., 1., 2.) }
+    });
+    let wires = host.passes(&Shot::new([320, 180]), &[Pass::Wireframe]).unwrap();
+    assert!(wires.notes.is_empty(), "{:?}", wires.notes);
+    let count = 64;
+    let flat = |normal: fn(usize) -> [f32; 3]| Values {
+        size: [8, 8],
+        distance: vec![2.; count],
+        normal: (0..count).map(normal).collect(),
+        triangles: vec![1; count],
+        ..Values::default()
+    };
+    let lines = |values: Values| (0..count).filter(|i| Colors::new(&values).is_line(*i)).count();
+    assert_eq!((lines(flat(|_| [0.; 3])), lines(flat(|_| [0., 0., 0.2]))), (0, 0));
+    assert_eq!(lines(flat(|i| if i % 8 < 4 { [0., 0., 0.2] } else { [0., 0.2, 0.] })), 8);
 }
 
 #[test]
@@ -324,4 +356,52 @@ fn a_sheet_goes_around_a_thing() {
     assert!(all["text"].as_str().unwrap().contains("overdraw: blue is 1 layer"), "{all}");
     let fault = ask(json!({"passes": ["normals"]})).unwrap_err();
     assert!(fault.cause.contains("no pass `normals`") && fault.fix.contains("normal"));
+    // One side of it is as good as all, and a part of that is a part.
+    let mut side = |view: &str, more: Value| {
+        let mut args = json!({"views": [view], "passes": ["albedo"], "size": [160, 90]});
+        more.as_object().unwrap().iter().for_each(|(key, value)| args[key] = value.clone());
+        ask(args).map(|_| agentengine_testkit::Image::read_png(&file).unwrap())
+    };
+    let wanted = side("orbit:crate@90", json!({})).unwrap();
+    assert_eq!([wanted.width, wanted.height], [160, 90]);
+    assert!(side("orbit@90", json!({"around": "crate"})).unwrap().rgba == wanted.rgba);
+    assert!(side("orbit@90", json!({"around": "crate", "zoom": 2})).unwrap().rgba != wanted.rgba);
+    assert!(side("orbit@90", json!({"around": "nobody"})).unwrap_err().cause.contains("no entity `nobody`"));
+    // Of several each has the size that was asked for.
+    ask(json!({"passes": ["albedo", "normal"], "size": [90, 160]})).unwrap();
+    let both = agentengine_testkit::Image::read_png(&file).unwrap();
+    assert_eq!([both.width, both.height], [180, 160]);
+}
+
+/// A sheet takes only equal ones.
+#[test]
+fn parts_of_a_sheet_are_equally_large() {
+    let root = tempfile::tempdir().unwrap();
+    let mut host = hall(root.path());
+    furnish(&mut host.session.state.game.world);
+    for cell in [[639, 359], [90, 160], [427, 240]] {
+        for crop in [[600., 300., 60., 80.], [500., 0., 280., 640.], [0., 0., 1280., 720.], [0., 700., 1280., 20.]] {
+            let closeup = Closeup { crop: Some(crop), ..Closeup::default() };
+            let shot = host.in_cell(Shot::new(cell), &closeup, cell).unwrap();
+            let (part, whole) = (shot.part.unwrap(), shot.part.unwrap().whole(shot.size));
+            assert_eq!(part.size, cell, "{crop:?}");
+            assert!((0..2).all(|i| part.corner[i] + cell[i] <= whole[i]), "{part:?} of {whole:?}");
+        }
+    }
+}
+
+/// Each pair is a mistake of its own, also when the floor is a part of both.
+#[test]
+fn everything_in_the_plane_of_one_floor_is_told() {
+    let root = tempfile::tempdir().unwrap();
+    let mut host = hall(root.path());
+    let world = &mut host.session.state.game.world;
+    furnish(world);
+    for (name, tint, side, x) in [("rug", 0xaa2020, 2., 0.5), ("carpet", 0x2020aa, 1.4, -1.6)] {
+        put(world, name, Mesh::plane(side, side), Material::color(color(tint)).rough(0.9), at(x, 0., 2.4));
+    }
+    let file = root.path().join("sheet.png");
+    let told = host.passes_verb(&json!({"file": file.to_str().unwrap(), "passes": ["depth"]})).unwrap();
+    let text = told["text"].as_str().unwrap();
+    assert!(text.contains("`rug`") && text.contains("`carpet`"), "{text}");
 }

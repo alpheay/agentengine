@@ -48,16 +48,21 @@ fn surface_value(s: SurfaceLight) -> vec4f {
 }
 
 // What the target of the scene holds. In the range of the display that is the color, and like Godot's compatibility
-// renderer it adds a sun with shadows after encoding to sRGB.
-fn surface_exit(s: SurfaceLight) -> vec4f {
-    if SURFACE_PASS != 0u {
-        return surface_value(s);
-    }
+// renderer it adds a sun with shadows after encoding to sRGB. Glass that hides more where it shines asks here, and so it
+// hides as much of a normal as of the picture.
+fn surface_held(s: SurfaceLight) -> vec4f {
     if SCENE_LIGHT {
         let held = light_to_scene(s.color + s.sun);
         return vec4f(held, scene_alpha(s.alpha, held));
     }
     return vec4f(linear_to_srgb(s.color) + linear_to_srgb(s.sun), s.alpha);
+}
+// The end of `fs`.
+fn surface_exit(s: SurfaceLight) -> vec4f {
+    if SURFACE_PASS != 0u {
+        return surface_value(s);
+    }
+    return surface_held(s);
 }
 // The same color as light, for a shader that goes on with it. The two conversions are approximations and no exact
 // inverses, and the pictures were tuned with both.
@@ -65,5 +70,5 @@ fn surface_seen(s: SurfaceLight) -> vec3f {
     if SCENE_LIGHT {
         return s.color + s.sun;
     }
-    return srgb_to_linear(surface_exit(s).rgb);
+    return srgb_to_linear(surface_held(s).rgb);
 }

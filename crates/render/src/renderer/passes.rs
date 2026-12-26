@@ -7,12 +7,13 @@
 use super::{
     Call, Frame, Gpu, Plan, Renderer, ScenePass, View, depth,
     materials::{DEPTH, HALF, Kind, POSITION, REST, depth_state, holds_light, target as key_of},
+    range::values,
     target,
 };
 use crate::{Blend, Cull, Depth};
 use agentengine_core::{Result, jobs};
 use agentengine_gpu::wgpu::*;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// Of every triangle its number, and of a shader without `surface_exit` that it was there.
 const OWN: &str = "
@@ -38,7 +39,8 @@ pub struct Asked {
 
 /// What a pixel shows, for [`Values::is`].
 pub mod look {
-    /// Its shader told what it knows. Without this bit there is nothing, or a shader without `surface_exit`.
+    /// Its shader told what it knows. Without this bit there is nothing, or a shader without `surface_exit`, or a solid
+    /// one that puts an alpha of its own in the place of these bits.
     pub const KNOWN: u8 = 1;
     /// It takes no light.
     pub const UNLIT: u8 = 2;
@@ -68,7 +70,8 @@ pub struct Values {
     pub layers: Vec<u16>,
     /// A number for each triangle of a mesh. 0 where nothing is.
     pub triangles: Vec<u32>,
-    /// Shaders of the game that do not end in `surface_exit`. They are only in the depth, the layers and the triangles.
+    /// Shaders of the game that do not end in `surface_exit`, or change its color. They are only in the depth, the layers
+    /// and the triangles.
     pub silent: Vec<String>,
 }
 impl Values {
@@ -163,7 +166,7 @@ impl Passes {
             out.triangles = bytes.as_chunks::<4>().0.iter().map(|b| u32::from_le_bytes(*b)).collect();
         }
         let kinds = plan.opaque.iter().chain(&plan.transparent).filter_map(|call| pass.materials.kinds.get(call.kind));
-        for kind in kinds.filter(|kind| kind.state.blend != Blend::Add && !is_effect(kind) && !exits(kind)) {
+        for kind in kinds.filter(|kind| kind.state.blend != Blend::Add && !is_effect(kind) && !exits(kind, false)) {
             if !out.silent.contains(&kind.name) {
                 out.silent.push(kind.name.clone());
             }
@@ -200,7 +203,7 @@ impl Passes {
                 }
                 let pixel = match look {
                     Look::Triangles => Some((numbered.clone().unwrap_or_else(|| own.clone()), "fs")),
-                    Look::Layers if !exits(kind) => Some((own.clone(), "fs_one")),
+                    Look::Layers if !exits(kind, false) => Some((own.clone(), "fs_one")),
                     _ => None,
                 };
                 missing.push((key, Recipe::new(gpu, renderer, pass, kind, *look, pixel)));
@@ -225,14 +228,14 @@ fn label(pass: &ScenePass, kind: &Kind) -> String {
 /// Something of the engine over the whole picture, such as `contact.wgsl`.
 fn is_effect(kind: &Kind) -> bool {
     let is_solid = kind.state.pass == crate::Pass::Opaque;
-    !is_solid && !exits(kind) && agentengine_gpu::library(&format!("{}.wgsl", kind.name)).is_some()
+    !is_solid && !exits(kind, false) && agentengine_gpu::library(&format!("{}.wgsl", kind.name)).is_some()
 }
 
 /// Additions of light are no surface. What does not tell anything is one, if it is solid.
 fn is_drawn(kind: &Kind, look: Look) -> bool {
     match look {
         _ if is_effect(kind) => false,
-        Look::Surface => kind.state.blend == Blend::None || kind.state.blend == Blend::Mix && exits(kind),
+        Look::Surface => kind.state.blend == Blend::None || kind.state.blend == Blend::Mix && exits(kind, false),
         Look::Layers | Look::Triangles => true,
     }
 }
@@ -289,13 +292,18 @@ impl Recipe {
             Look::Triangles => None,
             Look::Layers => Some(BlendState { color: part(BlendFactor::One, BlendFactor::One), alpha: most }),
             // Nothing of it but that it is there, without `look::KNOWN`.
-            Look::Surface if !exits(kind) => Some(BlendState {
+            Look::Surface if !exits(kind, false) => Some(BlendState {
                 color: part(BlendFactor::Zero, BlendFactor::Zero),
                 alpha: part(BlendFactor::Constant, BlendFactor::Zero),
             }),
             Look::Surface if state.blend == Blend::Mix => {
                 Some(BlendState { color: part(BlendFactor::SrcAlpha, BlendFactor::OneMinusSrcAlpha), alpha: most })
             }
+            // Its alpha is no `look`, so nobody knows what it is.
+            Look::Surface if !exits(kind, true) => Some(BlendState {
+                color: part(BlendFactor::One, BlendFactor::Zero),
+                alpha: part(BlendFactor::Constant, BlendFactor::Zero),
+            }),
             Look::Surface => None,
         };
         let format = if look == Look::Triangles { NUMBER } else { HALF };
@@ -395,31 +403,117 @@ impl Drawn<'_> {
     }
 }
 
-/// Whether the pixels of a shader go through `surface_exit`.
-fn exits(kind: &Kind) -> bool {
-    fn calls(block: &naga::Block, module: &naga::Module, seen: &mut Vec<naga::Handle<naga::Function>>) -> bool {
-        use naga::Statement as S;
-        block.iter().any(|statement| match statement {
-            S::Call { function, .. } => {
-                let one = &module.functions[*function];
-                if one.name.as_deref() == Some("surface_exit") {
-                    return true;
-                }
-                let is_new = !seen.contains(function);
-                if is_new {
-                    seen.push(*function);
-                }
-                is_new && calls(&one.body, module, seen)
-            }
-            S::Block(inner) => calls(inner, module, seen),
-            S::If { accept, reject, .. } => calls(accept, module, seen) || calls(reject, module, seen),
-            S::Switch { cases, .. } => cases.iter().any(|case| calls(&case.body, module, seen)),
-            S::Loop { body, continuing, .. } => calls(body, module, seen) || calls(continuing, module, seen),
-            _ => false,
-        })
-    }
+/// Whether `fs` gives back the color of `surface_exit` as it is. Who counts with it makes something else of a normal. The
+/// alpha may be another one, unless it has to be the same too.
+fn exits(kind: &Kind, with_alpha: bool) -> bool {
     let entry = kind.module.entry_points.iter().find(|entry| entry.name == "fs");
-    entry.is_some_and(|entry| calls(&entry.function.body, &kind.module, &mut Vec::new()))
+    entry.is_some_and(|entry| hands_on(&kind.module, &entry.function, with_alpha))
+}
+
+/// The same for one function. Values are followed through its variables and into what it calls, but not into arguments.
+fn hands_on(module: &naga::Module, function: &naga::Function, with_alpha: bool) -> bool {
+    use naga::{Expression as E, Handle, SwizzleComponent as C, TypeInner};
+    let all = &function.expressions;
+    // The color in the struct that `fs` gives back.
+    let color = |ty: Handle<naga::Type>| match &module.types[ty].inner {
+        TypeInner::Struct { members, .. } => {
+            let is_color =
+                |m: &naga::StructMember| matches!(m.binding, Some(naga::Binding::Location { location: 0, .. }));
+            Some(members.iter().position(is_color))
+        }
+        _ => None,
+    };
+    // A variable, and which part of it: `out.color.r` is 0 of 0.
+    let target = |mut pointer: Handle<E>| {
+        let mut path = Vec::new();
+        loop {
+            match all[pointer] {
+                E::AccessIndex { base, index } => {
+                    path.insert(0, index);
+                    pointer = base;
+                }
+                // One that is known only when it runs.
+                E::Access { base, .. } => {
+                    path.insert(0, u32::MAX);
+                    pointer = base;
+                }
+                E::LocalVariable(variable) => return Some((variable, path)),
+                _ => return None,
+            }
+        }
+    };
+    let channel = |value: Handle<E>| match all[value] {
+        E::AccessIndex { index, .. } => Some(index),
+        E::Load { pointer } => target(pointer).and_then(|(_, path)| path.last().copied()),
+        _ => None,
+    };
+    let (mut next, mut stores) = (vec![], vec![]);
+    values(&function.body, &mut next, &mut stores);
+    let gives = !next.is_empty();
+    let mut seen = HashSet::new();
+    while let Some(value) = next.pop() {
+        if !seen.insert(value) {
+            continue;
+        }
+        match &all[value] {
+            E::CallResult(f) => {
+                let called = &module.functions[*f];
+                if called.name.as_deref() != Some("surface_exit") && !hands_on(module, called, with_alpha) {
+                    return false;
+                }
+            }
+            E::Load { pointer } => {
+                let Some((from, path)) = target(*pointer) else { return false };
+                let local = &function.local_variables[from];
+                let member = color(local.ty);
+                let is_other = path.first().is_some_and(|first| member.is_some_and(|m| m != Some(*first as usize)));
+                if member == Some(None) || is_other {
+                    return false;
+                }
+                let known = next.len();
+                next.extend(local.init);
+                for [to, value] in &stores {
+                    let Some((_, path)) = target(*to).filter(|(to, _)| *to == from) else { continue };
+                    let path = match (member, path.as_slice()) {
+                        (Some(member), [first, rest @ ..]) if member == Some(*first as usize) => rest,
+                        // The depth, for example.
+                        (Some(_), [_, ..]) => continue,
+                        (_, path) => path,
+                    };
+                    match path {
+                        [] => next.push(*value),
+                        [3] if !with_alpha => {}
+                        _ => return false,
+                    }
+                }
+                if next.len() == known {
+                    return false;
+                }
+            }
+            E::Compose { ty, components } => match (color(*ty), &module.types[*ty].inner) {
+                (Some(Some(member)), _) => next.push(components[member]),
+                (None, TypeInner::Vector { size, .. }) => {
+                    let count = *size as usize;
+                    let last = usize::from(count == 4 && !with_alpha);
+                    let is_apart = components.len() == count;
+                    for (i, part) in components[..components.len() - last].iter().enumerate() {
+                        // Red stays red, and the alpha is the last one.
+                        let place = if is_apart { i } else { count - 1 };
+                        if (is_apart || i > 0) && channel(*part) != Some(place as u32) {
+                            return false;
+                        }
+                        next.push(*part);
+                    }
+                }
+                _ => return false,
+            },
+            E::Swizzle { vector, pattern, .. } if pattern[..3] == [C::X, C::Y, C::Z] => next.push(*vector),
+            E::AccessIndex { base, .. } => next.push(*base),
+            E::Select { accept, reject, .. } => next.extend([*accept, *reject]),
+            _ => return false,
+        }
+    }
+    gives
 }
 
 /// A texture in main memory, without gaps between its rows.
@@ -464,6 +558,57 @@ fn small(bytes: [u8; 2]) -> f32 {
         _ => (1024. + rest) * 2f32.powi(exponent - 25),
     };
     if bits >> 15 == 1 { -size } else { size }
+}
+
+#[test]
+fn every_surface_of_the_engine_tells_what_it_is() -> Result<()> {
+    let gpu = Gpu::headless()?;
+    let folder = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../gpu/shaders"));
+    let (mut all, mut others) = (0, vec![]);
+    for file in std::fs::read_dir(folder)?.flatten().map(|entry| entry.path()) {
+        let source = std::fs::read_to_string(&file).unwrap_or_default();
+        if ["opaque", "transparent"].iter().any(|pass| source.starts_with(&format!("//! pass={pass}"))) {
+            let kind = Kind::new(&gpu, folder, &file.file_stem().unwrap_or_default().to_string_lossy(), None)?;
+            all += 1;
+            // An alpha of its own is right for what is mixed.
+            if kind.state.blend != Blend::Add && !exits(&kind, kind.state.blend == Blend::None) {
+                others.push(kind.name);
+            }
+        }
+    }
+    assert!(all > 20 && others == ["contact"], "{others:?} of {all}");
+    Ok(())
+}
+
+/// Whether the color comes through, and whether the alpha does too.
+#[test]
+fn a_color_is_followed_to_the_end_of_a_shader() {
+    let start = "
+        struct Out { @builtin(frag_depth) depth: f32, @location(0) color: vec4f }
+        fn surface_exit() -> vec4f { return vec4f(0.5); }
+        fn lit() -> vec4f { return surface_exit(); }
+        fn more(c: ptr<function, vec4f>) { *c *= 2.0; }";
+    for (back, body, wanted) in [
+        ("vec4f", "return lit();", [true; 2]),
+        ("vec4f", "if at.x > 9.0 { return lit(); } let c = lit(); return vec4f(c.rgb, 1.0);", [true, false]),
+        ("vec4f", "var c = lit(); c.a = 0.5; return c;", [true, false]),
+        ("vec4f", "var c = lit().rgb; return vec4f(c.r, c.g, c.b, lit().a);", [true; 2]),
+        ("Out", "return Out(0.5, lit());", [true; 2]),
+        ("Out", "var out: Out; out.color = lit(); out.depth = 0.5; return out;", [true; 2]),
+        ("Out", "var out: Out; out.depth = 0.5; return out;", [false; 2]),
+        ("vec4f", "return lit() * 2.0;", [false; 2]),
+        ("vec4f", "return vec4f(lit().bgr, 1.0);", [false; 2]),
+        ("vec4f", "var c = lit(); c.r += 0.1; return c;", [false; 2]),
+        ("vec4f", "var c = lit(); more(&c); return c;", [false; 2]),
+        ("vec4f", "var c = lit(); for (var i = 0; i < 3; i++) { c[i] *= 2.0; } return c;", [false; 2]),
+        ("vec4f", "if at.x > 9.0 { return vec4f(1.0); } return lit();", [false; 2]),
+    ] {
+        let location = if back == "Out" { "" } else { "@location(0) " };
+        let end = format!("@fragment fn fs(@builtin(position) at: vec4f) -> {location}{back} {{ {body} }}");
+        let module = naga::front::wgsl::parse_str(&format!("{start}\n{end}")).unwrap();
+        let of = |with_alpha| hands_on(&module, &module.entry_points[0].function, with_alpha);
+        assert_eq!([false, true].map(of), wanted, "{body}");
+    }
 }
 
 #[test]

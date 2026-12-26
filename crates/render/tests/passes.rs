@@ -16,6 +16,9 @@ params! {struct Glass("standard_glass"){albedo:Color=Color::WHITE,roughness:f32=
 params! {struct Mist("mist"){albedo:Color=Color::WHITE,roughness:f32=1.,unshaded:bool=false,}}
 params! {struct Holes("holes"){albedo:Color=Color::WHITE,}}
 params! {struct Fire("fire"){albedo:Color=Color::WHITE,}}
+params! {struct Tinged("tinged"){albedo:Color=Color::WHITE,}}
+params! {struct Solid("solid"){albedo:Color=Color::WHITE,}}
+params! {struct Clear("soft_glass"){tint:Color=Color::WHITE,}}
 
 /// Shaders of a game: one with holes, and one that knows nothing of `surface_exit`.
 const HOLES: &str = r#"//! pass=opaque cull=none
@@ -92,7 +95,14 @@ impl Studio {
         let test = std::thread::current().name().unwrap_or_default().replace("::", "-");
         let folder = std::env::temp_dir().join(format!("agentengine-passes-{}-{test}", std::process::id()));
         std::fs::create_dir_all(&folder)?;
-        for (name, text) in [("holes.wgsl", HOLES), ("fire.wgsl", FIRE)] {
+        let ends = |with: &str| HOLES.replacen("return lit();", with, 1);
+        let tinged = "var c = srgb_to_linear(lit().rgb); c += 0.1; return vec4f(linear_to_srgb(c), 1.0);";
+        for (name, text) in [
+            ("holes.wgsl", HOLES.to_owned()),
+            ("fire.wgsl", FIRE.to_owned()),
+            ("tinged.wgsl", ends(tinged)),
+            ("solid.wgsl", ends("var c = vec4f(lit().rgb, 0.5); c.a = 1.0; return c;")),
+        ] {
             std::fs::write(folder.join(name), text)?;
         }
         // The same glass, in a picture of half the size.
@@ -183,6 +193,40 @@ fn every_kind_of_surface_tells_what_it_is() -> Result<()> {
     let v = studio.values(&fire, false)?;
     assert_eq!((v.is[CENTER], v.layers[CENTER], v.silent.as_slice()), (0, 1, &["fire".to_owned()][..]));
     assert_eq!(v.distance[CENTER].round(), 4.);
+    Ok(())
+}
+
+/// Who counts with the color of `lit()` would make another normal of a normal. Who only has an alpha of its own does not,
+/// but nobody knows any more whether it takes light.
+#[test]
+fn a_shader_that_changes_the_color_is_named() -> Result<()> {
+    let mut studio = Studio::new(1)?;
+    let mut scene = Scene::new();
+    scene.add(wall(Material::new(Tinged::default()), 4.)?);
+    let (v, right) = (studio.values(&scene, false)?, CENTER + 8);
+    assert_eq!((v.is[right], v.normal[right], v.silent.as_slice()), (0, [0.; 3], &["tinged".to_owned()][..]));
+    let mut scene = Scene::new();
+    scene.add(wall(Material::new(Solid::default()), 4.)?);
+    let v = studio.values(&scene, false)?;
+    assert_eq!((v.is[right], v.silent.len()), (0, 0));
+    assert!(near(v.normal[right], [0., 0., 1.]) && near(v.light[right], [0.5; 3]), "{:?}", v.normal[right]);
+    Ok(())
+}
+
+/// What is seen through a pane does not depend on which of the numbers is asked for.
+#[test]
+fn glass_hides_as_much_of_each_number() -> Result<()> {
+    let mut studio = Studio::new(1)?;
+    let mut scene = Scene::new();
+    scene.add(wall(Material::new(Standard { albedo: Color::BLACK, ..Default::default() }), 4.)?);
+    let tint = Color { a: 0.25, ..Color::rgb(0.5, 0.5, 0.5) };
+    let pane = wall(Material::new(Clear { tint }), 2.)?;
+    let mut surface = pane.surfaces()[0].clone();
+    surface.normals = vec![Vec3::RIGHT; 4];
+    scene.add(Mesh::single(surface)?);
+    let v = studio.values(&scene, true)?;
+    let hidden = [v.albedo[CENTER][0] / 0.214, v.normal[CENTER][0], 1. - v.surface[CENTER][0]];
+    assert!(near(hidden, [hidden[0]; 3]) && (0.3..0.9).contains(&hidden[0]), "{hidden:?}");
     Ok(())
 }
 

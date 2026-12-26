@@ -116,12 +116,13 @@ fn encoded(module: &Module, function: &Function, known: &mut HashSet<Handle<Func
     }
     false
 }
-/// What a function gives back, and what it writes where.
-fn values(block: &Block, back: &mut Vec<Handle<Expression>>, stores: &mut Vec<[Handle<Expression>; 2]>) {
+/// What a function gives back, and what it writes where. Who gets a pointer can write there too.
+pub(super) fn values(block: &Block, back: &mut Vec<Handle<Expression>>, stores: &mut Vec<[Handle<Expression>; 2]>) {
     for statement in block {
         match statement {
             Statement::Return { value } => back.extend(*value),
             Statement::Store { pointer, value } => stores.push([*pointer, *value]),
+            Statement::Call { arguments, .. } => stores.extend(arguments.iter().map(|given| [*given; 2])),
             Statement::Block(b) => values(b, back, stores),
             Statement::If { accept: a, reject: b, .. } | Statement::Loop { body: a, continuing: b, .. } => {
                 values(a, back, stores);

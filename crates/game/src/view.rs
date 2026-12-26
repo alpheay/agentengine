@@ -316,6 +316,16 @@ pub fn orbits(name: &str) -> Vec<String> {
     }
     [0, 90, 180, 270].map(|degrees| format!("{view}@{degrees}{}", &name[view.len()..])).into()
 }
+/// `orbit` and `orbit@90` around this entity. Any other view as it is.
+pub fn circling(name: &str, around: Option<&str>) -> String {
+    let (view, _) = moment(name);
+    match (view.strip_prefix(ORBIT), around) {
+        (Some(rest), Some(who)) if rest.is_empty() || rest.starts_with('@') => {
+            format!("{ORBIT}:{who}{}", &name[ORBIT.len()..])
+        }
+        _ => name.to_owned(),
+    }
+}
 const ORBIT: &str = "orbit";
 
 /// The direction to the eye for [`Sight::Orbit`].
