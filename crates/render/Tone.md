@@ -64,6 +64,7 @@ Glow and halo come after the curve and look for what is bright by `shown_color()
   sign, no alpha, and steps of 1 to 2 of 255 in smooth places, up to 4 in a deep blue under `Neutral`.
 - At 1920x1080 with four samples on an M5 Pro, a scene without a lens takes 0.07 to 0.09 ms more, because one step comes
   on top, and one that has a lens 0.02. While the graphics card runs at a lower clock it was up to 0.19.
+  `cargo run --release -p agentengine-game --example pace -- --with tone` measures it.
 - A view with a tone has its own pipelines. They are made when one asks, so load such a view before `finish_loading`,
   and call `Particles::for_light` beside `for_scene`. Another curve or exposure needs none. In a running game the first
   `set` of a `sky.tone` holds one picture up for that, 1.7 s in a scene with something of everything.
