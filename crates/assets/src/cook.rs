@@ -260,6 +260,27 @@ fn gather(roots: &[Root], faults: &mut Vec<Fault>) -> Result<(Vec<Source>, Vec<R
     Ok((files, recipes))
 }
 
+fn model_settings(recipes: &[RecipeFile], name: &str) -> ModelSettings {
+    let mut settings = ModelSettings::default();
+    recipes.iter().for_each(|r| r.adjust_model(name, &mut settings));
+    settings
+}
+
+/// What the files `assets.toml` in a folder of sources ask for, for whoever explains what came out.
+#[derive(Default)]
+pub struct Rules(Vec<RecipeFile>);
+
+impl Rules {
+    pub fn read(folder: &Path) -> Result<Self> {
+        Ok(Self(gather(&[Root::new("", folder)], &mut Vec::new())?.1))
+    }
+
+    /// Whether the pictures inside a model are kept in blocks, if that does them no harm.
+    pub fn compresses(&self, model: &str) -> bool {
+        model_settings(&self.0, model).compress
+    }
+}
+
 /// Which assets there are and which files each one needs.
 fn plan<'a>(files: &'a [Source], recipes: &[RecipeFile], faults: &mut Vec<Fault>) -> Vec<Job<'a>> {
     let by_name: BTreeMap<&str, &Source> = files.iter().map(|f| (f.name.as_str(), f)).collect();
@@ -271,11 +292,6 @@ fn plan<'a>(files: &'a [Source], recipes: &[RecipeFile], faults: &mut Vec<Fault>
             settings.compress = Compress::Sky;
         }
         recipes.iter().for_each(|r| r.adjust_texture(name, &mut settings));
-        settings
-    };
-    let model_settings = |name: &str| {
-        let mut settings = ModelSettings::default();
-        recipes.iter().for_each(|r| r.adjust_model(name, &mut settings));
         settings
     };
     let mut jobs = Vec::new();
@@ -326,9 +342,9 @@ fn plan<'a>(files: &'a [Source], recipes: &[RecipeFile], faults: &mut Vec<Fault>
             }
             "gltf" => {
                 inputs.extend(data_of.remove(&*file.name).unwrap_or_default());
-                Recipe::Model(model_settings(&file.name))
+                Recipe::Model(model_settings(recipes, &file.name))
             }
-            "glb" => Recipe::Model(model_settings(&file.name)),
+            "glb" => Recipe::Model(model_settings(recipes, &file.name)),
             "bin" if data.contains(&*file.name) => continue,
             "ttf" | "otf" => Recipe::Font,
             "npy" => Recipe::Numbers,

@@ -35,10 +35,10 @@ const FILES: [&str; 14] = [
 ];
 
 /// A scene, or a prefab by itself.
-struct Page {
+pub(crate) struct Page {
     name: String,
-    is_scene: bool,
-    world: World,
+    pub is_scene: bool,
+    pub world: World,
 }
 
 /// What is wrong in the files, with what they and the code name and nobody has, and the warnings.
@@ -89,27 +89,31 @@ fn files(base: &Base) -> Vec<Fault> {
     all
 }
 
-/// Make each scene and each prefab once, away from the game, and ask for everything that it names.
-fn look(base: &Base) -> Vec<Fault> {
-    // A library tells of each file once, and that of the game has told already.
-    let mut base = base.clone();
-    base.library = Library::new(base.folder.clone());
-    let mut composer = Composer::new(base.library.clone());
-    let (mut pages, mut found) = (Vec::new(), Vec::new());
+/// Each scene and each prefab, made once and away from the game.
+pub(crate) fn pages(base: &Base) -> Vec<Page> {
     let scenes = base.scenes.scenes().map(|name| (name, true));
-    for (name, is_scene) in scenes.chain(base.scenes.prefabs().map(|name| (name, false))) {
+    let page = |(name, is_scene): (&str, bool)| {
         let mut world = base.world();
         let made = match is_scene {
             true => base.scenes.load(&mut world, name).map(drop),
             false => base.scenes.spawn(&mut world, name, name.rsplit('/').next().unwrap_or(name), ()).map(drop),
         };
         // Why it cannot be made is told by whoever checks the files.
-        if made.is_err() {
-            continue;
-        }
-        let page = pages.len();
-        found.extend(faults(&mut composer, &base, &world).unwrap_or_default().into_iter().map(|fault| (page, fault)));
-        pages.push(Page { name: name.to_owned(), is_scene, world });
+        made.ok().map(|()| Page { name: name.to_owned(), is_scene, world })
+    };
+    scenes.chain(base.scenes.prefabs().map(|name| (name, false))).filter_map(page).collect()
+}
+
+/// Ask for everything that the scenes and prefabs name.
+fn look(base: &Base) -> Vec<Fault> {
+    // A library tells of each file once, and that of the game has told already.
+    let mut base = base.clone();
+    base.library = Library::new(base.folder.clone());
+    let mut composer = Composer::new(base.library.clone());
+    let (pages, mut found) = (pages(&base), Vec::new());
+    for (page, one) in pages.iter().enumerate() {
+        let faults = faults(&mut composer, &base, &one.world).unwrap_or_default();
+        found.extend(faults.into_iter().map(|fault| (page, fault)));
     }
     let (mut all, mut told) = (Vec::<Fault>::new(), BTreeMap::<(String, String), (usize, BTreeSet<u32>)>::new());
     for (page, fault) in found {

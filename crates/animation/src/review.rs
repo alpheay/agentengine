@@ -14,13 +14,28 @@ pub struct Picture {
     pub bytes: usize,
     /// It is in blocks, which take a quarter.
     pub blocks: bool,
+    /// A rule asks for blocks. If it has none in spite of that, its sides do not allow them, or they would harm it.
+    pub asked: bool,
 }
 
 impl From<&Texture> for Picture {
     fn from(texture: &Texture) -> Self {
         let blocks = texture.format != Format::Rgba8;
-        Self { width: texture.width, height: texture.height, bytes: texture.data().len(), blocks }
+        Self { width: texture.width, height: texture.height, bytes: texture.data().len(), blocks, asked: false }
     }
+}
+
+/// What a scene or a graph can do about a finding, while the file stays as it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Remedy {
+    /// Show it larger or smaller.
+    Scale,
+    /// Turn it upright.
+    Turn,
+    /// Make it the child of something, with an offset.
+    Parent,
+    /// Show one of its parts at a time.
+    Part,
 }
 
 /// Something that is probably wrong.
@@ -30,6 +45,7 @@ pub struct Finding {
     pub fix: String,
     /// There is hardly a model that is meant so. The others are for whoever asks.
     pub sure: bool,
+    pub remedy: Option<Remedy>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -98,9 +114,11 @@ impl Review {
         lines.join("\n")
     }
 
-    /// What nobody can have meant, in one line for the list of all models.
-    pub fn warning(&self, file: &str) -> Option<Fault> {
-        let sure: Vec<&Finding> = self.findings.iter().filter(|finding| finding.sure).collect();
+    /// What nobody can have meant, in one line for the list of all models. `is_open` says whether the game shows the
+    /// model somewhere without this remedy.
+    pub fn warning(&self, file: &str, is_open: impl Fn(Remedy) -> bool) -> Option<Fault> {
+        let counts = |finding: &&Finding| finding.sure && finding.remedy.is_none_or(&is_open);
+        let sure: Vec<&Finding> = self.findings.iter().filter(counts).collect();
         let first = sure.first()?;
         let more = match sure.len() {
             1 => String::new(),
@@ -109,8 +127,8 @@ impl Review {
         Some(Fault::new(format!("{}{more}", first.cause)).at(format!("assets/{file}"), 0).fix(first.fix.clone()))
     }
 
-    fn find(&mut self, sure: bool, cause: impl Into<String>, fix: impl Into<String>) {
-        self.findings.push(Finding { cause: cause.into(), fix: fix.into(), sure });
+    fn find(&mut self, sure: bool, cause: impl Into<String>, fix: impl Into<String>) -> &mut Finding {
+        self.findings.push_mut(Finding { cause: cause.into(), fix: fix.into(), sure, remedy: None })
     }
 
     fn size(&mut self, low: Vec3, high: Vec3, is_body: bool) {
@@ -118,7 +136,7 @@ impl Review {
         self.facts.push(format!("size: {} wide, {} high, {} deep", metres(size.x), metres(size.y), metres(size.z)));
         let largest = largest(size);
         // A figure is as large as somebody, and other things can be a mountain or a coin.
-        let [least, most, never] = if is_body { [0.05, 20., 20.] } else { [0.005, 100., 2000.] };
+        let [least, most, never] = if is_body { [0.05, 20., 100.] } else { [0.005, 100., 2000.] };
         let (why, scale) = match largest {
             n if n < least => {
                 ("it was probably made smaller when it was exported", if is_body { "100" } else { "1000" })
@@ -134,7 +152,8 @@ impl Review {
                 "write `transform.scale = [{scale}, {scale}, {scale}]` where a scene shows it, or export it in metres"
             )
         };
-        self.find(largest > never || largest < least, format!("it is {} large: {why}", metres(largest)), fix);
+        let sure = largest > never || largest < least;
+        self.find(sure, format!("it is {} large: {why}", metres(largest)), fix).remedy = Some(Remedy::Scale);
     }
 
     fn stand(&mut self, low: Vec3, high: Vec3, rig: &Rig) {
@@ -178,7 +197,7 @@ impl Review {
         if let Some(up) = lies {
             let turn = if up.z > 0. { "[-90, 0, 0]" } else { "[90, 0, 0]" };
             let fix = format!("export it with +Y up, or write `transform.rotation = {turn}` for a thing that shows it");
-            self.find(true, "it lies on its back or its face", fix);
+            self.find(true, "it lies on its back or its face", fix).remedy = Some(Remedy::Turn);
         } else if front.is_some_and(|front| front.z > 0.5) {
             self.find(
                 false,
@@ -201,7 +220,8 @@ impl Review {
             let fix = format!(
                 "make it the child of an entity, with `at = [{x}, {y}, {z}]`, or give `tidy` the option `--center true`"
             );
-            self.find(far > 10. * largest, "it turns around a point that is far away from it", fix);
+            let cause = "it turns around a point that is far away from it";
+            self.find(far > 10. * largest, cause, fix).remedy = Some(Remedy::Parent);
         }
     }
 
@@ -257,14 +277,16 @@ impl Review {
             self.find(
                 sure,
                 format!("{draws} draws for one thing, although it has only {}", many(materials, "material")),
-                "`tidy` joins what has the same material and moves together",
-            );
+                "`tidy` joins what has the same material and moves together; parts that are shown one by one stay as they are",
+            )
+            .remedy = Some(Remedy::Part);
         } else {
             self.find(
                 sure,
                 format!("{draws} draws for one thing, one for each of its {materials} materials"),
                 "paint them into one picture in the tool that made it, and keep what shines or is see-through",
-            );
+            )
+            .remedy = Some(Remedy::Part);
         }
     }
 
@@ -329,11 +351,19 @@ impl Review {
             let fix = format!("`tidy --texture {}`, or scale it in a paint program", enough.next_power_of_two());
             self.find(side >= 8 * enough && bytes > PICTURES, cause, fix);
         }
-        let plain: Vec<_> =
-            largest_first.iter().filter(|(_, picture)| !picture.blocks && picture.bytes > 1 << 20).collect();
+        let plain = largest_first.iter().filter(|(_, picture)| !picture.blocks && picture.bytes > 1 << 20);
+        let has_sides = |p: &Picture| p.width.is_multiple_of(4) && p.height.is_multiple_of(4);
+        let (noisy, plain): (Vec<_>, Vec<_>) = plain.partition(|(_, picture)| picture.asked && has_sides(picture));
+        if let Some((path, picture)) = noisy.first()
+            && noisy.iter().map(|(_, picture)| picture.bytes).sum::<usize>() > 16 << 20
+        {
+            let others = if noisy.len() > 1 { format!(" and {} more", noisy.len() - 1) } else { String::new() };
+            let cause = format!("{}{others} stay as they are: blocks would harm such fine noise", last(path));
+            self.find(false, cause, format!("`tidy --texture {}`", picture.width.max(picture.height) / 2));
+        }
         let saved: usize = plain.iter().map(|(_, picture)| picture.bytes / 4 * 3).sum();
         if saved > 12 << 20 {
-            let odd = plain.iter().find(|(_, p)| !p.width.is_multiple_of(4) || !p.height.is_multiple_of(4));
+            let odd = plain.iter().find(|(_, picture)| !has_sides(picture));
             let cause = format!("its pictures take {}, and a quarter of that in blocks", megabytes(bytes));
             let fix = if let Some((path, picture)) = odd {
                 format!("give {} sides that 4 divides, not {} x {}", last(path), picture.width, picture.height)
@@ -429,7 +459,7 @@ mod tests {
         let good = look(Transform3D::IDENTITY);
         assert!(good.facts[0].contains("1.80 m high"), "{:?}", good.facts);
         assert!(good.facts[1].contains("looks to -Z") && good.facts[1].contains("on the ground"), "{:?}", good.facts);
-        assert!(good.warning("hero.glb").is_none(), "{:?}", good.findings);
+        assert!(good.warning("hero.glb", |_| true).is_none(), "{:?}", good.findings);
 
         let turned = |axis, angle: f64| Transform3D {
             basis: Quat::from_axis_angle(axis, angle).into(),
@@ -449,7 +479,8 @@ mod tests {
             let all = &found.findings;
             let fits = |f: &&Finding| f.cause.contains(cause) && f.fix.contains(fix) && f.sure == sure;
             assert!(all.iter().any(|finding| fits(&finding)), "{cause}: {all:?}");
-            assert_eq!(found.warning("hero.glb").is_some(), sure, "{cause}");
+            assert_eq!(found.warning("hero.glb", |_| true).is_some(), sure, "{cause}");
+            assert_eq!(found.warning("hero.glb", |_| false), None, "{cause}");
             assert!(found.text().lines().count() <= LINES);
         }
     }
@@ -463,15 +494,20 @@ mod tests {
         model.meshes[0].surfaces.extend(vec![surface; 40]);
         model.materials[0].image = Some("mug.glb#wood".into());
         model.materials[0].normal_map = Some(("gone.png".into(), 1.));
-        let picture = Picture { width: 8192, height: 8192, bytes: 8192 * 8192 * 16 / 3, blocks: false };
+        let picture = Picture { width: 8192, height: 8192, bytes: 8192 * 8192 * 16 / 3, blocks: false, asked: false };
         let found = review("mug.glb", &model, &[("mug.glb#wood".to_owned(), picture)].into());
         let text = found.text();
         let expected = ["draws: 43", "43 draws for one thing", "gone.png is not there", "8192 texels, for a thing"];
         assert!(expected.iter().all(|part| text.contains(part)), "{text}");
         assert!(text.contains("`files = [\"mug.glb\"]` and `compress = true`"), "{text}");
         assert!(text.lines().count() <= LINES, "{text}");
-        assert!(found.warning("mug.glb").unwrap().cause.contains("more: `agentengine check --model mug.glb`"));
-        let blocks = Picture { width: 1024, height: 1024, bytes: 1 << 20, blocks: true };
+        let warning = found.warning("mug.glb", |_| true).unwrap();
+        assert!(warning.cause.contains("more: `agentengine check --model mug.glb`"));
+        // The rule is there already, and has done nothing.
+        let noisy = Picture { width: 4096, height: 4096, bytes: 4096 * 4096 * 16 / 3, blocks: false, asked: true };
+        let text = review("mug.glb", &model, &[("mug.glb#wood".to_owned(), noisy)].into()).text();
+        assert!(!text.contains("assets.toml") && text.contains("wood stay as they are: blocks would harm"), "{text}");
+        let blocks = Picture { width: 1024, height: 1024, bytes: 1 << 20, blocks: true, asked: true };
         let all = [("mug.glb#wood", blocks), ("gone.png", blocks)].map(|(path, picture)| (path.to_owned(), picture));
         let better = review("mug.glb", &model, &all.into());
         let about_pictures = |finding: &&Finding| finding.cause.contains("texel") || finding.cause.contains("gone.png");

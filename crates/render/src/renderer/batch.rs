@@ -335,6 +335,10 @@ impl Batch {
                     Content::Assembly(a) => src.assembly && a.generation == src.generation,
                     _ => false,
                 };
+                // The largest of copies that turn or grow is another one in every picture. An assembly has it on the card.
+                if !src.assembly {
+                    src.lod_bias = node.lod_bias;
+                }
                 if !same
                     || src.bounds_override != node.bounds
                     || src.layers != node.layers

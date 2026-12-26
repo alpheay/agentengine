@@ -31,7 +31,7 @@ mod watch;
 
 pub use assets::{Asset, Assets, Handle};
 pub use blocks::decode;
-pub use cook::{Report, Root, cook};
+pub use cook::{Report, Root, Rules, cook};
 pub use figure::{
     Alpha, Animation, Channel, Event, Finish, Interpolation, Joint, Light, LightKind, Morph, Path, Skin, UvTransform,
 };

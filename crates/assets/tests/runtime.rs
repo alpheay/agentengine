@@ -1,6 +1,6 @@
 //! Cooking, loading and reloading with a few small sources.
 use agentengine_assets::{
-    Assets, Change, Format, Kind, Model, Report, Root, Sound, Text, Texture, Watcher, cook, write_pack,
+    Assets, Change, Format, Kind, Model, Report, Root, Rules, Sound, Text, Texture, Watcher, cook, write_pack,
 };
 use agentengine_core::{Reload, Table};
 use serde::Deserialize;
@@ -374,11 +374,15 @@ fn large_images_inside_a_model_can_be_kept_in_blocks() {
     // Fine noise would suffer, and a small one saves nothing.
     studio.write("assets.toml", "[[model]]\nfiles = [\"**/*.glb\"]\ncompress = true\n");
     assert_eq!(formats(), [Format::Bc7, Format::Bc5, plain, plain]);
+    assert!(Rules::read(&studio.sources()).unwrap().compresses("robot.glb"));
     // The same rule is right for a game without such files, and one for a certain file is not.
     std::fs::remove_file(studio.sources().join("robot.glb")).unwrap();
     assert_eq!(texts(&studio.cook()), Vec::<String>::new());
     studio.write("assets.toml", "[[model]]\nfiles = [\"robot.glb\"]\nlods = true\n");
     assert!(texts(&studio.cook())[0].contains("no file matches `robot.glb`"));
+    // For other kinds nobody has written such a rule without a file in mind.
+    studio.write("assets.toml", "[[texture]]\nfiles = [\"**/*.jpgg\"]\nmipmaps = false\n");
+    assert!(texts(&studio.cook())[0].contains("no file matches `**/*.jpgg`"));
 }
 
 #[test]

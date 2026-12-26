@@ -452,6 +452,11 @@ impl Library {
     pub(crate) fn find<T: Asset>(&self, name: &str) -> Result<(String, Arc<T>)> {
         self.0.stock.find(name)
     }
+    /// The path that a name stands for, if it is that of one file.
+    pub(crate) fn path(&self, kind: Kind, name: &str) -> Option<String> {
+        let mut alike = alike(&self.0.stock.assets()?, kind, name);
+        alike.pop().filter(|_| alike.is_empty())
+    }
     pub(crate) fn assets(&self) -> Option<Assets> {
         self.0.stock.assets()
     }

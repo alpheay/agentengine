@@ -19,6 +19,20 @@ fn ball(n: u32, size: f32) -> Vec<u8> {
     glb(&points, &normals, &corners)
 }
 
+/// A `.glb` file with a change of its text and `more` at the end of its data, which begins at the number that `change`
+/// gets.
+fn changed(file: &[u8], more: &[u8], change: impl FnOnce(&mut serde_json::Value, usize)) -> Vec<u8> {
+    let length = u32::from_le_bytes(file[12..16].try_into().unwrap()) as usize;
+    let mut text = serde_json::from_slice(&file[20..20 + length]).unwrap();
+    let mut data = file[20 + length + 8..].to_vec();
+    data.resize(data.len().next_multiple_of(4), 0);
+    change(&mut text, data.len());
+    data.extend(more);
+    data.resize(data.len().next_multiple_of(4), 0);
+    text["buffers"][0]["byteLength"] = data.len().into();
+    container(&text, &data)
+}
+
 const TWO: &str = r#"
 [entities.sky]
 sky = { mood = "day" }
@@ -62,16 +76,10 @@ fn each_copy_of_a_heavy_model_is_as_fine_as_it_is_near() {
 fn a_model_is_looked_over_in_the_game_and_before() {
     let folder = tempfile::tempdir().unwrap();
     write(folder.path(), "models/ball.glb", ball(80, 1.));
-    write(folder.path(), "models/huge.glb", ball(12, 4000.));
     write(folder.path(), "../elsewhere/ball.glb", ball(80, 1.));
     write(folder.path(), "scenes/main.toml", "[entities.ball]\nmesh.model.file = \"models/ball.glb\"\n");
     let mut host = host(folder.path());
     let mut ask = |args: serde_json::Value| host.other("check", &args).unwrap();
-    // Only the one that cannot be meant is worth a line, although nothing shows it.
-    let all = ask(json!({})).unwrap();
-    let warnings = all["warnings"].to_string();
-    assert!(warnings.contains("huge.glb") && warnings.contains("8000 m large"), "{warnings}");
-    assert!(!warnings.contains("ball.glb"), "{warnings}");
     let text = |name: &str, answer: serde_json::Value| {
         let text = answer["model"].as_str().unwrap().to_owned();
         assert!(text.lines().count() <= 15, "{text}");
@@ -80,12 +88,83 @@ fn a_model_is_looked_over_in_the_game_and_before() {
     for name in ["ball", "models/ball.glb", "assets/models/ball.glb"] {
         text("assets/models/ball.glb", ask(json!({"model": name})).unwrap());
     }
+    // The command line gives a whole path, as somebody has written it, and links may lead there.
+    let whole = folder.path().join("assets/../assets/models/ball.glb");
+    for name in [whole.canonicalize().unwrap(), whole] {
+        text("assets/models/ball.glb", ask(json!({"model": name})).unwrap());
+    }
     let outside = folder.path().join("elsewhere/ball.glb");
     text("not in the game yet", ask(json!({"model": outside})).unwrap());
     let left = std::fs::read_dir(folder.path().join(".x")).into_iter().flatten().flatten();
     assert_eq!(left.filter(|entry| entry.file_name().to_string_lossy().starts_with("model-")).count(), 0);
     let fault = ask(json!({"model": "bal"})).unwrap_err();
     assert!(fault.fix.contains("ball"), "{fault}");
+}
+
+#[test]
+fn a_warning_about_a_model_goes_when_the_game_does_what_it_says() {
+    let folder = tempfile::tempdir().unwrap();
+    // The figure of the engine in centimetres.
+    let giant = changed(agentengine_animation::MANNEQUIN, &[], |file, _| {
+        let nodes = file["nodes"].as_array_mut().unwrap();
+        let below = |all: &[serde_json::Value], i: usize| {
+            all.iter().any(|node| node["children"].as_array().is_some_and(|list| list.contains(&json!(i))))
+        };
+        let roots: Vec<usize> = (0..nodes.len()).filter(|i| !below(nodes, *i)).collect();
+        nodes.push(json!({"name": "all", "scale": [100, 100, 100], "children": roots}));
+        let last = nodes.len() - 1;
+        file["scenes"] = json!([{"nodes": [last]}]);
+    });
+    write(folder.path(), "models/giant.glb", giant);
+    write(folder.path(), "models/huge.glb", ball(12, 4000.));
+    write(folder.path(), "models/unseen.glb", ball(12, 4000.));
+    write(folder.path(), "prefabs/huge.toml", "mesh.model.file = \"huge\"\n");
+    let warnings = |scene: &str, graph: &str| {
+        write(folder.path(), "scenes/main.toml", scene);
+        write(folder.path(), "animations/giant.toml", graph);
+        host(folder.path()).other("check", &json!({})).unwrap().unwrap()["warnings"].to_string()
+    };
+    let scene = "[entities.giant]\nanimator = { model = \"giant\", graph = \"giant\" }\n[entities.ball]\n";
+    let plain = format!("{scene}prefab = \"huge\"\n");
+    let all = warnings(&plain, "start = \"walk\"\n[states.walk]\nclip = \"walk\"\n");
+    assert!(all.contains("giant.glb") && all.contains("scale = 0.01") && all.contains("8000 m large"), "{all}");
+    // Who knows what somebody will do with it?
+    assert!(!all.contains("unseen.glb"), "{all}");
+    let graph = "start = \"walk\"\n[figure]\nscale = 0.01\n[states.walk]\nclip = \"walk\"\n";
+    let all = warnings(&format!("{plain}transform.scale = [0.001, 0.001, 0.001]\n"), graph);
+    assert!(!all.contains(" large"), "{all}");
+}
+
+#[test]
+fn a_file_from_elsewhere_is_judged_by_the_rules_of_the_game() {
+    let folder = tempfile::tempdir().unwrap();
+    let rgba = (0..512 * 512).flat_map(|i| [(i % 512 / 4) as u8, (i / 512 / 4) as u8, 200, 255]).collect();
+    let path = folder.path().join("skin.png");
+    Pixels { width: 512, height: 512, rgba }.write_png(&path).unwrap();
+    let image = std::fs::read(path).unwrap();
+    let robot = changed(&ball(12, 1.), &image, |file, start| {
+        let views = file["bufferViews"].as_array_mut().unwrap();
+        views.push(json!({"buffer": 0, "byteOffset": start, "byteLength": image.len()}));
+        let last = views.len() - 1;
+        file["images"] = json!([{"name": "skin", "bufferView": last, "mimeType": "image/png"}]);
+        file["textures"] = json!([{"source": 0}]);
+        file["materials"] = json!([{"normalTexture": {"index": 0}}]);
+        file["meshes"][0]["primitives"][0]["material"] = 0.into();
+    });
+    write(folder.path(), "../robot.glb", robot);
+    write(folder.path(), "scenes/main.toml", "[entities.eye]\ncamera = {}\n");
+    let look = || {
+        let answer = host(folder.path()).other("check", &json!({"model": folder.path().join("robot.glb")}));
+        answer.unwrap().unwrap()["model"].as_str().unwrap().to_owned()
+    };
+    let text = look();
+    assert!(text.contains("skin 512 x 512") && !text.contains("in blocks"), "{text}");
+    write(folder.path(), "assets.toml", "[[model]]\nfiles = [\"**/*.glb\"]\ncompress = true\n");
+    let text = look();
+    assert!(text.contains("skin 512 x 512 in blocks"), "{text}");
+    // A mistake in there is told by whoever cooks the game.
+    write(folder.path(), "assets.toml", "[[model]]\nfile = \"robot.glb\"\n");
+    assert!(look().contains("skin 512 x 512"));
 }
 
 #[test]

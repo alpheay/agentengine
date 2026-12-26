@@ -192,8 +192,9 @@ impl RecipeFile {
     /// The patterns of one list that stand for no file. `key` leads to the list.
     pub fn unmatched(&self, key: &str, patterns: &Patterns, names: &[&str]) -> Vec<Fault> {
         let mut problems = Problems::default();
-        // All files of a kind, wherever they are, may also be none so far.
-        for (i, pattern) in patterns.iter().enumerate().filter(|(_, pattern)| !pattern.starts_with("**/*.")) {
+        // The rule for all models, as each new game has it, may also find none so far.
+        let is_for_all = |pattern: &str| key.starts_with("model.") && ["**/*.glb", "**/*.gltf"].contains(&pattern);
+        for (i, pattern) in patterns.iter().enumerate().filter(|(_, pattern)| !is_for_all(pattern)) {
             let matches = |name: &&str| name.strip_prefix(&*self.prefix).is_some_and(|n| pattern::matches(pattern, n));
             if !names.iter().any(matches) {
                 problems.at(format!("{key}.{i}"), format!("no file matches `{pattern}`"), "correct or remove it");
