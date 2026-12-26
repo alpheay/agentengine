@@ -24,12 +24,14 @@ pipeline cache on Metal or Direct3D 12, so builders receive None.
 
 Pipelines of one file share its module. A shader of a scene holds all that a
 scene can ask for, behind `override` constants, and wgpu copies, checks and
-writes the whole module once for every stage. `settled` makes a smaller module
-for pipelines whose constants are known: without the branches that none of them
-takes, and without the functions and bindings that only those need. The renderer
-does this for its materials and for particles. So put a new part behind
-`if PART { }`. `!` and a comparison with a number work too. Code behind
-`PART && more` stays in the module, though it never runs.
+writes the whole module once for every stage. `settled` makes a smaller module:
+without the parts, such as air and probes, that the scene does not have, and
+without the functions and bindings that only those need. The renderer does this
+for its materials and for particles. So put a new part behind `if PART { }` and
+its name into `PARTS`. `!` and a comparison with a number work too. Code behind
+`PART && more` stays in the module, though it never runs. All other constants
+stay too: a graphics compiler can round the last bit of a color in another way
+when dead code goes, so an equal picture needs an equal text.
 
 `Gpu::bundle` compiles the entry points of many pipelines into few Metal
 libraries that hold equal functions only once. Without it every stage of every
