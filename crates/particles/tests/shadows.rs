@@ -3,7 +3,7 @@ mod common;
 use agentengine_core::{Basis, Result, Transform3D, Vec3};
 use agentengine_particles::*;
 use agentengine_render::{
-    Air, Cloud, Directional, LampShadow, Light, Node, NodeId, Projection, Range, Shadows, Spot, Tone,
+    Air, Cloud, Directional, LampQuality, LampShadow, Light, Node, NodeId, Projection, Range, Shadows, Spot, Tone,
 };
 use agentengine_testkit::Image;
 use agentengine_world::{Transform, World};
@@ -53,7 +53,11 @@ fn shot(stage: &mut Stage, text: &str, at: [f32; 3]) -> Result<Image> {
 }
 /// How bright the middle of a picture is, from 0 to 255.
 fn middle(image: &Image) -> f32 {
-    let (x, y) = (image.width / 2, image.height / 2);
+    beside(image, 0)
+}
+/// The same so many pixels to the right of it and below it.
+fn beside(image: &Image, by: i32) -> f32 {
+    let [x, y] = [image.width, image.height].map(|side| (side / 2).saturating_add_signed(by));
     let all = (y - 6..y + 6).flat_map(|y| (x - 6..x + 6).map(move |x| (y * image.width + x) as usize * 4));
     all.map(|i| f32::from(image.rgba[i])).sum::<f32>() / 144.
 }
@@ -154,6 +158,58 @@ fn lamps_shine_through_smoke_and_keep_their_maps() -> Result<()> {
                 assert_eq!(stage.renderer.lamps()?.redrawn, 0, "{name}");
             }
         }
+    }
+    Ok(())
+}
+
+/// A game gives the light of its sun to `fill`, and the sun has only the shadow.
+#[test]
+fn lit_smoke_in_a_game_is_dark_on_its_far_side() -> Result<()> {
+    let mut stage = yard()?;
+    low_sun(&mut stage);
+    let sun = stage.view.environment.sun.unwrap();
+    stage.view.environment.sun = Some(Directional { energy: 0., ..sun });
+    // The light comes from the upper left.
+    stage.look([-3., 3., 4.], [-3., 3., 0.]);
+    let mut sides = |fill: Directional| -> Result<[[f32; 2]; 2]> {
+        stage.view.environment.fill = Some(Directional { layers: 0, ..fill });
+        let mut take = |text: &str| -> Result<[f32; 2]> {
+            let image = shot(&mut stage, &format!("{BALL}lit = true\n{text}"), [-3., 3., 0.])?;
+            Ok([-14, 14].map(|by| beside(&image, by)))
+        };
+        Ok([take("")?, take("shadow = 1")?])
+    };
+    let [open, dark] = sides(sun)?;
+    assert!(dark[0] > 0.8 * open[0] && dark[1] < 0.85 * open[1], "{dark:?} and {open:?}");
+    // Light that comes from elsewhere has no shadow at all.
+    let pose = Transform3D::IDENTITY.looking_at(Vec3::new(-1., -1., -1.), Vec3::UP);
+    let [open, dark] = sides(Directional { pose: pose.into(), ..sun })?;
+    assert_eq!(open, dark);
+    Ok(())
+}
+
+#[test]
+fn smoke_takes_only_what_it_needs_of_the_budget() -> Result<()> {
+    let mut stage = yard()?;
+    stage.look([0., 9., 14.], [0., 2., 0.]);
+    stage.renderer.set_lamp_quality(LampQuality { redraws: 4, ..Default::default() });
+    let light = Light {
+        energy: 3.,
+        range: 9.,
+        spot: Some(Spot { angle: 20., shadow: true, attenuation: 1. }),
+        ..Default::default()
+    };
+    let lamps = [-6., -2., 2., 6.].map(|x| lamp(&mut stage, [x, 5., 0.], light));
+    for lamp in lamps {
+        stage.scene[lamp].casts = Some(LampShadow::default());
+    }
+    for (at, size, left) in [([60., 3., 0.], 0.8, 4), ([-6., 3., 0.], 0.8, 3), ([0., 3., 0.], 20., 2)] {
+        let text = BALL.replace("size = 0.8", &format!("size = {size}"));
+        let (mut particles, _) = smoke(&stage, &format!("{text}shadow = 1"), at)?;
+        stage.draw(&mut particles)?;
+        lamps.iter().for_each(|lamp| stage.scene[*lamp].transform.origin.x += 0.1);
+        stage.draw(&mut particles)?;
+        assert_eq!(stage.renderer.lamps()?.redrawn, left, "smoke at {at:?}");
     }
     Ok(())
 }

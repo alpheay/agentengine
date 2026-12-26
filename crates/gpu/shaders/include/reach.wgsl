@@ -2,9 +2,16 @@
 #include "frame.wgsl"
 #include "smoke.wgsl"
 
-// Of a lamp with a map in the atlas. A particle does not darken itself in the map of the smoke, so it asks there from the
-// side of its `radius` that is nearest to the light. That is 0 for the air.
-fn lamp_reaches(index: u32, point: vec3f, radius: f32) -> f32 {
+// Of a lamp with a map in the atlas.
+fn lamp_reaches(index: u32, point: vec3f) -> f32 {
+    return lamp_reaches_ball(index, point, 0.0);
+}
+fn sun_reaches(point: vec3f) -> f32 {
+    return sun_reaches_ball(point, 0.0);
+}
+// The same for a round particle. It does not darken itself in the map of the smoke, so it asks there from its side that
+// is nearest to the light.
+fn lamp_reaches_ball(index: u32, point: vec3f, radius: f32) -> f32 {
     let map = lamp_maps[index];
     if map.faces == 0u {
         return 1.0;
@@ -27,7 +34,7 @@ fn lamp_reaches(index: u32, point: vec3f, radius: f32) -> f32 {
     }
     return mix(1.0, lit, map.opacity);
 }
-fn sun_reaches(point: vec3f, radius: f32) -> f32 {
+fn sun_reaches_ball(point: vec3f, radius: f32) -> f32 {
     let depth = -point.z;
     if depth >= frame.shadow_split.y {
         return 1.0;

@@ -121,7 +121,7 @@ pub struct Source {
     pub lit: bool,
     /// How dark the shadow of the particles is, from 0 for none to 1: where they cover everything they then let no light
     /// through. They take it from the sun and from lamps with shadows, and also from what is `lit` in the effect itself, so
-    /// thick smoke gets dark on the other side. 0.6 is a good start. It costs about 0.1 ms, and nothing if no effect of the
+    /// thick smoke gets dark on the other side. 0.6 is a good start. It costs 0.1 to 0.3 ms, and nothing if no effect of the
     /// game has it. A flat game has no such shadows.
     #[reflect(min = 0, max = 1)]
     pub shadow: f32,

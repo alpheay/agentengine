@@ -33,7 +33,7 @@ at = [2, 0, 2]
 emitter.effect = "plume"
 ```
 
-The shadow is soft and shows no grain, however thin the smoke is. It costs about 0.1 ms for all smoke before the sun or
+The shadow is soft and shows no grain, however thin the smoke is. It costs 0.1 to 0.3 ms for all smoke before the sun or
 in the light of a lamp, and the maps of the lamps stay as they are. Fire and sparks shine and need none, but the smoke
 over a fire does: `shadow` belongs to one emitter and not to the whole effect. In a flat game it does nothing.
 

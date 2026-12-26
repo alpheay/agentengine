@@ -55,6 +55,11 @@ impl Shape {
         let size = f64::from(size);
         self.cone.unwrap_or(1.) * size / (size - 2. * BORDER)
     }
+    /// The faces that light something in the picture through one of these boxes, one bit each.
+    fn through(&self, boxes: &[Bounds], camera: &Frustum, half: f64) -> u8 {
+        let reached = boxes.iter().fold(0, |faces, b| faces | self.touches(b, half));
+        if reached == 0 { 0 } else { reached & self.seen(camera, half) }
+    }
     /// The camera of one face, which looks along its -z.
     pub fn face(&self, face: usize) -> Pose {
         // The rows of `turn`, with the last one the other way round.
@@ -134,6 +139,12 @@ impl Wanted {
     fn size(&self) -> u32 {
         self.tile.min(self.most)
     }
+}
+/// How many faces [`Maps::smoky`] can find in these boxes. The sizes of the maps are not known yet, and the smallest have
+/// the widest faces.
+pub fn count_smoky(wanted: &[Wanted], boxes: &[Bounds], camera: &Frustum) -> u32 {
+    let faces = |w: &Wanted| w.shape.through(boxes, camera, w.shape.half(TILE.min(w.most)));
+    wanted.iter().map(|w| faces(w).count_ones()).sum()
 }
 /// The power of two below.
 fn floor(texels: f64) -> u32 {
@@ -276,16 +287,15 @@ impl Maps {
         self.maps.iter().filter(|m| m.size != 0).map(used).sum::<usize>() == jobs.len()
     }
     /// The faces that light something in the picture through one of these boxes, `most` of them. The largest lamps come
-    /// first, and the shadow of the last ones fades before they have none. It depends only on this picture, after
+    /// first. If some get none, those that are hardly larger have a weaker one, so that nothing jumps while the sizes
+    /// change. It does jump when smoke gets into a face for which there is no room. It depends only on this picture, after
     /// [`choose`](Self::choose).
     pub fn smoky(&self, wanted: &[Wanted], boxes: &[Bounds], camera: &Frustum, most: usize) -> Vec<Smoky> {
         let mut all: Vec<Smoky> = Vec::new();
         for (i, w) in wanted.iter().enumerate().filter(|(_, w)| w.strength.is_ok()) {
             let Some(map) = self.find(w.node).filter(|_| !boxes.is_empty()) else { continue };
             let Map { shape, size, .. } = &self.maps[map];
-            let half = shape.half(*size);
-            let reached = boxes.iter().fold(0, |faces, b| faces | shape.touches(b, half));
-            let faces = if reached == 0 { 0 } else { reached & shape.seen(camera, half) };
+            let faces = shape.through(boxes, camera, shape.half(*size));
             if faces != 0 {
                 all.push(Smoky { wanted: i, map, faces, strength: 1. });
             }

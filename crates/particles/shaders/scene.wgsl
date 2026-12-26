@@ -92,7 +92,7 @@ fn lamps_here(point: vec3f, normal: vec3f, radius: f32) -> vec3f {
         let index = (lamp_cells[i >> 1u] >> (16u * (i & 1u))) & 0xffffu;
         let light = lamp_light(lights[index], point, normal);
         if any(light > vec3f(0.0)) {
-            sum += light * lamp_reaches(index, point, radius);
+            sum += light * lamp_reaches_ball(index, point, radius);
         }
     }
     return sum;
@@ -100,16 +100,35 @@ fn lamps_here(point: vec3f, normal: vec3f, radius: f32) -> vec3f {
 fn sun_way() -> vec3f {
     return frame.sun;
 }
+// How much of `fill` smoke lets through. In a soft scene that is the light of the sun, see `soft.wgsl`, and then it shines
+// the same way.
+fn fill_through(point: vec3f, radius: f32) -> f32 {
+    let depth = -point.z;
+    if depth >= frame.shadow_split.y || dot(frame.fill, frame.sun) < 0.999 {
+        return 1.0;
+    }
+    var light = sun_through(point + frame.sun * radius);
+    light = mix(light, 1.0, smoothstep(frame.shadow_fade.x, frame.shadow_fade.y, depth));
+    return mix(1.0, light, frame.shadow_opacity);
+}
 fn lit_color(color: vec3f, normal: vec3f, point: vec3f, glow: vec3f, inside: f32, hard: bool, radius: f32) -> vec3f {
     let albedo = srgb_to_linear(max(color, vec3f(0.0)));
     // Light wraps around a puff, and what is thick towards the sun gets less of it.
     let wrap = select(0.6, 0.0, hard);
     let facing = max((dot(normal, frame.sun) + wrap) / (1.0 + wrap), 0.0);
-    let fill = max((dot(normal, frame.fill) + wrap) / (1.0 + wrap), 0.0);
+    var fill = max((dot(normal, frame.fill) + wrap) / (1.0 + wrap), 0.0);
+    if SMOKE {
+        fill *= fill_through(point, radius);
+    }
     let thin = select(exp(-1.1 * inside), 1.0, hard);
     let lamps = glow + lamps_here(point, select(vec3f(0.0), normal, kind.draw == DRAW_MESH), radius);
     var base = (frame.ambient + frame.fill_color * (fill / PI) + lamps) * albedo;
-    var sun = frame.sun_color * (facing * thin * sun_reaches(point, radius) / PI) * albedo;
+    var reach = 0.0;
+    // In a soft scene the sun has no light of its own, so there is nothing to look up.
+    if !SMOKE || any(frame.sun_color > vec3f(0.0)) {
+        reach = sun_reaches_ball(point, radius);
+    }
+    var sun = frame.sun_color * (facing * thin * reach / PI) * albedo;
     if frame.shadow_split.y <= 0.0 {
         base += sun;
         sun = vec3f(0.0);
