@@ -1,4 +1,5 @@
-// The picture of the particles. `scene.wgsl` or `flat.wgsl` says what light and fog do with it.
+// The picture of the particles. `scene.wgsl` or `flat.wgsl` says what light and fog do with it, and `eye.wgsl` from where
+// it is seen.
 #include "common.wgsl"
 
 @group(1) @binding(0) var<storage, read> particles: array<Particle>;
@@ -22,7 +23,8 @@ struct Seen {
     @location(4) right: vec3f,
     @location(5) up: vec3f,
     @location(6) glow: vec3f,
-    @location(7) @interpolate(flat) thick: f32,
+    // Where it reaches into something solid it fades over the first one. The second one is half of its size.
+    @location(7) @interpolate(flat) thick: vec2f,
 }
 
 fn has(flag: u32) -> bool {
@@ -61,14 +63,6 @@ fn over_life(time: f32) -> Now {
     return Now(mix(table[PALETTE + 2u * i], table[PALETTE + 2u * j], f),
         mix(table[PALETTE + 2u * i + 1u], table[PALETTE + 2u * j + 1u], f));
 }
-// Near to the camera and far away from it.
-fn fade_at(view: vec3f) -> f32 {
-    let d = length(view);
-    var part = 1.0;
-    if kind.fade.y > 0.0 { part *= smoothstep(kind.fade.x, max(kind.fade.y, kind.fade.x + 1e-4), d); }
-    if kind.fade.w > 0.0 { part *= 1.0 - smoothstep(kind.fade.z, max(kind.fade.w, kind.fade.z + 1e-4), d); }
-    return part;
-}
 fn cell(frame: f32, uv: vec2f) -> vec2f {
     let i = u32(frame);
     let columns = u32(kind.sheet.x);
@@ -101,22 +95,16 @@ fn nowhere() -> Seen {
     out.clip = vec4f(2.0, 2.0, 2.0, 1.0);
     return out;
 }
-fn item(instance: u32) -> u32 {
-    return order[order[show.index] + instance] & 0xfffffu;
-}
 fn unit(v: vec3f, other: vec3f) -> vec3f {
     let l = length(v);
     return select(other, v / max(l, 1e-20), l > 1e-9);
-}
-// The way from a point to the camera.
-fn to_eye(view: vec3f) -> vec3f {
-    return select(unit(-view, vec3f(0.0, 0.0, 1.0)), vec3f(0.0, 0.0, 1.0), eye.clip[2].w == 0.0);
 }
 
 @vertex
 fn vs_quad(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> Seen {
     let offset = item(instance);
     let p = particles[kind.start + offset];
+    if !exists(p) { return nowhere(); }
     if kind.draw == DRAW_RIBBON {
         return ribbon(vertex, offset, p);
     }
@@ -128,8 +116,9 @@ fn vs_quad(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance
     let corner = vec2f(f32(vertex & 1u) * 2.0 - 1.0, f32(vertex >> 1u) * 2.0 - 1.0);
     let behind = show.back * (kind.spin.x + random(p.number, kind.seed, CHANNEL_MOTION).y * (kind.spin.y - kind.spin.x));
     let angle = p.angle - select(0.0, behind * now.motion.z, (p.flags & RESTS) == 0u);
-    var right = vec3f(1.0, 0.0, 0.0);
-    var up = vec3f(0.0, 1.0, 0.0);
+    let across = faces_eye(center);
+    var right = across[0];
+    var up = across[1];
     var long = vec2f(kind.aspect, 1.0) * (0.5 * size);
     if kind.draw == DRAW_STRETCHED {
         let speed = rows_turn(show.place, p.moved) / max(min(p.age, p.life) - max(p.age - show.step, 0.0), 1e-6);
@@ -141,10 +130,10 @@ fn vs_quad(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance
         long.y = 0.5 * max(size, length(flat) * kind.by_speed);
     } else {
         if kind.draw == DRAW_HORIZONTAL {
-            right = eye.view[0].xyz;
-            up = -eye.view[2].xyz;
+            right = world_axis(0u);
+            up = -world_axis(2u);
         } else if kind.draw == DRAW_VERTICAL {
-            up = eye.view[1].xyz;
+            up = world_axis(1u);
             right = unit(cross(up, to_eye(center)), right);
         }
         let c = cos(angle);
@@ -154,15 +143,15 @@ fn vs_quad(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance
         up = up * c - old * s;
     }
     var out: Seen;
-    out.view = center + right * (corner.x * long.x) + up * (corner.y * long.y);
-    out.clip = eye.clip * vec4f(out.view, 1.0);
+    out.view = center + right * (corner.x * wide(long.x, center)) + up * (corner.y * wide(long.y, center));
+    out.clip = on_screen(out.view);
     out.color = t.color * now.color;
     out.color.a *= fade_at(center);
     out.uv = frames(vec2f(corner.x, -corner.y) * 0.5 + 0.5, age, p.life, t.look.x);
     out.corner = vec3f(corner, part_of_frame(age, p.life, t.look.x));
     out.right = right;
     out.up = up;
-    out.thick = max(kind.soft * size, 1e-4);
+    out.thick = vec2f(max(kind.soft * size, 1e-4), 0.5 * size);
     out.glow = lamps_at(center, vec3f(0.0));
     if out.color.a <= 0.0 || size <= 0.0 { return nowhere(); }
     return out;
@@ -208,8 +197,8 @@ fn ribbon(vertex: u32, offset: u32, p: Particle) -> Seen {
     let up = unit(next - last, vec3f(0.0, 1.0, 0.0));
     let right = unit(cross(up, to_eye(center)), vec3f(1.0, 0.0, 0.0));
     var out: Seen;
-    out.view = center + right * (side * 0.5 * size);
-    out.clip = eye.clip * vec4f(out.view, 1.0);
+    out.view = center + right * (side * wide(0.5 * size, center));
+    out.clip = on_screen(out.view);
     out.color = t.color * now.color;
     out.color.a *= fade_at(center);
     let along = select(age / here.life, here.along / max(kind.tile, 1e-6), kind.tile > 0.0);
@@ -218,7 +207,7 @@ fn ribbon(vertex: u32, offset: u32, p: Particle) -> Seen {
     out.corner = vec3f(side, 0.0, 0.0);
     out.right = right;
     out.up = up;
-    out.thick = max(kind.soft * size, 1e-4);
+    out.thick = vec2f(max(kind.soft * size, 1e-4), 0.5 * size);
     out.glow = lamps_at(center, vec3f(0.0));
     return out;
 }
@@ -240,6 +229,7 @@ fn tail_at(offset: u32, p: Particle, head: vec4f, age: f32) -> vec3f {
 fn vs_trail(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> Seen {
     let offset = item(instance);
     let p = particles[kind.start + offset];
+    if !exists(p) { return nowhere(); }
     let clock = p.age - show.back;
     let age = min(clock, p.life);
     let head = vec4f(position_now(p, show.back, show.step), age);
@@ -272,8 +262,8 @@ fn vs_trail(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instanc
     var width = t.size * max(alive.motion.x, 0.0) * kind.trail_width;
     if has(TAPER) { width *= 1.0 - part; }
     var out: Seen;
-    out.view = center + right * (side * 0.5 * width);
-    out.clip = eye.clip * vec4f(out.view, 1.0);
+    out.view = center + right * (side * wide(0.5 * width, center));
+    out.clip = on_screen(out.view);
     out.color = t.color * alive.color * mix(vec4f(1.0), kind.trail_end, part);
     out.color.a *= fade_at(center);
     let uv = vec2f(side * 0.5 + 0.5, 0.5);
@@ -281,7 +271,7 @@ fn vs_trail(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instanc
     out.corner = vec3f(side, 0.0, 0.0);
     out.right = right;
     out.up = up;
-    out.thick = max(kind.soft * width, 1e-4);
+    out.thick = vec2f(max(kind.soft * width, 1e-4), 0.5 * width);
     out.glow = lamps_at(center, vec3f(0.0));
     return out;
 }
@@ -294,6 +284,7 @@ struct Corner {
 @vertex
 fn vs_mesh(in: Corner, @builtin(instance_index) instance: u32) -> Seen {
     let p = particles[kind.start + item(instance)];
+    if !exists(p) { return nowhere(); }
     let t = traits(p);
     let age = clamp(p.age - show.back, 0.0, p.life);
     let now = over_life(age / p.life);
@@ -303,16 +294,16 @@ fn vs_mesh(in: Corner, @builtin(instance_index) instance: u32) -> Seen {
     var axis = vec3f(r * cos(t.look.z * FULL_TURN), r * sin(t.look.z * FULL_TURN), z);
     if has(FLAT) { axis = vec3f(0.0, 0.0, 1.0); }
     let center = rows_point(show.place, position_now(p, show.back, show.step));
-    let shape = turned(in.position * vec3f(kind.aspect, 1.0, 1.0), axis, p.angle) * size;
+    let shape = turned(in.position * vec3f(kind.aspect, 1.0, 1.0), axis, p.angle) * (2.0 * wide(0.5 * size, center));
     var out: Seen;
     out.view = center + rows_turn(show.place, shape);
-    out.clip = eye.clip * vec4f(out.view, 1.0);
+    out.clip = on_screen(out.view);
     out.color = t.color * now.color;
     out.color.a *= fade_at(center);
     out.uv = frames(in.uv, age, p.life, t.look.x);
     out.corner = vec3f(0.0, 0.0, part_of_frame(age, p.life, t.look.x));
     out.up = rows_turn(show.place, turned(in.normal / vec3f(kind.aspect, 1.0, 1.0), axis, p.angle));
-    out.thick = max(kind.soft * size, 1e-4);
+    out.thick = vec2f(max(kind.soft * size, 1e-4), 0.5 * size);
     out.glow = lamps_at(out.view, unit(out.up, vec3f(0.0, 1.0, 0.0)));
     if out.color.a <= 0.0 || size <= 0.0 { return nowhere(); }
     return out;
@@ -327,7 +318,7 @@ fn shade(in: Seen) -> vec4f {
     let t = texel(in);
     var color = in.color * t;
     var rgb = color.rgb;
-    let soft = nearness(in.clip, in.view, in.thick);
+    let soft = nearness(in.clip, in.view, in.thick.x);
     let a = saturate(color.a) * soft;
     if has(SOLID) && color.a < 0.5 { discard; }
     if has(LIT) {
@@ -347,7 +338,7 @@ fn shade(in: Seen) -> vec4f {
         }
         // The light costs most, and a good part of a puff is empty.
         if a <= 0.0 && !has(PREMULTIPLIED) && !has(SOLID) { return vec4f(0.0); }
-        rgb = lit_color(rgb, normal, in.view, in.glow, shadow_side, has(SOLID) || kind.draw == DRAW_MESH);
+        rgb = lit_color(rgb, normal, in.view, in.glow, shadow_side, has(SOLID) || kind.draw == DRAW_MESH, in.thick.y);
     } else {
         rgb = fogged(rgb, in.view, has(ADD));
     }

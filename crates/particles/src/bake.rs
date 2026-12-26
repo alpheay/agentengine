@@ -157,6 +157,10 @@ impl BakedSource {
         let interval = (f64::from(trail.seconds) / f64::from(trail.points.max(2) - 1)).max(tick * 1.001);
         ((f64::from(trail.seconds) / interval).ceil() as u32 + 2, interval as f32)
     }
+    /// Whether there is anything that casts a shadow.
+    pub fn casts(&self) -> bool {
+        self.source.shadow > 0. && (self.source.draw != Draw::Nothing || self.source.trail.is_some())
+    }
     pub fn half_diagonal(&self) -> f32 {
         let aspect = self.source.aspect;
         match &self.model {
@@ -266,6 +270,7 @@ impl BakedSource {
         let bright = s.brightness;
         k.tint = [tint[0] * bright, tint[1] * bright, tint[2] * bright, tint[3]];
         k.alpha = pair(&s.alpha, 1.);
+        k.shadow = s.shadow;
         if let Some(trail) = &s.trail {
             k.trail_end = trail.end.to_array();
             k.trail_width = trail.width;

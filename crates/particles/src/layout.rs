@@ -64,7 +64,8 @@ pub(crate) struct Kind {
     pub largest: f32,
     pub pull_count: u32,
     pub alpha: [f32; 2],
-    pub spare: [f32; 2],
+    pub shadow: f32,
+    pub spare: f32,
     pub pad: [[f32; 4]; 5],
 }
 // One stride serves both a list in storage and a uniform with an offset.
@@ -186,6 +187,8 @@ const OWN: &[(&str, &str)] = &[
     ("order.wgsl", include_str!("../shaders/order.wgsl")),
     ("measure.wgsl", include_str!("../shaders/measure.wgsl")),
     ("draw.wgsl", include_str!("../shaders/draw.wgsl")),
+    ("eye.wgsl", include_str!("../shaders/eye.wgsl")),
+    ("cast.wgsl", include_str!("../shaders/cast.wgsl")),
     ("hard.wgsl", include_str!("../shaders/hard.wgsl")),
     ("soft.wgsl", include_str!("../shaders/soft.wgsl")),
     ("half.wgsl", include_str!("../shaders/half.wgsl")),

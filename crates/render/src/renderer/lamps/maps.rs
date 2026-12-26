@@ -182,6 +182,15 @@ impl Map {
         (softness * f64::from(self.size) / (2. * self.shape.half(self.size))).clamp(NARROWEST, WIDEST)
     }
 }
+/// A lamp with smoke in its light: its number among the wanted ones, its map, the faces with one bit each, and how much
+/// there is of that shadow.
+#[derive(Debug, PartialEq)]
+pub struct Smoky {
+    pub wanted: usize,
+    pub map: usize,
+    pub faces: u8,
+    pub strength: f64,
+}
 /// A face to draw: the index of the map, and which face.
 pub type Job = (usize, usize);
 
@@ -265,6 +274,34 @@ impl Maps {
     pub fn only(&self, jobs: &[Job]) -> bool {
         let used = |m: &Map| m.faces.iter().filter(|f| **f != Face::Void).count();
         self.maps.iter().filter(|m| m.size != 0).map(used).sum::<usize>() == jobs.len()
+    }
+    /// The faces that light something in the picture through one of these boxes, `most` of them. The largest lamps come
+    /// first, and the shadow of the last ones fades before they have none. It depends only on this picture, after
+    /// [`choose`](Self::choose).
+    pub fn smoky(&self, wanted: &[Wanted], boxes: &[Bounds], camera: &Frustum, most: usize) -> Vec<Smoky> {
+        let mut all: Vec<Smoky> = Vec::new();
+        for (i, w) in wanted.iter().enumerate().filter(|(_, w)| w.strength.is_ok()) {
+            let Some(map) = self.find(w.node).filter(|_| !boxes.is_empty()) else { continue };
+            let Map { shape, size, .. } = &self.maps[map];
+            let half = shape.half(*size);
+            let reached = boxes.iter().fold(0, |faces, b| faces | shape.touches(b, half));
+            let faces = if reached == 0 { 0 } else { reached & shape.seen(camera, half) };
+            if faces != 0 {
+                all.push(Smoky { wanted: i, map, faces, strength: 1. });
+            }
+        }
+        all.sort_by(|a, b| wanted[b.wanted].pixels.total_cmp(&wanted[a.wanted].pixels));
+        let mut count = 0;
+        let fits = |s: &&Smoky| {
+            count += s.faces.count_ones() as usize;
+            count <= most
+        };
+        let fit = all.iter().take_while(fits).count();
+        if let Some(out) = all.get(fit).map(|s| wanted[s.wanted].pixels) {
+            all.truncate(fit);
+            all.iter_mut().for_each(|s| s.strength = fade(wanted[s.wanted].pixels, out));
+        }
+        all
     }
     /// The maps were not drawn after all.
     pub fn forget(&mut self, jobs: &[Job]) {
@@ -607,6 +644,25 @@ mod tests {
         assert_eq!(again, jobs);
         maps.sent(&again)();
         assert!(maps.choose(&mut make(), &eye, None).is_empty());
+    }
+    #[test]
+    fn smoke_counts_only_for_lamps_that_it_reaches() {
+        let ids = nodes(12);
+        let mut maps = Maps::new(4096);
+        let eye = camera([0.; 3]);
+        let mut list = wanted(&ids, |i| omni([i as f64 * 20. - 110., 0., -120.], 8.), |i| 200. + 100. * i as f64);
+        maps.choose(&mut list, &eye, None);
+        let smoke = |x: f64| cube([x, 0., -124.], 0.5);
+        assert!(maps.smoky(&list, &[], &eye, 32).is_empty());
+        assert!(maps.smoky(&list, &[smoke(-100.)], &eye, 32).is_empty(), "between two lamps");
+        // Behind the lamp from the camera, so in one of its faces.
+        let one = maps.smoky(&list, &[smoke(-110.)], &eye, 32);
+        assert_eq!(one, [Smoky { wanted: 0, map: maps.find(ids[0]).unwrap(), faces: 1, strength: 1. }]);
+        // The largest come first, and the last of them fade.
+        let all: Vec<_> = (0..12).map(|i| smoke(f64::from(i) * 20. - 110.)).collect();
+        let some = maps.smoky(&list, &all, &eye, 5);
+        assert_eq!(some.iter().map(|s| s.wanted).collect::<Vec<_>>(), [11, 10, 9, 8, 7]);
+        assert!(some[0].strength > some[4].strength && some[4].strength > 0., "{some:?}");
     }
     #[test]
     fn a_full_atlas_fades_its_last_shadows() {

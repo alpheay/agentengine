@@ -6,11 +6,12 @@ pub mod maps;
 mod waves;
 use self::{
     grid::{CELLS, Grid, Lens},
-    maps::{Job, Maps},
+    maps::{Job, Maps, Smoky},
 };
 use super::{
     batch::Batch,
     materials::{Materials, SHADOW},
+    smoke::LightView,
     world::{Call, Frame, LAMPS, Light, View, World, compact},
 };
 use crate::{LampMap, LampQuality, LampReport, LampState, Refusal, pose::*};
@@ -35,7 +36,7 @@ struct Row {
     radius: f32,
     bias: f32,
     opacity: f32,
-    pad: u32,
+    smoke: u32,
 }
 
 /// The maps to draw for one picture.
@@ -47,6 +48,8 @@ pub struct Drawn {
     pub reach: compact::Lamps,
     /// No other map is in use, so the whole atlas can be cleared at once.
     pub all: bool,
+    /// The faces that smoke casts a shadow in.
+    pub smoke: Vec<LightView>,
     /// To call when the card is done.
     pub sent: Option<Box<dyn FnOnce() + Send>>,
 }
@@ -139,6 +142,7 @@ impl Lamps {
         scene: &Batch,
         materials: &Materials,
         frame: &mut Frame,
+        smoke: &[Bounds],
     ) -> Result<(Drawn, Rebind)> {
         let mut rebind = Rebind::default();
         let mut drawn = Drawn::default();
@@ -181,8 +185,10 @@ impl Lamps {
             world.wave(frame.time);
             maps.disturb(&world.disturbed());
             let (indices, mut wanted): (Vec<_>, Vec<_>) = world.wanted(view, height, scene)?.into_iter().unzip();
-            let budget = (!exact).then_some(self.quality.redraws);
-            drawn.jobs = maps.choose(&mut wanted, &view.frustum(view.near, view.far), budget);
+            let for_smoke = if smoke.is_empty() { 0 } else { self.quality.redraws / 2 };
+            let budget = (!exact).then_some(self.quality.redraws - for_smoke);
+            let camera = view.frustum(view.near, view.far);
+            drawn.jobs = maps.choose(&mut wanted, &camera, budget);
             // From here on an early return counts as commands that were never sent.
             drawn.sent = (!drawn.jobs.is_empty()).then(|| Box::new(maps.sent(&drawn.jobs)) as _);
             drawn.all = maps.only(&drawn.jobs);
@@ -194,6 +200,17 @@ impl Lamps {
                 let shadow = scene.lamps[*index].shadow().unwrap_or_default();
                 let number = numbers.binary_search(index).expect("only lamps of the picture are wanted");
                 rows[number] = row(&maps.maps[map], &view.pose, &shadow, strength as f32);
+            }
+            let most = if exact { usize::MAX } else { for_smoke as usize };
+            for Smoky { wanted, map, faces, strength } in maps.smoky(&wanted, smoke, &camera, most) {
+                let number = numbers.binary_search(&indices[wanted]).expect("only lamps of the picture are wanted");
+                rows[number].smoke = u32::from(faces) | ((strength * 255.).round() as u32) << 8;
+                let map = &maps.maps[map];
+                let of_face = |face: usize| {
+                    let corner = map.corners[face].map(|v| u32::from(v) * atlas::TILE);
+                    LightView::lamp(&map.shape, face, corner, map.size)
+                };
+                drawn.smoke.extend((0..6).filter(|face| faces >> face & 1 != 0).map(of_face));
             }
             self.redrawn = drawn.jobs.len();
             if !drawn.jobs.is_empty() {
@@ -335,7 +352,7 @@ fn row(map: &maps::Map, view: &Pose, shadow: &crate::LampShadow, strength: f32) 
         radius: map.radius(f64::from(shadow.softness)) as f32,
         bias: shadow.bias.max(0.),
         opacity: shadow.opacity.clamp(0., 1.) * strength,
-        pad: 0,
+        smoke: 0,
     }
 }
 /// What assemblies need to know to draw into all these maps at once.

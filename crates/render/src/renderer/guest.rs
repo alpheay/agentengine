@@ -1,7 +1,7 @@
 //! A place in the scene for things that draw themselves, such as particles.
 use super::halves::{Merge, Part, Step, split};
 use super::world::World;
-use super::{Gpu, Graph, Plan, Result, ScenePass, View, materials};
+use super::{Gpu, Graph, LightView, Plan, Result, ScenePass, View, materials};
 use crate::pose::*;
 use agentengine_gpu::wgpu::*;
 
@@ -19,6 +19,15 @@ pub trait Guest {
     /// no depth, blended as premultiplied colour. The depth in group 3 is still that of whole pixels. Only for offers
     /// with [`Offer::half`].
     fn draw_half(&self, _pass: &mut RenderPass<'_>, _offer: usize) {}
+    /// Boxes around all that casts a shadow, each with its lowest and its highest corner in the world. The renderer asks
+    /// before [`prepare`](Self::prepare), and only with [`Environment::guest_shadows`](crate::Environment::guest_shadows).
+    fn casters(&mut self, _gpu: &Gpu) -> Result<Vec<(V3, V3)>> {
+        Ok(vec![])
+    }
+    /// Draw what hides the light of one of [`Sight::lights`], into a target of
+    /// [`Renderer::GUEST_SMOKE`](super::Renderer::GUEST_SMOKE) with one sample and no depth, where everything is added up.
+    /// `include/smoke_map.wgsl` says what a pixel is. All bind groups are free.
+    fn cast(&self, _pass: &mut RenderPass<'_>, _light: usize) {}
 }
 
 #[derive(Clone, Debug, Default)]
@@ -108,6 +117,8 @@ pub struct Sight<'a> {
     pub depth: &'a TextureView,
     /// Whether [`Offer::half`] counts, see [`Renderer::prepare_halves`](super::Renderer::prepare_halves).
     pub halves: bool,
+    /// The lights that something in the boxes of [`Guest::casters`] hides from a part of the picture.
+    pub lights: &'a [LightView],
     parallel: bool,
     planes: [Plane; 6],
     world: &'a World,
@@ -177,6 +188,8 @@ impl super::Renderer {
     }
     /// The format of what is drawn at half size.
     pub const GUEST_HALF: TextureFormat = materials::HALF;
+    /// The format of what [`Guest::cast`] draws.
+    pub const GUEST_SMOKE: TextureFormat = materials::HALF;
     /// How a depth buffer of a scene is stored.
     pub const GUEST_DEPTH: TextureFormat = materials::DEPTH;
 }
@@ -187,6 +200,8 @@ pub(super) struct Visit<'a> {
     pub guest: Option<&'a dyn Guest>,
     /// What blends, from far to near.
     pub steps: Vec<Step>,
+    /// Those that it casts a shadow in.
+    pub lights: Vec<LightView>,
     offers: Offers,
 }
 impl<'a> Visit<'a> {
@@ -199,6 +214,7 @@ impl<'a> Visit<'a> {
         clip: [[f32; 4]; 4],
         plan: &Plan,
         halves: bool,
+        lights: Vec<LightView>,
     ) -> Result<Self> {
         let Some(guest) = guest else { return Ok(Self::default()) };
         let format = materials::screen(&pass.batch.environment);
@@ -214,6 +230,7 @@ impl<'a> Visit<'a> {
             near: view.near,
             depth: &pass.behind_depth,
             halves,
+            lights: &lights,
             parallel: view.parallel,
             planes: view.frustum(view.near, view.far).planes,
             world: &pass.world,
@@ -248,7 +265,7 @@ impl<'a> Visit<'a> {
         } else {
             parts.into_iter().map(|part| part.step).collect()
         };
-        Ok(Self { guest: Some(guest), steps, offers })
+        Ok(Self { guest: Some(guest), steps, lights, offers })
     }
 
     /// Whether it needs a copy of the solid scene.

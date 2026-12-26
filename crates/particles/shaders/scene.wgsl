@@ -82,7 +82,7 @@ fn lamps_at(point: vec3f, normal: vec3f) -> vec3f {
     return sum;
 }
 // The lamps in the grid, for a pixel.
-fn lamps_here(point: vec3f, normal: vec3f) -> vec3f {
+fn lamps_here(point: vec3f, normal: vec3f, radius: f32) -> vec3f {
     var sum = vec3f(0.0);
     if frame.lamp_grid.w == 0u {
         return sum;
@@ -92,7 +92,7 @@ fn lamps_here(point: vec3f, normal: vec3f) -> vec3f {
         let index = (lamp_cells[i >> 1u] >> (16u * (i & 1u))) & 0xffffu;
         let light = lamp_light(lights[index], point, normal);
         if any(light > vec3f(0.0)) {
-            sum += light * lamp_reaches(index, point);
+            sum += light * lamp_reaches(index, point, radius);
         }
     }
     return sum;
@@ -100,16 +100,16 @@ fn lamps_here(point: vec3f, normal: vec3f) -> vec3f {
 fn sun_way() -> vec3f {
     return frame.sun;
 }
-fn lit_color(color: vec3f, normal: vec3f, point: vec3f, glow: vec3f, inside: f32, hard: bool) -> vec3f {
+fn lit_color(color: vec3f, normal: vec3f, point: vec3f, glow: vec3f, inside: f32, hard: bool, radius: f32) -> vec3f {
     let albedo = srgb_to_linear(max(color, vec3f(0.0)));
     // Light wraps around a puff, and what is thick towards the sun gets less of it.
     let wrap = select(0.6, 0.0, hard);
     let facing = max((dot(normal, frame.sun) + wrap) / (1.0 + wrap), 0.0);
     let fill = max((dot(normal, frame.fill) + wrap) / (1.0 + wrap), 0.0);
     let thin = select(exp(-1.1 * inside), 1.0, hard);
-    let lamps = glow + lamps_here(point, select(vec3f(0.0), normal, kind.draw == DRAW_MESH));
+    let lamps = glow + lamps_here(point, select(vec3f(0.0), normal, kind.draw == DRAW_MESH), radius);
     var base = (frame.ambient + frame.fill_color * (fill / PI) + lamps) * albedo;
-    var sun = frame.sun_color * (facing * thin * sun_reaches(point) / PI) * albedo;
+    var sun = frame.sun_color * (facing * thin * sun_reaches(point, radius) / PI) * albedo;
     if frame.shadow_split.y <= 0.0 {
         base += sun;
         sun = vec3f(0.0);

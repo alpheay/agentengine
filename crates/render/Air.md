@@ -19,7 +19,8 @@ shadow of something it stays dark, which makes a beam. In a game that is `sky.ai
 - **`height`** makes it thinner upwards from `floor` on: after so many metres a third. With 0 it goes on for ever, and
   no sky is left.
 - **`lamps`** makes only the lamps brighter in the air. A beam at the side of a bright floor is hard to see in reality.
-- A lamp has a shadow in the air when it has one on surfaces: its own map, or one with `Node::casts`.
+- A lamp has a shadow in the air when it has one on surfaces: its own map, or one with `Node::casts`. Particles with a
+  `shadow` throw theirs into it too.
 - **`Cloud`** is a box or a ball with soft sides, turned and stretched as you like. It adds to the rest, throws no shadow
   and stands still. Move it, or change its density, to let it drift. A picture has the nearest 64, up to 160 metres from
   the eye. Behind that the air is even.

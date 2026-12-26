@@ -868,6 +868,9 @@ impl Painter {
         if let Some(particles) = &mut self.effects.particles {
             particles.hide(composer.stage.gone.clone());
         }
+        if let Some(lit) = &mut picture.lit {
+            lit.environment.guest_shadows = self.effects.cast(&composer.library)?;
+        }
         let size = picture.size;
         self.drawn = None;
         let (painted, view) = match (&picture.eye, &picture.lit) {

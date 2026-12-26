@@ -8,6 +8,7 @@ pub use device::{Preload, Renderer};
 mod guest;
 mod halves;
 pub use guest::{Area, Guest, GuestLayouts, Offer, Offers, Sight};
+pub use smoke::LightView;
 pub use world::Warmup;
 mod halo;
 mod lamps;
@@ -18,6 +19,7 @@ mod passes;
 pub use passes::{Asked, Passes, Values, look};
 mod range;
 mod skin;
+mod smoke;
 mod smooth;
 #[doc(hidden)]
 pub mod reference {
@@ -242,6 +244,7 @@ struct ScenePass {
     screen_group: BindGroup,
     shadow: TextureView,
     spot: Option<TextureView>,
+    smoke: smoke::Smoke,
     color: TextureView,
     depth: TextureView,
     behind: TextureView,
@@ -263,7 +266,7 @@ struct ScenePass {
     reflection: Option<Reflection>,
     occlusion: Option<Arc<occlusion::Tools>>,
     shade: Option<occlusion::Shade>,
-    /// For `Shade::seen` without a shade.
+    /// For `Shade::seen` without a shade, and for the maps of smoke without any.
     white: TextureView,
     air_tools: Option<Arc<air::Tools>>,
     air: Option<air::Room>,
@@ -326,17 +329,9 @@ impl ScenePass {
         let stride = lamps::stride(&gpu.device);
         std::array::from_fn(|i| Self::group(&gpu.device, layout, frames, i * stride, lamps, samplers, world))
     }
-    fn lamp_map(
-        device: &Device,
-        enabled: bool,
-        layout: &BindGroupLayout,
-        shadow: &TextureView,
-        compare: &Sampler,
-        cube: &TextureView,
-        atlas: Option<&TextureView>,
-        [seen, air]: [&TextureView; 2],
-    ) -> (Option<TextureView>, BindGroup) {
-        let spot = enabled.then(|| {
+    /// The map of the single spotlight.
+    fn lamp_map(device: &Device, enabled: bool) -> Option<TextureView> {
+        enabled.then(|| {
             device
                 .create_texture(&TextureDescriptor {
                     label: Some("suit lamp"),
@@ -350,16 +345,13 @@ impl ScenePass {
                     texture_binding_view_dimension: None,
                 })
                 .create_view(&Default::default())
-        });
-        let lamp = spot.as_ref().or(atlas).unwrap_or(shadow);
-        let light = Self::light_group(device, layout, compare, [shadow, cube, lamp, seen, air]);
-        (spot, light)
+        })
     }
     fn light_group(
         device: &Device,
         layout: &BindGroupLayout,
         compare: &Sampler,
-        [shadow, cube, lamp, seen, air]: [&TextureView; 5],
+        [shadow, cube, lamp, seen, air, sun_smoke, lamp_smoke]: [&TextureView; 7],
     ) -> BindGroup {
         device.create_bind_group(&BindGroupDescriptor {
             label: Some("light"),
@@ -371,6 +363,8 @@ impl ScenePass {
                 at(3, lamp),
                 at(4, seen),
                 at(5, air),
+                at(6, sun_smoke),
+                at(7, lamp_smoke),
             ],
         })
     }
@@ -385,7 +379,8 @@ impl ScenePass {
     fn relight(&mut self) {
         let lamp = self.spot.as_ref().or(self.lamps.atlas.as_ref()).unwrap_or(&self.shadow);
         let [seen, air] = self.seen();
-        let views = [&self.shadow, &self.cube, lamp, seen, air];
+        let [sun_smoke, lamp_smoke] = self.smoke.or(&self.white);
+        let views = [&self.shadow, &self.cube, lamp, seen, air, sun_smoke, lamp_smoke];
         self.light_group = Self::light_group(&self.device, &self.layouts[1], &self.compare, views);
         self.stale_air();
     }
@@ -422,17 +417,8 @@ impl ScenePass {
         }
         self.lamps.groups.clear();
         if self.spot.is_some() != batch.spot().is_some() {
-            (self.spot, self.light_group) = Self::lamp_map(
-                &gpu.device,
-                batch.spot().is_some(),
-                &cache.layouts.light,
-                &self.shadow,
-                &self.compare,
-                &self.cube,
-                self.lamps.atlas.as_ref(),
-                self.seen(),
-            );
-            self.stale_air();
+            self.spot = Self::lamp_map(&gpu.device, batch.spot().is_some());
+            self.relight();
         }
         self.frame_groups = groups;
         self.world = world;
@@ -570,18 +556,12 @@ impl ScenePass {
         let reflection_cube = as_cube(&cube);
         let white = cache.textures.bind(gpu, &crate::Texture::White, TextureViewDimension::D2)?;
         let white = cache.textures.views[white].clone();
-        let own_map = batch.spot().is_some();
+        let spot = Self::lamp_map(device, batch.spot().is_some());
         let no_air = air::nothing(device);
-        let (spot, light_group) = Self::lamp_map(
-            device,
-            own_map,
-            &layouts.light,
-            &shadow,
-            &compare,
-            &reflection_cube,
-            None,
-            [&white, &no_air],
-        );
+        let air_tools = cache.programs.air[usize::from(batch.environment.guest_shadows)].clone();
+        let lamp = spot.as_ref().unwrap_or(&shadow);
+        let views = [&shadow, &reflection_cube, lamp, &white, &no_air, &white, &white];
+        let light_group = Self::light_group(device, &layouts.light, &compare, views);
         let smooth = smooth::Smooth::new(gpu, &mut cache.programs, shaders, quality)?;
         let behind_group = bind("behind", &layouts.scene, &[View(&behind), View(&behind_depth)]);
         // The first lens pass needs only the pyramid. Bind its base level
@@ -683,6 +663,7 @@ impl ScenePass {
             screen_group,
             shadow,
             spot,
+            smoke: smoke::Smoke::default(),
             color,
             depth,
             behind,
@@ -703,7 +684,7 @@ impl ScenePass {
             occlusion: cache.programs.occlusion.clone(),
             shade: None,
             white,
-            air_tools: cache.programs.air.clone(),
+            air_tools,
             air: None,
             no_air,
             smooth,
@@ -721,9 +702,12 @@ impl ScenePass {
         let size = f64::from(self.quality.shadow_size);
         let frustum = view.frustum(view.near.min(limit), far);
         let center = frustum.center();
-        let radius = frustum.corners.iter().map(|c| length(sub(*c, center))).fold(0.0, f64::max) * size / (size - 2.0);
-        // Move in steps of whole texels so that shadow edges do not crawl.
-        let unit = radius * 4.0 / size;
+        // Move in steps of whole texels so that shadow edges do not crawl. Two of them, because with two maps they are
+        // twice as high as wide, and those of smoke are larger.
+        let guests = self.batch.environment.guest_shadows;
+        let step = if guests { f64::from(2 * smoke::COARSE).min(0.5 * size) } else { 2.0 };
+        let radius = frustum.corners.iter().map(|c| length(sub(*c, center))).fold(0.0, f64::max) * size / (size - step);
+        let unit = radius * (2.0 * step) / size;
         let snap = |v: f64| (v / unit + 0.5).floor() * unit;
         let origin = sub(self.batch.origin, view.shadow_anchor);
         let [x, y, z] = light.axes;
@@ -908,7 +892,7 @@ impl ScenePass {
         graph: &mut Graph,
         camera: &crate::View,
         time: f32,
-        guest: Option<&mut dyn Guest>,
+        mut guest: Option<&mut dyn Guest>,
         merge: Option<&halves::Merge>,
         bloom: Option<&Arc<bloom::Tools>>,
     ) -> Result<Stats> {
@@ -927,6 +911,7 @@ impl ScenePass {
         main.bloom = self.bloom(gpu, camera.environment.spread().zip(bloom));
         let mut frames = [main, near, far, main];
         let mut casters = [a, b, vec![]];
+        let mut range = 0.;
         if let Some((pose, l)) = self.batch.spot() {
             let pose = pose.orthonormal();
             let angle = l.spot.expect("spot").angle;
@@ -934,6 +919,7 @@ impl ScenePass {
                 return Err(agentengine_core::Fault::new("Invalid spotlight frustum"));
             }
             let (near, far) = (0.05, l.range);
+            range = far;
             let half = agentengine_core::real::tan(f64::from(angle).to_radians());
             let k = near / (far - near);
             let clip = [[1. / half, 0., 0., 0.], [0., 1. / half, 0., 0.], [0., 0., k, -1.], [0., 0., far * k, 0.]];
@@ -948,7 +934,16 @@ impl ScenePass {
             };
             casters[2] = Frustum::new(&pose, half, half, [0.; 2], near, far, false).planes.to_vec();
         }
-        let mut lamps = self.light(gpu, view, &mut frames[0])?;
+        // What a guest hides of the light.
+        let mut boxes = vec![];
+        if let Some(guest) = guest.as_deref_mut().filter(|_| camera.environment.guest_shadows) {
+            let near = |p: V3| sub(p, self.batch.origin);
+            boxes.extend(guest.casters(gpu)?.into_iter().map(|(min, max)| Bounds { min: near(min), max: near(max) }));
+        }
+        let mut lights = self.smoke_views(&frames, &casters, range, &boxes);
+        let mut lamps = self.light(gpu, view, &mut frames[0], &boxes)?;
+        lights.append(&mut lamps.smoke);
+        self.smoke_maps(gpu, &lights, &mut frames[0]);
         {
             let half = Frame { pixel: frames[0].pixel.map(|p| p * 2.0), ..frames[0] };
             let size = BufferSize::new(self.frames.size()).expect("five frames");
@@ -1015,7 +1010,7 @@ impl ScenePass {
             graph.encoder.on_submitted_work_done(sent);
         }
         let halves = merge.is_some() && !self.exact;
-        let visit = guest::Visit::new(self, guest, gpu, graph, view, frames[0].clip, &plan, halves)?;
+        let visit = guest::Visit::new(self, guest, gpu, graph, view, frames[0].clip, &plan, halves, lights)?;
         if let Some(merge) = merge {
             self.make_halves(gpu, merge, &visit.steps)?;
         }
@@ -1031,18 +1026,16 @@ impl ScenePass {
     }
 
     /// The lamps of this picture, and the shadow maps that it has to draw for them.
-    fn light(&mut self, gpu: &Gpu, view: &View, frame: &mut Frame) -> Result<Drawn> {
+    fn light(&mut self, gpu: &Gpu, view: &View, frame: &mut Frame, smoke: &[Bounds]) -> Result<Drawn> {
         let size = [self.width, self.height];
         let (world, batch) = (&mut self.world, &self.batch);
-        let (drawn, rebind) = self.lamps.prepare(gpu, view, size, self.exact, world, batch, &self.materials, frame)?;
-        let device = &gpu.device;
-        let [layout, light] = &self.layouts;
+        let (drawn, rebind) =
+            self.lamps.prepare(gpu, view, size, self.exact, world, batch, &self.materials, frame, smoke)?;
         if rebind.atlas {
-            let lamp = self.lamps.atlas.as_ref().unwrap_or(&self.shadow);
-            let [seen, air] = self.seen();
-            let views = [&self.shadow, &self.cube, lamp, seen, air];
-            self.light_group = Self::light_group(device, light, &self.compare, views);
+            self.relight();
         }
+        let device = &gpu.device;
+        let layout = &self.layouts[0];
         if rebind.buffers {
             self.frame_groups = Self::groups(gpu, layout, &self.frames, &self.lamps, &self.samplers, &mut self.world);
             self.lamps.groups.clear();
@@ -1116,6 +1109,7 @@ impl ScenePass {
             self.calls(&mut pass, &plan.shadow[2], true);
         }
         self.lamp_shadows(graph, lamps);
+        self.draw_smoke(graph, visit);
         let cube = self.sky_kind().and_then(|k| self.materials.cube[k].as_ref());
         if let (Some(r), Some(pipeline)) = (&self.reflection, cube)
             && !self.skips("reflection")
@@ -1322,6 +1316,7 @@ impl ScenePass {
             ("smoothing", self.smooth.is_some()),
             ("halo", self.halo.is_some()),
             ("bloom", self.bloom.is_some()),
+            ("smoke", self.smoke.sun.is_some() || self.smoke.lamps.is_some()),
         ];
         let own = own.into_iter().filter(|(_, is_used)| *is_used).map(|(name, _)| name.to_owned());
         let kinds = self.materials.kinds.iter().map(|k| k.name.clone());

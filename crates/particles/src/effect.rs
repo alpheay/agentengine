@@ -119,6 +119,12 @@ pub struct Source {
     pub blend: Blend,
     /// Lit by the sun, the lamps and the ambient light of the scene.
     pub lit: bool,
+    /// How dark the shadow of the particles is, from 0 for none to 1: where they cover everything they then let no light
+    /// through. They take it from the sun and from lamps with shadows, and also from what is `lit` in the effect itself, so
+    /// thick smoke gets dark on the other side. 0.6 is a good start. It costs about 0.1 ms, and nothing if no effect of the
+    /// game has it. A flat game has no such shadows.
+    #[reflect(min = 0, max = 1)]
+    pub shadow: f32,
     /// Fades where it reaches into something solid, over this part of its size. 0 gives a hard edge.
     #[reflect(min = 0, max = 10)]
     pub soft: f32,
@@ -168,6 +174,7 @@ impl Default for Source {
             sheet: None,
             blend: Blend::Alpha,
             lit: false,
+            shadow: 0.,
             soft: 0.5,
             fade: Fade::default(),
             layer: 0,

@@ -49,6 +49,8 @@ pub struct Extra {
     pub sides: bool,
     /// See `include/air.wgsl`.
     pub air: bool,
+    /// See `include/smoke.wgsl`.
+    pub smoke: bool,
 }
 /// What the pipelines of a picture depend on. Another one needs another [`ScenePass`](super::ScenePass).
 pub fn target(quality: &super::Quality, env: &crate::Environment) -> TargetKey {
@@ -56,7 +58,7 @@ pub fn target(quality: &super::Quality, env: &crate::Environment) -> TargetKey {
     let zero = |axes: &[agentengine_core::Vec3]| axes.iter().all(|axis| *axis == agentengine_core::Vec3::ZERO);
     let sides = !zero(&env.ambient_along) || env.fog.is_some_and(|fog| !zero(&fog.around));
     let occlusion = env.occlusion.is_some_and(|o| o.is_on());
-    let extra = Extra { occlusion, holes, sides, air: env.air.is_some() };
+    let extra = Extra { occlusion, holes, sides, air: env.air.is_some(), smoke: env.guest_shadows };
     (quality.samples, screen(env), extra)
 }
 
@@ -527,6 +529,9 @@ impl Layouts {
                     texture_entry(4, smooth, TextureViewDimension::D2),
                     // The air up to each place, or nothing.
                     texture_entry(5, smooth, TextureViewDimension::D3),
+                    // Smoke before the sun and before the lamps, or white.
+                    texture_entry(6, smooth, TextureViewDimension::D2),
+                    texture_entry(7, smooth, TextureViewDimension::D2),
                 ],
             ),
             early: make(
@@ -902,6 +907,7 @@ impl Materials {
             };
             tell(light, "SCENE_LIGHT", 1.);
             tell(extra.sides, "SKY_SIDES", 1.);
+            tell(extra.smoke, "SMOKE", 1.);
             tell(extra.occlusion, "OCCLUDED", if s.pass == crate::Pass::Opaque { 1. } else { 2. });
             tell(extra.air, "AIR", if s.blend == Blend::Add { 2. } else { 1. });
             let has = |entry: &str| kind.module.entry_points.iter().any(|e| e.name == entry);
@@ -1424,7 +1430,8 @@ pub(super) struct Programs {
     loaded: HashMap<TargetKey, Materials>,
     /// Made with the first target that needs it.
     pub occlusion: Option<Arc<super::occlusion::Tools>>,
-    pub air: Option<Arc<super::air::Tools>>,
+    /// Without the shadows of smoke and with them.
+    pub air: [Option<Arc<super::air::Tools>>; 2],
     pub smooth: Option<Arc<super::smooth::Tools>>,
     pub bloom: Option<Arc<super::bloom::Tools>>,
 }
@@ -1494,7 +1501,9 @@ impl Programs {
     pub fn install(&mut self, compiled: Self) {
         self.loaded.extend(compiled.loaded);
         self.occlusion = self.occlusion.take().or(compiled.occlusion);
-        self.air = self.air.take().or(compiled.air);
+        for (own, new) in self.air.iter_mut().zip(compiled.air) {
+            *own = own.take().or(new);
+        }
         self.smooth = self.smooth.take().or(compiled.smooth);
         self.bloom = self.bloom.take().or(compiled.bloom);
     }
@@ -1505,7 +1514,7 @@ impl Programs {
     pub fn count(&self) -> usize {
         let one = usize::from;
         let tools = 4 * one(self.occlusion.is_some())
-            + 2 * one(self.air.is_some())
+            + 2 * self.air.iter().flatten().count()
             + 4 * one(self.smooth.is_some())
             + 3 * one(self.bloom.is_some());
         let targets = self.loaded.values().map(|m| {
@@ -1629,9 +1638,11 @@ impl Programs {
     /// Whether pipelines can still be made. In play a target must be there already.
     fn open(&self, key: TargetKey) -> Result<bool> {
         if self.sealed && !self.loaded.contains_key(&key) {
-            return Err(Fault::new("Unloaded sample count, smoothing, occlusion, air, range or background alpha mode in play")
+            let what =
+                "Unloaded sample count, smoothing, occlusion, air, guest shadows, range or background alpha in play";
+            return Err(Fault::new(what)
                 .fix(
-                    "Give each Quality and each View with occlusion, air, a tone or a see-through background that the game shows to \
+                    "Give each Quality and each View with occlusion, air, guest shadows, a tone or a see-through background to \
                  Renderer::preload_with, together with a scene that has their materials, before finish_loading.",
                 ));
         }
@@ -1672,8 +1683,10 @@ impl Programs {
         if self.occlusion.is_none() && missing.iter().any(|((.., extra), _)| extra.occlusion) {
             self.occlusion = Some(Arc::new(super::occlusion::Tools::new(gpu, shaders)?));
         }
-        if self.air.is_none() && missing.iter().any(|((.., extra), _)| extra.air) {
-            self.air = Some(Arc::new(super::air::Tools::new(gpu, shaders)?));
+        for (tools, smoke) in self.air.iter_mut().zip([false, true]) {
+            if tools.is_none() && missing.iter().any(|((.., extra), _)| extra.air && extra.smoke == smoke) {
+                *tools = Some(Arc::new(super::air::Tools::new(gpu, shaders, smoke)?));
+            }
         }
         let mut list = Pipelines::default();
         let mut drafts = vec![];
@@ -1754,11 +1767,11 @@ mod tests {
         let gpu = Gpu::headless()?;
         let folder = std::path::PathBuf::new();
         let (layouts, mut programs) = (Layouts::new(&gpu.device), Programs::default());
-        for (air, made) in [(false, 0), (true, 2)] {
+        for (i, (air, smoke, made)) in [(false, false, 0), (true, false, 2), (true, true, 2)].into_iter().enumerate() {
             let before = programs.count();
-            programs.ensure(&gpu, &folder, &layouts, (1, SCREEN, Extra { air, ..Extra::default() }), &[])?;
-            let targets = programs.loaded.len();
-            assert_eq!((programs.air.is_some(), targets), (air, 1 + usize::from(air)));
+            programs.ensure(&gpu, &folder, &layouts, (1, SCREEN, Extra { air, smoke, ..Extra::default() }), &[])?;
+            let tools = programs.air.each_ref().map(Option::is_some);
+            assert_eq!((tools, programs.loaded.len()), ([air, smoke], 1 + i));
             assert_eq!(programs.count() - before, 9 + made);
         }
         assert!(programs.occlusion.is_none() && programs.smooth.is_none() && programs.bloom.is_none());

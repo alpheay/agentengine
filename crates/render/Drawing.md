@@ -23,6 +23,8 @@ the last submitted picture and returns tightly packed RGBA8 bytes.
 
 `record_with(.., &mut guest)` lets something else, such as particles, draw inside the scene: a `Guest` is sorted
 with the transparent objects and sees their light, fog and depth. `Renderer::guest_layouts` has the bind groups.
+With `Environment::guest_shadows` it also casts shadows that let a part of the light through: `Guest::casters` says where,
+and `Guest::cast` draws into the maps of `include/smoke_map.wgsl` for each light in `Sight::lights`.
 
 A shader with `size=half` is drawn into a picture of half the size, which is then enlarged along the edges of the
 scene. It can bring entry points of its own for the two steps: `fs_half` draws the small picture, and `fs_over`

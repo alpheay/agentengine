@@ -226,6 +226,10 @@ pub struct Environment {
     pub sun: Option<Directional>,
     pub shadows: Option<Shadows>,
     pub fill: Option<Directional>,
+    /// A guest of the picture, such as particles, casts shadows that let a part of the light through, see
+    /// [`Guest::cast`](crate::Guest::cast). They darken the sun, if it has `shadows`, and every lamp with a shadow. The
+    /// shaders of all that gets light are others then, so say it from the first picture on.
+    pub guest_shadows: bool,
     /// `None` costs nothing.
     pub occlusion: Option<Occlusion>,
     /// `None` costs nothing.
@@ -255,6 +259,7 @@ impl Default for Environment {
             sun: None,
             shadows: None,
             fill: None,
+            guest_shadows: false,
             occlusion: None,
             air: None,
             range: Range::Display,

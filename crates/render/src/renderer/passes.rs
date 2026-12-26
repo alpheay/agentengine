@@ -279,6 +279,7 @@ impl Recipe {
         for (is_wanted, name, value) in [
             (holds_light(format), "SCENE_LIGHT", 1.),
             (extra.sides, "SKY_SIDES", 1.),
+            (extra.smoke, "SMOKE", 1.),
             (extra.occlusion, "OCCLUDED", if is_solid { 1. } else { 2. }),
             (true, "SURFACE_PASS", f64::from(bits)),
         ] {

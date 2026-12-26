@@ -80,6 +80,8 @@ struct Frame {
     // In the range of the scene: what light is multiplied with, and the number of the curve in `tone.wgsl`.
     exposure: f32,
     tone: u32,
+    // Which maps of `smoke.wgsl` this picture has: 1 for the sun, 2 for the spotlight with its own map.
+    smoke: u32,
     // How much of the light leaves its place, see `bloom.wgsl`.
     bloom: vec3f,
     air: AirNumbers,
@@ -117,7 +119,8 @@ struct LampMap {
     radius: f32,
     bias: f32,
     opacity: f32,
-    pad: u32,
+    // The faces with smoke, one bit each, and from bit 8 on how strong its shadow is, up to 255.
+    smoke: u32,
 }
 
 struct Draw {
