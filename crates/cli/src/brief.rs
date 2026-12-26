@@ -206,6 +206,10 @@ fn read(text: &[String]) -> (Vec<Block>, Vec<&str>) {
                 say(&mut part.about, bare);
                 continue;
             }
+            // What stands between the fields of a value is said with `--all`.
+            if inside && bare.starts_with("//") {
+                continue;
+            }
             if inside {
                 let comma =
                     !part.code.is_empty() && !part.code.ends_with(['{', '(', '[']) && !bare.starts_with(['}', ')']);
@@ -216,8 +220,7 @@ fn read(text: &[String]) -> (Vec<Block>, Vec<&str>) {
                 } else {
                     " "
                 };
-                // What stands between the fields of a value is said with `--all`.
-                part.code += if bare.starts_with("//") { "" } else { bare.trim_end_matches(',') };
+                part.code += bare.trim_end_matches(',');
                 depth += count(bare, '{') - count(bare, '}') + count(bare, '(') - count(bare, ')');
                 if depth <= 0 {
                     depth = 0;

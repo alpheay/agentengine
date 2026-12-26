@@ -54,8 +54,8 @@ picture, in the running game too: `set world/sky/sky/tone neutral`. The first pi
 sky = { mood = "night", tone = "agx", bloom = 0.3, halation = 0.5, grain = 0.15, lut = "looks/evening.cube" }
 ```
 
-All four need a `tone` and are off without a word. They take the place of nothing but `glow` and `halo`, which rest while
-`bloom` or `halation` is above 0: light spreads only once.
+All four need a `tone` and do nothing without it, which `check` tells. They take the place of nothing but `glow` and
+`halo`, which rest while `bloom` or `halation` is above 0: light spreads only once.
 
 - `bloom` spreads light around whatever is bright, the further the brighter it is. The picture as a whole stays as bright,
   so dark places beside a lamp get lighter and the lamp itself a little darker. 0.3 is a good lens at night. By day 0.1 is

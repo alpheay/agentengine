@@ -77,7 +77,8 @@ fn a_model_is_looked_over_in_the_game_and_before() {
     let folder = tempfile::tempdir().unwrap();
     write(folder.path(), "models/ball.glb", ball(80, 1.));
     write(folder.path(), "../elsewhere/ball.glb", ball(80, 1.));
-    write(folder.path(), "scenes/main.toml", "[entities.ball]\nmesh.model.file = \"models/ball.glb\"\n");
+    let stones = "[entities.stone]\nat = { ring = 3, radius = 4 }\nmesh.model.file = \"models/ball.glb\"\nsolid = {}\n";
+    write(folder.path(), "scenes/main.toml", stones);
     let mut host = host(folder.path());
     let mut ask = |args: serde_json::Value| host.other("check", &args).unwrap();
     let text = |name: &str, answer: serde_json::Value| {
@@ -99,6 +100,11 @@ fn a_model_is_looked_over_in_the_game_and_before() {
     assert_eq!(left.filter(|entry| entry.file_name().to_string_lossy().starts_with("model-")).count(), 0);
     let fault = ask(json!({"model": "bal"})).unwrap_err();
     assert!(fault.fix.contains("ball"), "{fault}");
+    // Three stones cost three times as much, and are told once.
+    let all = ask(json!({})).unwrap()["warnings"].clone();
+    assert_eq!(all.as_array().unwrap().len(), 1, "{all}");
+    assert_eq!((&all[0]["file"], &all[0]["line"]), (&json!("assets/scenes/main.toml"), &json!(4)), "{all}");
+    assert!(all[0]["cause"].as_str().unwrap().contains("25600 triangles can be hit"), "{all}");
 }
 
 #[test]

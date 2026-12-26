@@ -60,6 +60,9 @@ const LINES: usize = 15;
 const TIDY: &str = "`tidy` is `cargo run --release -p agentengine-animation --example tidy -- FILE --out NEW.glb` in the folder of the engine";
 /// More triangles than this are many for a model without coarser levels.
 const HEAVY: u32 = 10_000;
+/// More triangles than this are felt when they are something that others walk on or run into: about a millisecond for
+/// each thousand and each copy.
+const SOLID: usize = 20_000;
 /// More draws than this are many for one thing.
 const DRAWS: usize = 16;
 /// More bytes of pictures than this are many for one model.
@@ -82,6 +85,10 @@ pub fn review(file: &str, model: &Model, pictures: &BTreeMap<String, Picture>) -
     review.size(low, high, !model.skins.is_empty());
     review.stand(low, high, &rig);
     review.triangles(model);
+    let all = surfaces(model).map(|surface| surface.indices as usize / 3).sum();
+    if let Some((cause, fix)) = solid(all, low, high).filter(|_| model.skins.is_empty()) {
+        review.find(false, cause, fix);
+    }
     review.draws(model);
     review.surfaces(model);
     review.pictures(file, model, pictures, high - low);
@@ -93,6 +100,21 @@ pub fn review(file: &str, model: &Model, pictures: &BTreeMap<String, Picture>) -
     }
     review.findings.sort_by_key(|finding| !finding.sure);
     review
+}
+
+/// What so many triangles cost whoever makes them `solid`, and what to write instead. `None` if nobody feels it.
+pub fn solid(triangles: usize, low: Vec3, high: Vec3) -> Option<(String, String)> {
+    let numbers = |v: Vec3| format!("[{:.2}, {:.2}, {:.2}]", v.x, v.y, v.z);
+    let (size, middle) = (numbers(high - low), numbers((low + high) * 0.5));
+    (triangles > SOLID).then(|| {
+        let cause = format!(
+            "with `solid` all of its {triangles} triangles can be hit, and each copy costs about {} ms at the start",
+            triangles / 1000
+        );
+        let fix =
+            format!("write a simple shape in its place: `collider = {{ shape.box.size = {size}, offset = {middle} }}`");
+        (cause, fix)
+    })
 }
 
 impl Review {
@@ -500,6 +522,11 @@ mod tests {
         let expected = ["draws: 43", "43 draws for one thing", "gone.png is not there", "8192 texels, for a thing"];
         assert!(expected.iter().all(|part| text.contains(part)), "{text}");
         assert!(text.contains("`files = [\"mug.glb\"]` and `compress = true`"), "{text}");
+        // A figure has a body of its own, and a cup is felt when it is `solid`.
+        let solid = |finding: &Finding| finding.cause.starts_with("with `solid` all of its");
+        let shape = |finding: &Finding| finding.fix.contains("shape.box.size = [1.") && finding.fix.contains("offset");
+        assert!(found.findings.iter().any(|finding| solid(finding) && shape(finding)), "{:?}", found.findings);
+        assert!(!review("hero.glb", crate::mannequin(), &BTreeMap::new()).findings.iter().any(solid));
         assert!(text.lines().count() <= LINES, "{text}");
         let warning = found.warning("mug.glb", |_| true).unwrap();
         assert!(warning.cause.contains("more: `agentengine check --model mug.glb`"));

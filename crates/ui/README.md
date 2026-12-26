@@ -87,10 +87,9 @@ assert!(ui.problems().is_empty());
 
 ## Test and measure
 
-`cargo test -p agentengine-ui` needs no window and no graphics card.
-`cargo run --release -p agentengine-ui --example gallery -- <folder>` draws the pages of a pretend game in three window
-sizes, with contact sheets, and prints their problems. `-- cost` measures a frame while the pointer and the wheel move.
-Medians on an Apple M5 Pro at 1920x1080:
+`cargo test -p agentengine-ui` needs no window and no graphics card. `cargo run --release -p agentengine-ui --example
+gallery -- <folder>` draws the pages of a pretend game in three window sizes, with contact sheets, and prints their
+problems. `-- cost` measures a frame while the pointer and the wheel move. Medians on an Apple M5 Pro at 1920x1080:
 
 | Page | Describe, lay out, record | Triangles |
 | --- | --- | --- |

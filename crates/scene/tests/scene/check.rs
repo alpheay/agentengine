@@ -90,6 +90,17 @@ fn circles_are_told_and_do_not_hang() {
 }
 
 #[test]
+fn a_field_of_another_component_is_told_with_its_owner() {
+    let text = "[entities.a]\nhealth = { now = 5, ammo = { big = 1 } }\ngun = { most = 3 }\nlods = false\n";
+    same(
+        &told(&more(&[("scenes/level.toml", text)]), false),
+        "scenes/level.toml:2: a/health: `Health` has no `ammo` (column 21) (fix: it is a field of gun: write `gun = { ammo = { ... } }`)
+         scenes/level.toml:3: a/gun: `Gun` has no `most` (column 9) (fix: it is a field of health: write `health = { most = 3 }`)
+         scenes/level.toml:4: there is no component `lods` (column 1) (fix: coarser versions of a model are a rule in `assets/assets.toml`)",
+    );
+}
+
+#[test]
 fn words_of_the_format_are_checked_too() {
     let scenes = more(&[
         ("scenes/lights.toml", "[entities.sun]\n[entities.wall]"),
@@ -143,7 +154,7 @@ scenes/level.toml:13: bee/at: grid has 1 numbers (column 15) (fix: use [x, y, z]
 scenes/level.toml:16: hero/health: `health.now` cannot be removed: expected a whole number, found null (column 20) (fix: only optional fields and keys of maps can)
 scenes/level.toml:16: there is no `solid` to remove (column 11) (fix: use one of: health, transform)
 scenes/level.toml:16: there is no part `hero.gun.gun.label` to remove (column 47) (fix: what a part has is removed with `parts.gun.remove = ["gun.label"]`)
-scenes/level.toml:16: there is no part `hero.hat` to remove (column 34) (fix: did you mean `hero.gun`?)
+scenes/level.toml:16: there is no part `hero.hat` to remove (column 34) (fix: use one of: sun, wall, crate-1, crate-2, bee-1, hero, hero.gun, hero.gun.sight)
 scenes/level.toml:17: there is a `hero.gun` already (column 11) (fix: without `prefab` this changes that one, or take another name)
 scenes/level.toml:19: hero/at: expected 3 numbers for a place, found [1,2] (column 6) (fix: [x, y, z])
 scenes/level.toml:20: `a.b` cannot be the name of an entity (column 11) (fix: a part is written as `parts.gun` inside its entity)

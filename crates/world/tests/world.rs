@@ -176,6 +176,9 @@ fn a_mistake_leaves_the_world_as_it_was() {
         ("ship/helth", "1", "did you mean `health`?"),
         ("rock", r#"{"health": "many"}"#, ""),
         ("ship", r#"{"health": 3, "dad": {}}"#, "did you mean `dead`?"),
+        ("ship/transform/who", "3", "it is a field of target: write `target = { who = 3 }`"),
+        ("ship/transform", r#"{"who": 3}"#, "it is a field of target: write `target = { who = 3 }`"),
+        ("ship/who", "3", "it is a field of target: write `target = { who = 3 }`"),
     ] {
         let fault = write(&mut world, path, text).unwrap_err();
         assert_eq!(fault.fix, fix, "{fault}");

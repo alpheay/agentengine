@@ -11,9 +11,9 @@ mod tests;
 #[cfg(feature = "physics")]
 mod walls;
 
-pub(crate) use follow::follow;
 #[cfg(feature = "physics")]
 pub(crate) use follow::with_physics;
+pub(crate) use follow::{follow, resting};
 pub(crate) use picture::shown;
 pub use pose::Pose;
 pub(crate) use pose::angles;
@@ -69,7 +69,8 @@ pub enum RigHold {
 ///
 /// It is smooth on every screen, on stairs too, and does not go into walls. The camera with the highest `priority` is
 /// the one that is seen. When that is another one, or `kind` or `target` have changed, the picture moves there in
-/// `change` seconds. After `step.cut(target)` it jumps.
+/// `change` seconds. After `step.cut(target)` it jumps. The rig of a camera that is not seen rests, and its entity does
+/// not move. `shot --view NAME` shows what it would see.
 ///
 /// ```toml
 /// [entities.camera]

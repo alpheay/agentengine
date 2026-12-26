@@ -4,7 +4,7 @@ use crate::alone::{Stand, advance};
 use crate::base::{Base, shown};
 use crate::game::{Game, Settings};
 use crate::library::Library;
-use crate::picture::{Composer, Shot};
+use crate::picture::{self, Composer, Shot};
 use crate::session::Session;
 use agentengine_animation::Graph;
 use agentengine_core::table::{self, Problems};
@@ -13,6 +13,7 @@ use agentengine_reflect::Value;
 use agentengine_scene::is_warning;
 use agentengine_world::{Entity, World};
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 /// So many more lines of a file are told that name the same thing.
 const MOST: usize = 5;
@@ -43,9 +44,19 @@ pub(crate) struct Page {
 
 /// What is wrong in the files, with what they and the code name and nobody has, and the warnings.
 pub fn mistakes<G: Game>(base: &Base) -> (Vec<Fault>, Vec<Fault>) {
+    // Then no file is cooked, and each one would be missing that lies there.
+    let rules = agentengine_assets::Rules::mistakes(&base.folder.join("assets"));
+    if !rules.is_empty() {
+        let own = rules.into_iter().map(|fault| {
+            let file = Path::new(&fault.file);
+            let shown = file.strip_prefix(&base.folder).unwrap_or(file).display().to_string().replace('\\', "/");
+            Fault { file: shown, ..fault }
+        });
+        return own.chain(base.check()).partition(|fault| !is_warning(fault));
+    }
     let named = crate::names::mistakes(base);
-    let (warnings, mut errors): (Vec<Fault>, Vec<Fault>) = base.check().into_iter().chain(named).partition(is_warning);
-    errors.extend(look(base));
+    let all = base.check().into_iter().chain(named).chain(look(base));
+    let (warnings, mut errors): (Vec<Fault>, Vec<Fault>) = all.partition(is_warning);
     #[cfg(not(feature = "packaged"))]
     errors.extend(crate::critic::lookdev::mistakes::<G>(base));
     // What a scene shows is told there already.
@@ -136,7 +147,18 @@ fn look(base: &Base) -> Vec<Fault> {
             all[at].cause += &format!(", also line {}{end}", others[..others.len() - more].join(", "));
         }
     }
+    all.extend(blind(&base, &pages));
     all
+}
+
+/// Somebody walks in a scene, and nothing in the whole game is a camera, also not in its code.
+fn blind(base: &Base, pages: &[Page]) -> Option<Fault> {
+    let page = pages.iter().find(|page| page.is_scene && picture::is_blind(&page.world))?;
+    let looks = |text: &str| ["Camera", ".look(", ".look_along("].iter().any(|word| text.contains(word));
+    let is_seen = pages.iter().any(|page| page.world.first::<crate::Camera>().is_some())
+        || pages.iter().any(|page| crate::plane::has_plane(&page.world))
+        || crate::names::code(base).iter().any(|(_, text)| looks(text));
+    (!is_seen).then(|| picture::blind().at(format!("assets/scenes/{}.toml", page.name), 0))
 }
 
 fn faults(composer: &mut Composer, base: &Base, world: &World) -> Result<Vec<Fault>> {
@@ -147,8 +169,9 @@ fn faults(composer: &mut Composer, base: &Base, world: &World) -> Result<Vec<Fau
     // Those of the files first: they know best what to do.
     let mut faults = library.take_faults();
     // What is only seen is looked for by whoever draws. That needs no graphics card.
-    if let Ok(picture) = composer.compose(&session, &Shot::new([64, 64]), &[]) {
-        faults.extend(picture.faults);
+    if let Ok(composed) = composer.compose(&session, &Shot::new([64, 64]), &[]) {
+        // A part of a scene has no camera of its own.
+        faults.extend(composed.faults.into_iter().filter(|fault| !fault.cause.ends_with(picture::BLIND)));
     }
     faults.extend(library.take_faults());
     faults.extend(session.problems(true));
@@ -170,6 +193,12 @@ fn placed(base: &Base, pages: &[Page], page: usize, mut fault: Fault) -> Vec<(St
         fault.cause = format!("`{}`: {}", fault.file, fault.cause);
     }
     let own = &pages[page];
+    if let [field, component, ..] = &words[..]
+        && fault.cause.contains("` of the `")
+        && let Some((file, line)) = written(base, &own.world, field, component)
+    {
+        return vec![(fault.cause.clone(), shown(Fault { file, line, ..fault }))];
+    }
     // An entity of this name is the one, whoever else says the same word.
     let named = words.iter().find_map(|word| own.world.find(word));
     let (mut places, mut sure) = (Vec::new(), Vec::new());
@@ -208,6 +237,17 @@ fn placed(base: &Base, pages: &[Page], page: usize, mut fault: Fault) -> Vec<(St
         places.push((fault.cause.clone(), shown(Fault { file, line, ..fault })));
     }
     places
+}
+
+/// Where "`bloom` of the `Sky`" has been written.
+fn written(base: &Base, world: &World, field: &str, component: &str) -> Option<(String, u32)> {
+    let field = field.split(' ').next().unwrap_or(field);
+    world.entities().find_map(|entity| {
+        let path = format!("{}/{}/{field}", world.label(entity), component.to_lowercase());
+        let source = base.scenes.where_from(world, &path).ok()?;
+        // Of one that nobody has written there is a note.
+        source.lines.first().filter(|_| source.note.is_empty()).map(|(file, line, _)| (file.clone(), *line))
+    })
 }
 
 /// The name of the field at the end of a path, without its place in a list.
@@ -374,6 +414,43 @@ material = { color = \"red\", texture = \"bricks.png\" }
         assert!(!all.iter().any(|one| one.contains("oak")), "{}", all.join("\n"));
     }
 
+    /// Without its rules nothing is cooked. That is one mistake, and no file is missing.
+    #[test]
+    fn a_mistake_in_the_rules_for_assets_hides_no_file() {
+        let folder = folder(&[
+            ("scenes/yard.toml", "[entities.a]\nmesh = { box = {} }\nmaterial = \"oak\"\n[entities.b]\nmehs = 3\n"),
+            ("materials/oak.toml", "color = \"brown\"\ntexture = \"oak.png\"\n"),
+            ("textures/oak.png", "no picture"),
+            ("assets.toml", "[[model]]\nfiles = [\"**/*.glb\"]\nlod = false\n"),
+        ]);
+        let base = Base::open::<Empty>(folder.path()).unwrap();
+        let all: Vec<String> = mistakes::<Empty>(&base).0.iter().map(ToString::to_string).collect();
+        assert!(all.len() == 2 && all[1].contains("mehs"), "{}", all.join("\n"));
+        assert!(all[0].starts_with("assets/assets.toml:3: unknown field `lod`"), "{}", all[0]);
+        assert!(all[0].contains("did you mean `lods`?"), "{}", all[0]);
+    }
+
+    #[test]
+    fn somebody_walks_and_nobody_looks() {
+        let box_at = "mesh = { box = {} }\n";
+        let (yard, eye) = (format!("[entities.player]\n{box_at}"), "[entities.eye]\ncamera = {}\n");
+        let warned = |files: &[(&str, &str)]| {
+            let folder = folder(files);
+            let base = Base::open::<Empty>(folder.path()).unwrap();
+            let (errors, warnings) = mistakes::<Empty>(&base);
+            assert!(errors.is_empty(), "{errors:?}");
+            warnings.iter().map(ToString::to_string).collect::<Vec<_>>()
+        };
+        let all = warned(&[("scenes/yard.toml", &yard)]);
+        assert_eq!(all.len(), 1, "{all:?}");
+        assert!(all[0].starts_with("assets/scenes/yard.toml: warning: no entity has a camera"), "{}", all[0]);
+        // In a scene that includes this one, in the code, or nobody walks.
+        assert!(warned(&[("scenes/yard.toml", &yard), ("scenes/main.toml", eye)]).is_empty());
+        let code = "fn draw() { frame.look(from, at, 60.) }";
+        assert!(warned(&[("scenes/yard.toml", &yard), ("../src/main.rs", code)]).is_empty());
+        assert!(warned(&[("scenes/yard.toml", &format!("[entities.box]\n{box_at}"))]).is_empty());
+    }
+
     /// A word such as `stone` stands for many things.
     #[test]
     fn one_missing_file_is_told_where_a_file_is_named_and_nowhere_else() {
@@ -395,6 +472,21 @@ material = { color = \"red\", texture = \"bricks.png\" }
         let all = told(&[("scenes/yard.toml", scene)]);
         assert_eq!(all.len(), 1, "{}", all.join("\n"));
         assert!(all[0].contains("scenes/yard.toml:3: the sprite of `hero`: no image is named"), "{}", all[0]);
+    }
+
+    /// The scene that only includes the file has no such line.
+    #[test]
+    fn a_field_without_a_use_is_told_once_and_where_it_stands() {
+        let all = told(&[
+            ("scenes/main.toml", "include = [\"light\"]\n[entities.wall]\nmesh.box = {}\n"),
+            (
+                "scenes/light.toml",
+                "[entities.sky]\nsky.fog = 90\nsky.bloom = 0.3\n[entities.eye]\ncamera.aperture = 1.4\n",
+            ),
+        ]);
+        assert_eq!(all.len(), 2, "{}", all.join("\n"));
+        assert!(all[0].starts_with("assets/scenes/light.toml:5: warning: `aperture` of the `Camera`"), "{}", all[0]);
+        assert!(all[1].starts_with("assets/scenes/light.toml:3: `bloom` of the `Sky` does nothing"), "{}", all[1]);
     }
 
     #[test]

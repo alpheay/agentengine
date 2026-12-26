@@ -24,6 +24,8 @@ struct Params {
     power: f32,
     slices: f32,
     steps: f32,
+    // 1 if nobody knows what is outside of the picture. 0 takes its border for that, as older pictures do.
+    open: f32,
     // Of the middle of the picture, for an eye that looks past it.
     shift: vec2f,
 }
@@ -111,8 +113,13 @@ fn raw_at(pixel: vec2i) -> f32 {
 fn slope(pixel: vec2i, along: vec2i, here: f32, center: vec3f) -> vec3f {
     let a = raw_at(pixel - along);
     let b = raw_at(pixel + along);
-    let before = abs(2.0 * a - raw_at(pixel - 2 * along) - here);
-    let after = abs(2.0 * b - raw_at(pixel + 2 * along) - here);
+    var before = abs(2.0 * a - raw_at(pixel - 2 * along) - here);
+    var after = abs(2.0 * b - raw_at(pixel + 2 * along) - here);
+    if params.open > 0.0 {
+        // At the border one of the two is this pixel once more, and that looks like the evenest surface of all.
+        before += f32(any(pixel < along));
+        after += f32(any(pixel + along >= vec2i(ceil(params.size))));
+    }
     let at = vec2f(pixel) + 0.5;
     if before < after {
         return center - point_at(at - vec2f(along), far_away(a));
@@ -122,6 +129,10 @@ fn slope(pixel: vec2i, along: vec2i, here: f32, center: vec3f) -> vec3f {
 
 // The cosine between the eye and what is seen there, or `lowest` if it is too far away to count.
 fn horizon(at: vec2f, away: f32, center: vec3f, eye: vec3f, radius: f32, lowest: f32) -> f32 {
+    // The border lies beside the direction of this look, so open ground would be in its own way there.
+    if params.open > 0.0 && (any(at < vec2f(0.0)) || any(at >= params.size)) {
+        return lowest;
+    }
     // Far from the pixel one look at a smaller picture is the mean of many, so that nothing narrow is met by chance.
     let level = clamp(i32(log2(max(away, 1.0)) - 2.0), 0, 4);
     let cell = clamp(vec2i(floor(at)), vec2i(0), vec2i(params.size) - 1) >> vec2u(u32(level));
@@ -219,17 +230,27 @@ fn calm(@builtin(position) position: vec4f) -> @location(0) vec4f {
     let pixel = vec2i(position.xy);
     let last = vec2i(ceil(params.size)) - 1;
     let along = select(vec2i(1, 0), vec2i(0, 1), DOWN);
+    var steps = vec4i(-2, -1, 1, 2);
+    let place = select(pixel.x, pixel.y, DOWN);
+    let end = select(last.x, last.y, DOWN);
+    if params.open > 0.0 {
+        // Behind the border is nobody, and the one four pixels further looks into the same direction.
+        steps += 4 * vec4i(vec4i(place) + steps < vec4i(0)) - 4 * vec4i(vec4i(place) + steps > vec4i(end));
+    }
     let own = textureLoad(measured, pixel, 0).xy;
-    let a = textureLoad(measured, max(pixel - 2 * along, vec2i(0)), 0).xy;
-    let b = textureLoad(measured, max(pixel - along, vec2i(0)), 0).xy;
-    let c = textureLoad(measured, min(pixel + along, last), 0).xy;
-    let d = textureLoad(measured, min(pixel + 2 * along, last), 0).xy;
+    let a = textureLoad(measured, clamp(pixel + steps.x * along, vec2i(0), last), 0).xy;
+    let b = textureLoad(measured, clamp(pixel + steps.y * along, vec2i(0), last), 0).xy;
+    let c = textureLoad(measured, clamp(pixel + steps.z * along, vec2i(0), last), 0).xy;
+    let d = textureLoad(measured, clamp(pixel + steps.w * along, vec2i(0), last), 0).xy;
     let there = vec4f(a.y, b.y, c.y, d.y);
     let e = even(there);
     let here = even(own.yyyy).x;
     // The surface goes on to both sides as it does to the evener one. Off this plane by the margin, one counts half.
-    let slope = select(e.z - here, here - e.y, abs(e.x - 2.0 * e.y + here) < abs(e.w - 2.0 * e.z + here));
-    let plane = even(max(here + slope * vec4f(-2.0, -1.0, 1.0, 2.0), vec4f(1e-6)));
+    var slope = select(e.z - here, here - e.y, abs(e.x - 2.0 * e.y + here) < abs(e.w - 2.0 * e.z + here));
+    if params.open > 0.0 && (place < 2 || place > end - 2) {
+        slope = select(here - e.y, e.z - here, place < 2);
+    }
+    let plane = even(max(here + slope * vec4f(steps), vec4f(1e-6)));
     let apart = (there - plane) / max(0.05 * radius_at(own.y), 0.004 * own.y);
     let weight = vec4f(0.5, 1.0, 1.0, 0.5) / (1.0 + apart * apart * apart * apart);
     var light = (own.x + dot(weight, vec4f(a.x, b.x, c.x, d.x))) / (1.0 + dot(weight, vec4f(1.0)));

@@ -39,16 +39,18 @@ const PAGES: [(&str, &str); 4] = [
     ("dials", "docs/Tuning.md"),
     ("surfaces", "crates/game/Surfaces.md"),
 ];
-const TOPICS: [(&str, &str, &str); 9] = [
+const TOPICS: [(&str, &str, &str); 11] = [
     ("scenes", "GRAMMAR", ""),
     ("sheets", "SHEETS", "sprite::Sheet"),
     ("effects", "EFFECTS", "Effect"),
     ("graphs", "GRAPHS", "Graph"),
     ("music", "MUSIC", "Piece"),
     ("profile", "PROFILE", "Preferences"),
+    ("probes", "PROBES", "Probes"),
     ("decals", "DECALS", "Decal"),
     ("materials", "MATERIALS", "Material"),
     ("land", "LAND", ""),
+    ("lookdev", "EXAMPLE", "critic::Limits"),
 ];
 /// Only the program knows these.
 const RUNNING: [&str; 3] = ["commands", "assets", "keys"];
@@ -202,7 +204,11 @@ fn answer(engine: &Path, files: &[File], about: &str) -> Option<String> {
     let (module, about) = module(about);
     if let Some((_, name, kind)) = TOPICS.iter().find(|(topic, ..)| *topic == about) {
         let (module, kind) = self::module(kind);
-        let file = if *name == "GRAMMAR" { "crates/scene/src/schema.rs" } else { "crates/game/src/describe.rs" };
+        let file = match *name {
+            "GRAMMAR" => "crates/scene/src/schema.rs",
+            "EXAMPLE" => "crates/game/src/critic/lookdev.rs",
+            _ => "crates/game/src/describe.rs",
+        };
         let mut text = constant(&fs::read_to_string(engine.join(file)).ok()?, name)?;
         let holds =
             |file: &&File| file.path.ends_with(module) && types(&file.text).iter().any(|(name, _)| *name == kind);
@@ -210,6 +216,11 @@ fn answer(engine: &Path, files: &[File], about: &str) -> Option<String> {
             let _ = write!(text, "\n{}", with_what_it_names(&all, &Found { file, name: kind, component: None }));
         } else if about == "scenes" {
             let _ = write!(text, "\nComponents: {}\n`describe NAME` tells of one.\n", components(&all, None));
+        }
+        if about == "lookdev" {
+            let colors = fs::read_to_string(engine.join("crates/game/src/critic/lookdev/colors.rs")).ok()?;
+            let name = |line: &str| Some(line.trim().strip_prefix("(\"")?.split_once("\", 0x")?.0.to_owned());
+            let _ = writeln!(text, "\nColors: {}.", colors.lines().filter_map(name).collect::<Vec<_>>().join(", "));
         }
         return Some(text);
     }
@@ -447,6 +458,16 @@ const RAW: &str = r##"a "b""##;
             ("sheets", &["terrains.grass", "in code agentengine_game::sprite::Sheet", "47 tiles by sides and corners"]),
             ("agentengine_game::sprite::Terrain", &["in code agentengine_game::sprite::Terrain"]),
             ("scenes", &["[entities.crate]", "ambient2, "]),
+            (
+                "lookdev",
+                &[
+                    "stills = [",
+                    "in code agentengine_game::critic::Limits",
+                    "pub key_to_fill: Option<[f64; 2]>",
+                    "dark-grey, ",
+                ],
+            ),
+            ("model", &["// In agentengine_game::Mesh", "        part: String,", "    },"]),
             ("", &["`playtest`", "sprite_animation"]),
         ] {
             let text = tell(about);
@@ -459,6 +480,16 @@ const RAW: &str = r##"a "b""##;
             assert!(engine.join(file).is_file(), "{name}");
         }
         TOPICS.iter().for_each(|(name, ..)| assert!(tell(name).lines().count() > 9, "{name}"));
+        // A topic of a running game has its text here too, or is one that only the program knows.
+        let game = fs::read_to_string(engine.join("crates/game/src/describe.rs")).unwrap();
+        let arms = game.split_once("match about {").and_then(|(_, rest)| rest.split_once("_ => {}")).unwrap().0;
+        let topics: Vec<&str> =
+            arms.lines().filter_map(|line| line.strip_prefix("        \"")?.split('"').next()).collect();
+        assert!(topics.contains(&"lookdev"), "{topics:?}");
+        for topic in topics.into_iter().filter(|name| !RUNNING.contains(name)) {
+            let known = PAGES.iter().map(|(name, _)| name).chain(TOPICS.iter().map(|(name, ..)| name));
+            assert!(known.into_iter().any(|name| *name == topic), "{topic}");
+        }
         assert!(!tell("sprite::Terrain").contains("land::Terrain"));
         assert_eq!(answer(engine, &files, "ambiant2"), None);
         assert!(unknown(engine, &files, "ambiant2").to_string().contains("did you mean `ambient2`"));

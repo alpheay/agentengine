@@ -32,13 +32,8 @@ struct Named<'a> {
 
 /// What the code in `src` names and nobody has. A name that is put together, or comes from somewhere else, is left alone.
 pub fn mistakes(base: &Base) -> Vec<Fault> {
-    let mut files = Vec::new();
-    rust_files(&base.folder.join("src"), &mut files);
-    files.sort();
     let mut faults = Vec::new();
-    for file in files {
-        let Ok(text) = std::fs::read_to_string(&file) else { continue };
-        let shown = file.strip_prefix(&base.folder).unwrap_or(&file).display().to_string().replace('\\', "/");
+    for (shown, text) in code(base) {
         for one in named(&text) {
             if let Some(fault) = wrong(base, &one) {
                 faults.push(fault.at(shown.clone(), one.line));
@@ -46,6 +41,15 @@ pub fn mistakes(base: &Base) -> Vec<Fault> {
         }
     }
     faults
+}
+
+/// The files in `src` with their paths in the game, without the tests.
+pub fn code(base: &Base) -> Vec<(String, String)> {
+    let mut files = Vec::new();
+    rust_files(&base.folder.join("src"), &mut files);
+    files.sort();
+    let shown = |file: &Path| file.strip_prefix(&base.folder).unwrap_or(file).display().to_string().replace('\\', "/");
+    files.iter().filter_map(|file| Some((shown(file), std::fs::read_to_string(file).ok()?))).collect()
 }
 
 fn rust_files(folder: &Path, found: &mut Vec<std::path::PathBuf>) {

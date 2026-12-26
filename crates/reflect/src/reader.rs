@@ -104,6 +104,14 @@ impl Reader {
     pub fn problems(&self) -> &[Problem] {
         &self.problems
     }
+    /// For whoever knows better what to do about them.
+    pub fn problems_mut(&mut self) -> &mut [Problem] {
+        &mut self.problems
+    }
+    /// Where it reads now, as in [`Problem::path`].
+    pub fn path(&self) -> String {
+        self.path.join("/")
+    }
     pub fn take_problems(&mut self) -> Vec<Problem> {
         std::mem::take(&mut self.problems)
     }

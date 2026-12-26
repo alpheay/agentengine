@@ -25,6 +25,13 @@ struct Hall {
     zoom: f32,
 }
 
+/// What a press of `hop` leaves behind, whether anything comes of it or not.
+#[derive(Clone, Default, Reflect, Component)]
+struct Legs {
+    held: bool,
+    wants: u32,
+}
+
 static DRIFT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
 
 #[derive(Clone, Reflect)]
@@ -46,6 +53,7 @@ enum Command {
     Unlock,
     Fight,
     Zoom(f32),
+    Hop,
 }
 impl Game for Hall {
     const NAME: &str = "hall";
@@ -58,12 +66,16 @@ impl Game for Hall {
             .action("dash", ["shift"])
             .action("fire", ["f"])
             .action("bow", ["b"])
+            .action("hop", ["h"])
             .action("wave", ["v"]);
+    }
+    fn types(types: &mut Types) {
+        types.add::<Legs>();
     }
     fn new(start: &mut Start) -> Result<Self> {
         let mut world = start.world();
         let hero = world.spawn("hero");
-        world.insert(hero, Transform::default());
+        world.with(hero, Transform::default()).with(hero, Legs::default());
         Ok(Self {
             world,
             clock: 0.,
@@ -95,6 +107,7 @@ impl Game for Hall {
         send.extend((walk != 0.).then_some(Command::Walk(walk)));
         send.extend(input.pressed("jump").then_some(Command::Jump));
         send.extend(input.pressed("dash").then_some(Command::Dash));
+        send.extend(input.pressed("hop").then_some(Command::Hop));
         send.extend(input.pressed("mouse left").then_some(Command::Shoot));
         send.extend(input.held("fire").then_some(Command::Fire));
         send.extend(input.released("bow").then_some(Command::Loose));
@@ -113,6 +126,7 @@ impl Game for Hall {
         }
         self.cooldown = self.cooldown.saturating_sub(1);
         self.early = self.early.saturating_sub(1);
+        self.world.each::<&mut Legs>(|_, legs| *legs = Legs { held: false, wants: legs.wants.saturating_sub(1) });
         for command in step.commands {
             match command {
                 Command::Walk(by) => self.place += by * 0.1,
@@ -136,6 +150,14 @@ impl Game for Hall {
                 Command::Unlock => step.keep("levels", 3),
                 Command::Fight => step.music("battle"),
                 Command::Zoom(by) => self.zoom += by,
+                Command::Hop => {
+                    self.world.each::<&mut Legs>(|_, legs| *legs = Legs { held: true, wants: 8 });
+                    match self.coins {
+                        0 => self.coins = 1,
+                        1 => (self.coins, self.place) = (2, self.place + 1.),
+                        _ => {}
+                    }
+                }
                 Command::Open(page) => self.page.clone_from(page),
                 Command::Name(name) => self.name.clone_from(name),
                 // What it takes is not in the state, so nobody can compute it again.
@@ -342,6 +364,20 @@ fn a_command_that_does_nothing_says_why() {
     let mut play = hall();
     play.set("over", true).unwrap();
     tap(&mut play, "space", Verdict::NothingChanged, &["command jump", "the game is lost already", "`over` is true"]);
+}
+
+/// Two that work are not the same if something else came of them. What a component of the game writes down about a press
+/// is one note, in however many fields.
+#[test]
+fn a_press_that_was_only_written_down_did_not_work() {
+    let trace = trace(&mut hall(), |play| {
+        (0..3).for_each(|_| _ = play.press("h").step(20));
+        play
+    });
+    let all: Vec<_> = trace.inputs.iter().map(|one| one.verdict.name()).collect();
+    assert_eq!(all, ["works", "works", "only_noted"], "{trace}");
+    has(&trace, &["place 0 -> 1", "only world/hero/legs/held, world/hero/legs/wants changed for 8 ticks"]);
+    assert!(!trace.to_string().contains("the same in tick"), "{trace}");
 }
 
 #[test]

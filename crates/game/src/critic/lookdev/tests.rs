@@ -163,6 +163,17 @@ fn where_no_light_helps_it_says_why() {
     let look = play.lookdev().unwrap();
     let ratio = find(&look, "key_to_fill");
     assert!(ratio.fix.contains("`sky.sun`") && ratio.what.contains("flat"), "{look}");
+    // With too deep a shadow it is the other end that counts, and by night the lamp is what makes it.
+    let bright = SCENE.replace("ambient = 1", "ambient = 1\nsky.sun_energy = 200").replace("[35, 140]", "[35, 0]");
+    let lamp = "[entities.lamp]\nat = [-12, 4, 6]\nlight = { energy = 900, range = 14 }\n";
+    let night = format!("{}{lamp}", SCENE.replace("\"day\"", "\"night\"").replace("ambient = 1", "ambient = 0.2"));
+    for (scene, fix) in [(&bright, "Turn the sun (`sky.sun`) so that less"), (&night, "`light.energy`")] {
+        let (_folder, mut play) = yard(scene, "key_to_fill = [1.5, 3]");
+        let look = play.lookdev().unwrap();
+        let ratio = find(&look, "key_to_fill");
+        assert!(ratio.fix.contains("even with 10 the light is") && ratio.what.contains("deep"), "{look}");
+        assert!(ratio.fix.contains(fix), "{look}");
+    }
     // The code has the last word, and the file none.
     let (_folder, mut play) = yard(&format!("{toned}[entities.fire]\nat = [0, 0, 0]\n"), "brightness = [0.4, 0.5]");
     let look = play.lookdev().unwrap();

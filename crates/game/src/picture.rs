@@ -256,6 +256,19 @@ pub fn camera(world: &World, places: &crate::places::Places, weight: f64) -> Opt
     rig::front(world).map(|(entity, lens)| Eye { place: places.global(world, entity, weight), lens: *lens })
 }
 
+/// What is said of a scene in which somebody walks and nobody looks. The critic knows it by these words.
+pub(crate) const BLIND: &str = "no entity has a camera, so the picture shows the whole scene";
+/// Whether somebody walks in this world, and nothing in it is a camera.
+pub(crate) fn is_blind(world: &World) -> bool {
+    world.first::<Camera>().is_none()
+        && (world.find("player").is_some()
+            || world.entities().any(|one| crate::motion::record::walk(world, one).is_some()))
+}
+pub(crate) fn blind() -> Fault {
+    Fault::new(format!("warning: {BLIND}"))
+        .fix("write `[entities.camera]`, `camera = { lens = 35 }` and `rig = { target = \"player\" }` in the scene")
+}
+
 impl Composer {
     pub fn new(library: Library) -> Self {
         Self { library, stage: Stage::default(), fonts: None, weather: Weather::default() }
@@ -445,6 +458,9 @@ impl Composer {
                 let whole = bounds.unwrap_or(Aabb::new(Vec3::splat(-1.), Vec3::splat(2.)));
                 if *sight != Sight::Game {
                     canvas.clear();
+                } else {
+                    faults.extend((eye.is_none() && is_blind(world)).then(blind));
+                    faults.extend(rig::front(world).and_then(|(_, lens)| focus::idle(lens)));
                 }
                 Some(match sight {
                     Sight::Game => eye.unwrap_or_else(|| view::fit(whole, view::SIDES[0].1, aspect)),
@@ -657,7 +673,8 @@ impl Composer {
         let entity = entity(world, name)?;
         let place = session.places.global(world, entity, weight);
         if let Some(lens) = world.get::<Camera>(entity) {
-            return Ok(Eye { place, lens: *lens });
+            let resting = rig::resting(&session.state.game, world, &self.library, entity);
+            return Ok(resting.unwrap_or(Eye { place, lens: *lens }));
         }
         Ok(view::fit(self.around(world, entity, place.origin), view::SIDES[0].1, aspect))
     }
@@ -1787,6 +1804,20 @@ mod tests {
         }
     }
 
+    /// A picture with the contact shading, and one without.
+    fn contact(host: &mut Host<Boxes>, shot: &Shot) -> [Vec<u8>; 2] {
+        let gpu = Arc::new(Gpu::headless().unwrap());
+        let mut painter = Painter::new(gpu, std::path::Path::new(""), true).unwrap();
+        [None, Some("contact")].map(|skip| {
+            if let Some(renderer) = &mut painter.renderer {
+                renderer.skip = skip.map(str::to_owned);
+            }
+            let picture = host.composer.compose(&host.session, shot, &[]).unwrap();
+            let painted = painter.paint(picture, &mut host.composer, host.session.live(), false).unwrap();
+            painter.read(&painted, shot.size).unwrap().rgba
+        })
+    }
+
     /// The ground beside a post gets darker towards it, evenly and without grain.
     #[test]
     fn contact_shading_is_smooth() {
@@ -1795,18 +1826,7 @@ mod tests {
         let (post, eye) = (world.spawn("post"), world.spawn("eye"));
         world.with(post, Mesh::cuboid(0.2, 1.6, 0.2)).with(post, Transform::at(Vec3::new(0., 0.8, 0.)));
         world.with(eye, crate::Camera::default()).with(eye, Transform::at(Vec3::new(0., 2.5, 5.)).look_at(Vec3::ZERO));
-        let shot = Shot::new([1280, 720]);
-        let gpu = Arc::new(Gpu::headless().unwrap());
-        let mut painter = Painter::new(gpu, std::path::Path::new(""), true).unwrap();
-        let mut take = |skip: Option<&str>| {
-            if let Some(renderer) = &mut painter.renderer {
-                renderer.skip = skip.map(str::to_owned);
-            }
-            let picture = host.composer.compose(&host.session, &shot, &[]).unwrap();
-            let painted = painter.paint(picture, &mut host.composer, host.session.live(), false).unwrap();
-            painter.read(&painted, shot.size).unwrap().rgba
-        };
-        let (with, without) = (take(None), take(Some("contact")));
+        let [with, without] = contact(&mut host, &Shot::new([1280, 720]));
         // Just below the foot of the post, from its middle to the side.
         let row = |y: usize| -> Vec<i32> {
             let green = |x: usize| (y * 1280 + x) * 4 + 1;
@@ -1816,6 +1836,21 @@ mod tests {
         assert!(rows.iter().all(|r| r[0] >= 3 && r[39] <= 1), "{rows:?}");
         let rises = rows.iter().flat_map(|r| r.windows(2)).map(|w| (w[1] - w[0]).max(0)).sum::<i32>();
         assert!(rises <= 4, "{rises} steps up on the way to the light: {rows:?}");
+    }
+
+    /// The ground goes on outside of the picture, also where a narrow lens sees no sky.
+    #[test]
+    fn contact_shading_has_no_dark_rim_with_a_tone() {
+        let mut host = host("post");
+        let world = &mut host.session.state.game.world;
+        let (sky, eye, ground) = (world.spawn("sky"), world.spawn("eye"), world.spawn("ground"));
+        world.with(ground, Mesh::plane(200., 200.));
+        world.with(sky, crate::Sky { tone: Some(crate::look::Tone::Agx), ..crate::Sky::new(crate::Mood::Day) });
+        let place = Transform::at(Vec3::new(0., 8., 18.)).turned(Vec3::RIGHT, -22.);
+        world.with(eye, crate::Camera { fov: 18., ..crate::Camera::default() }).with(eye, place);
+        let [with, without] = contact(&mut host, &Shot::new([320, 180]));
+        let most = with.iter().zip(&without).map(|(with, without)| with.abs_diff(*without)).max();
+        assert!(most <= Some(3), "{most:?}");
     }
 
     /// What the contact shading costs: the mean time of a picture with it and without.

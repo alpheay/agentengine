@@ -139,6 +139,23 @@ fn a_thing_leaves_no_rim_on_a_wall_far_behind_it() -> Result<()> {
     Ok(())
 }
 
+/// A narrow lens that looks down sees ground at every side, and nobody knows what is outside of the picture.
+#[test]
+fn open_ground_has_no_dark_rim_with_a_tone() -> Result<()> {
+    let mut stage = Stage::new(1)?;
+    let mut scene = Scene::new();
+    scene.add(Node::from(plane(Vec2::new(200., 200.))?).material(grey()));
+    let mut view = view(Vec3::new(0., 8., 18.), Vec3::new(0., 0.8, 0.));
+    view.environment.range = Range::Scene { tone: Tone::Neutral, exposure: 0. };
+    for projection in [Projection::Perspective { fov_y: 18. }, Projection::Orthographic { height: 6. }] {
+        let view = View { projection, ..view.clone() };
+        let (plain, seen) = (stage.draw(&scene, &view, None)?, stage.draw(&scene, &view, wanted())?);
+        let most = plain.iter().zip(&seen).map(|(plain, seen)| plain.abs_diff(*seen)).max();
+        assert!(most <= Some(2), "{projection:?}: {most:?}");
+    }
+    Ok(())
+}
+
 #[test]
 fn nothing_is_made_without_it() -> Result<()> {
     let mut stage = Stage::new(1)?;
@@ -157,6 +174,11 @@ fn nothing_is_made_without_it() -> Result<()> {
     sealed.draw(&scene, &view, None)?;
     sealed.renderer.finish_loading();
     let fault = sealed.draw(&scene, &view, wanted()).unwrap_err();
-    assert!(fault.cause.contains("occlusion") && fault.fix.contains("preload_with"), "{fault}");
+    assert!(fault.cause == "Unloaded occlusion in play" && fault.fix.contains("preload_with"), "{fault}");
+    // As the picture of a sky gives it.
+    let mut sides = view.clone();
+    sides.environment.ambient_along[1] = Vec3::ONE;
+    let fault = sealed.draw(&scene, &sides, None).unwrap_err();
+    assert!(fault.cause.contains("ambient_along"), "{fault}");
     Ok(())
 }

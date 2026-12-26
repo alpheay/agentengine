@@ -6,6 +6,7 @@ use crate::host::Host;
 use crate::picture::Shot;
 use crate::prelude::*;
 use crate::session::Session;
+use crate::view::{Eye, Sight};
 use agentengine_core::math::scalar::wrapf;
 use agentengine_platform::Input;
 use std::time::Duration;
@@ -840,6 +841,28 @@ fn every_kind_goes_its_way() {
 }
 
 /// A saved game goes on as the one that was saved, in the middle of everything.
+/// Its entity still stands at the origin, because nobody has moved it.
+#[test]
+fn a_camera_that_is_not_seen_shows_what_it_would_see() {
+    let other = "[entities.other]\ncamera = { lens = 50, priority = -1 }\n\
+                 rig = { kind = \"orbit\", target = \"player\", yaw = 40, frame = \"medium\", change = 0 }\n";
+    let mut host = host(&(behind("distance = 4") + other));
+    step(&mut host, 60);
+    let hash = host.session.hash();
+    let shot = Shot { sight: Sight::Entity("other".into()), ..Shot::new(SIZE) };
+    let eye = |host: &mut Host<Stroll>| host.composer.compose(&host.session, &shot, &[]).unwrap().eye.unwrap();
+    let asked = eye(&mut host);
+    assert!(place(&host, "other") == Vec3::ZERO && host.session.hash() == hash, "a look changes nothing");
+    let world = &mut host.session.state.game.world;
+    let other = world.find("other").unwrap();
+    world.get_mut::<Camera>(other).unwrap().priority = 5;
+    step(&mut host, 1);
+    let seen = Eye::of(&host.session.state.game.world).unwrap();
+    assert!(asked.place.origin.distance_to(seen.place.origin) < 0.01, "{asked:?} {seen:?}");
+    assert!(asked.ahead().dot(seen.ahead()) > 0.9999, "{asked:?} {seen:?}");
+    assert_eq!(eye(&mut host).place, seen.place);
+}
+
 #[test]
 fn it_is_saved_and_played_again() {
     let scene =

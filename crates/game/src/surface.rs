@@ -479,6 +479,34 @@ mod tests {
         assert!(seen[1] > seen[0].saturating_add(40), "{seen:?}");
     }
 
+    /// Each of four neighbours looks at other points behind the glass, and all four show the mean of them.
+    #[test]
+    fn a_lamp_behind_rough_glass_has_no_dots_with_a_tone() {
+        let root = folder();
+        let mut host = host(root.path());
+        let world = &mut host.session.state.game.world;
+        let sky = world.find("sky").unwrap();
+        world.with(sky, Sky { tone: Some(crate::look::Tone::Agx), ..Sky::new(Mood::Night) });
+        let eye = world.spawn("eye");
+        world.with(eye, crate::Camera::default()).with(eye, Transform::at(Vec3::new(0., 0., 3.)));
+        let lamp = Material { emission: Color::rgb(1., 0.8, 0.5), energy: 16., ..Material::default() };
+        put(&mut host, Mesh::ball(0.15), lamp, Vec3::new(0., 0., -1.));
+        let glass = Material { roughness: 0.3, ..Material::tinted(Color::hex(0x46b8ff66)) };
+        put(&mut host, Mesh::cuboid(1.4, 1.4, 0.12), glass, Vec3::ZERO);
+        let picture = host.take(&Shot::new([400, 400])).unwrap();
+        let red = |x: usize, y: usize| i32::from(picture.rgba[(y * 400 + x) * 4]);
+        // A pixel that is brighter or darker than both of its neighbours is a dot.
+        let mut most = 0;
+        for y in 130..270 {
+            for x in 130..270 {
+                let [a, b] = [red(x - 1, y), red(x + 1, y)].map(|beside| red(x, y) - beside);
+                most = most.max(if a.signum() == b.signum() { a.abs().min(b.abs()) } else { 0 });
+            }
+        }
+        let range = [red(200, 200), red(135, 135)];
+        assert!(range[0] > range[1] + 60 && most <= 6, "{range:?} {most}");
+    }
+
     /// Small red boxes, one after the other a little above the waves and a little below.
     #[test]
     fn the_picture_has_the_waves_of_the_rules() {

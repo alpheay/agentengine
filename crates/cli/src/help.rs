@@ -304,7 +304,8 @@ shot --frame NAME [--size close|medium|full|wide] [--thirds left|right] [--lens 
   draws on top what is else invisible, such as `physics` or `names`.
   A part of the picture is drawn anew as large as it is useful, or N times, and not blown up: `--around hero` is
   an entity with all that hangs on it, `--crop 400,200,320,180` a rectangle in the pixels of the whole picture, as
-  `inspect` gives them in `rect`. Behind the path is the size, and about how many tokens it costs to look at it.
+  `inspect` gives them in `rect`. Such a part has hardly any `occlusion`: judge that with `--size 2560x1440`.
+  Behind the path is the size, and about how many tokens it costs to look at it.
   `--pass normal,lighting` shows what the picture is made of, and tells what is wrong with it: `help passes`.
   --fine 16 is for one picture to show, not to work with: the mean of 16 pictures of the same moment, up to 64,
   each a part of a pixel beside the others, so that no edge has steps. It takes 16 times as long, and goes well
@@ -371,7 +372,7 @@ bot TIME [--skill beginner|average|good] [--seed N]
   another game. The next `bot` goes on with what it has learned. The keys are free after it.
   `watch` tells a whole game from its start, `playtest` looks for what is broken."),
     ("sheet", "\
-sheet VIEW,VIEW,.. [FILE] [--around PATH | --crop X,Y,W,H] [--overlay NAME,..] [--pass NAME,..]
+sheet VIEW,VIEW,.. [FILE | --out FILE] [--around PATH | --crop X,Y,W,H] [--overlay NAME,..] [--pass NAME,..]
 sheet A.png B.png .. [--out FILE]     as a command: pictures that exist, each with its name, without a game
   A pattern in quotes takes all that fit, such as those that a test has written with `play.shot(\"shots/a.png\")`:
   `agentengine sheet \"shots/*.png\"`. A name is looked for here and in .x/shots.

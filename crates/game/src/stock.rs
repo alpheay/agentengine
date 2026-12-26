@@ -55,8 +55,30 @@ pub fn all(library: &Library) -> String {
         alone.\n\
         A sound `hit` can be several files, `hit-1.ogg`, `hit-2.ogg` and so on, which take turns.\n",
     );
+    out.push_str(RULES);
     out
 }
+
+const RULES: &str = r#"
+Most files need no rule. Those that do have one in `assets/assets.toml`, and a later one wins:
+
+    [[model]]
+    files = ["statues/*.glb"]
+    lods = false               # No coarser versions for the distance. `true` makes them below 10,000 triangles too.
+    compress = true            # Large pictures inside in blocks: a quarter of the memory.
+    [[texture]]
+    files = ["paint/*.png"]
+    compress = "color"         # Or "normal" for bumps, or "none".
+    mipmaps = true             # Smaller versions for the distance.
+    alpha_border = true        # Color around what is cut out, so that no edge shows.
+    scale = 2.0                # Of an svg.
+    [[sound]]
+    files = ["*-loop.wav"]
+    loop = [0, -1]             # The first and the last frame that repeat. -1 is the end.
+    compress = false
+
+`agentengine check --model FILE` tells the triangles of a model, near and far, and what it costs.
+"#;
 
 /// What is in a model, a graph, an effect, a decal, a material or a piece of music. Nothing if there is none of this name.
 pub fn one(library: &Library, name: &str) -> Option<Result<String>> {

@@ -1,6 +1,6 @@
 use crate::files::Shelf;
 use crate::{AnyComponent, Component, Entity, Maker, Parts, World};
-use agentengine_reflect::{Reader, Shape, Shapes, Value, closest};
+use agentengine_reflect::{Reader, Shape, Shapes, TypeKind, Value, closest};
 use std::any::TypeId;
 use std::collections::BTreeMap;
 
@@ -117,6 +117,24 @@ impl Types {
     pub(crate) fn get(&self, name: &str) -> Option<&Type> {
         self.parts.get(name)
     }
+    /// Advice for a name that is no field of `component`, but one of another: somebody has put it into the wrong one.
+    /// `None` if nobody has it, or too many do.
+    pub fn elsewhere(&self, component: &str, field: &str, value: &str) -> Option<String> {
+        let mut shapes = Shapes::default();
+        let types = self.shapes(&mut shapes);
+        let has = |shape: &Shape| match shape {
+            Shape::Named(name) => shapes.get(name).is_some_and(|shape| match &shape.kind {
+                TypeKind::Struct { fields, .. } => fields.iter().any(|one| one.name == field),
+                TypeKind::Enum { .. } => false,
+            }),
+            _ => false,
+        };
+        // Where an entity comes from is written by nobody.
+        let owners = types.iter().filter(|(name, shape)| ![component, "origin"].contains(*name) && has(shape));
+        let owners: Vec<&str> = owners.map(|(name, _)| *name).take(4).collect();
+        let first = owners.first().filter(|_| owners.len() < 4)?;
+        Some(format!("it is a field of {}: write `{first} = {{ {field} = {value} }}`", owners.join(" and ")))
+    }
     /// What to do about a name that does not exist.
     pub(crate) fn advice(&self, name: &str) -> String {
         match closest(name, self.names()) {
@@ -163,9 +181,22 @@ impl World {
             return false;
         }
         match self.types.parts.get(name).copied() {
-            Some(kind) => reader.within(name, |reader| (kind.set)(self, entity, path, value, reader)),
+            Some(kind) => reader.within(name, |reader| {
+                (kind.set)(self, entity, path, value, reader);
+                let here = reader.path();
+                for problem in reader.problems_mut().iter_mut().skip(before).filter(|one| one.path == here) {
+                    let Some(key) = &problem.key else { continue };
+                    let value = if path.is_empty() { value.get(key).unwrap_or(&Value::Null) } else { value };
+                    problem.fix =
+                        self.types.elsewhere(name, key, &value.to_string()).unwrap_or(std::mem::take(&mut problem.fix));
+                }
+            }),
             None if reader.is_strict() => {
-                reader.problem(format!("there is no component `{name}`"), self.types.advice(name));
+                let owner = self.types.elsewhere("", name, &value.to_string());
+                reader.problem(
+                    format!("there is no component `{name}`"),
+                    owner.unwrap_or_else(|| self.types.advice(name)),
+                );
             }
             None => {
                 reader.note(format!("there is no component `{name}`"));

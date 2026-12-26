@@ -9,6 +9,7 @@ use crate::library::Library;
 use crate::look::Camera;
 #[cfg(feature = "physics")]
 use crate::physics::Physics;
+use crate::view::Eye;
 use agentengine_core::math::real;
 use agentengine_core::math::scalar::wrapf;
 use agentengine_core::{Quat, Tick, Vec2, Vec3};
@@ -244,6 +245,15 @@ pub fn advance(
         None => (place.origin, stands.rotation()),
     };
     (rig, Some(Transform { position, rotation, ..old }))
+}
+
+/// From where a camera would look that is not seen now, as after a cut to it. Its rig rests, so its entity is still where
+/// the scene has put it, or where it was seen last. `None` if there is no such rig.
+pub fn resting(game: &dyn Reflect, world: &World, library: &Library, camera: Entity) -> Option<Eye> {
+    world.get::<Rig>(camera).filter(|rig| !rig.now.active)?;
+    let lens = world.get::<Camera>(camera)?;
+    let (rig, place) = with_physics(game, |physics| advance(world, physics, library, camera, &[camera]));
+    place.map(|_| rig.now.seen.eye(lens))
 }
 
 fn goes_through(kind: RigKind) -> bool {

@@ -11,7 +11,7 @@ use super::text::Texts;
 use super::{Facts, Flaw, Flaws, Topic};
 use crate::game::Game;
 use crate::host::Host;
-use crate::picture::{Pixels, Shot};
+use crate::picture::{BLIND, Pixels, Shot};
 use agentengine_core::{Fault, Result, Tick};
 use agentengine_reflect::Reflect;
 use agentengine_world::Entity;
@@ -172,6 +172,9 @@ impl<G: Game> Host<G> {
                 }
             }
             events.tick(host, moment, who);
+            if let (Some(world), Some(who)) = (host.session.world(), who) {
+                eyes.treads(world, who, moment.tick);
+            }
             art.cut(&host.session.cuts);
             if !sample {
                 return Ok(true);
@@ -195,7 +198,8 @@ impl<G: Game> Host<G> {
                     let solids = Solids::of(stage);
                     eyes.stands((stage, &solids), world, eye, moment.tick, every, flaws);
                     if let Some(who) = who {
-                        let sees = eye::sees(world, stage, &seen, who);
+                        let falls = eyes.falls(world, stage, who, moment.tick, every, flaws);
+                        let sees = eye::sees(world, stage, &seen, who).filter(|_| !falls);
                         eyes.look(moment.tick, every, &world.label(who), sees, flaws);
                     }
                     grounds.look(host, &solids, eye, &seen, who, flaws);
@@ -250,6 +254,10 @@ impl<G: Game> Host<G> {
     fn tell_faults(faults: Vec<Fault>, tick: u64, flaws: &mut Flaws) {
         for fault in faults {
             let cause = fault.cause.replace('\n', " ");
+            if cause.ends_with(BLIND) {
+                flaws.add(Flaw::new(Topic::Camera, "no camera", 0.8, 0.95).at(tick, None).what(BLIND).fix(fault.fix));
+                continue;
+            }
             // The game runs in spite of it, as with one of the log.
             let (cause, weight) =
                 cause.strip_prefix("warning: ").map_or((cause.clone(), 0.7), |rest| (rest.into(), 0.41));
@@ -289,6 +297,10 @@ impl<G: Game> Host<G> {
             else {
                 continue;
             };
+            // The first picture says it.
+            if text.contains(BLIND) {
+                continue;
+            }
             // `figure x: no clip` and `the animator of x: no clip` are one.
             if told.iter().any(|cause| is_told(cause, text)) || !told.insert(text.to_owned()) || told.len() > 12 {
                 continue;

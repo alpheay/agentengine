@@ -373,6 +373,12 @@ fn scene(how: &str) -> String {
                 ),
             }
         }),
+        "no camera" => with(
+            "[entities.eye]\ncamera = { fov = 60 }\nrig = { kind = \"behind\", target = \"hero\", distance = 5 }\n",
+            "",
+        ),
+        // The ground ends before it.
+        "falls out" => with("at = [0, 0, 4]", "at = [0, 0, -17]"),
         "floats" => and(&format!("at = [-1.5, 0.85, 0]\n{crate_like}solid = {{}}")),
         "sinks" => and(&format!("at = [-1.5, -0.35, 1]\n{crate_like}solid = {{}}")),
         "no collider" => and(&format!("at = [-1.6, 0.5, 1]\n{crate_like}")),
@@ -416,6 +422,11 @@ fn judge(how: &str, parts: &[Part]) -> Critique {
     write("scenes/court.toml", &format!("{}\n[entities.fault]\nwrong.how = \"{how}\"\n", scene(how)));
     GRAPHS.iter().for_each(|(name, text)| write(&format!("animations/{name}.toml"), text));
     let mut play = Play::<Court>::at(folder.path().into(), 1, None).unwrap();
+    if how == "no camera" {
+        let mut bindings = play.host.session.controls.bindings().clone();
+        bindings.axis("tilt", ["pad right y"]);
+        play.host.session.controls = crate::controls::Controls::new(bindings).unwrap();
+    }
     let critique = play.critic_of(parts, |play| {
         play.step(12);
         if !["no title", "still", "still film"].contains(&how) {
@@ -569,6 +580,7 @@ fn cameras_and_pictures_are_judged() {
         ("camera inside", Topic::Camera, "camera inside", "wrong"),
         ("hidden", Topic::Camera, "hidden player", "hero"),
         ("lost", Topic::Camera, "lost player", "hero"),
+        ("no camera", Topic::Camera, "no camera", ""),
         ("dark", Topic::Picture, "too dark", ""),
         ("burnt out", Topic::Picture, "burnt out", ""),
         ("still", Topic::Picture, "still", ""),
@@ -584,6 +596,7 @@ fn things_in_wrong_places_are_found() {
         ("sinks", Topic::World, "sinks", "wrong"),
         ("no collider", Topic::World, "no collider", "wrong"),
         ("flickers", Topic::World, "flickers", "ground"),
+        ("falls out", Topic::World, "fell out", "hero"),
     ]);
 }
 
@@ -597,4 +610,7 @@ fn menus_and_keys_are_tried() {
         ("dead key", Topic::Keys, "no answer", "strike"),
         ("misnamed", Topic::Errors, "problem", ""),
     ]);
+    // What turns a camera is not to blame for one that is missing.
+    let critique = judge("no camera", &[Part::Hands]);
+    assert!(!critique.flaws.iter().any(|one| one.about == Topic::Keys), "{critique}");
 }

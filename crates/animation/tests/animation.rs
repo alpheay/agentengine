@@ -691,7 +691,7 @@ fn a_graph_tells_all_its_problems_with_lines() {
     for expected in [
         "a.toml:5: there is no parameter `sped` (fix: did you mean `speed`?)",
         "a.toml:6: there is no state `stop`",
-        "a.toml:8: there is no state `og` (fix: use one of: go)",
+        "a.toml:8: there is no state `og` (fix: did you mean `go`?)",
         "a.toml:9: this condition cannot be read: it ends too early",
         "a.toml:12: the state `go` belongs to the whole body",
     ] {

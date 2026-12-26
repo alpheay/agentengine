@@ -131,11 +131,20 @@ impl Display for Trace {
             format!(", {usual:.2} ms each, the slowest {slowest:.2} ms (tick {tick})")
         });
         end.push(format!("ticks {from}..{to}{time}{arrow}"));
-        // The same key again with the same end needs no lines of its own.
+        // The same key again needs no lines of its own if the same came of it. The camera may differ.
+        let paths = |input: &Input| -> Vec<String> {
+            let count = input.changed.len() - input.loose[0];
+            input.changed[..count].iter().map(|change| change.path.clone()).collect()
+        };
+        let events = |input: &Input| -> Vec<String> { input.events.iter().map(|(_, event)| event.clone()).collect() };
         let mut groups: Vec<(&Input, Vec<u64>)> = Vec::new();
         for input in &self.inputs {
             let is_same = |other: &Input| {
-                other.name == input.name && other.told() == input.told() && other.commands.len() == input.commands.len()
+                other.name == input.name
+                    && other.told() == input.told()
+                    && other.commands.len() == input.commands.len()
+                    && paths(other) == paths(input)
+                    && events(other) == events(input)
             };
             match groups.iter_mut().find(|(other, _)| is_same(other)) {
                 Some((_, ticks)) => ticks.push(input.tick),

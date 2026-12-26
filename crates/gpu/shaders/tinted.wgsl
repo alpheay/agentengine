@@ -41,6 +41,13 @@ fn fs(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     if sum.a == 0.0 {
         sum = vec4f(scene_light(SCREEN_UV), 1.0);
     }
+    if SCENE_LIGHT {
+        // Four neighbours have looked at a quarter of the points each. Light above white shows that as a grid of dots.
+        // Pictures without a tone have always had a fainter one, and stay as they are.
+        let own = sum.rgb / sum.a;
+        let mean = vec3f(quad_mean(own.r), quad_mean(own.g), quad_mean(own.b));
+        sum = vec4f(select(own, mean, haze.x > frame.pixel.x), 1.0);
+    }
     // Light that goes through takes the color of the glass, more of it where the glass is less clear.
     let paint = srgb_to_linear(ALBEDO);
     let stain = mix(vec3f(1.0), paint / max(max(paint.r, max(paint.g, paint.b)), 1e-3), saturate(0.35 + alpha));

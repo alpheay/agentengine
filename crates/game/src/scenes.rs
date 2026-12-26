@@ -221,7 +221,10 @@ at = { ring = 3, radius = 2 }
         host.session.step();
         assert_eq!(health(&host, "wolf-2"), 1234);
         let told = log(&host, "error");
-        assert!(told[1].starts_with("assets/prefabs/wolf.toml:1: ") && told[1].contains("use one of: now"), "{told:?}");
+        assert!(
+            told[1].starts_with("assets/prefabs/wolf.toml:1: ") && told[1].contains("did you mean `now`?"),
+            "{told:?}"
+        );
         // A recording gets the files that it began with, and the change comes after it.
         wolf(7);
         host.session.record().unwrap();

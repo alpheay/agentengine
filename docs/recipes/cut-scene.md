@@ -63,7 +63,8 @@ fn draw(&self, frame: &mut Frame) {
 }
 ```
 
-The camera turns around the coin, flies to the friend, and back behind the player. Space skips it.
+The camera turns around the coin, flies to the friend, and back behind the player. Space skips it. `agentengine shot
+--view view-friend` shows what a camera would see before it has its turn.
 
 A camera that stands still needs a place. `agentengine shot --frame friend --size close --thirds right` looks for one
 from which nothing hides him, takes the picture, and prints the `camera` and the `transform` of it for an entity of the

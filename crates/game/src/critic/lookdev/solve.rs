@@ -4,7 +4,7 @@ use super::measure::{self, Tones};
 use super::{Change, Check, Limits, Lookdev, short};
 use crate::game::Game;
 use crate::host::Host;
-use crate::look::Sky;
+use crate::look::{Light as Lamp, Sky};
 use crate::picture::Shot;
 use agentengine_core::Result;
 use std::collections::BTreeMap;
@@ -91,10 +91,42 @@ impl<G: Game> Trials<'_, G> {
             || self.limits.clipped_bright.is_some_and(|most| tones.bright > most)
     }
 
+    /// The least and the most ambient light that is tried.
+    fn reach(&self) -> [i32; 2] {
+        [AMBIENT[0], AMBIENT[1].max(self.start[0] * 2)]
+    }
+    /// Why no ambient light brings the light and the shadow near enough to each other, or far enough apart. `None` where
+    /// nothing takes light: there is nothing to say about it.
+    fn no_ambient(&mut self) -> Result<Option<String>> {
+        let [_, end] = self.reach();
+        let most = self.limits.key_to_fill.map_or(f64::INFINITY, |[_, most]| most);
+        if let Some(left) = self.ratio(end)?.filter(|ratio| *ratio > most) {
+            let lamps = self.host.session.world().is_some_and(|world| world.first::<Lamp>().is_some());
+            let fix = if lamps {
+                "Make the lamp that is seen most weaker (`light.energy`), or add a soft one from the other side. Then \
+                 look at the sun (`sky.sun_energy`)"
+            } else {
+                "Turn the sun (`sky.sun`) so that less shadow is seen, lower its `sky.sun_energy`, or add a soft lamp \
+                 from the other side"
+            };
+            let (end, left) = (f64::from(end) / 100., short(left));
+            return Ok(Some(format!(
+                "no `sky.ambient` does it: even with {end} the light is {left} times as strong as the shadow. {fix}"
+            )));
+        }
+        Ok(self.ratio(0)?.map(|none| {
+            format!(
+                "no `sky.ambient` does it: with 0 the light is {} times as strong as the shadow. Turn the sun \
+                 (`sky.sun`) so that more shadow is seen, or give it or the lamps more energy",
+                short(none)
+            )
+        }))
+    }
+
     /// From which ambient light on the shadows are bright enough, and up to which the light is not flat. What the game
     /// has is in it when nothing is wrong with that.
     fn ambients(&mut self) -> Result<Option<[i32; 2]>> {
-        let all = [AMBIENT[0], AMBIENT[1].max(self.start[0] * 2)];
+        let all = self.reach();
         let Some([least, most]) = self.limits.key_to_fill else { return Ok(Some(all)) };
         let low = first(all, |light| Ok(self.ratio(light)?.is_some_and(|ratio| ratio <= most)))?;
         let over = first(all, |light| Ok(self.ratio(light)?.is_none_or(|ratio| ratio < least)))?;
@@ -130,16 +162,7 @@ impl<G: Game> Trials<'_, G> {
                 light[0] = round(range, light[0], (range[0] / 2).max(50));
             }
             Some(_) => {}
-            // Where nothing takes light there is nothing to say about it.
-            None => {
-                if let Some(none) = self.ratio(0)? {
-                    why = format!(
-                        "no `sky.ambient` does it: with 0 the light is {} times as strong as the shadow. Turn the sun \
-                         (`sky.sun`) so that more or less shadow is seen, or change its `sky.sun_energy` or the lamps",
-                        short(none)
-                    );
-                }
-            }
+            None => why = self.no_ambient()?.unwrap_or_default(),
         }
         // Black stays black in every exposure, and only more light from everywhere helps.
         let near = light[0];

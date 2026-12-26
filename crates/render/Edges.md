@@ -22,7 +22,11 @@ forth between bright walls.
   mean has no grain, and nothing in it depends on the time.
 - `include/seen.wgsl` enlarges the result for each pixel from the four that lie on its own surface.
 - `radius` is in metres and never more than a quarter of the picture. So far away that it has less than 7 pixels the
-  dark gets weaker, and below 2 pixels there is none.
+  dark gets weaker, and below 2 pixels there is none. An enlarged part of a picture (`shot --around`, `--crop`) has a
+  smaller radius too, and hardly any dark. Judge it in a large whole picture: `shot --size 2560x1440`.
+- With a tone (`Range::Scene`) nothing outside of the picture darkens what is inside. Without one, open ground has a dark
+  rim of some 10 rows where it reaches the edge of the picture, with a narrow lens above all. The contact shadow of a
+  game without `occlusion` has the same. Pictures without a tone stay as they always were.
 - A shader with `lighting.wgsl` or `soft.wgsl` needs nothing for it. One that moves or cuts its surface must do so in
   its own shadow (`shadow=own`), which draws the depth too. One that works out its light alone can read
   `ambient_seen()`, inside `if OCCLUDED != 0u`.

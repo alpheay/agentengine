@@ -12,8 +12,7 @@ let art = Art::default(); // Or Art::new(source): a closure or a type that reads
 let image = Image::from_fn(48, 16, |_, _| Color::ORANGE);
 art.insert("hero.png", image, Sheet::grid(16, 16).clip("run", 0..3, 12.))?;
 let mut world = World::new();
-// Begin with shapes. They need no image.
-let ground = world.spawn("ground");
+let ground = world.spawn("ground"); // Begin with shapes. They need no image.
 world.with(ground, Transform2::at(Vec2::new(0., -2.)));
 world.with(ground, Shape2::rect(20., 1.).fill(Color::html("#3b5d38")).edge(Color::BLACK, 0.05));
 let hero = world.spawn("hero");

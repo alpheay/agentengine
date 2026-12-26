@@ -275,6 +275,13 @@ impl Rules {
         Ok(Self(gather(&[Root::new("", folder)], &mut Vec::new())?.1))
     }
 
+    /// What is wrong in those files. As long as something is, nothing in the folder is cooked.
+    pub fn mistakes(folder: &Path) -> Vec<Fault> {
+        let mut faults = Vec::new();
+        let first = gather(&[Root::new("", folder)], &mut faults).err();
+        first.into_iter().chain(faults).collect()
+    }
+
     /// Whether the pictures inside a model are kept in blocks, if that does them no harm.
     pub fn compresses(&self, model: &str) -> bool {
         model_settings(&self.0, model).compress
