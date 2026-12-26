@@ -352,6 +352,21 @@ fn after_loading_nothing_compiles() -> Result<()> {
     wrong.finish_loading();
     let fault = other.draw(&mut wrong).expect_err("it has no pipelines");
     assert!(fault.to_string().contains("for_scene"), "{fault}");
+    // Each kind of view has a call of its own, and only that one helps.
+    for (part, call) in [("focus", "for_focus"), ("air", "for_air"), ("light", "for_light")] {
+        let mut stage = Stage::new(SMALL, 1)?;
+        let mut particles = Particles::new(&stage.gpu, 60)?;
+        particles.for_scene(&stage.gpu, &stage.renderer, 1)?;
+        particles.finish_loading();
+        let environment = &mut stage.view.environment;
+        match part {
+            "focus" => environment.focus = Some(Focus::default()),
+            "air" => environment.air = Some(Air::default()),
+            _ => environment.range = Range::Scene { tone: Tone::Neutral, exposure: 0. },
+        }
+        let fault = stage.draw(&mut particles).expect_err(part);
+        assert!(fault.fix.contains(call) && !fault.fix.contains("for_flat"), "{part}: {fault}");
+    }
     Ok(())
 }
 

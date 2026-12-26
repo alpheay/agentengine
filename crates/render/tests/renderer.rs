@@ -571,28 +571,34 @@ struct Out {@builtin(position) clip:vec4f, @location(0) @interpolate(flat) draw:
 #[test]
 fn a_transparent_scene_loaded_after_the_registry_follows_the_sample_count() -> Result<()> {
     let gpu = std::sync::Arc::new(Gpu::headless()?);
-    let mut graph = Graph::new(&gpu, 0)?;
-    let mut r = renderer(&gpu)?;
     let mut registry = Shaders::default();
     registry.load::<Standard>("")?;
-    r.set_quality(Quality { size: [64, 64], shadow_size: 64, samples: 1, ..Default::default() });
-    r.preload(&gpu, &registry)?;
     let mut scene = Scene::new();
     scene.add(triangle(&Material::new(Standard::default()))?);
-    let mut view = View::default();
-    view.environment.background = Color::hex(0);
-    r.load(&gpu, &scene, &view)?;
-    r.remember_world();
-    r.finish_loading();
-    let start = std::time::Instant::now();
-    while r.request_samples(&gpu, 4)? != Quality::sample_counts(&gpu)[2] {
-        assert!(start.elapsed().as_secs() < 600, "4 samples are not ready");
-        std::thread::sleep(std::time::Duration::from_millis(1));
+    let quality = |samples| Quality { size: [64, 64], shadow_size: 64, samples, ..Default::default() };
+    // The pipelines of a lens are others for one sample than for several.
+    for (from, to, focus) in [(1, 4, None), (1, 4, Some(Focus::default())), (4, 1, Some(Focus::default()))] {
+        let mut graph = Graph::new(&gpu, 0)?;
+        let mut r = renderer(&gpu)?;
+        r.set_quality(quality(from));
+        let mut view = View::default();
+        view.environment.background = Color::hex(0);
+        view.environment.focus = focus;
+        let scenes = focus.iter().map(|_| (&scene, &view)).collect();
+        r.preload_with(&gpu, &[Preload { shaders: &registry, quality: quality(from), scenes }])?;
+        r.load(&gpu, &scene, &view)?;
+        r.remember_world();
+        r.finish_loading();
+        let start = std::time::Instant::now();
+        while r.request_samples(&gpu, to)? != to {
+            assert!(start.elapsed().as_secs() < 600, "{to} samples are not ready");
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        r.set_quality(quality(to));
+        let made = gpu.pipelines_made();
+        r.draw(&gpu, &mut graph, &scene, &view)?.0.wait(&gpu)?;
+        assert_eq!(gpu.pipelines_made(), made);
     }
-    r.set_quality(Quality { size: [64, 64], shadow_size: 64, samples: 4, ..Default::default() });
-    let made = gpu.pipelines_made();
-    r.draw(&gpu, &mut graph, &scene, &view)?.0.wait(&gpu)?;
-    assert_eq!(gpu.pipelines_made(), made);
     Ok(())
 }
 

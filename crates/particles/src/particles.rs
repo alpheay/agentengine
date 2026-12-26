@@ -558,7 +558,7 @@ impl Particles {
         let name = flat_name(&target);
         if !self.pipelines.has(&name, target.samples) {
             if self.pipelines.sealed {
-                return Err(Pipelines::missing("this flat target"));
+                return Err(Pipelines::missing("this flat target", "`Particles::for_flat` with it"));
             }
             self.pipelines.for_flat(gpu, target)?;
         }
@@ -915,7 +915,15 @@ impl Guest for Particles {
             let Some(layouts) = layouts else {
                 let more = [(holds.light, " and a tone"), (holds.air, " and air")]
                     .map(|(is, name)| if is { name } else { "" });
-                return Err(Pipelines::missing(&format!("{} samples{}", sight.samples, more.concat())));
+                let call = match holds {
+                    Holds { air: true, .. } => "for_air",
+                    Holds { light: true, .. } => "for_light",
+                    _ => "for_scene",
+                };
+                return Err(Pipelines::missing(
+                    &format!("{} samples{}", sight.samples, more.concat()),
+                    &format!("`Particles::{call}` with this number of samples, after the effects were added"),
+                ));
             };
             self.pipelines.for_scene(gpu, layouts, sight.samples, holds)?;
         }
@@ -924,7 +932,7 @@ impl Guest for Particles {
         }
         if sight.focus {
             if self.pipelines.sealed && !self.pipelines.has(DEPTH, 1) {
-                return Err(Pipelines::missing("a focus"));
+                return Err(Pipelines::missing("a focus", "`Particles::for_focus` after `for_scene`"));
             }
             self.pipelines.for_depth(gpu)?;
         }
@@ -966,7 +974,7 @@ impl Guest for Particles {
         let casts = shadows(&all, sight);
         if !casts.is_empty() && !self.pipelines.has(SHADOW, 1) {
             if self.pipelines.sealed {
-                return Err(Pipelines::missing("shadows"));
+                return Err(Pipelines::missing("shadows", "`Particles::for_scene` after the effects were added"));
             }
             self.pipelines.for_shadows(gpu)?;
         }

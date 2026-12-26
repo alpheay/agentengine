@@ -79,6 +79,7 @@ fn kind(shape: &Shape) -> String {
         Shape::List(inner) | Shape::Array(inner, _) => format!("[{}, ...]", kind(inner)),
         Shape::Map(inner) => format!("{{ key = {}, ... }}", kind(inner)),
         Shape::Tuple(items) => format!("[{}]", items.iter().map(kind).collect::<Vec<_>>().join(", ")),
+        Shape::Either(items) => items.iter().map(kind).collect::<Vec<_>>().join(" or "),
         Shape::Any => "any".into(),
     }
 }

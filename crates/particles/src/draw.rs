@@ -249,9 +249,10 @@ impl Pipelines {
     pub fn get(&self, look: Look, name: &str, samples: u32) -> Option<&RenderPipeline> {
         self.made.get(&(look, name.to_owned(), samples))
     }
-    pub fn missing(what: &str) -> Fault {
+    /// `call` is what makes them.
+    pub fn missing(what: &str, call: &str) -> Fault {
         Fault::new(format!("The pipelines of the particles for {what} are not ready"))
-            .fix("Call `Particles::for_scene`, `for_light` or `for_flat` with this number of samples while loading, after the effects were added")
+            .fix(format!("While loading call {call}"))
     }
 }
 /// How the names of all targets at half size begin.

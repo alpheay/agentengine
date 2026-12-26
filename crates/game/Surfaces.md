@@ -81,6 +81,8 @@ a `lens` of 24 is sharp nearly everywhere unless something is very close. `apert
 
 - It is sharp at the middle of somebody as the camera sees it, not at their back. The same state gives the same picture,
   so a change of `focus` is a cut. For a slow one a game moves metres in its `step`: `camera.focus = Some(Focus::At(4.))`.
+- All is sharp while the entity is not in front of the camera: behind it, around it, or not drawn because its `rig` is too
+  near, as with `kind = "eyes"` or before a wall.
 - Lamps that shall be discs need a `tone` in the `sky`, or they were cut off at white before.
 - Text and the interface stay sharp, and so do `inspect`, `drawn` and the overviews.
 

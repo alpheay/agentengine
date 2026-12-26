@@ -80,7 +80,7 @@ where the scene itself takes twice as long, it is twice as much. The second part
   `cargo run --release -p agentengine-game --example pace -- --with focus`, which measures both.
 
 The first view with a focus makes seven pipelines and one for each kind of material in it that blends. Give it to
-`preload_with` before `finish_loading`. Without a `focus` there is no pass, no picture and no pipeline, and what one sees is
+`preload_with` before `finish_loading`. Particles have their own: call `Particles::for_focus` after `for_scene`. Without a `focus` there is no pass, no picture and no pipeline, and what one sees is
 the same bit for bit.
 
 [`Guest`]: src/renderer/guest.rs
