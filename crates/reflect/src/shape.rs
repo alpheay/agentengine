@@ -21,6 +21,8 @@ pub enum Shape {
     Map(Box<Shape>),
     Tuple(Vec<Shape>),
     Optional(Box<Shape>),
+    /// One of these, and the value itself says which: a number or a name.
+    Either(Vec<Shape>),
     /// In [`Shapes`].
     Named(String),
 }
@@ -301,6 +303,7 @@ impl Shapes {
                 json!({"type": "array", "prefixItems": items.iter().map(|i| self.schema(i)).collect::<Vec<_>>()})
             }
             Shape::Optional(item) => json!({"anyOf": [self.schema(item), {"type": "null"}]}),
+            Shape::Either(items) => json!({"anyOf": items.iter().map(|i| self.schema(i)).collect::<Vec<_>>()}),
             Shape::Named(name) => json!({"$ref": format!("#/$defs/{name}")}),
         }
     }
@@ -371,6 +374,7 @@ fn name(shape: &Shape) -> String {
         Shape::Map(item) => format!("{{ key: {}, ... }}", name(item)),
         Shape::Tuple(items) => format!("[{}]", items.iter().map(name).collect::<Vec<_>>().join(", ")),
         Shape::Optional(item) => format!("{} or null", name(item)),
+        Shape::Either(items) => items.iter().map(name).collect::<Vec<_>>().join(" or "),
         Shape::Named(name) => name.clone(),
     }
 }

@@ -1498,7 +1498,7 @@ impl Programs {
             let requested = kinds.iter().map(|(name, values)| (name.as_str(), values.clone())).collect::<Vec<_>>();
             let key = (samples, format, extra);
             self.ensure(gpu, shaders, layouts, key, &requested)?;
-            if self.focus.has(key) {
+            if self.focus.has_format(format) {
                 self.focus(gpu, shaders, layouts, key, None)?;
             }
         }

@@ -559,8 +559,10 @@ impl Composer {
             self.stage.look(eye, size);
         }
         // Of the eye and of every second one. A lens that cannot be sharp at anything is sharp everywhere.
+        let unseen = self.stage.unseen;
         let focus = |eye: &Eye, items: &[Item], faults: &mut Vec<Fault>| {
-            let focus = scene.map(|world| focus::of(eye, world, &session.places, shot.weight, items)).transpose();
+            let focus =
+                scene.map(|world| focus::of(eye, world, &session.places, shot.weight, items, unseen)).transpose();
             focus.map(Option::flatten).unwrap_or_else(|fault| {
                 faults.push(fault);
                 None

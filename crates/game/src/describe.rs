@@ -495,7 +495,7 @@ fn refers(shape: &Shape, names: &mut Vec<String>) {
     match shape {
         Shape::Named(name) => names.push(name.clone()),
         Shape::List(item) | Shape::Array(item, _) | Shape::Map(item) | Shape::Optional(item) => refers(item, names),
-        Shape::Tuple(items) => items.iter().for_each(|item| refers(item, names)),
+        Shape::Tuple(items) | Shape::Either(items) => items.iter().for_each(|item| refers(item, names)),
         Shape::Record(_, fields) => fields.iter().for_each(|(_, item)| refers(item, names)),
         _ => {}
     }
@@ -546,6 +546,7 @@ fn example(shape: &Shape, shapes: &Shapes, depth: usize) -> Value {
         Shape::Array(item, n) => (0..*n).map(|_| example(item, shapes, depth + 1)).collect(),
         Shape::Map(item) => json!({"name": example(item, shapes, depth + 1)}),
         Shape::Tuple(items) => items.iter().map(|item| example(item, shapes, depth + 1)).collect(),
+        Shape::Either(items) => items.first().map_or(Value::Null, |item| example(item, shapes, depth + 1)),
         Shape::Named(_) if depth > 4 => "...".into(),
         Shape::Named(name) => match shapes.get(name).map(|shape| &shape.kind) {
             Some(TypeKind::Struct { list, fields }) => {

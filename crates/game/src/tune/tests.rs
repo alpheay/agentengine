@@ -310,6 +310,22 @@ fn components_become_lines_with_limits_choices_and_comments() {
         (rows::step(0., 20., false), rows::short(0.300_000_012), rows::short(1234.5678)),
         (0.1, "0.3".into(), "1234.6".into())
     );
+    // What is a number or a name can be switched on.
+    let world = &mut host.session.state.game.world;
+    let stone = world.find("stone").unwrap();
+    world.with(stone, Camera::default());
+    let focus = |host: &Host<Zoo>| {
+        let rows = host.tune.rows_of(&host.session, "stone", "camera");
+        rows.into_iter().find(|row| row.path == "focus").unwrap().kind
+    };
+    let spot = Spot::Entity("stone".into(), "camera/focus".into());
+    let rows::Kind::Empty(first) = focus(&host) else { panic!("{:?}", focus(&host)) };
+    host.tune.set(&mut host.session, &spot, &first).unwrap();
+    let rows::Kind::Number(limits) = focus(&host) else { panic!("{:?}", focus(&host)) };
+    assert_eq!((limits.min, limits.whole), (Some(0.01), false));
+    assert!(host.tune.set(&mut host.session, &spot, &json!(0)).is_err());
+    host.tune.set(&mut host.session, &spot, &json!("hero")).unwrap();
+    assert_eq!(focus(&host), rows::Kind::Entity);
     // Files too, from what is in them.
     let puff = Spot::File("assets/effects/dust.toml".into(), "emitters/puff/size".into());
     assert_eq!(host.tune.row(&host.session, &puff).unwrap().kind, rows::Kind::Curve);

@@ -2,7 +2,7 @@
 use crate::Camera;
 use crate::places::Places;
 use crate::portrait::boxes;
-use crate::stage::Item;
+use crate::stage::{Item, belongs};
 use crate::view::Eye;
 use agentengine_core::{Fault, Result, Vec3};
 use agentengine_reflect::{Reader, Reflect, Shape, Shapes, StateHash, Value};
@@ -16,9 +16,6 @@ pub enum Focus {
     /// Somebody, wherever they go.
     On(Entity),
 }
-
-/// The nearest that one can write.
-const NEAREST: f32 = 0.01;
 
 /// A number, or the name of an entity.
 impl Reflect for Focus {
@@ -53,28 +50,25 @@ impl Reflect for Focus {
             reader.expected("metres such as 3.5, or the name of an entity", value);
             return None;
         };
-        if metres < NEAREST && reader.is_strict() {
-            reader.problem(format!("a focus at {metres} metres"), format!("write {NEAREST} or more"));
-            return None;
-        }
-        Some(Self::At(metres.max(NEAREST)))
+        Some(Self::At(metres))
     }
     fn copy_state(&self, _: &mut Reader) -> Option<Self> {
         Some(*self)
     }
-    fn describe(_: &mut Shapes) -> Shape {
-        Shape::Any
+    fn describe(shapes: &mut Shapes) -> Shape {
+        Shape::Either(vec![Shape::Number, Entity::describe(shapes)])
     }
 }
 
 /// The lens of this eye for the renderer, if it blurs anything. It depends on this state alone, so a cut to somebody
-/// else is one.
+/// else is one. `unseen` is whom the rig does not draw now, see `Stage::unseen`.
 pub(crate) fn of(
     eye: &Eye,
     world: &World,
     places: &Places,
     weight: f64,
     items: &[Item],
+    unseen: Option<[Entity; 2]>,
 ) -> Result<Option<agentengine_render::Focus>> {
     let Camera { focus: Some(focus), aperture, ortho, near, .. } = eye.lens else { return Ok(None) };
     if ortho.is_some() {
@@ -82,32 +76,46 @@ pub(crate) fn of(
             .fix("leave out one of the two"));
     }
     let distance = match focus {
-        Focus::At(metres) => metres,
-        Focus::On(entity) if world.contains(entity) => middle(eye, entity, world, places, weight, items),
+        Focus::At(metres) => metres.max(near),
+        Focus::On(entity) if world.contains(entity) => {
+            match middle(eye, entity, world, places, weight, items, unseen).filter(|distance| *distance > near) {
+                Some(distance) => distance,
+                None => return Ok(None),
+            }
+        }
         Focus::On(entity) => {
             return Err(Fault::new(format!("the camera has its `focus` on `{entity}`, which is gone"))
                 .fix("set it to somebody who is there, to metres or to null"));
         }
     };
     let opening = eye.lens.millimetres() / 1000. / aperture.max(0.01);
-    Ok(Some(agentengine_render::Focus { distance: distance.max(near), opening, part: 1. }))
+    Ok(Some(agentengine_render::Focus { distance, opening, part: 1. }))
 }
 
 /// How far away the middle of somebody is as one sees it. Their middle itself is inside of them, so it is where the way
-/// there enters a ball that fills the box around them.
-fn middle(eye: &Eye, entity: Entity, world: &World, places: &Places, weight: f64, items: &[Item]) -> f32 {
+/// there enters a ball that fills the box around them. `None` within that ball, and for whom the rig does not draw.
+fn middle(
+    eye: &Eye,
+    entity: Entity,
+    world: &World,
+    places: &Places,
+    weight: f64,
+    items: &[Item],
+    unseen: Option<[Entity; 2]>,
+) -> Option<f32> {
     let place = places.global(world, entity, weight);
-    let mut at = place.origin;
-    if let Some(body) = boxes(world, entity, items, place) {
-        let half = (body.size * 0.5).max(Vec3::splat(1e-3));
-        let from = (place.affine_inverse() * eye.place.origin - body.get_center()) / half;
-        let away = from.length();
-        at = place * body.get_center();
-        if away > 1. {
-            at = eye.place.origin.lerp(at, 1. - 1. / away);
-        }
+    let body = boxes(world, entity, items, place);
+    // Something without a body that hangs on them, such as a mark for where they aim, was never seen and still counts.
+    let is_unseen = |ends: [Entity; 2]| belongs(world, entity, ends) && (body.is_some() || entity == ends[0]);
+    if unseen.is_some_and(is_unseen) {
+        return None;
     }
-    -eye.local(at).z
+    let Some(body) = body else { return Some(-eye.local(place.origin).z) };
+    let half = (body.size * 0.5).max(Vec3::splat(1e-3));
+    let from = (place.affine_inverse() * eye.place.origin - body.get_center()) / half;
+    let away = from.length();
+    let at = eye.place.origin.lerp(place * body.get_center(), 1. - 1. / away);
+    (away > 1.).then(|| -eye.local(at).z)
 }
 
 #[cfg(test)]
@@ -145,16 +153,35 @@ mesh.box.size = [0.5, 2, 1]
 [entities.far]
 at = [2, 1, -9]
 mesh.ball.radius = 1
+[entities.hat]
+parent = "near"
+at = [0, 1.2, 0]
+mesh.ball.radius = 0.2
+[entities.aim]
+parent = "near"
+at = [0, 0, -4]
 [entities.empty]
 at = [0, 1, -5]
+[entities.behind]
+at = [0, 1, 4]
+mesh.ball.radius = 1
+[entities.beside]
+at = [3, 1, 0]
+[entities.around]
+at = [0, 1, -1]
+mesh.ball.radius = 2
 [entities.camera]
 at = [0, 1, 0]
 "##;
     fn load(camera: &str) -> Result<Host<Set>> {
+        follow(camera, "")
+    }
+    /// With more for the entity of the camera.
+    fn follow(camera: &str, more: &str) -> Result<Host<Set>> {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("assets/scenes");
         std::fs::create_dir_all(&path).unwrap();
-        std::fs::write(path.join("main.toml"), format!("{POSTS}camera = {{ {camera} }}\n")).unwrap();
+        std::fs::write(path.join("main.toml"), format!("{POSTS}camera = {{ {camera} }}\n{more}\n")).unwrap();
         let mut session = Session::new(1, None, folder.path().into())?;
         session.loud = true;
         Ok(Host::new(session))
@@ -176,6 +203,25 @@ at = [0, 1, 0]
             assert!((seen.opening - 0.025).abs() < 1e-5, "{seen:?}");
         }
         assert_eq!(seen(&mut load("lens = 50").unwrap()).0, None);
+    }
+
+    /// There is nothing to be sharp at, and a blur of all would tell nobody why.
+    #[test]
+    fn who_is_not_in_front_blurs_nothing() {
+        for name in ["behind", "beside", "around"] {
+            let mut host = load(&format!("focus = \"{name}\"")).unwrap();
+            assert_eq!(seen(&mut host), (None, vec![]), "{name}");
+        }
+        // A rig does not draw whom it is too near to, nor what they wear.
+        let rigs = [("kind = \"eyes\", pitch = -70", false), ("distance = 0.6", false), ("distance = 3", true)];
+        for (rig, is_seen) in rigs {
+            // Nobody has ever seen the mark for where they aim.
+            for (name, is_seen) in [("near", is_seen), ("hat", is_seen), ("aim", true)] {
+                let rig = format!("rig = {{ target = \"near\", {rig} }}");
+                let (focus, faults) = seen(&mut follow(&format!("focus = \"{name}\""), &rig).unwrap());
+                assert!(focus.is_some() == is_seen && faults.is_empty(), "{name}, {rig}: {focus:?} {faults:?}");
+            }
+        }
     }
 
     /// A game says it with a line, and the next picture has it.
@@ -206,6 +252,16 @@ at = [0, 1, 0]
             let fault = fault.to_string();
             assert!(fault.contains(told) && fault.contains("focus"), "{focus}: {fault}");
         }
+    }
+
+    #[test]
+    fn it_is_described_as_a_number_or_a_name() {
+        let mut shapes = Shapes::default();
+        let camera = Camera::describe(&mut shapes);
+        assert!(shapes.text().contains("    focus: number or Entity or null (at least 0.01)\n"), "{}", shapes.text());
+        let schema = shapes.json_schema(&camera);
+        let kinds = &schema["$defs"]["Camera"]["properties"]["focus"]["anyOf"][0]["anyOf"];
+        assert!(kinds[0]["type"] == "number" && kinds[1]["type"] == "string", "{schema}");
     }
 
     /// Those who have none are saved and counted as before there was one.

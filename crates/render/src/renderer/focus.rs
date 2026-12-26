@@ -174,6 +174,10 @@ impl Made {
     pub fn has(&self, key: TargetKey) -> bool {
         self.tools.iter().any(|(known, _)| *known == needed(key))
     }
+    /// Whether a view with this format had a focus, with any number of samples.
+    pub fn has_format(&self, format: TextureFormat) -> bool {
+        self.tools.iter().any(|((_, known), _)| *known == format)
+    }
     pub fn for_samples(&self, samples: u32) -> Self {
         let depths = self.depths.iter().filter(|((count, ..), _)| *count == samples);
         Self { tools: self.tools.clone(), depths: depths.map(|(key, all)| (*key, all.clone())).collect() }

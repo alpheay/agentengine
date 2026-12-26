@@ -514,8 +514,9 @@ pub struct Camera {
     /// The camera with the highest number is used, and of equal ones the first.
     pub priority: i32,
     /// What it is sharp at: metres along the view, or the name of an entity, such as `"player"`. What is nearer or
-    /// further away gets blurred, and lights become discs. `null` is sharp everywhere.
-    #[reflect(added)]
+    /// further away gets blurred, and lights become discs. All is sharp with `null`, and while the entity is not in
+    /// front of the camera.
+    #[reflect(min = 0.01, added)]
     pub focus: Option<Focus>,
     /// The f-number, with a `focus`. A small one blurs much: 1.4 with a `lens` of 85 shows somebody before a street of
     /// soft lights, and with one of 24 hardly blurs anything that is more than 3 metres away. 16 is almost sharp.

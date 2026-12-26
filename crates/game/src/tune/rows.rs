@@ -240,6 +240,9 @@ impl Maker<'_> {
             (Some(Shape::Vector(_, count)), Value::Array(_)) => Kind::Vector(*count),
             (Some(Shape::Named(named)), _) => self.named(path, named, value),
             (Some(Shape::Handle(_)), Value::String(_)) => Kind::Entity,
+            (Some(Shape::Either(all)), Value::String(_)) if all.iter().any(|one| matches!(one, Shape::Handle(_))) => {
+                Kind::Entity
+            }
             (Some(Shape::Text), Value::String(_)) => Kind::Text,
             (Some(Shape::Any) | None, Value::String(_)) if color(value).is_some() => Kind::Color,
             (_, Value::String(_)) => Kind::Text,
@@ -395,6 +398,7 @@ impl Maker<'_> {
             Shape::Vector(_, count) => vec![json!(0.0); *count].into(),
             Shape::Array(inner, count) => vec![self.usual(inner, depth); *count].into(),
             Shape::Tuple(all) => all.iter().map(|one| self.usual(one, depth)).collect(),
+            Shape::Either(all) => all.first().map_or(Value::Null, |one| self.usual(one, depth)),
             Shape::Record(_, all) => {
                 Value::Object(all.iter().map(|(key, one)| ((*key).to_owned(), self.usual(one, depth))).collect())
             }
