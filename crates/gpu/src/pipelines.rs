@@ -184,6 +184,13 @@ fn validate(shader: Shader, path: &Path) -> Result<Reflected> {
     }
     Ok(Reflected { source: shader.text, module, info })
 }
+impl Gpu {
+    /// A module from what `reflect` has read. A text would be parsed a second time.
+    pub fn module(&self, label: &str, read: naga::Module) -> ShaderModule {
+        let source = ShaderSource::Naga(std::borrow::Cow::Owned(read));
+        self.device.create_shader_module(ShaderModuleDescriptor { label: Some(label), source })
+    }
+}
 /// The first store to `vector[i]` or `matrix[i]` with an index that is not constant. Metal accepts it,
 /// the compiler of Direct3D 12 does not.
 fn indexed_write(
@@ -230,22 +237,24 @@ impl Recipe {
         let shader = if let (true, Some(shader)) = (first, &self.prepared) {
             shader.clone()
         } else {
-            let source = match (first, self.embedded) {
+            let read = match (first, self.embedded) {
                 (true, Some(text)) => {
                     let lines = text.lines().enumerate().map(|(i, _)| (self.path.clone(), i as u32 + 1)).collect();
-                    validate(Shader { text: text.into(), lines, ..Default::default() }, &self.path)?.source
+                    validate(Shader { text: text.into(), lines, ..Default::default() }, &self.path)?
                 }
-                _ => compose(&self.path)?,
+                _ => reflect(&self.path)?,
             };
-            gpu.device.create_shader_module(ShaderModuleDescriptor {
-                label: Some(&self.name),
-                source: ShaderSource::Wgsl(source.into()),
-            })
+            gpu.module(&self.name, read.module)
         };
         gpu.count_pipeline();
         let pipeline = (self.build)(&gpu.device, &shader, entries, None);
         match block_on(scope.pop()).or(block_on(internal.pop())) {
-            Some(e) => Err(fault(e).at(self.path.display().to_string(), 0)),
+            Some(e) => {
+                // The error only says that a shader was refused, the reason is kept with the module.
+                let reasons = block_on(shader.get_compilation_info()).messages;
+                let cause = reasons.into_iter().next().map_or_else(|| e.to_string(), |r| format!("{e}\n{}", r.message));
+                Err(fault(cause).at(self.path.display().to_string(), 0))
+            }
             None => Ok(pipeline),
         }
     }

@@ -747,6 +747,28 @@ mod tests {
         assert!(compose("no_such_shader.wgsl").is_err() && library("include/std.wgsl").is_some());
         Ok(())
     }
+    /// wgpu has no text of a module, and finds what this device cannot do later than our own check.
+    #[test]
+    fn a_shader_that_the_device_cannot_run_is_told_with_its_file() -> Result<()> {
+        let gpu = Gpu::headless()?;
+        let path = std::env::temp_dir().join(format!("agentengine-refused-{}.wgsl", std::process::id()));
+        std::fs::write(&path, "var<immediate> given: f32;\n@compute @workgroup_size(1) fn main() { _ = given; }")?;
+        let mut pipelines = Pipelines::default();
+        pipelines.declare("refused", &path, |device, module, cache| {
+            Pipeline::Compute(device.create_compute_pipeline(&ComputePipelineDescriptor {
+                label: None,
+                layout: None,
+                module,
+                entry_point: Some("main"),
+                compilation_options: Default::default(),
+                cache,
+            }))
+        })?;
+        let error = pipelines.load(&gpu).unwrap_err();
+        assert!(error.file == path.display().to_string() && error.cause.contains("IMMEDIATES"), "{error}");
+        std::fs::remove_file(path)?;
+        Ok(())
+    }
     #[test]
     fn a_file_of_the_game_takes_the_place_of_an_include() -> Result<()> {
         let dir = std::env::temp_dir().join(format!("agentengine-library-{}", std::process::id()));
