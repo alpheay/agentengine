@@ -156,6 +156,48 @@ scenes/walls.toml:1: `wall` is in scenes/lights.toml too (column 11) (fix: renam
 }
 
 #[test]
+fn a_star_that_finds_nothing_or_too_much_is_told() {
+    let scenes = more(&[
+        ("scenes/a.toml", "include = \"prop/*\""),
+        ("scenes/b.toml", "include = [\"props/**\", \"lamps/*\"]"),
+        ("scenes/props/one.toml", "include = \"props/*\"\n[entities.lamp]"),
+    ]);
+    same(
+        &told(&scenes, false),
+        "scenes/b.toml:1: `props/**` has two `*` side by side (column 12) (fix: one `*` is any text without a `/`: \
+         `props/*` is one folder, `props/*/*` the folders in it)",
+    );
+    same(
+        &told(&scenes, true).lines().filter(|line| line.contains('*')).collect::<Vec<_>>().join("\n"),
+        r#"
+scenes/a.toml:1: warning: `prop/*` finds no other scene (column 11) (fix: did you mean `props/*`?)
+scenes/b.toml:1: warning: `lamps/*` finds no other scene (column 24) (fix: write a file such as scenes/lamps/one.toml, or take it out)
+scenes/props/one.toml:1: warning: `props/*` finds no other scene (column 11) (fix: write a file such as scenes/props/one.toml, or take it out)
+"#,
+    );
+    // Nothing is missing, so it is loaded.
+    assert!(scenes.load(&mut empty(), "a").is_ok());
+
+    let two = [
+        ("scenes/props/one.toml", "[entities.lamp]"),
+        ("scenes/props/two.toml", "[entities.lamp]"),
+        ("scenes/level.toml", "include = \"props/*\""),
+    ];
+    same(
+        &told(&more(&two), false),
+        "scenes/props/two.toml:1: `lamp` is in scenes/props/one.toml too (column 11) (fix: rename one of them, or \
+         include that file here to change it)",
+    );
+    // Many that all ask for all are no work without an end, and one line for each.
+    let all: Vec<(String, &str)> =
+        (10..40).map(|i| (format!("scenes/props/{i}.toml"), "include = \"props/*\"")).collect();
+    let scenes = Scenes::from_texts(all);
+    assert!(scenes.included().len() == 30 && scenes.load(&mut empty(), "props/10").is_err());
+    let told = told(&scenes, false);
+    assert!(told.contains("write the names that you mean in place of `props/*`"), "{told}");
+}
+
+#[test]
 fn an_entity_cannot_remove_another_one() {
     let level = "[entities.wall]\nprefab = \"box\"\n[entities.other]\nprefab = \"box\"\nremove = [\"wall\"]";
     let told = told(&more(&[("scenes/level.toml", level)]), false);

@@ -264,6 +264,31 @@ fn a_scene_includes_others_and_changes_them() {
 }
 
 #[test]
+fn a_star_includes_a_folder_in_the_order_of_the_names() {
+    let scenes = more(&[
+        ("scenes/base.toml", "[entities.ship]"),
+        ("scenes/props/b.toml", "include = \"base\"\n[entities.b]\nparent = \"ship\""),
+        ("scenes/props/a.toml", "needs = [\"ship\"]\n[entities.a]\nparent = \"ship\""),
+        ("scenes/props/a-2.toml", "[entities.a-2]"),
+        ("scenes/props/deep/c.toml", "[entities.c]"),
+        // It is one of those that it asks for.
+        ("scenes/props/all.toml", "include = \"props/*\"\n[entities.last]\n[entities.a]\nhealth.now = 7"),
+        ("scenes/level.toml", "include = [\"base\", \"props/b\", \"props/a*\", \"*/deep/*\"]"),
+    ]);
+    let world = loads(&scenes);
+    // Each is there once, also if it is meant twice. `a-2.toml` comes before `a.toml` in the folder.
+    assert_eq!(names(&world), "ship b a a-2 last c");
+    assert_eq!(get::<Health>(&world, "a").now, 7);
+    let included: Vec<&str> = scenes.included().into_iter().collect();
+    assert_eq!(included, ["base", "props/a", "props/a-2", "props/all", "props/b", "props/deep/c"]);
+    // What `a` needs is in another file of the same scene. Alone it lacks that.
+    let fault = scenes.load(&mut empty(), "props/a").unwrap_err().to_string();
+    assert!(fault.contains("it needs an entity `ship`"), "{fault}");
+    let source = scenes.where_from(&world, "a/health/now").unwrap();
+    assert_eq!(source.lines[0].0, "scenes/props/all.toml");
+}
+
+#[test]
 fn scenes_come_and_go_on_top_of_each_other() {
     let scenes = more(&[
         ("scenes/level.toml", "[entities.hero]\nprefab = \"hero\"\n[entities.wall.solid]"),

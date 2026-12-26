@@ -10,7 +10,7 @@ const GRAMMAR: &str = r##"# scenes/level.toml is the scene `level`. prefabs/hero
 # Every key is optional, apart from those of a component without a default.
 
 A scene file:
-    include = ["lights"]             # Other scenes whose entities are part of this one.
+    include = ["lights", "props/*"]  # Other scenes whose entities are part of this one. `*`: all in that folder.
     needs = ["player"]               # Entities that the program or another scene makes first.
     remove = ["crate-2"]             # Copies, or entities of an included scene, that are not wanted.
     floor = -50                      # `check` warns of entities below this height.

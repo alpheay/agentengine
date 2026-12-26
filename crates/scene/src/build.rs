@@ -1,6 +1,6 @@
 //! From files to templates: every entity with its components ready, and every mistake with its place.
 use crate::file::{Data, File, Kind, Node, short};
-use crate::layers::{is_copy_of, layers, makes_copies, means_all};
+use crate::layers::{included, is_copy_of, layers, makes_copies, means_all};
 use crate::links::{Link, Target, find_links, resolve};
 use crate::place::{self, Place, Places};
 use crate::{Origin, Scenes};
@@ -229,6 +229,9 @@ impl<'a> Builder<'a> {
             }
         }
         self.finish(file);
+        // What one of its files needs, another one has.
+        let Template { needs, by_name, .. } = &mut self.out;
+        needs.retain(|name| !by_name.contains_key(name));
         self.out
     }
 
@@ -236,32 +239,66 @@ impl<'a> Builder<'a> {
     fn includes(&mut self, file: &Arc<File>, above: &mut Vec<String>, order: &mut Vec<(Arc<File>, BTreeSet<String>)>) {
         above.push(file.path.clone());
         let mut sees = BTreeSet::new();
-        for (name, at) in self.list_of_names(file, "include") {
-            let path = Kind::Scene.path(&name);
-            if above.contains(&path) {
-                let circle: Vec<&str> = above.iter().map(|path| short(path)).chain([name.as_str()]).collect();
-                self.fault(
-                    file,
-                    at,
-                    format!("scenes include each other: {}", circle.join(" > ")),
-                    "remove one of them",
+        let scenes = self.scenes;
+        for (said, at) in self.list_of_names(file, "include") {
+            let names = included(scenes, file, &said);
+            if names.is_empty() {
+                self.includes_nothing(file, at, &said);
+            }
+            let is_pattern = said.contains('*');
+            let mut in_circle = false;
+            for name in names {
+                let path = Kind::Scene.path(name);
+                if above.contains(&path) {
+                    let circle: Vec<&str> = above.iter().map(|path| short(path)).chain([name]).collect();
+                    let cause = format!("scenes include each other: {}", circle.join(" > "));
+                    let fix = if is_pattern {
+                        format!("write the names that you mean in place of `{said}`")
+                    } else {
+                        "remove one of them".into()
+                    };
+                    // One of a whole folder is enough to see what is wrong.
+                    if !std::mem::replace(&mut in_circle, is_pattern) {
+                        self.fault(file, at, cause, fix);
+                    }
+                    continue;
+                }
+                let Some(other) = scenes.files.get(&path).cloned() else {
+                    let fix = closest(name, scenes.names_of(Kind::Scene));
+                    self.fault(file, at, format!("there is no scene `{name}`"), fix);
+                    continue;
+                };
+                self.out.uses.insert(path.clone());
+                if !order.iter().any(|(known, _)| known.path == path) {
+                    self.includes(&other, above, order);
+                }
+                sees.extend(
+                    order.iter().find(|(known, _)| known.path == path).into_iter().flat_map(|(_, s)| s.clone()),
                 );
-                continue;
+                sees.insert(path);
             }
-            let Some(other) = self.scenes.files.get(&path).cloned() else {
-                let fix = closest(&name, self.scenes.names_of(Kind::Scene));
-                self.fault(file, at, format!("there is no scene `{name}`"), fix);
-                continue;
-            };
-            self.out.uses.insert(path.clone());
-            if !order.iter().any(|(known, _)| known.path == path) {
-                self.includes(&other, above, order);
-            }
-            sees.extend(order.iter().find(|(known, _)| known.path == path).into_iter().flat_map(|(_, s)| s.clone()));
-            sees.insert(path);
         }
         above.pop();
         order.push((file.clone(), sees));
+    }
+
+    /// No file is there yet, or the last one is gone: that is no mistake, or nobody could begin with the folder, or take
+    /// its last file away while the game runs.
+    fn includes_nothing(&mut self, file: &File, at: u32, said: &str) {
+        if said.contains("**") {
+            let fix = "one `*` is any text without a `/`: `props/*` is one folder, `props/*/*` the folders in it";
+            return self.fault(file, at, format!("`{said}` has two `*` side by side"), fix);
+        }
+        if !self.advise {
+            return;
+        }
+        let known: BTreeSet<String> =
+            self.scenes.scenes().filter_map(|name| Some(format!("{}/*", name.rsplit_once('/')?.0))).collect();
+        let fix = match closest(said, known.iter().map(String::as_str).filter(|known| *known != said)) {
+            advice if advice.starts_with("did") => advice,
+            _ => format!("write a file such as {}, or take it out", Kind::Scene.path(&said.replace('*', "one"))),
+        };
+        self.warn(file, at, format!("`{said}` finds no other scene"), fix);
     }
 
     /// Check the keys at the top of a file.
