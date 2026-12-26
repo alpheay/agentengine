@@ -63,22 +63,26 @@ pub fn run(context: &mut Context, mut args: Args) -> Result<()> {
     judge(context, Wish { start, how, sheet, check, place }, began)
 }
 
-/// What somebody wants to be played: a recording, a file with a script, or its words. A file can say how the game starts.
-fn played(context: &Context, words: Vec<Word>, args: &mut Vec<String>) -> Result<How> {
-    let file = match &words[..] {
+/// The file that somebody names in place of a script.
+fn named(context: &Context, words: &[Word]) -> Option<PathBuf> {
+    match words {
         [one] if !one.text.contains([';', '\n']) => Some(context.folder.join(&one.text)).filter(|file| file.is_file()),
         _ => None,
-    };
-    Ok(match file {
-        Some(file) if file.extension().is_some_and(|ending| ending == "replay") => How::Recording(file),
-        Some(file) => {
-            let text = std::fs::read_to_string(&file).map_err(|e| Problem::file(&file, &e))?;
-            let (options, steps) = suite::read_script(&text)?;
-            args.extend(options.into_iter().map(|word| word.text));
-            How::Script(steps)
-        }
-        None => How::Script(crate::script(context, words)?),
-    })
+    }
+}
+fn is_recording(file: &Path) -> bool {
+    file.extension().is_some_and(|ending| ending == "replay")
+}
+
+/// What somebody wants to be played: a recording, a file with a script, or its words. A script can say how the game
+/// starts.
+fn played(context: &Context, words: Vec<Word>, args: &mut Vec<String>) -> Result<How> {
+    if let Some(file) = named(context, &words).filter(|file| is_recording(file)) {
+        return Ok(How::Recording(file));
+    }
+    let (options, steps) = crate::with_options(context, words)?;
+    args.extend(options.into_iter().map(|word| word.text));
+    Ok(How::Script(steps))
 }
 
 /// Otherwise it would build and play, and only then find out that nobody gets a picture.

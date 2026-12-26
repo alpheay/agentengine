@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 /// `sky.ambient` and `sky.exposure`, in hundredths as they are written into a file.
 type Light = [i32; 2];
 const FIELDS: [&str; 2] = ["ambient", "exposure"];
-/// More than this is another scene and not another light.
+/// More than this is another scene and not another light, unless the game has so much already.
 const AMBIENT: [i32; 2] = [0, 1000];
 const EXPOSURE: [i32; 2] = [-800, 800];
 
@@ -91,12 +91,14 @@ impl<G: Game> Trials<'_, G> {
             || self.limits.clipped_bright.is_some_and(|most| tones.bright > most)
     }
 
-    /// From which ambient light on the shadows are bright enough, and up to which the light is not flat.
+    /// From which ambient light on the shadows are bright enough, and up to which the light is not flat. What the game
+    /// has is in it when nothing is wrong with that.
     fn ambients(&mut self) -> Result<Option<[i32; 2]>> {
-        let Some([least, most]) = self.limits.key_to_fill else { return Ok(Some(AMBIENT)) };
-        let low = first(AMBIENT, |light| Ok(self.ratio(light)?.is_some_and(|ratio| ratio <= most)))?;
-        let over = first(AMBIENT, |light| Ok(self.ratio(light)?.is_none_or(|ratio| ratio < least)))?;
-        let high = over.map_or(AMBIENT[1], |over| over - 1);
+        let all = [AMBIENT[0], AMBIENT[1].max(self.start[0] * 2)];
+        let Some([least, most]) = self.limits.key_to_fill else { return Ok(Some(all)) };
+        let low = first(all, |light| Ok(self.ratio(light)?.is_some_and(|ratio| ratio <= most)))?;
+        let over = first(all, |light| Ok(self.ratio(light)?.is_none_or(|ratio| ratio < least)))?;
+        let high = over.map_or(all[1], |over| over - 1);
         Ok(low.filter(|low| *low <= high).map(|low| [low, high]))
     }
     /// An exposure with which brightness and black and white are right.
@@ -296,7 +298,7 @@ impl<G: Game> Host<G> {
     /// The line that gives a field of the sky, or its entity.
     fn line_of(&self, field: &str) -> String {
         let base = self.session.base();
-        let new = || match self.session.scene() {
+        let new = || match self.session.seen() {
             Some(scene) if base.scenes.scenes().any(|name| name == scene) => {
                 format!("a new `[entities.sky]` of assets/scenes/{scene}.toml")
             }
@@ -306,7 +308,11 @@ impl<G: Game> Host<G> {
         let Some((sky, _)) = world.first::<Sky>() else { return new() };
         let label = world.label(sky);
         let source = base.scenes.where_from(world, &format!("{label}/sky/{field}"));
-        match source.ok().and_then(|source| source.lines.into_iter().next()) {
+        let Ok(source) = source else { return format!("the code, which makes `{label}`") };
+        match source.lines.first() {
+            Some((file, line, _)) if source.living.is_some() => {
+                format!("the code, which has changed what assets/{file}:{line} says")
+            }
             Some((file, line, _)) => format!("assets/{file}:{line}"),
             None => format!("the code, which makes `{label}`"),
         }

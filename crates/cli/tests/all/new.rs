@@ -62,6 +62,9 @@ fn a_new_game_runs_at_once(kind: &str, walk: &str) {
         &game.bad(1, &["check", "--model", "hood", "--timeout", "600"]),
         &["assets/hood: there is no such file", "fix: "],
     );
+    if kind == "--space" {
+        the_look_is_measured_where_the_file_says(&game);
+    }
     // Also a scene that nobody has played.
     game.write("assets/scenes/cave.toml", "[entities.wall]\nmesh = { box = {} }\nmaterial = \"roock\"\n");
     let said = game.bad(1, &["check", "--timeout", "600"]);
@@ -85,6 +88,22 @@ fn a_new_game_runs_at_once(kind: &str, walk: &str) {
     let parts = cargo(&tree, &players);
     assert!(parts.contains("agentengine-game") && !parts.contains("agentengine-remote"), "{parts}");
     cargo(&["check"], &players);
+}
+
+/// The same file tells the same another day, whatever game runs then.
+fn the_look_is_measured_where_the_file_says(game: &Project) {
+    let look = |more: &[&str]| game.good(&[&["critic", "--look"], more, &["--timeout", "600"]].concat());
+    std::fs::copy(game.root.join("assets/scenes/main.toml"), game.root.join("assets/scenes/dunes.toml")).unwrap();
+    game.write("tests/look.play", "start --scene dunes --seed 5\nstep 5\n");
+    says(&look(&["--from", "a.png", "tests/look.play"]), &["wrote assets/lookdev.toml", "`dunes` at tick 5"]);
+    says(&look(&[]), &["`dunes` at tick 5"]);
+    says(&look(&["--scene", "main"]), &["`main` at tick 5"]);
+    // A new file takes over where the game is that runs, and from then on that is no matter.
+    std::fs::remove_file(game.root.join("assets/lookdev.toml")).unwrap();
+    game.good(&["do", "scene dunes"]);
+    says(&look(&["--from", "a.png", "step 3"]), &["`dunes` at tick 3"]);
+    game.edit("assets/lookdev.toml", "start --scene dunes; ", "");
+    says(&look(&[]), &["`main` at tick 3"]);
 }
 
 #[test]

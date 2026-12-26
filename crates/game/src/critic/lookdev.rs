@@ -33,6 +33,7 @@ const SCRIPT: &str = "step 60";
 const HIGH: u32 = 720;
 /// With less difference than this somebody is hard to see, also when no file says so.
 const FAINT: f64 = 0.1;
+const NO_PALETTE: &str = "there is no palette, so everything would be another color";
 /// Lines about what fails, so that an answer is never longer than 20.
 const MOST: usize = 10;
 
@@ -44,8 +45,9 @@ pub struct Limits {
     /// Pictures that show how it shall look, as paths from the folder of the game. They are put beside the game for you.
     /// Below `assets` players would get them too.
     pub stills: Vec<String>,
-    /// What is played before the picture is taken, as in `agentengine do`, or the name of a file with it. Without it 60
-    /// ticks pass.
+    /// What is played before the picture is taken, as in `agentengine do`, or a file of the game with it, such as
+    /// `tests/look.play`. `start --scene cave --seed 5` can stand first, and without it the game begins as always.
+    /// Without a script 60 ticks pass.
     pub script: String,
     /// The least and the most mean brightness. 0 is black, 1 is white.
     pub brightness: Option<[f64; 2]>,
@@ -73,7 +75,7 @@ How the game shall look, in numbers: `assets/lookdev.toml`. `agentengine critic 
 would do, and puts the stills beside the game. `--from PICTURE.png` writes a first file from a picture that looks right.
 
     stills = [\"stills/cave.png\"]                          # From the folder of the game.
-    script = \"click Play; step 60\"                        # What is played before it is measured.
+    script = \"start --scene cave; step 60\"                # What is played before it is measured.
     brightness = [0.25, 0.4]                              # Mean, from 0 to 1.
     clipped_dark = 0.05                                   # At most, as a part of the picture.
     clipped_bright = 0.01
@@ -202,6 +204,18 @@ pub(crate) fn read<G: Game>(base: &Base) -> Option<Result<Limits, Vec<Fault>>> {
                 problems.at(format!("{at}.scenes"), "a scene has no scenes", "write them all at the top");
             }
             own.look(base, &format!("{at}."), &mut problems);
+            if own.others.is_some() && limits.of(name).palette.is_empty() {
+                problems.at(format!("{at}.others"), NO_PALETTE, "add `[palette]`");
+            }
+        }
+        // Those at the top count in every scene that has none of its own.
+        let bare = scenes.iter().find(|name| limits.of(name).palette.is_empty());
+        if limits.others.is_some() && limits.palette.is_empty() && (scenes.is_empty() || bare.is_some()) {
+            let fix = match bare.filter(|_| limits.scenes.values().any(|own| !own.palette.is_empty())) {
+                Some(scene) => format!("add `[palette]`, for `{scene}` has none, or write `others` where one is"),
+                None => "add `[palette]`".into(),
+            };
+            problems.at("others", NO_PALETTE, fix);
         }
     }
     let mut faults = problems.faults(FILE, &text);
@@ -271,9 +285,6 @@ impl Limits {
         let least: f64 = self.palette.values().map(|share| share[0]).sum();
         if least > 1. {
             problems.at(format!("{at}palette"), format!("the least shares are {} together", short(least)), "1 is all");
-        }
-        if self.others.is_some() && self.palette.is_empty() && at.is_empty() && self.scenes.is_empty() {
-            problems.at("others", "there is no palette, so everything would be another color", "add `[palette]`");
         }
     }
 
@@ -600,7 +611,7 @@ impl<G: Game> Host<G> {
         }
         if args["limits"] == true {
             let limits = read::<G>(self.session.base());
-            let scene = self.session.scene().unwrap_or_default();
+            let scene = self.session.seen().unwrap_or_default();
             return Ok(match limits {
                 None => json!({"file": false}),
                 Some(Err(faults)) => json!({"file": true, "errors": faults}),
@@ -625,7 +636,7 @@ impl<G: Game> Host<G> {
         let limits = limits.map_err(|faults| {
             Fault::new(faults.iter().map(Fault::to_string).collect::<Vec<_>>().join("\n")).at(FILE, 0)
         })?;
-        let scene = self.session.scene().unwrap_or_default();
+        let scene = self.session.seen().unwrap_or_default();
         let limits = limits.of(&scene);
         let mut stills = Vec::new();
         for name in &limits.stills {

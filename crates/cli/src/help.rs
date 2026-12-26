@@ -174,9 +174,10 @@ critic --look [SCRIPT | FILE] [--from STILL.png] [--sheet FILE.png] [--check] [-
   Whether it looks as you want it: measures one picture against assets/lookdev.toml, which has least and most for
   brightness, what is only black or white, light against shadow, colors by name, and how much the player stands
   out. Each FAIL has the number, the limit and what to change. A new `sky.exposure` or `sky.ambient` was tried
-  before it is told. The picture (.x/critic/look.png) has your stills beside the game: judge it by eye. --from
-  writes a first file from a picture that looks right. `describe lookdev` has all fields. In a test:
-  `play.lookdev()?.check()?`."),
+  before it is told. The picture (.x/critic/look.png) has your stills beside the game: judge it by eye. It
+  plays SCRIPT, or the `script` of that file, and begins where that says, or in --scene. --from writes a first file
+  from a picture that looks right, with the script and the scene. Without --scene that is the one of the game that
+  runs. `describe lookdev` has all fields. In a test: `play.lookdev()?.check()?`."),
     ("test", "\
 test [NAME] [--jobs N]
   Runs `cargo test`, every tests/**/*.play and every tests/**/*.replay, the last two each in a game of its
