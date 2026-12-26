@@ -117,8 +117,11 @@ fn lamp_in_air(index: u32, point: vec3f, way: vec3f, size: f32) -> vec3f {
         let at = frame.spot_clip * vec4f(point, 1.0);
         let uv = at.xy / at.w * vec2f(0.5, -0.5) + 0.5;
         strength *= textureSampleCompareLevel(spot_depth, shadow_compare, uv, at.z / at.w + 0.00005);
+        if SMOKE {
+            strength *= spot_through(at, light.inv_radius);
+        }
     } else if frame.lamp_grid.w != 0u {
-        strength *= lamp_reaches(index, point);
+        strength *= lamp_reaches(index, point, 0.0);
     }
     return light.color * (strength * air_phase(dot(way, to_light)));
 }
@@ -182,7 +185,7 @@ fn light(
         }
         var light = frame.ambient;
         if has_sun {
-            light += sunny * sun_reaches(point);
+            light += sunny * sun_reaches(point, 0.0);
         }
         if lit {
             light += lamps_in_air(point, way, size.y, lamps) * (room.lamp_strength * f32(TAPS / LAMP_TAPS));

@@ -34,6 +34,16 @@ pub(crate) enum Shape {
     Mesh,
 }
 
+/// The shadow of an item before one of the lights of the picture.
+#[derive(Clone, Debug)]
+pub(crate) struct Cast {
+    /// Its place is that in the view of the light.
+    pub item: Item,
+    pub light: usize,
+    /// How many places the emitter has. The shader leaves out the empty ones.
+    pub capacity: u32,
+}
+
 /// The compute pipelines, and the layout of the bind group for drawing.
 pub(crate) struct Stages {
     mark: ComputePipeline,
@@ -70,6 +80,8 @@ pub(crate) struct Stage {
     orders: Option<(u64, [BindGroup; 2])>,
     groups: (u64, BTreeMap<(usize, bool), BindGroup>),
     pub items: Vec<Item>,
+    /// Their numbers for the shader lie behind those of the items.
+    pub casts: Vec<Cast>,
 }
 
 impl Stages {
@@ -141,7 +153,7 @@ impl Stages {
     /// Whether a picture that nobody has submitted yet shows particles.
     pub fn waits(&self, last: [&Option<Drawn>; 2]) -> bool {
         let last = last.into_iter().flatten().map(|drawn| &drawn.stage);
-        self.free.iter().chain(last).any(|stage| stage.busy.strong_count() > 0 && !stage.items.is_empty())
+        self.free.iter().chain(last).any(|stage| stage.busy.strong_count() > 0 && !stage.is_empty())
     }
     /// Decide what this picture shows, and record the work for it.
     pub fn prepare(
@@ -152,6 +164,7 @@ impl Stages {
         textures: &[TextureView],
         eye: &Eye,
         mut items: Vec<Item>,
+        casts: Vec<Cast>,
         old: Option<Stage>,
     ) -> Result<Stage> {
         self.free.extend(old);
@@ -200,7 +213,7 @@ impl Stages {
             }
         }
 
-        let shows: Vec<_> = items.iter().map(|item| item.show).collect();
+        let shows: Vec<_> = items.iter().chain(casts.iter().map(|cast| &cast.item)).map(|item| item.show).collect();
         let mut new = enlarge(gpu, &mut stage.shows, "particle draws", shows.len() as u64 * 256)?;
         new |= enlarge(gpu, &mut stage.blocks, "seen particle blocks", blocks.len() as u64 * 8)?;
         new |= enlarge(gpu, &mut stage.sums, "particle sums", u64::from(next) * 4)?;
@@ -211,14 +224,17 @@ impl Stages {
         new |= enlarge(gpu, &mut stage.jobs, "particle jobs", work.jobs.len() as u64 * STRIDE)?;
         stage.revision += u64::from(new);
         gpu.queue.write_buffer(&stage.eye, 0, bytemuck::bytes_of(eye));
-        stage.items = items;
-        if stage.items.is_empty() {
+        (stage.items, stage.casts) = (items, casts);
+        if stage.is_empty() {
             return Ok(stage);
         }
         gpu.queue.write_buffer(&stage.shows, 0, bytemuck::cast_slice(&shows));
         gpu.queue.write_buffer(&stage.blocks, 0, bytemuck::cast_slice(&blocks));
         gpu.queue.write_buffer(&stage.jobs, 0, &strided(work.jobs.iter().map(|w| w.job)));
         self.bind(gpu, store, textures, &mut stage);
+        if stage.items.is_empty() {
+            return Ok(stage);
+        }
         // The number behind the last block has to be 0, so that it becomes the sum of all.
         graph.encoder.clear_buffer(&stage.sums, u64::from(shown) * 4, Some(4));
         let groups = stage.orders.as_ref().map(|(_, groups)| groups).expect("just bound");
@@ -265,7 +281,7 @@ impl Stages {
         if stage.groups.0 != key {
             stage.groups = (key, BTreeMap::new());
         }
-        for item in &stage.items {
+        for item in stage.items.iter().chain(stage.casts.iter().map(|cast| &cast.item)) {
             let (texture, repeat) = (item.texture, item.repeat);
             stage.groups.1.entry((texture, repeat)).or_insert_with(|| {
                 let table = BindingResource::Buffer(BufferBinding {
@@ -318,15 +334,31 @@ impl Stage {
             orders: None,
             groups: (0, BTreeMap::new()),
             items: Vec::new(),
+            casts: Vec::new(),
         })
+    }
+    fn is_empty(&self) -> bool {
+        self.items.is_empty() && self.casts.is_empty()
     }
     /// Draw an item. The pipeline, and for a mesh its vertices, are set already.
     pub fn draw(&self, pass: &mut RenderPass<'_>, index: usize) {
-        let item = &self.items[index];
-        let Some(group) = self.groups.1.get(&(item.texture, item.repeat)) else { return };
+        if self.set(pass, &self.items[index], index) {
+            pass.draw_indirect(&self.commands, index as u64 * 16);
+        }
+    }
+    /// The same for one of the shadows.
+    pub fn cast(&self, pass: &mut RenderPass<'_>, index: usize) {
+        let Cast { item, capacity, .. } = &self.casts[index];
+        if self.set(pass, item, self.items.len() + index) {
+            let first = item.show.first_vertex;
+            pass.draw(first..first + item.show.vertices, 0..*capacity);
+        }
+    }
+    fn set(&self, pass: &mut RenderPass<'_>, item: &Item, index: usize) -> bool {
+        let group = self.groups.1.get(&(item.texture, item.repeat));
         let offsets = [index as u32 * 256, item.show.kind * size_of::<Kind>() as u32, item.table * 16];
-        pass.set_bind_group(1, group, &offsets);
-        pass.draw_indirect(&self.commands, index as u64 * 16);
+        group.iter().for_each(|group| pass.set_bind_group(1, *group, &offsets));
+        group.is_some()
     }
 }
 

@@ -53,7 +53,7 @@ struct Kind {
     sheet: vec4f,
     fade: vec4f,
     table: u32, pass_on: f32, largest: f32, pull_count: u32,
-    alpha: vec2f, spare: vec2f,
+    alpha: vec2f, shadow: f32, spare: f32,
     pad: array<vec4f, 5>,
 }
 const LOCAL = 1u;
@@ -142,6 +142,7 @@ struct Show {
     tally: u32, tally_blocks: u32, sorted: u32, pad: u32,
     // And from the simulation to the world.
     world: array<vec4f, 3>,
+    // About a light that casts their shadow, see `cast.wgsl`.
     more: array<vec4f, 6>,
 }
 struct Eye {

@@ -1,6 +1,7 @@
 // The light on a material with ALBEDO, ROUGHNESS, METALLIC and so on. The
 // shader's DIFFUSE, SPECULAR_LIGHT, SHADOWS and FOG constants pick the variant.
 #include "seen.wgsl"
+#include "smoke.wgsl"
 #include "exit.wgsl"
 
 const DIFFUSE_BURLEY = 0;
@@ -80,6 +81,9 @@ fn sun_shadow(normal: vec3f) -> f32 {
     if depth < frame.shadow_split.x {
         let near = (frame.shadow_near * vec4f(VERTEX + lift * frame.shadow_normal_bias.x, 1.0)).xyz;
         shadow = mix(shadow_tap(near), shadow, smoothstep(0.0, frame.shadow_split.x, depth));
+    }
+    if SMOKE {
+        shadow *= sun_through(VERTEX);
     }
     shadow = mix(shadow, 1.0, smoothstep(frame.shadow_fade.x, frame.shadow_fade.y, depth));
     return mix(1.0, shadow, frame.shadow_opacity);
@@ -164,6 +168,9 @@ fn lamp_shadow(index: u32, flat_normal: vec3f) -> f32 {
     light += lamp_texels(f, vec2f(0.0, 2.0), x1, y2);
     light += lamp_texels(f, vec2f(2.0, 2.0), x2, y2);
     let all = dot(x0 + x1 + x2, vec2f(1.0)) * dot(y0 + y1 + y2, vec2f(1.0));
+    if SMOKE {
+        light *= lamp_through(map, face, picture, at.z);
+    }
     return mix(1.0, light / all, map.opacity);
 }
 
@@ -200,6 +207,9 @@ fn add_lamps(lit: ptr<function, Lit>, s: Surface, front_normal: vec3f) {
                 let at = frame.spot_clip * vec4f(VERTEX + front_normal * (0.001 * distance), 1.0);
                 let uv = at.xy / at.w * vec2f(0.5, -0.5) + 0.5;
                 strength *= textureSampleCompareLevel(spot_depth, shadow_compare, uv, at.z / at.w + 0.00005);
+                if SMOKE {
+                    strength *= spot_through(at, light.inv_radius);
+                }
             } else {
                 strength *= lamp_shadow(index, flat_normal);
             }
@@ -285,6 +295,9 @@ fn lit_surface() -> SurfaceLight {
                 let at = frame.spot_clip * vec4f(VERTEX + front_normal * (0.001 * distance), 1.0);
                 let uv = at.xy / at.w * vec2f(0.5, -0.5) + 0.5;
                 strength *= textureSampleCompareLevel(spot_depth, shadow_compare, uv, at.z / at.w + 0.00005);
+                if SMOKE {
+                    strength *= spot_through(at, light.inv_radius);
+                }
             }
         }
         add_light(&base, s, to_light, light.color * strength, light.specular);

@@ -70,7 +70,9 @@ pub struct Frame {
     pub ambient_along: [[f32; 4]; 3],
     pub exposure: f32,
     pub tone: u32,
-    pub rest: [f32; 2],
+    /// Bit 0: smoke is in the map of the sun. Bit 1: in that of the single spotlight.
+    pub smoke: u32,
+    pub rest: f32,
     pub bloom: [f32; 3],
     pub last: f32,
     pub air: super::air::Numbers,

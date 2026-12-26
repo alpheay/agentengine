@@ -1,11 +1,11 @@
 //! The particles of a world: they follow its emitters, and draw themselves inside a scene or a flat game.
 use crate::bake::{Baked, BakedSource, Reach, Surroundings, Walls};
-use crate::draw::{FLAT_LIT, FlatTarget, Holds, Look, Pipelines, flat_name, half_name};
+use crate::draw::{FLAT_LIT, FlatTarget, Holds, Look, Pipelines, SHADOW, flat_name};
 use crate::emitters::{Emitters, Emitting};
 use crate::layout::{BLOCK, Eye, RIBBON, Seen, Show, Step, TRAIL};
 use crate::meshes::Models;
 use crate::simulate::{Behind, Simulation};
-use crate::stage::{Drawn, Item, Shape, Stages};
+use crate::stage::{Cast, Drawn, Item, Shape, Stages};
 use crate::store::{Store, Stream};
 use crate::textures::{self, Detail, Picture};
 use crate::timing::Moment;
@@ -166,16 +166,26 @@ impl Particles {
     pub fn for_scene(&mut self, gpu: &Gpu, renderer: &Renderer, samples: u32) -> Result<()> {
         self.scenes(gpu, renderer, samples, Holds::default())
     }
+    /// Whether an effect has a `shadow`. Then a view needs `guest_shadows` in its
+    /// [`Environment`](agentengine_render::Environment) to show it, and the pipelines for it are made while loading if the
+    /// effect was there before.
+    pub fn casts(&self) -> bool {
+        self.effects.values().flat_map(|baked| &baked.sources).any(BakedSource::casts)
+    }
     /// The same for scenes that hold light. Load the views of the renderer first.
     pub fn for_light(&mut self, gpu: &Gpu, renderer: &Renderer, samples: u32) -> Result<()> {
-        self.scenes(gpu, renderer, samples, Holds { light: true, air: false })
+        self.scenes(gpu, renderer, samples, Holds { light: true, ..Holds::default() })
     }
     /// The same for views with [`Air`](agentengine_render::Air), which hold light or do not.
     pub fn for_air(&mut self, gpu: &Gpu, renderer: &Renderer, samples: u32, light: bool) -> Result<()> {
-        self.scenes(gpu, renderer, samples, Holds { light, air: true })
+        self.scenes(gpu, renderer, samples, Holds { light, air: true, ..Holds::default() })
     }
     fn scenes(&mut self, gpu: &Gpu, renderer: &Renderer, samples: u32, holds: Holds) -> Result<()> {
+        let holds = Holds { smoke: self.casts(), ..holds };
         self.pipelines.for_scene(gpu, renderer.guest_layouts(), samples, holds)?;
+        if holds.smoke {
+            self.pipelines.for_shadows(gpu)?;
+        }
         if self.halves {
             self.pipelines.for_half(gpu, holds)?;
             renderer.prepare_halves(gpu, samples)?;
@@ -483,6 +493,10 @@ impl Particles {
                     let (count, size) = run.shown(baked, s, now);
                     let size = if known && soft { size } else { 0. };
                     let source = Source {
+                        model: model.relative(origin),
+                        casts: source.casts() && count > 0.,
+                        capacity: stream.capacity,
+                        sides: if source.model.as_ref().is_some_and(|m| m.closed) { 0.5 } else { 1. },
                         entity,
                         over,
                         min,
@@ -580,7 +594,7 @@ impl Particles {
         self.eye = Some(View { eye, camera, origin: [0.; 3], size: [eye.size[0] as u32, eye.size[1] as u32] });
         let items = items.into_iter().map(|i| i.0).collect();
         let old = self.flat.take().map(|drawn| drawn.stage);
-        let stage = self.stages.prepare(gpu, graph, &self.store, &self.pictures, &eye, items, old)?;
+        let stage = self.stages.prepare(gpu, graph, &self.store, &self.pictures, &eye, items, Vec::new(), old)?;
         self.flat = Some(Drawn { stage, target: (name, target.samples), holds: Holds::default() });
         Ok(list)
     }
@@ -616,6 +630,12 @@ impl Particles {
 
 /// Where an item comes from, and the box around it in the world.
 pub(crate) struct Source {
+    /// From the simulation to the picture, before the camera.
+    pub model: Pose,
+    pub casts: bool,
+    pub capacity: u32,
+    /// How much of the light one of its sides takes, if it is a mesh.
+    pub sides: f32,
     pub entity: Entity,
     pub min: [f64; 3],
     pub max: [f64; 3],
@@ -884,7 +904,7 @@ impl Run {
 impl Guest for Particles {
     fn prepare(&mut self, gpu: &Gpu, graph: &mut Graph, sight: &Sight) -> Result<Offers> {
         self.update(gpu)?;
-        let holds = Holds { light: sight.light, air: sight.air };
+        let holds = Holds { light: sight.light, air: sight.air, smoke: self.casts() };
         let name = holds.name(sight.format);
         if !self.pipelines.has(&name, sight.samples) {
             let layouts = self.pipelines.layouts().filter(|_| !self.pipelines.sealed);
@@ -923,7 +943,7 @@ impl Guest for Particles {
             nearest: sight.near as f32,
         };
         let (mut items, mut offers, mut distances) = (Vec::new(), Offers::default(), BTreeMap::new());
-        let halves = self.halves && sight.halves && self.pipelines.has(half_name(holds), 1);
+        let halves = self.halves && sight.halves && self.pipelines.has(&holds.half_name(), 1);
         let mut all = self.items(&view, sight.origin, false, true);
         all.retain(|(_, source)| !self.hidden.contains(&source.entity));
         for (_, source) in &all {
@@ -932,6 +952,13 @@ impl Guest for Particles {
             for i in 0..3 {
                 (min[i], max[i]) = (min[i].min(source.min[i]), max[i].max(source.max[i]));
             }
+        }
+        let casts = shadows(&all, sight);
+        if !casts.is_empty() && !self.pipelines.has(SHADOW, 1) {
+            if self.pipelines.sealed {
+                return Err(Pipelines::missing("shadows"));
+            }
+            self.pipelines.for_shadows(gpu)?;
         }
         for (mut item, source) in all {
             offers.keeps_depth |= source.depth;
@@ -971,7 +998,7 @@ impl Guest for Particles {
             items.push(item);
         }
         let old = self.scene.take().map(|drawn| drawn.stage);
-        let stage = self.stages.prepare(gpu, graph, &self.store, &self.pictures, &eye, items, old)?;
+        let stage = self.stages.prepare(gpu, graph, &self.store, &self.pictures, &eye, items, casts, old)?;
         self.scene = Some(Drawn { stage, target: (name, sight.samples), holds });
         self.eye = Some(View { eye, camera: sight.camera, origin: sight.origin, size: sight.size });
         if offers.keeps_depth {
@@ -994,6 +1021,65 @@ impl Guest for Particles {
     }
     fn draw_half(&self, pass: &mut RenderPass<'_>, offer: usize) {
         let holds = self.scene.as_ref().map_or_else(Holds::default, |drawn| drawn.holds);
-        self.draw_item(&self.scene, Some(half_name(holds)), pass, offer);
+        self.draw_item(&self.scene, Some(&holds.half_name()), pass, offer);
     }
+    fn casters(&mut self, gpu: &Gpu) -> Result<Vec<Corners>> {
+        // Where they are depends on the tick that they have reached.
+        self.update(gpu)?;
+        let Some(now) = self.now else { return Ok(Vec::new()) };
+        let mut boxes = Vec::new();
+        for run in self.runs.iter().filter(|run| !run.track.flat && !run.streams.is_empty()) {
+            let baked = self.effects.get(&run.track.emitter.effect);
+            let Some(baked) = baked.filter(|baked| baked.sources.iter().any(BakedSource::casts)) else { continue };
+            if self.hidden.contains(&run.track.entity) {
+                continue;
+            }
+            let bounds = run.bounds(baked, now, self.tick, &[Walls::All], &|_| false);
+            for (i, source) in baked.sources.iter().enumerate() {
+                if source.casts() && run.shown(baked, i, now).0 > 0. {
+                    boxes.push(bounds[0][i]);
+                }
+            }
+        }
+        Ok(boxes)
+    }
+    fn cast(&self, pass: &mut RenderPass<'_>, light: usize) {
+        let Some(Drawn { stage, .. }) = &self.scene else { return };
+        for (i, cast) in stage.casts.iter().enumerate().filter(|(_, cast)| cast.light == light) {
+            let look = Look { shape: cast.item.shape, soft: false, solid: false };
+            let Some(pipeline) = self.pipelines.get(look, SHADOW, 1) else { continue };
+            pass.set_pipeline(pipeline);
+            if look.shape == Shape::Mesh {
+                pass.set_vertex_buffer(0, self.corners.slice(..));
+            }
+            stage.cast(pass, i);
+        }
+    }
+}
+
+/// What casts a shadow before which light of the picture, with the numbers that `cast.wgsl` reads.
+fn shadows(all: &[(Item, Source)], sight: &Sight) -> Vec<Cast> {
+    let mut casts = Vec::new();
+    for (light, view) in sight.lights.iter().enumerate() {
+        let into = view.camera.inverse();
+        let axis = |i: usize| into.axes[i];
+        let eye = into.apply(sight.camera.origin);
+        for (item, source) in all.iter().filter(|(_, source)| source.casts) {
+            if !view.sees(less(source.min, sight.origin), less(source.max, sight.origin)) {
+                continue;
+            }
+            let mut item = item.clone();
+            item.show.place = into.mul(&source.model).rows();
+            item.show.more = [
+                four(axis(0), 1. / view.half[0]),
+                four(axis(1), 1. / view.half[1]),
+                four(axis(2), f64::from(source.sides)),
+                [view.zero, view.per_metre, view.texel, view.near].map(|v| v as f32),
+                four(eye, f64::from(u8::from(view.parallel))),
+                [0.; 4],
+            ];
+            casts.push(Cast { item, light, capacity: source.capacity });
+        }
+    }
+    casts
 }

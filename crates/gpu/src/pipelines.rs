@@ -63,6 +63,8 @@ library![
     "include/seen.wgsl",
     "include/shine.wgsl",
     "include/sky.wgsl",
+    "include/smoke.wgsl",
+    "include/smoke_map.wgsl",
     "include/soft.wgsl",
     "include/spatial.wgsl",
     "include/std.wgsl",

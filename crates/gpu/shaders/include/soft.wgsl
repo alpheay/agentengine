@@ -80,6 +80,9 @@ fn soft_shadow(normal: vec3f) -> f32 {
         let near = soft_map(frame.shadow_near, vec2f(half_texel, 0.5 - half_texel), normal);
         shadow = mix(near, shadow, smoothstep(frame.shadow_split.x * 0.8, frame.shadow_split.x, depth));
     }
+    if SMOKE {
+        shadow *= sun_through(VERTEX);
+    }
     shadow = mix(shadow, 1.0, smoothstep(frame.shadow_fade.x, frame.shadow_fade.y, depth));
     return mix(1.0, shadow, frame.shadow_opacity);
 }

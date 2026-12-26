@@ -95,7 +95,7 @@ pub struct Tools {
 }
 
 impl Tools {
-    pub fn new(gpu: &Gpu, shaders: &Path) -> Result<Self> {
+    pub fn new(gpu: &Gpu, shaders: &Path, smoke: bool) -> Result<Self> {
         let entry = |binding, ty| BindGroupLayoutEntry { binding, visibility: ShaderStages::COMPUTE, ty, count: None };
         let buffer =
             |binding, ty| BindGroupLayoutEntry { visibility: ShaderStages::COMPUTE, ..buffer_entry(binding, ty) };
@@ -114,7 +114,10 @@ impl Tools {
             buffer(15, storage),
         ]);
         let map = |binding| read(binding, TextureSampleType::Depth, TextureViewDimension::D2);
-        let shadows = layout(&[map(0), entry(1, BindingType::Sampler(SamplerBindingType::Comparison)), map(3)]);
+        let smooth = |binding| read(binding, TextureSampleType::Float { filterable: true }, TextureViewDimension::D2);
+        let compare = entry(1, BindingType::Sampler(SamplerBindingType::Comparison));
+        let shadows = layout(&[map(0), compare, map(3), smooth(6), smooth(7)]);
+        let constants: &'static [_] = if smoke { &[("SMOKE", 1.)] } else { &[] };
         let (access, view_dimension) = (StorageTextureAccess::WriteOnly, TextureViewDimension::D3);
         let made = [
             buffer(0, BufferBindingType::Uniform),
@@ -138,7 +141,7 @@ impl Tools {
                     layout: Some(&layout),
                     module,
                     entry_point: Some(name),
-                    compilation_options: Default::default(),
+                    compilation_options: PipelineCompilationOptions { constants, ..Default::default() },
                     cache,
                 }))
             })?;
@@ -287,7 +290,8 @@ impl ScenePass {
             entries.push(BindGroupEntry { binding: 0, resource: BindingResource::Buffer(frame) });
             entries.push(BindGroupEntry { binding: 6, resource: BindingResource::Sampler(&self.samplers[2]) });
             let compare = BindGroupEntry { binding: 1, resource: BindingResource::Sampler(&self.compare) };
-            let shadows = [at(0, &self.shadow), compare, at(3, lamp)];
+            let [sun_smoke, lamp_smoke] = self.smoke.or(&self.white);
+            let shadows = [at(0, &self.shadow), compare, at(3, lamp), at(6, sun_smoke), at(7, lamp_smoke)];
             [(&tools.frame, &entries[..]), (&tools.shadows, &shadows)].map(|(layout, entries)| {
                 gpu.device.create_bind_group(&BindGroupDescriptor { label: Some("air"), layout, entries })
             })

@@ -21,10 +21,12 @@ pub(crate) struct Holds {
     pub light: bool,
     /// One can see its air, see `include/air.wgsl` there.
     pub air: bool,
+    /// Something in it has a shadow like smoke, see `include/smoke.wgsl` there.
+    pub smoke: bool,
 }
 impl Holds {
     fn constants(self) -> Vec<(&'static str, f64)> {
-        [(self.light, "SCENE_LIGHT"), (self.air, "AIR")]
+        [(self.light, "SCENE_LIGHT"), (self.air, "AIR"), (self.smoke, "SMOKE")]
             .into_iter()
             .filter(|(is, _)| *is)
             .map(|(_, name)| (name, 1.))
@@ -32,7 +34,19 @@ impl Holds {
     }
     /// The name of a target of this format.
     pub fn name(self, format: TextureFormat) -> String {
-        format!("{format:?}{}", if self.air { " in air" } else { "" })
+        format!("{format:?}{}", self.more())
+    }
+    /// The name of the target of [`Pipelines::for_half`].
+    pub fn half_name(self) -> String {
+        format!("{HALF}{}{}", if self.light { " of light" } else { "" }, self.more())
+    }
+    fn more(self) -> &'static str {
+        match (self.air, self.smoke) {
+            (false, false) => "",
+            (true, false) => " in air",
+            (false, true) => " with smoke",
+            (true, true) => " in air with smoke",
+        }
     }
 }
 /// Where particles of a flat game are drawn into.
@@ -48,6 +62,7 @@ type Key = (Look, String, u32);
 pub(crate) struct Pipelines {
     scene: Option<(GuestLayouts, ShaderModule, ShaderModule)>,
     flat: Option<ShaderModule>,
+    cast: Option<ShaderModule>,
     layout: BindGroupLayout,
     made: BTreeMap<Key, RenderPipeline>,
     pub sealed: bool,
@@ -71,16 +86,16 @@ const LOOKS: [Look; 8] = {
 
 impl Pipelines {
     pub fn new(layout: &BindGroupLayout) -> Self {
-        Self { scene: None, flat: None, layout: layout.clone(), made: BTreeMap::new(), sealed: false }
+        Self { scene: None, flat: None, cast: None, layout: layout.clone(), made: BTreeMap::new(), sealed: false }
     }
     /// Everything that a scene can need with this number of samples, of this kind.
     pub fn for_scene(&mut self, gpu: &Gpu, layouts: GuestLayouts, samples: u32, holds: Holds) -> Result<()> {
         if self.scene.as_ref().is_none_or(|(old, ..)| old.frame != layouts.frame) {
-            let hard = module(gpu, "particles in a scene", &["draw.wgsl", "scene.wgsl", "hard.wgsl"])?;
-            let soft =
-                module(gpu, "soft particles in a scene", &["draw.wgsl", "scene.wgsl", "near.wgsl", "soft.wgsl"])?;
+            let hard = module(gpu, "particles in a scene", &["draw.wgsl", "eye.wgsl", "scene.wgsl", "hard.wgsl"])?;
+            let files = ["draw.wgsl", "eye.wgsl", "scene.wgsl", "near.wgsl", "soft.wgsl"];
+            let soft = module(gpu, "soft particles in a scene", &files)?;
             self.scene = Some((layouts, hard, soft));
-            self.made.retain(|key, _| key.1.starts_with("flat"));
+            self.made.retain(|key, _| key.1.starts_with("flat") || key.1 == SHADOW);
         }
         let Some((layouts, hard, soft)) = &self.scene else { return Ok(()) };
         let depth = |solid: bool| DepthStencilState {
@@ -114,21 +129,45 @@ impl Pipelines {
     }
     /// What draws soft particles at half size.
     pub fn for_half(&mut self, gpu: &Gpu, holds: Holds) -> Result<()> {
-        let name = half_name(holds);
-        let Some((layouts, ..)) = self.scene.as_ref().filter(|_| !self.has(name, 1)) else { return Ok(()) };
-        let files = ["draw.wgsl", "scene.wgsl", "near.wgsl", "half.wgsl"];
+        let name = holds.half_name();
+        let Some((layouts, ..)) = self.scene.as_ref().filter(|_| !self.has(&name, 1)) else { return Ok(()) };
+        let files = ["draw.wgsl", "eye.wgsl", "scene.wgsl", "near.wgsl", "half.wgsl"];
         let module = module(gpu, "particles at half size", &files)?;
         let groups = [&layouts.frame, &self.layout, &layouts.light, &layouts.scene].map(Some);
         let made = pipeline(gpu, &module, &groups, BIG, Renderer::GUEST_HALF, 1, None, holds)?;
-        self.made.insert((BIG, name.into(), 1), made);
+        self.made.insert((BIG, name, 1), made);
         Ok(())
     }
     fn flat_module(&mut self, gpu: &Gpu) -> Result<ShaderModule> {
         if let Some(module) = &self.flat {
             return Ok(module.clone());
         }
-        let made = module(gpu, "flat particles", &["draw.wgsl", "flat.wgsl", "hard.wgsl"])?;
+        let made = module(gpu, "flat particles", &["draw.wgsl", "eye.wgsl", "flat.wgsl", "hard.wgsl"])?;
         Ok(self.flat.insert(made).clone())
+    }
+    /// What draws the shadows, see `cast.wgsl`.
+    pub fn for_shadows(&mut self, gpu: &Gpu) -> Result<()> {
+        if self.has(SHADOW, 1) {
+            return Ok(());
+        }
+        let module = match &self.cast {
+            Some(module) => module.clone(),
+            None => {
+                self.cast.insert(module(gpu, "shadows of particles", &["draw.wgsl", "cast.wgsl", "hard.wgsl"])?).clone()
+            }
+        };
+        let add = BlendComponent { src_factor: BlendFactor::One, dst_factor: BlendFactor::One, ..Default::default() };
+        let target = ColorTargetState {
+            format: Renderer::GUEST_SMOKE,
+            blend: Some(BlendState { color: add, alpha: add }),
+            write_mask: ColorWrites::ALL,
+        };
+        for look in LOOKS.into_iter().filter(|look| !look.soft && !look.solid) {
+            let (groups, targets) = ([None, Some(&self.layout)], [Some(target.clone())]);
+            let made = pipeline_into(gpu, &module, &groups, look, ("fs_cast", &targets), 1, None, Holds::default())?;
+            self.made.insert((look, SHADOW.to_owned(), 1), made);
+        }
+        Ok(())
     }
     pub fn for_flat(&mut self, gpu: &Gpu, target: FlatTarget) -> Result<()> {
         let module = &self.flat_module(gpu)?;
@@ -187,19 +226,13 @@ impl Pipelines {
     }
     pub fn missing(what: &str) -> Fault {
         Fault::new(format!("The pipelines of the particles for {what} are not ready"))
-            .fix("Call `Particles::for_scene`, `for_light` or `for_flat` with this number of samples while loading")
+            .fix("Call `Particles::for_scene`, `for_light` or `for_flat` with this number of samples while loading, after the effects were added")
     }
 }
-/// The name of the target of [`Pipelines::for_half`], and all that is drawn there.
+/// How the names of all targets at half size begin.
 const HALF: &str = "half";
-pub(crate) fn half_name(holds: Holds) -> &'static str {
-    match holds {
-        Holds { light: false, air: false } => HALF,
-        Holds { light: true, air: false } => "half of light",
-        Holds { light: false, air: true } => "half in air",
-        Holds { light: true, air: true } => "half of light in air",
-    }
-}
+/// The name of the target of [`Pipelines::for_shadows`].
+pub(crate) const SHADOW: &str = "shadow";
 pub(crate) const BIG: Look = Look { shape: Shape::Quad, soft: true, solid: false };
 /// The name of the target of [`Pipelines::for_flat_lit`].
 pub(crate) const FLAT_LIT: &str = "flat with lamps";

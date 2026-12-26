@@ -22,6 +22,8 @@ pub(crate) struct Model {
     pub surface: u32,
     /// From the middle to the outermost corner.
     pub radius: f32,
+    /// A ray goes through it twice.
+    pub closed: bool,
 }
 
 #[derive(Default)]
@@ -86,9 +88,15 @@ impl Models {
             self.surfaces.extend(places(at).map(|p| [p.x, p.y, p.z, 0.]));
         }
         let radius = corners.iter().map(|c| Vec3::from(c.position).length()).fold(0., f64::max) as f32;
+        // The sides of something closed face all ways, and together none.
+        let ways: Vec3 = triangles.iter().fold(Vec3::ZERO, |sum, t| {
+            let normal = t.iter().fold(Vec3::ZERO, |sum, c| sum + Vec3::from(c.normal)).normalized();
+            sum + normal * area(t)
+        });
+        let closed = ways.length() < 0.2 * whole;
         self.corners.extend(corners);
         let vertices = first..self.corners.len() as u32;
-        self.names.insert(name.into(), Model { vertices, surface, radius });
+        self.names.insert(name.into(), Model { vertices, surface, radius, closed });
     }
     pub const PICKS: u32 = PICKS as u32;
 }
@@ -173,6 +181,7 @@ mod tests {
         assert_eq!((picks.len(), on_large), (PICKS, PICKS * 4 / 5));
         let all = Models::new();
         assert_eq!(all.names["ball"].vertices.len(), 8 * 16 * 3);
+        assert_eq!(["quad", "cube", "ball", "shard"].map(|name| all.names[name].closed), [false, true, true, true]);
         assert!(all.corners.iter().all(|c| (Vec3::from(c.normal).length() - 1.).abs() < 1e-3));
     }
 }

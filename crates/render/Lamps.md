@@ -54,6 +54,9 @@ if that is more. The largest in the picture come first and the last of them fade
 - `redraws` limits the maps per picture that are only late. The largest and those that waited
   longest go first. A lamp shows the old shadow from its old place meanwhile, never a torn one.
   `Quality::exact` turns the limit off.
+- Smoke of a `Guest` draws no map again. With `Environment::guest_shadows` it goes into a second atlas with half of the
+  texels each way, which is drawn anew for each picture, only for the faces that it reaches. While there is any,
+  half of `redraws` is for it. The largest lamps come first, and the last of them fade.
 - Two views, and two pictures in one submission, have an atlas each. It takes 32 MB at 4096.
 - `finish_loading` needs no lamp in the scene: all pipelines for shadows are always there.
 
