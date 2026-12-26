@@ -149,12 +149,12 @@ fn lit_color(color: vec3f, normal: vec3f, point: vec3f, glow: vec3f, inside: f32
 // only shines adds little in light on a bright ground where in sRGB it adds a lot. So a strong one gets more, up to six
 // times white, and the curve takes care of the rest. A weak one stays as faint as it is at night.
 fn into_scene(color: vec4f, shines: bool) -> vec4f {
-    if SCENE_LIGHT && !shines {
-        let held = light_to_scene(srgb_to_linear(max(color.rgb, vec3f(0.0)) / max(color.a, 1e-6)));
-        let covers = scene_alpha(color.a, held);
-        return vec4f(held * covers, covers);
-    }
     if SCENE_LIGHT {
+        if !shines {
+            let held = light_to_scene(srgb_to_linear(max(color.rgb, vec3f(0.0)) / max(color.a, 1e-6)));
+            let covers = scene_alpha(color.a, held);
+            return vec4f(held * covers, covers);
+        }
         let strength = max(max(color.r, color.g), max(color.b, color.a));
         if strength <= 0.0 {
             return vec4f(0.0);
