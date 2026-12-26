@@ -52,6 +52,8 @@ pub(crate) struct Stages {
 pub(crate) struct Drawn {
     pub stage: Stage,
     pub target: (String, u32),
+    /// See `Sight::light` of the renderer.
+    pub light: bool,
 }
 
 /// The buffers of one picture. Another picture of the same submission has its own.

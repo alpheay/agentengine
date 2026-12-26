@@ -137,7 +137,7 @@ fn mirrored(normal: vec3f) -> vec4f {
             let gap = found.z - at.z;
             let edge = smoothstep(vec2f(0.0), vec2f(0.08), uv) * smoothstep(vec2f(0.0), vec2f(0.08), 1.0 - uv);
             let sure = (1.0 - smoothstep(0.5, 1.0, gap / (away - before + 0.3))) * edge.x * edge.y;
-            return vec4f(srgb_to_linear(scene_color(uv).rgb), sure);
+            return vec4f(scene_light(uv), sure);
         }
         before = away;
     }
@@ -195,7 +195,7 @@ fn fs(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
         ground = view_position(vec4f(uv / frame.pixel, max(other, 1e-7), 1.0));
         thick = distance(ground, VERTEX);
     }
-    let under = srgb_to_linear(scene_color(uv).rgb);
+    let under = scene_light(uv);
 
     // Half of the light is left after `clear` metres. Little of the way is seen from the side.
     var hides = 1.0 - exp2(-thick / m.clear);
@@ -253,7 +253,7 @@ fn fs(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     }
     // It ends softly where the ground comes out of it.
     let edge = select(saturate(deep / 0.04), 1.0, below);
-    color = mix(srgb_to_linear(scene_color(SCREEN_UV).rgb), color, edge);
+    color = mix(scene_light(SCREEN_UV), color, edge);
     if m.round != 0u && length(in.sheet / m.extent) > 1.0 {
         discard;
     }

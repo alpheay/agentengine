@@ -84,10 +84,16 @@ fn soft_shadow(normal: vec3f) -> f32 {
     return mix(1.0, shadow, frame.shadow_opacity);
 }
 
-// Straight up to 0.7, then slower and slower towards 1.
+// Straight up to 0.7, then slower and slower towards 1. In the range of the scene the curve of the lens does it.
 fn shoulder(color: vec3f) -> vec3f {
-    let over = max(color - 0.7, vec3f(0.0));
-    return min(color, vec3f(0.7)) + over / (1.0 + over / 0.3);
+    if SCENE_LIGHT {
+        return color;
+    }
+    return soft_end(color);
+}
+// The brightest highlight of the sun. Much more than what a curve shows as white only makes hard edges.
+fn most_shine() -> vec3f {
+    return vec3f(select(4.0, 16.0, SCENE_LIGHT));
 }
 
 // What a material shines by itself, for `soft_lit`. Without this `lit` would add it too.
@@ -103,7 +109,7 @@ fn soft_surface(glow: vec3f) -> SurfaceLight {
     let up = dot(normalize(NORMAL), frame.view[1].xyz);
     AO *= 0.72 + 0.28 * up;
     let front = select(-normalize(NORMAL), normalize(NORMAL), FRONT_FACING);
-    let albedo = srgb_to_linear(max(ALBEDO, vec3f(0.0)));
+    let albedo = srgb_to_linear(sound_color(ALBEDO));
     // Metal only mirrors, and in an empty scene there is little to mirror. Keep its own colour visible.
     var out = lit_surface();
     var calm = surface_seen(out) + albedo * (METALLIC * AO * (0.16 + 0.12 * up));
@@ -131,7 +137,7 @@ fn soft_surface(glow: vec3f) -> SurfaceLight {
     if OCCLUDED != 0u {
         dark = albedo * (METALLIC * AO * (0.16 + 0.12 * up) * (1.0 - SEEN));
     }
-    var direct = sun.diffuse * albedo * (1.0 - METALLIC) + min(sun.specular, vec3f(4.0));
+    var direct = sun.diffuse * albedo * (1.0 - METALLIC) + min(sun.specular, most_shine());
     var own = glow;
     if FOG && frame.fog > 0.0 {
         let clear = 1.0 - fog_at(VERTEX).a;
@@ -141,7 +147,7 @@ fn soft_surface(glow: vec3f) -> SurfaceLight {
     out.color = shoulder(calm + direct - dark) + own;
     out.sun = vec3f(0.0);
     out.diffuse += sun.diffuse;
-    out.specular += min(sun.specular, vec3f(4.0));
+    out.specular += min(sun.specular, most_shine());
     out.emission += glow;
     return out;
 }

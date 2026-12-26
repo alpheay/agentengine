@@ -7,7 +7,7 @@ use std::path::Path;
 use std::process::Command;
 
 /// The engine and what is built into it.
-const ENGINE: [(&str, &str); 7] = [
+const ENGINE: [(&str, &str); 9] = [
     ("Agent Engine", include_str!("../../../../LICENSE-MIT")),
     ("Godot Engine, parts of which are adapted here", include_str!("../../../canvas/GODOT-LICENSE.txt")),
     (
@@ -19,6 +19,11 @@ const ENGINE: [(&str, &str); 7] = [
     ("The font Inter", include_str!("../../../canvas/fonts/inter-license.txt")),
     ("The font Space Grotesk", include_str!("../../../canvas/fonts/space-grotesk-license.txt")),
     ("The font DejaVu Sans", include_str!("../../../canvas/assets/DejaVu-LICENSE")),
+    ("Minimal AgX, a curve for bright light, after AgX by Troy Sobotka", include_str!("../../../gpu/AGX-LICENSE.txt")),
+    (
+        "Khronos PBR Neutral Tone Mapper, copyright The Khronos Group Inc., changed: a step that darkens is left out",
+        include_str!("../../../../LICENSE-APACHE"),
+    ),
 ];
 
 /// The text for the game in this folder, and how many packages it names.

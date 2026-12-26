@@ -2,6 +2,9 @@
 fn fogged(color: vec3f, point: vec3f, adds: bool) -> vec3f {
     return color;
 }
+fn into_scene(color: vec4f) -> vec4f {
+    return color;
+}
 fn lamps_at(point: vec3f, normal: vec3f) -> vec3f {
     return vec3f(0.0);
 }

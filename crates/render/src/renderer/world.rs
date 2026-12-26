@@ -67,6 +67,9 @@ pub struct Frame {
     pub fog_east: [f32; 4],
     pub fog_south: [f32; 4],
     pub ambient_along: [[f32; 4]; 3],
+    pub exposure: f32,
+    pub tone: u32,
+    pub rest: [f32; 2],
 }
 
 #[derive(Clone, Copy, Pod, Zeroable, Default)]

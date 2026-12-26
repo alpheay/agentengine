@@ -71,7 +71,12 @@ fn darkness(pixel: vec2i, center: vec3f, first: i32, share: i32, count: i32, tur
 // Fog hides corners too.
 fn shade(dark: f32, center: vec3f) -> vec4f {
     let clear = 1.0 - select(0.0, fog_at(center).a, frame.fog > 0.0);
-    return vec4f(0.02, 0.02, 0.05, dark * clear);
+    const COLOR_OF_IT = vec3f(0.02, 0.02, 0.05);
+    if SCENE_LIGHT {
+        let held = light_to_scene(srgb_to_linear(COLOR_OF_IT));
+        return vec4f(held, scene_alpha(dark * clear, held));
+    }
+    return vec4f(COLOR_OF_IT, dark * clear);
 }
 
 // The darkness, and the plane that it lies on: depth is linear in the picture, so a step to the side and one down are

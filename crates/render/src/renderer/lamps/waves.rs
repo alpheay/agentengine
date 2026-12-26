@@ -36,7 +36,7 @@ fn reads(
     calls(&function.body, &mut called);
     called.into_iter().any(|f| known.insert(f) && reads(module, &module.functions[f], frame, time, known))
 }
-fn calls(block: &Block, out: &mut Vec<Handle<Function>>) {
+pub fn calls(block: &Block, out: &mut Vec<Handle<Function>>) {
     for statement in block {
         match statement {
             Statement::Call { function, .. } => out.push(*function),

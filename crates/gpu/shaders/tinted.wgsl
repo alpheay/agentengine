@@ -11,7 +11,7 @@ fn behind(uv: vec2f, away: vec2f, depth: f32) -> vec4f {
     if any(at != saturate(at)) || scene_depth(at).r > depth {
         return vec4f(0.0);
     }
-    return vec4f(srgb_to_linear(scene_color(at).rgb), 1.0);
+    return vec4f(scene_light(at), 1.0);
 }
 
 @fragment
@@ -24,7 +24,8 @@ fn fs(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     var out = soft_surface(vec3f(0.0));
     let color = surface_exit(out).rgb;
     let rim = pow(1.0 - saturate(dot(NORMAL, VIEW)), 3.0);
-    let shine = saturate(max(color.r, max(color.g, color.b)) - 0.75) * 2.0;
+    let bright = shown_color(color);
+    let shine = saturate(max(bright.r, max(bright.g, bright.b)) - 0.75) * 2.0;
     let seen = saturate(alpha + rim * 0.35 + shine);
 
     let shape = vec2f(frame.clip[0].x, frame.clip[1].y) * vec2f(0.5, -0.5);
@@ -38,13 +39,13 @@ fn fs(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
         }
     }
     if sum.a == 0.0 {
-        sum = vec4f(srgb_to_linear(scene_color(SCREEN_UV).rgb), 1.0);
+        sum = vec4f(scene_light(SCREEN_UV), 1.0);
     }
     // Light that goes through takes the color of the glass, more of it where the glass is less clear.
     let paint = srgb_to_linear(ALBEDO);
     let through = sum.rgb / sum.a * mix(vec3f(1.0), paint / max(max(paint.r, max(paint.g, paint.b)), 1e-3),
                                         saturate(0.35 + alpha));
-    out.color = mix(through, srgb_to_linear(color), seen);
+    out.color = mix(through, scene_to_light(color), seen);
     out.alpha = 1.0;
     return surface_exit(out);
 }

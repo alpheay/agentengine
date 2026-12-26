@@ -1,7 +1,7 @@
 //! Shaders with their fixed pipeline state, and the parameters of all materials
 //! packed into one storage buffer per shader.
 use super::batch::Batch;
-use crate::{Blend, Cull, Depth, Format, Pixels, ShaderState, Texture as Image, TextureKind, Uniform};
+use crate::{Blend, Cull, Depth, Format, Pixels, Range, ShaderState, Texture as Image, TextureKind, Uniform};
 use agentengine_core::{Fault, Result, jobs};
 use agentengine_gpu::{Entry, Gpu, Pipeline, Pipelines, Stage, wgpu::*};
 use bytemuck::{Pod, Zeroable};
@@ -16,8 +16,24 @@ pub const SHADOW: TextureFormat = TextureFormat::Depth16Unorm;
 /// Color and coverage of what is drawn at half size.
 pub const HALF: TextureFormat = TextureFormat::Rgba16Float;
 pub const OUTPUT: TextureFormat = TextureFormat::Rgba8Unorm;
+/// What a scene in [`Range::Scene`] is drawn in, and the same with a background that one can see through.
+pub const LIGHT: TextureFormat = TextureFormat::Rg11b10Ufloat;
+pub const CLEAR_LIGHT: TextureFormat = TextureFormat::Rgba16Float;
 pub fn screen(env: &crate::Environment) -> TextureFormat {
-    if env.background.to_array()[3] < 1.0 { OUTPUT } else { SCREEN }
+    match (env.range, env.background.to_array()[3] < 1.0) {
+        (Range::Display, false) => SCREEN,
+        (Range::Display, true) => OUTPUT,
+        (Range::Scene { .. }, false) => LIGHT,
+        (Range::Scene { .. }, true) => CLEAR_LIGHT,
+    }
+}
+/// Whether a target holds light instead of colors, see `include/range.wgsl`.
+pub fn holds_light(format: TextureFormat) -> bool {
+    matches!(format, LIGHT | CLEAR_LIGHT)
+}
+/// Whether its alpha tells where nothing is.
+pub fn is_clear(format: TextureFormat) -> bool {
+    matches!(format, OUTPUT | CLEAR_LIGHT)
 }
 type TargetKey = (u32, TextureFormat, Extra);
 
@@ -69,7 +85,7 @@ pub struct Kind {
     /// the value that all members have in common.
     constants: Vec<(String, f64)>,
     pub state: ShaderState,
-    module: std::sync::Arc<naga::Module>,
+    pub module: std::sync::Arc<naga::Module>,
     info: std::sync::Arc<naga::valid::ModuleInfo>,
     shader: ShaderModule,
     /// The struct behind `materials`, if the shader has parameters.
@@ -87,7 +103,7 @@ pub struct Kind {
 }
 
 impl Kind {
-    fn new(gpu: &Gpu, folder: &Path, name: &str, registered: Option<&crate::Shader>) -> Result<Self> {
+    pub(super) fn new(gpu: &Gpu, folder: &Path, name: &str, registered: Option<&crate::Shader>) -> Result<Self> {
         let path = folder.join(name).with_extension("wgsl");
         let fault = |cause: &str| Fault::new(cause).at(path.display().to_string(), 0);
         let loaded;
@@ -845,7 +861,12 @@ impl Materials {
             vertex: "vs",
             buffers: 0,
             pixel: "fs",
-            fragment: if format == OUTPUT { &[OUTPUT] } else { &[SCREEN] },
+            fragment: match format {
+                OUTPUT => &[OUTPUT],
+                LIGHT => &[LIGHT],
+                CLEAR_LIGHT => &[CLEAR_LIGHT],
+                _ => &[SCREEN],
+            },
             clips: false,
             blend: None,
             cull: None,
@@ -858,8 +879,12 @@ impl Materials {
             let part = |src_factor| BlendComponent { src_factor, dst_factor: dest, operation: BlendOperation::Add };
             Some(BlendState { color: part(BlendFactor::SrcAlpha), alpha: part(alpha) })
         };
+        let light = holds_light(format);
         for kind in &kinds {
             let s = &kind.state;
+            if light {
+                super::range::check(kind)?;
+            }
             let mut used = vec![Some(&layouts.frame), Some(&kind.layout), Some(&layouts.light)];
             if s.early {
                 used.push(Some(&layouts.early));
@@ -872,6 +897,7 @@ impl Materials {
                     constants.push((name.to_owned(), value));
                 }
             };
+            tell(light, "SCENE_LIGHT", 1.);
             tell(extra.sides, "SKY_SIDES", 1.);
             tell(extra.occlusion, "OCCLUDED", if s.pass == crate::Pass::Opaque { 1. } else { 2. });
             let has = |entry: &str| kind.module.entry_points.iter().any(|e| e.name == entry);
@@ -901,8 +927,11 @@ impl Materials {
                 crate::Pass::Post => {
                     let used = [Some(&layouts.frame), Some(&kind.layout), None, Some(&layouts.early)];
                     let mut constants = kind.constants.clone();
-                    if format == OUTPUT {
+                    if is_clear(format) {
                         constants.push(("PRESERVE_ALPHA".to_owned(), 1.));
+                    }
+                    if light {
+                        constants.extend(["SCENE_LIGHT", "AFTER_CURVE"].map(|name| (name.to_owned(), 1.)));
                     }
                     let lens = Recipe { layout: layout(&used), fragment: &[OUTPUT], constants, ..screen.clone() };
                     if s.early {
@@ -998,6 +1027,7 @@ impl Materials {
                 blend: Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING),
                 depth: Some(depth_state(DEPTH, false, false)),
                 samples,
+                constants: if light { vec![("SCENE_LIGHT".into(), 1.)] } else { vec![] },
                 ..screen.clone()
             };
             add("upsample".into(), "upsample", over)?;
@@ -1009,6 +1039,7 @@ impl Materials {
             ] {
                 let fixed = layout(&[Some(group)]).raw;
                 let path = shaders.join(name.split(' ').next().unwrap_or(name)).with_extension("wgsl");
+                let constants: &[_] = if light && name == "halo" { &[("SCENE_LIGHT", 1.)] } else { &[] };
                 let entry = match name {
                     "copy_depth" if samples == 1 => "fs_single",
                     "halo next" => "fs_next",
@@ -1030,7 +1061,7 @@ impl Materials {
                         fragment: Some(FragmentState {
                             module,
                             entry_point: Some(entry),
-                            compilation_options: Default::default(),
+                            compilation_options: PipelineCompilationOptions { constants, ..Default::default() },
                             targets: &[Some(format.into())],
                         }),
                         multiview_mask: None,
@@ -1457,6 +1488,10 @@ impl Programs {
         self.occlusion = self.occlusion.take().or(compiled.occlusion);
         self.smooth = self.smooth.take().or(compiled.smooth);
     }
+    /// Whether a view in the range of the scene has its pipelines.
+    pub fn hold_light(&self, samples: u32) -> bool {
+        self.loaded.keys().any(|(count, format, _)| *count == samples && holds_light(*format))
+    }
     pub fn count(&self) -> usize {
         let tools = 4 * usize::from(self.occlusion.is_some()) + 4 * usize::from(self.smooth.is_some());
         let targets = self.loaded.values().map(|m| {
@@ -1574,9 +1609,9 @@ impl Programs {
     /// Whether pipelines can still be made. In play a target must be there already.
     fn open(&self, key: TargetKey) -> Result<bool> {
         if self.sealed && !self.loaded.contains_key(&key) {
-            return Err(Fault::new("Unloaded sample count, smoothing, occlusion or background alpha mode in play")
+            return Err(Fault::new("Unloaded sample count, smoothing, occlusion, range or background alpha mode in play")
                 .fix(
-                    "Give each Quality and each View with occlusion or a see-through background that the game shows to \
+                    "Give each Quality and each View with occlusion, a tone or a see-through background that the game shows to \
                  Renderer::preload_with, together with a scene that has their materials, before finish_loading.",
                 ));
         }

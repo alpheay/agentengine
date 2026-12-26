@@ -1327,9 +1327,9 @@ mod tests {
         assert!(thin.mismatches(&thick).unwrap() > 0);
     }
 
-    /// A sky can ask for both, and what the player wants comes first.
+    /// A sky can ask for all of them, and for the edges what the player wants comes first.
     #[test]
-    fn occlusion_and_smoothing_come_from_the_sky() {
+    fn occlusion_smoothing_and_a_tone_come_from_the_sky() {
         let mut host = host("boxes");
         let sky = host.session.state.game.world.spawn("sky");
         let mut seen = |wanted: Sky, player| {
@@ -1345,6 +1345,8 @@ mod tests {
         assert!(apart(best(), None) > 0);
         assert_eq!(apart(best(), Some(Smoothing::Samples)), 0);
         assert!(apart(day(), Some(Smoothing::Soft)) > 100);
+        let toned = [crate::Tone::Neutral, crate::Tone::Agx].map(|tone| apart(Sky { tone: Some(tone), ..day() }, None));
+        assert!(toned[0] > 100 && toned[1] > 10_000, "{toned:?}");
         assert_eq!(apart(day(), None), 0);
     }
 

@@ -95,7 +95,7 @@ pub use freeze::Freeze;
 pub use game::{Game, Mouse, Place, Settings, Sound, Spot, Start, Step};
 pub use grip::{Gamepad, Grip};
 pub use look::{Camera, Detail, Finish, Flash, Hidden, Layer, LayerBy, Light, Look, Mapping, Material, Mesh, Mood};
-pub use look::{Sky, Smoothing, Vary, types};
+pub use look::{Sky, Smoothing, Tone, Vary, types};
 pub use pages::{Pages, Preference};
 pub use play::Play;
 pub use player::Preferences;

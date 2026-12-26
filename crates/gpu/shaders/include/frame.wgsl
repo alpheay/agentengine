@@ -1,5 +1,7 @@
 // What all draws of one pass share: group 0.
 #include "std.wgsl"
+#include "range.wgsl"
+#include "tone.wgsl"
 
 struct Frame {
     // View space looks along -z. The shaders' own projection has z from 1 at the
@@ -54,6 +56,9 @@ struct Frame {
     fog_east: vec4f,
     fog_south: vec4f,
     ambient_along: mat3x4f,
+    // In the range of the scene: what light is multiplied with, and the number of the curve in `tone.wgsl`.
+    exposure: f32,
+    tone: u32,
 }
 
 struct Light {
@@ -141,11 +146,41 @@ struct Instance {
 @group(3) @binding(0) var scene_color_texture: texture_2d<f32>;
 @group(3) @binding(1) var scene_depth_texture: texture_2d<f32>;
 
+// What a target of the scene holds for light, and the light behind that, see `range.wgsl`.
+fn light_to_scene(light: vec3f) -> vec3f {
+    if SCENE_LIGHT {
+        return clamp(light * frame.exposure, vec3f(0.0), vec3f(MOST_LIGHT));
+    }
+    return linear_to_srgb(light);
+}
+fn scene_to_light(held: vec3f) -> vec3f {
+    if SCENE_LIGHT {
+        return held / frame.exposure;
+    }
+    return srgb_to_linear(held);
+}
+
+// For the last step of a picture, which gets colors and no light.
+override AFTER_CURVE: bool = false;
+
 // The solid scene behind a transparent surface, one texel of its only level.
 // Godot's OpenGL renderer makes such a copy, so a reflection in rough
 // water is broken up by the waves and never blurred.
+//
+// It is sRGB in both ranges, so `srgb_to_linear` gives its light. In the range of the scene that goes on above 1.
 fn scene_color(uv: vec2f) -> vec4f {
-    return textureSampleLevel(scene_color_texture, nearest_clamp, uv, 0.0);
+    let held = textureSampleLevel(scene_color_texture, nearest_clamp, uv, 0.0);
+    if SCENE_LIGHT {
+        if AFTER_CURVE {
+            return vec4f(tone_held(held, frame.tone), held.a);
+        }
+        return vec4f(linear_to_srgb(scene_to_light(held.rgb)), held.a);
+    }
+    return held;
+}
+// The same as light.
+fn scene_light(uv: vec2f) -> vec3f {
+    return scene_to_light(textureSampleLevel(scene_color_texture, nearest_clamp, uv, 0.0).rgb);
 }
 fn scene_depth(uv: vec2f) -> vec4f {
     let at = clamp(vec2i(floor(uv * frame.viewport)), vec2i(0), vec2i(frame.viewport) - 1);

@@ -1,5 +1,6 @@
 //! pass=screen
 // What shines, alone and blurred, for the halo of `grade.wgsl`. Each level has half the size of the one before.
+#include "include/range.wgsl"
 #include "include/shine.wgsl"
 @group(0) @binding(0) var source: texture_2d<f32>;
 @group(0) @binding(1) var smooth_clamp: sampler;
@@ -19,7 +20,7 @@ fn fs(@builtin(position) at: vec4f) -> @location(0) vec4f {
     var sum = vec3f(0.0);
     for (var i = 0; i < 16; i++) {
         let step = vec2i(i & 3, i >> 2u);
-        let color = textureLoad(source, clamp(last - abs(last - abs(start + step)), vec2i(0), last), 0).rgb;
+        let color = shown_color(textureLoad(source, clamp(last - abs(last - abs(start + step)), vec2i(0), last), 0).rgb);
         sum += color * shine(color) * weights[step.x] * weights[step.y];
     }
     return vec4f(sum, 1.0);

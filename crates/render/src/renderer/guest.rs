@@ -94,6 +94,9 @@ pub struct Sight<'a> {
     pub clip: [[f32; 4]; 4],
     pub size: [u32; 2],
     pub format: TextureFormat,
+    /// Whether that holds light and no colors, see [`Range`](crate::Range). A shader of the guest says so with the
+    /// constant `SCENE_LIGHT` of `include/range.wgsl`.
+    pub light: bool,
     pub samples: u32,
     /// The distance in front of which nothing is drawn.
     pub near: f64,
@@ -164,6 +167,11 @@ impl super::Renderer {
     }
     /// The formats that a scene can be drawn in: usually, and with a background that is transparent.
     pub const GUEST_FORMATS: [TextureFormat; 2] = [materials::SCREEN, materials::OUTPUT];
+    /// The same for scenes that hold light, see [`Sight::light`].
+    pub const GUEST_LIGHT: [TextureFormat; 2] = [materials::LIGHT, materials::CLEAR_LIGHT];
+    pub const fn guest_formats(light: bool) -> [TextureFormat; 2] {
+        if light { Self::GUEST_LIGHT } else { Self::GUEST_FORMATS }
+    }
     /// The format of what is drawn at half size.
     pub const GUEST_HALF: TextureFormat = materials::HALF;
     /// How a depth buffer of a scene is stored.
@@ -190,12 +198,14 @@ impl<'a> Visit<'a> {
         halves: bool,
     ) -> Result<Self> {
         let Some(guest) = guest else { return Ok(Self::default()) };
+        let format = materials::screen(&pass.batch.environment);
         let sight = Sight {
             origin: pass.batch.origin,
             camera: view.pose,
             clip,
             size: [pass.width, pass.height],
-            format: materials::screen(&pass.batch.environment),
+            format,
+            light: materials::holds_light(format),
             samples: pass.quality.samples,
             near: view.near,
             depth: &pass.behind_depth,

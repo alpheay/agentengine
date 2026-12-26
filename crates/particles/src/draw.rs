@@ -52,8 +52,8 @@ impl Pipelines {
     pub fn new(layout: &BindGroupLayout) -> Self {
         Self { scene: None, flat: None, layout: layout.clone(), made: BTreeMap::new(), sealed: false }
     }
-    /// Everything that a scene can need with this number of samples.
-    pub fn for_scene(&mut self, gpu: &Gpu, layouts: GuestLayouts, samples: u32) -> Result<()> {
+    /// Everything that a scene can need with this number of samples, in one of the two ranges.
+    pub fn for_scene(&mut self, gpu: &Gpu, layouts: GuestLayouts, samples: u32, light: bool) -> Result<()> {
         if self.scene.as_ref().is_none_or(|(old, ..)| old.frame != layouts.frame) {
             let hard = module(gpu, "particles in a scene", &["draw.wgsl", "scene.wgsl", "hard.wgsl"])?;
             let soft =
@@ -70,7 +70,7 @@ impl Pipelines {
             bias: Default::default(),
         };
         let mut wanted = Vec::new();
-        for format in Renderer::GUEST_FORMATS {
+        for format in Renderer::guest_formats(light) {
             for look in LOOKS {
                 let key = (look, format!("{format:?}"), samples);
                 if !self.made.contains_key(&key) {
@@ -84,7 +84,7 @@ impl Pipelines {
                 groups.push(Some(&layouts.scene));
             }
             let module = if look.soft { soft } else { hard };
-            pipeline(gpu, module, &groups, *look, *format, *samples, Some(depth(look.solid)))
+            pipeline(gpu, module, &groups, *look, *format, *samples, Some(depth(look.solid)), light)
         });
         for ((key, _), pipeline) in wanted.into_iter().zip(made) {
             self.made.insert(key, pipeline?);
@@ -92,13 +92,14 @@ impl Pipelines {
         Ok(())
     }
     /// What draws soft particles at half size.
-    pub fn for_half(&mut self, gpu: &Gpu) -> Result<()> {
-        let Some((layouts, ..)) = self.scene.as_ref().filter(|_| !self.has(HALF, 1)) else { return Ok(()) };
+    pub fn for_half(&mut self, gpu: &Gpu, light: bool) -> Result<()> {
+        let name = half_name(light);
+        let Some((layouts, ..)) = self.scene.as_ref().filter(|_| !self.has(name, 1)) else { return Ok(()) };
         let files = ["draw.wgsl", "scene.wgsl", "near.wgsl", "half.wgsl"];
         let module = module(gpu, "particles at half size", &files)?;
         let groups = [&layouts.frame, &self.layout, &layouts.light, &layouts.scene].map(Some);
-        let made = pipeline(gpu, &module, &groups, BIG, Renderer::GUEST_HALF, 1, None)?;
-        self.made.insert((BIG, HALF.into(), 1), made);
+        let made = pipeline(gpu, &module, &groups, BIG, Renderer::GUEST_HALF, 1, None, light)?;
+        self.made.insert((BIG, name.into(), 1), made);
         Ok(())
     }
     fn flat_module(&mut self, gpu: &Gpu) -> Result<ShaderModule> {
@@ -121,7 +122,7 @@ impl Pipelines {
             let key = (look, flat_name(&target), target.samples);
             if !self.made.contains_key(&key) {
                 let groups = [None, Some(&self.layout)];
-                let made = pipeline(gpu, module, &groups, look, target.format, target.samples, depth.clone())?;
+                let made = pipeline(gpu, module, &groups, look, target.format, target.samples, depth.clone(), false)?;
                 self.made.insert(key, made);
             }
         }
@@ -137,7 +138,7 @@ impl Pipelines {
                     Some(ColorTargetState { format: TextureFormat::Rgba8Unorm, blend: Some(OVER), write_mask })
                 });
                 let groups = [None, Some(&self.layout)];
-                let made = pipeline_into(gpu, module, &groups, look, ("fs_lit", &targets), 1, None)?;
+                let made = pipeline_into(gpu, module, &groups, look, ("fs_lit", &targets), 1, None, false)?;
                 self.made.insert(key, made);
             }
         }
@@ -148,7 +149,7 @@ impl Pipelines {
         self.scene.as_ref().map(|(layouts, ..)| layouts.clone())
     }
     pub fn has(&self, name: &str, samples: u32) -> bool {
-        let look = if name == HALF { BIG } else { LOOKS[0] };
+        let look = if name.starts_with(HALF) { BIG } else { LOOKS[0] };
         self.made.contains_key(&(look, name.to_owned(), samples))
     }
     pub fn get(&self, look: Look, name: &str, samples: u32) -> Option<&RenderPipeline> {
@@ -156,11 +157,14 @@ impl Pipelines {
     }
     pub fn missing(what: &str) -> Fault {
         Fault::new(format!("The pipelines of the particles for {what} are not ready"))
-            .fix("Call `Particles::for_scene` or `for_flat` with this number of samples while loading")
+            .fix("Call `Particles::for_scene`, `for_light` or `for_flat` with this number of samples while loading")
     }
 }
 /// The name of the target of [`Pipelines::for_half`], and all that is drawn there.
-pub(crate) const HALF: &str = "half";
+const HALF: &str = "half";
+pub(crate) fn half_name(light: bool) -> &'static str {
+    if light { "half of light" } else { HALF }
+}
 pub(crate) const BIG: Look = Look { shape: Shape::Quad, soft: true, solid: false };
 /// The name of the target of [`Pipelines::for_flat_lit`].
 pub(crate) const FLAT_LIT: &str = "flat with lamps";
@@ -179,9 +183,10 @@ fn pipeline(
     format: TextureFormat,
     samples: u32,
     depth: Option<DepthStencilState>,
+    light: bool,
 ) -> Result<RenderPipeline> {
     let target = ColorTargetState { format, blend: (!look.solid).then_some(OVER), write_mask: ColorWrites::ALL };
-    pipeline_into(gpu, module, groups, look, ("fs", &[Some(target)]), samples, depth)
+    pipeline_into(gpu, module, groups, look, ("fs", &[Some(target)]), samples, depth, light)
 }
 
 fn pipeline_into(
@@ -192,7 +197,10 @@ fn pipeline_into(
     (pixel, targets): (&str, &[Option<ColorTargetState>]),
     samples: u32,
     depth: Option<DepthStencilState>,
+    light: bool,
 ) -> Result<RenderPipeline> {
+    // See `include/range.wgsl` of agentengine-gpu.
+    let constants: &[_] = if light { &[("SCENE_LIGHT", 1.)] } else { &[] };
     let scope = gpu.device.push_error_scope(ErrorFilter::Validation);
     let layout = gpu.device.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some("particles"),
@@ -226,7 +234,7 @@ fn pipeline_into(
         fragment: Some(FragmentState {
             module,
             entry_point: Some(pixel),
-            compilation_options: Default::default(),
+            compilation_options: PipelineCompilationOptions { constants, ..Default::default() },
             targets,
         }),
         multiview_mask: None,

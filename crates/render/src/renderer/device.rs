@@ -69,7 +69,7 @@ impl Slot {
         uploads: &mut u64,
     ) -> bool {
         let b = &self.pass.batch;
-        let same = |slot: Option<usize>, m: &Option<crate::Material>| match (slot, m) {
+        let same = |slot: Option<usize>, m: Option<&crate::Material>| match (slot, m) {
             (None, None) => true,
             (Some(i), Some(m)) => b.materials[i].same(m),
             _ => false,
@@ -80,8 +80,8 @@ impl Slot {
             && super::targets(&quality, &b.environment) == super::targets(&quality, &view.environment)
             && self.layers == view.layers
             && self.stamp.0 == stamp.0
-            && same(b.sky, &view.environment.sky)
-            && same(b.post, &view.environment.lens);
+            && same(b.sky, view.environment.sky.as_ref())
+            && same(b.post, view.environment.post());
         if !compatible {
             return false;
         }
@@ -143,8 +143,8 @@ pub struct Renderer {
     pub skip: Option<String>,
     /// For parity checks, disable performance variants of just this shader.
     pub general: Option<String>,
-    /// What blends pictures of half the size in, for each number of samples.
-    halves: Mutex<BTreeMap<u32, Arc<super::halves::Merge>>>,
+    /// What blends pictures of half the size in, for each number of samples, and whether the scene holds light.
+    halves: Mutex<BTreeMap<(u32, bool), Arc<super::halves::Merge>>>,
 }
 impl Renderer {
     pub fn new(gpu: &Gpu, shaders: impl AsRef<Path>, quality: Quality) -> Result<Self> {
@@ -184,13 +184,26 @@ impl Renderer {
         })
     }
     /// Let guests draw soft things at half size, in scenes with this number of samples for each pixel. Call it while
-    /// loading, because it makes pipelines. Without it, and with [`Quality::exact`], everything is drawn in full.
+    /// loading, because it makes pipelines, and after `preload_with` if that had a view in [`Range::Scene`](crate::Range).
+    /// Without it, and with [`Quality::exact`], everything is drawn in full.
     pub fn prepare_halves(&self, gpu: &Gpu, samples: u32) -> Result<()> {
         let mut halves = self.halves.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Entry::Vacant(place) = halves.entry(samples) {
-            place.insert(Arc::new(super::halves::Merge::new(gpu, samples)?));
+        for light in [false, true] {
+            if (!light || self.resources.programs.hold_light(samples))
+                && let Entry::Vacant(place) = halves.entry((samples, light))
+            {
+                place.insert(Arc::new(super::halves::Merge::new(gpu, samples, light)?));
+            }
         }
         Ok(())
+    }
+    /// That for this view. The one for light comes with the first view that needs it, unless the loading is finished.
+    fn merge(&self, gpu: &Gpu, samples: u32, light: bool) -> Result<Option<Arc<super::halves::Merge>>> {
+        let has = |light| self.halves.lock().unwrap_or_else(PoisonError::into_inner).get(&(samples, light)).cloned();
+        if light && !self.resources.programs.sealed && has(true).is_none() && has(false).is_some() {
+            self.prepare_halves(gpu, samples)?;
+        }
+        Ok(has(light))
     }
     pub fn set_quality(&mut self, mut quality: Quality) {
         quality.samples = self.supported(quality.samples);
@@ -568,6 +581,8 @@ impl Renderer {
         }
         self.last = None;
         let index = self.prepare(gpu, scene, view)?;
+        let light = materials::holds_light(materials::screen(&view.environment));
+        let merge = self.merge(gpu, self.slots[index].pass.quality.samples, light)?;
         self.drawn += 1;
         let slot = &mut self.slots[index];
         (slot.age, slot.drawn) = (0, self.drawn);
@@ -579,7 +594,6 @@ impl Renderer {
         pass.lamps.quality = self.lamps;
         let mut camera = view.clone();
         camera.camera = camera.camera.relative(pass.batch.origin);
-        let merge = self.halves.lock().unwrap_or_else(PoisonError::into_inner).get(&pass.quality.samples).cloned();
         let stats = pass.encode(gpu, graph, &camera, view.time, guest, merge.as_deref())?;
         if let Some(t) = dest {
             graph.encoder.copy_texture_to_texture(pass.output.as_image_copy(), t.as_image_copy(), t.size());

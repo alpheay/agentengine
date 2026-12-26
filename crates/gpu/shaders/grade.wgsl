@@ -1,5 +1,13 @@
 //! pass=post early=half
-// The last step of a picture: glow and a halo around what is bright, exposure, contrast, saturation and a vignette.
+// The last step of a picture. This is the order of its parts, and the place for a new one:
+//
+// 1. Light, only in the range of the scene (`range.wgsl`). What spreads or hides light belongs here: fog in the air,
+//    the blur of a lens or of motion, bloom. The target has the exposure of the view, and `exposure` here comes on top.
+// 2. The curve makes sRGB of it, see `tone.wgsl`. From here on both ranges are the same, but for the exposure, which
+//    the range of the display has after the glow.
+// 3. Glow and halo, laid over what is not bright by itself.
+// 4. Contrast around the middle, saturation, the colors of the dark and the bright, and the vignette.
+// 5. What belongs to the picture and not to the scene: a table of colors, then grain.
 #include "include/canvas.wgsl"
 #include "include/early.wgsl"
 
@@ -20,7 +28,7 @@ struct Material {
 @group(1) @binding(0) var<storage, read> materials: array<Material>;
 
 fn bright(uv: vec2f, level: f32) -> vec3f {
-    let color = textureSampleLevel(scene_color_texture, linear_mipmap_clamp, uv, level).rgb;
+    let color = shown_color(textureSampleLevel(scene_color_texture, linear_mipmap_clamp, uv, level).rgb);
     let peak = max(max(color.r, color.g), color.b);
     return color * smoothstep(materials[MATERIAL].threshold, 1.05, peak);
 }
@@ -77,7 +85,11 @@ fn light_around(uv: vec2f) -> vec3f {
 
 fn fragment() {
     let m = materials[MATERIAL];
-    var color = textureLoad(scene_color_texture, vec2i(FRAGCOORD.xy), 0).rgb;
+    let held = textureLoad(scene_color_texture, vec2i(FRAGCOORD.xy), 0);
+    var color = held.rgb;
+    if SCENE_LIGHT {
+        color = tone_held(vec4f(color * exp2(m.exposure), held.a), frame.tone);
+    }
     if m.glow > 0.0 || m.halo > 0.0 {
         var light: vec3f;
         if EARLY {
@@ -87,7 +99,10 @@ fn fragment() {
         }
         color += light * (1.0 - clamp(color, vec3f(0.0), vec3f(1.0)));
     }
-    color = (color * exp2(m.exposure) - 0.5) * m.contrast + 0.5;
+    if !SCENE_LIGHT {
+        color *= exp2(m.exposure);
+    }
+    color = (color - 0.5) * m.contrast + 0.5;
     color = mix(vec3f(dot(color, vec3f(0.299, 0.587, 0.114))), color, m.saturation);
     if any(m.dark.rgb != vec3f(1.0)) || any(m.bright.rgb != vec3f(1.0)) {
         let light = clamp(dot(color, vec3f(0.299, 0.587, 0.114)), 0.0, 1.0);

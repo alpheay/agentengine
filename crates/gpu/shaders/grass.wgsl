@@ -269,7 +269,7 @@ fn grass_surface() -> SurfaceLight {
 fn fs(in: Varyings) -> @location(0) vec4f {
     load_fragment(in.draw, in.clip, in.view_position, true);
     NORMAL = normalize(in.view_normal);
-    ALBEDO = max(in.color, vec3f(0.0));
+    ALBEDO = sound_color(in.color);
     AO = in.open;
     BACKLIGHT = srgb_to_linear(ALBEDO) * 0.35;
     return surface_exit(grass_surface());

@@ -97,8 +97,9 @@ impl Room {
     }
 }
 
-/// The pipelines that blend a layer in, for both formats of a scene.
+/// The pipelines that blend a layer in, for both formats of a scene in one range.
 pub(super) struct Merge {
+    formats: [TextureFormat; 2],
     pipelines: [RenderPipeline; 2],
     /// Finds the pixels where the neighbours lie at other distances. It is the same for all layers.
     edges: RenderPipeline,
@@ -106,7 +107,7 @@ pub(super) struct Merge {
     smooth: Sampler,
 }
 impl Merge {
-    pub fn new(gpu: &Gpu, samples: u32) -> Result<Self> {
+    pub fn new(gpu: &Gpu, samples: u32, light: bool) -> Result<Self> {
         let device = &gpu.device;
         let source = ShaderSource::Wgsl(include_str!("halves.wgsl").into());
         let module = &device.create_shader_module(ShaderModuleDescriptor { label: Some("halves"), source });
@@ -162,7 +163,8 @@ impl Merge {
             stencil: Default::default(),
             bias: Default::default(),
         };
-        let pipelines = super::Renderer::GUEST_FORMATS.map(|format| {
+        let formats = super::Renderer::guest_formats(light);
+        let pipelines = formats.map(|format| {
             let blend = Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING);
             let target = ColorTargetState { format, blend, write_mask: ColorWrites::ALL };
             make("fs", &layouts[0], Some(depth.clone()), samples, target)
@@ -174,7 +176,7 @@ impl Merge {
             min_filter: FilterMode::Linear,
             ..Default::default()
         });
-        Ok(Self { pipelines, edges, layouts, smooth })
+        Ok(Self { formats, pipelines, edges, layouts, smooth })
     }
 }
 const EDGES: TextureFormat = TextureFormat::R8Unorm;
@@ -259,7 +261,7 @@ impl ScenePass {
     /// Blend one layer over the scene.
     pub(super) fn merge(&self, pass: &mut RenderPass, merge: &Merge, area: &Area, at: [u32; 2]) {
         let format = materials::screen(&self.batch.environment);
-        let index = usize::from(format != super::Renderer::GUEST_FORMATS[0]);
+        let index = usize::from(format != merge.formats[0]);
         let Some(halves) = &self.halves else { return };
         let (w, h) = (self.width, self.height);
         pass.set_pipeline(&merge.pipelines[index]);

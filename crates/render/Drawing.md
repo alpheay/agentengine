@@ -89,7 +89,8 @@ loaded render and compute stages, including general fallbacks.
 
 A background alpha below one selects an RGBA8 scene target, preserving
 eight bits of coverage through MSAA, the lens and readback. Opaque views
-use RGB10A2. Load both modes before play if the view switches between them.
+use RGB10A2. With `Range::Scene` they hold light instead, see [Tone](Tone.md).
+Load both modes before play if the view switches between them.
 Use a transparent black clear for icons. The sky still covers its pixels.
 The view texture and `read_back` return premultiplied RGB. When using
 straight-alpha blending (including the current canvas), divide RGB by

@@ -12,6 +12,7 @@ mod lamps;
 mod materials;
 mod occlusion;
 mod packing;
+mod range;
 mod skin;
 mod smooth;
 #[doc(hidden)]
@@ -800,6 +801,9 @@ impl ScenePass {
             origin: v3(scene.origin),
             ..Default::default()
         };
+        if let crate::Range::Scene { tone, exposure } = env.range {
+            (main.exposure, main.tone) = (exposure.exp2(), tone as u32);
+        }
         let power = std::f32::consts::PI;
         if let Some(l) = fill {
             main.fill = direction(l);
@@ -1117,8 +1121,14 @@ impl ScenePass {
             kind.is_some_and(|k| k.state.reads_scene || k.state.half)
         }) || visit.apart();
         {
-            let background = self.batch.environment.background.to_array().map(f64::from);
-            let clear = Color { r: background[0], g: background[1], b: background[2], a: background[3] };
+            let env = &self.batch.environment;
+            let mut background = env.background.to_array();
+            if let crate::Range::Scene { exposure, .. } = env.range {
+                let light = linear(background, exposure.exp2());
+                background[..3].copy_from_slice(&light);
+            }
+            let [r, g, b, a] = background.map(f64::from);
+            let clear = Color { r, g, b, a };
             let (resolved, store) =
                 if apart { (&self.behind, StoreOp::Store) } else { (&self.screen[0], StoreOp::Discard) };
             let attachment = if self.quality.samples == 1 {
@@ -1426,7 +1436,7 @@ impl ScenePass {
     /// The finished picture in main memory.
     pub fn read_back(&self, gpu: &Gpu) -> Result<Vec<u8>> {
         let mut rgba = gpu.arrived(self.bring(gpu)?)?;
-        if materials::screen(&self.batch.environment) != OUTPUT {
+        if !materials::is_clear(materials::screen(&self.batch.environment)) {
             rgba.iter_mut().skip(3).step_by(4).for_each(|a| *a = 255);
         }
         Ok(rgba)

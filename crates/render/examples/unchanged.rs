@@ -3,7 +3,8 @@
 //! Write their pictures with the old code and with the new one, and compare the folders:
 //! `cargo run --release -p agentengine-render --example unchanged -- target/before`
 //!
-//! With `--time` it prints the frame times at 1920x1080 instead.
+//! With `--time` it prints the frame times at 1920x1080 instead. With `agx` or `neutral` at the end the scenes are
+//! drawn as light and shown with this curve.
 use agentengine_core::{Basis, Color, Fault, Result, Transform3D, Vec2, Vec3};
 use agentengine_gpu::{Gpu, Graph, library as source};
 use agentengine_render::{
@@ -239,6 +240,12 @@ fn scene_move(scene: &mut Scene, id: NodeId, to: Transform3D) {
 fn main() -> Result<()> {
     let argument = std::env::args().nth(1).ok_or_else(|| Fault::new("Give a folder for the pictures, or --time"))?;
     let time = argument == "--time";
+    let range = match std::env::args().nth(2).as_deref() {
+        None => Range::Display,
+        Some("agx") => Range::Scene { tone: Tone::Agx, exposure: 0. },
+        Some("neutral") => Range::Scene { tone: Tone::Neutral, exposure: 0. },
+        Some(other) => return Err(Fault::new(format!("No tone {other}")).fix("Give agx or neutral, or nothing")),
+    };
     let own = std::env::temp_dir().join(format!("agentengine-unchanged-{}", std::process::id()));
     shaders(&own)?;
     let gpu = Gpu::headless()?;
@@ -248,6 +255,7 @@ fn main() -> Result<()> {
     for make in [yard, || hall("few", 8), || hall("some", 24), || hall("many", 60), wreck] {
         for samples in if time { &[4][..] } else { &[1, 4] } {
             let mut stage = make()?;
+            stage.view.environment.range = range;
             let size = if time { [1920, 1080] } else { [640, 360] };
             let quality = Quality { size, samples: *samples, ..Default::default() };
             let mut renderer = Renderer::new(&gpu, &own, quality)?;

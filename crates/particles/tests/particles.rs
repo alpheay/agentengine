@@ -3,7 +3,7 @@ use agentengine_core::{Aabb, Basis, Fault, Result, Transform3D, Vec2, Vec3};
 use agentengine_gpu::{Graph, wgpu::*};
 use agentengine_particles::*;
 use agentengine_render::library::{Glass, Unshaded, cuboid};
-use agentengine_render::{LampQuality, LampShadow, Light, Material, Node, Target};
+use agentengine_render::{LampQuality, LampShadow, Light, Material, Node, Range, Target, Tone};
 use agentengine_testkit::Image;
 use agentengine_world::{Entity, Transform, Transform2, World};
 use common::{Stage, difference, pixels};
@@ -690,5 +690,37 @@ fn half_the_pixels_look_the_same() -> Result<()> {
         let seen = apart.iter().filter(|d| **d > 12).count() as f64 / apart.len() as f64;
         assert!(mean < 0.5 && seen < 0.001, "{samples} samples: {mean} on average, {seen} of all more than 12");
     }
+    Ok(())
+}
+
+/// In a scene that holds light they cover and shine as they do otherwise, and strong ones are left to the curve.
+#[test]
+fn particles_draw_into_a_scene_of_light() -> Result<()> {
+    let text = |blend: &str, color: &str| {
+        format!(
+            "[emitters.a]\nburst = 1\nspeed = 0\nlifetime = 9\nsize = 40\nblend = \"{blend}\"\ncolor = \"{color}\"\n\
+             texture = \"square\"\nalpha = 0.6\nsoft = 0\n"
+        )
+    };
+    let mut shown = vec![];
+    for (blend, color) in [("Alpha", "#c04020"), ("Alpha", "#101014"), ("Add", "#603010")] {
+        let (mut stage, mut particles, world, _) = setup(&text(blend, color), [0.; 3])?;
+        stage.look([0., 0., 3.], [0.; 3]);
+        stage.view.environment.background = agentengine_core::Color::rgb(0.5, 0.5, 0.5);
+        particles.follow(&world, 1);
+        let mut middle = |range| -> Result<[i32; 3]> {
+            stage.view.environment.range = range;
+            let picture = stage.draw(&mut particles)?;
+            let at = (SMALL[0] * SMALL[1] / 2 + SMALL[0] / 2) as usize * 4;
+            Ok([0, 1, 2].map(|i| i32::from(picture.rgba[at + i])))
+        };
+        shown.push((
+            blend,
+            color,
+            middle(Range::Display)?,
+            middle(Range::Scene { tone: Tone::Neutral, exposure: 0. })?,
+        ));
+    }
+    assert!(shown.iter().all(|(_, _, a, b)| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 25)), "{shown:?}");
     Ok(())
 }
