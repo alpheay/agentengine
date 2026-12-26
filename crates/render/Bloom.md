@@ -46,8 +46,9 @@ a Fault with its number. 17, 33 and 65 colors along a side are usual.
 | finished colors, sRGB from 0 to 1 | `agx`, `neutral` | a look: `Rec.709` or `sRGB` in and out in a grading program |
 | light as ACEScct, in the colors AP1 | `log` | one that brings its own curve, as those for ACES do |
 
-- It comes last, after contrast, saturation, the tints and the vignette, and only grain after it. For a table with its own
-  curve leave those alone, for they work on the logarithm then.
+- It comes last, after contrast, saturation, the tints and the vignette, and only grain after it. With `log` all of these
+  and also glow and halo work on the logarithm, where a vignette of 0.22 is two stops. So leave them out of a `Grade`. A
+  game leaves out those of its mood by itself, glow and halo rest there, and only what the `sky` writes counts.
 - ACEScct: `(log2(light) + 9.72) / 17.52`, and below 0.0078 the line `10.54 * light + 0.073`. So 0 is 0.073, a grey of 0.18
   is 0.414, white 0.555 and a light of 222 is 1. What comes out has to be sRGB, so a table for ACES needs both transforms in
   it, reference and output. Whether such a table may be given to others is a question of its licence.
@@ -58,6 +59,9 @@ a Fault with its number. 17, 33 and 65 colors along a side are usual.
 By brightness, as on film: most of it lies between dark and bright, none in black and white. It is computed from the pixel
 and `tick`, so equal states give equal pictures, and a part of a picture has the grain of its place. A game gives it the
 number of its tick: 60 a second, and it stands still when the game does. It is as large as a pixel.
+
+`film` and the critic compare pictures, and leave the grain out of those. `Smoothing::Best` and `Picture` come after it and
+take strong grain for edges: nothing is lost up to 0.3, 5 % of it at 0.5, and 14 % at 1. `Smoothing::Samples` keeps all.
 
 ## What it costs
 

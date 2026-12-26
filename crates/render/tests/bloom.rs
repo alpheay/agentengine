@@ -17,6 +17,7 @@ struct Stage {
     size: [u32; 2],
     /// What the view shows, if it is not everything.
     projection: Projection,
+    background: Color,
 }
 impl Stage {
     fn new(size: [u32; 2]) -> Result<Self> {
@@ -24,7 +25,8 @@ impl Stage {
         let quality = Quality { size, shadow_size: 64, ..Default::default() };
         let renderer = Renderer::new(&gpu, "no folder", quality)?;
         let projection = Projection::Orthographic { height: HEIGHT };
-        Ok(Self { gpu, scene: Scene::new(), renderer, size, projection })
+        let background = Color::rgb(0.2, 0.2, 0.2);
+        Ok(Self { gpu, scene: Scene::new(), renderer, size, projection, background })
     }
     /// A square that shines with this light, so many metres wide.
     fn lamp(&mut self, at: [f32; 2], wide: f32, light: [f32; 3]) -> Result<NodeId> {
@@ -38,7 +40,7 @@ impl Stage {
         let mut view = View { projection: self.projection, ..Default::default() };
         view.camera.origin = [0., 0., 2.];
         view.environment = Environment {
-            background: Color::rgb(0.2, 0.2, 0.2),
+            background: self.background,
             lens: Some(Material::new(grade)),
             range,
             bloom,
@@ -203,8 +205,8 @@ fn a_view_without_it_pays_nothing() -> Result<()> {
     Ok(())
 }
 
-/// A table that gives each color to the next: red becomes green, green blue, and blue red. Half floats say 0 and 1.
-fn turned(size: u32) -> Result<Texture> {
+/// A table that takes the red, green and blue of a color from these places in it. Half floats say 0 and 1.
+fn table(size: u32, from: [usize; 3]) -> Result<Texture> {
     let half = |v: u32| match v {
         0 => 0u16,
         v if v == size - 1 => 0x3c00,
@@ -212,7 +214,8 @@ fn turned(size: u32) -> Result<Texture> {
     };
     let mut bytes = Vec::new();
     for (b, g, r) in (0..size).flat_map(|b| (0..size).flat_map(move |g| (0..size).map(move |r| (b, g, r)))) {
-        bytes.extend([b, r, g, size - 1].map(half).into_iter().flat_map(u16::to_le_bytes));
+        let [red, green, blue] = from.map(|i| [r, g, b][i]);
+        bytes.extend([red, green, blue, size - 1].map(half).into_iter().flat_map(u16::to_le_bytes));
     }
     Texture::new(Pixels { size: [size; 3], kind: TextureKind::D3, format: Format::Rgba16Float, bytes })
 }
@@ -224,7 +227,8 @@ fn a_table_gives_every_color_another_one_at_the_end() -> Result<()> {
     let middle = |picture: &[u8]| <[u8; 3]>::try_from(&picture[(16 * 32 + 16) * 4..][..3]).unwrap();
     let plain = middle(&stage.draw(None, NEUTRAL, Grade::default())?);
     for size in [2, 3] {
-        let grade = Grade { lut: turned(size)?, lut_size: size as f32, ..Default::default() };
+        // Red becomes green, green blue, and blue red.
+        let grade = Grade { lut: table(size, [2, 0, 1])?, lut_size: size as f32, ..Default::default() };
         let [r, g, b] = middle(&stage.draw(None, NEUTRAL, grade.clone())?);
         let apart = [g, b, r].iter().zip(plain).map(|(a, b)| a.abs_diff(b)).max();
         assert!(apart <= Some(1), "{size}: {plain:?} became {r} {g} {b}");
@@ -239,6 +243,25 @@ fn a_table_gives_every_color_another_one_at_the_end() -> Result<()> {
         let log = Range::Scene { tone: Tone::Log, exposure: 0. };
         let shown = middle(&stage.draw(None, log, Grade::default())?);
         assert!(shown.iter().all(|v| (f32::from(*v) - wanted * 255.).abs() < 3.), "{light}: {shown:?}");
+    }
+    Ok(())
+}
+
+/// Light beside a lamp covers nothing of a clear background, and has a color all the same.
+#[test]
+fn a_table_keeps_light_before_a_clear_background() -> Result<()> {
+    let mut stage = Stage::new([64, 64])?;
+    stage.background = Color::TRANSPARENT;
+    stage.lamp([0., 0.], 0.5, [16., 8., 4.])?;
+    for (bloom, halo) in [(spread(0.5), 0.), (None, 1.)] {
+        let grade = Grade { halo, ..Default::default() };
+        let plain = stage.draw(bloom, NEUTRAL, grade.clone())?;
+        let same = Grade { lut: table(2, [0, 1, 2])?, lut_size: 2., ..grade };
+        let shown = stage.draw(bloom, NEUTRAL, same)?;
+        let beside = (32 * 64 + 44) * 4;
+        assert!(plain[beside] > 20 && plain[beside + 3] == 0, "{:?}", &plain[beside..beside + 4]);
+        let apart = shown.iter().zip(&plain).map(|(a, b)| a.abs_diff(*b)).max();
+        assert!(apart <= Some(2), "{apart:?}: {:?} and {:?}", &plain[beside..beside + 4], &shown[beside..beside + 4]);
     }
     Ok(())
 }

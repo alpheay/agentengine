@@ -181,7 +181,8 @@ impl<G: Game> Host<G> {
                 only = Some(host.page()?).filter(Page::is_menu).map(|page| page.name());
             }
             events.stiff_ones(host, flaws);
-            let shot = Shot::new(host.size);
+            // Grain is new in each tick, and says nothing about whether something moves.
+            let shot = Shot { grain: false, ..Shot::new(host.size) };
             let mut picture = host.compose(&shot)?;
             Self::tell_faults(std::mem::take(&mut picture.faults), moment.tick, flaws);
             let written = host.written(&picture)?;

@@ -765,8 +765,9 @@ pub enum Tone {
     /// that was tuned without a tone looks almost the same. Only what is brighter bends and turns pale, also fire.
     Neutral,
     /// No curve, only for a `lut` that brings its own, such as the one of ACES: the light in ACEScct (AP1), where 0.41 is
-    /// the grey of 0.18 and 1 a light of 222. Without such a `lut` the picture is pale. `contrast`, `saturation` and
-    /// `vignette` work on these numbers too, so leave them at 1, 1 and 0.
+    /// the grey of 0.18 and 1 a light of 222. Without such a `lut` the picture is pale. The `contrast` and `vignette` of
+    /// the mood are left out, `glow` and `halo` rest, and `bloom` does not. What the `sky` itself says of `contrast`,
+    /// `saturation`, `vignette` and the tints works on these numbers, where a little is much.
     Log,
 }
 

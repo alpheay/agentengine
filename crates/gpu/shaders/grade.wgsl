@@ -135,8 +135,9 @@ fn fragment() {
     let edge = m.part.xy + UV * m.part.zw - 0.5;
     color *= 1.0 - m.vignette * 2.0 * dot(edge, edge);
     if SCENE_LIGHT {
-        // What is see-through is multiplied with its alpha.
-        let cover = select(1.0, max(held.a, 1e-4), PRESERVE_ALPHA);
+        // What is see-through is multiplied with its alpha. What only adds light has hardly any, see `tone_held`.
+        let shines = saturate(max(max(color.r, color.g), color.b));
+        let cover = select(1.0, max(max(held.a, shines), 1e-4), PRESERVE_ALPHA);
         if m.lut_size > 0.0 {
             color = looked_up(color / cover, m.lut_size) * cover;
         }

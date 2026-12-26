@@ -192,11 +192,11 @@ impl<G: Game> Film<G> {
 type Who = (Entity, Bounds);
 
 /// The small picture of now. `bare` is without all that is drawn over the scene: a clock or a health bar tells nothing
-/// about where something happens.
+/// about where something happens. Neither does grain.
 fn look<G: Game>(host: &mut Host<G>, wish: &Filming, zoom: f64, bare: bool) -> Result<(Small, View, Option<Who>)> {
     let size = host.size;
     let part = Part { corner: [0; 2], size: size.map(|side| (f64::from(side) * zoom).round().max(1.) as u32), zoom };
-    let shot = Shot { sight: wish.sight.clone(), bare, part: Some(part), ..Shot::new(size) };
+    let shot = Shot { sight: wish.sight.clone(), bare, grain: false, part: Some(part), ..Shot::new(size) };
     let picture = host.compose(&shot)?;
     let seen = view(&picture);
     let who = match (&wish.around, host.session.world()) {

@@ -79,6 +79,8 @@ pub struct Shot {
     /// Only the scene: nothing that the game draws over it, no interface and no marks. A game without a scene is drawn
     /// by nothing else, so there it stays.
     pub bare: bool,
+    /// Whether it has the grain of its sky. Each tick has another one, so whoever compares pictures leaves it out.
+    pub grain: bool,
     /// Written into a corner.
     pub caption: String,
     /// In the middle, over everything: why the game stands still.
@@ -97,6 +99,7 @@ impl Shot {
             motion: Vec2::ZERO,
             exact: true,
             bare: false,
+            grain: true,
             caption: String::new(),
             notice: String::new(),
         }
@@ -542,8 +545,8 @@ impl Composer {
         if far {
             (sky.fog, sky.air) = (None, None);
         }
-        let (fine, now) = (session.settings.fine, session.tick);
-        let mut lit = eye.as_ref().map(|eye| self.weather.light(&sky, eye, bounds, fine, now, &self.library));
+        let (fine, grain) = (session.settings.fine, shot.grain.then_some(session.tick));
+        let mut lit = eye.as_ref().map(|eye| self.weather.light(&sky, eye, bounds, fine, grain, &self.library));
         if let Some(lit) = &lit {
             let [radius, strength] = lit.contact;
             self.stage.contact(radius, strength);
@@ -1548,6 +1551,12 @@ mod tests {
         assert_eq!(without.mismatches(&plain).unwrap(), 0);
         let told = format!("{:?}", host.session.log(Default::default()));
         assert!(told.contains("colt") && told.contains("cold.cube"), "{told}");
+
+        // A mood has contrast, dark corners and glow for finished colors, and a table for the logarithm gets none of it.
+        let log = || Sky { tone: Some(crate::Tone::Log), lut: Some("cold".into()), ..dark() };
+        let bare = Sky { contrast: Some(1.), vignette: Some(0.), glow: Some(0.), ..log() };
+        let bare = seen(&mut host, bare).rgba;
+        assert!(seen(&mut host, log()).rgba == bare && seen(&mut host, Sky { halo: 1., ..log() }).rgba == bare);
 
         let grain = || Sky { grain: 0.5, ..dark() };
         let first = seen(&mut host, grain());
