@@ -34,12 +34,12 @@ Steps, alone as commands or in a SCRIPT:
   state [PATH ..] [--depth N] [--full]     values; * within one key; --full with those at their default
   set PATH VALUE                     change the state itself (a recording is then no proof any more)
   send jump | send move x=1 y=0 | send {move: {x: 1}} [--for N]     give a command; it counts in the next step
-  expect PATH [OP VALUE] [--within X]     fail unless every match is so
-  let NAME PATH; ... $NAME           keep a value, to compare with it later
+  expect PATH [OP VALUE] [--within X]     fail unless every match is so. let NAME PATH; ... $NAME keeps a value
   repeat N { STEPS }, if PATH [OP VALUE] { STEPS } [else { STEPS }], while PATH [OP VALUE] [--max N] { STEPS }
   shot [FILE] [--view NAME | --eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME,..]     prints the path.
        [--around PATH | --crop X,Y,W,H] [--zoom N]     only this part of it, large and sharp
-  sheet VIEW,VIEW | A.png B.png ..   views, or pictures that exist, in one; effect:, prefab:, material:NAME alone
+  passes [FILE] ..                   what a picture is made of, normals, light, overdraw, and what is wrong with it
+  sheet VIEW,VIEW | A.png B.png ..   views, orbit: four sides, pictures that exist; effect:, prefab:NAME alone
   film { STEPS } [FILE] [--around PATH | --whole] [--frames N | --every K | --at TICK,..]     play them: one strip
   film --last 10s [--clip]           of pictures of what moves, or of what just happened, whoever played; a video
   motion { STEPS } [--plot] [--check]     measure what no picture shows: trembling, sliding feet, late answers
@@ -293,6 +293,23 @@ shot [FILE] [--view V] [--eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME
   A part of the picture is drawn anew as large as it is useful, or N times, and not blown up: `--around hero` is
   an entity with all that hangs on it, `--crop 400,200,320,180` a rectangle in the pixels of the whole picture, as
   `inspect` gives them in `rect`. Behind the path is the size, and about how many tokens it costs to look at it."),
+    ("passes", "\
+passes [FILE] [--view V] [--around PATH | --crop X,Y,W,H] [--size WxH]     all ten on one sheet
+shot [FILE] --pass NAME ..     sheet VIEW,.. --pass NAME,NAME     only these
+  What a picture is made of, and first in words what is wrong with it: the entity, its share, the fix.
+    beauty       the picture itself
+    albedo       colors without light. Told: darker than coal or brighter than snow
+    normal       where surfaces face: +X red, +Y green, +Z blue. Told: a mesh that is inside out
+    roughness    black is a mirror, white chalk. Told: everything alike
+    metallic     white is metal
+    lighting     all light that arrives, as on white. Told: a lamp that shines through a wall
+    occlusion    how much of the light from everywhere arrives
+    depth        near is white. Told: two surfaces in one plane, which flicker
+    overdraw     how often a pixel is drawn. Told: 8 layers and more on a tenth of the picture
+    wireframe    the triangles that are drawn
+  Glass is in them as in the picture; what is told is about solid things. Particles, the sky, the lens and the
+  interface are not in them. A shader of the game is, if it ends in `lit()` or `surface_exit`. A flat game has only
+  `beauty`. The first call compiles for a moment; a game that nobody asks pays nothing."),
     ("film", "\
 film { STEPS } [FILE] [--around PATH | --whole] [--frames 12 | --every K | --at TICK,..] [--view V] [--overlay ..]
      [--clip [FILE.mp4]]     alone: agentengine film \"send attack; step 40\"
@@ -328,12 +345,13 @@ bot TIME [--skill beginner|average|good] [--seed N]
   another game. The next `bot` goes on with what it has learned. The keys are free after it.
   `watch` tells a whole game from its start, `playtest` looks for what is broken."),
     ("sheet", "\
-sheet VIEW,VIEW,.. [FILE]
+sheet VIEW,VIEW,.. [FILE] [--around PATH | --crop X,Y,W,H] [--overlay NAME,..] [--pass NAME,..]
 sheet A.png B.png .. [--out FILE]     as a command: pictures that exist, each with its name, without a game
   A pattern in quotes takes all that fit, such as those that a test has written with `play.shot(\"shots/a.png\")`:
   `agentengine sheet \"shots/*.png\"`. A name is looked for here and in .x/shots.
-  Several views side by side in one picture, each with its name. `game+30` is 30 ticks later. Without the
-  game around them, which stays as it is:
+  Several views side by side in one picture, each with its name. `game+30` is 30 ticks later. `orbit` is the scene
+  from four sides, and `orbit:hero` or `orbit --around hero` an entity. `--around` cuts it out of each other view.
+  Without the game around them, which stays as it is:
     effect:NAME      an effect in 8 moments of its life; effect:NAME+30 is only the one after 30 ticks
     prefab:NAME      a prefab, and model:NAME a model from both sides
     material:NAME    a file of assets/materials on a ball, a box, a floor and a wall

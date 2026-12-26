@@ -27,6 +27,7 @@ const SAME: &[(&str, &[&str])] = &[
     ("wait", &["sleep"]),
     ("resume", &["continue", "unpause"]),
     ("shot", &["screenshot", "picture", "snap", "capture"]),
+    ("passes", &["gbuffer", "g-buffer", "buffers", "aov", "albedo", "normals", "overdraw", "wireframe"]),
     ("sheet", &["montage", "collage", "contact-sheet"]),
     ("motion", &["smooth", "smoothness", "jitter", "stutter", "judder", "feel"]),
     ("trace", &["why", "explain", "cause"]),

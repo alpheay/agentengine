@@ -8,7 +8,7 @@ use crate::saves;
 use crate::session::Session;
 use crate::sound::{Ear, Now};
 use crate::tune::{Panel, Tune};
-use crate::view::{Sight, moment};
+use crate::view::{Sight, moment, orbits};
 use agentengine_core::sheet::Grid;
 use agentengine_core::{Fault, Result, Vec2};
 use agentengine_gpu::Gpu;
@@ -127,6 +127,13 @@ impl<G: Game> Host<G> {
             _ => Err(Fault::new("there is no graphics card")),
         }
     }
+    /// The painter, and what it draws from.
+    #[cfg(not(feature = "packaged"))]
+    pub(crate) fn studio(&mut self) -> Result<(&mut Painter, &mut Composer)> {
+        self.painter()?;
+        let Graphics::Open(painter) = &mut self.graphics else { return Err(Fault::new("there is no graphics card")) };
+        Ok((painter, &mut self.composer))
+    }
     /// One tick of the session, and all pictures up to the next one if somebody wants to know how things move.
     pub fn step(&mut self) {
         #[cfg(not(feature = "packaged"))]
@@ -180,7 +187,7 @@ impl<G: Game> Host<G> {
     }
 
     /// Tell what went wrong with files, once.
-    fn tell(&mut self, faults: Vec<Fault>) {
+    pub(crate) fn tell(&mut self, faults: Vec<Fault>) {
         for fault in faults {
             self.session.once(&fault);
         }
@@ -324,6 +331,7 @@ impl<G: Game> Host<G> {
 
     /// Several views or moments side by side, each with its name.
     pub fn sheet(&mut self, views: &[String]) -> Result<Pixels> {
+        let views = &views.iter().flat_map(|name| orbits(name)).collect::<Vec<_>>();
         let alone: Vec<_> = views.iter().map(|view| Alone::parse(view)).collect();
         let count: usize = alone.iter().map(|view| view.as_ref().map_or(1, Alone::count)).sum();
         // Nothing says that things alone are as wide as the window.
@@ -333,20 +341,41 @@ impl<G: Game> Host<G> {
             true => Grid::in_columns(count.min(4), count, shape, 1., 0, 0),
             false => Grid::new(count, shape, 1., 0, 0),
         };
-        let mut jobs = Vec::new();
-        for (i, name) in views.iter().enumerate() {
-            if alone[i].is_some() {
-                continue;
-            }
-            let (view, ticks) = moment(name);
-            jobs.push((ticks.unwrap_or(0), i, view.to_owned()));
+        let mut cells = vec![Vec::new(); views.len()];
+        let of_the_game = views.iter().enumerate().filter(|(i, _)| alone[*i].is_none());
+        let pictures = self.each_view(of_the_game, |host, name, sight| {
+            host.take(&Shot { sight, caption: name.to_owned(), ..Shot::new(size) })
+        })?;
+        for (i, picture) in pictures {
+            cells[i] = vec![picture];
         }
+        self.session.look_at_files();
+        for (i, what) in alone.iter().enumerate() {
+            if let Some(what) = what {
+                cells[i] = self.alone(what, size).map_err(|fault| in_view(&views[i], fault))?;
+            }
+        }
+        Pixels::contact_sheet(&cells.into_iter().flatten().collect::<Vec<_>>(), columns as u32)
+    }
+
+    /// Look from each of these views, of which some can lie ticks ahead, see [`moment`]. With each answer comes the number
+    /// that the view had. The session is as before.
+    pub(crate) fn each_view<'a, T>(
+        &mut self,
+        views: impl Iterator<Item = (usize, &'a String)>,
+        mut take: impl FnMut(&mut Self, &str, Sight) -> Result<T>,
+    ) -> Result<Vec<(usize, T)>> {
+        let mut jobs: Vec<_> = views
+            .map(|(i, name)| {
+                let (view, ticks) = moment(name);
+                (ticks.unwrap_or(0), i, view, name)
+            })
+            .collect();
         // From the present into the future, so that nothing is computed twice.
         jobs.sort();
-        let mut cells = vec![Vec::new(); views.len()];
-        let named = |i: usize, f: Fault| Fault { cause: format!("view `{}`: {}", views[i], f.cause), ..f };
+        let mut taken = Vec::with_capacity(jobs.len());
         let mut ahead: Option<Session<G>> = None;
-        for (ticks, i, view) in jobs {
+        for (ticks, i, view, name) in jobs {
             if ticks > 0 {
                 if ahead.is_none() {
                     ahead = Some(self.session.copy()?);
@@ -359,25 +388,16 @@ impl<G: Game> Host<G> {
                     self.ahead = true;
                 }
             }
-            let picture = Sight::parse(&Value::from(view), self.session.world()).and_then(|sight| {
-                let shot = Shot { sight, caption: views[i].clone(), ..Shot::new(size) };
-                self.take(&shot)
-            });
+            let one = Sight::parse(&Value::from(view), self.session.world()).and_then(|sight| take(self, name, sight));
             if ticks > 0
                 && let Some(copy) = &mut ahead
             {
                 std::mem::swap(copy, &mut self.session);
                 self.ahead = false;
             }
-            cells[i] = vec![picture.map_err(|f| named(i, f))?];
+            taken.push((i, one.map_err(|fault| in_view(name, fault))?));
         }
-        self.session.look_at_files();
-        for (i, what) in alone.iter().enumerate() {
-            if let Some(what) = what {
-                cells[i] = self.alone(what, size).map_err(|f| named(i, f))?;
-            }
-        }
-        Pixels::contact_sheet(&cells.into_iter().flatten().collect::<Vec<_>>(), columns as u32)
+        Ok(taken)
     }
 
     /// What is in a picture, without drawing it. In that of the player also what is heard there.
@@ -466,6 +486,8 @@ impl<G: Game> Host<G> {
             "back" => self.back_verb(args),
             #[cfg(not(feature = "packaged"))]
             "bot" => self.bot_verb(args),
+            #[cfg(not(feature = "packaged"))]
+            "passes" => self.passes_verb(args),
             "critic" => self.critic_verb(args),
             "player" => self.player(args),
             "tune" => self.tune_verb(args),
@@ -735,6 +757,10 @@ impl<G: Game> Host<G> {
         self.session.seed = whole(args, "seed", self.session.seed)?;
         self.session.restart(args["scene"].as_str()).map(done)
     }
+}
+
+fn in_view(name: &str, fault: Fault) -> Fault {
+    Fault { cause: format!("view `{name}`: {}", fault.cause), ..fault }
 }
 
 fn done((): ()) -> Value {

@@ -327,10 +327,10 @@ fn checked(name: &str, args: &Value) -> Result<()> {
         })
     };
     if given(&args["files"]) {
-        clash("files", &["views", "view", "eye", "target", "overlays", "size", "around", "crop", "zoom"])?;
+        clash("files", &["views", "view", "eye", "target", "overlays", "size", "around", "crop", "zoom", "passes"])?;
     }
     if several {
-        clash("views", &["view", "eye", "target", "overlays", "size", "around", "crop", "zoom"])?;
+        clash("views", &["view", "eye", "target", "size"])?;
     }
     if name == "kits" {
         for (one, others) in [("add", &["words", "sheet"][..]), ("update", &["add", "force", "words", "sheet"])] {
@@ -458,9 +458,22 @@ fn command(name: &str, args: &Value) -> Result<(String, Vec<Word>)> {
             "sheet".into()
         }
         "picture" => {
-            let views = list("views");
-            if views.len() > 1 {
+            let mut views = list("views");
+            // It is four pictures.
+            if views.is_empty() && text("view").is_some_and(|view| view == "orbit" || view.starts_with("orbit:")) {
+                views.extend(text("view").filter(|view| !view.contains('@')));
+            }
+            if views.len() > 1 || views.iter().any(|view| view.starts_with("orbit") && !view.contains('@')) {
                 words.push(views.join(",").as_str().into());
+                for (name, value) in [
+                    ("--around", text("around")),
+                    ("--crop", numbers("crop")),
+                    ("--zoom", text("zoom")),
+                    ("--overlay", numbers("overlays").filter(|names| !names.is_empty())),
+                    ("--pass", numbers("passes").filter(|names| !names.is_empty())),
+                ] {
+                    option(&mut words, name, value);
+                }
                 "sheet".into()
             } else {
                 option(&mut words, "--view", views.first().cloned().or_else(|| text("view")));
@@ -472,6 +485,7 @@ fn command(name: &str, args: &Value) -> Result<(String, Vec<Word>)> {
                 part.into_iter().for_each(|(name, value)| option(&mut words, name, value));
                 option(&mut words, "--size", text("size").or(usual));
                 option(&mut words, "--overlay", numbers("overlays").filter(|names| !names.is_empty()));
+                option(&mut words, "--pass", numbers("passes").filter(|names| !names.is_empty()));
                 "shot".into()
             }
         }
@@ -655,12 +669,13 @@ fn tools(commands: &str) -> Value {
             "level": text("log: debug, info, warn or error"),
         })),
         tool("picture", "Look at the game: returns the picture itself, and its path.".into(), true, &[], json!({
-            "view": text("A view of the game by its name, or one thing alone: `effect:fire` in moments of its life, `prefab:coin`, `model:fox`, `material:oak`"),
+            "view": text("A view of the game by its name, `orbit` for all sides, or one thing alone: `effect:fire` in moments of its life, `prefab:coin`, `model:fox`, `material:oak`"),
             "eye": list("number", "Instead: the place to look from, x y z"),
             "target": list("number", "and the place to look at"),
             "views": list("string", "Several views side by side in one picture"),
             "files": list("string", "Instead: pictures that exist on one sheet, each with its name, such as those of a test: paths, or a pattern like `shots/*.png`. No game has to run"),
             "overlays": list("string", "What to draw on top, such as `physics` or `names`"),
+            "passes": list("string", "What the picture is made of, and what is wrong with it: `all`, or of beauty, albedo, normal, roughness, metallic, lighting, occlusion, depth, overdraw, wireframe"),
             "around": text("Only what is around this entity, large and sharp"),
             "crop": list("number", "Only this part, large and sharp: left, top, width and height in a picture of 1280x720, as in `rect` of `inspect`"),
             "zoom": number("So many times as large, for a part"),
@@ -821,6 +836,8 @@ mod tests {
             "shot|--eye|0,2,5.5|--size|1024x576|--overlay|physics"
         );
         assert_eq!(line("picture", json!({"views": ["a", "b"]})), "sheet|a,b");
+        assert_eq!(line("picture", json!({"passes": ["all"], "around": "a"})), "shot|--around|a|--pass|all");
+        assert_eq!(line("picture", json!({"view": "orbit", "around": "a"})), "sheet|orbit|--around|a");
         assert_eq!(line("picture", json!({"files": ["shots/*.png"]})), "sheet|--out=sheet|shots/*.png");
         assert_eq!(line("picture", json!({"around": "hero", "zoom": 2})), "shot|--around|hero|--zoom|2");
         assert_eq!(line("picture", json!({"crop": [4, 8, 32, 18]})), "shot|--crop|4,8,32,18");

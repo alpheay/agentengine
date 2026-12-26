@@ -26,7 +26,8 @@ if let Some((friend, walker)) = self.world.first::<Walker>() {
 From outside, without any code: `agentengine shot --overlay physics,nav,names`,
 `agentengine step 60 --watch world/friend/transform/position,taken` for a table of values,
 `agentengine log --since 100`, and `agentengine try "..."` for what a script changes. What only you should see:
-`if frame.overlay("paths") { .. }` in `draw`, and `shot --overlay paths`.
+`if frame.overlay("paths") { .. }` in `draw`, and `shot --overlay paths`. Is it the surfaces or the light that look wrong,
+ask `why-it-looks-wrong`.
 
 ```sh
 agentengine run "step 40; shot; expect world/friend/walker/state == moving; log"

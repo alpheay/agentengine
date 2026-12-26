@@ -255,7 +255,19 @@ impl<'a> Player<'a> {
             }
             Action::Trace { steps, past } => self.trace(steps, past),
             Action::Motion { steps, plot, rate, check } => self.motion(steps, plot.as_deref(), *rate, *check),
-            Action::Shot { file, size, view, overlays, part } => self.shot(file.as_deref(), size, view, overlays, part),
+            Action::Shot { file, size, view, overlays, part, passes } if passes.is_empty() => {
+                self.shot(file.as_deref(), size, view, overlays, part)
+            }
+            Action::Shot { file, size, view, overlays, part, passes } => {
+                let label = if let [one] = passes.as_slice()
+                    && one != "all"
+                {
+                    one
+                } else {
+                    "passes"
+                };
+                self.passes(file.as_deref(), label, json!({"size": size, "view": view}), overlays, part, passes)
+            }
             Action::Film { steps, file, wish } => {
                 let file = self.picture(file.as_deref(), "film")?;
                 let clip = self.clip(&wish["clip"], &file)?;
@@ -269,7 +281,13 @@ impl<'a> Player<'a> {
                 Ok(Done { tick: answer.tick, value: answer.value, text, ..Done::default() })
             }
             Action::Bot { count, skill, seed } => self.bot(*count, json!({"skill": skill, "seed": seed})),
-            Action::Sheet { file, views } => {
+            Action::Sheet { file, views, overlays, part, passes }
+                if !(overlays.is_empty() && part.is_empty() && passes.is_empty()) =>
+            {
+                let passes = if passes.is_empty() { &vec!["beauty".to_owned()] } else { passes };
+                self.passes(file.as_deref(), "sheet", json!({"views": views}), overlays, part, passes)
+            }
+            Action::Sheet { file, views, .. } => {
                 let file = self.picture(file.as_deref(), "sheet")?;
                 let answer = self.call("sheet", json!({"file": file, "views": views}))?;
                 Ok(self.pictured(answer.tick, file))
@@ -911,6 +929,26 @@ impl<'a> Player<'a> {
         let text = value.as_object_mut().and_then(|all| all.shift_remove("text")).unwrap_or_default();
         let text = text.as_str().unwrap_or_default().lines().map(str::to_owned).collect();
         Ok(Done { tick, value, text, advice: "`--json`", ..Done::default() })
+    }
+
+    /// What a picture is made of, and what is wrong with that. The game tells it with the picture.
+    fn passes(
+        &mut self,
+        file: Option<&str>,
+        label: &str,
+        mut args: Value,
+        overlays: &[String],
+        part: &Map<String, Value>,
+        passes: &[String],
+    ) -> Result<Done> {
+        let file = self.picture(file, label)?;
+        (args["file"], args["passes"], args["overlays"]) = (json!(file), passes.into(), overlays.into());
+        part.iter().for_each(|(key, value)| args[key] = value.clone());
+        let answer = self.call("passes", args)?;
+        let mut done = self.pictured(answer.tick, file);
+        done.text.extend(answer.value["text"].as_str().unwrap_or_default().lines().map(str::to_owned));
+        done.value["findings"] = answer.value["findings"].clone();
+        Ok(done)
     }
 
     /// Play steps, and let the game tell how it has moved meanwhile.

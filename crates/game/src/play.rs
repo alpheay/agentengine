@@ -382,6 +382,24 @@ impl<G: Game> Play<G> {
         self.host.take(&shot)?.write_png(file)
     }
 
+    /// The numbers behind a picture: of what color its solid surfaces are, where they face, the light on them, how far
+    /// away they are, and which entity each pixel shows.
+    ///
+    /// ```no_run
+    /// # use agentengine_game::Asked;
+    /// # fn lit<G: agentengine_game::Game>(play: &mut agentengine_game::Play<G>) -> agentengine_core::Result<()> {
+    /// let seen = play.measure("game", Asked { light: true, ..Asked::default() })?;
+    /// let middle = seen.values.light.len() / 2;
+    /// assert!(seen.values.light[middle][1] > 0.1, "it is dark at {:?}", seen.place(middle));
+    /// # Ok(())
+    /// # }
+    /// ```
+    #[cfg(not(feature = "packaged"))]
+    pub fn measure(&mut self, view: &str, asked: crate::Asked) -> Result<crate::Measured> {
+        let sight = Sight::parse(&view.into(), self.host.session.world())?;
+        self.host.values(&Shot { sight, ..Shot::new(self.host.size) }, asked)
+    }
+
     /// Write what was played since the start as a recording. In `tests/` it is a test: `agentengine test` plays it, tells
     /// how it ends and fails when the game does anything else. An older file is replaced.
     ///

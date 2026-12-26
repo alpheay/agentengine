@@ -16,6 +16,12 @@ use crate::sound::Ear;
 use crate::stage::{Stage, around, has_scene};
 use crate::veil::Line;
 use crate::view::{self, Eye, Sight};
+#[cfg(not(feature = "packaged"))]
+mod findings;
+#[cfg(not(feature = "packaged"))]
+mod measured;
+#[cfg(not(feature = "packaged"))]
+mod passes;
 use agentengine_canvas::{Align, Canvas, Draw, Fonts, Image, StyleBox, Tessellator};
 use agentengine_core::{Aabb, Color, Fault, Rect2, Result, Transform2D, Vec2, Vec3, Vec4};
 use agentengine_gpu::{Coming, Gpu, Graph};
@@ -28,6 +34,11 @@ use agentengine_world::{Entity, Transform2, World};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 use std::time::Duration;
+
+#[cfg(not(feature = "packaged"))]
+pub use agentengine_render::{Asked, Values};
+#[cfg(not(feature = "packaged"))]
+pub use measured::Measured;
 
 /// The format of every picture of the renderer.
 const OUTPUT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -170,6 +181,10 @@ impl Composed {
             None => self.flat.map(|flat| plane::flat_eye(&flat, self.place, self.size)),
         }
     }
+}
+
+fn entity(world: &World, name: &str) -> Result<Entity> {
+    world.find(name).ok_or_else(|| Fault::new(format!("there is no entity `{name}`")))
 }
 
 /// Does all of the work that needs no graphics card.
@@ -392,6 +407,16 @@ impl Composer {
                         view::plan(world.find(name).map_or(Vec3::ZERO, |one| world.global(one).origin))
                     }
                     Sight::Entity(name) => self.near(session, world, name, aspect, shot.weight)?,
+                    Sight::Orbit { around, degrees } => {
+                        let whole = match around {
+                            Some(name) => {
+                                let entity = entity(world, name)?;
+                                self.around(world, entity, session.places.global(world, entity, shot.weight).origin)
+                            }
+                            None => whole,
+                        };
+                        view::fit(whole, view::turned(*degrees), aspect)
+                    }
                 })
             }
         };
@@ -454,7 +479,7 @@ impl Composer {
             notice(&mut canvas, &shot.notice, pixels, unit);
         }
         // The fog is made for the player, who is not as far away as somebody who sees all.
-        if matches!(shot.sight, Sight::Side(_) | Sight::All | Sight::Plan(_)) {
+        if matches!(shot.sight, Sight::Side(_) | Sight::All | Sight::Plan(_) | Sight::Orbit { .. }) {
             sky.fog = None;
         }
         let mut lit =
@@ -532,11 +557,15 @@ impl Composer {
 
     /// Through the camera of an entity, or at it with some of what is around.
     fn near<G: Game>(&self, session: &Session<G>, world: &World, name: &str, aspect: f64, weight: f64) -> Result<Eye> {
-        let entity = world.find(name).ok_or_else(|| Fault::new(format!("there is no entity `{name}`")))?;
+        let entity = entity(world, name)?;
         let place = session.places.global(world, entity, weight);
         if let Some(lens) = world.get::<Camera>(entity) {
             return Ok(Eye { place, lens: *lens });
         }
+        Ok(view::fit(self.around(world, entity, place.origin), view::SIDES[0].1, aspect))
+    }
+    /// The box around an entity and what belongs to it, with some of what is around. `at` is its place.
+    fn around(&self, world: &World, entity: Entity, at: Vec3) -> Aabb {
         let below = |mut one: Entity| loop {
             if one == entity {
                 return true;
@@ -547,8 +576,8 @@ impl Composer {
             }
         };
         let own = self.stage.items.iter().filter(|item| below(item.entity)).map(|item| item.around());
-        let bounds = own.reduce(Aabb::merge).unwrap_or(Aabb::new(place.origin - Vec3::splat(0.5), Vec3::ONE));
-        Ok(view::fit(bounds.grow(bounds.size.length() * 0.3), view::SIDES[0].1, aspect))
+        let bounds = own.reduce(Aabb::merge).unwrap_or(Aabb::new(at - Vec3::splat(0.5), Vec3::ONE));
+        bounds.grow(bounds.size.length() * 0.3)
     }
 
     fn overlay<G: Game>(
@@ -695,6 +724,9 @@ pub struct Painter {
     /// What the last picture of a scene was made of.
     drawn: Option<agentengine_render::Stats>,
     pending: Vec<agentengine_gpu::Frame>,
+    /// Not there before somebody asks for one.
+    #[cfg(not(feature = "packaged"))]
+    passes: Option<agentengine_render::Passes>,
 }
 
 /// Where the last picture is.
@@ -723,6 +755,8 @@ impl Painter {
             timings: Vec::new(),
             drawn: None,
             pending: Vec::new(),
+            #[cfg(not(feature = "packaged"))]
+            passes: None,
             gpu,
         })
     }
@@ -1064,6 +1098,10 @@ impl Painter {
         let size = [64, 64];
         let Some(renderer) = &mut self.renderer else { return Ok(()) };
         let view = View::to(&Texture::target(size[0], size[1])?)?;
+        #[cfg(not(feature = "packaged"))]
+        {
+            self.passes = None;
+        }
         renderer.reload(&self.gpu, stage, &view)
     }
 }

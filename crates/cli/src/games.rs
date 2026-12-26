@@ -262,7 +262,8 @@ impl Game {
     /// Ask one thing. A refusal of the game is a problem of the kind `No`, and everything else has
     /// a reason that can be acted on.
     pub fn call(&mut self, context: &Context, verb: &str, args: Value) -> Result<Answer> {
-        let heavy = ["shot", "sheet", "save", "load", "scene", "scenario", "reload", "reload_scenes"].contains(&verb);
+        let heavy =
+            ["shot", "sheet", "passes", "save", "load", "scene", "scenario", "reload", "reload_scenes"].contains(&verb);
         // The critic, `motion`, `trace` and a film compute everything once more, `check` makes every scene, and nobody
         // asks for that by the way.
         let film = verb == "film" && args["file"].is_string();

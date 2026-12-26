@@ -45,6 +45,8 @@ struct Frame {
     spot_clip: mat4x4f,
     // Where the zero of all positions is in the world, on whole multiples of 1024 m.
     origin: vec3f,
+    // With `SURFACE_PASS`: which value of a surface is wanted.
+    shown: u32,
     // Columns, rows and slices of the grid of lamps, all 0 without one. `lamp_cell`
     // reads this and the next.
     lamp_grid: vec4u,

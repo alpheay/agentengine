@@ -38,6 +38,14 @@ fn a_new_game_runs_at_once(kind: &str, walk: &str) {
     assert_eq!(game.good(&["hash"]), hash);
     game.good(&["do", "press space; step 20"]);
     says(&game.good(&["trace", "--last", "30"]), &["space, tick ", "command jump", "works after 1 tick"]);
+    // What a picture is made of, and nothing is wrong in a new game.
+    let made = game.good(&["passes", "c.png"]);
+    match kind {
+        "--space" => {
+            says(&made, &["c.png (", "nothing wrong was found in albedo, normal, roughness, lighting, depth, overdraw"])
+        }
+        _ => says(&made, &["c.png (", "a flat game has no light"]),
+    }
     // The critic knows what every new game has, and plays in games of its own.
     let hash = game.good(&["hash"]);
     let said = game.good(&["critic", &format!("{walk} --for 60; step 60"), "--timeout", "600"]);

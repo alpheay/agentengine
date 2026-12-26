@@ -33,6 +33,11 @@ two such materials. `contact.wgsl` is an example.
 that goes on with the color takes `lit_surface()`, `soft_surface(glow)` or `unlit_surface()`, changes that and gives it
 to `surface_exit` itself, as `water.wgsl` does.
 
+`Passes::take(&gpu, &renderer, &view, asked)` draws the last picture once more and gives the numbers behind it: albedo,
+normals, roughness, metal, occlusion, light, distance, layers and triangles for each pixel. `light` is what arrives as on
+a white surface. It makes pipelines of its own from the same shaders, with `SURFACE_PASS` set, on the first call. Whoever
+does not call it has none of them. `Values::silent` names the shaders that do not end in `surface_exit`.
+
 Metal mirrors a cube of the sky with 32 texels a side, made anew for each picture. `Environment::reflection_size` asks
 for a larger one with more levels, which is made only when the material of the sky changes. `Fog::around` and
 `Environment::ambient_along` give haze and soft light that are not the same on all sides. Textures can keep the blocks

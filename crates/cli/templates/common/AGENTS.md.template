@@ -29,15 +29,16 @@ which your program may ask permission once.
 
 | | |
 | --- | --- |
-| Is there a finished one? | `agentengine kits sword fight`, then `add NAME`: figures, foes, menus, light, sounds, systems. It is yours then |
+| Is there a finished one? | `agentengine kits sword fight`, then `add NAME`: figures, menus, light, sounds. It is yours then |
 | How is it done? | `agentengine recipes door key`: lines with their places, also by words of Unity or Godot |
-| What can I write here? | `agentengine describe character`, `describe Step`, `describe Step sound`; `describe scenes`, `keys`, `assets` |
+| What can I write here? | `agentengine describe character`, `describe Step sound`; `describe scenes`, `keys`, `assets` |
 | What does this game have? | `agentengine describe`: its commands, state and components. `agentengine state` |
 | Why does my key do nothing? | `agentengine trace "press space; step 30"`, or `trace --last 5s` |
-| How does it move? | `agentengine film "press space; step 40"`: one strip of pictures. `film "bot 10s"`: a real fight |
-| How does a level play? | `agentengine watch --scene NAME`: a bot plays it and tells how, with pictures. `--games 8`: how often it is won |
-| What has just happened? | `agentengine film --last 10s`, also when a person has played. `--clip` makes a video, `back 5s` goes back there |
-| What happened, and why? | `agentengine log`, `step 60 --watch PATH`, `agentengine doctor` when nothing works |
+| Why does it look wrong? | `agentengine passes`: light, normals, what is wrong |
+| How does it move? | `agentengine film "press space; step 40"`: one strip. `film "bot 10s"`: a real fight |
+| How does a level play? | `agentengine watch --scene NAME`: a bot plays it and tells how. `--games 8`: how often it is won |
+| What has just happened? | `agentengine film --last 10s`, also of a person. `--clip` makes a video, `back 5s` goes back |
+| What happened, and why? | `agentengine log`, `step 60 --watch PATH`, `agentengine doctor` if nothing works |
 | How is a command called? | `agentengine help`, `help shot` |
 
 ## How it is written

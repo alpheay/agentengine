@@ -277,6 +277,11 @@ pub enum Sight {
     },
     /// From above around an entity, and what is higher than a person is cut off: rooms with a ceiling, houses with a roof.
     Plan(String),
+    /// All of it or an entity from a side and a little from above, so many degrees to the right of the front.
+    Orbit {
+        around: Option<String>,
+        degrees: f32,
+    },
     /// An effect, a prefab or a model without the game around it.
     Alone(Alone),
 }
@@ -300,6 +305,23 @@ pub fn moment(name: &str) -> (&str, Option<u64>) {
         }
         _ => (name, None),
     }
+}
+
+/// Four views from all sides for `orbit` and `orbit:hero`, and any other view as it is. In `orbit+30` all of them lie 30
+/// ticks ahead.
+pub fn orbits(name: &str) -> Vec<String> {
+    let (view, _) = moment(name);
+    if view != ORBIT && (!view.starts_with("orbit:") || view.contains('@')) {
+        return vec![name.to_owned()];
+    }
+    [0, 90, 180, 270].map(|degrees| format!("{view}@{degrees}{}", &name[view.len()..])).into()
+}
+const ORBIT: &str = "orbit";
+
+/// The direction to the eye for [`Sight::Orbit`].
+pub fn turned(degrees: f32) -> Vec3 {
+    let angle = f64::from(degrees).to_radians();
+    Vec3::new(angle.sin() as f32, 0.4, angle.cos() as f32)
 }
 
 impl Sight {
@@ -344,6 +366,16 @@ impl Sight {
                         fault
                     }
                 });
+            }
+            if let Some(rest) = name.strip_prefix(ORBIT).filter(|rest| rest.is_empty() || rest.starts_with([':', '@']))
+            {
+                let (who, degrees) = rest.rsplit_once('@').unwrap_or((rest, "0"));
+                let degrees = degrees.parse().ok().filter(|degrees: &f32| degrees.is_finite()).ok_or_else(|| {
+                    Fault::new(format!("`{degrees}` in the view `{name}` is no number of degrees"))
+                        .fix("such as `orbit@90`")
+                })?;
+                let around = who.strip_prefix(':').map(|who| entity(who).map(|_| who.to_owned())).transpose()?;
+                return Ok(Self::Orbit { around, degrees });
             }
             return match SIDES.iter().find(|(own, _)| *own == name) {
                 _ if name.is_empty() || name == "game" => Ok(Self::Game),
