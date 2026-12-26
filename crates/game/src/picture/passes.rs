@@ -8,7 +8,7 @@ use super::{Composed, Composer, Painter, Part, Pixels, Shot, caption, cut, seen}
 use crate::closeup::Closeup;
 use crate::game::Game;
 use crate::host::{Host, known, size};
-use crate::view::{Sight, moment, orbits};
+use crate::view::{Sight, circling, orbits};
 use agentengine_canvas::{Align, Canvas};
 use agentengine_core::sheet::Grid;
 use agentengine_core::{Color, Fault, Result, Transform2D, Vec2, Vec3};
@@ -181,12 +181,19 @@ impl<'a> Colors<'a> {
     fn is_line(&self, i: usize) -> bool {
         let v = self.values;
         let width = v.size[0] as usize;
-        let normal = vector(v.normal[i]);
+        // Glass over the sky has only a part of a normal, and what takes no light may have none.
+        let way = |i: usize| Some(vector(v.normal[i])).filter(|normal| normal.length() > 0.05).map(Vec3::normalized);
+        let normal = way(i);
         let next = [(i % width + 1 < width).then_some(i + 1), (i + width < v.distance.len()).then_some(i + width)];
+        let near = |i: usize| 1. / v.distance[i];
         // Two meshes count their triangles alike, and so the places decide too.
         let is_other = |j: usize| {
-            let far = (v.distance[i] - v.distance[j]).abs() > 0.03 * v.distance[i].min(v.distance[j]);
-            v.triangles[i] != v.triangles[j] || far || normal.dot(vector(v.normal[j])) < 0.7
+            let (by, step, much) = (j - i, near(j) - near(i), 0.03 * near(i).max(near(j)));
+            // One over the distance grows evenly along a plane, so a floor that is seen from the side has no step.
+            let goes_on = |h: usize| h + by < v.distance.len() && (near(h + by) - near(h) - step).abs() <= much;
+            let far = step.abs() > much && !i.checked_sub(by).is_some_and(goes_on) && !goes_on(j);
+            let is_bent = || normal.zip(way(j)).is_some_and(|(a, b)| a.dot(b) < 0.7);
+            v.triangles[i] != v.triangles[j] || far || is_bent()
         };
         next.into_iter().flatten().any(is_other)
     }
@@ -360,7 +367,7 @@ impl<G: Game> Host<G> {
         if !values.silent.is_empty() {
             let names: Vec<_> = values.silent.iter().map(|name| format!("{name}.wgsl")).collect();
             notes.push(format!(
-                "{} does not end in `surface_exit`, so it is only in depth, overdraw and wireframe",
+                "{} does not end in `surface_exit` or changes its color, so it is only in depth, overdraw and wireframe",
                 names.join(", ")
             ));
         }
@@ -399,16 +406,18 @@ impl<G: Game> Host<G> {
         }
         let shot = self.close_up(Shot { size: self.size, ..shot }, closeup)?;
         let part = shot.part.map(|part| {
-            let share = |i: usize| f64::from(cell[i]) / f64::from(part.size[i].max(1));
-            let by = share(0).min(share(1));
+            let share = |of: f64, i: usize| f64::from(cell[i]) / of.max(1.);
+            // All of the part, but never less than fills the cell: pictures of one sheet are equally large.
+            let part_of = |i: usize| share(f64::from(part.size[i]), i);
+            let whole_of = |i: usize| share(f64::from(shot.size[i]) * part.zoom, i);
+            let by = part_of(0).min(part_of(1)).max(whole_of(0)).max(whole_of(1));
             let zoom = part.zoom * by;
             let whole = Part { zoom, ..part }.whole(shot.size);
-            let size = [cell[0].min(whole[0]), cell[1].min(whole[1])];
             let corner = |i: usize| {
                 let middle = (f64::from(part.corner[i]) + f64::from(part.size[i]) * 0.5) * by;
-                ((middle - f64::from(size[i]) * 0.5).max(0.) as u32).min(whole[i] - size[i])
+                ((middle - f64::from(cell[i]) * 0.5).max(0.) as u32).min(whole[i].saturating_sub(cell[i]))
             };
-            Part { corner: [corner(0), corner(1)], size, zoom }
+            Part { corner: [corner(0), corner(1)], size: cell, zoom }
         });
         Ok(Shot { part, ..shot })
     }
@@ -434,30 +443,26 @@ impl<G: Game> Host<G> {
         let crop =
             crop.map(|sides| <[f64; 4]>::try_from(sides).map_err(|_| Fault::new("`crop` is a list of four numbers")));
         let closeup = Closeup { around, crop: crop.transpose()?, zoom: args["zoom"].as_f64() };
-        // The camera of an orbit goes around the entity, so nothing is cut out.
-        let turns = |name: &str| name.starts_with("orbit");
-        let views: Vec<String> = texts("views")
-            .iter()
-            .flat_map(|name| match (&closeup.around, moment(name)) {
-                (Some(who), ("orbit", _)) => orbits(&name.replacen("orbit", &format!("orbit:{who}"), 1)),
-                _ => orbits(name),
-            })
-            .collect();
+        let around = closeup.around.as_deref();
+        let views: Vec<String> = texts("views").iter().flat_map(|name| orbits(&circling(name, around))).collect();
         let count = views.len().max(1) * passes.len();
-        let shape = self.size.map(f64::from);
+        // Several of them are as large as that at most.
+        let asked = size(args)?.unwrap_or(self.size);
+        let shape = asked.map(f64::from);
         let Grid { columns, cell } = match views.len() > 1 && passes.len() > 1 {
             true => Grid::in_columns(passes.len(), count, shape, 1., 0, 0),
             false => Grid::new(count, shape, 1., 0, 0),
         };
-        let asked = size(args)?.unwrap_or(self.size);
         let overlays = texts("overlays");
         let take = |host: &mut Self, name: &str, sight: Sight| {
             let caption = if views.len() > 1 { name.to_owned() } else { String::new() };
             let shot = Shot { sight, caption, overlays: overlays.clone(), ..Shot::new(asked) };
+            // The camera of an orbit goes around the entity already, so it is not cut out.
+            let is_there = |who: &String| name.starts_with(&format!("orbit:{who}@"));
+            let around = closeup.around.clone().filter(|who| !is_there(who));
+            let closeup = Closeup { around, ..closeup.clone() };
             let shot = match count {
-                1 if turns(name) => shot,
                 1 => host.close_up(shot, &closeup)?,
-                _ if turns(name) => Shot { size: cell, ..shot },
                 _ => host.in_cell(shot, &closeup, cell)?,
             };
             host.passes(&shot, &passes)
@@ -477,8 +482,7 @@ impl<G: Game> Host<G> {
             let view = views.get(i).map_or("", String::as_str);
             pictures.extend(one.pictures);
             for finding in one.findings {
-                let same = |old: &Finding| (old.pass, &old.entity) == (finding.pass, &finding.entity);
-                match findings.iter_mut().find(|(old, _)| same(old)) {
+                match findings.iter_mut().find(|(old, _)| old.is_like(&finding)) {
                     Some(old) if old.0.share >= finding.share => {}
                     Some(old) => *old = (finding, view),
                     None => findings.push((finding, view)),

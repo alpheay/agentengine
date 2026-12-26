@@ -30,6 +30,14 @@ pub struct Finding {
     pub fix: String,
 }
 
+impl Finding {
+    /// Whether another view shows the same mistake. Of two that lie in one plane, each pair is one.
+    pub(super) fn is_like(&self, other: &Self) -> bool {
+        let is_same = (self.pass, &self.entity) == (other.pass, &other.entity);
+        is_same && (self.pass != Pass::Depth || self.what == other.what)
+    }
+}
+
 impl fmt::Display for Finding {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: ", self.pass.name())?;
@@ -267,7 +275,7 @@ impl Judge<'_> {
             }
         }
         let look = |item: u32| self.world.get::<Material>(self.item(item as usize).entity);
-        let mut found: Vec<Finding> = Vec::new();
+        let mut found: Vec<(Finding, String)> = Vec::new();
         for ((one, other), count) in pairs {
             let share = f64::from(count) / self.pixels();
             // Nobody sees which of two equal ones is in front.
@@ -275,23 +283,25 @@ impl Judge<'_> {
                 continue;
             }
             let (one, other) = (self.name(one as usize), self.name(other as usize));
-            found.push(Finding {
+            let finding = Finding {
                 pass: Pass::Depth,
                 what: format!("and `{other}` lie in the same plane, so they flicker through each other"),
                 fix: format!("move `{other}` by 0.01 m towards the eye, or cut away what lies below it"),
                 entity: one,
                 others: Vec::new(),
                 share,
-            });
+            };
+            found.push((finding, other));
         }
-        found.sort_by(|a, b| b.share.total_cmp(&a.share));
+        found.sort_by(|(a, _), (b, _)| b.share.total_cmp(&a.share));
         if found.len() > 3 {
             let rest = found.split_off(3);
-            let last = &mut found[2];
-            last.share += rest.iter().map(|one| one.share).sum::<f64>();
-            last.others = rest.into_iter().map(|one| one.entity).collect();
+            let last = &mut found[2].0;
+            last.share += rest.iter().map(|(one, _)| one.share).sum::<f64>();
+            // The first of each pair can be the same floor.
+            last.others = rest.into_iter().map(|(_, other)| other).collect();
         }
-        found
+        found.into_iter().map(|(one, _)| one).collect()
     }
 
     fn overdraw(&self) -> Option<Finding> {
@@ -327,11 +337,8 @@ impl Judge<'_> {
             return Vec::new();
         }
         let [w, h] = values.size.map(|side| side as usize);
-        let lamps: Vec<(Entity, &Light)> = self
-            .world
-            .all::<Light>()
-            .filter(|(_, light)| !light.shadow && light.energy > 0. && light.range > 0.)
-            .collect();
+        let lamps: Vec<(Entity, &Light)> =
+            self.stage.lamps().filter(|(_, light)| !light.shadow && light.energy > 0. && light.range > 0.).collect();
         // So many places that nobody has to wait for them.
         let step = ((w * h) as f64 / 4000.).sqrt().ceil() as usize;
         let mut seen = 0u32;
@@ -346,8 +353,8 @@ impl Judge<'_> {
                 let place = self.places.global(self.world, *entity, self.weight).orthonormalized();
                 let to = place.origin - at;
                 let part = arrives(light, to, normal, place.basis * Vec3::FORWARD);
-                // It has to be a good part of what is seen there, and to be seen.
-                if part < 0.05 || part < all * 0.5 {
+                // It has to be a good part of what is seen there, and to be seen. More than is seen there did not arrive.
+                if part < 0.05 || part < all * 0.5 || part > all * 1.25 + 0.05 {
                     continue;
                 }
                 if let Some(wall) = walls.between(at + normal * 0.02, place.origin) {

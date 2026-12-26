@@ -281,6 +281,12 @@ fn schema(name: &Value) -> Option<Value> {
     tools.as_array()?.iter().find(|tool| tool["name"] == *name).map(|tool| tool["inputSchema"]["properties"].clone())
 }
 
+/// Four pictures on one sheet, and not one side of them.
+fn is_orbit(view: &str) -> bool {
+    let name = view.split('+').next().unwrap_or_default();
+    (name == "orbit" || name.starts_with("orbit:")) && !name.contains('@')
+}
+
 /// An argument that is wrong or not for this call must not be left out in silence: a `try` that is not one
 /// changes the game.
 fn checked(name: &str, args: &Value) -> Result<()> {
@@ -334,6 +340,10 @@ fn checked(name: &str, args: &Value) -> Result<()> {
     }
     if several {
         clash("views", &["view", "eye", "target", "size", "fine"])?;
+    }
+    let mut views = args["views"].as_array().into_iter().flatten().chain([&args["view"]]).filter_map(Value::as_str);
+    if name == "picture" && views.any(is_orbit) {
+        clash("orbit", &["eye", "target", "size"])?;
     }
     if name == "kits" {
         for (one, others) in [("add", &["words", "sheet"][..]), ("update", &["add", "force", "words", "sheet"])] {
@@ -462,11 +472,10 @@ fn command(name: &str, args: &Value) -> Result<(String, Vec<Word>)> {
         }
         "picture" => {
             let mut views = list("views");
-            // It is four pictures.
-            if views.is_empty() && text("view").is_some_and(|view| view == "orbit" || view.starts_with("orbit:")) {
-                views.extend(text("view").filter(|view| !view.contains('@')));
+            if views.is_empty() {
+                views.extend(text("view").filter(|view| is_orbit(view)));
             }
-            if views.len() > 1 || views.iter().any(|view| view.starts_with("orbit") && !view.contains('@')) {
+            if views.len() > 1 || views.iter().any(|view| is_orbit(view)) {
                 words.push(views.join(",").as_str().into());
                 for (name, value) in [
                     ("--around", text("around")),
@@ -752,6 +761,7 @@ mod tests {
         bad("look", json!({"paths": "ball/at"}), ["`paths` has to be a list, each a string", "\"ball/at\""]);
         bad("look", json!({"what": "log", "paths": ["ball"]}), ["only for `state`", "`log` does not use it"]);
         bad("picture", json!({"views": ["a", "b"], "size": "9x9"}), ["`views`", "`size`"]);
+        bad("picture", json!({"view": "orbit:hero", "size": "9x9"}), ["`orbit`", "`size`"]);
         bad("picture", json!({"eye": [1, "2", 3]}), ["`eye`", "each a number"]);
         bad("picture", json!({"crop": [1, 2, 3, 4], "around": "hero"}), ["`crop`", "`around`"]);
         bad("play", json!({"script": "step", "film": true, "motion": true}), ["`film`", "`motion`"]);
@@ -844,6 +854,7 @@ mod tests {
         assert_eq!(line("picture", json!({"views": ["a", "b"]})), "sheet|a,b");
         assert_eq!(line("picture", json!({"passes": ["all"], "around": "a"})), "shot|--around|a|--pass|all");
         assert_eq!(line("picture", json!({"view": "orbit", "around": "a"})), "sheet|orbit|--around|a");
+        assert_eq!(line("picture", json!({"view": "orbiter"})), "shot|--view|orbiter|--size|1024x576");
         assert_eq!(line("picture", json!({"files": ["shots/*.png"]})), "sheet|--out=sheet|shots/*.png");
         assert_eq!(line("picture", json!({"around": "hero", "zoom": 2})), "shot|--around|hero|--zoom|2");
         assert_eq!(line("picture", json!({"size": "8x8", "fine": 16})), "shot|--size|8x8|--fine|16");

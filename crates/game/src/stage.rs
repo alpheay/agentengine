@@ -885,6 +885,11 @@ impl Stage {
         }
     }
 
+    /// The lamps of the last picture, each as strong as it was there. One that is hidden is none.
+    pub fn lamps(&self) -> impl Iterator<Item = (Entity, &Light)> {
+        self.lights.iter().filter_map(|(entity, _, light)| Some((*entity, light.as_ref()?)))
+    }
+
     /// Everybody of these gets a layer of its own, from the second one on, for a picture without the rest.
     pub fn set_apart(&mut self, world: &World, all: &[Entity]) {
         if all.is_empty() && !std::mem::take(&mut self.is_apart) {

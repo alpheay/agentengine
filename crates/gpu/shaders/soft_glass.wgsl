@@ -44,9 +44,10 @@ fn fs(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     NORMAL = in.view_normal;
     ALBEDO = glass.rgb;
     ROUGHNESS = in.roughness;
-    let color = soft_lit(vec3f(0.0)).rgb;
+    let light = soft_surface(vec3f(0.0));
+    let color = surface_held(light).rgb;
     let rim = pow(1.0 - saturate(dot(normalize(NORMAL), VIEW)), 3.0);
     let seen = shown_color(color);
     let shine = saturate(max(seen.r, max(seen.g, seen.b)) - 0.75) * 2.0;
-    return vec4f(color, scene_alpha(saturate(glass.a + rim * 0.35 + shine), color));
+    return vec4f(surface_exit(light).rgb, scene_alpha(saturate(glass.a + rim * 0.35 + shine), color));
 }
