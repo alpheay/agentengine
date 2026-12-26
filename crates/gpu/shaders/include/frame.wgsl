@@ -61,6 +61,8 @@ struct Frame {
     // In the range of the scene: what light is multiplied with, and the number of the curve in `tone.wgsl`.
     exposure: f32,
     tone: u32,
+    // How much of the light leaves its place, see `bloom.wgsl`.
+    bloom: vec3f,
 }
 
 struct Light {

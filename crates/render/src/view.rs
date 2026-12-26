@@ -121,6 +121,22 @@ impl Occlusion {
         self.strength > 0. && self.radius > 0.
     }
 }
+/// Light that spreads before the curve makes a picture of it, only in [`Range::Scene`]. None is added and none is lost, so
+/// the picture as a whole stays as bright as it was. It takes the place of `glow` and `halo` of `library::Grade`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Bloom {
+    /// The part of all light that the lens spreads, from 0 to 1.
+    pub strength: f32,
+    /// Light that the back of the film throws back: a red ring around what is bright, before something dark. 1 is much.
+    pub halation: f32,
+    /// How much of the height of a larger picture this view shows, see [`Projection::part`].
+    pub part: f32,
+}
+impl Default for Bloom {
+    fn default() -> Self {
+        Self { strength: 0.1, halation: 0., part: 1. }
+    }
+}
 #[derive(Clone, Debug)]
 pub struct Environment {
     pub background: Color,
@@ -148,6 +164,9 @@ pub struct Environment {
     /// Make a blurred picture of only what is as bright as can be, for a `lens` that uses it, as `Grade` does with its
     /// own `halo`. It is the second one in `include/early.wgsl`.
     pub halo: bool,
+    /// `None` costs nothing. A `lens` of the game itself takes it from `include/bloom.wgsl`. The levels of
+    /// `scene_color_texture` below the first are not drawn meanwhile.
+    pub bloom: Option<Bloom>,
 }
 impl Default for Environment {
     fn default() -> Self {
@@ -168,10 +187,16 @@ impl Default for Environment {
             occlusion: None,
             range: Range::Display,
             halo: false,
+            bloom: None,
         }
     }
 }
 impl Environment {
+    /// The bloom, if there is any.
+    pub(crate) fn spread(&self) -> Option<&Bloom> {
+        let is_light = matches!(self.range, Range::Scene { .. });
+        self.bloom.as_ref().filter(|bloom| is_light && (bloom.strength > 0. || bloom.halation > 0.))
+    }
     /// The lens, or in the range of the scene at least its curve.
     pub(crate) fn post(&self) -> Option<&Material> {
         static CURVE: LazyLock<Material> = LazyLock::new(|| Material::new(crate::library::Grade::default()));
@@ -195,6 +220,8 @@ pub enum Tone {
     Agx,
     /// Khronos PBR Neutral: a color under a white light of 1 stays what it is.
     Neutral,
+    /// None: the light as ACEScct, for a `lut` of `library::Grade` that brings its own curve.
+    Log,
 }
 #[derive(Clone, Copy, Debug)]
 pub enum Projection {
@@ -307,6 +334,12 @@ impl View {
             && !(-24. ..=24.).contains(&exposure)
         {
             return Err(Fault::new(format!("An exposure of {exposure} stops")).fix("Give one from -24 to 24"));
+        }
+        if let Some(Bloom { strength, halation, part }) = self.environment.bloom
+            && !([strength, halation].iter().all(|v| (0. ..=1.).contains(v)) && part > 0. && part <= 1.)
+        {
+            return Err(Fault::new(format!("A bloom of {strength}, halation {halation} and part {part}"))
+                .fix("Give numbers from 0 to 1"));
         }
         Ok(())
     }

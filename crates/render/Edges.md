@@ -55,3 +55,5 @@ What was tried and left out, by the same measure:
 - **Sharpening** adds error and crawling. Nothing here blurs, so there is nothing to bring back.
 - **The mean of several pictures in time** would need to know how each figure, particle and leaf has moved, and leaves a
   trail where it does not. A picture would also depend on those before it, while here equal states give equal pictures.
+  One picture that stands still can have it all the same: `shot --fine 16` takes the mean of 16 pictures of one moment,
+  each a part of a pixel beside the others.

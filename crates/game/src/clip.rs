@@ -75,7 +75,7 @@ impl<G: Game> Host<G> {
                 shot.part = Some(part(between(&strip.windows, (ticks - moment.left) as u64), size, zoom, shot.size));
             }
             let picture = host.compose(&shot)?;
-            if picture.size != size {
+            if picture.kept() != size {
                 return Err(Fault::new("the pictures of the video are not equally large"));
             }
             coming.push_back(host.develop_ahead(picture)?);

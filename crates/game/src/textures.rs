@@ -1,5 +1,5 @@
 //! Pictures of files for the renderer and for sprites, and the patterns that need no file.
-use agentengine_assets::{Format, Texture as Stored};
+use agentengine_assets::{Format, Numbers, Texture as Stored};
 use agentengine_core::{Color, Fault, Result};
 use agentengine_render::{Format as Pixel, Pixels, Texture, TextureKind};
 use agentengine_sprite::Image;
@@ -39,6 +39,22 @@ pub fn convert(file: &str, stored: &Stored, dyes: &[crate::dye::Dye]) -> Result<
     };
     let pixels = Pixels { size: [stored.width, stored.height, 1], kind: TextureKind::D2, format, bytes };
     Texture::mipmapped(pixels, stored.levels)
+}
+
+/// A table of colors with its side, from the numbers of a `.cube` file.
+pub fn lut(file: &str, table: &Numbers) -> Result<(Texture, f32)> {
+    let (&[blue, green, red, 3], Some(colors)) = (&table.shape[..], table.floats()) else {
+        return Err(Fault::new("this is no table of colors")
+            .at(format!("assets/{file}"), 0)
+            .fix("name a `.cube` file with a 3D table"));
+    };
+    // Half a number, for every graphics card can mix those. The picture ends at 0 and 1 anyway.
+    let half = |v: f32| (((v.clamp(0., 1.) * 2f32.powi(-112)).to_bits() + 0x1000) >> 13) as u16;
+    let texel = |color: &[f32]| [half(color[0]), half(color[1]), half(color[2]), half(1.)];
+    let bytes = colors.chunks_exact(3).flat_map(texel).flat_map(u16::to_le_bytes).collect();
+    let size = [red, green, blue].map(|side| side as u32);
+    let pixels = Pixels { size, kind: TextureKind::D3, format: Pixel::Rgba16Float, bytes };
+    Ok((Texture::new(pixels)?, red as f32))
 }
 
 /// Patterns that show size and motion without a file. They are bright, because the color of the material is

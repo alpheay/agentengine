@@ -1,4 +1,4 @@
-//! Plain arrays of numbers, from NumPy `.npy` files.
+//! Plain arrays of numbers, from NumPy `.npy` files, pictures of heights and tables of colors.
 use crate::assets::Asset;
 use crate::blob;
 use crate::manifest::Kind;
@@ -30,6 +30,11 @@ impl Numbers {
     /// The numbers row by row, or nothing if they are not 32-bit integers.
     pub fn integers(&self) -> Option<Vec<i32>> {
         (self.kind == NumberType::I32).then(|| bytemuck::pod_collect_to_vec(&self.data))
+    }
+
+    pub(crate) fn of(shape: Vec<usize>, numbers: impl IntoIterator<Item = f32>) -> Result<Self> {
+        let data = numbers.into_iter().flat_map(f32::to_le_bytes).collect();
+        Self { kind: NumberType::F32, shape, data }.checked()
     }
 
     fn checked(self) -> Result<Self> {
@@ -93,8 +98,7 @@ pub(crate) fn heights(bytes: &[u8]) -> Result<Numbers> {
     })?;
     let grey = image.into_luma16();
     let shape = vec![grey.height() as usize, grey.width() as usize];
-    let data = grey.as_raw().iter().flat_map(|v| (f32::from(*v) / 65535.).to_le_bytes()).collect();
-    Numbers { kind: NumberType::F32, shape, data }.checked()
+    Numbers::of(shape, grey.as_raw().iter().map(|v| f32::from(*v) / 65535.))
 }
 
 #[cfg(test)]

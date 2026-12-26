@@ -253,6 +253,33 @@ fn light_comes_as_numbers_with_a_name_and_a_place() {
     assert!(names.iter().all(|count| *count > 3000), "{names:?}");
 }
 
+/// With bloom more is drawn than is wanted.
+#[test]
+fn a_part_with_the_light_of_lamps_beside_it_has_the_same_surfaces() {
+    let root = tempfile::tempdir().unwrap();
+    let mut host = hall(root.path());
+    furnish(&mut host.session.state.game.world);
+    let shot = Shot { part: Some(Part { corner: [100, 60], size: [120, 80], zoom: 1. }), ..Shot::new([320, 180]) };
+    let asked = Asked { surface: true, layers: true, ..Asked::default() };
+    let plain = host.values(&shot, asked).unwrap();
+    let world = &mut host.session.state.game.world;
+    let sky = world.find("sky").unwrap();
+    world.with(sky, Sky { tone: Some(crate::Tone::Agx), bloom: 1., ..Sky::new(Mood::Day) });
+    let spread = host.values(&shot, asked).unwrap();
+    assert_eq!(spread.values.size, [120, 80]);
+    let all = [spread.values.distance.len(), spread.values.is.len(), spread.values.layers.len()];
+    assert_eq!(all, [120 * 80; 3]);
+    let same = |i: &usize| {
+        let far = |one: &Measured| one.place(*i).unwrap_or_default();
+        spread.entity(*i) == plain.entity(*i) && (far(&spread) - far(&plain)).length() < 0.02
+    };
+    // An edge may take the other side.
+    let others = (0..120 * 80).filter(|i| !same(i)).count();
+    assert!(others < 60, "{others}");
+    let one = host.passes(&shot, &[Pass::Beauty]).unwrap();
+    assert_eq!(one.pictures[0].mismatches(&host.take(&shot).unwrap()).unwrap(), 0);
+}
+
 #[test]
 fn a_flat_game_has_only_the_picture() {
     let root = tempfile::tempdir().unwrap();

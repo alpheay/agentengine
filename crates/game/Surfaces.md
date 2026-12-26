@@ -48,6 +48,26 @@ picture, in the running game too: `set world/sky/sky/tone neutral`. The first pi
 
 [Tone](../render/Tone.md) has numbers, and what a shader of your own needs.
 
+### Lens and film
+
+```toml
+sky = { mood = "night", tone = "agx", bloom = 0.3, halation = 0.5, grain = 0.15, lut = "looks/evening.cube" }
+```
+
+All four need a `tone` and are off without a word. They take the place of nothing but `glow` and `halo`, which rest while
+`bloom` or `halation` is above 0: light spreads only once.
+
+- `bloom` spreads light around whatever is bright, the further the brighter it is. The picture as a whole stays as bright,
+  so dark places beside a lamp get lighter and the lamp itself a little darker. 0.3 is a good lens at night. By day 0.1 is
+  enough, for all of a bright picture gets softer with it.
+- `halation` is the red ring that film has around lamps, `grain` its grain.
+- `lut` is a look from a grading program, a 3D `.cube` below `assets`. It takes and gives sRGB. Change the file and the
+  running game has it. One with a curve of its own, such as ACES, needs `tone = "log"`. A mistake in the file is told
+  with its line.
+
+[Bloom](../render/Bloom.md) has the numbers. For one picture to show, `shot --fine 16 --size 3840x2160` takes the mean of
+16 pictures of the same moment, so that no edge has steps.
+
 ## Materials
 
 ```toml

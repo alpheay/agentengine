@@ -1421,6 +1421,7 @@ pub(super) struct Programs {
     /// Made with the first target that needs it.
     pub occlusion: Option<Arc<super::occlusion::Tools>>,
     pub smooth: Option<Arc<super::smooth::Tools>>,
+    pub bloom: Option<Arc<super::bloom::Tools>>,
 }
 type Constants = Vec<(String, f64)>;
 type ShaderRecipe = (String, Constants);
@@ -1460,6 +1461,7 @@ impl Programs {
             sealed: false,
             occlusion: self.occlusion.clone(),
             smooth: self.smooth.clone(),
+            bloom: self.bloom.clone(),
             sources: self.sources.clone(),
             loaded: self
                 .loaded
@@ -1487,13 +1489,16 @@ impl Programs {
         self.loaded.extend(compiled.loaded);
         self.occlusion = self.occlusion.take().or(compiled.occlusion);
         self.smooth = self.smooth.take().or(compiled.smooth);
+        self.bloom = self.bloom.take().or(compiled.bloom);
     }
     /// Whether a view in the range of the scene has its pipelines.
     pub fn hold_light(&self, samples: u32) -> bool {
         self.loaded.keys().any(|(count, format, _)| *count == samples && holds_light(*format))
     }
     pub fn count(&self) -> usize {
-        let tools = 4 * usize::from(self.occlusion.is_some()) + 4 * usize::from(self.smooth.is_some());
+        let tools = 4 * usize::from(self.occlusion.is_some())
+            + 4 * usize::from(self.smooth.is_some())
+            + 3 * usize::from(self.bloom.is_some());
         let targets = self.loaded.values().map(|m| {
             9 + 3 * usize::from(m.plain_depth.is_some())
                 + m.depth.iter().flatten().count()
@@ -1572,6 +1577,9 @@ impl Programs {
         if sets.iter().any(|(quality, _)| quality.smoothing != super::Smoothing::Samples) {
             self.smoothing(gpu, shaders)?;
         }
+        if sets.iter().flat_map(|(_, set)| &set.scenes).any(|(_, view)| view.environment.spread().is_some()) {
+            self.bloom(gpu, shaders, &layouts.blur)?;
+        }
         self.compile(gpu, shaders, layouts, missing)?;
         Ok(first.unwrap_or_default())
     }
@@ -1579,6 +1587,9 @@ impl Programs {
         let mut out = Self::default();
         if self.smooth.is_some() {
             out.smoothing(gpu, shaders)?;
+        }
+        if self.bloom.is_some() {
+            out.bloom(gpu, shaders, &layouts.blur)?;
         }
         for (&key, loaded) in &self.loaded {
             let keys = loaded

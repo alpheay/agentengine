@@ -5,7 +5,7 @@
 //! pace                              # the times of this code
 //! pace --write target/pace.txt      # the same, and keep them, with the program itself beside the file
 //! pace --against target/pace.txt    # is the code of now slower? Then it says what, and ends with the code 1
-//! pace --with lamps                 # what one more thing costs, see `WITH`
+//! pace --with lamps                 # what one more thing costs, see `WITH`; `bloom` and `film` have a `tone` too
 //! pace --window --scene lamps       # look at it
 //! ```
 //!
@@ -19,6 +19,16 @@ use std::time::{Duration, Instant};
 
 /// What can be added to the camp. It is off without `--with NAME`. One line each.
 const WITH: &[(&str, fn(&mut World))] = &[
+    ("bloom", |world| {
+        let sky = sky(world);
+        (sky.tone, sky.bloom, sky.halation) = (Some(Tone::Agx), 0.3, 0.5);
+    }),
+    // All that the last step can do.
+    ("film", |world| {
+        let sky = sky(world);
+        (sky.tone, sky.bloom, sky.halation, sky.grain) = (Some(Tone::Agx), 0.3, 0.5, 0.15);
+        sky.lut = Some("film.cube".into());
+    }),
     ("lamps", |world| (3..27).for_each(|i| lamp(world, i))),
     ("occlusion", |world| sky(world).occlusion = 1.),
     ("tone", |world| sky(world).tone = Some(Tone::Agx)),
@@ -137,6 +147,14 @@ impl Game for Camp {
     }
 }
 
+/// A table of colors that is a little warmer.
+fn colors() -> String {
+    let side = |i: usize| i as f32 / 32.;
+    let color = |i: usize| (side(i % 33), side(i / 33 % 33), side(i / 1089));
+    let line = |(r, g, b): (f32, f32, f32)| format!("{:.5} {:.5} {:.5}\n", r.powf(0.95), g, b.powf(1.05));
+    (0..33 * 1089).map(|i| line(color(i))).fold("LUT_3D_SIZE 33\n".into(), |all: String, line| all + &line)
+}
+
 /// Starts and plays of a round, and rounds of a measurement. A round is short, so that both programs meet the same load,
 /// and its starts are new, because each start puts code and data elsewhere, which alone makes a few percent.
 const STARTS: usize = 3;
@@ -199,6 +217,10 @@ fn ms(began: Instant) -> f64 {
 impl Running {
     fn start((program, with): Program, times: &mut Times, counts: &mut Counts) -> Result<Self> {
         let root = tempfile::tempdir()?;
+        if with == Some("film") {
+            std::fs::create_dir(root.path().join("assets"))?;
+            std::fs::write(root.path().join("assets/film.cube"), colors())?;
+        }
         let mut process = Process::new(program);
         process.current_dir(root.path()).args(["--headless", "--mute", "--root", "."]).stdout(Stdio::null());
         process.args(with.map(|name| format!("--scene={name}")));

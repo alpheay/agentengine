@@ -64,6 +64,9 @@ pub struct Shot {
     pub size: [u32; 2],
     /// Draw only this. It is as sharp as a picture of its own, and costs only its own pixels.
     pub part: Option<Part>,
+    /// The mean of so many pictures of a scene, each a part of a pixel beside the others. 1 is a picture as in a window.
+    /// Only [`Host::take`](crate::host::Host::take) knows it.
+    pub fine: u32,
     pub sight: Sight,
     pub overlays: Vec<String>,
     /// Between the tick before, 0, and the last one, 1.
@@ -86,6 +89,7 @@ impl Shot {
         Self {
             size,
             part: None,
+            fine: 1,
             sight: Sight::Game,
             overlays: Vec::new(),
             weight: 1.,
@@ -103,9 +107,35 @@ pub const OVERLAYS: [&str; 8] = ["names", "bounds", "axes", "physics", "nav", "b
 /// What a person sees with F3, one after the other.
 pub const STAGES: [&[&str]; 2] = [&["names", "bounds"], &["physics", "nav", "bones", "lights"]];
 
+/// What is drawn around a part, compared to the height of the whole picture, when light spreads: a lamp beside the part
+/// lights it up too. What comes from further away is hardly seen.
+const AROUND: f64 = 0.125;
+/// A side is not made larger than this for it.
+const WIDEST: u32 = 4096;
+/// A part begins on such a step, so that the levels of the light lie as in the whole picture.
+const STEP: u32 = 64;
+
+/// This part with what lights it up.
+fn widened(part: Part, whole: [u32; 2]) -> Part {
+    let more = (f64::from(whole[1]) * AROUND) as u32;
+    let mut wide = part;
+    for i in 0..2 {
+        let more = more.min(WIDEST.saturating_sub(part.size[i]) / 2);
+        let begin = part.corner[i].saturating_sub(more) / STEP * STEP;
+        let end = (part.corner[i] + part.size[i] + more).next_multiple_of(STEP).min(whole[i]);
+        (wide.corner[i], wide.size[i]) = (begin, end - begin);
+    }
+    wide
+}
+
 /// Everything that makes a picture, before the graphics card.
 pub struct Composed {
+    /// What is drawn.
     pub size: [u32; 2],
+    /// Where that begins which somebody wants to have of it, and how large it is, if it is not all.
+    pub keep: Option<([u32; 2], [u32; 2])>,
+    /// So much further to the right and down, in pixels, is the scene seen.
+    pub shift: [f64; 2],
     /// The size of the whole picture and where this one begins in it, if it is only a part.
     pub whole: Option<([u32; 2], [u32; 2])>,
     /// Where the scene is seen from. `None` for a flat game.
@@ -138,6 +168,10 @@ pub struct Composed {
 }
 
 impl Composed {
+    /// The size of the picture that comes of it.
+    pub fn kept(&self) -> [u32; 2] {
+        self.keep.map_or(self.size, |(_, size)| size)
+    }
     /// The flat world as the sprite renderer and its questions take it.
     pub fn plane<'a>(&self, live: Live<'a>, art: &'a sprite::Art) -> Option<sprite::Shot<'a>> {
         let (look, world) = (self.look?, live.world?);
@@ -164,10 +198,12 @@ impl Composed {
     /// Through the camera of the scene, onto this part of the picture.
     fn projection(&self, eye: &Eye) -> agentengine_render::Projection {
         let pixels = |size: [u32; 2]| size.map(f64::from);
-        match self.whole {
-            Some((whole, corner)) => eye.projection().part(pixels(whole), pixels(corner), pixels(self.size)),
-            None => eye.projection(),
+        if self.whole.is_none() && self.shift == [0.; 2] {
+            return eye.projection();
         }
+        let (whole, corner) = self.whole.unwrap_or((self.size, [0; 2]));
+        let corner = [0, 1].map(|i| f64::from(corner[i]) + self.shift[i]);
+        eye.projection().part(pixels(whole), corner, pixels(self.size))
     }
     fn flat_eye(&self) -> Option<FlatEye> {
         match self.look.map(|look| look.drawn()) {
@@ -482,8 +518,8 @@ impl Composer {
         if matches!(shot.sight, Sight::Side(_) | Sight::All | Sight::Plan(_) | Sight::Orbit { .. }) {
             sky.fog = None;
         }
-        let mut lit =
-            eye.as_ref().map(|eye| self.weather.light(&sky, eye, bounds, session.settings.fine, &self.library));
+        let (fine, now) = (session.settings.fine, session.tick);
+        let mut lit = eye.as_ref().map(|eye| self.weather.light(&sky, eye, bounds, fine, now, &self.library));
         if let Some(lit) = &lit {
             let [radius, strength] = lit.contact;
             self.stage.contact(radius, strength);
@@ -523,13 +559,19 @@ impl Composer {
                 }
             }
         }
-        if let (Some(lit), Some(part)) = (&mut lit, shot.part) {
+        let spreads = lit.as_ref().is_some_and(|lit| lit.environment.bloom.is_some() && sky.tone.is_some());
+        let drawn = shot.part.map(|part| if spreads { widened(part, size) } else { part });
+        let keep = shot.part.zip(drawn).filter(|(part, drawn)| part != drawn);
+        let keep = keep.map(|(part, drawn)| ([0, 1].map(|i| part.corner[i] - drawn.corner[i]), part.size));
+        if let (Some(lit), Some(part)) = (&mut lit, drawn) {
             let share = |v: [u32; 2], i: usize| v[i] as f32 / size[i].max(1) as f32;
             let [x, y, w, h] = [share(part.corner, 0), share(part.corner, 1), share(part.size, 0), share(part.size, 1)];
             self.weather.cut(lit, Vec4::new(x, y, w, h));
         }
         let mut composed = Composed {
             size,
+            keep,
+            shift: [0.; 2],
             whole: None,
             eye,
             lit,
@@ -549,7 +591,7 @@ impl Composer {
             seconds,
             faults,
         };
-        if let Some(part) = shot.part {
+        if let Some(part) = drawn {
             composed.cut(part);
         }
         Ok(composed)
@@ -828,17 +870,8 @@ impl Painter {
                 (Painted::Scene, renderer.output()?)
             }
             _ => {
-                if self.flat.as_ref().is_none_or(|(own, _)| *own != size) {
-                    let usage = wgpu::TextureUsages::RENDER_ATTACHMENT
-                        | wgpu::TextureUsages::COPY_SRC
-                        | wgpu::TextureUsages::TEXTURE_BINDING;
-                    let extent = wgpu::Extent3d { width: size[0], height: size[1], depth_or_array_layers: 1 };
-                    let made = agentengine_gpu::texture(&self.gpu.device, "flat", extent, OUTPUT, 1, usage);
-                    self.gpu.check()?;
-                    self.flat = Some((size, made));
-                }
-                let Some((_, texture)) = &self.flat else { return Err(Fault::new("no picture")) };
-                (Painted::Flat, texture.create_view(&wgpu::TextureViewDescriptor::default()))
+                let view = self.flat(size)?.create_view(&wgpu::TextureViewDescriptor::default());
+                (Painted::Flat, view)
             }
         };
         let mut load = match painted {
@@ -897,7 +930,29 @@ impl Painter {
         }
         self.pending.push(self.graph.submit(&self.gpu)?);
         self.look_at_times()?;
-        Ok(painted)
+        let Some(([x, y], size)) = picture.keep else { return Ok(painted) };
+        let whole = view.texture().clone();
+        let kept = self.flat(size)?.clone();
+        let mut encoder = self.gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        let from = wgpu::TexelCopyTextureInfo { origin: wgpu::Origin3d { x, y, z: 0 }, ..whole.as_image_copy() };
+        encoder.copy_texture_to_texture(from, kept.as_image_copy(), kept.size());
+        self.gpu.queue.submit([encoder.finish()]);
+        Ok(Painted::Flat)
+    }
+
+    /// The picture that does not belong to the renderer.
+    fn flat(&mut self, size: [u32; 2]) -> Result<&wgpu::Texture> {
+        if self.flat.as_ref().is_none_or(|(own, _)| *own != size) {
+            let usage = wgpu::TextureUsages::RENDER_ATTACHMENT
+                | wgpu::TextureUsages::COPY_SRC
+                | wgpu::TextureUsages::COPY_DST
+                | wgpu::TextureUsages::TEXTURE_BINDING;
+            let extent = wgpu::Extent3d { width: size[0], height: size[1], depth_or_array_layers: 1 };
+            let made = agentengine_gpu::texture(&self.gpu.device, "flat", extent, OUTPUT, 1, usage);
+            self.gpu.check()?;
+            self.flat = Some((size, made));
+        }
+        self.flat.as_ref().map(|(_, texture)| texture).ok_or_else(|| Fault::new("no picture"))
     }
 
     fn target(&mut self, size: [u32; 2], window: bool) -> Result<Target> {
@@ -1387,6 +1442,116 @@ mod tests {
         let toned = [crate::Tone::Neutral, crate::Tone::Agx].map(|tone| apart(Sky { tone: Some(tone), ..day() }, None));
         assert!(toned[0] > 100 && toned[1] > 10_000, "{toned:?}");
         assert_eq!(apart(day(), None), 0);
+    }
+
+    /// A scene that has lamps, with a table of colors in the folder.
+    fn at_night(folder: &std::path::Path) -> Host<Boxes> {
+        std::fs::create_dir_all(folder.join("assets/looks")).unwrap();
+        // Without red.
+        let lines = (0..8).map(|i| format!("0 {} {}\n", i / 2 % 2, i / 4));
+        let table = lines.fold("LUT_3D_SIZE 2\n".to_owned(), |all, line| all + &line);
+        std::fs::write(folder.join("assets/looks/cold.cube"), table).unwrap();
+        let mut host = Host::new(Session::<Boxes>::new(1, Some("boxes"), folder.into()).unwrap());
+        let world = &mut host.session.state.game.world;
+        for (i, x) in [-3.4, 0.4, 3.1].into_iter().enumerate() {
+            let lamp = world.spawn(format!("lamp {i}").as_str());
+            world.with(lamp, Mesh::ball(0.12)).with(lamp, Transform::at(Vec3::new(x, 2.2, 0.5)));
+            world.with(lamp, Material::glowing(Color::rgb(1., 0.8, 0.5), 16.));
+        }
+        host
+    }
+    fn dark() -> Sky {
+        Sky { tone: Some(crate::Tone::Agx), ..Sky::new(Mood::Night) }
+    }
+
+    #[test]
+    fn a_part_of_a_picture_has_the_light_of_lamps_beside_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut host = at_night(folder.path());
+        let sky = host.session.state.game.world.spawn("sky");
+        host.session.state.game.world.with(sky, Sky { bloom: 1., halation: 0.5, vignette: Some(0.5), ..dark() });
+        let whole = host.take(&Shot::new([960, 540])).unwrap();
+        for (corner, size) in [([500, 60], [200, 120]), ([0, 300], [333, 240]), ([0, 0], [960, 540])] {
+            let part = Some(Part { corner, size, zoom: 1. });
+            let own = host.take(&Shot { part, ..Shot::new([960, 540]) }).unwrap();
+            assert_eq!([own.width, own.height], size);
+            let (mut most, mut sum) = (0, 0);
+            for (y, row) in own.rgba.chunks((size[0] * 4) as usize).enumerate() {
+                let at = (((corner[1] as usize + y) * 960) + corner[0] as usize) * 4;
+                for (a, b) in row.iter().zip(&whole.rgba[at..]) {
+                    let apart = u32::from(a.abs_diff(*b));
+                    (most, sum) = (most.max(apart), sum + apart);
+                }
+            }
+            let mean = f64::from(sum) / own.rgba.len() as f64;
+            assert!(mean < 0.6 && most < 12, "{corner:?}: {mean} {most}");
+        }
+    }
+
+    #[test]
+    fn a_table_and_grain_come_from_the_sky() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut host = at_night(folder.path());
+        let sky = host.session.state.game.world.spawn("sky");
+        let seen = |host: &mut Host<Boxes>, wanted: Sky| {
+            host.session.state.game.world.with(sky, wanted);
+            host.take(&Shot::new([320, 180])).unwrap()
+        };
+        let red = |picture: &Pixels| picture.rgba.iter().step_by(4).map(|v| u64::from(*v)).sum::<u64>();
+        let plain = seen(&mut host, dark());
+        let cold = || Sky { lut: Some("cold".into()), ..dark() };
+        assert!(red(&plain) > 100_000 && red(&seen(&mut host, cold())) == 0);
+        // Saved again, it counts at once.
+        let file = folder.path().join("assets/looks/cold.cube");
+        let table = std::fs::read_to_string(&file).unwrap().replace("\n0 ", "\n1 ");
+        std::fs::write(&file, table).unwrap();
+        let until = std::time::Instant::now() + Duration::from_secs(20);
+        while red(&seen(&mut host, cold())) == 0 && std::time::Instant::now() < until {
+            host.composer.library.poll();
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(red(&seen(&mut host, cold())), 255 * 320 * 180);
+        assert_eq!(host.composer.library.take_faults().len(), 0);
+        // One that is not there says so and changes nothing.
+        let without = seen(&mut host, Sky { lut: Some("colt".into()), ..dark() });
+        assert_eq!(without.mismatches(&plain).unwrap(), 0);
+        let told = format!("{:?}", host.session.log(Default::default()));
+        assert!(told.contains("colt") && told.contains("cold.cube"), "{told}");
+
+        let grain = || Sky { grain: 0.5, ..dark() };
+        let first = seen(&mut host, grain());
+        assert!(first.mismatches(&plain).unwrap() > 1000);
+        assert_eq!(seen(&mut host, grain()).mismatches(&first).unwrap(), 0);
+        host.session.state.game.world.with(sky, grain());
+        host.session.step();
+        assert!(seen(&mut host, grain()).mismatches(&first).unwrap() > 1000, "another tick has another grain");
+    }
+
+    /// The mean of many looks like a picture with many times the pixels, made smaller.
+    #[test]
+    fn a_fine_picture_has_no_steps() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut host = at_night(folder.path());
+        let sky = host.session.state.game.world.spawn("sky");
+        host.session.state.game.world.with(sky, dark());
+        let shot = Shot::new([240, 135]);
+        let large = host.take(&Shot::new([1920, 1080])).unwrap();
+        let light = |v: u8| Color::rgb(f64::from(v) / 255., 0., 0.).srgb_to_linear().r;
+        let mut wanted = vec![0f32; 240 * 135];
+        for (i, pixel) in large.rgba.chunks_exact(4).enumerate() {
+            wanted[i / 1920 / 8 * 240 + i % 1920 / 8] += light(pixel[0]) / 64.;
+        }
+        let far = |picture: &Pixels| -> f32 {
+            let all = picture.rgba.iter().step_by(4).zip(&wanted);
+            (all.map(|(a, b)| (light(*a) - b).powi(2)).sum::<f32>() / wanted.len() as f32).sqrt()
+        };
+        let plain = host.take(&shot).unwrap();
+        let fine = host.take(&Shot { fine: 16, ..shot.clone() }).unwrap();
+        println!("{} {}", far(&plain), far(&fine));
+        assert!(far(&fine) < far(&plain) * 0.5, "{} {}", far(&fine), far(&plain));
+        assert_eq!(host.take(&Shot { fine: 16, ..shot.clone() }).unwrap().mismatches(&fine).unwrap(), 0);
+        assert_eq!(host.take(&shot).unwrap().mismatches(&plain).unwrap(), 0);
+        assert!(host.take(&Shot { fine: 65, ..shot }).is_err());
     }
 
     /// Whoever is behind a wall can be seen through it, the rest of the picture stays, and the shadow too.

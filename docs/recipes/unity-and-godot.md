@@ -56,6 +56,7 @@ in Unity, apart from what stands below the table. `agentengine recipes thinking`
 | Depth in the background | Several cameras, or a script | `Parallax2D`, `ParallaxBackground` | `parallax.factor = [0.3, 0.3]` | `parallax` |
 | Lamps in two dimensions | `Light2D`, URP | `PointLight2D`, `CanvasModulate` | `light2` and `ambient2` | `dark-cave` |
 | Light and sky | Directional Light, Skybox | `DirectionalLight3D`, `WorldEnvironment` | `sky = { mood, sun, fog }`, or the pieces `light/..` | `day-and-night` |
+| Bloom, grading, grain | Post-processing Volume | `WorldEnvironment`: glow, adjustments | `sky = { tone, bloom, lut, grain }` | `film-look` |
 | Particles | `ParticleSystem`, VFX Graph | `GPUParticles3D` | `emitter.effect = "fire"`, `step.effect(..)` | `weather` |
 | A trail behind something | `TrailRenderer` | `Line2D`, or a plugin | `trail = {}` beside the mesh | `trail` |
 | Land | `Terrain` | A plugin | `terrain` and `terrain_look` | `landscape` |

@@ -208,9 +208,12 @@ fn a_pack_has_the_files_and_a_mistake_ends_it() {
     std::fs::create_dir_all(root.join("assets/scenes")).unwrap();
     std::fs::create_dir_all(&out).unwrap();
     std::fs::write(root.join("assets/scenes/main.toml"), "[entities.a]\n").unwrap();
+    std::fs::write(root.join("assets/look.cube"), format!("LUT_3D_SIZE 2\n{}", "1 0.5 0\n".repeat(8))).unwrap();
     let file = pack(root, &out).unwrap().unwrap();
     let packed = agentengine_assets::Assets::open(file).unwrap();
     assert_eq!(packed.list(agentengine_assets::Kind::Text, ""), ["scenes/main.toml"]);
+    let (_, side) = crate::textures::lut("look.cube", &packed.get("look.cube").unwrap()).unwrap();
+    assert_eq!(side, 2.);
     std::fs::write(root.join("assets/broken.png"), "no picture").unwrap();
     assert!(pack(root, &out).unwrap_err().file.contains("broken.png"));
 

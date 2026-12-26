@@ -597,6 +597,26 @@ pub struct Sky {
     /// `glow` is only around larger places.
     #[reflect(added, min = 0)]
     pub halo: f32,
+    /// Light that spreads in the lens around what is brighter than the rest, and the brighter it is the further one sees
+    /// it: lamps, fire, a window seen from a dark room. It needs a `tone`. The picture as a whole stays as bright as it
+    /// was. 0.3 is a good lens at night, 1 a wet one in fog. While this or `halation` is above 0, `glow` and `halo` rest,
+    /// for they do the same without light.
+    #[reflect(added, min = 0, max = 1)]
+    pub bloom: f32,
+    /// The red ring that film has around lamps and bright edges before something dark. It needs a `tone`. 0.5 is film,
+    /// 1 is much.
+    #[reflect(added, min = 0, max = 1)]
+    pub halation: f32,
+    /// The grain of film, most of it between dark and bright. It needs a `tone`. Another tick has another grain, and
+    /// the same one the same. 0.15 is fine, 0.5 is an old film.
+    #[reflect(added, min = 0, max = 1)]
+    pub grain: f32,
+    /// A table that gives every color another one, for a look from a grading program: a 3D `.cube` file below `assets`
+    /// with 17, 33 or 65 colors along each side, by its path or name. It needs a `tone`. It takes the finished
+    /// color, sRGB from 0 to 1, after the curve, `contrast`, `saturation` and `vignette`, and gives sRGB. One that
+    /// brings a curve of its own, as those for ACES do, takes `tone = "log"`. Saved again, it counts at once.
+    #[reflect(added)]
+    pub lut: Option<String>,
     /// How far dark and bright are apart. 1 is as it is, 1.1 is much. `null` is that of the mood.
     #[reflect(added, min = 0)]
     pub contrast: Option<f32>,
@@ -650,6 +670,10 @@ pub enum Tone {
     /// Clear colors, for goods, toys and comics. What is not brighter than 231 of 255 stays as it is written, so a scene
     /// that was tuned without a tone looks almost the same. Only what is brighter bends and turns pale, also fire.
     Neutral,
+    /// No curve, only for a `lut` that brings its own, such as the one of ACES: the light in ACEScct (AP1), where 0.41 is
+    /// the grey of 0.18 and 1 a light of 222. Without such a `lut` the picture is pale. `contrast`, `saturation` and
+    /// `vignette` work on these numbers too, so leave them at 1, 1 and 0.
+    Log,
 }
 
 /// What makes edges smooth. Texts, the interface and flat games are always as sharp as they are.
@@ -691,6 +715,10 @@ impl Default for Sky {
             saturation: 1.,
             glow: None,
             halo: 0.,
+            bloom: 0.,
+            halation: 0.,
+            grain: 0.,
+            lut: None,
             contrast: None,
             vignette: None,
             tint_dark: None,

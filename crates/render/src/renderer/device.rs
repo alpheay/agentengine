@@ -583,6 +583,9 @@ impl Renderer {
         let index = self.prepare(gpu, scene, view)?;
         let light = materials::holds_light(materials::screen(&view.environment));
         let merge = self.merge(gpu, self.slots[index].pass.quality.samples, light)?;
+        let r = &mut self.resources;
+        let bloom =
+            view.environment.spread().map(|_| r.programs.bloom(gpu, &r.shaders, &r.layouts.blur)).transpose()?;
         self.drawn += 1;
         let slot = &mut self.slots[index];
         (slot.age, slot.drawn) = (0, self.drawn);
@@ -594,7 +597,7 @@ impl Renderer {
         pass.lamps.quality = self.lamps;
         let mut camera = view.clone();
         camera.camera = camera.camera.relative(pass.batch.origin);
-        let stats = pass.encode(gpu, graph, &camera, view.time, guest, merge.as_deref())?;
+        let stats = pass.encode(gpu, graph, &camera, view.time, guest, merge.as_deref(), bloom.as_ref())?;
         if let Some(t) = dest {
             graph.encoder.copy_texture_to_texture(pass.output.as_image_copy(), t.as_image_copy(), t.size());
         }

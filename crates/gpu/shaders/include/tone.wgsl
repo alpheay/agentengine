@@ -38,11 +38,26 @@ fn tone_neutral(light: vec3f) -> vec3f {
     return linear_to_srgb(mix(light * (bent / peak), vec3f(bent), pale));
 }
 
+// No curve for the eye, but ACEScct (S-2016-001 of the Academy): the logarithm of the light in the colors of ACES, from 0
+// to a light of 222. A table of colors that brings its own curve starts from there.
+fn tone_log(light: vec3f) -> vec3f {
+    const INTO = mat3x3f(
+        0.6130974024, 0.0701937225, 0.0206155929,
+        0.3395231462, 0.9163538791, 0.1095697729,
+        0.0473794514, 0.0134523985, 0.8698146342);
+    let wide = INTO * light;
+    let line = 10.5402377416545 * wide + 0.0729055341958355;
+    return saturate(select((log2(max(wide, vec3f(0.0078125))) + 9.72) / 17.52, line, wide <= vec3f(0.0078125)));
+}
+
 // From light, already with its exposure, to sRGB from 0 to 1.
 fn tone_curve(light: vec3f, tone: u32) -> vec3f {
     let sound = clamp(light, vec3f(0.0), vec3f(MOST_LIGHT));
     if tone == 0u {
         return tone_agx(sound);
+    }
+    if tone == 2u {
+        return tone_log(sound);
     }
     return tone_neutral(sound);
 }
