@@ -867,9 +867,10 @@ impl<C> Step<'_, C> {
         self.told.log.push(what.into());
     }
 
-    /// Say why something that was asked for does not happen: `step.refuse("jump", format!("cooldown, {left} ticks left"))`.
-    /// `agentengine trace { press jump; step 30 }` tells it to whoever wonders why a key does nothing. Nobody else gets it,
-    /// it is no part of the state, and it costs nothing while nobody asks.
+    /// Say why something that was asked for does not happen:
+    /// `step.refuse("jump", format_args!("cooldown, {left} ticks left"))`. `agentengine trace { press jump; step 30 }` tells
+    /// it to whoever wonders why a key does nothing. Nobody else gets it, it is no part of the state, and with
+    /// `format_args!` instead of `format!` it costs nothing while nobody asks.
     pub fn refuse(&mut self, what: &str, why: impl Display) {
         if let Some(refused) = &mut self.told.refused {
             refused.push((what.to_owned(), why.to_string()));

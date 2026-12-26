@@ -432,6 +432,12 @@ impl<G: Game> Session<G> {
         self.script.is_some()
     }
 
+    /// The last tick for which a recording gives the commands.
+    #[cfg(not(feature = "packaged"))]
+    pub fn played_until(&self) -> Option<Tick> {
+        self.script.as_ref().map(|script| script.replay.until)
+    }
+
     /// From now on write down for each tick what it asks for, gets and tells.
     #[cfg(not(feature = "packaged"))]
     pub fn heed(&mut self) {

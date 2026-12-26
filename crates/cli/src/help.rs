@@ -415,7 +415,7 @@ trace --last 5s
   `A -> B` is what differs. It follows each input for 60 to 120 ticks, also beyond the end of the steps. The game
   itself only plays the steps.
   An action pressed by its name goes past the interface, and it says so when a page would take the key of a player.
-  At most 24 inputs are looked at. --json has everything. In a test of cargo: `play.trace(|play| ..)?`, see
+  Only the last 24 inputs are looked at. --json has everything. In a test of cargo: `play.trace(|play| ..)?`, see
   `describe Trace`."),
     ("playtest", "\
 playtest [--time 30s] [--scene NAME] [--seed N] [--jobs N] [--check]

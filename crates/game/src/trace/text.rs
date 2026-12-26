@@ -1,5 +1,5 @@
 //! The report for somebody who reads it, and for a program.
-use super::twin::line;
+use super::twin::{INPUTS, line};
 use super::{Input, Trace, Verdict};
 use agentengine_reflect::{Change, Value, json};
 use std::fmt::{self, Display, Formatter};
@@ -35,7 +35,7 @@ impl Display for Verdict {
             }
             Self::Stopped { why } => write!(f, "the game stopped because of it: {why}"),
             Self::Played => write!(f, "a recording gives the commands, and nobody else"),
-            Self::NotLookedAt => write!(f, "not looked at, there are too many: trace fewer ticks"),
+            Self::NotLookedAt => write!(f, "not looked at, only the last {INPUTS} are: trace fewer ticks"),
         }
     }
 }

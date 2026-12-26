@@ -11,8 +11,9 @@ mod twin;
 use crate::controls::Controls;
 use crate::game::Game;
 use crate::host::{Host, known};
+use crate::last::changed;
 use crate::menu::Menu;
-use crate::tape::Tape;
+use crate::tape::{Stretch, Tape};
 use agentengine_core::{Fault, Result};
 use agentengine_reflect::{Change, Value, json};
 
@@ -46,8 +47,6 @@ pub struct Trace {
     pub time: Option<(f64, f64, u64)>,
     /// What to say when there is no input at all.
     idle: Option<String>,
-    /// Of the state after the last tick of the hands.
-    hash: Option<u64>,
 }
 
 /// One key, button, stick, click or command, and what came of it.
@@ -142,6 +141,13 @@ impl Verdict {
     }
 }
 
+/// Which of the ticks that have passed.
+#[derive(Clone, Copy)]
+enum Past {
+    Last(u64),
+    Ticks([u64; 2]),
+}
+
 /// Writes down what the hands do until somebody wants to know.
 pub(crate) struct Tracing<G: Game> {
     pub tape: Tape<G>,
@@ -166,14 +172,14 @@ impl<G: Game> Host<G> {
             (Value::Null, last) => {
                 let ticks = last.as_u64().filter(|ticks| *ticks > 0);
                 let ticks = ticks.ok_or_else(|| Fault::new("`last` is how many ticks").fix("such as 300 for 5 s"))?;
-                self.trace_last(|[_, last]| [(last + 1).saturating_sub(ticks), last])?
+                self.trace_past(Past::Last(ticks))?
             }
             (ticks, _) => {
                 let end = |i: usize| ticks[i].as_u64();
                 let (Some(from), Some(to)) = (end(0), end(1)) else {
                     return Err(Fault::new("`ticks` are the first and the last tick").fix("such as [120, 180]"));
                 };
-                self.trace_last(|_| [from, to])?
+                self.trace_past(Past::Ticks([from, to]))?
             }
         };
         let mut value = trace.to_value();
@@ -188,17 +194,9 @@ impl<G: Game> Host<G> {
     /// What came of all input since then.
     pub(crate) fn traced(&mut self) -> Result<Trace> {
         let tracing = self.trace.take().ok_or_else(|| Fault::new("nobody has begun a trace"))?;
-        let mut all: Option<Trace> = None;
-        let mut before = &tracing.before;
-        for stretch in tracing.tape.stretches() {
-            let Some([from, to]) = stretch.ticks() else { continue };
-            let trace = twin::look(&stretch, [from, to], Some(before))?;
-            match &mut all {
-                Some(all) => all.add(trace),
-                None => all = Some(trace),
-            }
-            before = stretch.hands.last().map_or(before, |(controls, _)| controls);
-        }
+        self.note_aside();
+        let stretches = tracing.tape.stretches();
+        let all = self.follow(&tracing.tape, &stretches, &numbers(&stretches), Some(&tracing.before))?;
         if let (None, Some(fault)) = (&all, &self.session.broken) {
             return Err(Fault::new(format!("the game has stopped, and no input does anything: {}", fault.cause))
                 .fix("`restart`, or `load` a state from before"));
@@ -206,50 +204,91 @@ impl<G: Game> Host<G> {
         let mut trace = all.ok_or_else(|| {
             Fault::new("no time has passed, so nothing came of any input").fix("let the script `step`, such as 30")
         })?;
-        self.compare(&tracing.tape, &mut trace);
         trace.close();
         Ok(trace)
     }
 
-    /// The same for ticks that have passed already. `which` gets the first and the last that are remembered.
-    fn trace_last(&mut self, which: impl FnOnce([u64; 2]) -> [u64; 2]) -> Result<Trace> {
+    /// The same for ticks that have passed already.
+    fn trace_past(&mut self, wish: Past) -> Result<Trace> {
+        self.note_aside();
         let tape = self.history.as_ref().ok_or_else(|| {
             Fault::new("this game does not remember its last ticks")
                 .fix("a game that `agentengine run` or `play` has started does; `trace { STEPS }` works in any")
         })?;
         let stretches = tape.stretches();
-        let all: Vec<[u64; 2]> = stretches.iter().filter_map(|stretch| stretch.ticks()).collect();
-        let Some(last) = all.last().copied() else {
+        let all = numbers(&stretches);
+        if all.is_empty() {
             return Err(Fault::new(format!("nothing has happened yet, the game is at tick {}", self.session.tick.0))
                 .fix("play first, or `trace { press space; step 30 }`"));
+        }
+        // From the newest on: after a `load` the same numbers come again, and those of now are meant.
+        let (mut left, mut end) = match wish {
+            Past::Last(ticks) => (ticks, u64::MAX),
+            Past::Ticks([_, to]) => (0, to),
         };
-        let [from, to] = which(last);
-        // After a `load` the same numbers come again, and the newest ones are meant.
-        let found = stretches.iter().rev().find(|one| one.ticks().is_some_and(|[a, b]| from <= b && a <= to));
-        let found = found.filter(|_| from <= to).ok_or_else(|| {
-            let known: Vec<String> = all.iter().map(|[a, b]| format!("{a}..{b}")).collect();
+        let mut parts: Vec<(usize, [u64; 2])> = Vec::new();
+        for (k, [a, b]) in all.iter().rev().copied() {
+            let part = match wish {
+                Past::Last(_) => [(b + 1).saturating_sub(left).max(a), b],
+                Past::Ticks([from, _]) => [from.max(a), end.min(b)],
+            };
+            if part[0] <= part[1] {
+                parts.insert(0, (k, part));
+                (left, end) = (left.saturating_sub(part[1] + 1 - part[0]), part[0] - 1);
+            }
+        }
+        let mut trace = self.follow(tape, &stretches, &parts, None)?.ok_or_else(|| {
+            let known: Vec<String> = all.iter().map(|(_, [a, b])| format!("{a}..{b}")).collect();
+            let [from, to] = if let Past::Ticks(ticks) = wish { ticks } else { [0; 2] };
             Fault::new(format!("ticks {from}..{to} are not remembered"))
                 .fix(format!("ask for some of {}", known.join(", ")))
         })?;
-        let mut trace = twin::look(found, [from, to], None)?;
         trace.close();
-        if trace.ticks != [from, to] {
-            trace.notes.push(format!("only ticks {}..{} of these are remembered", trace.ticks[0], trace.ticks[1]));
+        match wish {
+            Past::Last(ticks) if left > 0 => {
+                trace.notes.push(format!("only the last {} ticks are remembered", ticks - left));
+            }
+            Past::Ticks(ticks) if trace.ticks != ticks => {
+                trace.notes.push(format!("only ticks {}..{} of these are remembered", trace.ticks[0], trace.ticks[1]));
+            }
+            _ => {}
         }
+        let change = |pair: &[(usize, [u64; 2])]| {
+            let (old, new) = (pair[0].1, &stretches[pair[1].0]);
+            (old[1], new.start.tick.0, new.lost)
+        };
+        let changes: Vec<_> = parts.windows(2).map(change).collect();
+        let lost = if matches!(wish, Past::Last(_)) { tape.lost() } else { 0 };
+        trace.notes.extend(changed(&changes, lost));
         Ok(trace)
     }
 
-    /// Whether the ticks went again as they had gone. Else nothing here is sure.
-    fn compare(&self, tape: &Tape<G>, trace: &mut Trace) {
-        let ends = trace.hash.take().filter(|_| tape.is_up_to(&self.session));
-        if ends.is_some_and(|hash| hash != self.session.hash()) {
-            trace.notes.push(
-                "computed again, these ticks went another way: the game uses something that is not in its state, such as \
-                 a static or a clock, so nothing here is sure"
-                    .into(),
-            );
+    /// What came of all input in these ticks of some stretches, one after the other.
+    fn follow(
+        &self,
+        tape: &Tape<G>,
+        stretches: &[Stretch<G>],
+        parts: &[(usize, [u64; 2])],
+        before: Option<&Controls>,
+    ) -> Result<Option<Trace>> {
+        let mut all: Option<Trace> = None;
+        for (k, ticks) in parts {
+            let old = k.checked_sub(1).and_then(|k| stretches[k].hands.last());
+            let is_last = k + 1 == stretches.len() && tape.is_up_to(&self.session);
+            let now = is_last.then_some(&self.session);
+            let trace = twin::look(&stretches[*k], *ticks, old.map(|(controls, _)| controls).or(before), now)?;
+            match &mut all {
+                Some(all) => all.add(trace),
+                None => all = Some(trace),
+            }
         }
+        Ok(all)
     }
+}
+
+/// The first and the last tick of each stretch that has some.
+fn numbers<G: Game>(stretches: &[Stretch<G>]) -> Vec<(usize, [u64; 2])> {
+    stretches.iter().enumerate().filter_map(|(k, stretch)| Some((k, stretch.ticks()?))).collect()
 }
 
 impl<G: Game> Host<G> {
@@ -290,7 +329,6 @@ impl Trace {
         self.ticks[1] = other.ticks[1];
         self.inputs.extend(other.inputs);
         self.notes.extend(other.notes);
-        self.hash = other.hash;
         self.time = match (self.time, other.time) {
             (Some(a), Some(b)) => Some(if a.1 >= b.1 { a } else { b }),
             (a, b) => a.or(b),
