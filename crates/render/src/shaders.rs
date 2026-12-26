@@ -310,8 +310,18 @@ impl Shaders {
     }
     pub fn load<P: Params>(&mut self, folder: impl AsRef<Path>) -> Result<&mut Shader> {
         let path = folder.as_ref().join(format!("{}.wgsl", P::SHADER));
-        let reflected = agentengine_gpu::reflect(&path)?;
-        self.insert(&Declaration::of::<P>(), reflected, Some(path.clone())).map_err(|e| {
+        let known = match self.0.get(P::SHADER) {
+            Some(shader) => shader.source == agentengine_gpu::unchecked(&path)?,
+            None => false,
+        };
+        let decl = Declaration::of::<P>();
+        let shader = if known {
+            self.share(&decl)
+        } else {
+            let reflected = agentengine_gpu::reflect(&path)?;
+            self.insert(&decl, reflected, Some(path.clone()))
+        };
+        shader.map_err(|e| {
             let line = e.line;
             e.at(path.display().to_string(), line)
         })
@@ -337,26 +347,28 @@ impl Shaders {
     ) -> Result<&mut Shader> {
         let agentengine_gpu::Reflected { module, info, source } = reflected;
         let name = decl.name;
-        let error = |line: u32, cause: String| {
-            Fault::new(cause).at(format!("{name}.wgsl"), line).fix("Check WGSL against the parameter declaration")
-        };
-        let entry = match self.0.entry(name.to_owned()) {
-            std::collections::btree_map::Entry::Occupied(entry) => {
-                let shader = entry.into_mut();
-                if shader.source != source {
-                    return Err(Fault::new(format!("Duplicate shader {name} with different source")));
-                }
-                // Views can share WGSL while declaring their own parameter types.
-                check(&shader.module, (decl.fields)(), &shader.state).map_err(|e| error(1, e.cause))?;
-                return Ok(shader);
+        if let Some(shader) = self.0.get(name) {
+            if shader.source != source {
+                return Err(Fault::new(format!("Duplicate shader {name} with different source")));
             }
-            std::collections::btree_map::Entry::Vacant(entry) => entry,
-        };
+            return self.share(decl);
+        }
+        let error = |line, cause| wrong(name, line, cause);
         let state = ShaderState::parse(&source)?;
         state.validate(&module).map_err(|e| error(e.line, e.cause))?;
         check(&module, (decl.fields)(), &state).map_err(|e| error(1, e.cause))?;
-        Ok(entry.insert(Shader { state, source, module: module.into(), info: info.into(), path }))
+        let shader = Shader { state, source, module: module.into(), info: info.into(), path };
+        Ok(self.0.entry(name.to_owned()).or_insert(shader))
     }
+    /// The shader that is there already. Views can share WGSL while declaring their own parameter types.
+    fn share(&mut self, decl: &Declaration) -> Result<&mut Shader> {
+        let shader = self.0.get_mut(decl.name).ok_or_else(|| Fault::new(format!("Unknown shader {}", decl.name)))?;
+        check(&shader.module, (decl.fields)(), &shader.state).map_err(|e| wrong(decl.name, 1, e.cause))?;
+        Ok(shader)
+    }
+}
+fn wrong(name: &str, line: u32, cause: String) -> Fault {
+    Fault::new(cause).at(format!("{name}.wgsl"), line).fix("Check WGSL against the parameter declaration")
 }
 fn matches_type(module: &naga::Module, ty: naga::Handle<naga::Type>, value: &Uniform) -> bool {
     use Uniform as U;

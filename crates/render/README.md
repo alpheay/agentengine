@@ -64,7 +64,7 @@ Main, half-resolution and shadow passes share that origin. It stays at zero on e
 ## Shader contract
 
 Use `shaders.load::<Ground>(folder)?` to compose ground.wgsl and check it
-with naga, or `register::<Ground>(source)?` for self-contained WGSL.
+with naga, `load_many` for a list of them on all cores, or `register::<Ground>(source)?` for self-contained WGSL.
 The first line begins with `//! pass=opaque`. Other passes are transparent,
 sky, shadow, screen, post, compute and canvas. Optional space-separated
 directives are listed below. Unknown or repeated keys fail loading.
