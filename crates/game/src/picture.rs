@@ -1036,9 +1036,10 @@ impl Painter {
     pub fn latest(&self) -> &[(String, Duration)] {
         &self.timings
     }
-    /// The name of the graphics card, and how much it had to draw for the last picture. A flat one is not counted.
+    /// The name of the graphics card, how many pipelines were made on it so far, and how much it had to draw for the last
+    /// picture. A flat one is not counted.
     pub fn drawn(&self) -> Value {
-        let mut value = json!({"card": self.gpu.adapter.get_info().name});
+        let mut value = json!({"card": self.gpu.adapter.get_info().name, "pipelines": self.gpu.pipelines_made()});
         if let Some(stats) = &self.drawn {
             value["triangles"] = stats.visible.into();
             value["shadow_triangles"] = stats.shadow.into();

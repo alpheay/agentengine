@@ -437,6 +437,7 @@ impl<G: Game> Host<G> {
             "inspect" => self.look(args),
             "marks" => Ok(crate::brief::marks(&self.session.state.game, &self.session.base().types)),
             "particles" => self.particles(args),
+            "pace" => self.pace_verb(args),
             "drawn" => known(args, verb, &[]).and_then(|()| match &self.graphics {
                 Graphics::Open(painter) => Ok(painter.drawn()),
                 _ => Err(Fault::new("no picture was taken yet").fix("ask for `shot` first")),
@@ -681,13 +682,7 @@ impl<G: Game> Host<G> {
 
     fn look(&mut self, args: &Value) -> Result<Value> {
         known(args, "inspect", &["view", "size", "most", "at"])?;
-        let size = match args["size"].as_array().map(Vec::as_slice) {
-            Some([w, h]) => match (w.as_u64(), h.as_u64()) {
-                (Some(w @ 1..=16_384), Some(h @ 1..=16_384)) => [w as u32, h as u32],
-                _ => return Err(Fault::new("`size` is a list of two whole numbers")),
-            },
-            _ => self.size,
-        };
+        let size = size(args)?.unwrap_or(self.size);
         let most = whole(args, "most", 40)? as usize;
         let shot = Shot { sight: Sight::parse_optional(&args["view"], self.session.world())?, ..Shot::new(size) };
         match args["at"].as_array().map(|at| at.iter().filter_map(Value::as_f64).collect::<Vec<_>>()) {
@@ -743,6 +738,17 @@ pub fn named<'a>(args: &'a Value, verb: &str, names: &[&str]) -> Result<&'a str>
         };
         Fault::new(format!("`{verb}` needs a `name`")).fix(list)
     })
+}
+
+/// Of a picture, if somebody asked for one.
+pub fn size(args: &Value) -> Result<Option<[u32; 2]>> {
+    match args["size"].as_array().map(Vec::as_slice) {
+        Some([w, h]) => match (w.as_u64(), h.as_u64()) {
+            (Some(w @ 1..=16_384), Some(h @ 1..=16_384)) => Ok(Some([w as u32, h as u32])),
+            _ => Err(Fault::new("`size` is a list of two whole numbers")),
+        },
+        _ => Ok(None),
+    }
 }
 
 pub fn whole(args: &Value, key: &str, usual: u64) -> Result<u64> {

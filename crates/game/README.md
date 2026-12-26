@@ -74,7 +74,7 @@ F1 has [sliders](../../docs/Tuning.md) for all values. `cargo run -- --export di
 All verbs of `agentengine-remote`, `ui` and `act`, and: `inspect` (what is visible, where, how much, what hides it, and
 what is heard; `at = [x, y]` for one point), `press`, `hold`, `release`, `axis`, `point`, `controls`, `particles`,
 `player`, `restart`, `marks`, `motion`, `film` (also of the `last` ticks), `back`, `critic`, `drawn` (triangles, draw
-calls). Views of `shot` and `sheet`: `game`, `game+30` (30 ticks later), `all`, `top`, `front`, … or `eye` and `target`,
+calls, pipelines), `pace` (the times of `count` ticks and pictures). Views of `shot` and `sheet`: `game`, `game+30` (30 ticks later), `all`, `top`, `front`, … or `eye` and `target`,
 and `effect:fire`, `prefab:coin`: only that, on a plain ground. Overlays: `names bounds axes physics nav bones lights
 grid`, flat `cells collision`. In a window F3 shows them, F8 is slow, F9 stands still, F10 is one tick, F11 the whole
 screen, F12 a picture. `--help` tells more.
@@ -89,12 +89,11 @@ screen, F12 a picture. `--help` tells more.
 
 ## Speed
 
-| Apple M5 Pro, medians from outside, 1280 x 720 | |
+| Apple M5 Pro, medians from outside, 1280 x 720. [`examples/pace.rs`](examples/pace.rs) finds what a change slows | |
 | --- | --- |
 | `examples/marble.rs` in release: start to the first answer, to the first picture | 9 ms, 86 ms |
 | one tick and its picture; ticks per second without pictures | 8.6 ms; 1.7 million |
 | a new game in its dev build, 5000 solid boxes and a figure: one tick | 0.65 ms |
 | a `rig` between 400 houses: one tick, at most; one picture | 0.03 ms, 0.18 ms; 0.001 ms |
 | 400 crates in the way of walkers, 4 times a second; when 350 of them come to rest | 0.4 ms; 8.6 ms |
-| `agentengine`: edit of a scene file to a picture, in space and flat | 55 ms, 30 ms |
-| edit of the code to a picture in the same situation, with build and start | 1.4 s |
+| `agentengine`: edit to a picture, of a scene file in space and flat, and of the code with build | 55 ms, 30 ms; 1.4 s |
