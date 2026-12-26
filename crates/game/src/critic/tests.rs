@@ -377,8 +377,12 @@ fn scene(how: &str) -> String {
             "[entities.eye]\ncamera = { fov = 60 }\nrig = { kind = \"behind\", target = \"hero\", distance = 5 }\n",
             "",
         ),
-        // The ground ends before it.
-        "falls out" => with("at = [0, 0, 4]", "at = [0, 0, -17]"),
+        // The ground ends before it. A crate has fallen further already.
+        "falls out" | "falls after a crate" => {
+            let out = with("at = [0, 0, 4]", "at = [0, 0, -17]");
+            let falls = format!("[entities.wrong]\nat = [3, -9, -19]\n{crate_like}solid = {{}}\nbody.mass = 4\n");
+            if how == "falls out" { out } else { format!("{out}\n{falls}") }
+        }
         "floats" => and(&format!("at = [-1.5, 0.85, 0]\n{crate_like}solid = {{}}")),
         "sinks" => and(&format!("at = [-1.5, -0.35, 1]\n{crate_like}solid = {{}}")),
         "no collider" => and(&format!("at = [-1.6, 0.5, 1]\n{crate_like}")),
@@ -597,6 +601,7 @@ fn things_in_wrong_places_are_found() {
         ("no collider", Topic::World, "no collider", "wrong"),
         ("flickers", Topic::World, "flickers", "ground"),
         ("falls out", Topic::World, "fell out", "hero"),
+        ("falls after a crate", Topic::World, "fell out", "hero"),
     ]);
 }
 

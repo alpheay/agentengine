@@ -111,7 +111,8 @@ impl<G: Game> Trials<'_, G> {
             };
             let (end, left) = (f64::from(end) / 100., short(left));
             return Ok(Some(format!(
-                "no `sky.ambient` does it: even with {end} the light is {left} times as strong as the shadow. {fix}"
+                "no `sky.ambient` up to {end} does it: with that the light is still {left} times as strong as the \
+                 shadow. {fix}"
             )));
         }
         Ok(self.ratio(0)?.map(|none| {

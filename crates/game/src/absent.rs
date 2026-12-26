@@ -431,6 +431,30 @@ material = { color = \"red\", texture = \"bricks.png\" }
     }
 
     #[test]
+    fn a_game_of_code_alone_has_no_mistakes() {
+        let folder = tempfile::tempdir().unwrap();
+        let base = Base::open::<Empty>(folder.path()).unwrap();
+        assert_eq!(mistakes::<Empty>(&base), (Vec::new(), Vec::new()));
+    }
+
+    /// Many components have a field that others have with one letter more.
+    #[test]
+    fn a_slip_is_not_sent_to_another_component() {
+        for (line, near) in [
+            ("light = { energy = 5, shadows = true }", "shadow"),
+            ("material = { color = \"red\", shadows = false }", "shadow"),
+            ("scatter = { model = \"models/urn.glb\", area = [10, 10] }", "models"),
+            ("sky = { mood = \"day\", shadow = true }", "shadows"),
+            ("camera = { fog = 50 }", "fov"),
+        ] {
+            let folder = folder(&[("scenes/yard.toml", &format!("[entities.a]\n{line}\n"))]);
+            let base = Base::open::<Empty>(folder.path()).unwrap();
+            let all = mistakes::<Empty>(&base).0;
+            assert!(all[0].fix.starts_with(&format!("did you mean `{near}`? `")), "{line}: {}", all[0]);
+        }
+    }
+
+    #[test]
     fn somebody_walks_and_nobody_looks() {
         let box_at = "mesh = { box = {} }\n";
         let (yard, eye) = (format!("[entities.player]\n{box_at}"), "[entities.eye]\ncamera = {}\n");

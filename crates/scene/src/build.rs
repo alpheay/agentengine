@@ -814,7 +814,7 @@ impl<'a> Builder<'a> {
             };
             if let Some(field) = problem.key.filter(|_| problem.path.is_empty()) {
                 let value = node.table().and_then(|all| all.get(field.as_str())).map(toml_text).unwrap_or_default();
-                fix = self.types.elsewhere(key, &field, &value).unwrap_or(fix);
+                fix = self.types.elsewhere(key, &field, &value, fix);
             }
             if matches!(node.data, Data::Value(Value::Bool(false))) {
                 fix = format!("to take a component away, write `remove = [\"{key}\"]`");
@@ -856,17 +856,14 @@ impl<'a> Builder<'a> {
         }
         let words: &[&'static str] = if role == Role::Root { &PREFAB_WORDS } else { &WORDS };
         let known = self.types.names().filter(|name| *name != Origin::NAME).chain(words.iter().copied());
-        if let Some(owner) = self.types.elsewhere("", key, &toml_text(node)) {
-            return owner;
-        }
-        let close = closest(key, known);
-        if close.starts_with("did") {
-            return close;
-        }
-        if role == Role::Root && node.table().is_some() {
-            return format!("an entity inside of a prefab is `[parts.{key}]`; {close}");
-        }
-        format!("{close}; a new component is added in `fn types` of the game")
+        let close = match closest(key, known) {
+            close if close.starts_with("did") => close,
+            close if role == Role::Root && node.table().is_some() => {
+                format!("an entity inside of a prefab is `[parts.{key}]`; {close}")
+            }
+            close => format!("{close}; a new component is added in `fn types` of the game"),
+        };
+        self.types.elsewhere("", key, &toml_text(node), close)
     }
 
     /// `remove = ["target.who"]` empties an optional field, or takes a key out of a map.

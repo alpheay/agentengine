@@ -178,11 +178,12 @@ impl Eyes {
         let sinks = crate::motion::record::walk(world, player)
             .is_some_and(|walk| !walk.on_ground && !walk.flies && walk.up.y > 0.9 && walk.velocity.y < 0.);
         let at = world.global(player).origin;
-        // Others may fall as well.
+        // Others may fall as well, and a crate that rolls off is no floor.
         let stays = |entity: Entity| {
             let mut next = Some(entity);
             while let Some(one) = next {
-                if one == player || crate::motion::record::walk(world, one).is_some() {
+                let walks = crate::motion::record::walk(world, one).is_some();
+                if one == player || walks || crate::ground::moves(world, one) {
                     return false;
                 }
                 next = world.parent(one);

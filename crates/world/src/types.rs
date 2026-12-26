@@ -117,9 +117,10 @@ impl Types {
     pub(crate) fn get(&self, name: &str) -> Option<&Type> {
         self.parts.get(name)
     }
-    /// Advice for a name that is no field of `component`, but one of another: somebody has put it into the wrong one.
-    /// `None` if nobody has it, or too many do.
-    pub fn elsewhere(&self, component: &str, field: &str, value: &str) -> Option<String> {
+    /// Advice for a name that is no field of `component`, but one of another: somebody has put it into the wrong one. `own`
+    /// is the advice without that. It stays if nobody has such a field, or too many do, and it comes first if it knows a
+    /// name that is spelled almost like this one.
+    pub fn elsewhere(&self, component: &str, field: &str, value: &str, own: String) -> String {
         let mut shapes = Shapes::default();
         let types = self.shapes(&mut shapes);
         let has = |shape: &Shape| match shape {
@@ -132,8 +133,12 @@ impl Types {
         // Where an entity comes from is written by nobody.
         let owners = types.iter().filter(|(name, shape)| ![component, "origin"].contains(*name) && has(shape));
         let owners: Vec<&str> = owners.map(|(name, _)| *name).take(4).collect();
-        let first = owners.first().filter(|_| owners.len() < 4)?;
-        Some(format!("it is a field of {}: write `{first} = {{ {field} = {value} }}`", owners.join(" and ")))
+        let Some(first) = owners.first().filter(|_| owners.len() < 4) else { return own };
+        let all = owners.join(" and ");
+        if own.starts_with("did you mean") {
+            return format!("{own} `{field}` is a field of {all}");
+        }
+        format!("it is a field of {all}: write `{first} = {{ {field} = {value} }}`")
     }
     /// What to do about a name that does not exist.
     pub(crate) fn advice(&self, name: &str) -> String {
@@ -187,16 +192,13 @@ impl World {
                 for problem in reader.problems_mut().iter_mut().skip(before).filter(|one| one.path == here) {
                     let Some(key) = &problem.key else { continue };
                     let value = if path.is_empty() { value.get(key).unwrap_or(&Value::Null) } else { value };
-                    problem.fix =
-                        self.types.elsewhere(name, key, &value.to_string()).unwrap_or(std::mem::take(&mut problem.fix));
+                    let own = std::mem::take(&mut problem.fix);
+                    problem.fix = self.types.elsewhere(name, key, &value.to_string(), own);
                 }
             }),
             None if reader.is_strict() => {
-                let owner = self.types.elsewhere("", name, &value.to_string());
-                reader.problem(
-                    format!("there is no component `{name}`"),
-                    owner.unwrap_or_else(|| self.types.advice(name)),
-                );
+                let fix = self.types.elsewhere("", name, &value.to_string(), self.types.advice(name));
+                reader.problem(format!("there is no component `{name}`"), fix);
             }
             None => {
                 reader.note(format!("there is no component `{name}`"));
