@@ -219,7 +219,7 @@ impl Batch {
             }
         });
         result.assemblies = assemblies;
-        result.sky = view.environment.sky.as_ref().map(&mut material);
+        result.sky = view.environment.behind().map(&mut material);
         result.post = view.environment.post().map(material);
         result
     }

@@ -100,8 +100,10 @@ pub use framing::{FrameSize, Framing, RigFrame, Thirds};
 pub use freeze::Freeze;
 pub use game::{Game, Mouse, Place, Settings, Sound, Spot, Start, Step};
 pub use grip::{Gamepad, Grip};
-pub use look::{Camera, Detail, Finish, Flash, Hidden, Layer, LayerBy, Light, Look, Mapping, Material, Mesh, Mood};
-pub use look::{Sky, Smoothing, Tone, Vary, types};
+pub use look::{
+    Air, Camera, Detail, Finish, Flash, Hidden, Layer, LayerBy, Light, Look, Mapping, Material, Mesh, Mood,
+};
+pub use look::{Sky, SkyAir, Smoothing, Tone, Vary, types};
 pub use pages::{Pages, Preference};
 #[cfg(not(feature = "packaged"))]
 pub use picture::{Asked, Measured, Values};

@@ -73,6 +73,7 @@ pub struct Frame {
     pub rest: [f32; 2],
     pub bloom: [f32; 3],
     pub last: f32,
+    pub air: super::air::Numbers,
 }
 
 #[derive(Clone, Copy, Pod, Zeroable, Default)]

@@ -47,13 +47,16 @@ pub struct Extra {
     pub holes: bool,
     /// Fog and ambient light differ between the sides of the sky.
     pub sides: bool,
+    /// See `include/air.wgsl`.
+    pub air: bool,
 }
 /// What the pipelines of a picture depend on. Another one needs another [`ScenePass`](super::ScenePass).
 pub fn target(quality: &super::Quality, env: &crate::Environment) -> TargetKey {
     let holes = quality.smoothing == super::Smoothing::Best && quality.samples == 4;
     let zero = |axes: &[agentengine_core::Vec3]| axes.iter().all(|axis| *axis == agentengine_core::Vec3::ZERO);
     let sides = !zero(&env.ambient_along) || env.fog.is_some_and(|fog| !zero(&fog.around));
-    let extra = Extra { occlusion: env.occlusion.is_some_and(|o| o.is_on()), holes, sides };
+    let occlusion = env.occlusion.is_some_and(|o| o.is_on());
+    let extra = Extra { occlusion, holes, sides, air: env.air.is_some() };
     (quality.samples, screen(env), extra)
 }
 
@@ -526,6 +529,8 @@ impl Layouts {
                     texture_entry(3, TextureSampleType::Depth, TextureViewDimension::D2),
                     // How much of the light from everywhere arrives, or white.
                     texture_entry(4, smooth, TextureViewDimension::D2),
+                    // The air up to each place, or nothing.
+                    texture_entry(5, smooth, TextureViewDimension::D3),
                 ],
             ),
             early: make(
@@ -722,6 +727,9 @@ impl Materials {
             .iter()
             .map(|m| if reuse.contains_key(m.shader()) { Fields::default() } else { m.fields().into_iter().collect() })
             .collect();
+        // First, because what a view has that was not loaded says more than its sky.
+        let key = target(quality, &scene.environment);
+        cache.open(key)?;
         cache.sources(gpu, shaders, &names, None)?;
         let requested: Vec<_> = scene
             .materials
@@ -733,7 +741,6 @@ impl Materials {
             })
             .collect();
         let variants = quality.variants;
-        let key = target(quality, &scene.environment);
         cache.ensure(gpu, shaders, layouts, key, &requested)?;
         let template = &cache.loaded[&key];
         let mut groups = vec![];
@@ -900,6 +907,7 @@ impl Materials {
             tell(light, "SCENE_LIGHT", 1.);
             tell(extra.sides, "SKY_SIDES", 1.);
             tell(extra.occlusion, "OCCLUDED", if s.pass == crate::Pass::Opaque { 1. } else { 2. });
+            tell(extra.air, "AIR", if s.blend == Blend::Add { 2. } else { 1. });
             let has = |entry: &str| kind.module.entry_points.iter().any(|e| e.name == entry);
             // Without a hole there is nothing to look for.
             let holes = extra.holes && s.own_shadow && has("fs_held");
@@ -942,7 +950,7 @@ impl Materials {
                     add(kind.label.clone(), name, lens)?;
                 }
                 crate::Pass::Sky => {
-                    let used = layout(&[Some(&layouts.frame), Some(&kind.layout)]);
+                    let used = layout(&[Some(&layouts.frame), Some(&kind.layout), Some(&layouts.light)]);
                     let sky = Recipe { layout: used, buffers: 0, ..color.clone() };
                     let mut constants = kind.constants.clone();
                     constants.push(("AT_CUBEMAP_PASS".into(), 1.0));
@@ -1420,6 +1428,7 @@ pub(super) struct Programs {
     loaded: HashMap<TargetKey, Materials>,
     /// Made with the first target that needs it.
     pub occlusion: Option<Arc<super::occlusion::Tools>>,
+    pub air: Option<Arc<super::air::Tools>>,
     pub smooth: Option<Arc<super::smooth::Tools>>,
     pub bloom: Option<Arc<super::bloom::Tools>>,
 }
@@ -1460,6 +1469,7 @@ impl Programs {
         Self {
             sealed: false,
             occlusion: self.occlusion.clone(),
+            air: self.air.clone(),
             smooth: self.smooth.clone(),
             bloom: self.bloom.clone(),
             sources: self.sources.clone(),
@@ -1488,6 +1498,7 @@ impl Programs {
     pub fn install(&mut self, compiled: Self) {
         self.loaded.extend(compiled.loaded);
         self.occlusion = self.occlusion.take().or(compiled.occlusion);
+        self.air = self.air.take().or(compiled.air);
         self.smooth = self.smooth.take().or(compiled.smooth);
         self.bloom = self.bloom.take().or(compiled.bloom);
     }
@@ -1496,9 +1507,11 @@ impl Programs {
         self.loaded.keys().any(|(count, format, _)| *count == samples && holds_light(*format))
     }
     pub fn count(&self) -> usize {
-        let tools = 4 * usize::from(self.occlusion.is_some())
-            + 4 * usize::from(self.smooth.is_some())
-            + 3 * usize::from(self.bloom.is_some());
+        let one = usize::from;
+        let tools = 4 * one(self.occlusion.is_some())
+            + 2 * one(self.air.is_some())
+            + 4 * one(self.smooth.is_some())
+            + 3 * one(self.bloom.is_some());
         let targets = self.loaded.values().map(|m| {
             9 + 3 * usize::from(m.plain_depth.is_some())
                 + m.depth.iter().flatten().count()
@@ -1620,9 +1633,9 @@ impl Programs {
     /// Whether pipelines can still be made. In play a target must be there already.
     fn open(&self, key: TargetKey) -> Result<bool> {
         if self.sealed && !self.loaded.contains_key(&key) {
-            return Err(Fault::new("Unloaded sample count, smoothing, occlusion, range or background alpha mode in play")
+            return Err(Fault::new("Unloaded sample count, smoothing, occlusion, air, range or background alpha mode in play")
                 .fix(
-                    "Give each Quality and each View with occlusion, a tone or a see-through background that the game shows to \
+                    "Give each Quality and each View with occlusion, air, a tone or a see-through background that the game shows to \
                  Renderer::preload_with, together with a scene that has their materials, before finish_loading.",
                 ));
         }
@@ -1662,6 +1675,9 @@ impl Programs {
     ) -> Result<()> {
         if self.occlusion.is_none() && missing.iter().any(|((.., extra), _)| extra.occlusion) {
             self.occlusion = Some(Arc::new(super::occlusion::Tools::new(gpu, shaders)?));
+        }
+        if self.air.is_none() && missing.iter().any(|((.., extra), _)| extra.air) {
+            self.air = Some(Arc::new(super::air::Tools::new(gpu, shaders)?));
         }
         let mut list = Pipelines::default();
         let mut drafts = vec![];

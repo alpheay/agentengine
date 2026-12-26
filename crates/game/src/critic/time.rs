@@ -194,6 +194,8 @@ impl Drawn {
             )
         } else if has(&["lamp", "light"]) {
             (format!("{} lamps", self.lamps), "give lamps a smaller `range`, and take away those that light nothing")
+        } else if name == "air" {
+            ("the air that one can see".to_owned(), "give the `air` of the `sky` the `quality` `low`")
         } else if has(&["reflection", "occlusion", "lens", "blur", "half"]) {
             ("an effect over the whole picture".to_owned(), "turn it down in `sky`, or offer it as a setting")
         } else {

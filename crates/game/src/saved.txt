@@ -1,3 +1,4 @@
+Air: size round density color
 Ambient2: color energy
 Animator: model graph state fade speed parameters layers goals playing fired moved
 Attached: bone position rotation
@@ -63,6 +64,7 @@ Room: size kind level decay edge
 Scatter: plant models prefabs density spacing size turn lean sink radius area limits seed color tops variety cover cover_color solid sway distance faceted shadow
 Shape2_2: form fill edge edge_width layer order by_y blend lighting visible
 Sky: mood sun sun_energy ambient color fog shadows shadow_distance exposure saturation glow
+SkyAir: density height floor scatter color lamps quality
 Sole: lift normal
 Solid:
 SoundSource: file volume pitch range repeat on

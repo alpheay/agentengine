@@ -49,6 +49,10 @@ params! {
     }
 }
 params! {
+    /// The background of a view that has air and no sky.
+    pub struct EmptySky("empty_sky") {}
+}
+params! {
     /// For `Environment::lens`. The defaults change nothing.
     pub struct Grade("grade") {
         exposure: f32 = 0.,

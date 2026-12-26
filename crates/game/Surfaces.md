@@ -68,6 +68,21 @@ All four need a `tone` and are off without a word. They take the place of nothin
 [Bloom](../render/Bloom.md) has the numbers. For one picture to show, `shot --fine 16 --size 3840x2160` takes the mean of
 16 pictures of the same moment, so that no edge has steps.
 
+## Air that one can see
+
+```toml
+[entities.sky]
+sky = { mood = "dusk", tone = "agx", air = { density = 0.03, scatter = 0.6 } }
+
+[entities.mist]
+at = [7, 0.3, 0]
+air = { size = [12, 2.4, 9], density = 0.25 }
+```
+
+The sun and the lamps make it bright, and in their shadows it stays dark: beams through a window, between trees, around
+a street lamp. A lamp needs `shadow = true` for that. `fog` hides what is far away and costs nothing, and a game can have
+both. The overviews of a scene have neither, so that one sees something. [Air](../render/Air.md) has numbers.
+
 ## Materials
 
 ```toml

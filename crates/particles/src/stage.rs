@@ -1,4 +1,5 @@
 //! What one picture needs: which particles it shows, in which order, and with which numbers they are drawn.
+use crate::draw::Holds;
 use crate::layout::{BLOCK, Eye, Job, Kind, Show};
 use crate::simulate::{GROUPS, STRIDE, compute, entry, module, part, storage, strided, uniform};
 use crate::store::{Store, buffer, enlarge};
@@ -52,8 +53,7 @@ pub(crate) struct Stages {
 pub(crate) struct Drawn {
     pub stage: Stage,
     pub target: (String, u32),
-    /// See `Sight::light` of the renderer.
-    pub light: bool,
+    pub holds: Holds,
 }
 
 /// The buffers of one picture. Another picture of the same submission has its own.

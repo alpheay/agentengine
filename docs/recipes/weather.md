@@ -45,6 +45,7 @@ if self.thunder == 0 {
 }
 ```
 
+Mist that lamps and the sun shine through is `sky.air`, see the recipe `beams-of-light`.
 `agentengine add light/overcast` has a better sky, and `sound/ambience` real rain, thunder and rooms that keep it out.
 
 ```sh

@@ -201,7 +201,7 @@ pub struct Settings {
     pub background: Color,
     /// The names that the game asks for with [`Frame::overlay`], so that agents can find them.
     pub overlays: Vec<String>,
-    /// `false` keeps shadows, glow and edges simple and leaves occlusion out, for a slow computer.
+    /// `false` keeps shadows, glow, air and edges simple and leaves occlusion out, for a slow computer.
     pub fine: bool,
     /// Draw large soft effects with half the pixels where many cover each other, as in the smoke of a large fight. That
     /// takes about half the time, and the difference only shows in an enlarged picture. New games have it on.

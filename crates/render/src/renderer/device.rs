@@ -80,7 +80,7 @@ impl Slot {
             && super::targets(&quality, &b.environment) == super::targets(&quality, &view.environment)
             && self.layers == view.layers
             && self.stamp.0 == stamp.0
-            && same(b.sky, view.environment.sky.as_ref())
+            && same(b.sky, view.environment.behind())
             && same(b.post, view.environment.post());
         if !compatible {
             return false;

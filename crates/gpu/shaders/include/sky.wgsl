@@ -1,5 +1,5 @@
 // A sky draws behind everything and into the small cube that metal reflects.
-#include "frame.wgsl"
+#include "air.wgsl"
 
 override AT_CUBEMAP_PASS: bool = false;
 const MATERIAL: u32 = 0u;
@@ -46,6 +46,16 @@ fn fs(in: SkyIn) -> @location(0) vec4f {
     // What metal reflects is sRGB in both ranges.
     if AT_CUBEMAP_PASS {
         return vec4f(color, 1.0);
+    }
+    if AIR != 0u {
+        let c = frame.clip;
+        // So far away that it is behind all of the air. A parallel projection looks along one direction only.
+        var point = vec3f((in.at - c[3].xy) / vec2f(c[0].x, c[1].y), -1e5);
+        if c[2].w != 0.0 {
+            point = vec3f((in.at + c[2].xy) / vec2f(c[0].x, c[1].y) * 1e5, -1e5);
+        }
+        let air = air_before(point);
+        return vec4f(air_grain(light_to_scene(srgb_to_linear(color) * air.a + air.rgb), in.clip.xy), 1.0);
     }
     if SCENE_LIGHT {
         return vec4f(light_to_scene(srgb_to_linear(color)), 1.0);

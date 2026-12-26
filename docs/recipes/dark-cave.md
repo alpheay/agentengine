@@ -31,7 +31,7 @@ if let Some(light) = self.world.find("player.torch").and_then(|it| self.world.ge
 
 A lamp for a direction has an `angle` of 60, and `degrees = 90` beside its `at` turns it upwards. In space it is
 `light = { range = 9 }` on an entity, with `spot` for a direction, and `sky.mood = "night"` or the piece `light/dungeon`
-for the dark.
+for the dark. There its light can be seen in the air too, see the recipe `beams-of-light`.
 
 ```sh
 agentengine run 'step 20; let e = world/player.torch/light2/energy; step 5; expect world/player.torch/light2/energy != $e; hold d; step 70; shot'

@@ -1,6 +1,7 @@
 // Everything between a mesh and its material: vertex() and fragment() of a
 // material read and write the capitalized variables below.
 #include "frame.wgsl"
+#include "air.wgsl"
 #include "exit.wgsl"
 
 struct VertexIn {
@@ -170,8 +171,16 @@ fn fog_at(point: vec3f) -> vec4f {
         color += frame.sun_color * pow(max(dot(view, frame.sun), 0.0), 8.0) * frame.sun_scatter;
     }
     let depth = smoothstep(frame.fog_begin, frame.fog_end, length(point));
-    return vec4f(color, pow(depth, frame.fog_curve) * frame.fog_density);
+    let fog = vec4f(color, pow(depth, frame.fog_curve) * frame.fog_density);
+    if AIR != 0u {
+        let both = air_and_fog(fog, point);
+        COVERED = both.a;
+        return both;
+    }
+    return fog;
 }
+// How much of this pixel the last `fog_at` found covered by air and fog.
+var<private> COVERED: f32;
 
 // What a lit surface throws back, in sRGB. Between the points of a tiny triangle and its edge a color can grow far beyond
 // theirs. The range of the display ends that at white, and light would be a spark.
