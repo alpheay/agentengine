@@ -1922,8 +1922,10 @@ mod tests {
         let again = programs.reload(&gpu, &folder, &layouts)?.for_samples(4);
         assert!(draft(&gpu, &again, &mut Pipelines::default())?.stages().next().is_none());
         // Where nobody can make a bundle nothing is checked for one.
+        let next = programs.for_samples(4);
+        assert_eq!(draft(&gpu, &next, &mut Pipelines::default())?.stages().next().is_some(), expected);
         gpu.features.remove(wgpu::Features::PASSTHROUGH_SHADERS);
-        assert!(draft(&gpu, &programs, &mut Pipelines::default())?.stages().next().is_none());
+        assert!(draft(&gpu, &next, &mut Pipelines::default())?.stages().next().is_none());
         Ok(())
     }
 }
