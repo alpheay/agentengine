@@ -442,7 +442,7 @@ fn the_arm_comes_in_at_once_and_goes_out_softly() {
     step(&mut host, 60);
     let world = &host.session.state.game.world;
     let game = &host.session.state.game;
-    assert_eq!(shown(game, 1., Vec2::ZERO, 1.).unwrap().unseen, world.find("player"));
+    assert_eq!(shown(game, &host.composer.library, 1., Vec2::ZERO, 1.).unwrap().unseen, world.find("player"));
 }
 
 /// From one camera to another, to another kind and to another target: softly, and exactly there in the end.
@@ -471,7 +471,7 @@ fn it_changes_softly() {
             assert!(turned < 6., "{name}: {turned} degrees in a picture");
             // In the end it stands where it would have been without a change.
             let game = &mut host.session.state.game;
-            let there = shown(game, 1., Vec2::ZERO, 1.).unwrap();
+            let there = shown(game, &host.composer.library, 1., Vec2::ZERO, 1.).unwrap();
             let (entity, now) = active(&game.world).map(|(entity, rig)| (entity, rig.now.clone())).unwrap();
             assert!(now.blend.is_none());
             assert_eq!(game.world.get::<Transform>(entity).unwrap().position, there.place.origin);
@@ -679,7 +679,9 @@ fn it_looks_beside_somebody_and_leans() {
     }
     let mut host = host(&behind("kind = \"eyes\", height = 1.6"));
     step(&mut host, 5);
-    let side = |host: &Host<Stroll>| shown(&host.session.state.game, 1., Vec2::ZERO, 1.).unwrap().eye.place.basis.x();
+    let side = |host: &Host<Stroll>| {
+        shown(&host.session.state.game, &host.composer.library, 1., Vec2::ZERO, 1.).unwrap().eye.place.basis.x()
+    };
     assert!(side(&host).y.abs() < 1e-6);
     active_mut(&mut host.session.state.game.world).unwrap().lean = 5.;
     step(&mut host, 1);
@@ -692,9 +694,9 @@ fn it_looks_beside_somebody_and_leans() {
 fn it_shakes_and_kicks_and_comes_back() {
     let mut host = host(&behind("kind = \"behind\""));
     step(&mut host, 5);
-    let still = shown(&host.session.state.game, 1., Vec2::ZERO, 1.).unwrap().eye;
+    let still = shown(&host.session.state.game, &host.composer.library, 1., Vec2::ZERO, 1.).unwrap().eye;
     let away = |host: &Host<Stroll>| {
-        let eye = shown(&host.session.state.game, 1., Vec2::ZERO, 1.).unwrap().eye;
+        let eye = shown(&host.session.state.game, &host.composer.library, 1., Vec2::ZERO, 1.).unwrap().eye;
         let turned = eye.place.basis.z().dot(still.place.basis.z()).min(1.).acos().to_degrees();
         ((eye.place.origin - still.place.origin).length(), turned, eye.lens.fov)
     };
@@ -711,7 +713,8 @@ fn it_shakes_and_kicks_and_comes_back() {
         host.session.step();
         let (moved, turned, _) = away(&host);
         // Who does not want it sees nothing of it.
-        let calm = shown(&host.session.state.game, 1., Vec2::ZERO, 0.).unwrap().eye.place.origin;
+        let calm =
+            shown(&host.session.state.game, &host.composer.library, 1., Vec2::ZERO, 0.).unwrap().eye.place.origin;
         assert!((calm - still.place.origin).length() < 1e-3);
         let most_at_once = if last == 0. { 0.2 } else { 0.1 };
         assert!((moved - last).abs() < most_at_once, "from {last} to {moved} in a tick");
@@ -823,7 +826,7 @@ fn every_kind_goes_its_way() {
     let mut high = [f32::MAX, f32::MIN];
     for tick in 0..240 {
         host.session.step();
-        let y = shown(&host.session.state.game, 1., Vec2::ZERO, 1.).unwrap().eye.place.origin.y;
+        let y = shown(&host.session.state.game, &host.composer.library, 1., Vec2::ZERO, 1.).unwrap().eye.place.origin.y;
         if tick > 60 {
             high = [high[0].min(y), high[1].max(y)];
         }
@@ -832,7 +835,7 @@ fn every_kind_goes_its_way() {
     send(&mut host, walk(0., 0.));
     step(&mut host, 90);
     let game = &host.session.state.game;
-    assert_eq!(shown(game, 1., Vec2::ZERO, 1.).unwrap().unseen, game.world.find("player"));
+    assert_eq!(shown(game, &host.composer.library, 1., Vec2::ZERO, 1.).unwrap().unseen, game.world.find("player"));
     assert!((game.world.global(game.world.find("camera").unwrap()).origin.y - 1.61).abs() < 0.02);
 }
 
@@ -889,7 +892,7 @@ fn what_hangs_on_the_camera_does_not_tremble() {
         host.prepare(&shot).unwrap();
         let world = &host.session.state.game.world;
         let hands = host.session.places.global(world, world.find("hands").unwrap(), shot.weight);
-        let eye = shown(&host.session.state.game, shot.weight, shot.motion, 1.).unwrap().place;
+        let eye = shown(&host.session.state.game, &host.composer.library, shot.weight, shot.motion, 1.).unwrap().place;
         let seen = (eye.affine_inverse() * hands).origin;
         assert!((seen - Vec3::new(0.3, -0.3, -0.8)).length() < 1e-4, "{seen:?} in picture {picture}");
     }
@@ -1002,10 +1005,10 @@ fn cost() {
         let game = &host.session.state.game;
         let camera = game.world.find("camera").unwrap();
         let start = std::time::Instant::now();
-        std::hint::black_box(advance(&game.world, Some(&game.physics), camera, &[]));
+        std::hint::black_box(advance(&game.world, Some(&game.physics), &host.composer.library, camera, &[]));
         (ticks, most) = (ticks + start.elapsed(), most.max(start.elapsed()));
         let start = std::time::Instant::now();
-        std::hint::black_box(shown(game, 0.5, Vec2::new(3., 0.), 1.));
+        std::hint::black_box(shown(game, &host.composer.library, 0.5, Vec2::new(3., 0.), 1.));
         pictures += start.elapsed();
     }
     println!("{:?} for a tick, at most {most:?}, and {:?} for a picture", ticks / 1200, pictures / 1200);

@@ -567,8 +567,7 @@ impl Stage {
                 .reduce(Aabb::merge)
                 .unwrap_or_default();
         }
-        let (_, size) = extent(mesh);
-        Aabb::new(-size * 0.5, size)
+        box_of(mesh, library)
     }
 
     /// Give everything that fades a material of its own, in the order of the entities.
@@ -1252,19 +1251,7 @@ impl Stage {
         let mut pieces = Vec::new();
         let model = library.model(file);
         if let Some(model) = &model {
-            let mut places: Vec<(Transform3D, bool)> = Vec::with_capacity(model.nodes.len());
-            for node in &model.nodes {
-                let above = node.parent.and_then(|parent| places.get(parent as usize).copied());
-                let named = node.name == part;
-                // A part is drawn where the entity is, not where it lies in the file.
-                let place = match above {
-                    _ if named && !part.is_empty() => Transform3D::IDENTITY,
-                    Some((above, _)) => above * node.transform,
-                    None => node.transform,
-                };
-                let shown = named || part.is_empty() || above.is_some_and(|(_, shown)| shown);
-                places.push((place, shown));
-                let Some(index) = node.mesh.filter(|_| shown && node.visible) else { continue };
+            for (index, place) in shown_nodes(model, part) {
                 let Some(mesh) = model.meshes.get(index as usize) else { continue };
                 for (nth, surface) in mesh.surfaces.iter().enumerate() {
                     let form = Form::Piece(file.to_owned(), index, nth as u32);
@@ -1632,6 +1619,38 @@ pub fn hidden(world: &World, entity: Entity) -> bool {
         next = world.parent(one);
     }
     false
+}
+
+/// The nodes of a model below the one with the name `part`, or all, that have a mesh. A part is drawn where the entity
+/// is, not where it lies in the file.
+fn shown_nodes(model: &agentengine_assets::Model, part: &str) -> Vec<(u32, Transform3D)> {
+    let mut places: Vec<(Transform3D, bool)> = Vec::with_capacity(model.nodes.len());
+    let mut all = Vec::new();
+    for node in &model.nodes {
+        let above = node.parent.and_then(|parent| places.get(parent as usize).copied());
+        let named = node.name == part;
+        let place = match above {
+            _ if named && !part.is_empty() => Transform3D::IDENTITY,
+            Some((above, _)) => above * node.transform,
+            None => node.transform,
+        };
+        let shown = named || part.is_empty() || above.is_some_and(|(_, shown)| shown);
+        places.push((place, shown));
+        all.extend(node.mesh.filter(|_| shown && node.visible).map(|mesh| (mesh, place)));
+    }
+    all
+}
+
+/// The box around a mesh, before its place, for somebody who has no stage.
+pub fn box_of(mesh: &Mesh, library: &Library) -> Aabb {
+    let Mesh::Model { file, part } = mesh else {
+        let (_, size) = extent(mesh);
+        return Aabb::new(-size * 0.5, size);
+    };
+    let Some(model) = library.model(file) else { return Aabb::default() };
+    let all = shown_nodes(&model, part).into_iter();
+    let all = all.filter_map(|(mesh, place)| Some(around(place, model.meshes.get(mesh as usize)?.bounds)));
+    all.reduce(Aabb::merge).unwrap_or_default()
 }
 
 /// The kind of a shape and the sides of the box around it.

@@ -47,6 +47,7 @@ assert!(notes.is_empty());
 | `#[reflect(default = 3.0)]`, `#[reflect(default)]` | field | The same for one field |
 | `#[reflect(min = 0, max = 100)]` | field | Checked in what people and agents write. A save is not: what a game has done must load |
 | `#[reflect(was = "hp")]` | field, variant | The name in older saves |
+| `#[reflect(also = LENS)]` | field | A second way to write a number, an [`Also`](src/also.rs): `lens = 35` for `fov`. Only the field is state |
 | `#[reflect(transient)]` | field | Can be seen and set, but is neither hashed nor saved |
 | `#[reflect(added)]` | field | Came later: neither hashed nor saved while it has its default, so older recordings and saves still fit |
 | `#[reflect(skip)]` | field | Not there at all. It starts as `Default` |

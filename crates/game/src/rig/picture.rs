@@ -5,6 +5,7 @@ use super::follow::{advance, with_physics};
 use super::pose::smooth;
 use super::{Rig, RigKind, active};
 use crate::game::Game;
+use crate::library::Library;
 use crate::look::Camera;
 #[cfg(feature = "physics")]
 use crate::physics::Physics;
@@ -32,14 +33,21 @@ pub struct Shown {
 
 /// `weight` goes from the tick before, 0, to the last one, 1. `motion` is what the mouse did and no tick has seen.
 /// `share` is how much of shaking, kicks and steps the player wants to see.
-pub fn shown<G: Game>(game: &G, weight: f64, motion: Vec2, share: f32) -> Option<Shown> {
+pub fn shown<G: Game>(game: &G, library: &Library, weight: f64, motion: Vec2, share: f32) -> Option<Shown> {
     let world = game.world()?;
     active(world)?;
-    with_physics(game, |physics| one(world, physics, weight, motion, share))
+    with_physics(game, |physics| one(world, physics, library, weight, motion, share))
 }
 
 #[cfg_attr(not(feature = "physics"), allow(unused_variables))]
-fn one(world: &World, physics: Option<&Physics>, weight: f64, motion: Vec2, share: f32) -> Option<Shown> {
+fn one(
+    world: &World,
+    physics: Option<&Physics>,
+    library: &Library,
+    weight: f64,
+    motion: Vec2,
+    share: f32,
+) -> Option<Shown> {
     let (camera, rig) = active(world)?;
     let lens = world.get::<Camera>(camera)?;
     let first;
@@ -47,7 +55,7 @@ fn one(world: &World, physics: Option<&Physics>, weight: f64, motion: Vec2, shar
         rig
     } else {
         // No tick has moved it yet.
-        first = advance(world, physics, camera, &[camera]).0;
+        first = advance(world, physics, library, camera, &[camera]).0;
         &first
     };
     let mut pose = rig.now.was.between(rig.now.seen, weight);

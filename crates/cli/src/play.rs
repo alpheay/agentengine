@@ -881,7 +881,7 @@ impl<'a> Player<'a> {
         overlays: &[String],
         part: &Map<String, Value>,
     ) -> Result<Done> {
-        let label = view.as_str().or(part.get("around").and_then(Value::as_str));
+        let label = view.as_str().or(view["frame"].as_str()).or(part.get("around").and_then(Value::as_str));
         let label = label.unwrap_or(if view.is_null() { "" } else { "view" });
         let file = self.picture(file, label)?;
         let mut args = json!({"file": file, "size": size, "view": view});
@@ -890,10 +890,17 @@ impl<'a> Player<'a> {
             args["overlays"] = overlays.into();
         }
         part.iter().for_each(|(key, value)| args[key] = value.clone());
-        let tick = self.call("shot", args)?.tick;
+        let mut answer = self.call("shot", args)?;
+        let tick = answer.tick;
         let plain = crate::pictures::plain(&file);
         self.context.shots.push((shot_name(tick, &file, label), file.clone()));
         let mut done = self.pictured(tick, file);
+        // Where the game has put the camera, with the lines for a scene.
+        if let Some(Value::Object(mut frame)) = answer.value.as_object_mut().and_then(|all| all.shift_remove("frame")) {
+            let text = frame.shift_remove("text").unwrap_or_default();
+            done.text.extend(text.as_str().unwrap_or_default().lines().map(str::to_owned));
+            done.value["frame"] = frame.into();
+        }
         // At its first tick a game with a title is often still black, and looks broken.
         if let Some(color) = plain {
             done.text.push(format!(

@@ -9,7 +9,7 @@ use crate::stage::{Shell, Stage};
 use crate::view::Eye;
 use crate::{Flat, frame::fonts};
 use agentengine_canvas::{Align, Draw};
-use agentengine_core::{Transform2D, Transform3D, Vec2, Vec3};
+use agentengine_core::{Aabb, Transform2D, Transform3D, Vec2, Vec3};
 use agentengine_reflect::{Value, json};
 use agentengine_world::{Entity, Transform2, World};
 
@@ -185,6 +185,101 @@ pub fn look(stage: &Stage, eye: &Eye, size: [u32; 2]) -> (Vec<Seen>, usize) {
         seen.rect = seen.rect.map(|v| (f64::from(v) * scale) as f32);
     }
     (all, width * height)
+}
+
+/// A surface with the box around it in the world, for somebody who looks at it from many places.
+pub struct Solid<'a> {
+    pub shell: Shell<'a>,
+    around: Aabb,
+}
+impl<'a> Solid<'a> {
+    pub fn new(shell: Shell<'a>) -> Self {
+        let points = shell.points.iter().map(|point| shell.place * *point).filter(|point| point.is_finite());
+        let around = points.map(|at| [at, at]).reduce(|[low, high], [at, _]| [low.min(at), high.max(at)]);
+        let [low, high] = around.unwrap_or([Vec3::ZERO; 2]);
+        Self { shell, around: Aabb::new(low, high - low) }
+    }
+
+    /// Whether some of it may be in the picture, and nearer than this.
+    fn is_before(&self, lens: &Lens, distance: f64) -> bool {
+        let up = lens.eye.lens.half();
+        let aside = up * lens.grid.x() / lens.grid.y();
+        // How far each corner lies beyond every side of what is seen.
+        let sides = |at: Vec3| {
+            let (x, y, z) = (at.x(), at.y(), at.z());
+            [x + aside * z, -x + aside * z, y + up * z, -y + up * z, z, -distance - z]
+        };
+        let least = (0..8).map(|i| sides(lens.into * self.around.get_endpoint(i)));
+        let least = least.fold([f64::INFINITY; 6], |least, one| std::array::from_fn(|i| least[i].min(one[i])));
+        least.iter().all(|side| *side <= 0.)
+    }
+}
+
+/// How well something can be seen from a place.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Clear {
+    /// The part of it that nothing hides, of what lies in the picture.
+    pub seen: f64,
+    /// The part of the picture that things cover which are less than half as far away as it is.
+    pub near: f64,
+    /// The item that hides the most.
+    pub by: Option<usize>,
+}
+
+/// Look from an eye with perspective at `own` between all `others`. What lies on the ground, below `floor`, may be near.
+/// Glass hides nothing.
+pub fn clear(own: &[Solid], others: &[Solid], eye: &Eye, size: [u32; 2], floor: f64) -> Clear {
+    let mut eye = *eye;
+    // Whoever stands in a wall sees nothing, also if a picture would cut it off there.
+    eye.lens.near = eye.lens.near.min(0.01);
+    let mut grid = Grid::new(size);
+    let (width, height) = (grid.width, grid.height);
+    let lens =
+        Lens { eye: &eye, into: eye.place.orthonormalized().inverse(), grid: Vec2::new(width as f32, height as f32) };
+    let mut mine = vec![f32::NEG_INFINITY; grid.depth.len()];
+    for one in own {
+        lens.triangles(&one.shell, |triangle| {
+            Grid::fill(triangle, width, height, |cell, depth| mine[cell] = mine[cell].max(depth));
+        });
+    }
+    let away = |depth: f32| 1. / f64::from(depth);
+    let covered = || mine.iter().copied().filter(|depth| depth.is_finite());
+    let count = covered().count();
+    if count == 0 {
+        return Clear::default();
+    }
+    let farthest = covered().map(away).fold(0., f64::max);
+    let half = covered().map(away).sum::<f64>() / count as f64 * 0.5;
+    for one in others.iter().filter(|one| !one.shell.glass && one.is_before(&lens, farthest)) {
+        lens.triangles(&one.shell, |triangle| {
+            Grid::fill(triangle, width, height, |cell, depth| {
+                if depth > grid.depth[cell] {
+                    (grid.depth[cell], grid.owner[cell]) = (depth, one.shell.owner as u32);
+                }
+            });
+        });
+    }
+    // The height of what a cell shows one metre away.
+    let up = eye.place.orthonormalized().basis.transposed() * Vec3::UP;
+    let scale = lens.eye.lens.half() / (height as f64 * 0.5);
+    let higher = |cell: usize, distance: f64| {
+        let (x, y) = ((cell % width) as f64 + 0.5, (cell / width) as f64 + 0.5);
+        let (x, y) = ((x - width as f64 * 0.5) * scale, (height as f64 * 0.5 - y) * scale);
+        eye.place.origin.y() + (up.x() * x + up.y() * y - up.z()) * distance > floor
+    };
+    let (mut hidden, mut near) = (std::collections::BTreeMap::<u32, usize>::new(), 0usize);
+    for (cell, depth) in grid.depth.iter().enumerate().filter(|(_, depth)| depth.is_finite()) {
+        if mine[cell].is_finite() && *depth > mine[cell] {
+            *hidden.entry(grid.owner[cell]).or_default() += 1;
+        }
+        near += usize::from(away(*depth) < half && higher(cell, away(*depth)));
+    }
+    let all: usize = hidden.values().sum();
+    Clear {
+        seen: 1. - all as f64 / count as f64,
+        near: near as f64 / mine.len() as f64,
+        by: hidden.iter().max_by_key(|(who, cells)| (**cells, std::cmp::Reverse(**who))).map(|(who, _)| *who as usize),
+    }
 }
 
 /// The box in the picture of all items that are `wanted`: left, top, right and bottom in pixels, also beyond its edges.

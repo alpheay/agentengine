@@ -521,3 +521,67 @@ fn a_text_alone_can_stand_for_a_field_and_the_whole_can_be_checked() {
     assert!(shapes.text().contains("// A text alone is its `like`."), "{}", shapes.text());
     assert_eq!(shapes.json_schema(&shape)["$defs"]["Wood"]["anyOf"][0]["type"], "string");
 }
+
+#[test]
+fn a_field_can_be_written_in_another_way() {
+    const KNOTS: Also = Also {
+        key: "knots",
+        doc: "Two are one metre a second.",
+        min: 1.,
+        max: 80.,
+        read: |n| n * 0.5,
+        show: |n| n * 2.,
+    };
+    #[derive(Clone, Debug, Default, PartialEq, Reflect)]
+    #[reflect(default)]
+    struct Ship {
+        #[reflect(max = 30, also = KNOTS)]
+        speed: f32,
+        sails: u8,
+    }
+    let read = |value: Value| {
+        let mut reader = Reader::strict();
+        (Ship::from_value(&value, &mut reader), reader.take_problems())
+    };
+    let ship = Ship { speed: 6., sails: 0 };
+    assert_eq!(read(json!({"knots": 12})), (Some(ship.clone()), Vec::new()));
+    // Both is no number that counts more, but a mistake. So is one outside of what either can be.
+    let (none, told) = read(json!({"knots": 12, "speed": 6}));
+    assert!(none.is_none() && told.len() == 1 && told[0].cause.contains("`knots`"), "{told:?}");
+    for (value, word) in
+        [(json!({"knots": 90}), "knots"), (json!({"knots": 70}), "speed"), (json!({"knot": 1}), "knots")]
+    {
+        let (_, told) = read(value);
+        assert!(told.len() == 1 && format!("{:?}", told[0]).contains(word), "{told:?}");
+    }
+
+    // Whoever changes it by a path has both as well, and the other field stays as it is.
+    let mut other = Ship { speed: 1., sails: 3 };
+    write(&mut other, "knots", "12").unwrap();
+    assert_eq!(other, Ship { speed: 6., sails: 3 });
+    assert_eq!(find(&other, "knots").unwrap()[0].1, json!(12.0));
+    let mut reader = Reader::strict();
+    other.set_at(&[], &json!({"knots": 4, "sails": 1}), &mut reader);
+    assert_eq!(other, Ship { speed: 2., sails: 1 });
+    other.set_at(&[], &json!({"knots": 4, "speed": 9}), &mut reader);
+    assert_eq!((other.speed, reader.take_problems().len()), (2., 1));
+
+    // It is no second value: saves and hashes are those of a ship without it.
+    #[derive(Clone, Debug, Default, PartialEq, Reflect)]
+    #[reflect(default)]
+    struct Plain {
+        speed: f32,
+        sails: u8,
+    }
+    let plain = Plain { speed: 6., sails: 0 };
+    assert_eq!((state_hash(&ship), save(&ship)), (state_hash(&plain), save(&plain)));
+    assert_eq!(
+        [ship.other_name("speed"), ship.other_name("knots"), ship.other_name("sails")],
+        [Some("knots"), Some("speed"), None]
+    );
+    let mut shapes = Shapes::default();
+    let shape = Ship::describe(&mut shapes);
+    let text = shapes.text();
+    assert!(text.contains("Two are one metre a second.") && text.contains("instead of `speed`"), "{text}");
+    assert_eq!(shapes.json_schema(&shape)["$defs"]["Ship"]["properties"]["knots"]["maximum"], 80.0);
+}

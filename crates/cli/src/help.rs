@@ -37,7 +37,7 @@ Steps, alone as commands or in a SCRIPT:
   expect PATH [OP VALUE] [--within X]     fail unless every match is so. let NAME PATH; ... $NAME keeps a value
   repeat N { STEPS }, if PATH [OP VALUE] { STEPS } [else { STEPS }], while PATH [OP VALUE] [--max N] { STEPS }
   shot [FILE] [--view NAME | --eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME,..]     prints the path.
-       [--around PATH | --crop X,Y,W,H] [--zoom N] [--fine N]     only this part of it, large and sharp
+       [--around PATH | --crop X,Y,W,H] [--zoom N] [--fine N]  a part, large. --frame NAME finds a good place
   passes [FILE] ..                   what a picture is made of, normals, light, overdraw, and what is wrong with it
   sheet VIEW,VIEW | A.png B.png ..   views, orbit: four sides, pictures that exist; effect:, prefab:NAME alone
   film { STEPS } [FILE] [--around PATH | --whole] [--frames N | --every K | --at TICK,..]     play them: one strip
@@ -198,7 +198,7 @@ record start [FILE] | record stop [FILE]     the same as steps
   that before you keep it. The old files go to .x/recordings. A recording that began in a new game begins
   again from the scene files of now, any other from the state that it holds."),
     ("inspect", "\
-inspect [--view NAME] [--at X,Y]
+inspect [--view NAME | --frame NAME ..] [--at X,Y]
   What a picture of `shot` would show, without looking at it. `rect` is x, y, width and height in pixels from the
   upper left corner, `share` the part of the picture that is this, `seen` the part of the thing that nothing
   covers (all of it if there is no number), and `distance` is from the camera. Then the texts, and the names of
@@ -286,6 +286,7 @@ if PATH [OP VALUE] { STEPS } [else { STEPS }] | while PATH [OP VALUE] [--max N] 
     ("shot", "\
 shot [FILE] [--view V] [--eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME,..]
      [--around PATH | --crop X,Y,W,H] [--zoom N] [--fine N] [--pass NAME,..]
+shot --frame NAME [--size close|medium|full|wide] [--thirds left|right] [--lens 35]
   Draws the present state and prints the path of the PNG, .x/shots/t<TICK>.png without a FILE. `shot before` is
   .x/shots/before.png, and a FILE with an ending or a folder is what it says, also for `film` and `sheet`. A view
   is a place to look from: `front`, `iso`, `top`, `all`, the name of an entity, `plan` for the rooms around the
@@ -298,7 +299,15 @@ shot [FILE] [--view V] [--eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME
   `--pass normal,lighting` shows what the picture is made of, and tells what is wrong with it: `help passes`.
   --fine 16 is for one picture to show, not to work with: the mean of 16 pictures of the same moment, up to 64,
   each a part of a pixel beside the others, so that no edge has steps. It takes 16 times as long, and goes well
-  with `--size 3840x2160`. Only for games in space, and not with `--pass` or in a `sheet`."),
+  with `--size 3840x2160`. Only for games in space, and not with `--pass` or in a `sheet`.
+  --frame finds a place from which a camera sees an entity well, with all that hangs on it, as it stands now: the
+  front of it first, where nothing hides it and no wall is in the way. It prints the `camera` and `transform` of
+  that place, for an entity of a scene; they give the same picture. A person is shown `close` with head and
+  shoulders, `medium` from the waist, `full` as a whole (without --size) and `wide` in the surroundings. A thing
+  without a head is always whole and only gets smaller. --thirds puts it on that third of the picture, and it looks
+  into the rest. --lens is in millimetres (`describe camera`); without it they are 85, 50, 35 and 24, or less where
+  there is no room. With --size 1920x1080 as a second one the picture has that shape, and the place is for it.
+  `film` and `inspect` know --frame too."),
     ("passes", "\
 passes [FILE] [--view V] [--around PATH | --crop X,Y,W,H] [--size WxH]     all ten on one sheet
 shot [FILE] --pass NAME ..     sheet VIEW,.. --pass NAME,NAME     only these
@@ -331,7 +340,7 @@ film --last 10s [FILE] ..     what has already happened
                        8 after the start
     --clip             also a video of all of it, 60 pictures a second in at most 1280x720, without sound. A Mac
                        makes it by itself, another system needs `ffmpeg`. It is for a person, the strip for you
-  --view, --eye with --target and --overlay are those of `shot`. The game goes on from the end of the steps.
+  --view, --eye with --target, --frame and --overlay are those of `shot`. The game goes on where the steps end.
   --last shows the last seconds of the running game without touching it, and tells what was pressed: a person who
   plays in the window says \"look at what just happened\". The game remembers at least 30 seconds, a very large one
   too. `--last 600` is in ticks. If somebody has changed the game meanwhile, the answer says when. A window stands

@@ -58,6 +58,7 @@ Played:
 Playing: state seconds fade time phase once then at weight
 Pose: pivot yaw pitch arm side lens shift tilt
 Rig: kind target also distance height side yaw pitch pitch_limits damping rise dead_zone ahead limits align spin speed bob mouse stick invert wheel solid layers radius out hide change zoom trauma shake_size shake_degrees shake_seconds shake_range now
+RigFrame: size thirds
 Room: size kind level decay edge
 Scatter: plant models prefabs density spacing size turn lean sink radius area limits seed color tops variety cover cover_color solid sway distance faceted shadow
 Shape2_2: form fill edge edge_width layer order by_y blend lighting visible

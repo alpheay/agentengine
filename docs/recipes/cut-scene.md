@@ -1,19 +1,21 @@
 # How do I make a cut scene?
 
 <!-- world: space -->
-<!-- words: cutscene, cinematic, Timeline, PlayableDirector, AnimationPlayer, Sequencer, Level Sequence, letterbox, camera cut, intro, blend camera, virtual camera, story scene, black bars, skip -->
+<!-- words: cutscene, cinematic, Timeline, PlayableDirector, AnimationPlayer, Sequencer, Level Sequence, letterbox, camera cut, camera angle, close-up, framing, rule of thirds, focal length, lens, field of view, shot composition, CinemachineFramingTransposer, group composer, intro, blend camera, virtual camera, story scene, black bars, skip -->
 
 Each view is a camera of the scene, and `step.camera(.., camera, seconds)` moves the picture to it. A number in the
-state says how long the scene runs already, and what is due at which tick stands in one `match`.
+state says how long the scene runs already, and what is due at which tick stands in one `match`. A `lens` is in
+millimetres: 24 shows much, 35 somebody and the place, 50 is calm, 85 is for a face. `frame` finds how far away the
+camera has to be for as much of its target: `close`, `medium`, `full` or `wide`.
 
 ```toml
 [entities.view-coin]
-camera.fov = 35
-rig = { kind = "orbit", target = "coin-2", distance = 5, spin = 12, height = 0 }
+camera.lens = 50
+rig = { kind = "orbit", target = "coin-2", frame = "wide", spin = 12 }
 
 [entities.view-friend]
-camera.fov = 45
-rig = { kind = "behind", target = "friend", distance = 3 }
+camera.lens = 35
+rig = { kind = "behind", target = "friend", frame = { size = "full", thirds = "left" } }
 ```
 
 ```rust
@@ -62,6 +64,10 @@ fn draw(&self, frame: &mut Frame) {
 ```
 
 The camera turns around the coin, flies to the friend, and back behind the player. Space skips it.
+
+A camera that stands still needs a place. `agentengine shot --frame friend --size close --thirds right` looks for one
+from which nothing hides him, takes the picture, and prints the `camera` and the `transform` of it for an entity of the
+scene. They give the same picture again, bit for bit.
 
 ```sh
 agentengine run "step 90; shot; expect film > 80; until film == null --max 600; step 70; expect world/camera/camera/priority > 0"

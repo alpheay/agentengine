@@ -107,6 +107,8 @@ struct Options {
     min: Option<Expr>,
     max: Option<Expr>,
     was: Vec<String>,
+    /// Another way to write it, an `Also`.
+    also: Option<Expr>,
     name: Option<String>,
     /// The field that a text alone stands for.
     text: Option<String>,
@@ -136,6 +138,7 @@ fn options(attributes: &[Attribute], allowed: &[&str]) -> Result<Options> {
                 "min" => found.min = Some(meta.value()?.parse()?),
                 "max" => found.max = Some(meta.value()?.parse()?),
                 "was" => found.was.push(text(&meta)?),
+                "also" => found.also = Some(meta.value()?.parse()?),
                 "text" => found.text = Some(text(&meta)?),
                 "check" => found.check = Some(meta.value()?.parse()?),
                 _ => found.name = Some(text(&meta)?),
@@ -160,7 +163,7 @@ struct Field {
 fn fields(fields: &Fields) -> Result<Vec<Field>> {
     let mut list = Vec::new();
     for (i, field) in fields.iter().enumerate() {
-        let known = ["skip", "transient", "live", "memory", "added", "default", "min", "max", "was"];
+        let known = ["skip", "transient", "live", "memory", "added", "default", "min", "max", "was", "also"];
         let options = options(&field.attrs, &known)?;
         let key =
             field.ident.as_ref().map_or_else(|| i.to_string(), |n| n.to_string().trim_start_matches("r#").to_owned());
@@ -216,7 +219,12 @@ impl Shape {
 
     fn known(&self) -> TokenStream {
         let keys = self.seen().map(|f| &f.key);
-        quote!(&[#(#keys),*])
+        let also = self.also().map(|(_, also)| also);
+        quote!(&[#(#keys,)* #((#also).key),*])
+    }
+    /// The fields that can be written in another way.
+    fn also(&self) -> impl Iterator<Item = (&Field, &Expr)> {
+        self.seen().filter_map(|f| Some((f, f.options.also.as_ref()?)))
     }
 
     /// Statements that call `visit` for every field.
@@ -267,9 +275,18 @@ impl Shape {
                 true
             })
         });
+        let twice = self.also().map(|(f, also)| {
+            let key = &f.key;
+            quote!(if path.is_empty() && !(#also).alone(#key, value, reader) { return; })
+        });
+        let others = self.also().map(|(f, also)| {
+            let held = &f.held;
+            quote!(key if key == (#also).key => { (#also).set(#held, path, value, reader); true })
+        });
         quote! {
+            #(#twice)*
             reader.fields(#name, #known, #list, path, value, &mut |key, path, value, reader| {
-                match key { #(#arms)* _ => false }
+                match key { #(#arms)* #(#others)* _ => false }
             });
         }
     }
@@ -308,6 +325,11 @@ impl Shape {
         }
         let whole = self.whole_default.then(|| quote!(let whole = <Self as ::core::default::Default>::default();));
         let known = self.seen().flat_map(|f| std::iter::once(&f.key).chain(&f.options.was));
+        let also = self.also().map(|(_, also)| also);
+        let twice = self.also().map(|(f, also)| {
+            let key = &f.key;
+            quote!(if !(#also).alone(#key, value, reader) { return None; })
+        });
         let list = self.list;
         let reads = self.fields.iter().map(|f| {
             let (held, key, missing, was) = (&f.held, &f.key, self.missing(root, f), &f.options.was);
@@ -317,14 +339,20 @@ impl Shape {
             let range = self.range(root, f);
             let check = (!range.is_empty())
                 .then(|| quote!(let #held = #held.filter(|#held| reader.within(#key, |reader| #range));));
-            quote!(let #held = reader.field(&map, #key, &[#(#was),*], || #missing); #check)
+            let field = quote!(reader.field(&map, #key, &[#(#was),*], || #missing));
+            let field = match &f.options.also {
+                Some(also) => quote!(match (#also).find(&map, reader) { Some(found) => found, None => #field }),
+                None => field,
+            };
+            quote!(let #held = #field; #check)
         });
         let pairs = self.fields.iter().map(|f| {
             let (member, held) = (&f.member, &f.held);
             quote!(#member: #held?)
         });
         quote!({
-            let map = reader.map(#name, &[#(#known),*], #list, value)?;
+            #(#twice)*
+            let map = reader.map(#name, &[#(#known,)* #((#also).key),*], #list, value)?;
             #[allow(unused_variables)]
             let strict = reader.is_strict();
             #whole
@@ -535,6 +563,22 @@ fn of_struct(root: &TokenStream, title: &str, about: &str, shape: &Shape, own: &
         let (key, held) = (&f.key, &f.held);
         quote!(#key => { visit(#held); true })
     });
+    let others = shape.also().map(|(f, also)| {
+        let held = &f.held;
+        quote!(key if key == (#also).key => { visit(&(#also).shown(#held)); true })
+    });
+    let pairs = shape.also().map(|(f, also)| {
+        let key = &f.key;
+        quote!(if key == #key { return Some((#also).key); } if key == (#also).key { return Some(#key); })
+    });
+    let other_name = shape
+        .also()
+        .next()
+        .map(|_| quote!(fn other_name(&self, key: &str) -> Option<&'static str> { #(#pairs)* None }));
+    let ways = shape.also().map(|(f, also)| {
+        let key = &f.key;
+        quote!(shapes.also(::core::any::type_name::<Self>(), #key, #also);)
+    });
     Ok(quote! {
         #common
         #hash
@@ -542,13 +586,15 @@ fn of_struct(root: &TokenStream, title: &str, about: &str, shape: &Shape, own: &
         fn each_part(&self, visit: &mut dyn FnMut(#root::Part<'_>)) { #of_self #each }
         fn with_part(&self, key: &str, visit: &mut dyn FnMut(&dyn #root::Reflect)) -> bool {
             #of_self
-            match key { #(#arms)* _ => false }
+            match key { #(#arms)* #(#others)* _ => false }
         }
+        #other_name
         fn when_absent(strict: bool) -> Option<Self> { #absent }
         fn describe(shapes: &mut #root::Shapes) -> #root::Shape {
             shapes.named(::core::any::type_name::<Self>(), #title, #about, |shapes| {
                 #roles
                 #about_text
+                #(#ways)*
                 #root::TypeKind::Struct { list: #list, fields: #fields }
             })
         }
@@ -567,6 +613,9 @@ fn of_enum(root: &TokenStream, title: &str, about: &str, data: &syn::DataEnum, w
         let shape = Shape::new(&variant.fields, false)?;
         if shape.fields.iter().any(|f| f.options.added) {
             return Err(Error::new_spanned(variant, "only a field of a struct can be `added`"));
+        }
+        if shape.also().next().is_some() {
+            return Err(Error::new_spanned(variant, "only a field of a struct can have an `also`"));
         }
         roles.iter_mut().zip(shape.roles()).for_each(|(all, own)| all.extend(own));
         let (name, key, about) = (&variant.ident, snake(&variant.ident.to_string()), doc(&variant.attrs));

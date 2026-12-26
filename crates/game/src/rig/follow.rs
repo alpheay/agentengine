@@ -3,7 +3,9 @@ use super::pose::{Blend, Pose, angles, rotation, smooth, spring, spring3};
 #[cfg(feature = "physics")]
 use super::walls::{Arm, Walls};
 use super::{Motion, Rig, RigHold, RigKind, active};
+use crate::framing;
 use crate::game::Game;
+use crate::library::Library;
 use crate::look::Camera;
 #[cfg(feature = "physics")]
 use crate::physics::Physics;
@@ -101,7 +103,7 @@ pub fn with_physics<R>(game: &dyn Reflect, work: impl FnOnce(Option<&Physics>) -
 
 /// Move the camera that is seen. After everything else in a tick, also in one in which the game stands still.
 /// `cuts` were put somewhere else.
-pub fn follow<G: Game>(game: &mut G, cuts: &[Entity]) {
+pub fn follow<G: Game>(game: &mut G, library: &Library, cuts: &[Entity]) {
     let Some(world) = game.world() else { return };
     if world.first::<Rig>().is_none() {
         return;
@@ -109,7 +111,8 @@ pub fn follow<G: Game>(game: &mut G, cuts: &[Entity]) {
     let front = active(world).map(|(entity, _)| entity);
     let old: Vec<Entity> =
         world.all::<Rig>().filter(|(entity, rig)| rig.now.active && Some(*entity) != front).map(|(e, _)| e).collect();
-    let next = front.map(|entity| with_physics(game, |physics| (entity, advance(world, physics, entity, cuts))));
+    let next =
+        front.map(|entity| with_physics(game, |physics| (entity, advance(world, physics, library, entity, cuts))));
     let Some(world) = game.world_mut() else { return };
     for entity in old {
         world.get_mut::<Rig>(entity).into_iter().for_each(|rig| rig.now.active = false);
@@ -126,7 +129,13 @@ pub fn follow<G: Game>(game: &mut G, cuts: &[Entity]) {
 }
 
 /// How the rig of this camera is after a tick, and where that puts the entity.
-pub fn advance(world: &World, physics: Option<&Physics>, camera: Entity, cuts: &[Entity]) -> (Rig, Option<Transform>) {
+pub fn advance(
+    world: &World,
+    physics: Option<&Physics>,
+    library: &Library,
+    camera: Entity,
+    cuts: &[Entity],
+) -> (Rig, Option<Transform>) {
     #[cfg(not(feature = "physics"))]
     let _ = physics;
     let mut rig = world.get::<Rig>(camera).cloned().unwrap_or_default();
@@ -157,6 +166,13 @@ pub fn advance(world: &World, physics: Option<&Physics>, camera: Entity, cuts: &
         let zoom = if rig.now.active { zoom } else { rig.zoom };
         rig.now = Motion { seen, was, reach, zoom, shaken, fly, ..Motion::default() };
     }
+    let given = [rig.distance, rig.height, rig.side];
+    let stands_off = matches!(rig.kind, RigKind::Behind | RigKind::Top | RigKind::Side | RigKind::Orbit);
+    if let (Some(frame), Some(target), true) = (rig.frame, target, stands_off && lens.ortho.is_none())
+        && let Some(found) = framing::arm(frame, &lens, ASPECT, world, target, library)
+    {
+        [rig.distance, rig.height, rig.side] = std::array::from_fn(|i| given[i].or(Some(found[i])));
+    }
     let mut tick = Tock {
         world,
         #[cfg(feature = "physics")]
@@ -169,6 +185,7 @@ pub fn advance(world: &World, physics: Option<&Physics>, camera: Entity, cuts: &
     };
     let raw = tick.pose(aim, camera);
     let mut rig = tick.rig;
+    [rig.distance, rig.height, rig.side] = given;
 
     let mut last = if begins || cut { None } else { Some(rig.now.seen) };
     if cut {

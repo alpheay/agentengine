@@ -162,7 +162,11 @@ impl<G: Game> RenderSide for Host<G> {
         let shot = Shot { sight, overlays: picture.overlays.clone(), fine, ..Shot::new(size) };
         let closeup = Closeup { around: picture.around.clone(), crop: picture.crop, zoom: picture.zoom };
         let shot = self.close_up(shot, &closeup)?;
+        self.framed = None;
         encode(&self.take(&shot)?, file)
+    }
+    fn framed(&mut self) -> Value {
+        self.framed.take().unwrap_or_default()
     }
     fn sheet(&mut self, file: &mut File, views: &[String]) -> Result<()> {
         encode(&Host::sheet(self, views)?, file)

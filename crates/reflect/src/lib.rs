@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 extern crate self as agentengine_reflect;
 
+mod also;
 mod copy;
 mod diff;
 mod fields;
@@ -12,6 +13,7 @@ mod shape;
 
 pub use agentengine_reflect_derive::{Component, Key, Reflect};
 pub use agentengine_sim::StateHash;
+pub use also::Also;
 pub use copy::copy_with;
 pub use diff::{Change, brief, diff};
 pub use fields::{Group, same_name, whole};
@@ -104,6 +106,11 @@ pub trait Reflect: Send + Sync {
             }
         });
         found
+    }
+
+    /// The other name of a field that can be written in two ways, see [`Also`]: `lens` for `fov`, and `fov` for `lens`.
+    fn other_name(&self, _key: &str) -> Option<&'static str> {
+        None
     }
 
     /// Lines in the world that show this part over a picture: the shapes of a physics, the ways of a

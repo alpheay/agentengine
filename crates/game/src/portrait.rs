@@ -194,22 +194,33 @@ fn face(world: &World, entity: Entity, place: Transform3D, items: &[Item], libra
     [Vec3::new(middle.x, top - size * 0.5, middle.z), Vec3::splat(size)]
 }
 
-/// A face stays in its picture, also that of somebody who grazes or lies there. Whoever only nods does so in the picture.
-pub fn follow(mut eye: Eye, name: &str, world: &World, poses: &Poses, weight: f64, library: &Library) -> Eye {
-    let Some(Alone { name, .. }) = alone(name).filter(|_| name.starts_with("face:")) else { return eye };
-    let Some((entity, animator)) = world.find(name).and_then(|who| Some((who, world.get::<Animator>(who)?))) else {
-        return eye;
-    };
+/// Where a bone is at this moment, and where it rests, in the space of its entity.
+pub fn bone(
+    name: &str,
+    entity: Entity,
+    world: &World,
+    poses: &Poses,
+    weight: f64,
+    library: &Library,
+) -> Option<[Transform3D; 2]> {
+    let animator = world.get::<Animator>(entity)?;
     let figures = library.figures();
+    let skeleton = &figures.rig(&animator.model)?.skeleton;
+    let bone = skeleton.find(name)?;
     let pose = poses.pose(entity, weight).or_else(|| {
         // Without a window nobody has kept it.
         let mut now = Poses::new();
         now.update(world, &figures);
         now.pose(entity, 1.)
-    });
-    let Some((pose, rig)) = pose.zip(figures.rig(&animator.model)) else { return eye };
-    let Some(head) = rig.skeleton.find("head") else { return eye };
-    let [is, rests] = [&pose, &rig.skeleton.rest].map(|pose| pose.place(&rig.skeleton, head));
+    })?;
+    Some([&pose, &skeleton.rest].map(|pose| pose.place(skeleton, bone)))
+}
+
+/// A face stays in its picture, also that of somebody who grazes or lies there. Whoever only nods does so in the picture.
+pub fn follow(mut eye: Eye, name: &str, world: &World, poses: &Poses, weight: f64, library: &Library) -> Eye {
+    let Some(Alone { name, .. }) = alone(name).filter(|_| name.starts_with("face:")) else { return eye };
+    let Some(entity) = world.find(name) else { return eye };
+    let Some([is, rests]) = bone("head", entity, world, poses, weight, library) else { return eye };
     // A little above the bone, where the face is.
     let place = world.global(entity);
     let up = f64::from(rests.origin.y) * 0.1;

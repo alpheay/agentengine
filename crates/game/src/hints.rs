@@ -107,6 +107,13 @@ fn rigs(world: &World, warnings: &mut Vec<Fault>) {
             let fix = "name an entity: `rig.target = \"player\"`";
             warnings.push(Fault::new(format!("the `rig` of `{name}` has no `target` to follow")).fix(fix));
         }
+        let ortho = world.get::<Camera>(entity).is_some_and(|camera| camera.ortho.is_some());
+        if rig.frame.is_some() && (ortho || matches!(rig.kind, RigKind::Eyes | RigKind::Free | RigKind::Still)) {
+            let what = if ortho { "with a camera that has `ortho`" } else { "in its kind" };
+            let fix =
+                "it finds the distance for `behind`, `top`, `side` and `orbit`, and a camera with `lens` or `fov`";
+            warnings.push(Fault::new(format!("the `rig` of `{name}` has no use for `frame` {what}")).fix(fix));
+        }
         if !rig.also.is_empty() && !matches!(rig.kind, RigKind::Top | RigKind::Side | RigKind::Orbit) {
             let fix = "use the kind `top`, `side` or `orbit`";
             warnings.push(Fault::new(format!("the `rig` of `{name}` does not frame `also` in its kind")).fix(fix));
