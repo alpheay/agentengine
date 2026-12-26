@@ -88,13 +88,18 @@ fn one(
     // The other two do not stand behind anybody.
     let stands_behind = !matches!(rig.kind, RigKind::Free | RigKind::Still);
     let far = pose.arm.hypot(pose.side);
-    let near = stands_behind && far < rig.hide;
-    let thins = stands_behind && rig.kind != RigKind::Eyes && !near && far < rig.thins;
-    let left = LEAST + (1. - LEAST) * smooth(f64::from((far - rig.hide) / (rig.thins - rig.hide).max(0.01))) as f32;
+    // Whoever shall fill the picture is near without a wall.
+    let own = rig.now.span.filter(|_| rig.distance.is_none()).map_or(f32::INFINITY, |span| span.far);
+    let (hide, fade) = (rig.hide.min(own * 0.5), rig.thins.min(own * 0.95));
+    let near = stands_behind && far < hide;
+    let thins = stands_behind && rig.kind != RigKind::Eyes && !near && far < fade;
+    let left = LEAST + (1. - LEAST) * smooth(f64::from((far - hide) / (fade - hide).max(0.01))) as f32;
     let thin = target.filter(|_| thins).map(|target| (target, left));
     // Whoever is not drawn, or looks out of the eyes of somebody, does not have to be seen.
     let fades =
         target.filter(|_| rig.fades > 0. && !near && rig.kind != RigKind::Eyes).map(|target| (target, rig.fades));
     let unseen = target.filter(|_| near);
+    // A coin is looked at from nearer than most lenses allow.
+    let lens = &Camera { near: lens.near.min(own * 0.3), ..*lens };
     Some(Shown { camera, eye: pose.eye(lens), view, place: pose.place(), unseen, thin, fades })
 }

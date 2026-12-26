@@ -287,10 +287,18 @@ impl Wood {
         &mut self.node
     }
 
-    /// Those near the eye, with as few corners as they have.
-    pub fn shells<'a>(&'a self, eye: Vec3, all: &mut Vec<Shell<'a>>) {
-        let eye = self.place.affine_inverse() * eye;
-        for thing in self.things.iter().filter(|thing| (thing.at - eye).length() < 150.).take(4000) {
+    /// Those near a place, with as few corners as they have.
+    pub fn shells<'a>(&'a self, near: Vec3, all: &mut Vec<Shell<'a>>) {
+        const MOST: usize = 4000;
+        let near = self.place.affine_inverse() * near;
+        let far = self.things.iter().enumerate().map(|(i, thing)| ((thing.at - near).length(), i));
+        let mut some: Vec<(f64, usize)> = far.filter(|(far, _)| *far < 150.).collect();
+        if some.len() > MOST {
+            some.select_nth_unstable_by(MOST, |a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            some.truncate(MOST);
+            some.sort_unstable_by_key(|(_, i)| *i);
+        }
+        for thing in some.into_iter().map(|(_, i)| &self.things[i]) {
             let Some(shape) = self.shapes.get(thing.kind as usize) else { continue };
             let own = self.place * thing.place();
             for (mesh, within) in &shape.pieces {

@@ -962,8 +962,12 @@ impl Stage {
         }
     }
 
-    /// Every surface of the scene.
+    /// Every surface of the scene. Of what is scattered only what is near the eye of the last picture.
     pub fn surfaces(&self) -> Vec<Shell<'_>> {
+        self.surfaces_near(self.scenery.eye)
+    }
+    /// The same with what is scattered near another place.
+    pub fn surfaces_near(&self, at: Vec3) -> Vec<Shell<'_>> {
         let mut all = Vec::new();
         for group in self.groups.iter().filter(|group| !group.unseen) {
             for (owner, copy) in group.owners.iter().zip(&group.next) {
@@ -1003,7 +1007,7 @@ impl Stage {
             surface,
             glass: true,
         }));
-        self.scenery.shells(&mut all);
+        self.scenery.shells(at, &mut all);
         all
     }
 

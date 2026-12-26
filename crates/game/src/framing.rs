@@ -7,16 +7,17 @@ use crate::Mesh;
 use crate::closeup::belongs;
 use crate::inspect::{Clear, Solid, clear, round};
 use crate::library::Library;
-use crate::look::Camera;
+use crate::look::{Camera, Hidden};
 use crate::places::Places;
 use crate::portrait::bone;
+use crate::rig::angles;
 use crate::stage::{Stage, around, box_of};
 use crate::view::Eye;
-use agentengine_animation::{Animator, Poses};
+use agentengine_animation::{Animator, Attached, Poses};
 use agentengine_core::math::real;
 use agentengine_core::math::scalar::wrapf;
 use agentengine_core::{Aabb, Basis, Fault, Quat, Result, Transform3D, Vec3, jobs};
-use agentengine_reflect::{Reader, Reflect, Value, json};
+use agentengine_reflect::{Reader, Reflect, StateHash, Value, json};
 use agentengine_world::{Entity, Transform, World};
 
 /// How much of its subject a picture shows.
@@ -201,9 +202,11 @@ fn tries(framing: &Framing, subject: &Subject) -> Vec<Try> {
 pub fn find(framing: &Framing, here: &Around, size: [u32; 2]) -> Result<Framed> {
     let world = here.world;
     let entity = world.find(&framing.frame).ok_or_else(|| unknown(world, &framing.frame))?;
+    // What the last picture was taken of does not count.
+    let place = here.places.global(world, entity, here.weight).origin;
     let (own, others): (Vec<_>, Vec<_>) = here
         .stage
-        .surfaces()
+        .surfaces_near(place)
         .into_iter()
         .partition(|shell| belongs(world, here.stage.items[shell.owner].entity, entity));
     if own.is_empty() {
@@ -215,7 +218,7 @@ pub fn find(framing: &Framing, here: &Around, size: [u32; 2]) -> Result<Framed> 
     let subject = subject(framing.size, entity, &own, here);
     let tried = tries(framing, &subject);
     let mut best: Option<(f64, Try, Stand, Clear)> = None;
-    for some in tried.chunks(TOGETHER) {
+    'search: for some in tried.chunks(TOGETHER) {
         let seen = jobs::map(some, |one| {
             let stand = stand(&subject, framing, *one, size)?;
             let clear = clear(&own, &others, &stand.eye, size, subject.floor + subject.tall * 0.12);
@@ -225,13 +228,13 @@ pub fn find(framing: &Framing, here: &Around, size: [u32; 2]) -> Result<Framed> 
             let Some((stand, clear)) = seen else { continue };
             let is_good = clear.seen >= SEEN && clear.near <= NEAR;
             // The front with a leaf before it is better than the back.
-            let score = clear.seen - clear.near * 0.6 - one.rank * 0.01 + if is_good { 10. } else { 0. };
-            if best.as_ref().is_none_or(|(known, ..)| score > *known) {
+            let score = clear.seen - clear.near * 0.6 - one.rank * 0.01;
+            if is_good || best.as_ref().is_none_or(|(known, ..)| score > *known) {
                 best = Some((score, *one, stand, clear));
             }
-        }
-        if best.as_ref().is_some_and(|(score, ..)| *score > 5.) {
-            break;
+            if is_good {
+                break 'search;
+            }
         }
     }
     let Some((_, one, stand, clear)) = best else {
@@ -495,79 +498,134 @@ fn tell(framing: &Framing, one: Try, stand: &Stand, clear: &Clear, hides: Option
     told
 }
 
-/// How far away a rig stands, how high over the place of its target it looks, and how far it is to the side, to show
-/// this of it. It counts with the target as it rests: a camera that breathes with every step would be worse. `None` if
-/// the target has no size.
-pub fn arm(
-    frame: RigFrame,
-    lens: &Camera,
-    aspect: f64,
-    world: &World,
-    target: Entity,
-    library: &Library,
-) -> Option<[f32; 3]> {
-    let scale = world.global(target).basis.get_scale().y();
-    let room = |has_head| room(frame.size, has_head);
-    // What the picture shows, from its lower to its upper edge.
-    let whole = |low: f64, high: f64, room: Room| {
-        let shown = (high - low) / room.high;
-        let middle = (low + high + shown * room.low) * 0.5;
-        [middle - shown * 0.5, middle + shown * 0.5]
-    };
-    let head = world.get::<Animator>(target).and_then(|animator| {
-        // Somebody may have come into the world only now.
-        drop(library.figures_of(world));
-        Some((library.head(&animator.model)?, animator))
-    });
-    let [low, high] = match head {
-        Some((head, animator)) => {
-            let (middle, large) = (f64::from(head.get_center().y), f64::from(head.size.y));
-            let highest = box_at_rest(world, target, library).map_or(0., |all| f64::from(all.end().y));
-            let top = middle + crown(large, highest - middle);
-            let hips = || {
-                let figures = library.figures();
-                let skeleton = &figures.rig(&animator.model)?.skeleton;
-                let hips = skeleton.find("hips").or_else(|| skeleton.find("pelvis"))?;
-                Some(skeleton.rest.place(skeleton, hips).origin.y())
-            };
-            match frame.size {
-                FrameSize::Close | FrameSize::Medium => {
-                    let hips = middle - hips().unwrap_or(middle * 0.5);
-                    [middle - below(frame.size, large, hips), top + large * ABOVE]
-                }
-                _ => whole(0., top, room(true)),
-            }
-        }
-        None => {
-            let all = box_at_rest(world, target, library)?;
-            // Something long needs as much room as something high.
-            let wide = f64::from(all.size.x.max(all.size.z)) / aspect;
-            let more = (wide - f64::from(all.size.y)).max(0.) * 0.5;
-            whole(f64::from(all.position.y) - more, f64::from(all.end().y) + more, room(false))
-        }
-    };
-    let (half, middle) = ((high - low) * 0.5 * scale, (high + low) * 0.5 * scale);
-    let distance = half / real::tan(f64::from(lens.fov).to_radians() * 0.5);
-    let third = half * aspect / 3.;
-    let side = match frame.thirds {
-        None => 0.,
-        // The camera goes to the right, so that the target is on the left.
-        Some(Thirds::Left) => third,
-        Some(Thirds::Right) => -third,
-    };
-    (distance.is_finite() && distance > 0.).then_some([distance as f32, middle as f32, side as f32])
+/// What a [`Rig`](crate::Rig) with a `frame` shows of its target, and how it gets there.
+///
+/// It is measured once and kept. A wheel that turns and a sword that is swung change the box around their owner in every
+/// tick, and the camera would tremble with them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Reflect)]
+#[reflect(default)]
+pub struct Span {
+    /// From the lower to the upper edge of the picture, in metres above the place of the target.
+    low: f32,
+    high: f32,
+    /// The wish and the parts of the target for which this is right, as one number.
+    of: u64,
+    /// The height that it looks at now, on a soft way to the middle of the two.
+    pub height: f32,
+    pub height_speed: f32,
+    /// So far away it stands without a wall. It gets larger only with the arm: whoever was seen from near stays there on
+    /// the way.
+    pub far: f32,
 }
 
-/// Around an entity and all that hangs on it, in its own space.
-fn box_at_rest(world: &World, top: Entity, library: &Library) -> Option<Aabb> {
-    let back = world.global(top).affine_inverse();
-    let (mut all, mut left) = (None::<Aabb>, vec![top]);
+impl Span {
+    /// What it is now. It counts with the target as it rests, and measures again when it has other parts or another size.
+    /// `None` if the target has no size.
+    pub fn new(
+        known: Option<Self>,
+        size: FrameSize,
+        aspect: f64,
+        world: &World,
+        target: Entity,
+        library: &Library,
+    ) -> Option<Self> {
+        let animator = world.get::<Animator>(target);
+        let head = animator.and_then(|animator| {
+            // Somebody may have come into the world only now.
+            drop(library.figures_of(world));
+            library.head(&animator.model)
+        });
+        let parts = parts(world, target, library, head.is_some());
+        let mut of = StateHash::new();
+        of.word(size as u64);
+        for (one, own) in &parts {
+            of.word(one.index() as u64);
+            // What hangs on a bone is placed anew in every tick.
+            let place = world.get::<Transform>(*one).filter(|_| !world.has::<Attached>(*one));
+            let scale = place.map_or(Vec3::ONE, |place| place.scale);
+            [own.position, own.size, scale].iter().flat_map(|v| [v.x, v.y, v.z]).for_each(|v| of.float32(v));
+        }
+        let of = of.finish();
+        if known.is_some_and(|known| known.of == of) {
+            return known;
+        }
+        let place = world.global(target);
+        let around = |back: Transform3D| {
+            parts.iter().map(|(one, own)| around(back * world.global(*one), *own)).reduce(Aabb::merge)
+        };
+        // What the picture shows, from its lower to its upper edge.
+        let whole = |low: f64, high: f64, room: Room| {
+            let shown = (high - low) / room.high;
+            let middle = (low + high + shown * room.low) * 0.5;
+            [middle - shown * 0.5, middle + shown * 0.5]
+        };
+        let [low, high] = match (head, animator) {
+            (Some(head), Some(animator)) => {
+                let (middle, large) = (f64::from(head.get_center().y), f64::from(head.size.y));
+                let highest = around(place.affine_inverse()).map_or(0., |all| f64::from(all.end().y));
+                let top = middle + crown(large, highest - middle);
+                let hips = || {
+                    let figures = library.figures();
+                    let skeleton = &figures.rig(&animator.model)?.skeleton;
+                    let hips = skeleton.find("hips").or_else(|| skeleton.find("pelvis"))?;
+                    Some(skeleton.rest.place(skeleton, hips).origin.y())
+                };
+                let shown = match size {
+                    FrameSize::Close | FrameSize::Medium => {
+                        let hips = middle - hips().unwrap_or(middle * 0.5);
+                        [middle - below(size, large, hips), top + large * ABOVE]
+                    }
+                    _ => whole(0., top, room(size, true)),
+                };
+                shown.map(|at| at * place.basis.get_scale().y())
+            }
+            _ => {
+                // As it stands in the world, for what is up in the picture may be the front of the thing. Only where it
+                // looks does not matter.
+                let level = Quat::from_axis_angle(Vec3::UP, f64::from(angles(place.basis)[0]).to_radians());
+                let level = Transform3D { basis: Basis::from(level), origin: place.origin };
+                let all = around(level.affine_inverse())?;
+                // Something long needs as much room as something high.
+                let wide = f64::from(all.size.x.max(all.size.z)) / aspect;
+                let more = (wide - f64::from(all.size.y)).max(0.) * 0.5;
+                whole(f64::from(all.position.y) - more, f64::from(all.end().y) + more, room(size, false))
+            }
+        };
+        let known = known.unwrap_or_default();
+        (high > low && (high - low).is_finite()).then_some(Self { low: low as f32, high: high as f32, of, ..known })
+    }
+
+    /// How far away a rig stands with this lens, how high over the place of its target it looks, and how far it is to
+    /// the side.
+    pub fn arm(&self, thirds: Option<Thirds>, lens: &Camera, aspect: f64) -> [f32; 3] {
+        let [low, high] = [self.low, self.high].map(f64::from);
+        let half = (high - low) * 0.5;
+        let distance = half / real::tan(f64::from(lens.fov).to_radians() * 0.5);
+        let third = half * aspect / 3.;
+        let side = match thirds {
+            None => 0.,
+            // The camera goes to the right, so that the target is on the left.
+            Some(Thirds::Left) => third,
+            Some(Thirds::Right) => -third,
+        };
+        [distance, (low + high) * 0.5, side].map(|v| v as f32)
+    }
+}
+
+/// An entity and all that hangs on it and can be seen, each with the box around it before its place. Whoever has a head is
+/// not larger for what is in his hands.
+fn parts(world: &World, top: Entity, library: &Library, has_head: bool) -> Vec<(Entity, Aabb)> {
+    let (mut all, mut left) = (Vec::new(), vec![top]);
     while let Some(one) = left.pop() {
+        let is_held = || world.get::<Attached>(one).is_some_and(|own| !own.bone.eq_ignore_ascii_case("head"));
+        if one != top && (world.has::<Hidden>(one) || has_head && is_held()) {
+            continue;
+        }
         left.extend(world.children(one));
         let figure = world.get::<Animator>(one).map(|own| Mesh::Model { file: own.model.clone(), part: String::new() });
-        let Some(mesh) = world.get::<Mesh>(one).cloned().or(figure) else { continue };
-        let own = around(back * world.global(one), box_of(&mesh, library));
-        all = Some(all.map_or(own, |all| all.merge(own)));
+        if let Some(mesh) = world.get::<Mesh>(one).cloned().or(figure) {
+            all.push((one, box_of(&mesh, library)));
+        }
     }
     all
 }

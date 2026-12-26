@@ -94,6 +94,8 @@ pub struct Strip {
     pub crop: Option<[u32; 4]>,
     /// What the reader has to know, if anything.
     pub note: String,
+    /// Where the camera stands, if it had to find a place, as [`Host::framed`](crate::host::Host::framed).
+    pub framed: Option<Value>,
     /// What was asked for.
     pub wish: Filming,
     /// If it is around somebody by name: the part of the picture that shows him, so many ticks after the start.
@@ -128,6 +130,7 @@ pub struct Film<G: Game> {
     pub(crate) ticks: u64,
     /// Of the small pictures.
     zoom: f64,
+    framed: Option<Value>,
     fault: Option<Fault>,
 }
 
@@ -486,7 +489,8 @@ impl<G: Game> Host<G> {
         };
         let grain = first.look.and_then(|look| look.grain());
         let zoom = grain.map_or((ROWS / f64::from(self.size[1])).min(1.), |grain| 1. / grain);
-        let mut film = Film { wish, size: self.size, moments: Vec::new(), stride, ticks: 0, zoom, fault: None };
+        let framed = first.framed.map(|framed| framed.told);
+        let mut film = Film { wish, size: self.size, moments: Vec::new(), stride, ticks: 0, zoom, framed, fault: None };
         if film.wants(self.session.tick.0) {
             film.keep(self)?;
         }
@@ -586,7 +590,8 @@ impl<G: Game> Host<G> {
         let crop = same.then(|| [left, top, right - left, bottom - top].map(|v| v.round() as u32));
         let named = film.wish.around.is_some() && shows != WHOLE;
         let windows = film.moments.iter().map(|one| one.after).zip(windows).filter(|_| named).collect();
-        Ok(Strip { picture, frames, ticks: film.ticks, shows, crop, note, wish: film.wish, windows })
+        let (ticks, framed, wish) = (film.ticks, film.framed, film.wish);
+        Ok(Strip { picture, frames, ticks, shows, crop, note, framed, wish, windows })
     }
 
     /// Look at a moment as if it were now.
@@ -693,6 +698,9 @@ impl<G: Game> Host<G> {
         }
         if let Some(pressed) = pressed {
             value["pressed"] = pressed.into();
+        }
+        if let Some(framed) = &strip.framed {
+            value["frame"] = framed.clone();
         }
         if args["clip"].is_object() {
             // The strip is there all the same.

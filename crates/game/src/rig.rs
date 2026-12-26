@@ -16,8 +16,9 @@ pub(crate) use follow::follow;
 pub(crate) use follow::with_physics;
 pub(crate) use picture::shown;
 pub use pose::Pose;
+pub(crate) use pose::angles;
 
-use crate::framing::RigFrame;
+use crate::framing::{RigFrame, Span};
 use crate::look::{Camera, Hidden};
 use crate::view::{Eye, View};
 use crate::{Controls, Mouse, Place};
@@ -85,7 +86,8 @@ pub struct Rig {
     pub also: Vec<Entity>,
     /// How much of its target it shows, instead of `distance`, `height` and `side`: `frame = "medium"` or `{ size =
     /// "full", thirds = "left" }`, for a `lens` of any length and a target of any size. A number that is given counts
-    /// more. For `behind`, `top`, `side` and `orbit`. It is the size at rest, so nothing breathes with an animation.
+    /// more. For `behind`, `top`, `side` and `orbit`. It is measured once, so nothing breathes with an animation, and again
+    /// when something else hangs on the target or its `scale` changes. What is in the hands of a figure does not count.
     #[reflect(added)]
     pub frame: Option<RigFrame>,
     /// From the eye to what it looks at. `null` is 3.6 for `behind`, 12 for `top`, 11 for `side`, 6 for `orbit`.
@@ -154,7 +156,7 @@ pub struct Rig {
     pub solid: bool,
     /// Only these layers of the physics are in the way. An empty list is all.
     pub layers: Vec<String>,
-    /// How much room it keeps around the eye.
+    /// How much room it keeps around the eye. A `frame` of something on the ground that is smaller needs less.
     #[reflect(min = 0.05)]
     pub radius: f32,
     /// Seconds until it is out again.
@@ -163,7 +165,8 @@ pub struct Rig {
     /// Is nearer already when the end of a wall comes between. Without it the picture can jump in narrow corners.
     #[reflect(added)]
     pub foresees: bool,
-    /// Nearer than this the target is not drawn, only its shadow. 0 always draws it.
+    /// Nearer than this the target is not drawn, only its shadow. 0 always draws it. With a `frame` that comes near by
+    /// itself it is half of that way.
     #[reflect(min = 0)]
     pub hide: f32,
     /// Nearer than this the target gets thinner, down to a third at `hide`, so that one looks through it and not at the
@@ -282,6 +285,9 @@ pub struct Motion {
     lift_speed: f32,
     #[reflect(added)]
     swing_speed: f32,
+    /// Of `frame`.
+    #[reflect(added)]
+    span: Option<Span>,
     /// Where the player wants to fly.
     fly: Vec3,
     shaken: f64,
@@ -331,6 +337,7 @@ impl Default for Motion {
             lift: 0.,
             lift_speed: 0.,
             swing_speed: 0.,
+            span: None,
             fly: zero,
             shaken: 0.,
             blend: None,

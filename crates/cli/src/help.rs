@@ -307,7 +307,7 @@ shot --frame NAME [--size close|medium|full|wide] [--thirds left|right] [--lens 
   without a head is always whole and only gets smaller. --thirds puts it on that third of the picture, and it looks
   into the rest. --lens is in millimetres (`describe camera`); without it they are 85, 50, 35 and 24, or less where
   there is no room. With --size 1920x1080 as a second one the picture has that shape, and the place is for it.
-  `film` and `inspect` know --frame too."),
+  `film` and `inspect` know --frame too. A film finds the place at its start, and stays there."),
     ("passes", "\
 passes [FILE] [--view V] [--around PATH | --crop X,Y,W,H] [--size WxH]     all ten on one sheet
 shot [FILE] --pass NAME ..     sheet VIEW,.. --pass NAME,NAME     only these

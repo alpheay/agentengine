@@ -467,6 +467,7 @@ impl<G: Game> Host<G> {
             };
             host.passes(&shot, &passes)
         };
+        self.framed = None;
         let mut all = if views.is_empty() {
             let sight = Sight::parse_optional(&args["view"], self.session.world())?;
             vec![(0, take(self, "", sight)?)]
@@ -517,7 +518,11 @@ impl<G: Game> Host<G> {
                     "what": one.what, "fix": one.fix, "view": view})
             })
             .collect();
-        Ok(json!({"text": lines.join("\n"), "findings": findings}))
+        let mut told = json!({"text": lines.join("\n"), "findings": findings});
+        if let Some(framed) = self.framed.take() {
+            told["frame"] = framed;
+        }
+        Ok(told)
     }
 }
 

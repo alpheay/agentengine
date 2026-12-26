@@ -40,6 +40,22 @@ pub struct Done {
     note: String,
 }
 
+/// The lines about where a game has put the camera, if it had to find a place. What is left of `frame` is for programs.
+pub fn stands(answer: &mut Value) -> Vec<String> {
+    let frame = answer.get_mut("frame").and_then(Value::as_object_mut);
+    let text = frame.and_then(|frame| frame.shift_remove("text")).unwrap_or_default();
+    text.as_str().unwrap_or_default().lines().map(str::to_owned).collect()
+}
+
+impl Done {
+    fn stands(&mut self, answer: &mut Value) {
+        self.text.extend(stands(answer));
+        if let Some(frame) = answer.as_object_mut().and_then(|all| all.shift_remove("frame")) {
+            self.value["frame"] = frame;
+        }
+    }
+}
+
 /// A state to compare a later one with.
 pub struct Before {
     state: Value,
@@ -895,12 +911,7 @@ impl<'a> Player<'a> {
         let plain = crate::pictures::plain(&file);
         self.context.shots.push((shot_name(tick, &file, label), file.clone()));
         let mut done = self.pictured(tick, file);
-        // Where the game has put the camera, with the lines for a scene.
-        if let Some(Value::Object(mut frame)) = answer.value.as_object_mut().and_then(|all| all.shift_remove("frame")) {
-            let text = frame.shift_remove("text").unwrap_or_default();
-            done.text.extend(text.as_str().unwrap_or_default().lines().map(str::to_owned));
-            done.value["frame"] = frame.into();
-        }
+        done.stands(&mut answer.value);
         // At its first tick a game with a title is often still black, and looks broken.
         if let Some(color) = plain {
             done.text.push(format!(
@@ -951,8 +962,9 @@ impl<'a> Player<'a> {
         let file = self.picture(file, label)?;
         (args["file"], args["passes"], args["overlays"]) = (json!(file), passes.into(), overlays.into());
         part.iter().for_each(|(key, value)| args[key] = value.clone());
-        let answer = self.call("passes", args)?;
+        let mut answer = self.call("passes", args)?;
         let mut done = self.pictured(answer.tick, file);
+        done.stands(&mut answer.value);
         done.text.extend(answer.value["text"].as_str().unwrap_or_default().lines().map(str::to_owned));
         done.value["findings"] = answer.value["findings"].clone();
         Ok(done)

@@ -3,7 +3,7 @@ use super::pose::{Blend, Pose, angles, rotation, smooth, spring, spring3};
 #[cfg(feature = "physics")]
 use super::walls::{Arm, Walls};
 use super::{Motion, Rig, RigHold, RigKind, active};
-use crate::framing;
+use crate::framing::Span;
 use crate::game::Game;
 use crate::library::Library;
 use crate::look::Camera;
@@ -168,10 +168,22 @@ pub fn advance(
     }
     let given = [rig.distance, rig.height, rig.side];
     let stands_off = matches!(rig.kind, RigKind::Behind | RigKind::Top | RigKind::Side | RigKind::Orbit);
-    if let (Some(frame), Some(target), true) = (rig.frame, target, stands_off && lens.ortho.is_none())
-        && let Some(found) = framing::arm(frame, &lens, ASPECT, world, target, library)
-    {
+    let known = rig.now.span.take();
+    let frame = rig.frame.filter(|_| stands_off && lens.ortho.is_none());
+    let span = frame.and_then(|frame| match target {
+        Some(target) => Some((frame, Span::new(known, frame.size, ASPECT, world, target, library)?)),
+        None => Some((frame, known?)),
+    });
+    if let Some((frame, mut span)) = span {
+        let [distance, height, side] = span.arm(frame.thirds, &lens, ASPECT);
+        if begins || cut || known.is_none() {
+            (span.height, span.height_speed) = (height, 0.);
+        } else {
+            spring(&mut span.height, &mut span.height_speed, height.into(), WIDEN, Tick::DT);
+        }
+        let found = [distance, span.height, side];
         [rig.distance, rig.height, rig.side] = std::array::from_fn(|i| given[i].or(Some(found[i])));
+        rig.now.span = Some(span);
     }
     let mut tick = Tock {
         world,
@@ -185,6 +197,10 @@ pub fn advance(
     };
     let raw = tick.pose(aim, camera);
     let mut rig = tick.rig;
+    if let (Some(span), Some(distance)) = (&mut rig.now.span, rig.distance) {
+        let goal = distance * rig.now.reach;
+        span.far = if begins || cut { goal } else { goal.min(span.far.max(rig.now.arm)) };
+    }
     [rig.distance, rig.height, rig.side] = given;
 
     let mut last = if begins || cut { None } else { Some(rig.now.seen) };

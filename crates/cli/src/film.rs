@@ -1,7 +1,7 @@
 //! `film`: steps as one strip of pictures. The game chooses and draws them, see `film.rs` of `agentengine-game`. One that
 //! cannot do it is filmed from here, see `reel.rs`.
 use crate::games::folder;
-use crate::play::Player;
+use crate::play::{Player, stands};
 use crate::problem::{Kind, Problem, Result};
 use crate::reel::Reel;
 use agentengine_remote::Answer;
@@ -140,6 +140,7 @@ fn told(player: &mut Player, answer: Answer, file: PathBuf, clip: Option<PathBuf
     value.as_object_mut().into_iter().zip(shown.value.as_object()).for_each(|(all, own)| all.extend(own.clone()));
     let mut text = shown.text;
     text.extend(about.as_str().map(str::to_owned));
+    text.extend(stands(&mut value));
     if let Err(mut problem) = video {
         problem.cause = format!("there is no video, only the strip: {}\n{}", problem.cause, text.join("\n"));
         return Err(problem);
