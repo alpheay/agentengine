@@ -7,6 +7,8 @@
 //!
 //! Cargo does not see that something was built in another place. What holds the old one is left out and built again,
 //! and the lists in which cargo names files by their whole path are written anew.
+use crate::calls;
+use crate::compile::many;
 use crate::kept::{self, names, real};
 use crate::out::Context;
 use crate::problem::{Kind, Problem, Result, closest};
@@ -46,6 +48,15 @@ struct Warm {
     /// The packages, those that take longest first.
     again: Vec<String>,
     seconds: f64,
+    /// The packages of which nobody has made code here.
+    checked: Vec<String>,
+}
+
+/// A git worktree. The first one of a repository has it.
+struct Worktree {
+    place: PathBuf,
+    commit: String,
+    branch: Option<String>,
 }
 
 impl Warm {
@@ -57,42 +68,67 @@ impl Warm {
 
 pub fn make(context: &mut Context, name: &str, branch: Option<String>) -> Result<()> {
     let here = top(&context.folder)?;
-    let place = if name.contains(['/', '\\']) { context.folder.join(name) } else { here.with_file_name(name) };
+    let place = meant(context, &here, name);
     if place.exists() {
-        let fix = format!("take another name, or first `agentengine worktree --remove {name}`");
-        return Err(Problem::usage(format!("{} is there already", place.display())).fix(fix));
+        let is_one = all(&here)?.iter().skip(1).any(|one| is_at(&one.place, &place));
+        let fix = if is_one { format!(", or first `agentengine worktree --remove {name}`") } else { String::new() };
+        let problem = Problem::usage(format!("{} is there already", place.display()));
+        return Err(problem.fix(format!("take another name{fix}")));
     }
-    let last = place.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-    let branch = branch.unwrap_or(last);
+    let branch = branch.unwrap_or(last(&place));
     let is_there = |name: &str| git(&here, &["show-ref", "--verify", "--quiet", &format!("refs/{name}")]).is_ok();
     let (to, remote) = (place.to_string_lossy(), format!("origin/{branch}"));
-    let words: &[&str] = if is_there(&format!("heads/{branch}")) {
-        &[&to, &branch]
+    let (words, old): (&[&str], _) = if is_there(&format!("heads/{branch}")) {
+        (&[&to, &branch], ", which was there already")
     } else if is_there(&format!("remotes/{remote}")) {
-        &["-b", &branch, &to, &remote]
+        (&["-b", &branch, &to, &remote], ", which goes on from `origin`")
     } else {
-        &["-b", &branch, &to]
+        (&["-b", &branch, &to], "")
     };
-    git(&here, &[&["worktree", "add", "-q"], words].concat())?;
+    // This can wait for a build. Whoever is stopped meanwhile finds nothing half made, and calls the same again.
+    let built = built(&here);
+    let _held = hold(context, &here, built.iter().flatten().flat_map(|(profiles, _)| profiles))?;
+    git(&here, &[&["worktree", "add", "-q"], words].concat()).map_err(|problem| {
+        problem.fix(format!("if it is about the branch, name another: agentengine worktree {name} --branch OTHER"))
+    })?;
     let place = real(&place).ok_or_else(|| Problem::no(format!("{} is gone", place.display())))?;
     let mut notes = Vec::new();
     fill(&here, &place, &mut notes)?;
     settings(&here, &place).map_err(|e| Problem::file(&place, &e))?;
-    let warm = warm(context, &here, &place, &mut notes)?;
-    let mut text = format!("{} is there, on the branch `{branch}`", place.display());
-    let mut value = json!({"folder": place, "branch": branch, "notes": notes});
+    let warm = match built {
+        Ok(built) => warm(&here, &place, built, &mut notes)?,
+        Err(why) => {
+            notes.push(format!("{why}, so nothing was copied"));
+            None
+        }
+    };
+    let commit = git(&place, &["rev-parse", "HEAD"])?;
+    let mut text = format!("{} is there, on the branch `{branch}`{old}", place.display());
+    if !old.is_empty() {
+        let count = git(&here, &["rev-list", "--left-right", "--count", &format!("HEAD...{commit}")])?;
+        let mut count = count.split('\t').map(|count| count.parse().unwrap_or_default());
+        let (behind, ahead) = (count.next().unwrap_or(0), count.next().unwrap_or(0));
+        text += &format!(" ({} ahead of here, {behind} behind)", many(ahead, "commit"));
+    }
+    let mut value = json!({"folder": place, "branch": branch, "commit": commit, "notes": notes});
     if let Some(warm) = warm {
         let bytes = warm.bytes as f64;
         let size = if bytes < 1e9 { format!("{:.0} MB", bytes / 1e6) } else { format!("{:.1} GB", bytes / 1e9) };
         text += &format!(", with {size} of builds, which take no space of their own until they change. ");
-        let names = warm.again.iter().take(6).map(String::as_str).collect::<Vec<_>>().join(", ");
-        text += &match warm.again.len() {
-            0 => "Nothing is left to build".to_owned(),
-            count if count > 6 => format!("{}, for {names} and {} more", warm.first(), count - 6),
-            _ => format!("{}, for {names}", warm.first()),
+        let few = |all: &[String]| match all.split_at_checked(6) {
+            Some((first, rest)) if !rest.is_empty() => format!("{} and {} more", first.join(", "), rest.len()),
+            _ => all.join(", "),
         };
-        value["built"] =
-            json!({"bytes": warm.bytes, "profile": warm.profile, "seconds": warm.seconds, "again": warm.again});
+        text += &match &warm.again[..] {
+            [] => "All that was built here is ready there".to_owned(),
+            again => format!("{}, for {}", warm.first(), few(again)),
+        };
+        if !warm.checked.is_empty() {
+            let checked = few(&warm.checked);
+            text += &format!(". Only checked here, so the first build compiles them with all they need: {checked}");
+        }
+        value["built"] = json!({"bytes": warm.bytes, "profile": warm.profile, "seconds": warm.seconds,
+            "again": warm.again, "checked": warm.checked});
     }
     let lines = [text].into_iter().chain(notes).collect();
     context.answer(lines, &value, "");
@@ -101,24 +137,27 @@ pub fn make(context: &mut Context, name: &str, branch: Option<String>) -> Result
 
 pub fn remove(context: &mut Context, name: &str) -> Result<()> {
     let here = top(&context.folder)?;
-    let list = git(&here, &["worktree", "list", "--porcelain"])?;
-    let mut all = list.split("\n\n").filter_map(|part| {
-        let of = |key: &str| part.lines().find_map(|line| line.strip_prefix(key)).map(str::to_owned);
-        Some((PathBuf::from(of("worktree ")?), of("HEAD ")?, of("branch refs/heads/")))
-    });
-    // The first one has the repository.
-    let (main, ..) = all.next().unwrap_or_default();
-    let all: Vec<_> = all.collect();
-    let last = |place: &Path| place.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-    let meant = context.folder.join(name);
-    let same =
-        |place: &Path| if name.contains(['/', '\\']) { real(place) == real(&meant) } else { last(place) == name };
-    let Some((place, commit, branch)) = all.iter().find(|(place, ..)| same(place)) else {
-        let known: Vec<String> = all.iter().map(|(place, ..)| last(place)).collect();
-        let known: Vec<&str> = known.iter().map(String::as_str).collect();
-        let fix = if known.is_empty() { "there is none to remove".to_owned() } else { closest(name, &known) };
-        return Err(Problem::usage(format!("there is no worktree `{name}` beside {}", main.display())).fix(fix));
+    let mut all = all(&here)?;
+    let main = all.remove(0).place;
+    let meant = meant(context, &here, name);
+    // The one that `make` has made with this name comes before others that are called the same.
+    let named: Vec<_> = all.iter().filter(|one| last(&one.place) == name).collect();
+    let one = match (all.iter().find(|one| is_at(&one.place, &meant)), &named[..]) {
+        (Some(one), _) => one,
+        (None, [one]) if !meant.exists() => one,
+        (None, []) => {
+            let known: Vec<String> = all.iter().map(|one| last(&one.place)).collect();
+            let known: Vec<&str> = known.iter().map(String::as_str).collect();
+            let fix = if known.is_empty() { "there is none to remove".to_owned() } else { closest(name, &known) };
+            return Err(Problem::usage(format!("there is no worktree `{name}` beside {}", main.display())).fix(fix));
+        }
+        (None, named) => {
+            let places: Vec<_> = named.iter().map(|one| one.place.display().to_string()).collect();
+            let fix = format!("say which one with its path: {}", places.join(" or "));
+            return Err(Problem::usage(format!("{} is no worktree", meant.display())).fix(fix));
+        }
     };
+    let Worktree { place, commit, branch } = one;
     if real(place).is_some_and(|place| here.starts_with(place)) {
         let fix = format!("call it in {}", main.display());
         return Err(Problem::usage(format!("this is {} itself", place.display())).fix(fix));
@@ -142,18 +181,20 @@ pub fn remove(context: &mut Context, name: &str) -> Result<()> {
         return Err(lost(place, &format!("{} on no branch", are(&count)), "give them one: git switch -c NAME"));
     }
     // The repository of a submodule goes away too, with its branches.
-    for module in own.iter().map(|module| place.join(module)) {
-        let count = git(&module, &["rev-list", "--count", "HEAD", "--branches", "--tags", "--not", "--remotes"])?;
-        if count != "0" {
-            return Err(lost(&module, &format!("{} on no remote", are(&count)), "push them"));
+    for module in &own {
+        let folder = place.join(module);
+        let others = [&main].into_iter().chain(all.iter().map(|one| &one.place)).filter(|other| *other != place);
+        let count = only_in(&folder, others.map(|other| other.join(module)))?;
+        if count > 0 {
+            return Err(lost(&folder, &format!("{} on no remote", are(&count.to_string())), "push them"));
         }
-        if !git(&module, &["stash", "list"])?.is_empty() {
-            return Err(lost(&module, "changes in its stash", "commit and push them"));
+        if !git(&folder, &["stash", "list"])?.is_empty() {
+            return Err(lost(&folder, "changes in its stash", "commit and push them"));
         }
     }
     let to = place.to_string_lossy();
-    // Git looks for lost files once more, except where there are submodules: there it wants to be forced.
-    let force: &[&str] = if own.is_empty() { &[] } else { &["--force"] };
+    // Git looks for lost files once more, except where there are or were submodules: there it wants to be forced.
+    let force: &[&str] = if listed(place).is_empty() { &[] } else { &["--force"] };
     git(&main, &[&["worktree", "remove"], force, &[&*to]].concat())?;
     let mut text = format!("{} is gone", place.display());
     if let Some(branch) = branch {
@@ -165,6 +206,40 @@ pub fn remove(context: &mut Context, name: &str) -> Result<()> {
     Ok(())
 }
 
+/// Where a worktree of this name is made: beside this one, or at a path.
+fn meant(context: &Context, here: &Path, name: &str) -> PathBuf {
+    if name.contains(['/', '\\']) { context.folder.join(name) } else { here.with_file_name(name) }
+}
+fn last(place: &Path) -> String {
+    place.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
+}
+/// Whether both are the same folder, also when somebody has deleted it.
+fn is_at(place: &Path, meant: &Path) -> bool {
+    let whole = |path: &Path| real(path).or_else(|| Some(real(path.parent()?)?.join(path.file_name()?)));
+    place == meant || whole(place).is_some_and(|place| whole(meant) == Some(place))
+}
+fn all(here: &Path) -> Result<Vec<Worktree>> {
+    let list = git(here, &["worktree", "list", "--porcelain"])?;
+    let one = |part: &str| {
+        let of = |key: &str| part.lines().find_map(|line| line.strip_prefix(key)).map(str::to_owned);
+        // A repository without files of its own has no commit.
+        let (place, commit) = (of("worktree ").unwrap_or_default().into(), of("HEAD ").unwrap_or_default());
+        Worktree { place, commit, branch: of("branch refs/heads/") }
+    };
+    Ok(list.split("\n\n").map(one).collect())
+}
+/// How many commits of a submodule go away with it: those of no remote, and not in the same submodule elsewhere.
+fn only_in(module: &Path, others: impl Iterator<Item = PathBuf>) -> Result<usize> {
+    let own = git(module, &["rev-list", "HEAD", "--branches", "--tags", "--not", "--remotes"])?;
+    let mut own: HashSet<&str> = own.lines().collect();
+    for other in others.filter(|other| other.join(".git").exists()) {
+        if !own.is_empty() {
+            let there = git(&other, &["rev-list", "HEAD", "--all"]).unwrap_or_default();
+            there.lines().for_each(|commit| _ = own.remove(commit));
+        }
+    }
+    Ok(own.len())
+}
 fn lost(place: &Path, what: &str, fix: &str) -> Problem {
     let fix = format!("{fix}. Or delete it with all that is in it: git worktree remove --force FOLDER");
     Problem::no(format!("{} has {what}", place.display())).fix(fix)
@@ -228,15 +303,30 @@ fn fill(here: &Path, place: &Path, notes: &mut Vec<String>) -> Result<()> {
         let own = git(&from, &["rev-parse", "--absolute-git-dir"])?;
         let update = ["submodule", "update", "-q", "--init", "--", &path];
         let near = [&["-c", "protocol.file.allow=always", "-c", &format!("submodule.{name}.url={own}")], &update[..]];
-        // This commit of the branch can be one that nobody has fetched here.
-        if git(place, &near.concat()).or_else(|_| git(place, &update)).is_err() {
-            notes.push(format!("the submodule {path} is empty, because its commit is not here: git submodule update"));
-            continue;
-        }
-        if let Ok(url) = git(&from, &["remote", "get-url", "origin"]) {
+        let is_near = git(place, &near.concat()).is_ok();
+        // In a folder without a repository git would take the one around it.
+        let is_begun = to.join(".git").exists();
+        if is_begun && let Ok(url) = git(&from, &["remote", "get-url", "origin"]) {
             git(&to, &["remote", "set-url", "origin", &url])?;
             // Until now `origin` meant the copy here, with its branches.
-            git(&to, &["fetch", "-q", "--prune", &own, "+refs/remotes/origin/*:refs/remotes/origin/*"])?;
+            let near = ["fetch", "-q", "--prune", &own, "+refs/remotes/origin/*:refs/remotes/origin/*"];
+            let _ = git(&to, if is_near { &near } else { &["fetch", "-q", "--prune", "origin"] });
+        }
+        // This commit of the branch can be one that nobody has fetched here.
+        if !is_near && git(place, &update).is_err() {
+            if is_begun {
+                // Git would take a clone without this commit for work that somebody has done there.
+                let half = git(&to, &["rev-parse", "--absolute-git-dir"])?;
+                let gone = fs::remove_dir_all(half).and_then(|()| fs::remove_dir_all(&to));
+                gone.and_then(|()| fs::create_dir(&to)).map_err(|e| Problem::file(&to, &e))?;
+            }
+            let why = "its commit is not here, and its `origin` did not give it";
+            notes.push(format!("the submodule {path} is empty, because {why}: git submodule update"));
+            continue;
+        }
+        // Git has made one like the one that is checked out here. It is not the work of anybody there.
+        for branch in git(&to, &["for-each-ref", "--format=%(refname:short)", "refs/heads"])?.lines() {
+            let _ = git(&to, &["branch", "-q", "-D", branch]);
         }
         fill(&from, &to, notes)?;
     }
@@ -287,26 +377,41 @@ fn settings(here: &Path, place: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// Take over what is built here. `None` when there is nothing, or when this disk cannot do it.
-fn warm(context: &mut Context, here: &Path, place: &Path, notes: &mut Vec<String>) -> Result<Option<Warm>> {
+/// The profiles of every `target` here in which cargo has built, or why there is nothing to copy.
+fn built(here: &Path) -> std::result::Result<Vec<(Vec<PathBuf>, PathBuf)>, &'static str> {
     if !cfg!(any(target_os = "macos", target_os = "linux")) {
-        notes.push("on this system files cannot be shared between folders, so nothing was copied".into());
-        return Ok(None);
+        return Err("on this system files cannot be shared between folders");
     }
+    let mut folders = BTreeSet::new();
+    for module in [PathBuf::new()].into_iter().chain(modules(here)) {
+        let ask = ["ls-files", "-z", "--", "Cargo.toml", "*/Cargo.toml"];
+        let files = git(&here.join(&module), &ask).unwrap_or_default();
+        folders.extend(files.split('\0').filter_map(|file| Some(module.join(file).parent()?.to_owned())));
+    }
+    let packages = folders.into_iter().filter(|folder| here.join(folder).join("Cargo.toml").is_file());
+    let (away, packages): (Vec<_>, Vec<_>) = packages.partition(|folder| kept::is_elsewhere(&here.join(folder)));
+    let with = |target: PathBuf| Some((profiles(here, &target), target)).filter(|(profiles, _)| !profiles.is_empty());
+    let all: Vec<_> = packages.into_iter().filter_map(|folder| with(folder.join("target"))).collect();
+    match (all.is_empty(), away.is_empty()) {
+        (false, _) => Ok(all),
+        (true, true) => Err("nothing is built here"),
+        (true, false) => Err("cargo does not build in `target` here"),
+    }
+}
+
+/// Take over what is built here, while nobody builds. `None` when this disk cannot do it.
+fn warm(
+    here: &Path,
+    place: &Path,
+    mut built: Vec<(Vec<PathBuf>, PathBuf)>,
+    notes: &mut Vec<String>,
+) -> Result<Option<Warm>> {
     let failed = |e: io::Error| Problem::file(place, &e);
     let (files, folders) = tree(place).map_err(failed)?;
-    let packages = folders.iter().filter(|folder| here.join(folder).join("Cargo.toml").is_file());
-    let (away, packages): (Vec<_>, Vec<_>) = packages.partition(|folder| kept::is_elsewhere(&here.join(folder)));
-    let targets = packages.into_iter().map(|folder| folder.join("target")).filter(|t| here.join(t).is_dir());
-    let targets: Vec<PathBuf> = targets.filter(|target| !profiles(here, target).is_empty()).collect();
-    if targets.is_empty() {
-        let why = if away.is_empty() { "nothing is built here" } else { "cargo does not build in `target` here" };
-        notes.push(format!("{why}, so nothing was copied"));
-        return Ok(None);
-    }
-    let profiles: Vec<PathBuf> = targets.iter().flat_map(|target| profiles(here, target)).collect();
-    // From here on no cargo changes what is built.
-    let _held = hold(context, here, &profiles)?;
+    // Another branch can lack a package that has a `target` of its own.
+    built.retain(|(_, target)| place.join(target).parent().is_some_and(Path::is_dir));
+    let (profiles, targets): (Vec<_>, Vec<_>) = built.into_iter().unzip();
+    let profiles = profiles.concat();
     let now = SystemTime::now();
     mirror(here, place, &files, &folders, now).map_err(failed)?;
     let found: Vec<PathBuf> = profiles.iter().flat_map(|profile| units(here, profile)).collect();
@@ -315,7 +420,7 @@ fn warm(context: &mut Context, here: &Path, place: &Path, notes: &mut Vec<String
     let own: HashSet<&str> = all.iter().filter(|u| u.is_own(here)).map(|u| u.package.as_str()).collect();
     // Of another worktree this is a folder elsewhere, with its commit in it.
     let repository = git(here, &["rev-parse", "--absolute-git-dir"])?;
-    let lays = lays(here, place, &files, &all);
+    let lays = lays(here, place, &files, &all, &own);
     let copied = each(&all, |unit| {
         let package = unit.package.as_str();
         let is_script = here.join(&unit.folder).join("run").is_dir();
@@ -360,27 +465,53 @@ fn warm(context: &mut Context, here: &Path, place: &Path, notes: &mut Vec<String
     let mut warm = Warm { bytes: copied.iter().flatten().sum(), ..Warm::default() };
     let steps: Vec<(&Unit, bool)> = all.iter().zip(copied.iter().map(Option::is_some)).collect();
     let steps = each(&steps, |(unit, is_copied)| Step::read(here, place, unit, *is_copied));
-    estimate(steps.into_iter().flatten().collect(), &mut warm);
+    let steps: Vec<Step> = steps.into_iter().flatten().collect();
+    let code: HashSet<&str> = steps.iter().filter(|step| step.is_code()).map(|step| step.what.1.as_str()).collect();
+    warm.checked = own.difference(&code).map(|package| (*package).to_owned()).collect();
+    warm.checked.sort_unstable();
+    estimate(steps, &mut warm);
     Ok(Some(warm))
 }
 
-/// The packages with files here that git has not put into the new worktree. Their build scripts can have laid them.
-fn lays<'a>(here: &Path, place: &Path, files: &[PathBuf], all: &'a [Unit]) -> HashSet<&'a str> {
+/// The packages whose build scripts can have laid files here that git has not put into the new worktree.
+fn lays<'a>(here: &Path, place: &Path, files: &[PathBuf], all: &'a [Unit], own: &HashSet<&'a str>) -> HashSet<&'a str> {
     let manifests = files.iter().filter(|file| file.ends_with("Cargo.toml"));
     let folders: HashSet<&Path> = manifests.filter_map(|file| file.parent()).collect();
     let owner = |file: &Path| file.ancestors().skip(1).find(|folder| folders.contains(folder)).map(Path::to_owned);
-    let mut owners = HashSet::new();
-    for module in [PathBuf::new()].into_iter().chain(modules(here)) {
-        let ask = ["-c", "core.quotePath=false", "status", "--porcelain", "--ignored"];
-        let new = git(&here.join(&module), &ask).unwrap_or_default();
-        let new = new.lines().filter_map(|line| line.strip_prefix("!! ").or(line.strip_prefix("?? ")));
-        let new = new.map(|file| module.join(file.trim_matches('"').trim_end_matches('/')));
-        let tools = [".DS_Store", ".x", "target"];
-        let is_left = |file: &PathBuf| !tools.iter().any(|tool| file.ends_with(tool)) && !place.join(file).exists();
-        owners.extend(new.filter(is_left).filter_map(|file| owner(&file)));
+    let has_script = |unit: &&Unit| own.contains(unit.package.as_str()) && here.join(&unit.folder).join("run").is_dir();
+    let scripts: HashSet<&str> = all.iter().filter(has_script).map(|unit| unit.package.as_str()).collect();
+    let mut owners = HashMap::<PathBuf, HashSet<&str>>::new();
+    for unit in all.iter().filter(|unit| scripts.contains(unit.package.as_str())) {
+        for folder in unit.files().filter_map(|file| owner(&file)) {
+            owners.entry(folder).or_default().insert(&unit.package);
+        }
     }
-    let is_one = |unit: &&Unit| unit.files().filter_map(|file| owner(&file)).any(|owner| owners.contains(&owner));
-    all.iter().filter(is_one).map(|unit| unit.package.as_str()).collect()
+    // What was compiled from a file that is not there. A path of cargo can have `..` in it.
+    let left: HashSet<PathBuf> = all.iter().flat_map(Unit::files).collect();
+    let left = left.into_iter().filter(|file| !place.join(file).exists());
+    let left = left.filter_map(|file| Some(real(&here.join(file))?.strip_prefix(here).ok()?.to_owned()));
+    let left: Vec<PathBuf> = left.collect();
+    let mut found = HashSet::new();
+    for module in [PathBuf::new()].into_iter().chain(modules(here)) {
+        // Somebody can have told git to keep quiet about new files, and then it leaves out the ignored ones too.
+        let ask = ["-c", "core.quotePath=false", "status", "--porcelain", "--ignored", "--untracked-files=normal"];
+        for line in git(&here.join(&module), &ask).unwrap_or_default().lines() {
+            let (is_ignored, name) = (line.starts_with("!! "), line.strip_prefix("!! ").or(line.strip_prefix("?? ")));
+            let Some(name) = name else { continue };
+            let file = module.join(name.trim_matches('"').trim_end_matches('/'));
+            let tools = [".DS_Store", ".x", "target"];
+            if tools.iter().any(|tool| file.ends_with(tool)) || place.join(&file).exists() {
+                continue;
+            }
+            match owner(&file).and_then(|folder| owners.get(&folder)) {
+                Some(packages) => found.extend(packages),
+                // It lies beside the package that has made it, so that this can be any.
+                None if is_ignored && left.iter().any(|left| left.starts_with(&file)) => return scripts,
+                None => {}
+            }
+        }
+    }
+    found
 }
 
 /// The folders in which cargo builds, such as `target/debug` and `target/windows/x86_64-pc-windows-msvc/debug`.
@@ -405,8 +536,7 @@ fn units(here: &Path, profile: &Path) -> Vec<PathBuf> {
 }
 
 /// Wait for a build that runs here, and keep the next one out while these live.
-fn hold(context: &mut Context, here: &Path, profiles: &[PathBuf]) -> Result<Vec<File>> {
-    context.be_patient();
+fn hold<'a>(context: &Context, here: &Path, profiles: impl Iterator<Item = &'a PathBuf>) -> Result<Vec<File>> {
     let mut held = Vec::new();
     for profile in profiles {
         for name in [".cargo-build-lock", ".cargo-lock"] {
@@ -414,13 +544,15 @@ fn hold(context: &mut Context, here: &Path, profiles: &[PathBuf]) -> Result<Vec<
             let Ok(file) = File::open(&path) else { continue };
             let mut told = false;
             while file.try_lock_shared().is_err() {
+                let what = format!("waits for the build that runs in {}", here.display());
                 if !std::mem::replace(&mut told, true) {
-                    eprintln!("waits for the build that runs in {}", here.display());
+                    eprintln!("{what}");
                 }
+                calls::tell(|| format!("it {what}"));
                 context.go_on()?;
                 if Instant::now() > context.until {
-                    let fix = "call `worktree --remove` with this name, and `worktree` again after that build";
-                    return Err(Problem::new(Kind::Late, "a build runs here, so nothing was copied").fix(fix));
+                    let problem = Problem::new(Kind::Late, "a build runs here, so nothing was made");
+                    return Err(problem.fix("call the same again after that build"));
                 }
                 std::thread::sleep(Duration::from_millis(50));
             }
@@ -631,6 +763,10 @@ impl Step {
             is_ready: is_copied && !unit.files().any(is_young),
         })
     }
+    /// Whether it is a part of a program, and no script that cargo runs before.
+    fn is_code(&self) -> bool {
+        !self.what.2.contains("build-script")
+    }
     /// When it is done if only what it needs holds it up, and `None` when that is all ready.
     fn end(&self, all: &HashMap<u64, &Self>, ends: &mut HashMap<u64, Option<f64>>) -> Option<f64> {
         if let Some(end) = ends.get(&self.number) {
@@ -646,7 +782,7 @@ impl Step {
 /// What the first build has to do, and for how long, if it is one like the last.
 fn estimate(mut steps: Vec<Step>, warm: &mut Warm) {
     // A check for another system builds nothing but the scripts of packages.
-    let code = steps.iter().filter(|step| !step.what.2.contains("build-script"));
+    let code = steps.iter().filter(|step| step.is_code());
     let Some(profile) = code.max_by_key(|step| step.began).map(|step| step.what.0.clone()) else { return };
     steps.retain(|step| step.what.0 == profile);
     steps.sort_by_key(|step| step.began);
