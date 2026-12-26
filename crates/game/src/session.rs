@@ -1,5 +1,7 @@
 //! A game that runs: its state, the keys, and what is remembered of it. No window, no picture, no clock.
 use crate::base::{Base, shown};
+#[cfg(not(feature = "packaged"))]
+use crate::controls::Heard;
 use crate::controls::{Bindings, Controls};
 use crate::crash::{UNFINISHED, guard};
 use crate::effects::Trail;
@@ -22,6 +24,8 @@ use crate::rig;
 use crate::rumble::{Rumble, RumbleCurve};
 use crate::saves::{self, Make, Saved, Saves, shared};
 use crate::sound::{self, Around, Asked, Cue, Ear, Now};
+#[cfg(not(feature = "packaged"))]
+use crate::trace::Heeded;
 use crate::trail;
 use crate::view::{Eye, View};
 use agentengine_animation::{Animator, Poses};
@@ -52,6 +56,8 @@ pub struct State<G: Game> {
     pub(crate) base: Base,
     /// What the game keeps for the player. It is not in the hash, but a step can depend on it, so it goes along.
     pub(crate) kept: Kept,
+    /// Somebody wants to know what is refused.
+    heeds: bool,
 }
 
 pub(crate) fn reader(types: &Arc<Types>) -> Reader {
@@ -60,7 +66,7 @@ pub(crate) fn reader(types: &Arc<Types>) -> Reader {
 
 impl<G: Game> State<G> {
     pub(crate) fn new(game: G, base: Base, kept: Kept) -> Self {
-        Self { game, told: Told::default(), ran: Ran::default(), base, kept }
+        Self { game, told: Told::default(), ran: Ran::default(), base, kept, heeds: false }
     }
 }
 
@@ -77,7 +83,7 @@ impl<G: Game> Simulation for State<G> {
         wrap(self.base.scenes.hash(), &self.kept, &agentengine_reflect::save(&self.game))
     }
     fn step(&mut self, tick: Tick, commands: &[G::Command]) {
-        self.told = Told::default();
+        self.told = Told { refused: self.heeds.then(Vec::new), ..Told::default() };
         let library = &self.base.library;
         let sprite_events = match self.game.world_mut() {
             Some(world) if world.first::<SpriteAnimation>().is_some() && freeze::left(world) == 0 => {
@@ -227,6 +233,9 @@ pub(crate) struct Session<G: Game> {
     queue: Vec<G::Command>,
     /// How often each command came, by its name, for somebody who wants to know.
     pub counted: Option<BTreeMap<String, u32>>,
+    /// What the last tick has asked for, got and told, for somebody who asks why, see [`heed`](Self::heed).
+    #[cfg(not(feature = "packaged"))]
+    pub heeded: Option<Box<Heeded>>,
     /// Runs all the time, so that a panic leaves a recording. `None` until the next tick starts one.
     black_box: Option<Recorder>,
     pub keeps: bool,
@@ -335,6 +344,8 @@ impl<G: Game> Session<G> {
             talks: false,
             queue: Vec::new(),
             counted: None,
+            #[cfg(not(feature = "packaged"))]
+            heeded: None,
             black_box: None,
             keeps: cfg!(not(feature = "packaged")),
             recording: None,
@@ -419,6 +430,12 @@ impl<G: Game> Session<G> {
     /// A recording gives the commands, and nobody else.
     pub fn is_played(&self) -> bool {
         self.script.is_some()
+    }
+
+    /// From now on write down for each tick what it asks for, gets and tells.
+    #[cfg(not(feature = "packaged"))]
+    pub fn heed(&mut self) {
+        (self.heeded, self.state.heeds) = (Some(Box::default()), true);
     }
 
     pub fn send(&mut self, command: G::Command) {
@@ -655,6 +672,10 @@ impl<G: Game> Session<G> {
         if self.controls.eye.is_none() {
             self.aim();
         }
+        #[cfg(not(feature = "packaged"))]
+        if self.heeded.is_some() {
+            self.controls.asks.get_mut().heard = Some(Heard::default());
+        }
         match &mut self.script {
             Some(script) => {
                 while let Some((at, bytes)) = script.replay.commands.get(script.next)
@@ -665,6 +686,10 @@ impl<G: Game> Session<G> {
                 }
             }
             None => self.state.game.controls(&self.controls, commands),
+        }
+        #[cfg(not(feature = "packaged"))]
+        if let Some(heeded) = &mut self.heeded {
+            heeded.commands = commands.iter().map(Reflect::to_value).collect();
         }
         if let Some(counted) = &mut self.counted {
             for name in commands.iter().filter_map(|command| agentengine_reflect::variant(command)) {
@@ -677,6 +702,10 @@ impl<G: Game> Session<G> {
     /// Take what the tick has told.
     fn listen(&mut self) {
         let mut told = std::mem::take(&mut self.state.told);
+        #[cfg(not(feature = "packaged"))]
+        if let Some(heeded) = &mut self.heeded {
+            heeded.listen(&told, self.controls.asks.get_mut());
+        }
         let world = self.state.game.world();
         let library = &self.state.base.library;
         let asked = Asked { music: told.music.as_ref(), heat: told.heat, stingers: &told.stingers };
@@ -1339,6 +1368,8 @@ impl<G: Game> Session<G> {
             talks: false,
             queue: Vec::new(),
             counted: None,
+            #[cfg(not(feature = "packaged"))]
+            heeded: None,
             black_box: None,
             keeps: false,
             recording: None,

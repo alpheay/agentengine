@@ -6,6 +6,8 @@ use crate::frame::fonts;
 use crate::game::{Game, Place, Sound};
 use crate::pages::Lent;
 use crate::session::Session;
+#[cfg(not(feature = "packaged"))]
+use crate::trace::Notes;
 use agentengine_canvas::{Canvas, Draw, Fonts};
 use agentengine_core::{Fault, Rect2, Result, Tick, Transform2D, Vec2};
 pub(crate) use agentengine_platform::KEY_NONE;
@@ -40,6 +42,9 @@ pub struct Menu {
     pub sounds: Vec<Sound>,
     /// Describe it as in a language with longer words, see [`Ui::lengthen`].
     pub longer: bool,
+    /// What it has used, for somebody who asks why the game has not heard of it.
+    #[cfg(not(feature = "packaged"))]
+    pub notes: Notes,
 }
 
 /// Pixels for one unit of the interface in a window of this size, for a player who wants it so many times larger.
@@ -112,6 +117,8 @@ impl Menu {
             return Ok(Vec::new());
         }
         let told = sent.iter().map(Reflect::to_value).collect();
+        #[cfg(not(feature = "packaged"))]
+        self.notes.sent(session.waiting().len()..session.waiting().len() + sent.len());
         sent.into_iter().for_each(|command| session.send(command));
         Ok(told)
     }
@@ -150,7 +157,12 @@ impl Menu {
         }
         let Some(ui) = &mut self.ui else { return false };
         self.waits = true;
-        ui.input(event)
+        #[cfg(not(feature = "packaged"))]
+        let taken = self.notes.look(ui, &event);
+        let used = ui.input(event);
+        #[cfg(not(feature = "packaged"))]
+        taken.filter(|_| used).into_iter().for_each(|taken| self.notes.used(taken));
+        used
     }
 
     /// Whether the pointer is on something.

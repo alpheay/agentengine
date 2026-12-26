@@ -20,6 +20,39 @@ const LINE: f32 = 56.;
 /// Width of the place where a scroll bar can be grabbed.
 pub(crate) const BAR: f32 = 12.;
 
+/// Who has used an event, see [`Ui::taker`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct Taker {
+    /// Of the widget, as in the [`Tree`](crate::Tree).
+    pub path: String,
+    pub why: Why,
+}
+
+/// Why the interface uses an event.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Why {
+    /// The pointer is on it.
+    Pointer,
+    /// The pointer is on it, and it is disabled: nothing comes of it.
+    Disabled,
+    /// It is a panel, and the pointer does not reach what is behind.
+    Covers,
+    /// It is an open dialog, which takes everything.
+    Page,
+    /// It has the focus, or can get it.
+    Focus,
+    /// It is a text field with the focus.
+    Writes,
+    /// It waits for a key to bind.
+    Listens,
+    /// The program has asked for this key while it described the page.
+    Asks,
+    /// Its menu is open, and a click beside that closes it.
+    Popup,
+    /// It is dragged.
+    Carried,
+}
+
 impl Ui {
     /// Take one event. `true` if the interface used it: then the game must not.
     ///
@@ -46,7 +79,7 @@ impl Ui {
                 self.owned.retain(|other| *other != source);
                 owned
             }
-            _ => repeats || self.takes(&event),
+            _ => repeats || self.takes(&event).is_some(),
         };
         if let (true, Some((source, true))) = (used, source)
             && !self.owned.contains(&source)
@@ -68,55 +101,94 @@ impl Ui {
     pub fn wants_pointer(&self) -> bool {
         self.press.is_some_and(|p| matches!(p.source, Source::Button(_)))
             || self.carry.is_some_and(|c| c.pointer)
-            || self.pointer.is_some_and(|at| self.over(at))
+            || self.pointer.is_some_and(|at| self.over(at).is_some())
     }
     /// Whether keys go to a menu or a text field.
     pub fn wants_keys(&self) -> bool {
         self.listens.is_some() || self.scope_is_modal() || self.scope_nodes().any(|i| self.scene.nodes[i].takes_focus())
     }
 
-    fn takes(&self, event: &Event) -> bool {
-        let modal = self.scope_is_modal() || self.listens.is_some();
-        let menu = || self.scope_nodes().any(|i| self.scene.nodes[i].takes_focus());
+    /// Who uses an event that the player begins something with, and why. Ask before [`input`](Self::input) gets it. `None`
+    /// if it is for the game.
+    pub fn taker(&self, event: &Event) -> Option<Taker> {
+        self.takes(event).map(|(i, why)| Taker { path: self.path_of(i), why })
+    }
+    /// The widget closest to the pointer, with how many pixels lie between them: for a click that has hit nothing.
+    pub fn nearest(&self) -> Option<(String, f32)> {
+        let at = self.pointer?;
+        let nodes = self.scope_nodes().filter(|i| self.scene.nodes[*i].is(is::ACTIVE));
+        let far = |i: usize| {
+            let seen = self.scene.nodes[i].visible();
+            let close = Vec2::new(
+                at.x.clamp(seen.position.x, seen.end().x.max(seen.position.x)),
+                at.y.clamp(seen.position.y, seen.end().y.max(seen.position.y)),
+            );
+            seen.has_area().then(|| (i, (at - close).length() as f32 * self.area.scale))
+        };
+        let (i, far) = nodes.filter_map(far).min_by(|a, b| a.1.total_cmp(&b.1))?;
+        Some((self.path_of(i), far))
+    }
+
+    fn takes(&self, event: &Event) -> Option<(usize, Why)> {
+        let find = |id: u64| self.scene.find(id).unwrap_or(0);
+        let listens = self.listens.map(|id| (find(id), Why::Listens));
+        let modal = || listens.or_else(|| self.scope_is_modal().then(|| (self.scope_node(), Why::Page)));
+        let menu = || {
+            let first = self.scope_nodes().find(|i| self.scene.nodes[*i].takes_focus())?;
+            Some((self.focus.and_then(|id| self.scene.find(id)).unwrap_or(first), Why::Focus))
+        };
+        let edits = || self.edited().map(|i| (i, Why::Writes));
+        let asks = |asked: bool| asked.then(|| (self.scope_node(), Why::Asks));
+        let carries = || self.carry.map(|carry| (find(carry.id), Why::Carried));
+        let focus = |found: Option<usize>| found.map(|i| (i, Why::Focus));
         match event {
             Event::Pointer(at) => {
                 let at = *at / f64::from(self.area.scale);
-                self.press.is_some_and(|p| matches!(p.source, Source::Button(_))) || self.over(at)
+                let press = self.press.filter(|p| matches!(p.source, Source::Button(_)));
+                press.map(|press| (find(press.id), Why::Pointer)).or_else(|| self.over(at))
             }
             Event::Button { down: true, .. } => {
-                self.listens.is_some() || self.popup.is_some() || self.pointer.is_some_and(|at| self.over(at))
+                let popup = || self.popup.map(|popup| (find(popup.owner), Why::Popup));
+                listens.or_else(|| self.pointer.and_then(|at| self.over(at))).or_else(popup)
             }
-            Event::Wheel(_) => self.pointer.is_some_and(|at| self.hit_by_wheel(at).is_some()),
+            Event::Wheel(_) => self.pointer.and_then(|at| self.hit_by_wheel(at)).map(|i| (i, Why::Pointer)),
             Event::Key { key, down: true, mods, .. } => {
-                let editing = self.edited().is_some();
-                match key {
-                    _ if modal || !editing && self.asks_keys.contains(key) => true,
-                    Key::Escape => self.asks_back || self.carry.is_some(),
-                    Key::Up | Key::Down | Key::Left | Key::Right | Key::Tab | Key::Enter | Key::Space => menu(),
-                    Key::Backspace | Key::Delete if self.focused_binding().is_some() => true,
-                    Key::Backspace | Key::Delete | Key::Home | Key::End => editing || self.focused_list().is_some(),
-                    Key::PageUp | Key::PageDown => self.focused_scroll().is_some(),
+                let writes = match key {
+                    Key::Backspace | Key::Delete | Key::Home | Key::End => edits(),
                     Key::Char(_) => {
-                        editing && (!mods.command || matches!(key, Key::Char('a' | 'c' | 'v' | 'x' | 'y' | 'z')))
+                        let plain = !mods.command || matches!(key, Key::Char('a' | 'c' | 'v' | 'x' | 'y' | 'z'));
+                        edits().filter(|_| plain)
                     }
-                    _ => false,
-                }
+                    _ => None,
+                };
+                let asked = || asks(self.edited().is_none() && self.asks_keys.contains(key));
+                listens.or(writes).or_else(modal).or_else(asked).or_else(|| match key {
+                    Key::Escape => asks(self.asks_back).or_else(carries),
+                    Key::Up | Key::Down | Key::Left | Key::Right | Key::Tab | Key::Enter | Key::Space => menu(),
+                    Key::Backspace | Key::Delete => {
+                        focus(self.focused_binding()).or_else(|| focus(self.focused_list()))
+                    }
+                    Key::Home | Key::End => focus(self.focused_list()),
+                    Key::PageUp | Key::PageDown => focus(self.focused_scroll()),
+                    _ => None,
+                })
             }
-            Event::Text(_) | Event::Compose(_) | Event::Paste(_) => self.edited().is_some() || modal,
+            Event::Text(_) | Event::Compose(_) | Event::Paste(_) => edits().or_else(modal),
             Event::Pad { button, down: true } => match button {
                 // The button that opened a menu should be able to close it.
-                Pad::Start | Pad::Select => self.listens.is_some(),
-                _ if modal => true,
-                Pad::A | Pad::Up | Pad::Down | Pad::Left | Pad::Right => menu(),
-                Pad::B => self.asks_back || self.carry.is_some(),
-                Pad::X => self.focused(is::MENU).or(self.focused_binding()).is_some(),
-                Pad::LeftShoulder | Pad::RightShoulder => self.tabs_around().is_some(),
-                _ => false,
+                Pad::Start | Pad::Select => listens,
+                _ => modal().or_else(|| match button {
+                    Pad::A | Pad::Up | Pad::Down | Pad::Left | Pad::Right => menu(),
+                    Pad::B => asks(self.asks_back).or_else(carries),
+                    Pad::X => focus(self.focused(is::MENU).or(self.focused_binding())),
+                    Pad::LeftShoulder | Pad::RightShoulder => focus(self.tabs_around()),
+                    _ => None,
+                }),
             },
             // The game hears that it is at rest, since it may have been moved before a menu opened.
-            Event::Stick(stick) => (modal || menu()) && stick.length() > 0.3,
-            Event::RightStick(stick) => stick.length() > 0.2 && self.focused_scroll().is_some(),
-            _ => false,
+            Event::Stick(stick) if stick.length() > 0.3 => modal().or_else(menu),
+            Event::RightStick(stick) if stick.length() > 0.2 => focus(self.focused_scroll()),
+            _ => None,
         }
     }
 
@@ -128,8 +200,13 @@ impl Ui {
     pub(crate) fn hit_by_wheel(&self, at: Vec2) -> Option<usize> {
         self.topmost(at, |node| node.is(is::SOLID | is::ACTIVE) || node.scrolls(0) || node.scrolls(1))
     }
-    fn over(&self, at: Vec2) -> bool {
-        self.hit(at).is_some() || self.bar_at(at).is_some()
+    fn over(&self, at: Vec2) -> Option<(usize, Why)> {
+        let why = |i: usize| match self.scene.nodes[i].flags {
+            flags if flags & is::ACTIVE == 0 => Why::Covers,
+            flags if flags & is::DISABLED != 0 => Why::Disabled,
+            _ => Why::Pointer,
+        };
+        self.hit(at).map(|i| (i, why(i))).or_else(|| self.bar_at(at).map(|(i, _)| (i, Why::Pointer)))
     }
     fn topmost(&self, at: Vec2, takes: impl Fn(&Node) -> bool) -> Option<usize> {
         self.scene.order.iter().rev().map(|i| *i as usize).find(|i| {

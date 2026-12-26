@@ -238,8 +238,8 @@ fn silent(steps: Vec<Step>) -> Vec<Step> {
             Action::Repeat { count, steps } => Action::Repeat { count, steps: silent(steps) },
             Action::If { wanted, then, other } => Action::If { wanted, then: silent(then), other: silent(other) },
             Action::While { wanted, max, steps } => Action::While { wanted, max, steps: silent(steps) },
-            // It has its own watch.
-            Action::Motion { steps, .. } => {
+            // They have their own watch.
+            Action::Motion { steps, .. } | Action::Trace { steps, .. } => {
                 all.extend(silent(steps));
                 continue;
             }

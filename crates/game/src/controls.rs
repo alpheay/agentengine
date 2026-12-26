@@ -9,6 +9,9 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, OnceLock};
 
+#[cfg(not(feature = "packaged"))]
+pub(crate) mod acts;
+
 /// Something that is up or down.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Source {
@@ -459,6 +462,9 @@ pub struct Controls {
     /// How the flat world lies on the canvas.
     pub(crate) flat: Option<crate::Flat>,
     pub(crate) asks: RefCell<Asks>,
+    /// What the game does not hear of, for somebody who asks why. Mostly nothing, and these hands are copied in every tick.
+    #[cfg(not(feature = "packaged"))]
+    pub(crate) aside: Option<Box<acts::Aside>>,
 }
 
 impl Controls {
@@ -490,6 +496,8 @@ impl Controls {
             eye: None,
             flat: None,
             asks: RefCell::default(),
+            #[cfg(not(feature = "packaged"))]
+            aside: None,
         })
     }
 
@@ -673,6 +681,10 @@ impl Controls {
         self.turned = std::mem::take(&mut self.motion);
         (self.wheel, self.last) = (Vec2::ZERO, None);
         self.text.clear();
+        #[cfg(not(feature = "packaged"))]
+        {
+            self.aside = None;
+        }
         let lifted = &mut self.lifted;
         self.held.retain(|name, hold| {
             let goes_on = hold.goes_on();
@@ -834,6 +846,10 @@ impl Controls {
         let hold = Hold { ticks: ticks.map(|n| n.max(1)) };
         match self.known(name)? {
             Some(source) => {
+                #[cfg(not(feature = "packaged"))]
+                if self.down.contains(&source) {
+                    self.aside.get_or_insert_default().again.push(source);
+                }
                 self.finger(source, true);
                 self.keys.insert(source, hold);
             }

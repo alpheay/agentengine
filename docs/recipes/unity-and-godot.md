@@ -79,6 +79,7 @@ in Unity, apart from what stands below the table. `agentengine recipes thinking`
 | Noise for a land | `Mathf.PerlinNoise` | `FastNoiseLite` | `terrain.seed`, `Random`, or the piece `level/plan` | `procedural-level` |
 | Languages | Localization, String Table | `tr()`, CSV | A table in a file of your own | `localised-texts` |
 | Print something | `Debug.Log` | `print` | `step.log(json!({"hits": 3}))`, read by `agentengine log` | `see-what-the-code-thinks` |
+| Find out why a key does nothing | Input Debugger, breakpoints | `print` in `_input` | `agentengine trace "press space; step 30"` | `key-does-nothing` |
 | Draw to find a mistake | `Gizmos`, `Debug.DrawLine` | Visible Collision Shapes | `step.line`, `shot --overlay physics` | `see-what-the-code-thinks` |
 | Look into a running game | Inspector, Play Mode | Remote scene tree | `agentengine state world/player`, `set`, `try` | `thinking` |
 | Why is it slow | Profiler | Monitors, Profiler | `agentengine stats 30`, `motion` | `slow-frame` |

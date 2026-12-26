@@ -197,7 +197,7 @@ impl Ui {
         shown.into_iter().map(|i| (std::mem::take(&mut paths[i]), i)).collect()
     }
 
-    fn path_of(&self, i: usize) -> String {
+    pub(crate) fn path_of(&self, i: usize) -> String {
         let paths = self.paths();
         let mut i = i;
         loop {

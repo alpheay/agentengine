@@ -73,6 +73,8 @@ mod stock;
 mod surface;
 mod tape;
 mod textures;
+#[cfg(not(feature = "packaged"))]
+pub mod trace;
 mod trail;
 mod tune;
 mod tuning;

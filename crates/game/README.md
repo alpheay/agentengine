@@ -73,11 +73,11 @@ F1 has [sliders](../../docs/Tuning.md) for all values. `cargo run -- --export di
 
 All verbs of `agentengine-remote`, `ui` and `act`, and: `inspect` (what is visible, where, how much, what hides it, and
 what is heard; `at = [x, y]` for one point), `press`, `hold`, `release`, `axis`, `point`, `controls`, `particles`,
-`player`, `restart`, `marks`, `motion`, `film` (also of the `last` ticks), `back`, `critic`, `drawn` (triangles, draw
-calls, pipelines), `pace` (the times of `count` ticks and pictures). Views of `shot` and `sheet`: `game`, `game+30` (30 ticks later), `all`, `top`, `front`, … or `eye` and `target`,
-and `effect:fire`, `prefab:coin`: only that, on a plain ground. Overlays: `names bounds axes physics nav bones lights
-grid`, flat `cells collision`. In a window F3 shows them, F8 is slow, F9 stands still, F10 is one tick, F11 the whole
-screen, F12 a picture. `--help` tells more.
+`player`, `restart`, `marks`, `motion`, `trace` (why a key does nothing), `film` (also of the `last` ticks), `back`,
+`critic`, `drawn` (triangles, draw calls, pipelines), `pace` (the times of `count` ticks and pictures). Views of `shot`
+and `sheet`: `game`, `game+30`, `all`, `top`, `front`, … or `eye` and `target`, and `effect:fire`, `prefab:coin`: only
+that, on a plain ground. Overlays: `names bounds axes physics nav bones lights grid`, flat `cells collision`. In a window
+F3 shows them, F8 is slow, F9 stands still, F10 is one tick, F11 the whole screen, F12 a picture.
 
 ## Invariants
 

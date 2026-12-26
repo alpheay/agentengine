@@ -42,8 +42,8 @@ Steps, alone as commands or in a SCRIPT:
   sheet VIEW,VIEW | A.png B.png ..   views, or pictures that exist, in one; effect:, prefab:, material:NAME alone
   film { STEPS } [FILE] [--around PATH | --whole] [--frames N | --every K | --at TICK,..]     play them: one strip
   film --last 10s [--clip]           of pictures of what moves, or of what just happened, whoever played; a video
-  motion { STEPS } [--plot [PNG]] [--check]     play them and measure what no picture shows: a camera or figure
-                                     that trembles, sliding feet, the jump, late answers, late pictures
+  motion { STEPS } [--plot] [--check]     measure what no picture shows: trembling, sliding feet, late answers
+  trace { STEPS } | --ticks 90..150  why does this key do nothing: what came of each, step by step
   press KEY [--for N], hold KEY, release KEY, axis NAME VALUE, click X Y, type TEXT, input ..     as a player does
   ui [WIDGET], act WIDGET ACTION [VALUE]     the widgets as text; use one
   inspect [--view NAME] [--at X,Y]   what is visible in the picture, as data; what is at one of its pixels
@@ -352,6 +352,33 @@ motion { STEPS } [--plot [FILE]] [--check] [--rate 144]     alone: agentengine m
   Pixels are those of the size of the game. A shaking that fades, cuts and stairs are no faults. --plot draws the
   curves into a PNG, --json has all numbers, and with --check it fails when something is bad, late pictures aside:
   a line for tests/NAME.play. In a test of cargo: `play.motion(|play| ..)?.check()?`, see `describe Motion`."),
+    ("trace", "\
+trace { STEPS }                alone: agentengine trace \"press jump; step 30\"
+trace --ticks 120..180         the same for ticks that have passed already, also when a person has played them
+trace --last 5s
+  For an input that does nothing, or something else than it should. For each key, stick, click and command it tells
+  its way in a few lines, up to where that ends:
+    space, tick 31: free -> jump -> asked for -> command jump
+      refused: cooldown, 12 ticks left
+  Taken by which widget, or free. The actions that have the key. Whether the game has asked for it in that tick.
+  The commands that came of it. The first parts of the state that are others because of it, what it has touched and
+  what was heard, and what is left of it at the end. Then the verdict, and what else explains it:
+    eaten by PATH                 the interface has used it; `ui` shows what is open
+    PATH is disabled              a click on a widget that cannot be used
+    no action has this key        with the keys that there are
+    the game never asked for ..   `Game::controls` has not come to it: a pause, an `if` before it, a misspelt name
+    it was down already           a press is only the moment in which a key goes down
+    .. is within the dead zone    a stick that was moved too little
+    asked for it, sent no command     look in `Game::controls`
+    refused: ..                   the game says why, with `step.refuse(\"jump\", \"cooldown, 12 ticks left\")`
+    command sent, nothing changed     look in `Game::step`. Perhaps the same works some ticks later
+    works after N ticks           1 is the tick that has seen it, which is as soon as possible
+  What moves by itself is not in it: the same ticks are computed twice aside, with the input and without it, and
+  `A -> B` is what differs. It follows each input for 60 to 120 ticks, also beyond the end of the steps. The game
+  itself only plays the steps.
+  An action pressed by its name goes past the interface, and it says so when a page would take the key of a player.
+  At most 24 inputs are looked at. --json has everything. In a test of cargo: `play.trace(|play| ..)?`, see
+  `describe Trace`."),
     ("playtest", "\
 playtest [--time 30s] [--scene NAME] [--seed N] [--jobs N] [--check]
          [--won \"page == Won\"] [--lost RULE] [--deaths PATH] [--score PATH] [--progress PATH] [--limit 2m]

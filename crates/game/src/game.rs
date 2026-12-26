@@ -16,6 +16,7 @@ use agentengine_scene::{Changes, Scenes};
 use agentengine_sprite::AnimationEvent;
 use agentengine_ui::{Theme, Ui};
 use agentengine_world::{Entity, Random, Types, World};
+use std::fmt::Display;
 use std::path::Path;
 
 /// A game: its state, what may be asked of it, and how it is shown.
@@ -486,6 +487,8 @@ pub(crate) struct Told {
     pub faults: Vec<Fault>,
     /// What may be wrong.
     pub warnings: Vec<Fault>,
+    /// What the game does not do, and why. `None` while nobody wants to know.
+    pub refused: Option<Vec<(String, String)>>,
     pub ran: Ran,
 }
 
@@ -862,6 +865,15 @@ impl<C> Step<'_, C> {
     /// Tell what happened. Agents read it with `log`. Takes a text, a number or `json!({"hit": 3})`.
     pub fn log(&mut self, what: impl Into<Value>) {
         self.told.log.push(what.into());
+    }
+
+    /// Say why something that was asked for does not happen: `step.refuse("jump", format!("cooldown, {left} ticks left"))`.
+    /// `agentengine trace { press jump; step 30 }` tells it to whoever wonders why a key does nothing. Nobody else gets it,
+    /// it is no part of the state, and it costs nothing while nobody asks.
+    pub fn refuse(&mut self, what: &str, why: impl Display) {
+        if let Some(refused) = &mut self.told.refused {
+            refused.push((what.to_owned(), why.to_string()));
+        }
     }
 
     /// A line in space, to see what the code thinks. It stays until the next tick.

@@ -39,8 +39,8 @@ its components. A running game takes a change over at once. `agentengine describ
 can, and `agentengine check` finds a wrong name with the nearest right one.
 
 **Look, instead of guessing.** The game stands still until you say `step`, and every question has an answer without a
-window: `state` for values, `shot` for a picture, `inspect` for what is in it, `log` for what happened, `motion` for
-what trembles, `critic` for what players would say.
+window: `state` for values, `shot` for a picture, `inspect` for what is in it, `log` for what happened, `trace` for why
+a key does nothing, `motion` for what trembles, `critic` for what players would say.
 
 What there is not: an editor, scripts that load while the game runs (a build takes seconds, and `restart` goes on
 where the game was), networking, split screen, and more than one gamepad.

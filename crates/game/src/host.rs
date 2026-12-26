@@ -12,6 +12,8 @@ use crate::view::{Sight, moment};
 use agentengine_core::sheet::Grid;
 use agentengine_core::{Fault, Result, Vec2};
 use agentengine_gpu::Gpu;
+#[cfg(not(feature = "packaged"))]
+use agentengine_reflect::variant;
 use agentengine_reflect::{Value, closest, json};
 use std::cell::Cell;
 use std::sync::Arc;
@@ -42,6 +44,9 @@ pub struct Host<G: Game> {
     pub tape: Option<Box<crate::tape::Tape<G>>>,
     /// The last ticks, so that they can be seen again, see [`Host::remember`].
     pub history: Option<Box<crate::tape::Tape<G>>>,
+    /// Writes down what the hands do, to tell what came of it.
+    #[cfg(not(feature = "packaged"))]
+    pub trace: Option<Box<crate::trace::Tracing<G>>>,
     /// The bot that plays for a while when a script says so.
     #[cfg(not(feature = "packaged"))]
     pub guest: Option<Box<crate::playtest::guest::Guest<G>>>,
@@ -71,6 +76,8 @@ impl<G: Game> Host<G> {
             film: None,
             tape: None,
             history: None,
+            #[cfg(not(feature = "packaged"))]
+            trace: None,
             #[cfg(not(feature = "packaged"))]
             guest: None,
             graphics: Graphics::Closed,
@@ -122,6 +129,13 @@ impl<G: Game> Host<G> {
     }
     /// One tick of the session, and all pictures up to the next one if somebody wants to know how things move.
     pub fn step(&mut self) {
+        #[cfg(not(feature = "packaged"))]
+        {
+            self.note_aside();
+            if let Some(trace) = &mut self.trace {
+                trace.tape.before(&self.session);
+            }
+        }
         if let Some(tape) = &mut self.tape {
             tape.before(&self.session);
         }
@@ -447,6 +461,8 @@ impl<G: Game> Host<G> {
             "restart" => self.restart(args),
             "motion" => self.motion_verb(args),
             "film" => self.film_verb(args),
+            #[cfg(not(feature = "packaged"))]
+            "trace" => self.trace_verb(args),
             "back" => self.back_verb(args),
             #[cfg(not(feature = "packaged"))]
             "bot" => self.bot_verb(args),
@@ -493,6 +509,10 @@ impl<G: Game> Host<G> {
                 return Ok(json!({"used_by": "ui", "commands": commands}));
             }
         }
+        #[cfg(not(feature = "packaged"))]
+        if is_action && down && self.trace.is_some() {
+            self.note_keys(name)?;
+        }
         match down {
             true => self.session.controls.hold(name, ticks).map(done),
             false => self.session.controls.release(name).map(done),
@@ -529,7 +549,11 @@ impl<G: Game> Host<G> {
             return Ok(Vec::new());
         }
         let mut commands = self.describe_ui(self.size, true)?;
+        #[cfg(not(feature = "packaged"))]
+        let name = format!("{} {path}", variant(&act).unwrap_or_default());
         self.menu.ui()?.act(path, act)?;
+        #[cfg(not(feature = "packaged"))]
+        self.menu.notes.act(name, path);
         // A button that was pressed comes up again, and a row that was out of view is there.
         for _ in 0..2 {
             commands.extend(self.describe_ui(self.size, true)?);
