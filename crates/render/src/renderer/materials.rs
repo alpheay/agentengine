@@ -1921,7 +1921,7 @@ mod tests {
         };
         let whole = functions(&programs.sources["standard"].module);
         let left = functions(&made.part("standard").expect("it draws with that").module);
-        for off in ["air_and_fog", "ambient_seen", "sun_through"] {
+        for off in ["air_and_fog", "scene_alpha", "sun_through"] {
             assert!(whole.iter().any(|name| name == off) && left.iter().all(|name| name != off), "{off}");
         }
         let stages: Vec<_> = made.stages().collect();

@@ -1,13 +1,19 @@
 //! A shader without what its pipelines leave out.
 //!
 //! A surface shader has all in it that a scene can ask for, such as air and probes, behind `override` constants. For each
-//! stage of each pipeline wgpu copies, checks and writes the whole module before it knows what is off. So a constant that is
-//! the same in all pipelines of a module gets its value here, once.
+//! stage of each pipeline wgpu copies, checks and writes the whole module before it knows what is off. So such a part gets
+//! its value here, once.
 use std::collections::{HashMap, HashSet};
 use wgpu::naga::{
     Arena, BinaryOperator as Op, Block, Constant, Expression as E, Handle, Literal, Module, Override, Scalar, Span,
     Statement as S, TypeInner, UnaryOperator, compact,
 };
+
+/// What a scene as a whole has or has not, so the pipelines of one target agree on it. No other constant is settled, also
+/// not if all pipelines agree by chance: a graphics compiler can round the last bit of a color in another way as soon as
+/// code goes that never ran. So the text of a shader must not depend on what else is loaded, and what surfaces had before
+/// these parts stays as it was.
+const PARTS: [&str; 5] = ["AIR", "PROBES", "SCENE_LIGHT", "SMOKE", "SURFACE_PASS"];
 
 struct Known<'a> {
     overrides: HashMap<Handle<Override>, f64>,
@@ -95,8 +101,8 @@ fn results(statement: &S, out: &mut HashSet<Handle<E>>) {
     }
 }
 
-/// A module for pipelines that give these constants. The branches that none of them takes are gone, with all that only
-/// those need. The pipelines name their constants as before. `whole` has to be valid, and then this is valid too.
+/// A module for pipelines that give these constants. The branches for parts of a scene that none of them takes are gone, with
+/// all that only those need. The pipelines name their constants as before. `whole` has to be valid, and then this is too.
 pub fn settled<N: AsRef<str>>(whole: &Module, pipelines: &[&[(N, f64)]]) -> Module {
     let mut known =
         Known { overrides: HashMap::new(), constants: &whole.constants, globals: &whole.global_expressions };
@@ -108,6 +114,9 @@ pub fn settled<N: AsRef<str>>(whole: &Module, pipelines: &[&[(N, f64)]]) -> Modu
         };
         // One with a number is named by that.
         let (Some(name), None) = (&constant.name, constant.id) else { continue };
+        if !PARTS.contains(&name.as_str()) {
+            continue;
+        }
         let default = constant.init.and_then(|init| known.value(known.globals, init));
         // As wgpu makes a bool and a whole number of what it gets.
         let read = |value: f64| if is_bool { f64::from(value != 0.) } else { value.trunc() };
@@ -156,17 +165,19 @@ mod tests {
     }
 
     const SHADER: &str = "
-        override FOG: bool = false;
-        override MODE: u32 = 0;
+        override AIR: bool = false;
+        override PROBES: u32 = 0;
+        override EARLY: bool = false;
         @group(0) @binding(0) var<storage, read_write> out: vec4f;
         @group(0) @binding(1) var<uniform> far: vec4f;
         @group(0) @binding(2) var<uniform> deep: vec4f;
         fn fog() -> vec4f { return far; }
         fn dive() -> vec4f { return deep; }
         @compute @workgroup_size(1) fn main() {
-            if FOG { let more = fog(); out += more; }
-            for (var i = 0; i < 2; i++) { if MODE >= 2u { out += dive(); } else { out += 1.; } }
-            if !FOG { return; }
+            if AIR { let more = fog(); out += more; }
+            if EARLY { out += 2.; }
+            for (var i = 0; i < 2; i++) { if PROBES >= 2u { out += dive(); } else { out += 1.; } }
+            if !AIR { return; }
             let late = fog();
             out *= late;
         }";
@@ -174,16 +185,17 @@ mod tests {
     fn only_what_a_pipeline_can_reach_is_left() -> Result<()> {
         let gpu = Gpu::headless()?;
         let whole = naga::front::wgsl::parse_str(SHADER).expect("valid");
-        let (fog, deep): (&[_], &[_]) = (&[("FOG", 1.)], &[("FOG", 1.), ("MODE", 2.)]);
+        let (fog, deep): (&[_], &[_]) = (&[("AIR", 1.)], &[("AIR", 1.), ("PROBES", 2.)]);
         // A field of a material can have the name of a constant of the engine, which comes last.
-        let twice: &[_] = &[("FOG", 0.), ("FOG", 1.)];
+        let twice: &[_] = &[("AIR", 0.), ("AIR", 1.)];
         for (pipelines, functions, variables, open) in [
-            (&[&[][..]][..], &[][..], &["out"][..], &[][..]),
-            (&[fog], &["fog"], &["out", "far"], &[]),
-            (&[twice], &["fog"], &["out", "far"], &[]),
-            (&[deep, deep], &["fog", "dive"], &["out", "far", "deep"], &[]),
-            (&[fog, deep], &["fog", "dive"], &["out", "far", "deep"], &["MODE"]),
-            (&[&[], deep], &["fog", "dive"], &["out", "far", "deep"], &["FOG", "MODE"]),
+            // `EARLY` is no part of a scene.
+            (&[&[][..]][..], &[][..], &["out"][..], &["EARLY"][..]),
+            (&[fog], &["fog"], &["out", "far"], &["EARLY"]),
+            (&[twice], &["fog"], &["out", "far"], &["EARLY"]),
+            (&[deep, deep], &["fog", "dive"], &["out", "far", "deep"], &["EARLY"]),
+            (&[fog, deep], &["fog", "dive"], &["out", "far", "deep"], &["PROBES", "EARLY"]),
+            (&[&[], deep], &["fog", "dive"], &["out", "far", "deep"], &["AIR", "PROBES", "EARLY"]),
         ] {
             let left = settled(&whole, pipelines);
             assert_eq!(names(&left), [functions, variables], "{pipelines:?}");
@@ -209,19 +221,19 @@ mod tests {
     #[test]
     fn what_can_still_run_is_kept() {
         let shader = "
-            override GONE: bool = false;
-            override QUICK: bool = false;
+            override SMOKE: bool = false;
+            override SCENE_LIGHT: bool = false;
             fn step(t: f32) -> f32 { return t; }
             @fragment fn fs(@location(0) far: f32) -> @location(0) vec4f {
                 var t = far;
                 loop { if t > 9. { discard; break; } t += 1.; }
-                loop { if QUICK { break; } let d = step(t); continuing { t += d; break if d > far; } }
-                if GONE { discard; }
+                loop { if SCENE_LIGHT { break; } let d = step(t); continuing { t += d; break if d > far; } }
+                if SMOKE { discard; }
                 return vec4f(t);
             }";
         let whole = naga::front::wgsl::parse_str(shader).expect("valid");
         for quick in [0., 1.] {
-            let left = settled(&whole, &[&[("GONE", 1.), ("QUICK", quick)]]);
+            let left = settled(&whole, &[&[("SMOKE", 1.), ("SCENE_LIGHT", quick)]]);
             // The end of the second loop reads `d`.
             assert_eq!(names(&left)[0], ["step"]);
             let body = format!("{:?}", left.entry_points[0].function.body);
@@ -229,17 +241,11 @@ mod tests {
         }
     }
     /// So a game pays nothing for what it does not use. A new part of all surfaces needs an `if` with its constant alone,
-    /// and a line here.
+    /// its name in [`PARTS`] and a line here.
     #[test]
     fn a_shader_of_the_engine_has_nothing_that_is_off() -> Result<()> {
-        let parts = [
-            ("AIR", "air"),
-            ("OCCLUDED", "seen"),
-            ("PROBES", "probes"),
-            ("SMOKE", "smoke"),
-            ("SMOKE", "smoke_map"),
-            ("SCENE_LIGHT", "tone"),
-        ];
+        let parts =
+            [("AIR", "air"), ("PROBES", "probes"), ("SMOKE", "smoke"), ("SMOKE", "smoke_map"), ("SCENE_LIGHT", "tone")];
         // `air.wgsl` is what makes the air.
         for (shader, _) in LIBRARY.iter().filter(|(name, _)| !name.contains('/') && *name != "air.wgsl") {
             let whole = reflect(shader)?.module;
