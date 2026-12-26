@@ -234,6 +234,27 @@ at = { ring = 3, radius = 2 }
         assert_eq!(health(&host, "wolf-1"), 7);
     }
 
+    /// Somebody else makes a part of the scene meanwhile, without a change in a file that is there.
+    #[test]
+    fn the_running_game_takes_a_new_file_of_a_folder() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut host = host(folder.path());
+        write(folder.path(), "scenes/yard.toml", &format!("include = [\"props/*\"]\n{YARD}"));
+        let look = |host: &mut Host<Level>| {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            host.session.step();
+            assert_eq!(log(host, "error"), [""; 0]);
+            host.session.world().unwrap().len()
+        };
+        assert_eq!(look(&mut host), 6);
+        write(folder.path(), "scenes/props/well.toml", "[entities.well]\nat = [3, 0, 0]\n");
+        assert_eq!(look(&mut host), 7);
+        assert!(log(&host, "info").last().unwrap().contains("+ well"), "{:?}", log(&host, "info"));
+        std::fs::remove_file(folder.path().join("assets/scenes/props/well.toml")).unwrap();
+        assert_eq!(look(&mut host), 6);
+        assert_eq!(host.session.base().included(), [""; 0]);
+    }
+
     #[test]
     fn commands_make_entities_from_files_and_a_recording_too() {
         let folder = tempfile::tempdir().unwrap();

@@ -60,6 +60,30 @@ fn new_entities_appear_and_removed_ones_go() {
 }
 
 #[test]
+fn a_file_that_a_star_finds_comes_and_goes() {
+    let mut scenes = scenes("include = \"props/*\"\n[entities.wolf]\nhealth.now = 5");
+    let mut world = loads(&scenes);
+    let wolf = world.find("wolf").unwrap();
+    world.get_mut::<Health>(wolf).unwrap().now = 1;
+    let new = Edits::new().write("scenes/props/crates.toml", "[entities.crate]\nprefab = \"box\"\nat = [1, 0, 0]");
+    assert_eq!(lines(&scenes.reload(&mut world, &new).unwrap()), ["+ crate = \"box at [1, 0, 0]\""]);
+    assert_eq!(names(&world), "wolf crate");
+    let changed = Edits::new().write("scenes/props/crates.toml", "[entities.crate]\nprefab = \"box\"\nat = [2, 0, 0]");
+    assert_eq!(scenes.reload(&mut world, &changed).unwrap().len(), 1);
+    // The last one of the folder can go too, and what lives goes on.
+    let gone = Edits::new().delete("scenes/props/crates.toml");
+    assert_eq!(lines(&scenes.reload(&mut world, &gone).unwrap()), ["- crate"]);
+    assert_eq!((names(&world).as_str(), get::<Health>(&world, "wolf").now), ("wolf", 1));
+    // A name that another file has is a mistake, and nothing of the new file is taken.
+    let twice = Edits::new().write("scenes/props/more.toml", "[entities.tree]\n[entities.bush]");
+    scenes.reload(&mut world, &twice).unwrap();
+    let twice = Edits::new().write("scenes/props/even.toml", "[entities.tree]\n[entities.hut]");
+    let faults = scenes.reload(&mut world, &twice).unwrap_err();
+    assert!(faults[0].to_string().contains("`tree` is in scenes/props/even.toml too"), "{faults:?}");
+    assert_eq!(names(&world), "wolf tree bush");
+}
+
+#[test]
 fn children_stay_when_the_file_takes_them_away_from_a_parent_that_goes() {
     let mut scenes = scenes("[entities.ship]\n[entities.me]\nparent = \"ship\"\n[entities.hat]\nparent = \"me\"");
     let mut world = loads(&scenes);

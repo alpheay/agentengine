@@ -124,8 +124,15 @@ impl Scenes {
             files.insert(path, Arc::new(file));
         }
         let mut built = self.cache().clone();
+        // Those that say `include = ["props/*"]` can mean one that has come. What goes is in their `uses`.
+        let has_new = changed.iter().any(|path| {
+            Kind::of(path) == Some(Kind::Scene) && files.contains_key(path) && !self.files.contains_key(path)
+        });
         // A file that is new can be what another one has missed.
-        built.retain(|_, ready| ready.template.faults.is_empty() && ready.template.uses.is_disjoint(&changed));
+        built.retain(|path, ready| {
+            let is_same = ready.template.faults.is_empty() && ready.template.uses.is_disjoint(&changed);
+            is_same && !(has_new && Kind::of(path) == Some(Kind::Scene))
+        });
         Self { folder: self.folder.clone(), files, later: self.later.clone(), built: Mutex::new(built) }
     }
 

@@ -1,7 +1,8 @@
 //! All tables that have a say in one entity.
 use crate::Scenes;
-use crate::file::{File, Kind, Node};
+use crate::file::{File, Kind, Node, short};
 use crate::place::copies;
+use agentengine_reflect::fits;
 
 #[derive(Clone, Copy)]
 pub(crate) struct Layer<'a> {
@@ -53,20 +54,38 @@ fn search<'a>(scenes: &'a Scenes, path: &str, steps: &[&str], lists: &mut Lists<
     found
 }
 
+/// The scenes that a name in `include` stands for. A `*` is any text without a `/`, so `props/*` is one folder and none of
+/// those inside of it. They come in the order of their names, whatever the order in a file system. Whoever says
+/// `props/*` in `props/all` does not mean itself.
+pub(crate) fn included<'a>(scenes: &'a Scenes, file: &File, name: &'a str) -> Vec<&'a str> {
+    if !name.contains('*') {
+        return vec![name];
+    }
+    let is_meant = |known: &str| {
+        known != short(&file.path)
+            && known.split('/').count() == name.split('/').count()
+            && name.split('/').zip(known.split('/')).all(|(pattern, part)| fits(pattern, part))
+    };
+    let mut found: Vec<&str> = scenes.scenes().filter(|known| !name.contains("**") && is_meant(known)).collect();
+    // The paths of the files have another order: `a-b.toml` is before `a.toml`.
+    found.sort_unstable();
+    found
+}
+
 /// A scene and what it includes, the last word first.
 pub(crate) fn scene_files<'a>(scenes: &'a Scenes, path: &str) -> Vec<&'a File> {
     fn collect<'a>(scenes: &'a Scenes, path: &str, above: &mut Vec<String>, files: &mut Vec<&'a File>) {
-        let Some(file) = scenes.files.get(path).filter(|_| !above.iter().any(|known| known == path)) else { return };
+        let is_known = above.iter().any(|known| known == path) || files.iter().any(|known| known.path == path);
+        let Some(file) = scenes.files.get(path).filter(|_| !is_known) else { return };
         above.push(path.to_owned());
         let include = file.root.get("include");
         let names = include.and_then(Node::list).unwrap_or_default().iter().filter_map(Node::text);
-        for name in include.and_then(Node::text).into_iter().chain(names) {
+        let names = include.and_then(Node::text).into_iter().chain(names);
+        for name in names.flat_map(|name| included(scenes, file, name)) {
             collect(scenes, &Kind::Scene.path(name), above, files);
         }
         above.pop();
-        if !files.iter().any(|known| known.path == file.path) {
-            files.push(file);
-        }
+        files.push(file);
     }
     let mut files = Vec::new();
     collect(scenes, path, &mut Vec::new(), &mut files);

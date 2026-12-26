@@ -15,6 +15,7 @@ in Unity, apart from what stands below the table. `agentengine recipes thinking`
 | Fields in the editor | `[SerializeField]`, Inspector | `@export` | Every field of a component, in the scene file, with `agentengine describe NAME` | `data-table` |
 | A scene | Scene | Scene | `assets/scenes/NAME.toml` | `next-level` |
 | Change the scene | `SceneManager.LoadScene` | `change_scene_to_file` | `step.start(..)` and `load`, or the piece `feel/transition` | `next-level` |
+| A scene in several files | `LoadSceneMode.Additive`, sub-scene | Instanced scenes | `include = ["town/base", "town/props/*"]` at the top of a scene | `split-a-scene` |
 | A prefab | Prefab | `PackedScene` | `assets/prefabs/NAME.toml`, `prefab = "NAME"` | `prefab` |
 | Make one while it runs | `Instantiate` | `instantiate`, `add_child` | `step.spawn(&mut self.world, "NAME", "", at)` | `prefab` |
 | Take it away | `Destroy` | `queue_free` | `world.despawn(entity)` | `prefab` |

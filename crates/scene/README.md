@@ -63,13 +63,16 @@ assert_eq!(Some(file.text.as_str()), scenes.text(&file.path));
 `describe(&types)` is the whole format with all components as short text for an agent, `schema(&types)` a JSON Schema.
 `homes(&world, path)` tells all places where a value can be written, for one entity or for all of a prefab, and `put`
 writes it there with the comments and the order of the file. More: `unload`, `adopt` (make an entity part of a scene, so
-that it is written), `to_prefab`, `diff`, `include`, `extends`, `needs` and `remove`.
+that it is written), `to_prefab`, `diff`, `extends`, `needs` and `remove`.
 
 ## Rules
 
-- A mistake is a `Fault` with file, line, the closest name and what is allowed. `Fault` has no column, so its
-  cause ends with `(column 7)`. The cause of a warning begins with `warning: `, see `is_warning`.
-- `load`, `spawn` and `reload` do all or nothing: after a fault the world is as before.
+- A mistake is a `Fault` with file, line, the closest name and what is allowed. It has no column of its own, so its cause
+  ends with `(column 7)`. The cause of a warning begins with `warning: `, see `is_warning`. `load`, `spawn` and `reload`
+  do all or nothing: after a fault the world is as before.
+- `include = ["base", "props/*"]` makes other scenes a part of this one. A `*` is any text without a `/`, so that is all of
+  one folder in the order of the names: a new file belongs to the scene without a change in a shared one. No file means
+  itself, and `check` warns when nothing fits. Two that make the same entity are a mistake, unless one includes the other.
 - The same files and calls give the same entities with the same ids. They appear in the order of the file, an
   included scene first and an entity before its parts.
 - A table changes only the fields that it names. Lists and maps are replaced as a whole. `remove` comes
@@ -81,13 +84,10 @@ that it is written), `to_prefab`, `diff`, `include`, `extends`, `needs` and `rem
 - A component can bring parts, see `Maker` in [`agentengine-world`](../world): a plan of rooms brings its walls. They are
   parts like those in the file. So a file can change one, `parts.door-1.light = {}`, or remove it, `remove = ["parts.door-1"]`,
   and a mistake in them is told at the field, or at the letter of a text, that asked for it.
-- `reload` applies what differs between the old and the new **file**. What the game has changed since stays, and
-  what it has removed stays away. With a mistake in any file nothing changes.
-- `reload` is no command of the simulation, so a recording that runs is only true up to it, unless the list of
-  changes is empty. Do not reload while playing a recording. Keep `scenes.hash()` with a recording: it is
-  the same as long as the files mean the same.
-- `to_text` gives the same state again, bit for bit. What a file cannot say, such as a reference to an entity
-  without a name, is in its `notes`.
+- `reload` applies what differs between the old and the new **file**. What the game has changed since stays, and what it
+  has removed stays away. It is no command of the simulation, so a recording that runs is only true up to it, unless the
+  list of changes is empty. Keep `scenes.hash()` with a recording: it is the same as long as the files mean the same.
+- `to_text` gives the same state again, bit for bit. What a file cannot say is in its `notes`.
 
 ## Speed
 
