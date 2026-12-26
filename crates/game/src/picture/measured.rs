@@ -218,6 +218,8 @@ pub(super) struct Seen {
 }
 impl Seen {
     pub fn of(picture: &Composed) -> Option<Self> {
-        Some(Self { eye: picture.eye?, whole: picture.whole })
+        let keep = picture.keep.map_or([0; 2], |(corner, _)| corner);
+        let whole = picture.whole.map(|(whole, corner)| (whole, [corner[0] + keep[0], corner[1] + keep[1]]));
+        Some(Self { eye: picture.eye?, whole })
     }
 }

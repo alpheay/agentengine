@@ -66,6 +66,14 @@ params! {
         /// Which part of a larger picture this one is, see [`crate::Projection::part`]: where it begins and how large
         /// it is, from 0 to 1.
         part: Vec4 = Vec4::new(0., 0., 1., 1.),
+        /// The grain of film. This and `lut` need [`crate::Range::Scene`].
+        grain: f32 = 0.,
+        /// Which grain, a whole number. The same has the same.
+        tick: f32 = 0.,
+        /// A table of colors, 3D and as many along each side as `lut_size` says. It takes the finished color, sRGB from 0
+        /// to 1 or what [`crate::Tone::Log`] makes, and gives sRGB. Red runs along the first side.
+        lut: Texture = white,
+        lut_size: f32 = 0.,
     }
 }
 

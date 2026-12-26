@@ -8,6 +8,7 @@ mod assets;
 mod blob;
 mod blocks;
 mod cook;
+mod cube;
 mod dds;
 mod figure;
 mod font;

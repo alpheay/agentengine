@@ -4,7 +4,7 @@ use crate::problem::Result;
 use crate::step::{Action, Step};
 use serde_json::{Map, Value, json};
 
-/// `--around PATH`, `--crop X,Y,W,H` and `--zoom N` of a shot.
+/// `--around PATH`, `--crop X,Y,W,H`, `--zoom N` and `--fine N` of a shot.
 pub fn part(args: &mut Args) -> Result<Map<String, Value>> {
     let mut part = Map::new();
     let (around, zoom, crop) = (args.text("--around")?, args.number::<f64>("--zoom")?, args.text("--crop")?);
@@ -13,6 +13,7 @@ pub fn part(args: &mut Args) -> Result<Map<String, Value>> {
     }
     part.extend(around.map(|name| ("around".to_owned(), name.into())));
     part.extend(zoom.map(|zoom| ("zoom".to_owned(), zoom.into())));
+    part.extend(args.number::<u32>("--fine")?.map(|count| ("fine".to_owned(), count.into())));
     if let Some(text) = crop {
         let sides: Vec<f64> = text.split([',', 'x']).filter_map(|side| side.trim().parse().ok()).collect();
         if sides.len() != 4 || text.split([',', 'x']).count() != 4 {

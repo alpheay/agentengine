@@ -46,6 +46,7 @@ macro_rules! library {
     };
 }
 library![
+    "include/bloom.wgsl",
     "include/canvas.wgsl",
     "include/early.wgsl",
     "include/exit.wgsl",
@@ -65,6 +66,7 @@ library![
     "include/std.wgsl",
     "include/tone.wgsl",
     "include/trail.wgsl",
+    "bloom.wgsl",
     "blur.wgsl",
     "contact.wgsl",
     "copy_depth.wgsl",

@@ -28,6 +28,7 @@ mod export;
 mod figures;
 mod files;
 mod film;
+mod fine;
 mod frame;
 mod freeze;
 mod game;

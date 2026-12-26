@@ -71,6 +71,24 @@ pub struct Values {
     /// Shaders of the game that do not end in `surface_exit`. They are only in the depth, the layers and the triangles.
     pub silent: Vec<String>,
 }
+impl Values {
+    /// Only this part of them.
+    pub fn cut(&mut self, corner: [u32; 2], size: [u32; 2]) {
+        fn cut<T: Copy>(all: &mut Vec<T>, width: usize, [x, y]: [usize; 2], [w, h]: [usize; 2]) {
+            let rows = all.chunks_exact(width.max(1)).skip(y).take(h);
+            *all = rows.flat_map(|row| &row[x..x + w]).copied().collect();
+        }
+        let (width, corner, part) = (self.size[0] as usize, corner.map(|v| v as usize), size.map(|v| v as usize));
+        cut(&mut self.distance, width, corner, part);
+        cut(&mut self.is, width, corner, part);
+        for all in [&mut self.albedo, &mut self.normal, &mut self.surface, &mut self.light] {
+            cut(all, width, corner, part);
+        }
+        cut(&mut self.layers, width, corner, part);
+        cut(&mut self.triangles, width, corner, part);
+        self.size = size;
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Look {

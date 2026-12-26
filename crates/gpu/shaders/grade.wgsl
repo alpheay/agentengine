@@ -3,13 +3,16 @@
 //
 // 1. Light, only in the range of the scene (`range.wgsl`). What spreads or hides light belongs here: fog in the air,
 //    the blur of a lens or of motion, bloom. The target has the exposure of the view, and `exposure` here comes on top.
+//    Bloom and the red of the film come from `include/bloom.wgsl`.
 // 2. The curve makes sRGB of it, see `tone.wgsl`. From here on both ranges are the same, but for the exposure, which
 //    the range of the display has after the glow.
-// 3. Glow and halo, laid over what is not bright by itself.
+// 3. Glow and halo, laid over what is not bright by itself. With bloom they rest: light spreads only once.
 // 4. Contrast around the middle, saturation, the colors of the dark and the bright, and the vignette.
-// 5. What belongs to the picture and not to the scene: a table of colors, then grain.
+// 5. What belongs to the picture and not to the scene: a table of colors, then grain. Also only in the range of the scene.
 #include "include/canvas.wgsl"
 #include "include/early.wgsl"
+#include "include/bloom.wgsl"
+#include "include/noise.wgsl"
 
 struct Material {
     exposure: f32,
@@ -24,8 +27,14 @@ struct Material {
     halo: f32,
     // Where in a larger picture this one begins, and how large it is there.
     part: vec4f,
+    grain: f32,
+    // Another one has another grain.
+    tick: f32,
+    // Colors along a side of `lut`, or 0 without one.
+    lut_size: f32,
 }
 @group(1) @binding(0) var<storage, read> materials: array<Material>;
+@group(1) @binding(1) var lut: texture_3d<f32>;
 
 fn bright(uv: vec2f, level: f32) -> vec3f {
     let color = glare_color(textureSampleLevel(scene_color_texture, linear_mipmap_clamp, uv, level).rgb);
@@ -83,14 +92,29 @@ fn light_around(uv: vec2f) -> vec3f {
     return light;
 }
 
+// The colors of a table. Their first and last lie in the middle of a texel.
+fn looked_up(color: vec3f, size: f32) -> vec3f {
+    return textureSampleLevel(lut, linear_clamp, (saturate(color) * (size - 1.0) + 0.5) / size, 0.0).rgb;
+}
+// As on film most of it lies between dark and bright, and none in black and in white. A place has the same in a part of
+// the picture as in all of it.
+fn grained(color: vec3f) -> vec3f {
+    let m = materials[MATERIAL];
+    let cell = vec2i(FRAGCOORD.xy) + vec2i(round(m.part.xy / (m.part.zw * frame.pixel)));
+    let noise = scatter2(vec3i(cell, i32(m.tick)));
+    let light = saturate(dot(color, vec3f(0.299, 0.587, 0.114)));
+    return color + (noise.x + noise.y - 1.0) * m.grain * 0.4 * sqrt(light) * (1.0 - light);
+}
+
 fn fragment() {
     let m = materials[MATERIAL];
     let held = textureLoad(scene_color_texture, vec2i(FRAGCOORD.xy), 0);
     var color = held.rgb;
     if SCENE_LIGHT {
+        color = bloomed(color, FRAGCOORD);
         color = tone_held(vec4f(color * exp2(m.exposure), held.a), frame.tone);
     }
-    if m.glow > 0.0 || m.halo > 0.0 {
+    if (m.glow > 0.0 || m.halo > 0.0) && !has_bloom() {
         var light: vec3f;
         if EARLY {
             light = early_smooth(FRAGCOORD).rgb;
@@ -110,6 +134,16 @@ fn fragment() {
     }
     let edge = m.part.xy + UV * m.part.zw - 0.5;
     color *= 1.0 - m.vignette * 2.0 * dot(edge, edge);
+    if SCENE_LIGHT {
+        // What is see-through is multiplied with its alpha.
+        let cover = select(1.0, max(held.a, 1e-4), PRESERVE_ALPHA);
+        if m.lut_size > 0.0 {
+            color = looked_up(color / cover, m.lut_size) * cover;
+        }
+        if m.grain > 0.0 {
+            color = grained(color / cover) * cover;
+        }
+    }
     COLOR = vec4f(clamp(color, vec3f(0.0), vec3f(1.0)), 1.0);
 }
 

@@ -3,7 +3,7 @@ use crate::figures::Figures;
 use crate::materials::Materials;
 use crate::textures::{convert, own};
 use agentengine_animation as animation;
-use agentengine_assets::{Asset, Assets, Kind, Model, Root, Sound, Text, Texture as Stored, Watcher, cook};
+use agentengine_assets::{Asset, Assets, Kind, Model, Numbers, Root, Sound, Text, Texture as Stored, Watcher, cook};
 use agentengine_core::{Fault, Result};
 use agentengine_reflect::closest;
 use agentengine_render::Texture;
@@ -43,9 +43,13 @@ struct Shelf {
     /// Land that was made, and the pictures of heights behind it.
     land: RefCell<agentengine_land::Store>,
     heights: RefCell<BTreeMap<String, crate::ground::Heights>>,
+    luts: RefCell<BTreeMap<String, Lut>>,
     /// The materials with a name, and the version of the files that they were read from.
     materials: RefCell<(Option<u32>, Rc<Materials>)>,
 }
+
+/// A table of colors and how many it has along a side. Nothing after a fault.
+pub type Lut = Option<(Texture, f32)>;
 
 const OFTEN: Duration = Duration::from_millis(100);
 
@@ -226,6 +230,7 @@ impl Library {
             began: Cell::new(0),
             land: RefCell::new(land),
             heights: RefCell::default(),
+            luts: RefCell::default(),
             materials: RefCell::default(),
         }))
     }
@@ -287,6 +292,7 @@ impl Library {
         self.0.takes.borrow_mut().clear();
         *self.0.figures.borrow_mut() = None;
         self.0.heights.borrow_mut().clear();
+        self.0.luts.borrow_mut().clear();
         self.0.version.set(self.version() + 1);
     }
 
@@ -356,6 +362,17 @@ impl Library {
         let made = made.map_err(|fault| self.fault(fault)).ok();
         self.0.textures.borrow_mut().insert(file.into(), made.clone());
         made.unwrap_or(Texture::White)
+    }
+
+    /// A table of colors, from a `.cube` file.
+    pub fn lut(&self, file: &str) -> Lut {
+        if let Some(known) = self.0.luts.borrow().get(file) {
+            return known.clone();
+        }
+        let made = self.0.stock.find::<Numbers>(file).and_then(|(path, table)| crate::textures::lut(&path, &table));
+        let made = made.map_err(|fault| self.fault(fault)).ok();
+        self.0.luts.borrow_mut().insert(file.into(), made.clone());
+        made
     }
 
     /// Why there is no such texture, if there is none. It is not remembered, for a look at files that nobody shows.

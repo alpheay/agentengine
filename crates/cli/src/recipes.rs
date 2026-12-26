@@ -462,6 +462,8 @@ mod tests {
             ("player blinks after getting hurt", "spikes"),
             ("jump feels floaty", "double-jump"),
             ("make it night with lamps", "day-and-night"),
+            ("PostProcessVolume", "film-look"),
+            ("how do I load a LUT for color grading", "film-look"),
             ("walls the player can destroy", "break-blocks"),
             ("show damage numbers", "pop-up-text"),
             ("pick up a crate and throw it", "carry-things"),

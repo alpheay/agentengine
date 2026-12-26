@@ -17,7 +17,7 @@ use std::collections::{BTreeMap, BTreeSet};
 /// So many more lines of a file are told that name the same thing.
 const MOST: usize = 5;
 /// The fields of the engine that name a file with a picture, a model or a sound.
-const FILES: [&str; 13] = [
+const FILES: [&str; 14] = [
     "texture",
     "normal",
     "normals",
@@ -31,6 +31,7 @@ const FILES: [&str; 13] = [
     "model",
     "file",
     "font",
+    "lut",
 ];
 
 /// A scene, or a prefab by itself.

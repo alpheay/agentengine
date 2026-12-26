@@ -37,7 +37,7 @@ Steps, alone as commands or in a SCRIPT:
   expect PATH [OP VALUE] [--within X]     fail unless every match is so. let NAME PATH; ... $NAME keeps a value
   repeat N { STEPS }, if PATH [OP VALUE] { STEPS } [else { STEPS }], while PATH [OP VALUE] [--max N] { STEPS }
   shot [FILE] [--view NAME | --eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME,..]     prints the path.
-       [--around PATH | --crop X,Y,W,H] [--zoom N]     only this part of it, large and sharp
+       [--around PATH | --crop X,Y,W,H] [--zoom N] [--fine N]     only this part of it, large and sharp
   passes [FILE] ..                   what a picture is made of, normals, light, overdraw, and what is wrong with it
   sheet VIEW,VIEW | A.png B.png ..   views, orbit: four sides, pictures that exist; effect:, prefab:NAME alone
   film { STEPS } [FILE] [--around PATH | --whole] [--frames N | --every K | --at TICK,..]     play them: one strip
@@ -283,7 +283,7 @@ if PATH [OP VALUE] { STEPS } [else { STEPS }] | while PATH [OP VALUE] [--max N] 
   A rule of the game belongs in its code, and a plan to play it in `Game::playtest`."),
     ("shot", "\
 shot [FILE] [--view V] [--eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME,..]
-     [--around PATH | --crop X,Y,W,H] [--zoom N]
+     [--around PATH | --crop X,Y,W,H] [--zoom N] [--fine N]
   Draws the present state and prints the path of the PNG, .x/shots/t<TICK>.png without a FILE. `shot before` is
   .x/shots/before.png, and a FILE with an ending or a folder is what it says, also for `film` and `sheet`. A view
   is a place to look from: `front`, `iso`, `top`, `all`, the name of an entity, `plan` for the rooms around the
@@ -292,7 +292,10 @@ shot [FILE] [--view V] [--eye X,Y,Z --target X,Y,Z] [--size WxH] [--overlay NAME
   draws on top what is else invisible, such as `physics` or `names`.
   A part of the picture is drawn anew as large as it is useful, or N times, and not blown up: `--around hero` is
   an entity with all that hangs on it, `--crop 400,200,320,180` a rectangle in the pixels of the whole picture, as
-  `inspect` gives them in `rect`. Behind the path is the size, and about how many tokens it costs to look at it."),
+  `inspect` gives them in `rect`. Behind the path is the size, and about how many tokens it costs to look at it.
+  --fine 16 is for one picture to show, not to work with: the mean of 16 pictures of the same moment, up to 64,
+  each a part of a pixel beside the others, so that no edge has steps. It takes 16 times as long, and goes well
+  with `--size 3840x2160`. Only for games in space, and not with `--pass` or in a `sheet`."),
     ("passes", "\
 passes [FILE] [--view V] [--around PATH | --crop X,Y,W,H] [--size WxH]     all ten on one sheet
 shot [FILE] --pass NAME ..     sheet VIEW,.. --pass NAME,NAME     only these

@@ -64,6 +64,8 @@ pub struct Picture {
     pub crop: Option<[f64; 4]>,
     /// So many times as large as in that picture. Without one a part is as large as it is useful.
     pub zoom: Option<f64>,
+    /// The mean of so many pictures of the same moment, each a part of a pixel beside the others.
+    pub fine: Option<u32>,
 }
 
 /// Something a player does with a keyboard or a pointer.
@@ -158,7 +160,11 @@ fn shot(request: &Request, game: &mut impl RenderSide) -> Result<Value> {
         _ if crop.is_null() => None,
         _ => return Err(Fault::new(format!("`crop` is a list of left, top, width and height, not {crop}"))),
     };
-    draw(&file, |new| game.picture(new, &Picture { size, view, overlays, around, crop, zoom }))
+    let fine = &request.args()["fine"];
+    let wrong = || Fault::new(format!("`fine` is a number of pictures, not {fine}")).fix("such as 16");
+    let count = || fine.as_u64().and_then(|count| u32::try_from(count).ok()).ok_or_else(wrong);
+    let fine = (!fine.is_null()).then(count).transpose()?;
+    draw(&file, |new| game.picture(new, &Picture { size, view, overlays, around, crop, zoom, fine }))
 }
 
 /// Let the game write a new file and then give it the name of the old one. A

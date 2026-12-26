@@ -3,10 +3,10 @@ use crate::library::Library;
 use crate::look::{Detail, Mood, Sky, Tone};
 use crate::skies::{Light, Skies, brightness};
 use crate::view::Eye;
-use agentengine_core::{Aabb, Color, Transform3D, Vec3, Vec4};
+use agentengine_core::{Aabb, Color, Fault, Tick, Transform3D, Vec3, Vec4};
 use agentengine_render::library::{Grade, GradientSky};
 use agentengine_render::{
-    Directional, Environment, Fog, Material, Occlusion, OcclusionQuality, Range, Shadows, Texture, params,
+    Bloom, Directional, Environment, Fog, Material, Occlusion, OcclusionQuality, Range, Shadows, Texture, params,
 };
 
 params! {
@@ -40,6 +40,9 @@ params! {
         next_picture: Texture = white,
     }
 }
+
+/// The part of all light that a `bloom` of 1 spreads.
+const SPREADS: f32 = 0.5;
 
 /// Texels along a side of the cube in which metal mirrors a picture.
 const MIRROR: u32 = 256;
@@ -217,6 +220,10 @@ impl Sky {
             saturation: mix(from.saturation, to.saturation),
             glow: Some(mix(from.glow.unwrap_or(own.glow), to.glow.unwrap_or(later.glow))),
             halo: mix(from.halo, to.halo),
+            bloom: mix(from.bloom, to.bloom),
+            halation: mix(from.halation, to.halation),
+            grain: mix(from.grain, to.grain),
+            lut: near.lut.clone(),
             contrast: Some(mix(from.contrast.unwrap_or(own.contrast), to.contrast.unwrap_or(later.contrast))),
             vignette: Some(mix(from.vignette.unwrap_or(own.vignette), to.vignette.unwrap_or(later.vignette))),
             tint_dark: tint(from.tint_dark, to.tint_dark),
@@ -237,6 +244,24 @@ fn curve(tone: Tone) -> agentengine_render::Tone {
     match tone {
         Tone::Agx => agentengine_render::Tone::Agx,
         Tone::Neutral => agentengine_render::Tone::Neutral,
+        Tone::Log => agentengine_render::Tone::Log,
+    }
+}
+
+/// What this sky says without a use.
+fn idle(sky: &Sky) -> Option<Fault> {
+    let named = [("bloom", sky.bloom > 0.), ("halation", sky.halation > 0.), ("grain", sky.grain > 0.)];
+    let named = named.into_iter().chain([("lut", sky.lut.is_some())]).find(|(_, is_there)| *is_there);
+    match (sky.tone, named) {
+        (None, Some((name, _))) => Some(
+            Fault::new(format!("`{name}` of the `Sky` does nothing without a `tone`"))
+                .fix("write `tone = \"agx\"` or `tone = \"neutral\"` beside it"),
+        ),
+        (Some(Tone::Log), _) if sky.lut.is_none() => Some(
+            Fault::new("`tone = \"log\"` of the `Sky` is no picture without a `lut` that brings a curve")
+                .fix("name a `.cube` for ACEScct in `lut`, or write `tone = \"agx\"`"),
+        ),
+        _ => None,
     }
 }
 
@@ -270,6 +295,8 @@ pub struct Weather {
     cut: Material,
     /// What they were last set to.
     known: Option<Sky>,
+    /// The version of the files and the grain that `grade` has.
+    film: (u32, u64),
     /// Made when a scene has one.
     picture: Option<Material>,
     skies: Skies,
@@ -285,6 +312,7 @@ impl Default for Weather {
             plain: Material::new(Grade::default()),
             cut: Material::new(Grade::default()),
             known: None,
+            film: (0, 0),
             picture: None,
             skies: Skies::default(),
         }
@@ -323,10 +351,21 @@ impl Weather {
         if self.cut.set(Grade { part, ..grade }).is_ok() {
             lit.environment.lens = Some(self.cut.clone());
         }
+        if let Some(bloom) = &mut lit.environment.bloom {
+            bloom.part = part.w;
+        }
     }
 
     /// `bounds` are those of the scene. They say how far shadows have to reach.
-    pub fn light(&mut self, sky: &Sky, eye: &Eye, bounds: Option<Aabb>, fine: bool, library: &Library) -> Lit {
+    pub fn light(
+        &mut self,
+        sky: &Sky,
+        eye: &Eye,
+        bounds: Option<Aabb>,
+        fine: bool,
+        tick: Tick,
+        library: &Library,
+    ) -> Lit {
         let mut own = numbers(sky.mood);
         let seen = self.seen(sky, library);
         let mut sun = towards(sky.sun.unwrap_or(own.sun));
@@ -343,8 +382,12 @@ impl Weather {
         }
         own.light = sky.sun_color.unwrap_or(own.light);
         let horizon = sky.color.unwrap_or(own.horizon);
-        if self.known.as_ref() != Some(sky) {
+        // A number that a material can hold exactly.
+        let film = (library.version(), if sky.grain > 0. { tick.0 % 65_536 } else { 0 });
+        let changed = self.known.as_ref() != Some(sky);
+        if changed {
             self.known = Some(sky.clone());
+            idle(sky).into_iter().for_each(|fault| library.fault(fault));
             let [top, ground] = own.sky.unwrap_or([own.horizon; 2]);
             // A color of the game replaces the horizon and tints the rest.
             let tint = |c: Color| sky.color.map_or(c, |wanted| blend(c, wanted, own.horizon));
@@ -360,7 +403,13 @@ impl Weather {
             let set = set.and_then(|()| {
                 self.stars.set(Stars { sun_color: own.light * f64::from(sky.sun_energy), sun, sun_radius: 0.02 })
             });
-            let set = set.and_then(|()| self.studio.set(Studio { background: horizon, sun }));
+            // They have the types that they were made with.
+            let _ = set.and_then(|()| self.studio.set(Studio { background: horizon, sun }));
+        }
+        if changed || self.film != film {
+            self.film = film;
+            let lut = sky.lut.as_ref().filter(|_| sky.tone.is_some()).and_then(|file| library.lut(file));
+            let (lut, lut_size) = lut.unwrap_or((Texture::White, 0.));
             let grade = Grade {
                 // The range has it if there is a curve.
                 exposure: if sky.tone.is_some() { 0. } else { sky.exposure },
@@ -372,10 +421,13 @@ impl Weather {
                 dark: sky.tint_dark.map_or(Color::WHITE, even),
                 bright: sky.tint_bright.map_or(Color::WHITE, even),
                 halo: sky.halo,
+                grain: sky.grain.clamp(0., 1.),
+                tick: film.1 as f32,
+                lut,
+                lut_size,
                 ..Grade::default()
             };
-            // They have the types that they were made with.
-            let _ = set.and_then(|()| self.grade.set(grade));
+            let _ = self.grade.set(grade);
         }
         // From the eye to the furthest thing, in steps, so that the shadows do not crawl while it moves.
         let far =
@@ -443,6 +495,11 @@ impl Weather {
                     Some(tone) => Range::Scene { tone: curve(tone), exposure: sky.exposure },
                 },
                 halo: sky.halo > 0.,
+                bloom: (sky.bloom > 0. || sky.halation > 0.).then(|| Bloom {
+                    strength: sky.bloom.clamp(0., 1.) * SPREADS,
+                    halation: sky.halation.clamp(0., 1.),
+                    part: 1.,
+                }),
                 ..Environment::default()
             },
             contact,
@@ -560,14 +617,26 @@ mod tests {
         }
     }
 
+    #[test]
+    fn what_a_sky_says_in_vain_is_told() {
+        let told = |sky: Sky| idle(&sky).map(|fault| fault.cause);
+        let toned = Sky { bloom: 0.3, halation: 1., grain: 0.1, tone: Some(Tone::Agx), ..Sky::default() };
+        assert_eq!((told(Sky::default()), told(toned.clone())), (None, None));
+        assert!(told(Sky { tone: None, bloom: 0., halation: 0., ..toned.clone() }).unwrap().contains("`grain`"));
+        assert!(told(Sky { tone: None, ..toned.clone() }).unwrap().contains("`bloom`"));
+        assert!(told(Sky { tone: Some(Tone::Log), ..toned.clone() }).unwrap().contains("`lut`"));
+        assert_eq!(told(Sky { tone: Some(Tone::Log), lut: Some("aces.cube".into()), ..toned }), None);
+    }
+
     /// The lens must not make it brighter a second time.
     #[test]
     fn with_a_tone_the_exposure_comes_before_the_curve() {
         let eye = Eye::looking(Vec3::new(0., 2., 8.), Vec3::ZERO, Default::default());
         let exposures = |tone| {
             let sky = Sky { exposure: 1.5, tone, ..Sky::new(Mood::Day) };
-            let environment =
-                Weather::default().light(&sky, &eye, None, true, &Library::new(Default::default())).environment;
+            let environment = Weather::default()
+                .light(&sky, &eye, None, true, Tick(0), &Library::new(Default::default()))
+                .environment;
             let lens = environment.lens.as_ref().and_then(|lens| lens.fields().into_iter().find(|f| f.0 == "exposure"));
             (environment.range, format!("{:?}", lens.map(|field| field.1)))
         };

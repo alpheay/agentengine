@@ -227,9 +227,14 @@ fn metres(distance: f32) -> String {
 
 impl Painter {
     /// Draw a picture, and then what it is made of. Without `through` only the solid surfaces.
-    fn measure(&mut self, view: &View, asked: Asked) -> Result<Values> {
+    fn measure(&mut self, kept: &Kept, asked: Asked) -> Result<Values> {
         let renderer = self.renderer.as_ref().ok_or_else(|| Fault::new("no picture was drawn"))?;
-        self.passes.get_or_insert_with(Passes::default).take(&self.gpu, renderer, view, asked)
+        let passes = self.passes.get_or_insert_with(Passes::default);
+        let mut values = passes.take(&self.gpu, renderer, &kept.view, asked)?;
+        if let Some((corner, size)) = kept.keep {
+            values.cut(corner, size);
+        }
+        Ok(values)
     }
 
     /// The same picture with something drawn over it.
@@ -270,17 +275,23 @@ struct Kept {
     /// Where the caption goes, and how large it is.
     caption: (Vec2, f32),
     size: [u32; 2],
+    /// More was drawn, and this is where the picture begins in it.
+    keep: Option<([u32; 2], [u32; 2])>,
 }
 impl Kept {
     fn of(picture: &Composed) -> Option<Self> {
         let (eye, lit) = (picture.eye?, picture.lit.as_ref()?);
         let view = View { projection: picture.projection(&eye), ..seen(&eye, lit, picture.time, Target::Window) };
         let marks = cut(&mut picture.canvas.clone(), picture.own);
-        let (corner, size) = (picture.whole.map_or([0; 2], |(_, corner)| corner), picture.size);
+        let seen = Seen::of(picture)?;
+        let (corner, size) = (seen.whole.map_or([0; 2], |(_, corner)| corner), picture.kept());
         let unit = (f64::from(size[1]) / 720.).clamp(0.6, 3.) as f32;
         let at = Vec2::new(corner[0] as f32 + 10. * unit, (corner[1] + size[1]) as f32 - 10. * unit);
-        let seen = Seen::of(picture)?;
-        Some(Self { view, seen, marks, place: picture.place, caption: (at, 15. * unit.max(1.)), size })
+        let mut place = picture.place;
+        if let Some(([x, y], _)) = picture.keep {
+            place.origin -= Vec2::new(x as f32, y as f32);
+        }
+        Some(Self { view, seen, marks, place, caption: (at, 15. * unit.max(1.)), size, keep: picture.keep })
     }
 }
 
@@ -296,7 +307,7 @@ impl<G: Game> Host<G> {
         let picture = self.compose(shot)?;
         let kept = Kept::of(&picture).ok_or_else(|| Fault::new(FLAT))?;
         self.paint(picture)?;
-        let values = self.painter()?.measure(&kept.view, Asked { through: false, ..asked })?;
+        let values = self.painter()?.measure(&kept, Asked { through: false, ..asked })?;
         Ok(Measured::new(values, &kept.seen, &self.composer.stage))
     }
 
@@ -331,12 +342,12 @@ impl<G: Game> Host<G> {
                 triangles: has(Pass::Wireframe),
                 through: true,
             };
-            values = self.painter()?.measure(&kept.view, asked)?;
+            values = self.painter()?.measure(&kept, asked)?;
         }
         let mut findings = Vec::new();
         if passes.iter().any(|pass| pass.is_judged()) {
             let asked = Asked { surface: true, light: has(Pass::Lighting), ..Asked::default() };
-            let mut solid = self.painter()?.measure(&kept.view, asked)?;
+            let mut solid = self.painter()?.measure(&kept, asked)?;
             solid.layers.clone_from(&values.layers);
             let measured = Measured::new(solid, &kept.seen, &self.composer.stage);
             if let Some(world) = self.session.world() {
@@ -405,6 +416,9 @@ impl<G: Game> Host<G> {
     /// Writes one picture with all passes of all views, and tells what is wrong in them.
     pub(crate) fn passes_verb(&mut self, args: &Value) -> Result<Value> {
         const NAMES: [&str; 9] = ["file", "views", "view", "passes", "overlays", "around", "crop", "zoom", "size"];
+        if !args["fine"].is_null() {
+            return Err(Fault::new("only a `shot` of the picture itself has `--fine`").fix("take that one alone"));
+        }
         known(args, "passes", &NAMES)?;
         let file = args["file"].as_str().ok_or_else(|| Fault::new("`passes` needs a `file` to write"))?;
         let texts = |key: &str| -> Vec<String> {

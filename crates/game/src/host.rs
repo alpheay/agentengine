@@ -1,5 +1,6 @@
 //! A session with everything around it that can show it. The window, the socket and the tests share it.
 use crate::alone::Alone;
+use crate::fine;
 use crate::game::{Game, Mouse};
 use crate::inspect::inspect;
 use crate::menu::{Menu, act_of};
@@ -224,15 +225,31 @@ impl<G: Game> Host<G> {
     /// Take a picture and bring it into main memory.
     pub fn take(&mut self, shot: &Shot) -> Result<Pixels> {
         if let Sight::Alone(what) = &shot.sight {
+            if shot.fine != 1 {
+                return Err(
+                    Fault::new(format!("`{what}` alone has no `--fine`")).fix("take it larger: `--size 1920x1080`")
+                );
+            }
             let count = what.count() as u32;
             let (columns, rows) = (count.min(4), count.div_ceil(4));
             let size = [(shot.size[0] / columns).max(1), (shot.size[1] / rows).max(1)];
             self.session.look_at_files();
             return Pixels::contact_sheet(&self.alone(what, size)?, columns);
         }
+        if shot.fine == 1 {
+            self.take_shifted(shot, [0.; 2])
+        } else {
+            fine::mean(shot.fine, |by| self.take_shifted(shot, by))
+        }
+    }
+    fn take_shifted(&mut self, shot: &Shot, shift: [f64; 2]) -> Result<Pixels> {
         let began = Instant::now();
         let mut picture = self.compose(shot)?;
-        let (composed, size) = (began.elapsed(), picture.size);
+        if shot.fine > 1 && picture.eye.is_none() {
+            return Err(Fault::new("a flat game is as sharp as it gets").fix("leave out `--fine`"));
+        }
+        picture.shift = shift;
+        let (composed, size) = (began.elapsed(), picture.kept());
         self.tell(std::mem::take(&mut picture.faults));
         if shot.sight == Sight::Game && !shot.bare && shot.part.is_none() {
             (self.session.controls.eye, self.session.controls.flat) = (picture.eye, picture.flat);
@@ -253,7 +270,7 @@ impl<G: Game> Host<G> {
     fn take_later(&mut self, shot: &Shot) -> Result<saves::Coming> {
         let mut picture = self.compose(shot)?;
         self.tell(std::mem::take(&mut picture.faults));
-        let [width, height] = picture.size;
+        let [width, height] = picture.kept();
         let coming = self.develop_ahead(picture)?;
         let faults = self.composer.library.take_faults();
         self.tell(faults);
@@ -278,7 +295,7 @@ impl<G: Game> Host<G> {
     /// Draw what was described before, and bring it into main memory.
     pub fn develop(&mut self, picture: Composed) -> Result<Pixels> {
         crate::works();
-        let size = picture.size;
+        let size = picture.kept();
         self.painter()?;
         let Graphics::Open(painter) = &mut self.graphics else { return Err(Fault::new("there is no graphics card")) };
         let painted = painter.paint(picture, &mut self.composer, self.session.live(), false)?;

@@ -71,6 +71,8 @@ pub struct Frame {
     pub exposure: f32,
     pub tone: u32,
     pub rest: [f32; 2],
+    pub bloom: [f32; 3],
+    pub last: f32,
 }
 
 #[derive(Clone, Copy, Pod, Zeroable, Default)]

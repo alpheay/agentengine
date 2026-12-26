@@ -1,6 +1,7 @@
 //! One frame: shadows, the sky's reflection, the solid scene, the transparent
 //! scene, then the lens.
 mod batch;
+mod bloom;
 mod device;
 pub use device::{Preload, Renderer};
 mod guest;
@@ -257,6 +258,7 @@ struct ScenePass {
     /// For `blur_groups` and `lens_group`.
     blur_layouts: [BindGroupLayout; 2],
     halo: Option<halo::Halo>,
+    bloom: Option<bloom::Levels>,
     reflection: Option<Reflection>,
     occlusion: Option<Arc<occlusion::Tools>>,
     shade: Option<occlusion::Shade>,
@@ -675,6 +677,7 @@ impl ScenePass {
             reflection,
             blur_layouts: [layouts.blur.clone(), layouts.early.clone()],
             halo: None,
+            bloom: None,
             occlusion: cache.programs.occlusion.clone(),
             shade: None,
             white,
@@ -876,6 +879,7 @@ impl ScenePass {
         time: f32,
         guest: Option<&mut dyn Guest>,
         merge: Option<&halves::Merge>,
+        bloom: Option<&Arc<bloom::Tools>>,
     ) -> Result<Stats> {
         camera.check()?;
         self.world.directional(gpu, &camera.environment);
@@ -888,7 +892,8 @@ impl ScenePass {
             None => self.world.choose(gpu, view),
         }
         self.world.range(view.pose.origin);
-        let ([main, near, far], [a, b]) = self.uniforms(view, time);
+        let ([mut main, near, far], [a, b]) = self.uniforms(view, time);
+        main.bloom = self.bloom(gpu, camera.environment.spread().zip(bloom));
         let mut frames = [main, near, far, main];
         let mut casters = [a, b, vec![]];
         if let Some((pose, l)) = self.batch.spot() {
@@ -927,7 +932,7 @@ impl ScenePass {
             }
         }
         self.shade(gpu, camera.environment.occlusion, &frames[0]);
-        self.halo(gpu, camera.environment.halo);
+        self.halo(gpu, camera.environment.halo && self.bloom.is_none());
         let mut plan = self.world.plan(&self.materials, view, &casters, self.width);
         if let Some(name) = &self.general
             && let Some(base) = self.materials.kinds.iter().position(|k| k.name == *name)
@@ -1158,7 +1163,8 @@ impl ScenePass {
             self.over(graph, plan, visit, merge);
         }
         for (view, group) in self.screen[1..].iter().zip(&self.blur_groups) {
-            if self.skips("blur") {
+            // Bloom takes the place of the glow, which this is for.
+            if self.bloom.is_some() || self.skips("blur") {
                 break;
             }
             let mut pass = graph.render("blur", &[Some(target(view, LoadOp::Clear(Color::BLACK)))], None);
@@ -1167,6 +1173,7 @@ impl ScenePass {
             pass.draw(0..3, 0..1);
         }
         self.shine(graph);
+        self.spread(graph);
         let finished = self.output();
         let output = self.smooth.as_ref().filter(|_| !self.skips("smoothing")).map_or(&finished, |s| &s.picture);
         self.lens(graph, output);
@@ -1184,8 +1191,9 @@ impl ScenePass {
             return;
         }
         let kind = post.and_then(|m| Some(self.materials.bound[m].as_ref()?.kind));
-        let early = kind.and_then(|k| self.early(k));
-        let screen = self.halo.as_ref().map_or(&self.screen_group, |halo| &halo.lens);
+        let early = kind.and_then(|k| self.early(k)).filter(|_| self.bloom.is_none());
+        let bloom = self.bloom.as_ref().map(|bloom| &bloom.lens);
+        let screen = bloom.or(self.halo.as_ref().map(|halo| &halo.lens)).unwrap_or(&self.screen_group);
         let draw = |pass: &mut RenderPass, pipeline, (group, row): (_, &[u32]), picture| {
             pass.set_pipeline(pipeline);
             pass.set_bind_group(0, &self.frame_groups[0], &[]);
@@ -1271,8 +1279,12 @@ impl ScenePass {
     /// Everything `skip` understands in this scene.
     pub fn costs(&self) -> Vec<String> {
         let passes = ["all", "second pass", "solid", "transparent", "shadow", "reflection", "blur"].map(str::to_owned);
-        let own =
-            [("occlusion", self.shade.is_some()), ("smoothing", self.smooth.is_some()), ("halo", self.halo.is_some())];
+        let own = [
+            ("occlusion", self.shade.is_some()),
+            ("smoothing", self.smooth.is_some()),
+            ("halo", self.halo.is_some()),
+            ("bloom", self.bloom.is_some()),
+        ];
         let own = own.into_iter().filter(|(_, is_used)| *is_used).map(|(name, _)| name.to_owned());
         let kinds = self.materials.kinds.iter().map(|k| k.name.clone());
         let mut names: Vec<_> = passes.into_iter().chain(own).chain(kinds).collect();

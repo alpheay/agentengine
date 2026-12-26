@@ -140,7 +140,7 @@ pub enum Action {
         size: Value,
         view: Value,
         overlays: Vec<String>,
-        /// Which part of it, and how large: `around`, `crop` and `zoom`.
+        /// Which part of it, how large and how finely: `around`, `crop`, `zoom` and `fine`.
         part: Map<String, Value>,
         /// What it is made of, instead of the picture itself.
         passes: Vec<String>,
@@ -1098,6 +1098,7 @@ mod tests {
             |text: &str| if let Ok(Action::Shot { part, .. }) = one(text) { Value::from(part) } else { json!(null) };
         assert_eq!(part("shot --around player/head --zoom 3"), json!({"around": "player/head", "zoom": 3.0}));
         assert_eq!(part("shot --crop 40,8,320,180 a.png"), json!({"crop": [40.0, 8.0, 320.0, 180.0]}));
+        assert_eq!(part("shot --fine 16"), json!({"fine": 16}));
         let file = one("sheet a.png b.png").unwrap_err();
         assert!(file.fix.contains("agentengine sheet a.png"), "{file}");
         assert!(one("shot --crop 40,8,320").is_err() && one("shot --crop 1,2,3,4 --around player").is_err());

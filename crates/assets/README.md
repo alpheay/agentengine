@@ -5,9 +5,8 @@ changed files into a running game. It knows nothing about the game.
 
 ## Cooking
 
-`cook(&[Root], out) -> Result<Report>` brings the folder `out` up to date. The
-binary does the same: `cargo run -p agentengine-assets --bin cook -- --out FOLDER
-[--pack FILE] [[PREFIX=]FOLDER ...]`.
+`cook(&[Root], out) -> Result<Report>` brings the folder `out` up to date. The binary does the same:
+`cargo run -p agentengine-assets --bin cook -- --out FOLDER [--pack FILE] [[PREFIX=]FOLDER ...]`.
 
 | Source | Asset |
 | --- | --- |
@@ -16,6 +15,7 @@ binary does the same: `cargo run -p agentengine-assets --bin cook -- --out FOLDE
 | `.glb`, or `.gltf` with its `.bin` | `Model` |
 | `.ttf` `.otf` | `Font` |
 | `.npy`, and `.png` in the folder `heights` | `Numbers` |
+| `.cube` | `Numbers`: a 3D table of colors by blue, green and red |
 | `.toml` `.json` `.tmj` `.tsj` | `Text`: scenes, sheets, maps and other data, so that they are in the pack |
 
 An asset has the path of its source, extension included. `assets.toml` holds the exceptions: files to ignore,

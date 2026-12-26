@@ -157,7 +157,9 @@ impl<G: Game> RenderSide for Host<G> {
     }
     fn picture(&mut self, file: &mut File, picture: &Picture) -> Result<()> {
         let sight = Sight::parse_optional(picture.view.as_ref().unwrap_or(&Value::Null), self.session.world())?;
-        let shot = Shot { sight, overlays: picture.overlays.clone(), ..Shot::new(picture.size.unwrap_or(self.size)) };
+        let size = picture.size.unwrap_or(self.size);
+        let fine = picture.fine.unwrap_or(1);
+        let shot = Shot { sight, overlays: picture.overlays.clone(), fine, ..Shot::new(size) };
         let closeup = Closeup { around: picture.around.clone(), crop: picture.crop, zoom: picture.zoom };
         let shot = self.close_up(shot, &closeup)?;
         encode(&self.take(&shot)?, file)

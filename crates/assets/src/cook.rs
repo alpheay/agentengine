@@ -8,7 +8,7 @@ use crate::model::Model;
 use crate::recipe::{self, Compress, ModelSettings, RecipeFile, SoundSettings, TextureSettings};
 use crate::sources::{self, Source, Stamps, hash, stamp};
 use crate::texture::Texture;
-use crate::{font, gltf, levels, numbers, sound, store, text, texture};
+use crate::{cube, font, gltf, levels, numbers, sound, store, text, texture};
 use agentengine_core::{Fault, Result, jobs};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -72,6 +72,8 @@ enum Recipe {
     Numbers,
     /// A grey picture as numbers from 0 to 1.
     Heights,
+    /// A table of colors as numbers.
+    Cube,
     Text,
 }
 
@@ -330,6 +332,7 @@ fn plan<'a>(files: &'a [Source], recipes: &[RecipeFile], faults: &mut Vec<Fault>
             "bin" if data.contains(&*file.name) => continue,
             "ttf" | "otf" => Recipe::Font,
             "npy" => Recipe::Numbers,
+            "cube" => Recipe::Cube,
             // Tables, what an editor exports for a sheet, and maps of Tiled.
             "toml" | "json" | "tmj" | "tsj" | "txt" | "csv" => Recipe::Text,
             _ => {
@@ -362,7 +365,7 @@ impl Job<'_> {
             Recipe::Sound(_) => Kind::Sound,
             Recipe::Model(_) => Kind::Model,
             Recipe::Font => Kind::Font,
-            Recipe::Numbers | Recipe::Heights => Kind::Numbers,
+            Recipe::Numbers | Recipe::Heights | Recipe::Cube => Kind::Numbers,
             Recipe::Text => Kind::Text,
         }
     }
@@ -452,6 +455,7 @@ impl Job<'_> {
             Recipe::Font => font::cook(first),
             Recipe::Numbers => numbers::cook(&first)?.encode(),
             Recipe::Heights => numbers::heights(&first)?.encode(),
+            Recipe::Cube => cube::cook(&first)?.encode(),
             Recipe::Text => text::cook(first),
             Recipe::Sheet { .. } => Err(Fault::new("a sheet is made from several images")),
         }
@@ -479,6 +483,7 @@ static COOKER: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
         include_str!("blob.rs"),
         include_str!("blocks.rs"),
         include_str!("cook.rs"),
+        include_str!("cube.rs"),
         include_str!("dds.rs"),
         include_str!("figure.rs"),
         include_str!("font.rs"),
