@@ -67,7 +67,7 @@ let same = srgb_to_linear(scene_color(SCREEN_UV).rgb); // The same. scene_color(
 
 ## The order of the last step
 
-`grade.wgsl` has it at its top, with the place for what may come: what spreads or hides light (the blur of a lens,
+`grade.wgsl` has it at its top, with the place for what may come: what spreads or hides light ([the blur of a lens](Focus.md),
 [bloom](Bloom.md)) comes before the curve, and what belongs to the picture (a table of colors, grain) at the end. Glow
 and halo come after the curve and look for what is bright by `glare_color()`, see above for how strong a lamp has to be.
 With bloom they rest.

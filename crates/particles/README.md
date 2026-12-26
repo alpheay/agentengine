@@ -27,7 +27,7 @@ fn step(world: &mut World, tick: u64) {
 fn load(gpu: &Gpu, renderer: &Renderer) -> Result<Particles> {
     let mut particles = Particles::new(gpu, 60)?;
     particles.set_halves(true);
-    particles.for_scene(gpu, renderer, 4)?; // `for_light` for a view with a tone, `for_air` for one with air.
+    particles.for_scene(gpu, renderer, 4)?; // `for_light` with a tone, `for_air` with air, `for_focus` with a focus.
     let geyser = "[emitters.water]\nrate = 300\nspeed = [6, 8]\nspread = 5\ngravity = 9.8\nlifetime = 1.5";
     if let Err(mistakes) = particles.read("geyser", "effects/geyser.toml", geyser) {
         mistakes.iter().for_each(|mistake| eprintln!("{mistake}"));

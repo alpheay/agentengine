@@ -435,6 +435,9 @@ impl Weather {
     /// The same light for a part of a picture, whose edges are not those that the lens darkens. `part` is where it begins
     /// and how large it is, from 0 to 1.
     pub fn cut(&self, lit: &mut Lit, part: Vec4) {
+        if let Some(focus) = &mut lit.environment.focus {
+            focus.part = part.w;
+        }
         let Some(grade) = lit.environment.lens.as_ref().and_then(Material::get::<Grade>) else { return };
         if self.cut.set(Grade { part, ..grade }).is_ok() {
             lit.environment.lens = Some(self.cut.clone());

@@ -53,8 +53,9 @@ F1 has [sliders](../../docs/Tuning.md) for all values. `cargo run -- --export di
 - `mesh`, `material`, `light`, `sky`, `camera`, flat `shape2`, `sprite`, `text2`, `tilemap`, `light2`, `camera2`. A
   model keeps its own materials. `material = "oak"` is `assets/materials/oak.toml`. More than 8 lamps: `sky.lamps`.
 - [Surfaces](Surfaces.md): skies, colors, materials, `sway`, `water`. `describe land`: `terrain`, `grass`, `decal`.
-- `camera.lens = 35`, in millimetres, or `fov`. `shot --frame NAME` finds a place for it. `rig = { kind = "behind", target
-  = "player" }` follows and stays out of walls, `rig.frame = "full"` finds how far away: `describe rig` has all kinds.
+- `camera.lens = 35`, in millimetres, or `fov`. `focus = "player"` and `aperture = 2.8` blur the rest. `shot --frame NAME`
+  finds a place for it. `rig = { kind = "behind", target = "player" }` follows and stays out of walls, `rig.frame =
+  "full"` finds how far away: `describe rig` has all kinds.
 - `solid = {}` is a collider in the form of what is drawn. `body`, `character`, `joint` need `step.physics` or `physics2`.
 - A `walker` with a goal needs `step.navigate` before that, or `step.navigate2` in a flat world seen from above. It goes
   around whatever is solid, and around bodies that move. `link = { to = [0, 3, -1] }` is a ladder, a jump or a door, and

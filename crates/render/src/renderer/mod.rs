@@ -5,6 +5,7 @@ mod batch;
 mod bloom;
 mod device;
 pub use device::{Preload, Renderer};
+mod focus;
 mod guest;
 mod halves;
 pub use guest::{Area, Guest, GuestLayouts, Offer, Offers, Sight};
@@ -263,6 +264,7 @@ struct ScenePass {
     blur_layouts: [BindGroupLayout; 2],
     halo: Option<halo::Halo>,
     bloom: Option<bloom::Levels>,
+    focus: Option<focus::Blur>,
     reflection: Option<Reflection>,
     occlusion: Option<Arc<occlusion::Tools>>,
     shade: Option<occlusion::Shade>,
@@ -681,6 +683,7 @@ impl ScenePass {
             blur_layouts: [layouts.blur.clone(), layouts.early.clone()],
             halo: None,
             bloom: None,
+            focus: None,
             occlusion: cache.programs.occlusion.clone(),
             shade: None,
             white,
@@ -895,6 +898,7 @@ impl ScenePass {
         mut guest: Option<&mut dyn Guest>,
         merge: Option<&halves::Merge>,
         bloom: Option<&Arc<bloom::Tools>>,
+        focus: Option<focus::Wanted>,
     ) -> Result<Stats> {
         camera.check()?;
         self.world.directional(gpu, &camera.environment);
@@ -909,6 +913,7 @@ impl ScenePass {
         self.world.range(view.pose.origin);
         let ([mut main, near, far], [a, b]) = self.uniforms(view, time);
         main.bloom = self.bloom(gpu, camera.environment.spread().zip(bloom));
+        self.focus(gpu, view, camera.environment.focus.as_ref().zip(focus));
         let mut frames = [main, near, far, main];
         let mut casters = [a, b, vec![]];
         let mut range = 0.;
@@ -945,7 +950,8 @@ impl ScenePass {
         lights.append(&mut lamps.smoke);
         self.smoke_maps(gpu, &lights, &mut frames[0]);
         {
-            let half = Frame { pixel: frames[0].pixel.map(|p| p * 2.0), ..frames[0] };
+            let pixel = frames[0].pixel.map(|p| p * 2.0);
+            let half = Frame { pixel, shown: focus::SHOWN, ..frames[0] };
             let size = BufferSize::new(self.frames.size()).expect("five frames");
             let mut upload = gpu
                 .queue
@@ -1011,6 +1017,7 @@ impl ScenePass {
         }
         let halves = merge.is_some() && !self.exact;
         let visit = guest::Visit::new(self, guest, gpu, graph, view, frames[0].clip, &plan, halves, lights)?;
+        self.focus_on(gpu, &plan, &visit);
         if let Some(merge) = merge {
             self.make_halves(gpu, merge, &visit.steps)?;
         }
@@ -1178,7 +1185,8 @@ impl ScenePass {
                     ..target(&self.color, LoadOp::Load)
                 }
             };
-            let depth = depth(&self.depth, LoadOp::Clear(0.0), store);
+            let kept = if self.focus.is_some() { StoreOp::Store } else { store };
+            let depth = depth(&self.depth, LoadOp::Clear(0.0), kept);
             let mut pass = graph.render("solid", &[Some(attachment)], Some(depth));
             self.shared(&mut pass);
             pass.set_bind_group(3, &self.early_group, &[]);
@@ -1193,6 +1201,7 @@ impl ScenePass {
         if apart {
             self.over(graph, plan, visit, merge);
         }
+        self.blur_by_distance(graph, plan, visit);
         for (view, group) in self.screen[1..].iter().zip(&self.blur_groups) {
             // Bloom takes the place of the glow, which this is for.
             if self.bloom.is_some() || self.skips("blur") {
@@ -1286,7 +1295,8 @@ impl ScenePass {
                     ..target(&self.color, LoadOp::Load)
                 }
             };
-            let depth = depth(&self.depth, LoadOp::Load, StoreOp::Discard);
+            let kept = if self.focus.is_some() { StoreOp::Store } else { StoreOp::Discard };
+            let depth = depth(&self.depth, LoadOp::Load, kept);
             let mut pass = graph.render("transparent", &[Some(attachment)], Some(depth));
             self.shared(&mut pass);
             pass.set_bind_group(3, &self.behind_group, &[]);
@@ -1317,6 +1327,7 @@ impl ScenePass {
             ("halo", self.halo.is_some()),
             ("bloom", self.bloom.is_some()),
             ("smoke", self.smoke.sun.is_some() || self.smoke.lamps.is_some()),
+            ("focus", self.focus.is_some()),
         ];
         let own = own.into_iter().filter(|(_, is_used)| *is_used).map(|(name, _)| name.to_owned());
         let kinds = self.materials.kinds.iter().map(|k| k.name.clone());

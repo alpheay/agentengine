@@ -26,7 +26,7 @@ struct SurfaceLight {
 }
 
 // Not 0 in the pipelines of `passes.rs`, which ask for what is known of a surface and not for its color. They add 2 for
-// one that is seen from both sides, and 4 for one that lets something through.
+// one that is seen from both sides, 4 for one that lets something through, and 8 for one that only adds light.
 override SURFACE_PASS: u32 = 0u;
 
 // The value that `frame.shown` names. Its alpha has the bits of `look` in `passes.rs`, or how much is not let through.
@@ -37,7 +37,13 @@ fn surface_value(s: SurfaceLight) -> vec4f {
         case 2u: { value = vec3f(s.roughness, s.metallic, s.occlusion); }
         case 3u: { value = s.diffuse; }
         case 4u: { value = vec3f(1.0); }
+        case 5u: { value = vec3f(FRAGCOORD.z, 1.0, 0.0); }
         default: {}
+    }
+    if (SURFACE_PASS & 8u) != 0u {
+        // It covers what is behind it as far as it outshines that.
+        let bright = shown_color(light_to_scene(s.color));
+        return vec4f(value, saturate(s.alpha * max(max(bright.r, bright.g), bright.b)));
     }
     if (SURFACE_PASS & 4u) != 0u {
         return vec4f(value, s.alpha);

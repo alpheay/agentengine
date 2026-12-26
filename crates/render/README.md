@@ -96,4 +96,4 @@ fragment shader. Measure again after adding interpolated values. See [assembly p
 Run `cargo test -p agentengine-render` or just `cargo test -p agentengine-render --test scene` without a graphics card.
 
 See [Drawing](Drawing.md) for Renderer, targets, views and readback, [Models and figures](Figures.md), [Edges](Edges.md),
-[Tone](Tone.md) for light above white, [Bloom](Bloom.md) for how it spreads, and [Air](Air.md) for mist and beams.
+[Tone](Tone.md) for light above white, [Bloom](Bloom.md), [Focus](Focus.md) for a lens that blurs, and [Air](Air.md).

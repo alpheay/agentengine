@@ -98,13 +98,6 @@ impl Pipelines {
             self.made.retain(|key, _| key.1.starts_with("flat") || key.1 == SHADOW);
         }
         let Some((layouts, hard, soft)) = &self.scene else { return Ok(()) };
-        let depth = |solid: bool| DepthStencilState {
-            format: Renderer::GUEST_DEPTH,
-            depth_write_enabled: Some(solid),
-            depth_compare: Some(CompareFunction::GreaterEqual),
-            stencil: Default::default(),
-            bias: Default::default(),
-        };
         let mut wanted = Vec::new();
         for format in Renderer::guest_formats(holds.light) {
             for look in LOOKS {
@@ -120,7 +113,7 @@ impl Pipelines {
                 groups.push(Some(&layouts.scene));
             }
             let module = if look.soft { soft } else { hard };
-            pipeline(gpu, module, &groups, *look, *format, *samples, Some(depth(look.solid)), holds)
+            pipeline(gpu, module, &groups, *look, *format, *samples, Some(tested(look.solid)), holds)
         });
         for ((key, _), pipeline) in wanted.into_iter().zip(made) {
             self.made.insert(key, pipeline?);
@@ -136,6 +129,38 @@ impl Pipelines {
         let groups = [&layouts.frame, &self.layout, &layouts.light, &layouts.scene].map(Some);
         let made = pipeline(gpu, &module, &groups, BIG, Renderer::GUEST_HALF, 1, None, holds)?;
         self.made.insert((BIG, name, 1), made);
+        Ok(())
+    }
+    /// What tells the depth of particles to a lens that blurs by distance.
+    pub fn for_depth(&mut self, gpu: &Gpu) -> Result<()> {
+        let Some((layouts, ..)) = self.scene.as_ref().filter(|_| !self.has(DEPTH, 1)) else { return Ok(()) };
+        let module = |files: &'static [&'static str]| module(gpu, "depth of particles", files);
+        let hard = module(&["draw.wgsl", "eye.wgsl", "scene.wgsl", "hard.wgsl"])?;
+        let soft = module(&["draw.wgsl", "eye.wgsl", "scene.wgsl", "near.wgsl", "half.wgsl"])?;
+        let looks: Vec<_> = LOOKS.into_iter().filter(|look| !look.solid).collect();
+        let made = jobs::map(&looks, |look| {
+            let mut groups = vec![Some(&layouts.frame), Some(&self.layout), Some(&layouts.light)];
+            groups.extend(look.soft.then_some(Some(&layouts.scene)));
+            let target = ColorTargetState {
+                format: Renderer::GUEST_DEPTHS,
+                blend: Some(BlendState::ALPHA_BLENDING),
+                write_mask: ColorWrites::ALL,
+            };
+            let module = if look.soft { &soft } else { &hard };
+            pipeline_into(
+                gpu,
+                module,
+                &groups,
+                *look,
+                ("fs_depth", &[Some(target)]),
+                1,
+                Some(tested(false)),
+                Holds::default(),
+            )
+        });
+        for (look, pipeline) in looks.into_iter().zip(made) {
+            self.made.insert((look, DEPTH.into(), 1), pipeline?);
+        }
         Ok(())
     }
     fn flat_module(&mut self, gpu: &Gpu) -> Result<ShaderModule> {
@@ -234,6 +259,8 @@ const HALF: &str = "half";
 /// The name of the target of [`Pipelines::for_shadows`].
 pub(crate) const SHADOW: &str = "shadow";
 pub(crate) const BIG: Look = Look { shape: Shape::Quad, soft: true, solid: false };
+/// The name of the target of [`Pipelines::for_depth`].
+pub(crate) const DEPTH: &str = "depth";
 /// The name of the target of [`Pipelines::for_flat_lit`].
 pub(crate) const FLAT_LIT: &str = "flat with lamps";
 pub(crate) fn flat_name(target: &FlatTarget) -> String {
@@ -242,6 +269,17 @@ pub(crate) fn flat_name(target: &FlatTarget) -> String {
 
 /// One blend for all: a colour that is multiplied already, and how much it covers.
 const OVER: BlendState = BlendState::PREMULTIPLIED_ALPHA_BLENDING;
+
+/// Against the depth of a scene, which only solid ones change.
+fn tested(solid: bool) -> DepthStencilState {
+    DepthStencilState {
+        format: Renderer::GUEST_DEPTH,
+        depth_write_enabled: Some(solid),
+        depth_compare: Some(CompareFunction::GreaterEqual),
+        stencil: Default::default(),
+        bias: Default::default(),
+    }
+}
 
 fn pipeline(
     gpu: &Gpu,

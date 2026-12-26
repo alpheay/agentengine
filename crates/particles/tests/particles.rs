@@ -3,7 +3,7 @@ use agentengine_core::{Aabb, Basis, Fault, Result, Transform3D, Vec2, Vec3};
 use agentengine_gpu::{Graph, wgpu::*};
 use agentengine_particles::*;
 use agentengine_render::library::{Glass, Unshaded, cuboid};
-use agentengine_render::{Air, LampQuality, LampShadow, Light, Material, Node, Range, Target, Tone};
+use agentengine_render::{Air, Focus, LampQuality, LampShadow, Light, Material, Node, Range, Target, Tone};
 use agentengine_testkit::Image;
 use agentengine_world::{Entity, Transform, Transform2, World};
 use common::{Stage, difference, pixels};
@@ -823,6 +823,31 @@ fn air_shows_nothing_of_an_empty_part_of_a_flame() -> Result<()> {
         let told = format!("{range:?} {lit}: {thin:?} {middle:?} {thick:?}");
         assert!([thin, middle, thick].iter().all(|v| v[0].abs() <= 1), "{told}");
         assert!(thick.iter().all(|v| v.abs() <= 1) && thin[1] > middle[1] && middle[1] > 9, "{told}");
+    }
+    Ok(())
+}
+
+/// They write no depth, and still a lens knows how far away they are and not only what is behind them.
+#[test]
+fn a_lens_is_sharp_at_particles() -> Result<()> {
+    for (blend, half) in [("Alpha", false), ("Add", false), ("Alpha", true)] {
+        let text = format!(
+            "[emitters.a]\nburst = 1\nspeed = 0\nlifetime = 9\nsize = 1\nblend = \"{blend}\"\ncolor = \"#d0a060\"\n\
+             texture = \"square\"\nalpha = 0.9\nsoft = 0\n"
+        );
+        let (mut stage, mut particles, world, _) = setup(&text, [0.; 3])?;
+        particles.set_halves(half);
+        stage.look([0., 0., 3.], [0.; 3]);
+        stage.view.environment.range = Range::Scene { tone: Tone::Neutral, exposure: 0. };
+        stage.block([0., 0., -60.], [900., 900., 1.], [0.1, 0.1, 0.1, 1.])?;
+        particles.follow(&world, 1);
+        let plain = stage.draw(&mut particles)?;
+        let mut apart = |distance| -> Result<u64> {
+            stage.view.environment.focus = Some(Focus { distance, opening: 0.15, ..Focus::default() });
+            Ok(difference(&stage.draw(&mut particles)?, &plain))
+        };
+        let [there, near, far] = [apart(3.)?, apart(0.3)?, apart(30.)?];
+        assert!(there < 12_000 && near > 30_000 && far > 30_000, "{blend} {half}: {there} {near} {far}");
     }
     Ok(())
 }

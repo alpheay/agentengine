@@ -1,6 +1,7 @@
 //! From a session to a picture. The first half needs no graphics card, the second is all of it.
 use crate::effects::{Effects, Spray};
 use crate::figures;
+use crate::focus;
 use crate::frame::{self, Frame, Marks, fonts};
 use crate::framing::{self, Framed};
 use crate::game::{Game, Mouse};
@@ -14,7 +15,7 @@ use crate::saves;
 use crate::session::{Live, Session};
 use crate::sky::{Lit, Weather};
 use crate::sound::Ear;
-use crate::stage::{Stage, around, has_scene};
+use crate::stage::{Item, Stage, around, has_scene};
 use crate::veil::Line;
 use crate::view::{self, Eye, Sight};
 #[cfg(not(feature = "packaged"))]
@@ -112,7 +113,7 @@ pub const OVERLAYS: [&str; 8] = ["names", "bounds", "axes", "physics", "nav", "b
 pub const STAGES: [&[&str]; 2] = [&["names", "bounds"], &["physics", "nav", "bones", "lights"]];
 
 /// What is drawn around a part, compared to the height of the whole picture, when light spreads: a lamp beside the part
-/// lights it up too. What comes from further away is hardly seen.
+/// lights it up too, and what a lens blurs gets into it. What comes from further away is hardly seen.
 const AROUND: f64 = 0.125;
 /// A side is not made larger than this for it.
 const WIDEST: u32 = 4096;
@@ -557,6 +558,14 @@ impl Composer {
         if let Some(eye) = &eye {
             self.stage.look(eye, size);
         }
+        // Of the eye and of every second one. A lens that cannot be sharp at anything is sharp everywhere.
+        let focus = |eye: &Eye, items: &[Item], faults: &mut Vec<Fault>| {
+            let focus = scene.map(|world| focus::of(eye, world, &session.places, shot.weight, items)).transpose();
+            focus.map(Option::flatten).unwrap_or_else(|fault| {
+                faults.push(fault);
+                None
+            })
+        };
         let drawn = canvas.commands.iter().filter_map(|command| match command {
             Draw::Image { image, .. } => Some(image.path.to_string()),
             _ => None,
@@ -581,7 +590,8 @@ impl Composer {
                 match portrait::eye((&name, size), world, places, shot.weight, items, &self.library) {
                     Ok(eye) => {
                         let eye = portrait::follow(eye, &name, world, &session.poses, shot.weight, &self.library);
-                        let lit = portrait::light(&name, &eye, lit, &self.weather);
+                        let mut lit = portrait::light(&name, &eye, lit, &self.weather);
+                        lit.environment.focus = focus(&eye, items, &mut faults);
                         let layers = portrait::layers(&name, world, &figures);
                         seconds.push(Second { name, size, eye, lit, layers });
                     }
@@ -589,7 +599,12 @@ impl Composer {
                 }
             }
         }
-        let spreads = lit.as_ref().is_some_and(|lit| lit.environment.bloom.is_some() && sky.tone.is_some());
+        if let (Some(lit), Some(eye)) = (&mut lit, &eye) {
+            lit.environment.focus = focus(eye, &self.stage.items, &mut faults);
+        }
+        let spreads = lit.as_ref().is_some_and(|Lit { environment, .. }| {
+            environment.bloom.is_some() && sky.tone.is_some() || environment.focus.is_some()
+        });
         let drawn = shot.part.map(|part| if spreads { widened(part, size) } else { part });
         let keep = shot.part.zip(drawn).filter(|(part, drawn)| part != drawn);
         let keep = keep.map(|(part, drawn)| ([0, 1].map(|i| part.corner[i] - drawn.corner[i]), part.size));
@@ -1622,6 +1637,34 @@ mod tests {
             );
             assert_eq!(apart(None, None), 0);
         }
+    }
+
+    /// It is in the picture of its camera alone, a part of that is as blurred as the whole, and what a game draws over it
+    /// stays sharp.
+    #[test]
+    fn a_focus_blurs_the_scene_of_its_camera() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut host = at_night(folder.path());
+        let world = &mut host.session.state.game.world;
+        let (sky, camera) = (world.spawn("sky"), world.spawn("camera"));
+        world.with(sky, dark());
+        world.with(camera, Transform::at(Vec3::new(0., 1.2, 6.)));
+        let lens = Camera { aperture: 1.4, ..Camera::lens(50.) };
+        let mut seen = |focus: Option<f32>, view: &str, part: Option<Part>| {
+            let focus = focus.map(crate::Focus::At);
+            host.session.state.game.world.with(camera, Camera { focus, ..lens });
+            let sight = Sight::parse(&view.into(), host.session.world()).unwrap();
+            host.take(&Shot { part, sight, ..Shot::new([960, 540]) }).unwrap()
+        };
+        assert_eq!(seen(Some(2.), "top", None).mismatches(&seen(None, "top", None)).unwrap(), 0);
+        let whole = seen(Some(2.), "game", None);
+        assert!(whole.mismatches(&seen(None, "game", None)).unwrap() > 20_000);
+        let (corner, size) = ([500, 60], [200, 120]);
+        let part = seen(Some(2.), "game", Some(Part { corner, size, zoom: 1. }));
+        let own = whole.rgba.chunks(960 * 4).skip(60).flat_map(|row| &row[500 * 4..700 * 4]);
+        let apart: Vec<_> = part.rgba.iter().zip(own).map(|(a, b)| a.abs_diff(*b)).collect();
+        let mean = apart.iter().map(|one| f64::from(*one)).sum::<f64>() / apart.len() as f64;
+        assert!(mean < 0.6 && apart.iter().all(|one| *one < 12), "{mean} {:?}", apart.iter().max());
     }
 
     /// Whoever is behind a wall can be seen through it, the rest of the picture stays, and the shadow too.
