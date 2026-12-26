@@ -786,10 +786,11 @@ impl Painter {
                     renderer.record(&self.gpu, &mut self.graph, scene, view)?;
                     self.pass.image(&self.gpu, image.clone(), &renderer.texture(&self.gpu, target)?)?;
                 }
-                self.drawn = Some(match self.effects.scene(&self.gpu, renderer, quality.samples)? {
-                    Some(particles) => renderer.record_with(&self.gpu, &mut self.graph, scene, &view, particles)?,
-                    None => renderer.record(&self.gpu, &mut self.graph, scene, &view)?,
-                });
+                self.drawn =
+                    Some(match self.effects.scene(&self.gpu, renderer, quality.samples, view.environment.range)? {
+                        Some(particles) => renderer.record_with(&self.gpu, &mut self.graph, scene, &view, particles)?,
+                        None => renderer.record(&self.gpu, &mut self.graph, scene, &view)?,
+                    });
                 (Painted::Scene, renderer.output()?)
             }
             _ => {

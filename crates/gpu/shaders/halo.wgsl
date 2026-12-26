@@ -20,7 +20,7 @@ fn fs(@builtin(position) at: vec4f) -> @location(0) vec4f {
     var sum = vec3f(0.0);
     for (var i = 0; i < 16; i++) {
         let step = vec2i(i & 3, i >> 2u);
-        let color = shown_color(textureLoad(source, clamp(last - abs(last - abs(start + step)), vec2i(0), last), 0).rgb);
+        let color = glare_color(textureLoad(source, clamp(last - abs(last - abs(start + step)), vec2i(0), last), 0).rgb);
         sum += color * shine(color) * weights[step.x] * weights[step.y];
     }
     return vec4f(sum, 1.0);

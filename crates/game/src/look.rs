@@ -582,8 +582,9 @@ pub struct Sky {
     pub exposure: f32,
     /// The curve that makes a picture of the light. `null` has none: each surface ends its own light at white, which is
     /// right for flat colors, and for a scene that is tuned already. With a curve light goes on above white, so that
-    /// lamps, fire, signs and the sun may be as strong as they are: an `energy` of 4 is a sign, 16 a bulb. A shader of
-    /// the game that ends in a color of its own is then a fault that says what to write. It costs 0.1 ms.
+    /// lamps, fire, signs and the sun may be as strong as they are: an `energy` of 4 is a sign, 16 a bulb, and a white
+    /// one glows fully from 2 on. A shader of the game that ends in a color of its own is then a fault that says what to
+    /// write. It costs 0.1 ms.
     #[reflect(added)]
     pub tone: Option<Tone>,
     /// 0 is grey, 1 is as it is.
@@ -643,7 +644,8 @@ pub enum Detail {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Reflect)]
 pub enum Tone {
     /// As on film, for sun, fire, neon and night. Strong light turns white and keeps its hue, and white under a light of
-    /// 1 is only 201 of 255. All colors lose a fifth: `saturation = 1.25` and `contrast = 1.15` bring that back.
+    /// 1 is only 201 of 255, and so is the sun in a `picture`. All colors lose a fifth: `saturation = 1.25` and
+    /// `contrast = 1.15` bring that back.
     Agx,
     /// Clear colors, for goods, toys and comics. What is not brighter than 231 of 255 stays as it is written, so a scene
     /// that was tuned without a tone looks almost the same. Only what is brighter bends and turns pale, also fire.

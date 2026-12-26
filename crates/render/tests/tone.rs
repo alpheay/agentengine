@@ -1,11 +1,18 @@
 //! Scenes that are drawn as light, and the curves that make a picture of it.
-use agentengine_core::{Color, Result, Transform3D, Vec3};
+use agentengine_core::{Color, Result, Transform3D, Vec3, Vec4};
 use agentengine_gpu::{Gpu, Graph};
 use agentengine_render::{
     library::{Glass, Grade, Standard, Unshaded, cuboid},
     *,
 };
 use std::path::PathBuf;
+
+/// A solid surface of a game: what falls on it bends towards white, without a tone too.
+params! {struct Paint("soft") {
+    unshaded: bool = false, normal_scale: f32 = 1., alone: bool = true,
+    tint: Vec4 = Vec4::new(1., 1., 1., 0.), surface: Vec4 = Vec4::new(0., 1., 0., 0.),
+    albedo_texture: Texture = white, normal_texture: Texture = white, metal_texture: Texture = white,
+}}
 
 const SIZE: usize = 32;
 const NEUTRAL: Range = Range::Scene { tone: Tone::Neutral, exposure: 0. };
@@ -117,6 +124,63 @@ fn an_exposure_is_only_more_light() -> Result<()> {
     Ok(())
 }
 
+/// A target of light holds the sum of what falls on a thing and what it shines itself. A lamp has to glow as it does
+/// without a tone, and white paint in the sun as little.
+#[test]
+fn a_lamp_glows_with_a_tone_as_it_does_without() -> Result<()> {
+    let mut stage = Stage::new("no folder", 1)?;
+    let black = Material::new(Unshaded { albedo: Color::BLACK });
+    // The glow on a dark spot before a wide lamp, and the halo beside a small one.
+    for (name, size, beside, lens) in [
+        ("glow", 9., 0, Grade { glow: 1., threshold: 0.92, ..Default::default() }),
+        ("halo", 0.4, 6, Grade { halo: 1., ..Default::default() }),
+    ] {
+        let mut scene = Scene::new();
+        let id = scene.add(cuboid(Vec3::new(size, size, 0.1))?);
+        let spot = cuboid(Vec3::new(0.12, 0.12, 0.1))?;
+        scene.add(
+            Node::from(spot).material(black.clone()).at(Transform3D::IDENTITY.translated(Vec3::new(0.05, -0.05, 0.1))),
+        );
+        let mut both = |material: Material, light| -> Result<[i32; 2]> {
+            scene[id].material_override = Some(material);
+            let mut shown = [0; 2];
+            for (shown, range) in shown.iter_mut().zip([Range::Display, NEUTRAL]) {
+                let mut environment = Environment { ambient_energy: light, halo: lens.halo > 0., ..within(range) };
+                (environment.ambient, environment.background) = (Color::WHITE, Color::BLACK);
+                environment.lens = Some(Material::new(lens.clone()));
+                *shown = i32::from(stage.draw(&scene, &environment)?[(SIZE / 2 * SIZE + SIZE / 2 + beside) * 4]);
+            }
+            Ok(shown)
+        };
+        for lamp in [glowing(1., 1., 1., 2.), glowing(1., 0.8, 0.5, 2.), glowing(1., 1., 1., 16.)] {
+            let [display, light] = both(lamp, 1.)?;
+            assert!(display > 10 && light >= display - 2, "{name}: {display} and {light}");
+        }
+        let [display, light] = both(glowing(1., 1., 1., 1.5), 1.)?;
+        assert!(light * 2 > display, "{name}: {display} and {light}");
+        for sun in [1., 1.2] {
+            let [display, light] = both(Material::new(Paint::default()), sun)?;
+            assert!((light - display).abs() <= 5, "{name} in a light of {sun}: {display} and {light}");
+        }
+    }
+    Ok(())
+}
+
+/// Its color is written in sRGB, and the energy counts in light.
+#[test]
+fn the_energy_of_an_emission_is_light() -> Result<()> {
+    let mut stage = Stage::new("no folder", 1)?;
+    let environment = within(Range::Scene { tone: Tone::Agx, exposure: -3. });
+    for energy in [1., 4., 16.] {
+        let emission = Color::new(1., 0.6, 0.2, 1.).linear_to_srgb();
+        let own = Standard { albedo: Color::BLACK, emission, emission_energy: energy, ..Default::default() };
+        let shown = stage.color(Material::new(own), &environment)?;
+        let wanted = stage.color(glowing(1., 0.6, 0.2, energy), &environment)?;
+        assert!(shown.iter().zip(wanted).all(|(a, b)| (a - b).abs() <= 2), "{energy}: {shown:?} for {wanted:?}");
+    }
+    Ok(())
+}
+
 /// Something endless in one pixel would otherwise go everywhere with the glow.
 #[test]
 fn light_without_an_end_stays_where_it_is() -> Result<()> {
@@ -168,6 +232,8 @@ params! {struct Loud("loud"){pad:f32=0.}}
 params! {struct Quiet("quiet"){pad:f32=0.}}
 params! {struct Raw("raw"){pad:f32=0.}}
 params! {struct Frost("frost"){pad:f32=0.}}
+params! {struct Tinged("tinged"){pad:f32=0.}}
+params! {struct TingedLight("tinged_light"){pad:f32=0.}}
 
 #[test]
 fn a_shader_of_a_game_says_what_it_needs_for_a_tone() -> Result<()> {
@@ -181,6 +247,12 @@ fn a_shader_of_a_game_says_what_it_needs_for_a_tone() -> Result<()> {
     };
     std::fs::write(folder.join("loud.wgsl"), ends("return vec4f(linear_to_srgb(ALBEDO), 1.0);"))?;
     std::fs::write(folder.join("quiet.wgsl"), ends("return vec4f(light_to_scene(ALBEDO), 1.0);"))?;
+    // They go on with the color of unlit(), the first in sRGB and the second in light.
+    let more = "c += vec3f(0.2, 0.0, 0.0);";
+    let text = format!("var c = srgb_to_linear(unlit().rgb); {more} return vec4f(linear_to_srgb(c), 1.0);");
+    std::fs::write(folder.join("tinged.wgsl"), ends(&text))?;
+    let text = format!("var s = unlit_surface(); var c = s.color; {more} s.color = c; return surface_exit(s);");
+    std::fs::write(folder.join("tinged_light.wgsl"), ends(&text))?;
     let post = |read: &str| {
         format!(
             "//! pass=post\n#include \"include/canvas.wgsl\"\nstruct Material {{ pad: f32 }}\n@group(1) @binding(0) \
@@ -194,11 +266,16 @@ fn a_shader_of_a_game_says_what_it_needs_for_a_tone() -> Result<()> {
     assert_eq!(plain, stage.color(Material::new(Quiet::default()), &Environment::default())?);
     let shown = stage.color(Material::new(Quiet::default()), &within(NEUTRAL))?;
     assert!(shown.iter().zip(plain).all(|(a, b)| (a - b).abs() <= 2), "{shown:?} {plain:?}");
+    let [plain, light] =
+        [Range::Display, NEUTRAL].map(|range| stage.color(Material::new(TingedLight::default()), &within(range)));
+    let (plain, light) = (plain?, light?);
+    assert!(light.iter().zip(plain).all(|(a, b)| (a - b).abs() <= 2), "{light:?} {plain:?}");
     let with = |lens: Material| Environment { lens: Some(lens), ..within(NEUTRAL) };
     let through = stage.color(Material::new(Quiet::default()), &with(Material::new(Frost::default())))?;
     assert!(through.iter().zip(shown).all(|(a, b)| (a - b).abs() <= 1), "{through:?} {shown:?}");
     for (name, material, environment, fix) in [
         ("loud", Material::new(Loud::default()), within(NEUTRAL), "light_to_scene"),
+        ("tinged", Material::new(Tinged::default()), within(NEUTRAL), "surface_exit"),
         ("raw", Material::new(Quiet::default()), with(Material::new(Raw::default())), "scene_color"),
     ] {
         let fault = stage.color(material, &environment).unwrap_err();

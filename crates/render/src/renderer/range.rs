@@ -1,11 +1,12 @@
 //! Whether a shader can draw into a scene that holds light, see `include/range.wgsl` and [`crate::Range`].
 //!
 //! All of the engine can. One of a game that ends in a color of its own would show there as light, much too dark or much
-//! too bright, so it is a fault when its pipelines are made.
+//! too bright, so it is a fault when its pipelines are made. So is one that takes the light of `lit()` for a color,
+//! changes it and encodes it again.
 use super::{lamps, materials::Kind};
 use crate::Pass;
 use agentengine_core::{Fault, Result};
-use agentengine_gpu::wgpu::naga::{Function, Handle, Module};
+use agentengine_gpu::wgpu::naga::{Block, Expression, Function, Handle, Module, Statement};
 use std::collections::HashSet;
 
 pub fn check(kind: &Kind) -> Result<()> {
@@ -31,6 +32,18 @@ pub fn check(kind: &Kind) -> Result<()> {
             let cause = format!("The shader {} ends in a color, and a view with a tone needs light", kind.name);
             return Err(Fault::new(cause).at(format!("{}.wgsl", kind.name), 0).fix(fix));
         }
+        // `fs` of a sky is that of the engine, and after the curve there are only colors.
+        let surface = matches!(kind.state.pass, Pass::Opaque | Pass::Transparent);
+        let function = kind.module.entry_points.iter().find(|e| e.name == entry).map(|e| &e.function);
+        if surface && function.is_some_and(|f| encoded(&kind.module, f, &mut HashSet::new())) {
+            let cause =
+                format!("The shader {} encodes its light by itself, and a view with a tone needs light", kind.name);
+            return Err(Fault::new(cause).at(format!("{}.wgsl", kind.name), 0).fix(
+                "Take lit_surface(), soft_surface(glow) or unlit_surface() in place of lit(), soft_lit() or unlit(), \
+                 change the color of that, which is light, and end `fs` with surface_exit(). Drawing.md in \
+                 crates/render tells more. Without a tone the shader works as it is",
+            ));
+        }
     }
     Ok(())
 }
@@ -47,6 +60,77 @@ fn reaches(module: &Module, entry: &str, name: &str) -> bool {
     }
     let mut known = HashSet::new();
     module.entry_points.iter().any(|e| e.name == entry && search(module, &e.function, name, &mut known))
+}
+
+/// Whether what a function gives back is sRGB that it has just made, or one that it calls. One that asks for the range
+/// knows what it does. Values are followed through its variables, but not into the arguments of a call.
+fn encoded(module: &Module, function: &Function, known: &mut HashSet<Handle<Function>>) -> bool {
+    let all = &function.expressions;
+    let mut asked = all.iter().filter_map(|(_, e)| if let Expression::Override(o) = e { Some(*o) } else { None });
+    if asked.any(|o| module.overrides[o].name.as_deref() == Some("SCENE_LIGHT")) {
+        return false;
+    }
+    let variable = |mut pointer: Handle<Expression>| {
+        while let Expression::Access { base, .. } | Expression::AccessIndex { base, .. } = all[pointer] {
+            pointer = base;
+        }
+        pointer
+    };
+    let (mut next, mut stores) = (vec![], vec![]);
+    values(&function.body, &mut next, &mut stores);
+    let mut seen = HashSet::new();
+    while let Some(value) = next.pop() {
+        if !seen.insert(value) {
+            continue;
+        }
+        match &all[value] {
+            Expression::CallResult(f) => {
+                let called = &module.functions[*f];
+                let color = matches!(called.name.as_deref(), Some("linear_to_srgb" | "scene_color"));
+                if color || known.insert(*f) && encoded(module, called, known) {
+                    return true;
+                }
+            }
+            Expression::Load { pointer } => {
+                let from = variable(*pointer);
+                next.extend(stores.iter().filter(|s| variable(s[0]) == from).map(|s| s[1]));
+                if let Expression::LocalVariable(v) = all[from] {
+                    next.extend(function.local_variables[v].init);
+                }
+            }
+            Expression::Compose { components, .. } => next.extend(components),
+            Expression::Access { base: v, .. }
+            | Expression::AccessIndex { base: v, .. }
+            | Expression::Splat { value: v, .. }
+            | Expression::Swizzle { vector: v, .. }
+            | Expression::Unary { expr: v, .. }
+            | Expression::As { expr: v, .. } => next.push(*v),
+            Expression::Binary { left: a, right: b, .. } | Expression::Select { accept: a, reject: b, .. } => {
+                next.extend([*a, *b]);
+            }
+            Expression::Math { arg, arg1, arg2, arg3, .. } => {
+                next.extend([Some(*arg), *arg1, *arg2, *arg3].into_iter().flatten());
+            }
+            _ => (),
+        }
+    }
+    false
+}
+/// What a function gives back, and what it writes where.
+fn values(block: &Block, back: &mut Vec<Handle<Expression>>, stores: &mut Vec<[Handle<Expression>; 2]>) {
+    for statement in block {
+        match statement {
+            Statement::Return { value } => back.extend(*value),
+            Statement::Store { pointer, value } => stores.push([*pointer, *value]),
+            Statement::Block(b) => values(b, back, stores),
+            Statement::If { accept: a, reject: b, .. } | Statement::Loop { body: a, continuing: b, .. } => {
+                values(a, back, stores);
+                values(b, back, stores);
+            }
+            Statement::Switch { cases, .. } => cases.iter().for_each(|c| values(&c.body, back, stores)),
+            _ => (),
+        }
+    }
 }
 
 #[cfg(test)]

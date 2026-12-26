@@ -724,3 +724,29 @@ fn particles_draw_into_a_scene_of_light() -> Result<()> {
     assert!(shown.iter().all(|(_, _, a, b)| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 25)), "{shown:?}");
     Ok(())
 }
+
+/// What gets light and covers is as bright as a wall in the same light, however strong that is. So it cannot be seen
+/// before one.
+#[test]
+fn smoke_in_strong_light_is_as_bright_as_a_wall() -> Result<()> {
+    for (blend, alpha) in [("Solid", 1.), ("Alpha", 1.), ("Alpha", 0.5)] {
+        let text = format!(
+            "[emitters.a]\nburst = 1\nspeed = 0\nlifetime = 9\nsize = 1\nblend = \"{blend}\"\ncolor = \"white\"\n\
+             texture = \"square\"\nalpha = {alpha}\nsoft = 0\nlit = true\n"
+        );
+        let (mut stage, mut particles, world, _) = setup(&text, [0.; 3])?;
+        stage.look([0., 0., 3.], [0.; 3]);
+        stage.block([0., 0., -2.], [90., 90., 1.], [1.; 4])?;
+        particles.follow(&world, 1);
+        for (energy, exposure) in [(1., 0.), (1.3, 0.), (4., -2.), (8., -3.)] {
+            stage.view.environment.ambient = agentengine_core::Color::WHITE;
+            stage.view.environment.ambient_energy = energy;
+            stage.view.environment.range = Range::Scene { tone: Tone::Agx, exposure };
+            let picture = stage.draw(&mut particles)?;
+            let at = |x: u32| i32::from(picture.rgba[((SMALL[1] / 2 * SMALL[0] + x) * 4) as usize]);
+            let (smoke, wall) = (at(SMALL[0] / 2), at(4));
+            assert!((smoke - wall).abs() <= 3, "{blend} {alpha} in a light of {energy}: {smoke} before {wall}");
+        }
+    }
+    Ok(())
+}

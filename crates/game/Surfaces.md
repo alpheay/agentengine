@@ -43,7 +43,8 @@ picture, in the running game too: `set world/sky/sky/tone neutral`. The first pi
 - `"agx"` is film, for sun, fire, neon and night. It takes a fifth of the color away, which the line above brings back.
 - An `exposure` that is there already has to be doubled, because it counts in light now.
 - `energy` of an `emission`: 1 is paint in the sun, 4 a sign, 16 a bulb. With `"agx"` let them be as strong as that. With
-  `"neutral"` a sign over 2 turns pale.
+  `"neutral"` a sign over 2 turns pale. A white one glows from 1.2 on and fully from 2, where 1 is enough without a tone.
+- A `picture` of a sky ends at white. With `"agx"` its sun is 201 of 255, a grey, so take `"neutral"` for a bright day.
 
 [Tone](../render/Tone.md) has numbers, and what a shader of your own needs.
 

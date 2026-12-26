@@ -28,7 +28,7 @@ struct Material {
 @group(1) @binding(0) var<storage, read> materials: array<Material>;
 
 fn bright(uv: vec2f, level: f32) -> vec3f {
-    let color = shown_color(textureSampleLevel(scene_color_texture, linear_mipmap_clamp, uv, level).rgb);
+    let color = glare_color(textureSampleLevel(scene_color_texture, linear_mipmap_clamp, uv, level).rgb);
     let peak = max(max(color.r, color.g), color.b);
     return color * smoothstep(materials[MATERIAL].threshold, 1.05, peak);
 }

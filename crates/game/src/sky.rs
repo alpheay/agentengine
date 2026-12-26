@@ -156,7 +156,8 @@ impl Sky {
     /// On the way from one sky to another: 0 is `from` and 1 is `to`. It is meant for skies with a `picture`, which fade
     /// into each other. Painted ones change half way. If the sun of the second stands elsewhere, or if one of the two has
     /// the mood `night` and thus a moon, the first goes out, and then the other comes up. What only one of them says, such
-    /// as `sun`, counts all the time, so say it in both.
+    /// as `sun`, counts all the time, so say it in both. That goes for the `tone` too: another one comes half way, with a
+    /// step in the picture, and its first picture takes long.
     ///
     /// A `turn` is the same for both pictures. If the two differ, everything around turns on the way.
     #[must_use]
@@ -193,6 +194,9 @@ impl Sky {
             }
             (a, b) => a.or(b),
         };
+        // With a tone it counts in light, without one about twice as much, see `Sky::exposure`.
+        let stops = |sky: &Self| if sky.tone.is_some() { 1. } else { 2. };
+        let exposure = mix(from.exposure * stops(from), to.exposure * stops(to)) / stops(near);
         let both = from.picture.is_some() && to.picture.is_some() && from.picture != to.picture;
         Self {
             picture: if both { from.picture.clone() } else { near.picture.clone() },
@@ -209,7 +213,7 @@ impl Sky {
             color: color(from.color, to.color),
             fog: maybe(from.fog, to.fog),
             shadow_distance: maybe(from.shadow_distance, to.shadow_distance),
-            exposure: mix(from.exposure, to.exposure),
+            exposure,
             saturation: mix(from.saturation, to.saturation),
             glow: Some(mix(from.glow.unwrap_or(own.glow), to.glow.unwrap_or(later.glow))),
             halo: mix(from.halo, to.halo),
@@ -543,6 +547,17 @@ mod tests {
         // So it is with a moon where the sun was.
         let night = Sky { mood: Mood::Night, sun: day.sun, ..night };
         assert_eq!(Sky::between(&day, &night, 0.5).sun_energy, 0.);
+    }
+
+    /// 0.45 without a tone looks like 0.9 with one, so nothing gets darker or brighter on the way.
+    #[test]
+    fn an_exposure_on_the_way_counts_as_the_nearer_sky_does() {
+        let day = Sky { exposure: 0.45, ..Sky::new(Mood::Day) };
+        let evening = Sky { exposure: 0.9, tone: Some(Tone::Agx), ..Sky::new(Mood::Dusk) };
+        for (by, wanted) in [(0.49, (None, 0.45)), (0.51, (Some(Tone::Agx), 0.9))] {
+            let sky = Sky::between(&day, &evening, by);
+            assert!(sky.tone == wanted.0 && (sky.exposure - wanted.1).abs() < 1e-6, "{by}: {}", sky.exposure);
+        }
     }
 
     /// The lens must not make it brighter a second time.

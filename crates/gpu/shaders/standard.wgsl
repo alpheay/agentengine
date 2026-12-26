@@ -32,7 +32,13 @@ fn fragment() {
     METALLIC = materials[MATERIAL].metallic;
     SPECULAR = materials[MATERIAL].metallic_specular;
     ROUGHNESS = materials[MATERIAL].roughness;
-    EMISSION = materials[MATERIAL].emission.rgb * materials[MATERIAL].emission_energy;
+    EMISSION = materials[MATERIAL].emission.rgb;
+    // The energy counts in light there. The pictures of the display are tuned with one that counts in sRGB.
+    if SCENE_LIGHT {
+        EMISSION = linear_to_srgb(srgb_to_linear(EMISSION) * materials[MATERIAL].emission_energy);
+    } else {
+        EMISSION *= materials[MATERIAL].emission_energy;
+    }
     NORMAL_MAP = textureSample(normal_texture, linear_mipmap_anisotropic_repeat, UV).rgb;
     NORMAL_MAP_DEPTH = select(0.0, materials[MATERIAL].normal_scale, (materials[MATERIAL].normal_enabled != 0u));
 }

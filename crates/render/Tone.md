@@ -29,13 +29,27 @@ and stay as they are.
   compatibility renderer does. In light the two are added first, so a wall with both is darker, and the sun may need 1.5
   to 2.5 times its energy. The materials of a game (`soft.wgsl` and what builds on it) never did that and need nothing.
 - What only shines, such as fire, adds up to 6 times white. Neutral makes it pale, AgX keeps it warm.
-- Give lamps and signs the strength they have. 4 is a sign, 16 a bulb that one cannot look into.
+- Give lamps and signs the strength they have. 4 is a sign, 16 a bulb that one cannot look into. The `emission_energy`
+  of `Standard` counts in light too. In the range of the display it multiplies the sRGB.
+- A white lamp has all of its glow and halo from a light of 2 on, and none up to 1.2, which is white paint in the sun:
+  the target cannot tell the two apart. In the range of the display 1 is enough. The exposure counts here too.
+- A picture of a sky ends at white. With `Agx` its sun and clouds are thus 201 of 255 and grey beside a white wall in
+  the sun, and `strength` makes all of the sky brighter. With `Neutral` they are 243.
 
 ## A shader of your own
 
 `lit()`, `soft_lit()`, `unlit()` and `surface_exit()` work in both ranges, and so does every shader that ends in one of
-them. One that makes its color alone is a Fault when a view with a tone loads it, with the name of the file. The way out
-and back is in `include/range.wgsl` and `include/frame.wgsl`:
+them. One that makes its color alone is a Fault when a view with a tone loads it, with the name of the file. So is one
+that goes on with the color of `lit()`, `soft_lit()` or `unlit()`, which is light then, and encodes the result itself:
+
+```wgsl
+var s = soft_surface(glow);                            // Or lit_surface(), unlit_surface().
+s.color += more;                                       // Light, in either range.
+return surface_exit(s);
+```
+
+The check finds sRGB that leaves `fs`. It does not find light that was decoded on the way as if it were sRGB. The way
+out and back is in `include/range.wgsl` and `include/frame.wgsl`:
 
 ```wgsl
 return vec4f(light_to_scene(light), alpha);            // Light to what the target holds, in either range.
@@ -55,7 +69,8 @@ let same = srgb_to_linear(scene_color(SCREEN_UV).rgb); // The same. scene_color(
 
 `grade.wgsl` has it at its top, with the place for what may come: what spreads or hides light (fog in beams, the
 blur of a lens, bloom) comes before the curve, and what belongs to the picture (a table of colors, grain) at the end.
-Glow and halo come after the curve and look for what is bright by `shown_color()`, so they look as they always did.
+Glow and halo come after the curve and look for what is bright by `glare_color()`, see above for how strong a lamp has
+to be.
 
 ## How it is stored, and what it costs
 
@@ -66,8 +81,9 @@ Glow and halo come after the curve and look for what is bright by `shown_color()
   on top, and one that has a lens 0.02. While the graphics card runs at a lower clock it was up to 0.19.
   `cargo run --release -p agentengine-game --example pace -- --with tone` measures it.
 - A view with a tone has its own pipelines. They are made when one asks, so load such a view before `finish_loading`,
-  and call `Particles::for_light` beside `for_scene`. Another curve or exposure needs none. In a running game the first
-  `set` of a `sky.tone` holds one picture up for that, 1.7 s in a scene with something of everything.
+  and call `Particles::for_light` in place of `for_scene`, or both if another view has no tone. Another curve or
+  exposure needs none. In a running game the first `set` of a `sky.tone` holds one picture up for that, 1.7 s in a scene
+  with something of everything.
 
 ## Edges
 
