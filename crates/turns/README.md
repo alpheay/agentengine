@@ -48,7 +48,8 @@ one keeps it locked. The system gives the locks of a process back when it ends, 
 
 - The threads of a test program cannot change while it runs. `agentengine turn` lets cargo start each of them
   through itself, so every program gets what is free at its start, and at least a third of the processors in a long
-  job.
+  job. Once a second it looks how many processors these threads use, and gives back the other places: often one test
+  goes on for minutes when all others are done. Windows has no `ps`, so there it keeps them until the end.
 - When only the owner of a turn is killed, its cargo goes on with the tokens that it has, and nobody counts them.
 - Windows has no such pipes. There a build keeps the places that were free when it began.
 - Whoever types plain `cargo` takes no part and is not seen.
@@ -57,5 +58,5 @@ one keeps it locked. The system gives the locks of a process back when it ends, 
 
 ## Tests
 
-`cargo test -p agentengine-turns`: the order, sharing, a holder that is killed, one that rests, one that gets what
-is left.
+`cargo test -p agentengine-turns`: the order, sharing, a holder that is killed, one that rests or only waits, one that
+gets what is left.

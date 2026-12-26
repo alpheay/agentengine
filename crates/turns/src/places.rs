@@ -1,6 +1,12 @@
 //! One locked file for each processor. The system gives the lock back when its process ends, in whatever way.
+use crate::rest::seconds as seconds_of;
 use std::fs::File;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::time::{Duration, Instant};
+
+/// So often it looks how many processors a program uses.
+const FOLLOW: Duration = Duration::from_secs(1);
 
 pub struct Places {
     folder: PathBuf,
@@ -46,6 +52,23 @@ impl Places {
             let at = self.held.iter().position(|place| *place < self.kept || *place >= self.all);
             let place = self.held.swap_remove(at.unwrap_or(self.held.len() - 1));
             let _ = self.files[place].unlock();
+        }
+    }
+    /// Keep as many as the threads of a program use, until `end` says something: most of its tests may be done while
+    /// one goes on for minutes. It gets back up to what it has now, if that is free. What it starts itself, such as
+    /// another cargo, has places of its own.
+    pub fn follow(mut self, process: u32, end: &Receiver<()>) {
+        let (most, mut before, mut looked) = (self.held(), f64::MAX, Instant::now());
+        let mut seconds = 0.;
+        while end.recv_timeout(FOLLOW) == Err(RecvTimeoutError::Timeout) {
+            let Some(now) = seconds_of(process) else { continue };
+            let used = (now - std::mem::replace(&mut seconds, now)) / looked.elapsed().as_secs_f64();
+            looked = Instant::now();
+            // The larger one of two looks, so that a short breath costs nothing. One place is for who waits.
+            let wanted = (before.max(used).ceil() as usize).saturating_sub(1).min(most);
+            before = used;
+            self.give(self.held().saturating_sub(wanted));
+            self.take(wanted.saturating_sub(self.held()), false, 0);
         }
     }
     fn file(&mut self, place: usize) -> Option<&File> {
