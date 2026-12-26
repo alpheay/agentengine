@@ -32,6 +32,10 @@ impl Holds {
             .map(|(_, name)| (name, 1.))
             .collect()
     }
+    /// Of a shader for scenes what such a scene needs.
+    fn only(self, whole: &naga::Module) -> naga::Module {
+        agentengine_gpu::settled(whole, &[&self.constants()])
+    }
     /// The name of a target of this format.
     pub fn name(self, format: TextureFormat) -> String {
         format!("{format:?}{}", self.more())
@@ -85,11 +89,12 @@ const LOOKS: [Look; 8] = {
     ]
 };
 
+const HARD: &[&str] = &["draw.wgsl", "eye.wgsl", "scene.wgsl", "hard.wgsl"];
+const SOFT: &[&str] = &["draw.wgsl", "eye.wgsl", "scene.wgsl", "near.wgsl", "soft.wgsl"];
+/// Soft ones into a picture with half as many pixels.
+const SMALL: &[&str] = &["draw.wgsl", "eye.wgsl", "scene.wgsl", "near.wgsl", "half.wgsl"];
 /// Of hard and of soft particles in a scene.
-const SHADERS: [(&str, &[&str]); 2] = [
-    ("particles in a scene", &["draw.wgsl", "eye.wgsl", "scene.wgsl", "hard.wgsl"]),
-    ("soft particles in a scene", &["draw.wgsl", "eye.wgsl", "scene.wgsl", "near.wgsl", "soft.wgsl"]),
-];
+const SHADERS: [(&str, &[&str]); 2] = [("particles in a scene", HARD), ("soft particles in a scene", SOFT)];
 
 impl Pipelines {
     pub fn new(layout: &BindGroupLayout) -> Self {
@@ -116,7 +121,7 @@ impl Pipelines {
         let module = |i: usize| {
             let (label, files) = SHADERS[i];
             let whole = shaders[i].get_or_init(|| read(label, files)).as_ref().map_err(Clone::clone)?;
-            compile(gpu, label, agentengine_gpu::settled(whole, &[&holds.constants()]))
+            compile(gpu, label, holds.only(whole))
         };
         let made = jobs::map(&wanted, |((look, _, samples), format)| {
             let mut groups = vec![Some(&layouts.frame), Some(&self.layout), Some(&layouts.light)];
@@ -136,8 +141,8 @@ impl Pipelines {
     pub fn for_half(&mut self, gpu: &Gpu, holds: Holds) -> Result<()> {
         let name = holds.half_name();
         let Some((layouts, ..)) = self.scene.as_ref().filter(|_| !self.has(&name, 1)) else { return Ok(()) };
-        let files = ["draw.wgsl", "eye.wgsl", "scene.wgsl", "near.wgsl", "half.wgsl"];
-        let module = module(gpu, "particles at half size", &files)?;
+        let label = "particles at half size";
+        let module = compile(gpu, label, holds.only(&read(label, SMALL)?))?;
         let groups = [&layouts.frame, &self.layout, &layouts.light, &layouts.scene].map(Some);
         let made = pipeline(gpu, &module, &groups, BIG, Renderer::GUEST_HALF, 1, None, holds)?;
         self.made.insert((BIG, name, 1), made);
@@ -146,9 +151,9 @@ impl Pipelines {
     /// What tells the depth of particles to a lens that blurs by distance.
     pub fn for_depth(&mut self, gpu: &Gpu) -> Result<()> {
         let Some((layouts, ..)) = self.scene.as_ref().filter(|_| !self.has(DEPTH, 1)) else { return Ok(()) };
-        let module = |files: &'static [&'static str]| module(gpu, "depth of particles", files);
-        let hard = module(&["draw.wgsl", "eye.wgsl", "scene.wgsl", "hard.wgsl"])?;
-        let soft = module(&["draw.wgsl", "eye.wgsl", "scene.wgsl", "near.wgsl", "half.wgsl"])?;
+        let label = "depth of particles";
+        let module = |files| compile(gpu, label, Holds::default().only(&read(label, files)?));
+        let (hard, soft) = (module(HARD)?, module(SMALL)?);
         let looks: Vec<_> = LOOKS.into_iter().filter(|look| !look.solid).collect();
         let made = jobs::map(&looks, |look| {
             let mut groups = vec![Some(&layouts.frame), Some(&self.layout), Some(&layouts.light)];
@@ -363,5 +368,29 @@ fn pipeline_into(
             Err(Fault::new(e.to_string()).at("draw.wgsl", 0).fix("Correct the shader in crates/particles/shaders"))
         }
         None => Ok(made),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_shader_for_a_scene_has_nothing_that_is_off() -> Result<()> {
+        let none = Holds::default();
+        for files in [HARD, SOFT, SMALL] {
+            let whole = read("test", files)?;
+            for (part, holds) in [
+                ("scene_alpha", Holds { light: true, ..none }),
+                ("air_and_fog", Holds { air: true, ..none }),
+                ("sun_through", Holds { smoke: true, ..none }),
+            ] {
+                let has = |holds: Holds| {
+                    holds.only(&whole).functions.iter().any(|(_, function)| function.name.as_deref() == Some(part))
+                };
+                assert_eq!((has(holds), has(none)), (true, false), "{part} in {files:?}");
+            }
+        }
+        Ok(())
     }
 }

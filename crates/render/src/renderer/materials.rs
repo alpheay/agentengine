@@ -1154,7 +1154,7 @@ impl Materials {
 struct Part {
     file: String,
     module: naga::Module,
-    /// If it may be part of a bundle, see `Kind::declared`.
+    /// If it can be part of a bundle, see `Kind::declared`. Only a Mac makes those.
     info: Option<ModuleInfo>,
     shader: ShaderModule,
 }
@@ -1164,7 +1164,8 @@ impl Part {
         let module = agentengine_gpu::settled(&kind.module, pipelines);
         let check =
             || naga::valid::Validator::new(Default::default(), naga::valid::Capabilities::all()).validate(&module);
-        let info = kind.declared.then(check).transpose().map_err(|e| Fault::new(e.emit_to_string("")).at(path(), 0))?;
+        let bundled = kind.declared && gpu.features.contains(Features::PASSTHROUGH_SHADERS);
+        let info = bundled.then(check).transpose().map_err(|e| Fault::new(e.emit_to_string("")).at(path(), 0))?;
         let shader = gpu.module(&kind.name, module.clone());
         gpu.check().map_err(|e| e.at(path(), 0))?;
         Ok(Self { file: kind.name.clone(), module, info, shader })
@@ -1876,7 +1877,7 @@ mod tests {
     }
     #[test]
     fn a_draft_with_a_broken_bundle_still_gives_its_pipelines() -> Result<()> {
-        let gpu = Gpu::headless()?;
+        let mut gpu = Gpu::headless()?;
         let folder = std::path::PathBuf::new();
         let layouts = Layouts::new(&gpu.device);
         let mut registry = crate::Shaders::default();
@@ -1884,18 +1885,26 @@ mod tests {
         let mut programs = Programs::default();
         programs.sources(&gpu, &folder, &["standard"], Some(&registry))?;
         let key = (1, SCREEN, Extra::default());
-        let draft = |programs: &Programs, list: &mut Pipelines| {
-            Materials::draft(&gpu, &folder, &layouts, key, programs.missing(key, &[("standard", vec![])]), None, list)
+        let draft = |gpu: &Gpu, programs: &Programs, list: &mut Pipelines| {
+            Materials::draft(gpu, &folder, &layouts, key, programs.missing(key, &[("standard", vec![])]), None, list)
         };
         let mut list = Pipelines::default();
-        let made = draft(&programs, &mut list)?;
+        let made = draft(&gpu, &programs, &mut list)?;
+        let functions = |module: &naga::Module| -> Vec<_> {
+            module.functions.iter().filter_map(|(_, function)| function.name.clone()).collect()
+        };
+        let whole = functions(&programs.sources["standard"].module);
+        let left = functions(&made.part("standard").expect("it draws with that").module);
+        for off in ["air_and_fog", "ambient_seen", "sun_through"] {
+            assert!(whole.iter().any(|name| name == off) && left.iter().all(|name| name != off), "{off}");
+        }
         let stages: Vec<_> = made.stages().collect();
-        assert!(!stages.is_empty());
         // Windows has no bundles.
         // SAFETY: nothing draws with it.
         #[allow(unsafe_code)]
         let bundle = unsafe { gpu.bundle(&stages) };
         let expected = gpu.features.contains(wgpu::Features::PASSTHROUGH_SHADERS) && cfg!(target_os = "macos");
+        assert_eq!(!stages.is_empty(), expected);
         assert_eq!(bundle.is_some(), expected, "the shaders of the program fit into a bundle");
         if let Some(ready) = bundle {
             let mut gone = ready.into_iter().map(|e| Entry { name: format!("{}_gone", e.name), ..e });
@@ -1911,7 +1920,10 @@ mod tests {
         }
         // The same shader from a file is left to wgpu, also for another sample count.
         let again = programs.reload(&gpu, &folder, &layouts)?.for_samples(4);
-        assert!(draft(&again, &mut Pipelines::default())?.stages().next().is_none());
+        assert!(draft(&gpu, &again, &mut Pipelines::default())?.stages().next().is_none());
+        // Where nobody can make a bundle nothing is checked for one.
+        gpu.features.remove(wgpu::Features::PASSTHROUGH_SHADERS);
+        assert!(draft(&gpu, &programs, &mut Pipelines::default())?.stages().next().is_none());
         Ok(())
     }
 }

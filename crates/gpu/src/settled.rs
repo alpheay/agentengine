@@ -40,10 +40,13 @@ impl Known<'_> {
         })
     }
     /// Leave out the branches that nobody takes and what follows a `return`. `gone` gets the results of all that.
-    fn settle(&self, all: &Arena<E>, block: &mut Block, gone: &mut HashSet<Handle<E>>) {
+    /// Nothing ends at a `discard`: the pixel goes on as a helper of its neighbours. Without `cut` all that follows an exit
+    /// stays, and an `if` around the exit too: `continuing` of a loop can read what the body made.
+    fn settle(&self, all: &Arena<E>, block: &mut Block, gone: &mut HashSet<Handle<E>>, cut: bool) {
+        let ends = |block: &Block| matches!(block.last(), Some(S::Return { .. } | S::Break | S::Continue));
         let mut out = Block::with_capacity(block.len());
         for (mut statement, span) in std::mem::take(block).span_into_iter() {
-            if matches!(out.last(), Some(S::Return { .. } | S::Kill | S::Break | S::Continue)) {
+            if cut && ends(&out) {
                 results(&statement, gone);
                 continue;
             }
@@ -51,19 +54,24 @@ impl Known<'_> {
                 S::If { condition, accept, reject } => {
                     if let Some(value) = self.value(all, *condition) {
                         let (taken, other) = if value != 0. { (accept, reject) } else { (reject, accept) };
-                        other.iter().for_each(|statement| results(statement, gone));
-                        self.settle(all, taken, gone);
-                        out.append(taken);
-                        continue;
+                        std::mem::take(other).iter().for_each(|statement| results(statement, gone));
+                        self.settle(all, taken, gone, true);
+                        if cut || !ends(taken) {
+                            out.append(taken);
+                            continue;
+                        }
+                    } else {
+                        self.settle(all, accept, gone, true);
+                        self.settle(all, reject, gone, true);
                     }
-                    self.settle(all, accept, gone);
-                    self.settle(all, reject, gone);
                 }
-                S::Block(inside) => self.settle(all, inside, gone),
-                S::Switch { cases, .. } => cases.iter_mut().for_each(|case| self.settle(all, &mut case.body, gone)),
-                S::Loop { body, continuing, .. } => {
-                    self.settle(all, body, gone);
-                    self.settle(all, continuing, gone);
+                S::Block(inside) => self.settle(all, inside, gone, true),
+                S::Switch { cases, .. } => {
+                    cases.iter_mut().for_each(|case| self.settle(all, &mut case.body, gone, true));
+                }
+                S::Loop { body, continuing, break_if } => {
+                    self.settle(all, body, gone, continuing.is_empty() && break_if.is_none());
+                    self.settle(all, continuing, gone, true);
                 }
                 _ => {}
             }
@@ -104,7 +112,8 @@ pub fn settled<N: AsRef<str>>(whole: &Module, pipelines: &[&[(N, f64)]]) -> Modu
         // As wgpu makes a bool and a whole number of what it gets.
         let read = |value: f64| if is_bool { f64::from(value != 0.) } else { value.trunc() };
         let mut values = pipelines.iter().map(|given| {
-            let given = given.iter().find(|(own, _)| own.as_ref() == name);
+            // Of a name that is there twice the last one counts, as in wgpu.
+            let given = given.iter().rfind(|(own, _)| own.as_ref() == name);
             given.map(|(_, value)| read(*value)).or(default)
         });
         if let Some(Some(first)) = values.next()
@@ -117,7 +126,7 @@ pub fn settled<N: AsRef<str>>(whole: &Module, pipelines: &[&[(N, f64)]]) -> Modu
     let entries = module.entry_points.iter_mut().map(|entry| &mut entry.function);
     for function in module.functions.iter_mut().map(|(_, function)| function).chain(entries) {
         let mut gone = HashSet::new();
-        known.settle(&function.expressions, &mut function.body, &mut gone);
+        known.settle(&function.expressions, &mut function.body, &mut gone, true);
         // What has a name counts as used.
         function.named_expressions.retain(|e, _| !gone.contains(e));
     }
@@ -166,9 +175,12 @@ mod tests {
         let gpu = Gpu::headless()?;
         let whole = naga::front::wgsl::parse_str(SHADER).expect("valid");
         let (fog, deep): (&[_], &[_]) = (&[("FOG", 1.)], &[("FOG", 1.), ("MODE", 2.)]);
+        // A field of a material can have the name of a constant of the engine, which comes last.
+        let twice: &[_] = &[("FOG", 0.), ("FOG", 1.)];
         for (pipelines, functions, variables, open) in [
             (&[&[][..]][..], &[][..], &["out"][..], &[][..]),
             (&[fog], &["fog"], &["out", "far"], &[]),
+            (&[twice], &["fog"], &["out", "far"], &[]),
             (&[deep, deep], &["fog", "dive"], &["out", "far", "deep"], &[]),
             (&[fog, deep], &["fog", "dive"], &["out", "far", "deep"], &["MODE"]),
             (&[&[], deep], &["fog", "dive"], &["out", "far", "deep"], &["FOG", "MODE"]),
@@ -194,12 +206,40 @@ mod tests {
         }
         Ok(())
     }
+    #[test]
+    fn what_can_still_run_is_kept() {
+        let shader = "
+            override GONE: bool = false;
+            override QUICK: bool = false;
+            fn step(t: f32) -> f32 { return t; }
+            @fragment fn fs(@location(0) far: f32) -> @location(0) vec4f {
+                var t = far;
+                loop { if t > 9. { discard; break; } t += 1.; }
+                loop { if QUICK { break; } let d = step(t); continuing { t += d; break if d > far; } }
+                if GONE { discard; }
+                return vec4f(t);
+            }";
+        let whole = naga::front::wgsl::parse_str(shader).expect("valid");
+        for quick in [0., 1.] {
+            let left = settled(&whole, &[&[("GONE", 1.), ("QUICK", quick)]]);
+            // The end of the second loop reads `d`.
+            assert_eq!(names(&left)[0], ["step"]);
+            let body = format!("{:?}", left.entry_points[0].function.body);
+            assert!(body.contains("[Kill, Break]") && body.contains("Kill, Emit") && body.contains("Return"), "{body}");
+        }
+    }
     /// So a game pays nothing for what it does not use. A new part of all surfaces needs an `if` with its constant alone,
     /// and a line here.
     #[test]
     fn a_shader_of_the_engine_has_nothing_that_is_off() -> Result<()> {
-        let parts =
-            [("AIR", "air"), ("PROBES", "probes"), ("SMOKE", "smoke"), ("SMOKE", "smoke_map"), ("SCENE_LIGHT", "tone")];
+        let parts = [
+            ("AIR", "air"),
+            ("OCCLUDED", "seen"),
+            ("PROBES", "probes"),
+            ("SMOKE", "smoke"),
+            ("SMOKE", "smoke_map"),
+            ("SCENE_LIGHT", "tone"),
+        ];
         // `air.wgsl` is what makes the air.
         for (shader, _) in LIBRARY.iter().filter(|(name, _)| !name.contains('/') && *name != "air.wgsl") {
             let whole = reflect(shader)?.module;
