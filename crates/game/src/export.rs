@@ -66,7 +66,7 @@ pub fn export<G: Game>(folder: &Path, out: &Path) -> Result<String> {
             .fix("start this in the folder of the game: `cargo run -- --export dist`"));
     }
     // Mistakes in the files first: the build takes long.
-    Base::open::<G>(folder)?;
+    let base = Base::open::<G>(folder)?;
     let plan = Plan::of::<G>(folder)?;
     std::fs::create_dir_all(out)?;
     #[cfg(target_os = "macos")]
@@ -78,6 +78,7 @@ pub fn export<G: Game>(folder: &Path, out: &Path) -> Result<String> {
 
     let pack = pack(folder, &files)?;
     let bakes = probes(folder, &files)?;
+    let dark = crate::probes::without_light(&base, &bakes);
     beside(folder, &files, "input.toml")?;
     let credits = beside(folder, &files, CREDITS)?;
     let program = build(folder, &plan)?;
@@ -99,12 +100,19 @@ pub fn export<G: Game>(folder: &Path, out: &Path) -> Result<String> {
     if let Some(pack) = pack {
         line += &format!(", its files {:.1} MB", size(&pack));
     }
-    if bakes > 0 {
-        line += &format!(", with the light of {bakes} scenes with probes");
+    if !bakes.is_empty() {
+        line += &format!(", and the light of its probes in {} files", bakes.len());
     }
     line += &format!(". NOTICES.txt names the {packages} packages of others in it, and what is built into the engine");
     if credits {
         line += &format!("; {CREDITS} names who made its files");
+    }
+    if let Some(scene) = dark.first() {
+        line += &format!(
+            ". The light of the probes is missing for `{}`, so players wait for it at each start: take a picture there, \
+             such as `agentengine run --scene {scene} shot`, and export again",
+            dark.join("`, `")
+        );
     }
     Ok(line)
 }
@@ -154,18 +162,18 @@ fn pack(folder: &Path, out: &Path) -> Result<Option<PathBuf>> {
 }
 
 /// The light that is worked out already, so that no player waits for it.
-fn probes(folder: &Path, out: &Path) -> Result<usize> {
+fn probes(folder: &Path, out: &Path) -> Result<Vec<PathBuf>> {
     let to = out.join(crate::probes::FOLDER);
     // Those of an earlier export.
     let _ = std::fs::remove_dir_all(&to);
-    let all = crate::probes::files(&crate::probes::below(folder));
+    let all = crate::probes::current(folder);
     if !all.is_empty() {
         std::fs::create_dir_all(&to)?;
     }
     for file in &all {
         std::fs::copy(file, to.join(file.file_name().unwrap_or_default()))?;
     }
-    Ok(all.len())
+    Ok(all)
 }
 
 fn build(folder: &Path, plan: &Plan) -> Result<PathBuf> {
@@ -235,6 +243,13 @@ fn a_pack_has_the_files_and_a_mistake_ends_it() {
     assert_eq!(side, 2.);
     std::fs::write(root.join("assets/broken.png"), "no picture").unwrap();
     assert!(pack(root, &out).unwrap_err().file.contains("broken.png"));
+
+    let bakes = crate::probes::below(root);
+    std::fs::create_dir_all(&bakes).unwrap();
+    std::fs::write(bakes.join("cellar-1.bake"), "light").unwrap();
+    assert!(probes(root, &out).unwrap().len() == 1 && out.join("probes/cellar-1.bake").is_file());
+    std::fs::remove_dir_all(bakes).unwrap();
+    assert!(probes(root, &out).unwrap().is_empty() && !out.join("probes").exists());
 
     std::fs::write(root.join(CREDITS), "thanks").unwrap();
     assert!(beside(root, &out, CREDITS).unwrap() && out.join(CREDITS).is_file());

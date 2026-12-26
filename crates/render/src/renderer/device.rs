@@ -588,6 +588,8 @@ impl Renderer {
         if let Some(wanted) = probes {
             let pass = &self.slots[index].pass;
             self.baker.follow(gpu, scene, view, wanted, pass, &mut self.resources)?;
+        } else {
+            self.baker.rest();
         }
         self.slots[index].pass.surround(gpu, probes.map(|_| &self.baker));
         let light = materials::holds_light(materials::screen(&view.environment));
@@ -629,7 +631,7 @@ impl Renderer {
     pub(super) fn last(&self) -> Result<&ScenePass> {
         self.last.and_then(|i| self.slots.get(i)).map(|s| &s.pass).ok_or_else(|| Fault::new("No recorded view"))
     }
-    /// The probes of the last picture that had some, see [`Probes`](crate::Probes).
+    /// The probes of the last picture, if it had some, see [`Probes`](crate::Probes).
     pub fn probes(&self) -> Option<super::ProbeReport> {
         self.baker.report()
     }

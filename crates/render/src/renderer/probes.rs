@@ -76,9 +76,18 @@ impl Probes {
     pub fn check(&self) -> Result<()> {
         Plan::new(self).map(|_| ())
     }
+    /// What the names in a [`ProbeStore`] begin with for all that ever stood in these boxes, up to a `-`.
+    pub fn name(&self) -> String {
+        still::boxes(self).to_string()
+    }
 }
 impl Plan {
     fn new(wanted: &Probes) -> Result<Self> {
+        if wanted.grids.is_empty() {
+            return Err(
+                Fault::new("probes without a box").fix("give them a `ProbeGrid`, or the environment none of them")
+            );
+        }
         let mut plan = Self { layers: wanted.layers, ..Self::default() };
         for own in &wanted.grids {
             let count = own.count().ok_or_else(|| {
@@ -309,10 +318,22 @@ const OWN: u32 = 0;
 const SKY: u32 = 1;
 const SUN: u32 = 2;
 const LAMP: u32 = 3;
+/// A sky that comes only from one side, along an axis.
+const ONE_SIDE: u32 = 4;
 
-/// The sky as `probes.wgsl` wants it: for each color how it changes along each axis, and its light in the middle.
-fn sky_of(source: &Source) -> Light {
-    std::array::from_fn(|i| std::array::from_fn(|j| f32::from_bits(source[1 + 4 * i + j])))
+/// The sky as `probes.wgsl` wants it: how it changes along each axis, and its light in the middle.
+fn sky_of(source: &Source) -> [f32; 4] {
+    std::array::from_fn(|i| f32::from_bits(source[1 + i]))
+}
+/// The average of its light times its direction, and of the light alone.
+fn average_of(source: &Source) -> [f32; 4] {
+    let (part, mean) = match source[0] {
+        SKY => (1. / 3., sky_of(source)[3]),
+        ONE_SIDE => (1. / 8., 1. / 6.),
+        _ => return [0.; 4],
+    };
+    let [x, y, z, _] = sky_of(source);
+    [x * part, y * part, z * part, mean]
 }
 
 /// All light of a scene, each with its color.
@@ -321,12 +342,25 @@ fn sources(env: &Environment, lamps: &[(Pose, crate::Light)], plan: &Plan, wante
     // Straight up it is `above` and straight down `below`.
     let (middle, half) = ((wanted.above + wanted.below) * 0.5, (wanted.above - wanted.below) * 0.5);
     let ambient = linear(env.ambient.to_array(), env.ambient_energy);
-    let is_even = env.ambient_along == [Vec3::ZERO; 3];
-    // What is brighter on one side than on another can be below zero for a part, so it stays together.
-    let (light, color) = if is_even { ([1.; 3], ambient) } else { (ambient, [1.; 3]) };
-    let [x, y, z] = env.ambient_along.map(|axis| axis.to_array().map(|v| v * 1.5));
-    let sky: Light = std::array::from_fn(|i| [x[i], y[i] + light[i] * half, z[i], light[i] * middle]);
-    all.push(([SKY].into_iter().chain(sky.as_flattened().iter().map(|v| v.to_bits())).collect(), color));
+    let mut sky =
+        |kind: u32, sky: [f32; 4], color| all.push(([kind].into_iter().chain(sky.map(f32::to_bits)).collect(), color));
+    if env.ambient_along == [Vec3::ZERO; 3] {
+        sky(SKY, [0., half, 0., middle], ambient);
+    } else {
+        // Each side is a source, so that a sky which turns into another one only gives them other colors. Their squares
+        // have the same average as light that changes evenly, and with 4 / 3 of the change the same direction. No side
+        // is below zero.
+        for (axis, along) in env.ambient_along.iter().enumerate() {
+            let along = along.to_array();
+            for side in [1., -1.] {
+                let color = std::array::from_fn(|i| {
+                    let change = along[i] * 1.5 + if axis == 1 { ambient[i] * half } else { 0. };
+                    (ambient[i] * middle + side * change * 4. / 3.).max(0.)
+                });
+                sky(ONE_SIDE, std::array::from_fn(|i| if i == axis { side } else { 0. }), color);
+            }
+        }
+    }
     for sun in [&env.sun, &env.fill].into_iter().flatten().filter(|sun| sun.energy > 0.) {
         let to = sun_of(sun).map(|v| (v as f32).to_bits());
         all.push(([SUN].into_iter().chain(to).collect(), linear(sun.color.to_array(), sun.energy)));
@@ -423,7 +457,7 @@ pub struct ProbeReport {
     pub probes: Vec<ProbeSeen>,
     /// Seconds that the last bake took, or `None` if it came from the store.
     pub seconds: Option<f64>,
-    /// Lamps and suns whose light the probes have.
+    /// Lamps and suns that shine on the probes.
     pub lamps: usize,
     /// False while a window shows the light of before.
     pub is_ready: bool,
@@ -443,7 +477,8 @@ pub struct ProbeSeen {
     pub light: Option<Vec3>,
 }
 
-/// Where bakes are kept between two starts of a program: read one by its name, and write one.
+/// Where bakes are kept between two starts of a program: read one by its name, and write one. A name begins with that of the
+/// boxes, see [`Probes::name`].
 pub trait ProbeStore: Send {
     fn load(&self, name: &str) -> Option<Vec<u8>>;
     fn save(&self, name: &str, bytes: &[u8]);
@@ -470,8 +505,12 @@ pub(super) struct Baker {
     bakes: u64,
     lit: u64,
     nodes: usize,
+    /// So many pictures had no probes since the last one that had some.
+    unused: u32,
 }
 
+/// After so many pictures without probes the solid scene is let go of. The light stays.
+const UNUSED: u32 = 60;
 /// So much light is kept for lamps that come back, one for each source and probe. That is 6 MB.
 const KEPT: usize = 1 << 17;
 
@@ -488,17 +527,19 @@ impl Baker {
     ) -> Result<()> {
         let from = &From { scene, env: &view.environment, wanted, pass };
         let still = Still::new(scene, wanted);
-        self.nodes = still.nodes;
+        (self.nodes, self.unused) = (still.nodes, 0);
         if self.tools.is_none() {
             self.tools = Some(Tools::new(gpu, &cache.shaders)?);
         }
         if self.stamp != Some(still.stamp) {
             let (programs, shaders) = (&mut cache.programs, &cache.shaders);
-            let key = self.names.of(scene, wanted, |shader| programs.hash(gpu, shaders, shader))?.to_string();
-            if self.bake.as_ref().is_none_or(|bake| bake.key != key) {
-                self.begin(gpu, from, key, Plan::new(wanted)?, cache)?;
-            } else {
+            let text = self.tools.as_ref().map_or(0, |tools| tools.text);
+            let name = self.names.of(scene, wanted, text, |shader| programs.hash(gpu, shaders, shader))?;
+            let key = format!("{}-{name}", wanted.name());
+            if self.bake.as_ref().is_some_and(|bake| bake.key == key) {
                 self.going = None;
+            } else if self.going.as_ref().is_none_or(|going| going.key != key) {
+                self.begin(gpu, from, key, Plan::new(wanted)?, cache)?;
             }
             self.stamp = Some(still.stamp);
         }
@@ -552,8 +593,12 @@ impl Baker {
         let is_same = |((old, _), (new, _)): (&(Source, _), &(Source, _))| old == new;
         let rests =
             self.colors.is_empty() || self.colors.len() == colors.len() && self.colors.iter().zip(&colors).all(is_same);
+        // The first time also the lamps that are off, so that nobody waits when they go on.
+        let is_first = bake.sums.is_empty();
+        let on = |(pose, light): &(Pose, crate::Light)| (*pose, crate::Light { energy: 1., ..*light });
+        let others = is_first.then(|| sources(env, &lamps.iter().map(on).collect::<Vec<_>>(), &bake.plan, wanted));
         let mut missing: Vec<Source> = Vec::new();
-        for (source, _) in &colors {
+        for (source, _) in colors.iter().chain(others.iter().flatten()) {
             if !bake.sums.contains_key(source) && !missing.contains(source) {
                 missing.push(source.clone());
             }
@@ -574,7 +619,7 @@ impl Baker {
             for some in missing.chunks(bake::AT_ONCE) {
                 let set = bake.set.as_ref().expect("made above");
                 let sums = set.light(gpu, tools, bake, some)?;
-                let sums = sums.into_iter().map(|light| Sum { light, is_kept: false });
+                let sums = sums.into_iter().map(|light| Sum { light, is_kept: is_first });
                 bake.sums.extend(some.iter().cloned().zip(sums));
             }
             bake.seconds = Some(bake.seconds.unwrap_or_default() + began.elapsed().as_secs_f64());
@@ -582,7 +627,7 @@ impl Baker {
         }
         // A lamp on its way is elsewhere in each picture. Only where it rests is worth another file.
         if rests && self.going.is_none() {
-            let mut is_new = false;
+            let mut is_new = is_first;
             for (source, _) in &colors {
                 is_new |= bake.sums.get_mut(source).is_some_and(|sum| !std::mem::replace(&mut sum.is_kept, true));
             }
@@ -597,15 +642,12 @@ impl Baker {
     fn show(&mut self, colors: Vec<(Source, [f32; 3])>) {
         if self.colors != colors {
             self.light = self.bake.as_ref().map(|bake| bake.light(&colors)).unwrap_or_default();
-            let sky = colors.iter().find(|(source, _)| source[0] == SKY);
-            self.outside = sky.map_or(Light::default(), |(sky, color)| {
-                let light = sky_of(sky);
-                // As the average of the light times its direction.
-                std::array::from_fn(|i| {
-                    let [x, y, z, mean] = light[i].map(|v| v * color[i]);
-                    [x / 3., y / 3., z / 3., mean]
-                })
-            });
+            self.outside = Light::default();
+            for (source, color) in &colors {
+                for (to, color) in self.outside.iter_mut().zip(color) {
+                    to.iter_mut().zip(average_of(source)).for_each(|(to, light)| *to += light * color);
+                }
+            }
             (self.colors, self.edition) = (colors, self.edition + 1);
         }
     }
@@ -615,8 +657,18 @@ impl Baker {
         (self.tools, self.stamp, self.going) = (None, None, None);
         self.change(None);
     }
+    /// This picture has no probes.
+    pub fn rest(&mut self) {
+        self.unused = self.unused.saturating_add(1);
+        if self.unused == UNUSED {
+            (self.names, self.stamp, self.going) = (Names::default(), None, None);
+            if let Some(bake) = &mut self.bake {
+                bake.set = None;
+            }
+        }
+    }
     pub fn report(&self) -> Option<ProbeReport> {
-        let bake = self.bake.as_ref()?;
+        let bake = self.bake.as_ref().filter(|_| self.unused == 0)?;
         let seen = |((home, place), light): ((V3, &u32), &Light)| ProbeSeen {
             at: Vec3::from(home.map(|v| v as f32)),
             light: (*place != NOWHERE).then(|| Vec3::from(light.map(|color| color[3]))),
@@ -624,7 +676,7 @@ impl Baker {
         Some(ProbeReport {
             probes: bake.plan.homes(&bake.places).into_iter().zip(&bake.places).zip(&self.light).map(seen).collect(),
             seconds: bake.seconds,
-            lamps: self.colors.iter().filter(|(source, _)| source[0] >= SUN).count(),
+            lamps: self.colors.iter().filter(|(source, _)| [SUN, LAMP].contains(&source[0])).count(),
             is_ready: self.going.is_none(),
             bakes: self.bakes,
             lit: self.lit,

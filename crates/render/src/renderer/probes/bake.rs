@@ -9,8 +9,8 @@ use super::super::{
     world::{Stream, View, assembly::Assemblies},
 };
 use super::{
-    Bake, COLUMNS, Grid, LAMP, Light, NOWHERE, Names, Plan, Probes, SIDE, SKY, SUN, Source, buffer, place_of, sky_of,
-    solid,
+    Bake, COLUMNS, LAMP, Light, NOWHERE, Names, ONE_SIDE, Plan, Probes, SIDE, SKY, SUN, Source, buffer, place_of,
+    sky_of, solid,
 };
 use crate::{Cull, Environment, Scene, Shadow, pose::*};
 use agentengine_core::jobs;
@@ -34,6 +34,9 @@ const SUN_SIDE: u32 = 2048;
 const TIMES: usize = 4;
 /// Invocations of `probes.wgsl` that work together.
 const GROUP: u32 = 64;
+/// So many parts are sorted before the card gets them. It takes only 65535 groups at once, and Windows ends what takes
+/// seconds.
+const SORTED: usize = 1 << 19;
 /// A probe that sees this much of the backs of things lies within something. One side of its cube is a sixth.
 const WITHIN: f32 = 0.15;
 
@@ -45,7 +48,7 @@ struct Job {
     first: u32,
     row: u32,
     texels: f32,
-    sky: Light,
+    sky: [f32; 4],
     position: [f32; 3],
     inv_radius: f32,
     direction: [f32; 3],
@@ -69,10 +72,13 @@ pub struct Tools {
     /// What draws the surfaces of each shader, by the shader and what its pipelines depend on.
     made: HashMap<(ShaderModule, String), RenderPipeline>,
     silent: ShaderModule,
+    /// A number for the text of `probes.wgsl`.
+    pub text: u64,
 }
 impl Tools {
     pub fn new(gpu: &Gpu, shaders: &std::path::Path) -> Result<Self> {
         let device = &gpu.device;
+        let file = shaders.join("probes.wgsl");
         let entry = |binding, ty| BindGroupLayoutEntry { binding, visibility: ShaderStages::COMPUTE, ty, count: None };
         let picture = |binding, sample_type, view_dimension| {
             entry(binding, BindingType::Texture { sample_type, view_dimension, multisampled: false })
@@ -121,7 +127,7 @@ impl Tools {
         let mut list = Pipelines::default();
         for name in ["first", "again", "measure", "sort"] {
             let whole = whole.clone();
-            list.declare(name, shaders.join("probes.wgsl"), move |device, module, cache| {
+            list.declare(name, &file, move |device, module, cache| {
                 Pipeline::Compute(device.create_compute_pipeline(&ComputePipelineDescriptor {
                     label: Some("probes"),
                     layout: Some(&whole),
@@ -164,6 +170,7 @@ impl Tools {
             linear: sampler(FilterMode::Linear, None),
             nearest: sampler(FilterMode::Nearest, None),
             made: HashMap::new(),
+            text: super::hash(agentengine_gpu::compose(&file)?.as_bytes()),
             silent: device.create_shader_module(ShaderModuleDescriptor { label: Some("silent"), source }),
             layouts,
         })
@@ -225,6 +232,8 @@ pub struct From<'a> {
 pub struct Set {
     materials: Materials,
     world: World,
+    /// While one is here, no other mesh has its address, by which its triangles on the card are found.
+    _meshes: Vec<crate::Mesh>,
     origin: V3,
     frames: Buffer,
     groups: Vec<BindGroup>,
@@ -351,6 +360,7 @@ impl Set {
             homes: plan.homes(&vec![0; plan.count]),
             light: pass.light_group.clone(),
             origin: batch.origin,
+            _meshes: batch.meshes,
             materials,
             world,
             frames,
@@ -653,24 +663,27 @@ impl Set {
         let depths = depths_on_card(gpu, self.plan.size(), Some(depths));
         let none = Plan::default().parts_on_card(gpu, &[]);
         let [own, around] = run.groups(0, 0, &self.plan.homes_on_card(gpu, places), [&depths, &none]);
-        let mut encoder = gpu.device.create_command_encoder(&Default::default());
-        for (some, grids) in self.plan.grids.chunks(AT_ONCE).enumerate() {
-            let first = some * AT_ONCE;
-            let job =
-                |(i, grid): (usize, &Grid)| Job { first: (first + i) as u32, row: grid.part as u32, ..Job::default() };
-            run.write(&grids.iter().enumerate().map(job).collect::<Vec<_>>());
-            {
-                let mut pass = encoder.begin_compute_pass(&Default::default());
-                pass.set_pipeline(&tools.sort);
-                pass.set_bind_group(2, &around, &[]);
-                for (i, grid) in grids.iter().enumerate() {
+        let jobs = self.plan.grids.iter().enumerate().flat_map(|(first, grid)| {
+            (0..grid.parts()).step_by(SORTED).map(move |start| {
+                let job = Job { kind: start as u32, first: first as u32, row: grid.part as u32, ..Job::default() };
+                (job, (grid.parts() - start).min(SORTED) as u32)
+            })
+        });
+        for jobs in jobs.collect::<Vec<_>>().chunks(AT_ONCE) {
+            run.write(&jobs.iter().map(|(job, _)| *job).collect::<Vec<_>>());
+            for (i, (_, parts)) in jobs.iter().enumerate() {
+                let mut encoder = gpu.device.create_command_encoder(&Default::default());
+                {
+                    let mut pass = encoder.begin_compute_pass(&Default::default());
+                    pass.set_pipeline(&tools.sort);
                     pass.set_bind_group(0, &own, &[(i * JOB) as u32]);
-                    pass.dispatch_workgroups((grid.parts() as u32).div_ceil(GROUP), 1, 1);
+                    pass.set_bind_group(2, &around, &[]);
+                    pass.dispatch_workgroups(parts.div_ceil(GROUP), 1, 1);
                 }
+                gpu.submit(encoder)?;
             }
-            gpu.submit(std::mem::replace(&mut encoder, gpu.device.create_command_encoder(&Default::default())))?;
         }
-        let words = run.read(encoder, &run.found)?;
+        let words = run.read(gpu.device.create_command_encoder(&Default::default()), &run.found)?;
         Ok(words.as_chunks::<4>().0.iter().take(self.plan.parts).map(|b| u32::from_le_bytes(*b)).collect())
     }
 
@@ -683,7 +696,7 @@ impl Set {
             let mut job = Job { kind: source[0], first: (3 * i * count) as u32, ..Job::default() };
             let number = |i: usize| f32::from_bits(source[i + 1]);
             match source[0] {
-                SKY => job.sky = sky_of(source),
+                SKY | ONE_SIDE => job.sky = sky_of(source),
                 SUN => {
                     let (face, to_map, texel) = self.sun([0, 1, 2].map(|i| f64::from(number(i))));
                     job.direction = [number(0), number(1), number(2)];
@@ -699,7 +712,8 @@ impl Set {
                     job.attenuation = number(7);
                     (job.cone, job.cone_attenuation) = (number(8), number(9));
                     let far = 1. / f64::from(job.inv_radius);
-                    let near = (far * 0.5).min(0.05);
+                    // As its own shadows have it. With a fixed one 16 bits are too few to tell far walls apart.
+                    let near = far / 64.;
                     let k = near / (far - near);
                     job.depth = [-k as f32, (k * far) as f32];
                     (job.row, job.texels) = (row, LAMP_SIDE as f32);

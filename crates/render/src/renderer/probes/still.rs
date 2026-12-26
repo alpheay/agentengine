@@ -3,7 +3,7 @@ use super::{Probes, Result};
 use crate::{Content, Light, Material, Mesh, Node, NodeId, Pose, Scene, Texture, Uniform};
 use std::collections::HashMap;
 
-/// Anything that changes the light for the same scene gets the next number.
+/// Anything in this code that changes the light for the same scene gets the next number. The shaders count by their text.
 const VERSION: u64 = 1;
 
 /// Whether a node throws light back and stops it.
@@ -83,7 +83,9 @@ pub struct Still {
 }
 impl Still {
     pub fn new(scene: &Scene, wanted: &Probes) -> Self {
-        let mut stamp = grids(wanted);
+        let mut stamp = boxes(wanted);
+        // Another scene counts its edits from the start again.
+        stamp.add(scene.stamp().0);
         let (mut lamps, mut nodes) = (Vec::new(), 0);
         scene.visit(wanted.layers, |id, node, pose| {
             if let Content::Light(light) = &node.content {
@@ -111,7 +113,7 @@ fn materials(node: &Node) -> impl Iterator<Item = &Material> {
     };
     mesh.into_iter().flat_map(move |mesh| (0..mesh.surfaces().len()).filter_map(|i| node.surface_material(mesh, i)))
 }
-fn grids(wanted: &Probes) -> Name {
+pub fn boxes(wanted: &Probes) -> Name {
     let mut name = Name::new(VERSION);
     for grid in &wanted.grids {
         name.floats(grid.center.to_array().into_iter().chain(grid.size.to_array()).chain([grid.spacing]));
@@ -121,10 +123,17 @@ fn grids(wanted: &Probes) -> Name {
 
 impl Names {
     /// The name of all that stands still. It does not depend on the order of the nodes, nor on how copies are put
-    /// together. `shader` gives the text of one.
-    pub fn of(&mut self, scene: &Scene, wanted: &Probes, mut shader: impl FnMut(&str) -> Result<u64>) -> Result<Name> {
+    /// together. `text` is that of the baker, and `shader` gives that of a surface.
+    pub fn of(
+        &mut self,
+        scene: &Scene,
+        wanted: &Probes,
+        text: u64,
+        mut shader: impl FnMut(&str) -> Result<u64>,
+    ) -> Result<Name> {
         let old = std::mem::take(self);
-        let mut sum = grids(wanted);
+        let mut sum = boxes(wanted);
+        sum.add(text);
         let mut fault = None;
         scene.visit(wanted.layers, |id, node, pose| {
             if !counts(node) || fault.is_some() {

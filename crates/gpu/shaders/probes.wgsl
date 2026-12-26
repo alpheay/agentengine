@@ -7,14 +7,15 @@
 #include "include/probes.wgsl"
 
 struct Job {
-    // 0 for what shines by itself, 1 for the sky, 2 for the sun and 3 for a lamp.
+    // 0 for what shines by itself, 1 for the sky, 2 for the sun, 3 for a lamp and 4 for one side of a sky. `sort` begins
+    // at this part of its grid.
     kind: u32,
     // Where its sums begin, and which row of `lamp_depths` it has.
     first: u32,
     row: u32,
     texels: f32,
-    // The light of the sky for each color: how it changes along each axis, and in `w` in the middle.
-    sky: array<vec4f, 3>,
+    // The light of the sky: how it changes along each axis, and in `w` in the middle. Or to which side it is.
+    sky: vec4f,
     position: vec3f,
     inv_radius: f32,
     // To the sun, or where a lamp shines to.
@@ -112,6 +113,11 @@ fn glow_of(word: vec4f) -> vec3f {
     return vec3f(vec3u(bits, bits >> 6u, bits >> 12u) & vec3u(63u)) * exp2(f32(bits >> 18u) - 32.0);
 }
 
+// The light of the sky from there. That of one side is the square, so that all six are the same from everywhere.
+fn sky_from(to: vec3f) -> f32 {
+    let light = max(dot(job.sky, vec4f(to, 1.0)), 0.0);
+    return select(light, light * light, job.kind == 4u);
+}
 // How much of the light of this lamp or sun arrives at a point, as a white surface throws it back.
 fn lit_by(point: vec3f, normal: vec3f) -> f32 {
     if job.kind == 2u {
@@ -142,13 +148,23 @@ fn lit_by(point: vec3f, normal: vec3f) -> f32 {
     if strength <= 0.0 {
         return 0.0;
     }
-    let texel = 2.0 / job.texels;
-    let through = probe_way(point + normal * (texel * 1.5 * distance) - job.position);
-    let corner = vec2f(f32(through.face), f32(job.row)) * job.texels;
-    let at = corner + clamp((through.at * 0.5 + 0.5) * job.texels, vec2f(0.5), vec2f(job.texels - 0.5));
-    let own = job.depth.x + job.depth.y / through.far + 0.00005;
-    return slope * strength
-        * textureSampleCompareLevel(lamp_depths, nearer, at / vec2f(textureDimensions(lamp_depths)), own);
+    // Lift it by a little more than a texel, but not through the next wall.
+    let lifted = point + normal * min(3.0 / job.texels * distance, 0.5) - job.position;
+    let through = probe_way(lifted);
+    let low = floor(clamp((through.at * 0.5 + 0.5) * job.texels, vec2f(0.5), vec2f(job.texels - 1.0)) - 0.5);
+    let corner = vec2f(f32(through.face), f32(job.row)) * job.texels + low;
+    // The surface goes on as a plane, so each of the four texels is compared with the depth that it has there. All have to
+    // be open: far away a texel is wider than a wall is thick, and lies partly beside the house.
+    for (var j = 0u; j < 4u; j++) {
+        let beside = vec2f(vec2u(j & 1u, j >> 1u));
+        let to = towards(through.face, (low + beside + 0.5) / job.texels * 2.0 - 1.0);
+        // The depth has 16 bits.
+        let own = job.depth.x + job.depth.y * dot(normal, to) / dot(normal, lifted) + 1.0 / 65535.0;
+        if !(own > textureLoad(lamp_depths, vec2u(corner + beside), 0)) {
+            return 0.0;
+        }
+    }
+    return slope * strength;
 }
 
 fn add(sum: ptr<function, ProbeLight>, more: ProbeLight) {
@@ -189,11 +205,16 @@ fn finish(number: u32) {
         textureStore(next, home.spot + vec3u(0u, i * home.rows, 0u), root_of(light[i]));
     }
 }
-// The light outside of the grids, in the last row: that of the sky, if this is it.
-fn finish_outside(is_sky: bool) {
+// The light outside of the grids, in the last row: that of the sky, if this is it. See `average_of` in `probes.rs`.
+fn finish_outside(is_first: bool) {
     let row = textureDimensions(next).y - 1u;
+    var light = vec4f(0.0);
+    if is_first && job.kind == 1u {
+        light = job.sky * vec4f(vec3f(1.0 / 3.0), 1.0);
+    } else if is_first && job.kind == 4u {
+        light = vec4f(job.sky.xyz / 8.0, 1.0 / 6.0);
+    }
     for (var i = 0u; i < 3u; i++) {
-        let light = select(vec4f(0.0), job.sky[i] * vec4f(vec3f(1.0 / 3.0), 1.0), is_sky);
         textureStore(next, vec3u(i, row, 0u), root_of(light));
     }
 }
@@ -213,14 +234,13 @@ fn first(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) o
             let to = normalize(r.to);
             var light = vec3f(0.0);
             if r.far == 0.0 {
-                if job.kind == 1u {
-                    let way = vec4f(to, 1.0);
-                    light = max(vec3f(dot(job.sky[0], way), dot(job.sky[1], way), dot(job.sky[2], way)), vec3f(0.0));
+                if job.kind == 1u || job.kind == 4u {
+                    light = vec3f(sky_from(to));
                 }
             } else if r.word.w > 0.0 {
                 if job.kind == 0u {
                     light = glow_of(r.word);
-                } else if job.kind > 1u {
+                } else if job.kind == 2u || job.kind == 3u {
                     light = color_of(r.word) * lit_by(homes[number].at + r.to * r.far, normal_of(r.word));
                 }
             }
@@ -234,7 +254,7 @@ fn first(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) o
     if own == 0u {
         finish(number);
         if number == 0u {
-            finish_outside(job.kind == 1u);
+            finish_outside(true);
         }
     }
 }
@@ -327,14 +347,15 @@ fn measure(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index)
     }
 }
 
-// The parts of the grid `job.first`, as `probe_parts` has them. Their numbers begin at `job.row`.
+// Some of the parts of the grid `job.first`, as `probe_parts` has them. Their numbers begin at `job.row`.
 @compute @workgroup_size(GROUP)
-fn sort(@builtin(global_invocation_id) own: vec3u) {
+fn sort(@builtin(global_invocation_id) id: vec3u) {
     let grid = probes.all[job.first];
     let row = vec3u((grid.last + 1.0) * grid.parts);
-    if own.x < row.x * row.y * row.z {
-        let part = vec3u(own.x % row.x, own.x / row.x % row.y, own.x / (row.x * row.y));
-        found[job.row + own.x] = pack4x8snorm(known_of(grid, vec3f(part)));
+    let own = job.kind + id.x;
+    if own < row.x * row.y * row.z {
+        let part = vec3u(own % row.x, own / row.x % row.y, own / (row.x * row.y));
+        found[job.row + own] = pack4x8snorm(known_of(grid, vec3f(part)));
     }
 }
 

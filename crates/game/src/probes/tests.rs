@@ -10,14 +10,23 @@ use agentengine_world::Transform;
 #[derive(Clone, Reflect)]
 struct House {
     world: World,
+    /// A picture over all of it.
+    page: String,
 }
 impl Game for House {
     const NAME: &str = "house";
     type Command = ();
     fn new(start: &mut Start) -> Result<Self> {
-        Ok(Self { world: start.world() })
+        Ok(Self { world: start.world(), page: String::new() })
     }
     fn step(&mut self, _: &mut Step<()>) {}
+    fn draw(&self, frame: &mut crate::Frame) {
+        if !self.page.is_empty() {
+            let page = agentengine_canvas::Image::new(self.page.as_str(), 320, 180);
+            let all = agentengine_core::Rect2::new(Vec2::ZERO, frame.size);
+            frame.canvas.draw_texture_rect(&page, all, false, Color::WHITE, false);
+        }
+    }
     fn world(&self) -> Option<&World> {
         Some(&self.world)
     }
@@ -96,7 +105,7 @@ fn only_what_stands_still_throws_light() {
 fn the_next_start_has_the_light_from_a_file_and_the_same_picture() {
     let root = tempfile::tempdir().unwrap();
     let first = take(&mut house(root.path()));
-    assert_eq!(files(&below(root.path())).len(), 1);
+    assert_eq!(current(root.path()).len(), 1);
     let mut again = house(root.path());
     assert_eq!(take(&mut again).mismatches(&first).unwrap(), 0);
     assert_eq!(bakes(&mut again), 0);
@@ -161,4 +170,114 @@ fn the_overlay_shows_each_point_in_its_light() {
     let shown = host.take(&shot).unwrap();
     assert!(shown.mismatches(&plain).unwrap() > 300);
     assert_eq!(take(&mut host).mismatches(&plain).unwrap(), 0);
+}
+
+/// A picture on its own begins a new scene when a group of equal things comes or goes. Its nodes count from the start again.
+#[test]
+fn a_new_shape_and_one_that_is_gone_have_their_own_light() {
+    let root = tempfile::tempdir().unwrap();
+    let edits: [fn(&mut World, Entity); 3] = [
+        |world, own| _ = world.with(own, Mesh::cuboid(1.8, 1.4, 1.2)),
+        |world, own| _ = world.with(own, Mesh::ball(0.7)),
+        |world, own| _ = world.despawn(own),
+    ];
+    let mut host = house(root.path());
+    for name in ["box", "left"] {
+        for edit in edits {
+            let own = entity(&host, name);
+            edit(&mut host.session.state.game.world, own);
+            let now = take(&mut host);
+            let other = tempfile::tempdir().unwrap();
+            let mut fresh = house(other.path());
+            fresh.session.state.game.world = host.session.state.game.world.clone();
+            assert_eq!(take(&mut fresh).mismatches(&now).unwrap(), 0, "{name}");
+        }
+    }
+}
+
+#[test]
+fn a_second_camera_sees_nothing_twice() {
+    let root = tempfile::tempdir().unwrap();
+    let mut host = house(root.path());
+    let wall = entity(&host, "back");
+    // The probes do not see that it flashes.
+    host.session.state.game.world.with(wall, Flash::new(Color::rgb(1., 0., 0.), 8));
+    let plain = take(&mut host);
+    host.session.state.game.page = "camera:eye".into();
+    let through = take(&mut host);
+    let far = |a: &[u8], b: &[u8]| a.iter().zip(b).any(|(a, b)| a.abs_diff(*b) > 24);
+    let others = plain.rgba.chunks(4).zip(through.rgba.chunks(4)).filter(|(a, b)| far(a, b)).count();
+    assert!(others < 600, "{others} pixels");
+}
+
+#[test]
+fn a_world_without_probes_has_none_of_the_one_before() {
+    let root = tempfile::tempdir().unwrap();
+    let mut host = house(root.path());
+    take(&mut host);
+    let own = entity(&host, "probes");
+    host.session.state.game.world.remove::<Probes>(own);
+    let plain = take(&mut host);
+    assert!(host.painter().unwrap().probes().is_none() && host.painter().unwrap().drawn()["probes"].is_null());
+    let shot = Shot { overlays: vec!["probes".to_owned()], ..Shot::new([320, 180]) };
+    assert_eq!(host.take(&shot).unwrap().mismatches(&plain).unwrap(), 0);
+    let faults = host.compose(&shot).unwrap().faults;
+    assert!(faults.iter().any(|fault| fault.fix.contains("describe probes")), "{faults:?}");
+}
+
+#[test]
+fn a_box_that_moves_is_named_and_a_lamp_far_from_it_is_not() {
+    let root = tempfile::tempdir().unwrap();
+    let mut host = house(root.path());
+    for (name, x, wanted) in [("lamp", 60., ""), ("probes", 0., "an entity that stands still")] {
+        let own = entity(&host, name);
+        let mut told = String::new();
+        for i in 0..6 {
+            host.session.state.game.world.with(own, at(x, 1.5, i as f32 * 0.1));
+            let faults = host.compose(&Shot::new([320, 180])).unwrap().faults;
+            told = faults.iter().map(ToString::to_string).collect();
+        }
+        assert!(told.contains(wanted) && told.is_empty() == wanted.is_empty(), "{name}: {told}");
+    }
+}
+
+#[test]
+fn players_get_the_light_of_what_is_there_now() {
+    let root = tempfile::tempdir().unwrap();
+    let scenes = root.path().join("assets/scenes");
+    std::fs::create_dir_all(&scenes).unwrap();
+    for (name, probes) in [("cellar", "{ spacing = 1 }"), ("mill", "{ spacing = 2 }"), ("field", "")] {
+        let own = if probes.is_empty() { String::new() } else { format!("probes = {probes}\n") };
+        std::fs::write(scenes.join(format!("{name}.toml")), format!("[entities.light]\n{own}")).unwrap();
+    }
+    let base = Base::open::<House>(root.path()).unwrap();
+    assert_eq!(without_light(&base, &current(root.path())), ["cellar", "mill"]);
+
+    let store = Kept::new(root.path());
+    let grid = |spacing| ProbeGrid { center: Vec3::ZERO, size: Probes::default().size, spacing };
+    let boxes = |spacing| render::Probes { grids: vec![grid(spacing)], layers: LAYER, above: 1.14, below: 0.3 }.name();
+    let (cellar, mill) = (boxes(1.), boxes(2.));
+    // The house in the cellar was built in many steps. That does not push the other one out.
+    let at = |seconds: i64| {
+        let now = SystemTime::now();
+        let past = std::time::Duration::from_secs(seconds.unsigned_abs());
+        if seconds < 0 { now - past } else { now + past }
+    };
+    let used = |name: &str, when: i64| {
+        store.save(name, b"light");
+        let file = std::fs::File::options().append(true).open(store.file(name).unwrap()).unwrap();
+        file.set_modified(at(when)).unwrap();
+    };
+    used(&format!("{mill}-1"), -900);
+    (0..30).for_each(|i| used(&format!("{cellar}-{i}"), i - 800));
+    let names = || -> Vec<String> {
+        current(root.path()).iter().map(|file| file.file_stem().unwrap().to_string_lossy().into_owned()).collect()
+    };
+    assert_eq!(files(&below(root.path())).len(), 5);
+    assert_eq!(names(), [format!("{cellar}-29"), format!("{mill}-1")]);
+    assert_eq!(without_light(&base, &current(root.path())), [""; 0]);
+    // The door is open and shut, after the last edit.
+    used(&format!("{cellar}-shut"), 10);
+    used(&format!("{cellar}-open"), 20);
+    assert_eq!(names(), [format!("{cellar}-open"), format!("{cellar}-shut"), format!("{mill}-1")]);
 }

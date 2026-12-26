@@ -569,6 +569,10 @@ impl Composer {
         let mut lit = eye.as_ref().map(|eye| self.weather.light(&sky, eye, bounds, fine, grain, &self.library));
         if let (Some(lit), Some(world)) = (&mut lit, scene) {
             lit.environment.probes = probes::wanted(world, &session.places, shot.weight, &mut faults);
+            if lit.environment.probes.is_none() && shot.overlays.iter().any(|own| own == "probes") {
+                let fix = "give an entity `probes = {}`, see `agentengine describe probes`";
+                faults.push(Fault::new("no probes are here to draw over the picture").fix(fix));
+            }
         }
         if let Some(lit) = &lit {
             let [radius, strength] = lit.contact;
@@ -1085,7 +1089,8 @@ impl Painter {
                 }
             };
             let target_view = Target::Texture(target.clone());
-            let view = View { layers: one.layers, ..seen(&one.eye, &one.lit, picture.time, target_view) };
+            let layers = one.layers & !probes::LAYER;
+            let view = View { layers, ..seen(&one.eye, &one.lit, picture.time, target_view) };
             all.push((Image::new(one.name.as_str(), one.size[0], one.size[1]), target, view));
         }
         Ok(all)
