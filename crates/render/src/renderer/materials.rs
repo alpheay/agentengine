@@ -35,7 +35,7 @@ pub fn holds_light(format: TextureFormat) -> bool {
 pub fn is_clear(format: TextureFormat) -> bool {
     matches!(format, OUTPUT | CLEAR_LIGHT)
 }
-type TargetKey = (u32, TextureFormat, Extra);
+pub(super) type TargetKey = (u32, TextureFormat, Extra);
 
 /// Parts of the shaders that only some pictures have. The others get pipelines without them, because a number alone
 /// would let Metal round old pictures differently.
@@ -1427,13 +1427,14 @@ fn upload(gpu: &Gpu, t: &Image, view: TextureViewDimension) -> Result<TextureVie
 pub(super) struct Programs {
     pub sealed: bool,
     sources: HashMap<String, Kind>,
-    loaded: HashMap<TargetKey, Materials>,
+    pub(super) loaded: HashMap<TargetKey, Materials>,
     /// Made with the first target that needs it.
     pub occlusion: Option<Arc<super::occlusion::Tools>>,
     /// Without the shadows of smoke and with them.
     pub air: [Option<Arc<super::air::Tools>>; 2],
     pub smooth: Option<Arc<super::smooth::Tools>>,
     pub bloom: Option<Arc<super::bloom::Tools>>,
+    pub focus: super::focus::Made,
 }
 type Constants = Vec<(String, f64)>;
 type ShaderRecipe = (String, Constants);
@@ -1475,6 +1476,7 @@ impl Programs {
             air: self.air.clone(),
             smooth: self.smooth.clone(),
             bloom: self.bloom.clone(),
+            focus: self.focus.for_samples(samples),
             sources: self.sources.clone(),
             loaded: self
                 .loaded
@@ -1494,7 +1496,11 @@ impl Programs {
     ) -> Result<()> {
         for (format, extra, kinds) in recipes.0 {
             let requested = kinds.iter().map(|(name, values)| (name.as_str(), values.clone())).collect::<Vec<_>>();
-            self.ensure(gpu, shaders, layouts, (samples, format, extra), &requested)?;
+            let key = (samples, format, extra);
+            self.ensure(gpu, shaders, layouts, key, &requested)?;
+            if self.focus.has(key) {
+                self.focus(gpu, shaders, layouts, key, None)?;
+            }
         }
         Ok(())
     }
@@ -1506,6 +1512,7 @@ impl Programs {
         }
         self.smooth = self.smooth.take().or(compiled.smooth);
         self.bloom = self.bloom.take().or(compiled.bloom);
+        self.focus.install(compiled.focus);
     }
     /// Whether a view in the range of the scene has its pipelines.
     pub fn hold_light(&self, samples: u32) -> bool {
@@ -1516,7 +1523,8 @@ impl Programs {
         let tools = 4 * one(self.occlusion.is_some())
             + 2 * self.air.iter().flatten().count()
             + 4 * one(self.smooth.is_some())
-            + 3 * one(self.bloom.is_some());
+            + 3 * one(self.bloom.is_some())
+            + self.focus.count();
         let targets = self.loaded.values().map(|m| {
             9 + 3 * usize::from(m.plain_depth.is_some())
                 + m.depth.iter().flatten().count()
@@ -1599,6 +1607,11 @@ impl Programs {
             self.bloom(gpu, shaders, &layouts.blur)?;
         }
         self.compile(gpu, shaders, layouts, missing)?;
+        for (quality, set) in sets {
+            for (_, view) in set.scenes.iter().filter(|(_, view)| view.environment.focus.is_some()) {
+                self.focus(gpu, shaders, layouts, target(quality, &view.environment), None)?;
+            }
+        }
         Ok(first.unwrap_or_default())
     }
     pub fn reload(&self, gpu: &Gpu, shaders: &Path, layouts: &Layouts) -> Result<Self> {
@@ -1618,6 +1631,9 @@ impl Programs {
                 .collect::<Vec<_>>();
             out.sources(gpu, shaders, &keys.iter().map(|k| k.0).collect::<Vec<_>>(), None)?;
             out.ensure(gpu, shaders, layouts, key, &keys)?;
+            if self.focus.has(key) {
+                out.focus(gpu, shaders, layouts, key, None)?;
+            }
         }
         Ok(out)
     }

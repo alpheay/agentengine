@@ -137,6 +137,26 @@ impl Default for Bloom {
         Self { strength: 0.1, halation: 0., part: 1. }
     }
 }
+/// A lens that is sharp at one distance and blurs what is nearer or further away, each point into a disc of light. Only
+/// for a perspective view. The discs are in the light of the scene, before [`Bloom`] and the curve.
+///
+/// For a lens like that of a camera with a sensor `h` high: `opening` is its focal length by its f-number, and the focal
+/// length is `h / 2 / tan(fov_y / 2)`. `Focus.md` beside the README tells more.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Focus {
+    /// What is sharp, in metres along the view.
+    pub distance: f32,
+    /// How wide the lens is open, as its diameter in metres. A wider one blurs more, and 0 nothing.
+    pub opening: f32,
+    /// How much of the height of a larger picture this view shows, see [`Projection::part`]. The largest disc depends on
+    /// it, and nothing else.
+    pub part: f32,
+}
+impl Default for Focus {
+    fn default() -> Self {
+        Self { distance: 5., opening: 0.02, part: 1. }
+    }
+}
 /// How finely [`Air`] is worked out, always the same for pictures of all sizes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum AirQuality {
@@ -242,6 +262,8 @@ pub struct Environment {
     /// `None` costs nothing. A `lens` of the game itself takes it from `include/bloom.wgsl`. The levels of
     /// `scene_color_texture` below the first are not drawn meanwhile.
     pub bloom: Option<Bloom>,
+    /// `None` costs nothing.
+    pub focus: Option<Focus>,
 }
 impl Default for Environment {
     fn default() -> Self {
@@ -265,6 +287,7 @@ impl Default for Environment {
             range: Range::Display,
             halo: false,
             bloom: None,
+            focus: None,
         }
     }
 }
@@ -423,6 +446,12 @@ impl View {
         {
             return Err(Fault::new(format!("A bloom of {strength}, halation {halation} and part {part}"))
                 .fix("Give numbers from 0 to 1"));
+        }
+        if let Some(Focus { distance, opening, part }) = self.environment.focus
+            && !(distance.is_finite() && distance > 0. && (0. ..=10.).contains(&opening) && part > 0. && part <= 1.)
+        {
+            return Err(Fault::new(format!("A focus at {distance} m with an opening of {opening} m and part {part}"))
+                .fix("Give a distance above 0, an opening of a few centimetres and a part from 0 to 1"));
         }
         if let Some(air) = &self.environment.air {
             let numbers = [air.density, air.height, air.floor, air.scatter, air.lamps];

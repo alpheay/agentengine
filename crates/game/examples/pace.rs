@@ -5,13 +5,14 @@
 //! pace                              # the times of this code
 //! pace --write target/pace.txt      # the same, and keep them, with the program itself beside the file
 //! pace --against target/pace.txt    # is the code of now slower? Then it says what, and ends with the code 1
-//! pace --with lamps                 # what one more thing costs, see `WITH`; `bloom` and `film` have a `tone` too
+//! pace --with lamps                 # what one more thing costs, see `WITH`; `bloom`, `film` and `focus` have a `tone`
 //! pace --window --scene lamps       # look at it
 //! ```
 //!
 //! Other programs use the computer too, so no time is compared with one of yesterday: both programs play in turns, a
 //! tenth of a second each, and what seems slower is played again, up to three times as many rounds.
-use agentengine_game::{SkyAir, Solid, Tone, Turns, Water, land::Scatter, math::real, prelude::*, reflect::closest};
+use agentengine_game::{Focus, SkyAir, Solid, Tone, Turns, Water, land::Scatter};
+use agentengine_game::{math::real, prelude::*, reflect::closest};
 use agentengine_remote::{Client, entries};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command as Process, ExitCode, Stdio};
@@ -29,6 +30,12 @@ const WITH: &[(&str, fn(&mut World))] = &[
         let sky = sky(world);
         (sky.tone, sky.bloom, sky.halation, sky.grain) = (Some(Tone::Agx), 0.3, 0.5, 0.15);
         sky.lut = Some("film.cube".into());
+    }),
+    ("focus", |world| {
+        let (walker, camera) = (world.find("walker 0"), world.first::<Camera>().map(|(camera, _)| camera));
+        let camera = camera.and_then(|camera| world.get_mut::<Camera>(camera)).expect("the camp has a camera");
+        *camera = Camera { focus: walker.map(Focus::On), aperture: 1.4, ..Camera::lens(85.) };
+        sky(world).tone = Some(Tone::Agx);
     }),
     ("lamps", |world| (3..27).for_each(|i| lamp(world, i))),
     ("occlusion", |world| sky(world).occlusion = 1.),

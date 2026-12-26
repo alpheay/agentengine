@@ -351,6 +351,17 @@ fn shade(in: Seen) -> vec4f {
 fn fs(in: Seen) -> @location(0) vec4f {
     return aired(into_scene(shade(in), has(ADD) || has(PREMULTIPLIED)), in.view);
 }
+// For a lens that blurs by distance: the depth, 1, and in the alpha how much of what one sees there is this.
+@fragment
+fn fs_depth(in: Seen) -> @location(0) vec4f {
+    let color = in.color * texel(in);
+    let soft = nearness(in.clip, in.view, in.thick.x);
+    let bright = max(max(color.r, color.g), color.b);
+    var part = color.a;
+    if has(ADD) { part = bright * color.a; }
+    if has(PREMULTIPLIED) { part = max(color.a, bright * in.color.a); }
+    return vec4f(in.clip.z, 1.0, 0.0, saturate(part) * soft);
+}
 // Between the layers of a flat world with lamps: they cover what gets light, and glow by themselves.
 struct Glowing {
     @location(0) color: vec4f,

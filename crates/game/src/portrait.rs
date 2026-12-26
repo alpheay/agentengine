@@ -159,7 +159,7 @@ fn body(world: &World, entity: Entity, items: &[Item], library: &Library) -> Aab
 }
 
 /// Around all meshes of an entity and of what belongs to it.
-fn boxes(world: &World, entity: Entity, items: &[Item], place: Transform3D) -> Option<Aabb> {
+pub fn boxes(world: &World, entity: Entity, items: &[Item], place: Transform3D) -> Option<Aabb> {
     let back = place.affine_inverse();
     let own = items.iter().filter(|item| is_below(world, item.entity, entity));
     own.map(|item| around(back * item.place, item.bounds)).reduce(|a, b| a.merge(b))

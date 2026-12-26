@@ -6,7 +6,7 @@
 //! when somebody asks for the first time, and a picture never waits for them.
 use super::{
     Call, Frame, Gpu, Plan, Renderer, ScenePass, View, depth,
-    materials::{DEPTH, HALF, Kind, POSITION, REST, depth_state, holds_light, target as key_of},
+    materials::{DEPTH, HALF, Kind, Layouts, POSITION, REST, TargetKey, depth_state, holds_light, target as key_of},
     range::values,
     target,
 };
@@ -98,6 +98,8 @@ enum Look {
     Surface,
     Layers,
     Triangles,
+    /// See [`depth_of`].
+    Depth,
 }
 
 /// The pipelines for this, compiled when they are needed. Keep it, or the next one compiles them again.
@@ -206,7 +208,8 @@ impl Passes {
                     Look::Layers if !exits(kind, false) => Some((own.clone(), "fs_one")),
                     _ => None,
                 };
-                missing.push((key, Recipe::new(gpu, renderer, pass, kind, *look, pixel)));
+                let target = key_of(&pass.quality, &pass.batch.environment);
+                missing.push((key, Recipe::new(gpu, renderer.layouts(), target, kind, *look, pixel)));
             }
         }
         let made = jobs::map(&missing, |(_, recipe)| {
@@ -236,12 +239,26 @@ fn is_drawn(kind: &Kind, look: Look) -> bool {
     match look {
         _ if is_effect(kind) => false,
         Look::Surface => kind.state.blend == Blend::None || kind.state.blend == Blend::Mix && exits(kind, false),
-        Look::Layers | Look::Triangles => true,
+        Look::Layers | Look::Triangles | Look::Depth => true,
     }
 }
 
+/// The pipeline that tells the depth of something that blends, for `focus.rs`: into a target with two numbers, the depth
+/// and 1, both mixed by how much of a pixel it covers. So the first by the second is the depth of what one mostly sees.
+/// There is none for what reads the scene behind it, such as a decal or hot air, and for a shader without `surface_exit`.
+/// `shown` of the frame has to be [`DEPTH_SHOWN`].
+pub(super) fn depth_of(gpu: &Gpu, layouts: &Layouts, key: TargetKey, kind: &Kind) -> Option<Recipe> {
+    let s = &kind.state;
+    let is_veil = s.pass == crate::Pass::Transparent && s.blend != Blend::None && s.depth != Depth::Write;
+    (is_veil && !s.reads_scene && exits(kind, false)).then(|| Recipe::new(gpu, layouts, key, kind, Look::Depth, None))
+}
+/// Of `surface_value` in `include/exit.wgsl`.
+pub(super) const DEPTH_SHOWN: u32 = 5;
+/// Of [`depth_of`].
+pub(super) const DEPTHS: TextureFormat = TextureFormat::Rg16Float;
+
 /// All that a pipeline is made from, so that several can be made at once.
-struct Recipe {
+pub(super) struct Recipe {
     layout: PipelineLayout,
     shader: ShaderModule,
     constants: Vec<(String, f64)>,
@@ -254,13 +271,13 @@ struct Recipe {
 impl Recipe {
     fn new(
         gpu: &Gpu,
-        renderer: &Renderer,
-        pass: &ScenePass,
+        layouts: &Layouts,
+        (_, format, extra): TargetKey,
         kind: &Kind,
         look: Look,
         pixel: Option<(ShaderModule, &'static str)>,
     ) -> Self {
-        let (state, layouts) = (&kind.state, renderer.layouts());
+        let state = &kind.state;
         let mut groups = vec![Some(&layouts.frame), Some(&kind.layout), Some(&layouts.light)];
         if state.early {
             groups.push(Some(&layouts.early));
@@ -272,10 +289,13 @@ impl Recipe {
             bind_group_layouts: &groups,
             immediate_size: 0,
         });
-        let (_, format, extra) = key_of(&pass.quality, &pass.batch.environment);
         let is_solid = state.pass == crate::Pass::Opaque;
         let mut constants = kind.constants.clone();
-        let bits = 1 + 2 * u32::from(state.cull == Cull::None) + 4 * u32::from(state.blend != Blend::None);
+        let adds = look == Look::Depth && state.blend == Blend::Add;
+        let bits = 1
+            + 2 * u32::from(state.cull == Cull::None)
+            + 4 * u32::from(state.blend != Blend::None)
+            + 8 * u32::from(adds);
         for (is_wanted, name, value) in [
             (holds_light(format), "SCENE_LIGHT", 1.),
             (extra.sides, "SKY_SIDES", 1.),
@@ -291,6 +311,7 @@ impl Recipe {
         let most = BlendComponent { operation: BlendOperation::Max, ..part(BlendFactor::One, BlendFactor::One) };
         let blend = match look {
             Look::Triangles => None,
+            Look::Depth => Some(BlendState::ALPHA_BLENDING),
             Look::Layers => Some(BlendState { color: part(BlendFactor::One, BlendFactor::One), alpha: most }),
             // Nothing of it but that it is there, without `look::KNOWN`.
             Look::Surface if !exits(kind, false) => Some(BlendState {
@@ -307,7 +328,11 @@ impl Recipe {
             }),
             Look::Surface => None,
         };
-        let format = if look == Look::Triangles { NUMBER } else { HALF };
+        let format = match look {
+            Look::Triangles => NUMBER,
+            Look::Depth => DEPTHS,
+            _ => HALF,
+        };
         Self {
             layout,
             shader: kind.shader.clone(),
@@ -323,7 +348,7 @@ impl Recipe {
         }
     }
 
-    fn build(&self, gpu: &Gpu) -> RenderPipeline {
+    pub(super) fn build(&self, gpu: &Gpu) -> RenderPipeline {
         let constants: Vec<(&str, f64)> = self.constants.iter().map(|(name, value)| (name.as_str(), *value)).collect();
         let own = PipelineCompilationOptions { constants: &constants, ..Default::default() };
         let (module, entry, pixel) = match &self.pixel {

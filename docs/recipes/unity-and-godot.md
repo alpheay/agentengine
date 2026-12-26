@@ -57,6 +57,7 @@ in Unity, apart from what stands below the table. `agentengine recipes thinking`
 | Lamps in two dimensions | `Light2D`, URP | `PointLight2D`, `CanvasModulate` | `light2` and `ambient2` | `dark-cave` |
 | Light and sky | Directional Light, Skybox | `DirectionalLight3D`, `WorldEnvironment` | `sky = { mood, sun, fog }`, or the pieces `light/..` | `day-and-night` |
 | Bloom, grading, grain | Post-processing Volume | `WorldEnvironment`: glow, adjustments | `sky = { tone, bloom, lut, grain }` | `film-look` |
+| Blur before and behind | Depth of Field | `CameraAttributes`: DOF | `camera = { lens = 85, focus = "player", aperture = 1.4 }` | `blurred-background` |
 | Mist and beams of light | Local Volumetric Fog | Volumetric fog, `FogVolume` | `sky.air = {}`, and `air = {}` for one place | `beams-of-light` |
 | Particles | `ParticleSystem`, VFX Graph | `GPUParticles3D` | `emitter.effect = "fire"`, `step.effect(..)` | `weather` |
 | A trail behind something | `TrailRenderer` | `Line2D`, or a plugin | `trail = {}` beside the mesh | `trail` |

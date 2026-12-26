@@ -28,6 +28,11 @@ pub trait Guest {
     /// [`Renderer::GUEST_SMOKE`](super::Renderer::GUEST_SMOKE) with one sample and no depth, where everything is added up.
     /// `include/smoke_map.wgsl` says what a pixel is. All bind groups are free.
     fn cast(&self, _pass: &mut RenderPass<'_>, _light: usize) {}
+    /// Draw its depth for a lens that blurs by distance, only with [`Sight::focus`]: into a target of
+    /// [`Renderer::GUEST_DEPTHS`](super::Renderer::GUEST_DEPTHS) at half size with one sample, and with a depth to test.
+    /// Its first number is the depth and the second 1, and the alpha says how much of a pixel it covers or outshines, for
+    /// [`BlendState::ALPHA_BLENDING`]. What does not draw it is as blurred as what is behind it.
+    fn draw_depth(&self, _pass: &mut RenderPass<'_>, _offer: usize) {}
 }
 
 #[derive(Clone, Debug, Default)]
@@ -119,6 +124,8 @@ pub struct Sight<'a> {
     pub halves: bool,
     /// The lights that something in the boxes of [`Guest::casters`] hides from a part of the picture.
     pub lights: &'a [LightView],
+    /// Whether [`Guest::draw_depth`] will be asked.
+    pub focus: bool,
     parallel: bool,
     planes: [Plane; 6],
     world: &'a World,
@@ -190,6 +197,8 @@ impl super::Renderer {
     pub const GUEST_HALF: TextureFormat = materials::HALF;
     /// The format of what [`Guest::cast`] draws.
     pub const GUEST_SMOKE: TextureFormat = materials::HALF;
+    /// The format for [`Guest::draw_depth`].
+    pub const GUEST_DEPTHS: TextureFormat = super::passes::DEPTHS;
     /// How a depth buffer of a scene is stored.
     pub const GUEST_DEPTH: TextureFormat = materials::DEPTH;
 }
@@ -231,6 +240,7 @@ impl<'a> Visit<'a> {
             depth: &pass.behind_depth,
             halves,
             lights: &lights,
+            focus: pass.focus.is_some(),
             parallel: view.parallel,
             planes: view.frustum(view.near, view.far).planes,
             world: &pass.world,

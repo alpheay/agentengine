@@ -586,6 +586,12 @@ impl Renderer {
         let r = &mut self.resources;
         let bloom =
             view.environment.spread().map(|_| r.programs.bloom(gpu, &r.shaders, &r.layouts.blur)).transpose()?;
+        let focus = view.environment.focus.map(|_| {
+            let pass = &self.slots[index].pass;
+            let key = materials::target(&pass.quality, &view.environment);
+            r.programs.focus(gpu, &r.shaders, &r.layouts, key, Some(&pass.materials))
+        });
+        let focus = focus.transpose()?;
         self.drawn += 1;
         let slot = &mut self.slots[index];
         (slot.age, slot.drawn) = (0, self.drawn);
@@ -597,7 +603,7 @@ impl Renderer {
         pass.lamps.quality = self.lamps;
         let mut camera = view.clone();
         camera.camera = camera.camera.relative(pass.batch.origin);
-        let stats = pass.encode(gpu, graph, &camera, view.time, guest, merge.as_deref(), bloom.as_ref())?;
+        let stats = pass.encode(gpu, graph, &camera, view.time, guest, merge.as_deref(), bloom.as_ref(), focus)?;
         if let Some(t) = dest {
             graph.encoder.copy_texture_to_texture(pass.output.as_image_copy(), t.as_image_copy(), t.size());
         }

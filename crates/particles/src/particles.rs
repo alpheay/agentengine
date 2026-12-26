@@ -1,6 +1,6 @@
 //! The particles of a world: they follow its emitters, and draw themselves inside a scene or a flat game.
 use crate::bake::{Baked, BakedSource, Reach, Surroundings, Walls};
-use crate::draw::{FLAT_LIT, FlatTarget, Holds, Look, Pipelines, SHADOW, flat_name};
+use crate::draw::{DEPTH, FLAT_LIT, FlatTarget, Holds, Look, Pipelines, SHADOW, flat_name};
 use crate::emitters::{Emitters, Emitting};
 use crate::layout::{BLOCK, Eye, RIBBON, Seen, Show, Step, TRAIL};
 use crate::meshes::Models;
@@ -162,7 +162,7 @@ impl Particles {
     ///
     /// A view with a tone, [`Range::Scene`](agentengine_render::Range), has others. They are made with its first picture,
     /// or before [`finish_loading`](Self::finish_loading) with [`for_light`](Self::for_light). So are those of a view with
-    /// air, with [`for_air`](Self::for_air).
+    /// air, with [`for_air`](Self::for_air), and with a focus, with [`for_focus`](Self::for_focus).
     pub fn for_scene(&mut self, gpu: &Gpu, renderer: &Renderer, samples: u32) -> Result<()> {
         self.scenes(gpu, renderer, samples, Holds::default())
     }
@@ -179,6 +179,10 @@ impl Particles {
     /// The same for views with [`Air`](agentengine_render::Air), which hold light or do not.
     pub fn for_air(&mut self, gpu: &Gpu, renderer: &Renderer, samples: u32, light: bool) -> Result<()> {
         self.scenes(gpu, renderer, samples, Holds { light, air: true, ..Holds::default() })
+    }
+    /// The same for views with a [`Focus`](agentengine_render::Focus), after one of the others.
+    pub fn for_focus(&mut self, gpu: &Gpu) -> Result<()> {
+        self.pipelines.for_depth(gpu)
     }
     fn scenes(&mut self, gpu: &Gpu, renderer: &Renderer, samples: u32, holds: Holds) -> Result<()> {
         let holds = Holds { smoke: self.casts(), ..holds };
@@ -918,6 +922,12 @@ impl Guest for Particles {
         if self.halves && sight.halves && holds != Holds::default() && !self.pipelines.sealed {
             self.pipelines.for_half(gpu, holds)?;
         }
+        if sight.focus {
+            if self.pipelines.sealed && !self.pipelines.has(DEPTH, 1) {
+                return Err(Pipelines::missing("a focus"));
+            }
+            self.pipelines.for_depth(gpu)?;
+        }
         let view = sight.camera.inverse();
         let c = sight.clip;
         // The sides of the picture through the camera, or beside it in a parallel projection.
@@ -1054,6 +1064,9 @@ impl Guest for Particles {
             }
             stage.cast(pass, i);
         }
+    }
+    fn draw_depth(&self, pass: &mut RenderPass<'_>, offer: usize) {
+        self.draw_item(&self.scene, Some(DEPTH), pass, offer);
     }
 }
 

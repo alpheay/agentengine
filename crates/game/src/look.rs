@@ -1,4 +1,5 @@
 //! What an entity looks like. Everything here works without a file.
+use crate::focus::Focus;
 use agentengine_core::{Color, Vec2, Vec3, real};
 use agentengine_reflect::{Also, Component, Reflect};
 use agentengine_world::{Types, World};
@@ -512,11 +513,19 @@ pub struct Camera {
     pub far: f32,
     /// The camera with the highest number is used, and of equal ones the first.
     pub priority: i32,
+    /// What it is sharp at: metres along the view, or the name of an entity, such as `"player"`. What is nearer or
+    /// further away gets blurred, and lights become discs. `null` is sharp everywhere.
+    #[reflect(added)]
+    pub focus: Option<Focus>,
+    /// The f-number, with a `focus`. A small one blurs much: 1.4 with a `lens` of 85 shows somebody before a street of
+    /// soft lights, and with one of 24 hardly blurs anything that is more than 3 metres away. 16 is almost sharp.
+    #[reflect(min = 0.05, max = 64, added)]
+    pub aperture: f32,
 }
 
 impl Default for Camera {
     fn default() -> Self {
-        Self { fov: 50., ortho: None, near: 0.05, far: 2000., priority: 0 }
+        Self { fov: 50., ortho: None, near: 0.05, far: 2000., priority: 0, focus: None, aperture: 2.8 }
     }
 }
 

@@ -68,6 +68,24 @@ All four need a `tone` and are off without a word. They take the place of nothin
 [Bloom](../render/Bloom.md) has the numbers. For one picture to show, `shot --fine 16 --size 3840x2160` takes the mean of
 16 pictures of the same moment, so that no edge has steps.
 
+### What the lens is sharp at
+
+```toml
+[entities.camera]
+camera = { lens = 85, focus = "player", aperture = 1.4 }
+```
+
+`focus` is an entity, wherever it goes, or metres along the view. The rest gets blurred, and lamps become discs. A small
+`aperture` and a long `lens` blur much: 85 and 1.4 is a face before a street at night, 50 and 2.8 a scene of a film, and
+a `lens` of 24 is sharp nearly everywhere unless something is very close. `aperture = 16` is almost off.
+
+- It is sharp at the middle of somebody as the camera sees it, not at their back. The same state gives the same picture,
+  so a change of `focus` is a cut. For a slow one a game moves metres in its `step`: `camera.focus = Some(Focus::At(4.))`.
+- Lamps that shall be discs need a `tone` in the `sky`, or they were cut off at white before.
+- Text and the interface stay sharp, and so do `inspect`, `drawn` and the overviews.
+
+[Focus](../render/Focus.md) says how fire, smoke and glass are blurred, and what it costs.
+
 ## Air that one can see
 
 ```toml
