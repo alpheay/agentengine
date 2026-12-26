@@ -228,12 +228,13 @@ impl Effects {
         if let Some((_, known)) = self.shadows.filter(|(known, _)| *known == version) {
             return Ok(known);
         }
-        // What is wrong with a file is said where it is shown.
-        let casts = |text: &str| {
-            let effect = particles::read("", text).ok().filter(|_| text.contains("shadow"));
-            effect.is_some_and(|effect| effect.emitters.values().any(|source| source.shadow > 0.))
+        let shown = self.particles.as_ref().is_some_and(Particles::casts);
+        let casts = |text: &str| match particles::read("", text) {
+            Ok(effect) => effect.emitters.values().any(|source| source.shadow > 0.),
+            // The last good one is still shown, and what is wrong is said there.
+            Err(_) => shown,
         };
-        let found = library.texts(FOLDER)?.iter().any(|(_, _, text)| casts(text));
+        let found = library.texts(FOLDER)?.iter().any(|(_, _, text)| (shown || text.contains("shadow")) && casts(text));
         self.shadows = Some((version, found));
         Ok(found)
     }
@@ -284,11 +285,13 @@ impl Effects {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::frame::Frame;
     use crate::game::{Game, Start, Step};
     use crate::host::Host;
-    use crate::look::Mesh;
+    use crate::look::{Camera, Mesh};
     use crate::picture::Shot;
     use crate::session::Session;
+    use agentengine_core::{Color, Rect2, Vec2};
     use agentengine_reflect::Reflect;
     use agentengine_render::{Air, Quality, Scene, View};
 
@@ -334,44 +337,86 @@ mod tests {
         Ok(())
     }
 
+    #[derive(Clone, Reflect)]
+    struct Yard {
+        world: World,
+        /// A picture in a corner.
+        page: String,
+    }
+    impl Game for Yard {
+        const NAME: &str = "yard";
+        type Command = ();
+        fn new(start: &mut Start) -> Result<Self> {
+            let mut world = start.world();
+            let floor = world.spawn("floor");
+            world.with(floor, Transform::at(Vec3::new(0., -0.5, 0.))).with(floor, Mesh::cuboid(6., 1., 6.));
+            let smoke = world.spawn("smoke");
+            world.with(smoke, Transform::at(Vec3::new(0., 1.5, 0.))).with(smoke, Emitter::new("puff", 0));
+            let mirror = world.spawn("mirror");
+            let place = Transform::at(Vec3::new(0., 4., 5.)).turned(Vec3::RIGHT, -35.);
+            world.with(mirror, place).with(mirror, Camera::default());
+            Ok(Self { world, page: String::new() })
+        }
+        fn step(&mut self, _: &mut Step<()>) {}
+        fn draw(&self, frame: &mut Frame) {
+            if !self.page.is_empty() {
+                frame.image(&self.page, Rect2::new(Vec2::ZERO, Vec2::splat(64.)), Color::WHITE);
+            }
+        }
+        fn world(&self) -> Option<&World> {
+            Some(&self.world)
+        }
+    }
+    const PUFF: &str =
+        "[emitters.a]\nburst = 200\nspeed = 0\nlifetime = 100\nsize = 1\nshape = { sphere = { radius = 0.6 } }\n";
+    fn write(root: &std::path::Path, text: &str) {
+        let folder = root.join("assets/effects");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("puff.toml"), text).unwrap();
+    }
+    fn yard(root: &std::path::Path, text: &str) -> Host<Yard> {
+        write(root, text);
+        let mut host = Host::new(Session::new(1, None, root.into()).unwrap());
+        (0..20).for_each(|_| host.session.step());
+        host
+    }
+
     #[test]
     fn a_file_with_a_shadow_changes_the_picture() {
-        #[derive(Clone, Reflect)]
-        struct Yard {
-            world: World,
-        }
-        impl Game for Yard {
-            const NAME: &str = "yard";
-            type Command = ();
-            fn new(start: &mut Start) -> Result<Self> {
-                let mut world = start.world();
-                let floor = world.spawn("floor");
-                world.with(floor, Transform::at(Vec3::new(0., -0.5, 0.))).with(floor, Mesh::cuboid(6., 1., 6.));
-                let smoke = world.spawn("smoke");
-                world.with(smoke, Transform::at(Vec3::new(0., 1.5, 0.))).with(smoke, Emitter::new("puff", 0));
-                Ok(Self { world })
-            }
-            fn step(&mut self, _: &mut Step<()>) {}
-            fn world(&self) -> Option<&World> {
-                Some(&self.world)
-            }
-        }
         let root = tempfile::tempdir().unwrap();
-        let folder = root.path().join("assets/effects");
-        std::fs::create_dir_all(&folder).unwrap();
-        let puff =
-            "[emitters.a]\nburst = 200\nspeed = 0\nlifetime = 100\nsize = 1\nshape = { sphere = { radius = 0.6 } }\n";
-        let take = |text: &str| {
-            std::fs::write(folder.join("puff.toml"), text).unwrap();
-            let mut host = Host::new(Session::<Yard>::new(1, None, root.path().into()).unwrap());
-            (0..20).for_each(|_| host.session.step());
-            host.take(&Shot::new([320, 180])).unwrap()
-        };
-        let open = take(puff);
-        let shaded = take(&format!("{puff}shadow = 1"));
+        let shot = Shot::new([320, 180]);
+        let take = |text: &str| yard(root.path(), text).take(&shot).unwrap();
+        let open = take(PUFF);
+        // A word in a comment is not one.
+        assert_eq!(take(&format!("# shadow\n{PUFF}")).mismatches(&open).unwrap(), 0);
+        let mut host = yard(root.path(), &format!("{PUFF}shadow = 1"));
+        let shaded = host.take(&shot).unwrap();
         let darker = open.rgba.iter().zip(&shaded.rgba).filter(|(a, b)| a.saturating_sub(**b) > 15).count();
         assert!(darker > 600, "{darker}");
-        // A word in a comment is not one.
-        assert_eq!(take(&format!("# shadow\n{puff}")).mismatches(&open).unwrap(), 0);
+        // With a mistake in the file the last good one stays, with its shadow.
+        write(root.path(), &format!("{PUFF}shadw = 1"));
+        assert!(!host.reload().is_empty());
+        assert_eq!(host.take(&shot).unwrap().mismatches(&shaded).unwrap(), 0);
+        write(root.path(), PUFF);
+        assert_eq!(host.reload(), []);
+        assert_eq!(host.take(&shot).unwrap().mismatches(&open).unwrap(), 0);
+    }
+
+    #[test]
+    fn a_shadow_makes_no_more_pipelines_for_a_picture_inside_the_picture() {
+        let root = tempfile::tempdir().unwrap();
+        let shot = Shot::new([320, 180]);
+        let made = |text: &str| {
+            let mut host = yard(root.path(), text);
+            host.take(&shot).unwrap();
+            let gpu = host.painter().unwrap().gpu.clone();
+            ["camera:mirror", "figure:floor"].map(|page| {
+                let before = gpu.pipelines_made();
+                host.session.state.game.page = page.into();
+                host.take(&shot).unwrap();
+                gpu.pipelines_made() - before
+            })
+        };
+        assert_eq!(made(&format!("{PUFF}shadow = 1")), made(PUFF));
     }
 }

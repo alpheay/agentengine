@@ -23,7 +23,7 @@ const LIGHTS: [&str; 2] = ["the sun", "a lamp"];
 fn stage(size: [u32; 2], samples: u32, light: &str, away: f32) -> Result<Stage> {
     let mut stage = Stage::new(size, samples)?;
     // As a game has it.
-    let quality = Quality { size, samples, shadow_size: 2048, ..Default::default() };
+    let quality = Quality { size, samples, shadow_size: 4096, ..Default::default() };
     stage.renderer.set_quality(quality);
     let environment = &mut stage.view.environment;
     environment.background = Color::from([0.35, 0.42, 0.5, 1.]);

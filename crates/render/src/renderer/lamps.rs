@@ -185,9 +185,9 @@ impl Lamps {
             world.wave(frame.time);
             maps.disturb(&world.disturbed());
             let (indices, mut wanted): (Vec<_>, Vec<_>) = world.wanted(view, height, scene)?.into_iter().unzip();
-            let for_smoke = if smoke.is_empty() { 0 } else { self.quality.redraws / 2 };
-            let budget = (!exact).then_some(self.quality.redraws - for_smoke);
             let camera = view.frustum(view.near, view.far);
+            let for_smoke = maps::count_smoky(&wanted, smoke, &camera).min(self.quality.redraws / 2);
+            let budget = (!exact).then_some(self.quality.redraws - for_smoke);
             drawn.jobs = maps.choose(&mut wanted, &camera, budget);
             // From here on an early return counts as commands that were never sent.
             drawn.sent = (!drawn.jobs.is_empty()).then(|| Box::new(maps.sent(&drawn.jobs)) as _);

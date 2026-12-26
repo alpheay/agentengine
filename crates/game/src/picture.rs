@@ -887,7 +887,10 @@ impl Painter {
             particles.hide(composer.stage.gone.clone());
         }
         if let Some(lit) = &mut picture.lit {
-            lit.environment.guest_shadows = self.effects.cast(&composer.library)?;
+            // Also inside of it, where no particles are: otherwise its materials would be compiled once more in play.
+            let casts = self.effects.cast(&composer.library)?;
+            let all = picture.seconds.iter_mut().map(|one| &mut one.lit).chain([lit]);
+            all.for_each(|lit| lit.environment.guest_shadows = casts);
         }
         let size = picture.size;
         self.drawn = None;
