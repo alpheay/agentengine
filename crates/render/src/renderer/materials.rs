@@ -109,12 +109,11 @@ impl Kind {
     pub(super) fn new(gpu: &Gpu, folder: &Path, name: &str, registered: Option<&crate::Shader>) -> Result<Self> {
         let path = folder.join(name).with_extension("wgsl");
         let fault = |cause: &str| Fault::new(cause).at(path.display().to_string(), 0);
-        let loaded;
         let registered = registered.filter(|s| s.path.as_ref() == Some(&path));
-        let (source, state, module, info) = if let Some(shader) = registered {
-            (&shader.source, shader.state.clone(), shader.module.clone(), shader.info.clone())
+        let (state, module, info) = if let Some(shader) = registered {
+            (shader.state.clone(), shader.module.clone(), shader.info.clone())
         } else {
-            loaded = agentengine_gpu::reflect(&path)?;
+            let loaded = agentengine_gpu::reflect(&path)?;
             let state = ShaderState::parse(&loaded.source).map_err(|e| {
                 let line = e.line;
                 e.at(path.display().to_string(), line)
@@ -123,15 +122,12 @@ impl Kind {
                 let line = e.line;
                 e.at(path.display().to_string(), line)
             })?;
-            (&loaded.source, state, std::sync::Arc::new(loaded.module), std::sync::Arc::new(loaded.info))
+            (state, std::sync::Arc::new(loaded.module), std::sync::Arc::new(loaded.info))
         };
         if state.depth == Depth::Prepass {
             return Err(fault("depth=prepass needs an alpha-tested depth stage, unsupported by this renderer"));
         }
-        let shader = gpu.device.create_shader_module(ShaderModuleDescriptor {
-            label: Some(name),
-            source: ShaderSource::Wgsl(source.as_str().into()),
-        });
+        let shader = gpu.module(name, naga::Module::clone(&module));
         gpu.check().map_err(|e| e.at(path.display().to_string(), 0))?;
         let mut params = None;
         let mut binding = 0;
