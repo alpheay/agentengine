@@ -159,12 +159,23 @@ fn numbers(mood: Mood) -> Numbers {
     }
 }
 
+/// Those of a sky where it says nothing.
+fn usual(sky: &Sky) -> Numbers {
+    let own = numbers(sky.mood);
+    match sky.tone {
+        // The last step works on the logarithm of the light then, and the dark corners of a mood would be two stops.
+        Some(Tone::Log) => Numbers { contrast: 1., vignette: 0., ..own },
+        _ => own,
+    }
+}
+
 impl Sky {
     /// On the way from one sky to another: 0 is `from` and 1 is `to`. It is meant for skies with a `picture`, which fade
     /// into each other. Painted ones change half way. If the sun of the second stands elsewhere, or if one of the two has
     /// the mood `night` and thus a moon, the first goes out, and then the other comes up. What only one of them says, such
     /// as `sun`, counts all the time, so say it in both. That goes for the `tone` too: another one comes half way, with a
-    /// step in the picture, and its first picture takes long.
+    /// step in the picture, and its first picture takes long. If only one has `bloom` or `halation`, for which `glow` and
+    /// `halo` rest, those of the other go out first, and then it comes up.
     ///
     /// A `turn` is the same for both pictures. If the two differ, everything around turns on the way.
     #[must_use]
@@ -183,9 +194,20 @@ impl Sky {
             let pale = a.or(b).map(|_| Color::WHITE);
             color(a.or(pale), b.or(pale))
         };
-        let (own, later) = (numbers(from.mood), numbers(to.mood));
         // For what there is only one of.
         let near = if by < 0.5 { from } else { to };
+        // What changes finished colors means something else for the logarithm of light.
+        let is_log = |sky: &Self| sky.tone == Some(Tone::Log);
+        let (first, last) = if is_log(from) == is_log(to) { (from, to) } else { (near, near) };
+        let (own, later) = (usual(first), usual(last));
+        // Where light spreads, glow and halo rest. So the one goes out, and then the other comes up.
+        let spreads = |sky: &Self| sky.tone.is_some() && (sky.bloom > 0. || sky.halation > 0.);
+        let shine = |a: f32, b: f32| match by < 0.5 {
+            _ if spreads(from) == spreads(to) => mix(a, b),
+            true => a * (1. - 2. * by),
+            false => b * (2. * by - 1.),
+        };
+        let glow = |sky: &Self| sky.glow.unwrap_or(numbers(sky.mood).glow);
         // The short way around, unless that is so far that shadows would sweep over the ground. No moon becomes a sun.
         let moon = (from.mood == Mood::Night) != (to.mood == Mood::Night);
         let mut energy = mix(from.sun_energy, to.sun_energy);
@@ -221,17 +243,18 @@ impl Sky {
             fog: maybe(from.fog, to.fog),
             shadow_distance: maybe(from.shadow_distance, to.shadow_distance),
             exposure,
-            saturation: mix(from.saturation, to.saturation),
-            glow: Some(mix(from.glow.unwrap_or(own.glow), to.glow.unwrap_or(later.glow))),
-            halo: mix(from.halo, to.halo),
-            bloom: mix(from.bloom, to.bloom),
-            halation: mix(from.halation, to.halation),
-            grain: mix(from.grain, to.grain),
+            saturation: mix(first.saturation, last.saturation),
+            glow: Some(shine(glow(from), glow(to))),
+            halo: shine(from.halo, to.halo),
+            bloom: shine(from.bloom, to.bloom),
+            halation: shine(from.halation, to.halation),
+            // Without a tone there is none.
+            grain: if near.tone.is_some() { mix(from.grain, to.grain) } else { near.grain },
             lut: near.lut.clone(),
-            contrast: Some(mix(from.contrast.unwrap_or(own.contrast), to.contrast.unwrap_or(later.contrast))),
-            vignette: Some(mix(from.vignette.unwrap_or(own.vignette), to.vignette.unwrap_or(later.vignette))),
-            tint_dark: tint(from.tint_dark, to.tint_dark),
-            tint_bright: tint(from.tint_bright, to.tint_bright),
+            contrast: Some(mix(first.contrast.unwrap_or(own.contrast), last.contrast.unwrap_or(later.contrast))),
+            vignette: Some(mix(first.vignette.unwrap_or(own.vignette), last.vignette.unwrap_or(later.vignette))),
+            tint_dark: tint(first.tint_dark, last.tint_dark),
+            tint_bright: tint(first.tint_bright, last.tint_bright),
             occlusion: mix(from.occlusion, to.occlusion),
             occlusion_radius: maybe(from.occlusion_radius, to.occlusion_radius),
             mood: near.mood,
@@ -360,8 +383,8 @@ pub struct Weather {
     cut: Material,
     /// What they were last set to.
     known: Option<Sky>,
-    /// The version of the files and the grain that `grade` has.
-    film: (u32, u64),
+    /// The version of the files and the tick of the grain that `grade` has.
+    film: (u32, Option<u64>),
     /// Made when a scene has one.
     picture: Option<Material>,
     skies: Skies,
@@ -377,7 +400,7 @@ impl Default for Weather {
             plain: Material::new(Grade::default()),
             cut: Material::new(Grade::default()),
             known: None,
-            film: (0, 0),
+            film: (0, None),
             picture: None,
             skies: Skies::default(),
         }
@@ -421,17 +444,18 @@ impl Weather {
         }
     }
 
-    /// `bounds` are those of the scene. They say how far shadows have to reach.
+    /// `bounds` are those of the scene. They say how far shadows have to reach. The grain is that of `tick`, and without
+    /// one there is none.
     pub fn light(
         &mut self,
         sky: &Sky,
         eye: &Eye,
         bounds: Option<Aabb>,
         fine: bool,
-        tick: Tick,
+        tick: Option<Tick>,
         library: &Library,
     ) -> Lit {
-        let mut own = numbers(sky.mood);
+        let mut own = usual(sky);
         let seen = self.seen(sky, library);
         let mut sun = towards(sky.sun.unwrap_or(own.sun));
         if let Some(seen) = &seen {
@@ -448,7 +472,9 @@ impl Weather {
         own.light = sky.sun_color.unwrap_or(own.light);
         let horizon = sky.color.unwrap_or(own.horizon);
         // A number that a material can hold exactly.
-        let film = (library.version(), if sky.grain > 0. { tick.0 % 65_536 } else { 0 });
+        let film = (library.version(), tick.filter(|_| sky.grain > 0.).map(|tick| tick.0 % 65_536));
+        // They guess what is bright from a finished picture, and the logarithm of light is none.
+        let shines = sky.tone != Some(Tone::Log);
         let changed = self.known.as_ref() != Some(sky);
         if changed {
             self.known = Some(sky.clone());
@@ -481,13 +507,13 @@ impl Weather {
                 contrast: sky.contrast.unwrap_or(own.contrast),
                 saturation: sky.saturation,
                 vignette: sky.vignette.unwrap_or(own.vignette),
-                glow: sky.glow.unwrap_or(own.glow),
+                glow: if shines { sky.glow.unwrap_or(own.glow) } else { 0. },
                 threshold: 0.92,
                 dark: sky.tint_dark.map_or(Color::WHITE, even),
                 bright: sky.tint_bright.map_or(Color::WHITE, even),
-                halo: sky.halo,
-                grain: sky.grain.clamp(0., 1.),
-                tick: film.1 as f32,
+                halo: if shines { sky.halo } else { 0. },
+                grain: film.1.map_or(0., |_| sky.grain.clamp(0., 1.)),
+                tick: film.1.unwrap_or(0) as f32,
                 lut,
                 lut_size,
                 ..Grade::default()
@@ -560,7 +586,7 @@ impl Weather {
                     None => Range::Display,
                     Some(tone) => Range::Scene { tone: curve(tone), exposure: sky.exposure },
                 },
-                halo: sky.halo > 0.,
+                halo: shines && sky.halo > 0.,
                 bloom: (sky.bloom > 0. || sky.halation > 0.).then(|| Bloom {
                     strength: sky.bloom.clamp(0., 1.) * SPREADS,
                     halation: sky.halation.clamp(0., 1.),
@@ -712,6 +738,40 @@ mod tests {
         }
     }
 
+    /// The least bloom switches glow and halo off, so on the way there must be nothing left of them by then.
+    #[test]
+    fn glow_goes_out_before_bloom_comes_up() {
+        let tone = Some(Tone::Agx);
+        let night = Sky { bloom: 0.3, halation: 0.5, grain: 0.2, tone, ..Sky::new(Mood::Night) };
+        for tone in [None, tone] {
+            let day = Sky { halo: 0.5, tone, ..Sky::new(Mood::Day) };
+            for (from, to) in [(&day, &night), (&night, &day)] {
+                let seen = |by| {
+                    let sky = Sky::between(from, to, by);
+                    assert!(idle(&sky).is_none(), "{by}: {:?}", idle(&sky));
+                    let glow = [sky.glow.unwrap_or(numbers(sky.mood).glow), sky.halo];
+                    let rests = sky.bloom > 0. || sky.halation > 0.;
+                    [glow.map(|v| if rests { 0. } else { v }), [sky.bloom, sky.halation]].concat()
+                };
+                for by in 0..100 {
+                    let two = [by, by + 1].map(|by| seen(by as f32 / 100.));
+                    let step = two[0].iter().zip(&two[1]).map(|(a, b)| (a - b).abs()).fold(0., f32::max);
+                    assert!(step < 0.011, "{by}: {two:?}");
+                }
+            }
+        }
+    }
+
+    /// A little contrast and dark corners are much on the logarithm of light.
+    #[test]
+    fn what_changes_colors_does_not_reach_into_the_logarithm() {
+        let day = Sky { tone: Some(Tone::Agx), saturation: 1.25, ..Sky::new(Mood::Day) };
+        let aces = Sky { tone: Some(Tone::Log), lut: Some("aces".into()), ..Sky::new(Mood::Night) };
+        let [before, after] = [0.4, 0.6].map(|by| Sky::between(&day, &aces, by));
+        assert_eq!((before.contrast, before.vignette, before.saturation), (Some(1.05), Some(0.22), 1.25));
+        assert_eq!((after.contrast, after.vignette, after.saturation), (Some(1.), Some(0.), 1.));
+    }
+
     #[test]
     fn what_a_sky_says_in_vain_is_told() {
         let told = |sky: Sky| idle(&sky).map(|fault| fault.cause);
@@ -730,7 +790,7 @@ mod tests {
         let exposures = |tone| {
             let sky = Sky { exposure: 1.5, tone, ..Sky::new(Mood::Day) };
             let environment = Weather::default()
-                .light(&sky, &eye, None, true, Tick(0), &Library::new(Default::default()))
+                .light(&sky, &eye, None, true, Some(Tick(0)), &Library::new(Default::default()))
                 .environment;
             let lens = environment.lens.as_ref().and_then(|lens| lens.fields().into_iter().find(|f| f.0 == "exposure"));
             (environment.range, format!("{:?}", lens.map(|field| field.1)))

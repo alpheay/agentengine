@@ -136,6 +136,28 @@ fn whoever_looks_for_a_place_tells_it() {
     assert!(host.passes_verb(&ask(&Value::Null)).unwrap()["frame"].is_null());
 }
 
+/// Each tick has another grain, and nothing moves for that.
+#[test]
+fn grain_is_no_movement() {
+    let film = |grain| {
+        let (_root, mut host) = host(None);
+        let world = &mut host.session.state.game.world;
+        let sky = world.spawn("sky");
+        world.with(sky, Sky { tone: Some(crate::Tone::Agx), grain, ..Default::default() });
+        host.film(Filming::default()).unwrap();
+        (0..40).for_each(|_| host.step());
+        let hop = host.filmed().unwrap();
+        host.film(Filming { whole: true, ..Default::default() }).unwrap();
+        (0..40).for_each(|_| host.step());
+        let rest = host.filmed().unwrap();
+        assert_eq!((rest.frames.len(), rest.note.as_str()), (1, "nothing there changes"));
+        (hop.shows, hop.crop, hop.frames, rest.picture.rgba)
+    };
+    let (plain, film) = (film(0.), film(0.5));
+    assert_eq!((&plain.0, plain.1, &plain.2), (&film.0, film.1, &film.2));
+    assert!(plain.3 != film.3, "what the strip shows has it");
+}
+
 #[test]
 fn a_page_that_opens_is_what_happens() {
     let (_root, mut host) = host(None);

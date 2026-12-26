@@ -165,6 +165,11 @@ impl Game for Court {
         if self.is("still") {
             frame.rect(Rect2 { position: Vec2::ZERO, size: frame.size }, Color::hex(0x203040ff));
         }
+        // Only the sky is seen above it.
+        if self.is("still film") {
+            let position = Vec2::new(0., frame.size.y * 0.1);
+            frame.rect(Rect2 { position, size: frame.size }, Color::hex(0x203040ff));
+        }
         if self.page != Page::Play {
             return;
         }
@@ -346,6 +351,7 @@ fn scene(how: &str) -> String {
             with("vary = \"tone\" }\nsolid = {}\n[entities.eye]", "texture = \"grid\" }\nsolid = {}\n[entities.eye]")
         }
         "burnt out" => with("sky.mood = \"day\"\n", "sky = { mood = \"day\", exposure = 6 }\n"),
+        "still film" => with("sky.mood = \"day\"\n", "sky = { mood = \"day\", tone = \"agx\", grain = 0.5 }\n"),
         "silent jump" => with("sounds = {}", "sounds = { jump = \"\", land = \"\" }"),
         "silent steps" => with("sounds = {}", "sounds = { footstep = \"\" }"),
         "no music" => with("sound = { file = \"wind\", volume = 0.2 }\n", ""),
@@ -412,7 +418,7 @@ fn judge(how: &str, parts: &[Part]) -> Critique {
     let mut play = Play::<Court>::at(folder.path().into(), 1, None).unwrap();
     let critique = play.critic_of(parts, |play| {
         play.step(12);
-        if !["no title", "still"].contains(&how) {
+        if !["no title", "still", "still film"].contains(&how) {
             play.click("title/play").unwrap();
         }
         play.step(20).axis("ahead", 1.).step(75).axis("ahead", 0.).step(20);
@@ -566,6 +572,7 @@ fn cameras_and_pictures_are_judged() {
         ("dark", Topic::Picture, "too dark", ""),
         ("burnt out", Topic::Picture, "burnt out", ""),
         ("still", Topic::Picture, "still", ""),
+        ("still film", Topic::Picture, "still", ""),
         ("slow ticks", Topic::Speed, "slow ticks", ""),
     ]);
 }
