@@ -24,7 +24,7 @@ pub(crate) fn seconds(ticks: usize) -> String {
 
 /// What to know if somebody has changed the game: the tick before each time, that after it and how many are lost there,
 /// and how many are lost in the end.
-fn changed(all: &[(u64, u64, usize)], end: usize) -> Option<String> {
+pub(crate) fn changed(all: &[(u64, u64, usize)], end: usize) -> Option<String> {
     let outside = "changed from outside (`load`, `set`, `tune`, a file)";
     let mut told = match all {
         [] if end == 0 => return None,

@@ -22,7 +22,8 @@ What moves by itself is not in it, because the game computes the same ticks once
   stands still, whether the figure was in the air, and whether the same works a little later.
 - **works after 1 tick**, and still nobody sees it: `agentengine film "press space; step 30"`.
 
-Where a rule of yours says no, say why. It costs nothing, is no part of the state, and `trace` prints it:
+Where a rule of yours says no, say why. It is no part of the state, `trace` prints it, and with `format_args!` the text is
+only made when somebody asks:
 
 ```rust
 // In `struct State`:
@@ -41,7 +42,7 @@ if input.pressed("shout") {
 // In `step`, before the physics:
 self.rest = self.rest.saturating_sub(1);
 // In `step`, with the other commands:
-Command::Shout if self.rest > 0 => step.refuse("shout", format!("no breath, {} ticks left", self.rest)),
+Command::Shout if self.rest > 0 => step.refuse("shout", format_args!("no breath, {} ticks left", self.rest)),
 Command::Shout => {
     self.rest = 90;
     step.sound("whoosh", ());

@@ -78,6 +78,10 @@ fn name_of(event: &Event) -> Option<(String, bool)> {
     })
 }
 
+fn is_text(name: &str) -> bool {
+    name.starts_with("text ")
+}
+
 impl Taken {
     /// Who would use this event now.
     pub fn of(ui: &Ui, event: &Event, input: String) -> Option<Self> {
@@ -113,6 +117,11 @@ impl Notes {
     }
     /// The interface has used it.
     pub fn used(&mut self, taken: Taken) {
+        // A window tells also what a key types, again and again while it is down. That belongs to the key.
+        let types = |key: &Taken| key.by == taken.by && key.down && ![BY_PATH, POINTER].contains(&key.why);
+        if is_text(&taken.input) && self.last.as_ref().is_some_and(|last| types(last) && !is_text(&last.input)) {
+            return;
+        }
         self.last = Some(taken.clone());
         // A stick is told again and again.
         let same = self.taken.last().is_some_and(|last| *last == taken);
@@ -176,6 +185,8 @@ pub(crate) struct Heeded {
     pub loads: bool,
     /// Lines of the log and sounds.
     pub events: Vec<String>,
+    /// Which music it has asked for. Many games do that in every tick.
+    pub music: Option<String>,
     /// The game has said that it waits.
     pub waits: bool,
 }
@@ -193,6 +204,8 @@ impl Heeded {
             Ask::Quit => "ends the program".into(),
         };
         self.asks = told.asks.iter().map(ask).collect();
+        self.music =
+            told.music.as_ref().map(|name| name.as_ref().map_or("silence".into(), |name| format!("music {name}")));
         self.loads = told.asks.iter().any(|ask| matches!(ask, Ask::Load(_)));
         let text = |event: &Value| match (event["text"].as_str(), event.as_str()) {
             (Some(text), _) | (_, Some(text)) => format!("log {text:?}"),

@@ -97,12 +97,37 @@ impl Controls {
         }
     }
 
+    /// Whether it has come up in this tick and has gone down again, as when a script presses it twice.
+    fn is_anew(&self, act: &Act) -> bool {
+        match act {
+            Act::Key(source) => [&self.released, &self.pressed, &self.down].iter().all(|all| all.contains(source)),
+            Act::Name(name) => self.lifted.contains(name) && self.tapped.contains(name) && self.held.contains_key(name),
+            _ => false,
+        }
+    }
+    /// Take out its end, if the same begins anew in this tick.
+    pub(crate) fn undo_end(&mut self, act: &Act) {
+        match act {
+            Act::Key(source) if self.is_anew(act) => drop(self.released.remove(source)),
+            Act::Name(name) if self.is_anew(act) => drop(self.lifted.remove(name)),
+            _ => {}
+        }
+    }
+    /// The keys of the keyboard that are down.
+    pub(crate) fn letters(&self) -> impl Iterator<Item = Act> {
+        self.down.iter().filter(|source| matches!(source, Source::Key(_))).copied().map(Act::Key)
+    }
+
     /// Take one thing out of these hands. `before` are those of the last tick before it.
     pub(crate) fn undo(&mut self, act: &Act, before: &Self) {
+        // Then the end is that of the one before.
+        let ends = !self.is_anew(act);
         match act {
             Act::Key(source) => {
-                for all in [&mut self.down, &mut self.pressed, &mut self.released] {
-                    all.remove(source);
+                self.down.remove(source);
+                self.pressed.remove(source);
+                if ends {
+                    self.released.remove(source);
                 }
                 self.keys.remove(source);
                 self.last = self.last.filter(|last| last != source);
@@ -117,7 +142,9 @@ impl Controls {
             Act::Name(name) => {
                 self.held.remove(name);
                 self.tapped.remove(name);
-                self.lifted.remove(name);
+                if ends {
+                    self.lifted.remove(name);
+                }
             }
             Act::NameUp(name) => {
                 self.lifted.remove(name);

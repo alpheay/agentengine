@@ -1,5 +1,8 @@
 use super::*;
 use crate::prelude::*;
+use crate::session::Session;
+use agentengine_platform::{Input as Event, KEY_D, KEY_E, KEY_SPACE};
+use agentengine_remote::{Input as Asked, RenderSide};
 
 /// Somebody who walks, jumps and dashes beside a ball that never lies still, with a page and a button in front of it.
 #[derive(Clone, Reflect)]
@@ -19,6 +22,7 @@ struct Hall {
     page: String,
     name: String,
     coins: u32,
+    zoom: f32,
 }
 
 static DRIFT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
@@ -36,6 +40,12 @@ enum Command {
     Save,
     Load,
     Drift,
+    Fire,
+    Loose,
+    Knock,
+    Unlock,
+    Fight,
+    Zoom(f32),
 }
 impl Game for Hall {
     const NAME: &str = "hall";
@@ -46,6 +56,8 @@ impl Game for Hall {
             .axis("walk", ["a/d", "pad left x"])
             .action("jump", ["space", "pad south"])
             .action("dash", ["shift"])
+            .action("fire", ["f"])
+            .action("bow", ["b"])
             .action("wave", ["v"]);
     }
     fn new(start: &mut Start) -> Result<Self> {
@@ -66,6 +78,7 @@ impl Game for Hall {
             page: String::new(),
             name: String::new(),
             coins: 0,
+            zoom: 0.,
         })
     }
     fn playtest(&self, bot: &mut Bot) {
@@ -83,6 +96,12 @@ impl Game for Hall {
         send.extend(input.pressed("jump").then_some(Command::Jump));
         send.extend(input.pressed("dash").then_some(Command::Dash));
         send.extend(input.pressed("mouse left").then_some(Command::Shoot));
+        send.extend(input.held("fire").then_some(Command::Fire));
+        send.extend(input.released("bow").then_some(Command::Loose));
+        send.extend((input.wheel().y != 0.).then_some(Command::Zoom(input.wheel().y)));
+        if self.page == "chat" && !input.text().is_empty() {
+            send.push(Command::Name(self.name.clone() + input.text()));
+        }
         // Nobody has bound this one.
         _ = input.pressed("crouhc");
     }
@@ -99,11 +118,24 @@ impl Game for Hall {
                 Command::Walk(by) => self.place += by * 0.1,
                 Command::Jump => self.early = 3,
                 Command::Dash if self.cooldown > 0 => {
-                    step.refuse("dash", format!("cooldown, {} ticks left", self.cooldown));
+                    step.refuse("dash", format_args!("cooldown, {} ticks left", self.cooldown));
                 }
                 Command::Dash => (self.place, self.cooldown) = (self.place + 2., 40),
                 Command::Shoot => step.log("bang"),
                 Command::Buy => self.coins += 1,
+                Command::Fire if self.cooldown > 0 => {
+                    step.refuse("fire", format_args!("cooldown, {} ticks left", self.cooldown));
+                }
+                Command::Fire => (self.coins, self.cooldown) = (self.coins + 1, 12),
+                Command::Loose => self.coins += 1,
+                Command::Knock if self.place > 1. => {
+                    self.name = "It is locked.".into();
+                    step.refuse("door", "locked");
+                }
+                Command::Knock => step.refuse("door", "too far away"),
+                Command::Unlock => step.keep("levels", 3),
+                Command::Fight => step.music("battle"),
+                Command::Zoom(by) => self.zoom += by,
                 Command::Open(page) => self.page.clone_from(page),
                 Command::Name(name) => self.name.clone_from(name),
                 // What it takes is not in the state, so nobody can compute it again.
@@ -232,7 +264,7 @@ fn a_key_that_nobody_wants_says_so() {
         &mut hall(),
         "v",
         Verdict::NeverAsked,
-        &["free -> wave\n", "the game never asked for \"wave\"", "it asked for `dash`"],
+        &["free -> wave\n", "the game never asked for \"wave\"", "it asked for `bow`, `dash`"],
     );
     let mut play = hall();
     play.set("paused", true).unwrap();
@@ -398,4 +430,243 @@ fn a_running_game_knows_its_last_ticks() {
     let fall = host.trace_verb(&json!({"last": 30})).unwrap();
     let last = fall["inputs"].as_array().unwrap().last().unwrap().clone();
     assert_eq!((last["name"].as_str(), last["verdict"].as_str()), (Some("send fall"), Some("stopped")), "{fall}");
+}
+
+/// A game that runs, as `agentengine run` has started it.
+fn running(page: &str) -> Host<Hall> {
+    let mut host = Host::new(Session::<Hall>::new(1, None, ".".into()).unwrap());
+    host.remember();
+    host.session.state.game.page = page.into();
+    host.session.edited();
+    host.describe_ui(host.size, false).unwrap();
+    host
+}
+fn steps(host: &mut Host<Hall>, ticks: usize) {
+    (0..ticks).for_each(|_| host.step());
+}
+/// As a window does it.
+fn window(host: &mut Host<Hall>, event: &Event) {
+    if !host.menu.window(event) {
+        host.session.controls.input(event);
+    }
+    host.describe_ui(host.size, false).unwrap();
+}
+/// A key that is down for so many ticks. After a while the system types it again and again.
+fn type_key(host: &mut Host<Hall>, code: u32, text: &str, ticks: usize) {
+    for i in 0..ticks {
+        if i == 0 || i > 15 && i % 2 == 0 {
+            window(host, &Event::Key { code, label: code, down: true, repeat: i > 0 });
+            window(host, &Event::Text(text.into()));
+        }
+        host.step();
+    }
+    window(host, &Event::Key { code, label: code, down: false, repeat: false });
+}
+/// Name and verdict of each input, and the text.
+fn ask(host: &mut Host<Hall>, args: Value) -> (Vec<(String, String)>, String) {
+    let hash = host.session.hash();
+    let value = host.trace_verb(&args).unwrap();
+    assert_eq!(host.session.hash(), hash);
+    let word = |one: &Value, key: &str| one[key].as_str().unwrap().to_owned();
+    let inputs = value["inputs"].as_array().unwrap().iter();
+    (inputs.map(|one| (word(one, "name"), word(one, "verdict"))).collect(), word(&value, "text"))
+}
+#[track_caller]
+fn finds(host: &mut Host<Hall>, args: Value, wanted: &[(&str, &str)], lines: &[&str]) {
+    let (found, text) = ask(host, args);
+    let found: Vec<(&str, &str)> = found.iter().map(|(name, verdict)| (name.as_str(), verdict.as_str())).collect();
+    assert_eq!(found, wanted, "{text}");
+    for line in lines {
+        assert!(text.contains(line), "{line:?} is missing in\n{text}");
+    }
+}
+
+#[test]
+fn what_a_key_types_belongs_to_it() {
+    // Nobody reads what is typed here, and a long walk leaves room for the jump.
+    let mut host = running("");
+    type_key(&mut host, KEY_D, "d", 100);
+    type_key(&mut host, KEY_SPACE, " ", 5);
+    steps(&mut host, 20);
+    finds(&mut host, json!({"last": 300}), &[("d", "works"), ("space", "works")], &["command jump"]);
+    // It was down before.
+    assert_eq!(ask(&mut host, json!({"ticks": [50, 90]})).0, []);
+
+    let mut host = running("chat");
+    type_key(&mut host, KEY_E, "e", 20);
+    steps(&mut host, 5);
+    assert_eq!(host.session.state.game.name, "eee");
+    finds(&mut host, json!({"last": 300}), &[("e", "works")], &["free -> asked for -> command name e"]);
+    // Without a key it stands for itself.
+    host.input(Asked::Text("hey".into())).unwrap();
+    steps(&mut host, 5);
+    finds(&mut host, json!({"last": 5}), &[("text \"hey\"", "works")], &["command name eeehey"]);
+
+    let mut host = running("name");
+    type_key(&mut host, KEY_E, "e", 20);
+    steps(&mut host, 5);
+    finds(&mut host, json!({"last": 300}), &[("e", "works")], &["taken by name", "command name e"]);
+}
+
+#[test]
+fn the_last_of_many_inputs_are_looked_at() {
+    let trace = trace(&mut hall(), |play| {
+        (0..40).for_each(|_| _ = play.press("v").step(1));
+        play.press("space").step(30)
+    });
+    assert_eq!(trace.find("space").unwrap().verdict, Verdict::Works { ticks: 1 }, "{trace}");
+    assert_eq!(trace.inputs.iter().filter(|one| one.verdict == Verdict::NotLookedAt).count(), 17, "{trace}");
+
+    // A wheel that is turned is one of them.
+    let mut host = running("");
+    for i in 0..60 {
+        if i % 3 == 0 {
+            host.session.controls.input(&Event::Wheel { delta: Vec2::new(0., 1.), at: Vec2::ZERO });
+        }
+        host.step();
+    }
+    finds(&mut host, json!({"last": 60}), &[("the wheel", "works")], &["zoom 0 -> 1"]);
+}
+
+#[test]
+fn a_key_that_has_worked_can_be_refused_while_it_is_down() {
+    let hold = |play: &mut Play<Hall>| trace(play, |play| play.hold("f").step(10).release("f").step(20));
+    let mut play = hall();
+    let first = hold(&mut play);
+    assert_eq!(first.inputs[0].verdict, Verdict::Works { ticks: 1 }, "{first}");
+    has(&first, &["coins 0 -> 1", "works after 1 tick\n    refused from tick 7 on: cooldown, 11 ticks left"]);
+    // Pressed too early, and held until it works.
+    let mut play = hall();
+    play.press("fire").step(8);
+    let late = hold(&mut play);
+    assert_eq!(late.inputs[0].verdict, Verdict::Works { ticks: 5 }, "{late}");
+    has(&late, &["refused before that, in tick 14: cooldown, 4 ticks left"]);
+
+    // Who has walked to the door is not refused, and the text at the door is no success.
+    let door = trace(&mut hall(), |play| play.hold("d").step(20).send(Command::Knock).step(5));
+    let all: Vec<_> = door.inputs.iter().map(|one| one.verdict.clone()).collect();
+    assert_eq!(all, [Verdict::Works { ticks: 1 }, Verdict::Refused { why: "door: locked".into() }], "{door}");
+}
+
+#[test]
+fn what_comes_after_the_last_tick_counts() {
+    let click = |host: &mut Host<Hall>, ticks: usize| {
+        // As `click 75 75` of a script: the button comes up after its tick, and only then the command is sent.
+        host.input(Asked::Pointer { x: 75., y: 75. }).unwrap();
+        host.input(Asked::Button { name: "left".into(), down: true }).unwrap();
+        steps(host, ticks);
+        host.input(Asked::Button { name: "left".into(), down: false }).unwrap();
+    };
+    let bought = &["taken by shop/buy", "command buy", "coins 0 -> 1", "works after 2 ticks"];
+    let mut host = running("shop");
+    steps(&mut host, 5);
+    host.trace_verb(&json!({"start": true})).unwrap();
+    click(&mut host, 1);
+    finds(&mut host, json!({}), &[("mouse left", "works")], bought);
+    finds(&mut host, json!({"last": 300}), &[("mouse left", "works")], bought);
+    // Nor has it to come up within the ticks that somebody asks for.
+    let mut host = running("shop");
+    steps(&mut host, 5);
+    click(&mut host, 10);
+    steps(&mut host, 20);
+    finds(&mut host, json!({"ticks": [1, 8]}), &[("mouse left", "works")], &["command buy", "works after 11 ticks"]);
+
+    // One tick of a walk is one tick of a walk.
+    let mut host = running("");
+    host.trace_verb(&json!({"start": true})).unwrap();
+    host.input(Asked::Key { name: "d".into(), down: true }).unwrap();
+    host.step();
+    host.input(Asked::Key { name: "d".into(), down: false }).unwrap();
+    let still = &["tick 1: place 0 -> 0.1\n", "tick 60: still so"];
+    finds(&mut host, json!({}), &[("d", "works")], still);
+    finds(&mut host, json!({"last": 1}), &[("d", "works")], still);
+}
+
+#[test]
+fn a_stick_is_judged_by_how_far_it_goes() {
+    let push = |paused: bool, way: &[f32]| {
+        let mut host = running("");
+        host.session.state.game.paused = paused;
+        host.step();
+        for value in way {
+            host.session.controls.input(&Event::PadAxis { axis: 0, value: *value });
+            host.step();
+        }
+        steps(&mut host, 5);
+        ask(&mut host, json!({"last": 300}))
+    };
+    let (found, text) = push(true, &[0.12, 0.6, 1.]);
+    assert_eq!(found, [("pad left x".to_owned(), "never_asked".to_owned())], "{text}");
+    assert!(text.contains("`paused` is true"), "{text}");
+    let (found, text) = push(false, &[0.08, 0.15, 0.1]);
+    assert_eq!(found[0].1, "dead_zone", "{text}");
+    assert!(text.contains("0.15 is within the dead zone of 0.2"), "{text}");
+}
+
+#[test]
+fn each_of_two_presses_has_its_own_end() {
+    for key in ["b", "bow"] {
+        let twice = trace(&mut hall(), |play| play.press(key).step(1).press(key).step(20));
+        let all: Vec<_> = twice.inputs.iter().map(|one| one.verdict.clone()).collect();
+        assert_eq!(all, [Verdict::Works { ticks: 2 }, Verdict::Works { ticks: 2 }], "{twice}");
+    }
+}
+
+#[test]
+fn what_is_kept_for_the_player_and_the_music_are_told() {
+    let trace = trace(&mut hall(), |play| play.send(Command::Unlock).step(5).send(Command::Fight).step(5));
+    assert_eq!(trace.inputs[0].verdict, Verdict::Works { ticks: 1 }, "{trace}");
+    has(&trace, &["+ kept/levels 3", "then: music battle (11)"]);
+}
+
+#[test]
+fn a_recording_that_has_ended_gives_no_commands() {
+    let mut old = Session::<Hall>::new(1, None, ".".into()).unwrap();
+    old.keeps = true;
+    (0..10).for_each(|_| old.step());
+    let mut host = running("");
+    host.session.play(old.recorded().unwrap()).unwrap();
+    for _ in 0..2 {
+        host.key("space", true, Some(1)).unwrap();
+        steps(&mut host, 30);
+    }
+    finds(&mut host, json!({"last": 300}), &[("space", "played"), ("space", "works")], &[]);
+}
+
+#[test]
+fn the_past_goes_on_behind_a_change() {
+    let mut host = running("");
+    host.key("space", true, Some(1)).unwrap();
+    steps(&mut host, 20);
+    let saved = host.session.save();
+    host.session.state.game.coins = 5;
+    host.session.edited();
+    steps(&mut host, 10);
+    let note = "note: at tick 20 the game was changed from outside";
+    finds(&mut host, json!({"last": 30}), &[("space", "works")], &[note]);
+    finds(&mut host, json!({"ticks": [1, 30]}), &[("space", "works")], &[note]);
+    assert_eq!(ask(&mut host, json!({"last": 10})).0, []);
+
+    // Back to a saved game, and the last ticks are those that were played last, whatever their numbers.
+    host.key("k", true, Some(1)).unwrap();
+    steps(&mut host, 5);
+    host.session.load(&saved).unwrap();
+    host.key("shift", true, Some(1)).unwrap();
+    steps(&mut host, 3);
+    finds(&mut host, json!({"last": 8}), &[("k", "unbound"), ("shift", "works")], &["went on at tick 20"]);
+}
+
+#[test]
+fn the_past_says_when_it_goes_another_way() {
+    let astray = "computed again, these ticks went another way";
+    let mut host = running("");
+    steps(&mut host, 5);
+    assert!(!ask(&mut host, json!({"last": 5})).1.contains(astray));
+    host.session.send(Command::Drift);
+    steps(&mut host, 700);
+    // Also when the game has gone on since, and up to the next copy of it.
+    for ticks in [json!({"last": 700}), json!({"ticks": [1, 20]})] {
+        let text = ask(&mut host, ticks).1;
+        assert!(text.contains(astray), "{text}");
+    }
 }

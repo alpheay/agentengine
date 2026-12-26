@@ -40,7 +40,11 @@ struct Run<G: Game> {
 #[cfg(not(feature = "packaged"))]
 pub struct Stretch<'a, G: Game> {
     pub start: &'a Session<G>,
+    /// So many ticks before it are lost.
+    pub lost: usize,
     pub hands: Vec<&'a Hands<G>>,
+    /// The copies that were made on the way, each with the number of hands before it.
+    pub copies: Vec<(usize, &'a Session<G>)>,
 }
 #[cfg(not(feature = "packaged"))]
 impl<G: Game> Stretch<'_, G> {
@@ -179,15 +183,20 @@ impl<G: Game> Tape<G> {
     pub fn starts(&self) -> impl Iterator<Item = &Session<G>> {
         self.runs.iter().map(|run| &run.start)
     }
-    /// Without the copies that are made now and then: each time from a state that somebody has changed, with all that the
-    /// hands did from there on.
+    /// Each time from a state that somebody has changed, with all that the hands did from there on.
     #[cfg(not(feature = "packaged"))]
     pub fn stretches(&self) -> Vec<Stretch<'_, G>> {
         let mut all: Vec<Stretch<'_, G>> = Vec::new();
         for run in &self.runs {
             match all.last_mut().filter(|_| !run.changed) {
-                Some(last) => last.hands.extend(&run.hands),
-                None => all.push(Stretch { start: &run.start, hands: run.hands.iter().collect() }),
+                Some(last) => {
+                    last.copies.push((last.hands.len(), &run.start));
+                    last.hands.extend(&run.hands);
+                }
+                None => {
+                    let hands = run.hands.iter().collect();
+                    all.push(Stretch { start: &run.start, lost: run.lost, hands, copies: Vec::new() });
+                }
             }
         }
         all
