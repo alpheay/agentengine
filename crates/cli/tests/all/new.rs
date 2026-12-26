@@ -29,6 +29,14 @@ fn a_new_game_runs_at_once(kind: &str, walk: &str) {
     assert!(game.root.join("b.png").metadata().unwrap().len() > 10_000);
     let said = game.bad(1, &["motion", "expect 1 == 2"]);
     says(&said, &["expect 1 == 2"]);
+    // Each input tells its way, also afterwards, and asking changes nothing.
+    let hash = game.good(&["hash"]);
+    let said = game.good(&["try", "trace { press space; step 30; press k; step 5 }"]);
+    says(&said, &["space, tick ", "free -> jump -> asked for -> command jump", "works after 1 tick"]);
+    says(&said, &["k, tick ", "no action has this key", "jump = space"]);
+    assert_eq!(game.good(&["hash"]), hash);
+    game.good(&["do", "press space; step 20"]);
+    says(&game.good(&["trace", "--last", "30"]), &["space, tick ", "command jump", "works after 1 tick"]);
     // The critic knows what every new game has, and plays in games of its own.
     let hash = game.good(&["hash"]);
     let said = game.good(&["critic", &format!("{walk} --for 60; step 60"), "--timeout", "600"]);

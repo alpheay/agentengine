@@ -4,7 +4,7 @@
 
 ## One round
 
-One command builds the game, plays it to a point and answers. There is no window, and time stands still between the
+One command builds the game, plays it to a point and answers. There is no window, and time stands still between
 steps: `step 60` is one second. `.mcp.json`, `.cursor/mcp.json` and `.codex/config.toml` give the same as tools (MCP), for
 which your program may ask permission once.
 
@@ -29,15 +29,16 @@ which your program may ask permission once.
 
 | | |
 | --- | --- |
-| Is there a finished one? | `agentengine kits sword fight`, then `add NAME`: figures, foes, menus, light, sounds, systems. It belongs to the game |
-| How is it done? | `agentengine recipes door key`: lines with their places, also by words of Unity, Godot and Unreal |
+| Is there a finished one? | `agentengine kits sword fight`, then `add NAME`: figures, foes, menus, light, sounds, systems. It is yours then |
+| How is it done? | `agentengine recipes door key`: lines with their places, also by words of Unity or Godot |
 | What can I write here? | `agentengine describe character`, `describe Step`, `describe Step sound`; `describe scenes`, `keys`, `assets` |
-| What does this game have? | `agentengine describe`: its commands, its state, its components. `agentengine state` |
-| How does it move? | `agentengine film "press space; step 40"`: a jump, a blow, an effect as one strip of pictures. `film "bot 10s"`: a real fight |
-| How does a level play? | `agentengine watch --scene NAME`: a bot plays it and tells what happened, with pictures. `--games 8`: how often it is won |
+| What does this game have? | `agentengine describe`: its commands, state and components. `agentengine state` |
+| Why does my key do nothing? | `agentengine trace "press space; step 30"`, or `trace --last 5s` |
+| How does it move? | `agentengine film "press space; step 40"`: one strip of pictures. `film "bot 10s"`: a real fight |
+| How does a level play? | `agentengine watch --scene NAME`: a bot plays it and tells how, with pictures. `--games 8`: how often it is won |
 | What has just happened? | `agentengine film --last 10s`, also when a person has played. `--clip` makes a video, `back 5s` goes back there |
 | What happened, and why? | `agentengine log`, `step 60 --watch PATH`, `agentengine doctor` when nothing works |
-| How is a command called? | `agentengine help`, `agentengine help shot` |
+| How is a command called? | `agentengine help`, `help shot` |
 
 ## How it is written
 
@@ -49,8 +50,8 @@ which your program may ask permission once.
   something changes. A speed is multiplied by `step.seconds`, waiting is a number of ticks. No clock, no way through
   a `HashMap`, no chance but a `Random` in the state, `math::real::sin` in place of `f64::sin`: then the same commands
   give the same game.
-- **Scene**: `assets/scenes/NAME.toml` says what stands where, `[entities.NAME]` with components. `assets/prefabs/NAME.toml` is
-  a thing that is used more than once. A component of yours is one there too.
+- **Scene**: `assets/scenes/NAME.toml` says what stands where, `[entities.NAME]` with components, also yours.
+  `assets/prefabs/NAME.toml` is a thing that is used more than once.
 - **Picture**: made from the state alone, also between two ticks. `ui` says each time what is on the screen, `draw` puts more
   on top. The camera is a component in the scene. A sound or an effect is one line in `step`.
 
@@ -59,20 +60,21 @@ which your program may ask permission once.
 More calls, and `agentengine describe Step sound` tells every word about one of them:
 
 - `Step`: `sound("coin", ()).volume = 0.5`, `effect`, `spawn`, `shake`, `freeze(&mut world, 4)`, `music("theme.ogg")`,
-  `log(json!({"won": 3}))`, `save("auto")`, `keep("best", 3)` for the player and `start.kept("best")` in the next game.
+  `log(json!({"won": 3}))`, `refuse("dash", "cooldown")`, `save("auto")`, `keep("best", 3)` for the player and
+  `start.kept("best")` in the next game.
 - `World`: `find("door")`, `first::<Door>()`, `all::<Coin>()`, `get`, `get_mut`, `insert`, `remove`, `despawn`, `each`.
 - `Controls`: `pressed`, `held`, `released`, `axis`, `vector`, with the names of `settings.bindings`, keys and gamepad alike.
 - `Ui`: `panel`, `column`, `row`, `hud`, `modal` hold `title`, `label`, `progress`, `button("Play").clicked()`. What is said
   before is for the next one: `ui.anchor(Anchor::Top).width(300).id("menu").panel(|ui| ..)`.
 - `Tuning<T>`: a table in `assets`, which the running game reads again: `agentengine recipes data table`.
 - Tests: `Play::<State>::new(1)?`, then `press`, `hold`, `send`, `step`, `until`, `click`, `shows("Score 1")`, `check`.
-- Numbers: components of the engine keep `f32`, and it counts in `f64`. Give your own fields `f64`, build with `vec2(x, y)`
+- Numbers: components of the engine keep `f32`, it counts in `f64`. Give your fields `f64`, build with `vec2(x, y)`
   and `vec3(x, y, z)`, read `v.x()`, and write `as f32` only into a field of the engine.
 
 ## Before you call it finished
 
     agentengine critic                                           # plays it: placeholders, small texts, silent keys. Correct what is BAD
-    agentengine motion "hold d; step 60; press space; step 90"   # trembling, sliding feet, late answers: no picture shows them
+    agentengine motion "hold d; step 60; press space; step 90"   # trembling, sliding feet, late answers
     agentengine playtest                                         # bots play half a minute: crashes, dead ends, how hard it is
     agentengine tune                                             # sliders for a person: whether it feels right
 

@@ -263,10 +263,10 @@ impl Game {
     /// a reason that can be acted on.
     pub fn call(&mut self, context: &Context, verb: &str, args: Value) -> Result<Answer> {
         let heavy = ["shot", "sheet", "save", "load", "scene", "scenario", "reload", "reload_scenes"].contains(&verb);
-        // The critic, `motion` and a film compute everything once more, `check` makes every scene, and nobody asks for
-        // that by the way.
+        // The critic, `motion`, `trace` and a film compute everything once more, `check` makes every scene, and nobody
+        // asks for that by the way.
         let film = verb == "film" && args["file"].is_string();
-        let long = film || ["critic", "motion", "check"].contains(&verb);
+        let long = film || ["critic", "motion", "trace", "check"].contains(&verb);
         let usual = if long {
             LONG
         } else if heavy {

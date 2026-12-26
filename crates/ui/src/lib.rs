@@ -20,6 +20,7 @@ pub use input::{Binding, Button, Device, Event, Key, Mods, Pad};
 pub use inspect::{Act, Problem, ProblemKind, State, Tree, Widget};
 pub use node::{Align, Anchor, Justify, Length, Role};
 pub use response::Response;
+pub use route::{Taker, Why};
 pub use text::Faces;
 pub use theme::{Colors, Motion, Pictures, Plate, Radius, Sizes, Space, States, Theme, Tone};
 pub use ui::{Cue, Cursor, Screen, Ui};

@@ -107,6 +107,50 @@ fn only_what_the_interface_uses_is_kept_from_the_game() {
 }
 
 #[test]
+fn whoever_takes_an_event_has_a_name_and_a_reason() {
+    let mut stage = stage();
+    let (mut name, mut open) = (String::new(), false);
+    let mut page = |ui: &mut Ui, open: &mut bool| {
+        ui.anchor(Anchor::TopLeft).id("shop").panel(|ui| {
+            ui.label("Shop");
+            let _ = ui.button("Buy");
+            let _ = ui.disabled(true).button("Sell");
+        });
+        ui.anchor(Anchor::TopRight).width(200).text_field("Name", &mut name);
+        ui.modal("Pause", open, |ui| {
+            let _ = ui.button("Go on");
+        });
+    };
+    let who = |stage: &Stage, event: Event| stage.ui.taker(&event).map(|by| (by.path, by.why));
+    let by = |path: &str, why: Why| Some((path.to_owned(), why));
+    let click = || Event::Button { button: Button::Left, down: true };
+    stage.frame(|ui| page(ui, &mut open));
+    for (path, why) in [("shop/buy", Why::Pointer), ("shop/sell", Why::Disabled)] {
+        stage.point(path);
+        assert_eq!(who(&stage, click()), by(path, why));
+    }
+    stage.point("shop/shop");
+    assert_eq!(who(&stage, click()), by("shop", Why::Covers));
+    // A click beside everything is for the game, and the next widget is known.
+    let world = stage.at(300., 500.);
+    stage.ui.input(world);
+    assert_eq!(who(&stage, click()), None);
+    let (nearest, far) = stage.ui.nearest().unwrap();
+    assert!(nearest == "shop/sell" && far > 100., "{nearest} {far}");
+    // Keys go to a page, letters only to a field that has the focus.
+    assert_eq!(who(&stage, Event::key(Key::Space)).unwrap().1, Why::Focus);
+    assert_eq!(who(&stage, Event::key(Key::Char('w'))), None);
+    stage.click("name");
+    stage.frame(|ui| page(ui, &mut open));
+    assert_eq!(who(&stage, Event::key(Key::Char('w'))), by("name", Why::Writes));
+    open = true;
+    stage.frame(|ui| page(ui, &mut open));
+    stage.frame(|ui| page(ui, &mut open));
+    assert_eq!(who(&stage, Event::key(Key::Char('w'))), by("pause", Why::Page));
+    assert_eq!(who(&stage, Event::key(Key::F(5))), by("pause", Why::Page));
+}
+
+#[test]
 fn the_focus_moves_in_space_wraps_and_skips_what_is_disabled() {
     let mut stage = stage();
     let mut page = |ui: &mut Ui| {

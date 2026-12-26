@@ -34,6 +34,7 @@ pub const NAMES: &[&str] = &[
     "back",
     "bot",
     "motion",
+    "trace",
     "press",
     "hold",
     "release",
@@ -170,6 +171,12 @@ pub enum Action {
         rate: Option<u64>,
         /// Fail when something is bad.
         check: bool,
+    },
+    /// Tell what came of each input of these steps, or of what has happened already.
+    Trace {
+        steps: Vec<Step>,
+        /// `ticks` or `last`. Then there are no steps.
+        past: Value,
     },
     /// Hold a key for some ticks.
     Press {
@@ -402,6 +409,29 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
             let steps = block_of(args, inside(&text.text).unwrap_or(&text.text), line)?;
             Action::Motion { steps, plot, rate, check }
         }
+        "trace" => {
+            let past = crate::wish::past(args)?;
+            let text = joined(args)?;
+            if let (Some(text), false) = (&text, past.is_null()) {
+                let cause =
+                    format!("this is about what has happened already, so it has no use for `{}`", text.text.trim());
+                return Err(args.wrong(cause).fix("`trace { STEPS }` plays steps and tells what came of them"));
+            }
+            let steps = match text {
+                Some(text) => block_of(args, inside(&text.text).unwrap_or(&text.text), line)?,
+                None if past.is_null() => {
+                    let problem = args.wrong("`trace` needs steps to play, or `--ticks`".into());
+                    return Err(problem.fix(
+                        "such as `trace { press jump; step 30 }`, or `trace --ticks 120..180` for what has just happened",
+                    ));
+                }
+                None => Vec::new(),
+            };
+            if crate::wish::is_in(&steps, &|action| matches!(action, Action::Trace { .. })) {
+                return Err(args.wrong("a trace cannot be in another one".into()));
+            }
+            Action::Trace { steps, past }
+        }
         "shot" => {
             let (overlays, size, view) = (overlays(args)?, args.text("--size")?, view(args)?);
             let part = crate::wish::part(args)?;
@@ -423,7 +453,7 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
             }
             let steps = if last { Vec::new() } else { block_of(args, inside(&text).unwrap_or(&text), line)? };
             wish["ticks"] = crate::wish::ticks(&steps).into();
-            if crate::wish::is_in(&steps) {
+            if crate::wish::is_in(&steps, &|action| matches!(action, Action::Film { .. })) {
                 return Err(args.wrong("a film cannot be taken in another one".into()));
             }
             Action::Film { steps, file, wish }
@@ -954,6 +984,27 @@ mod tests {
         assert!(one("step 5 --every 3").is_err());
         let full = |text: &str| matches!(one(text), Ok(Action::State { full: true, .. }));
         assert!(full("state a --full") && full("state --defaults a") && !full("state a"));
+    }
+
+    #[test]
+    fn a_trace_is_of_steps_or_of_what_was() {
+        let read = |text: &str| match one(text) {
+            Ok(Action::Trace { steps, past }) => (steps.len(), past),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(read("trace { press jump; step 30 }"), (2, Value::Null));
+        assert_eq!(read("trace --ticks 120..180"), (0, json!({"ticks": [120, 180]})));
+        assert_eq!(read("trace --ticks 120"), (0, json!({"ticks": [120, 120]})));
+        assert_eq!(read("trace --last 2s"), (0, json!({"last": 120})));
+        let steps = |action| if let Ok(Action::Trace { steps, .. }) = action { steps.len() } else { 0 };
+        assert_eq!(steps(action("trace", vec!["press jump; step 30".into()], 1)), 2);
+        let fix = |text: &str| one(text).unwrap_err().to_string();
+        assert!(fix("trace").contains("trace { press jump"));
+        assert!(fix("trace --ticks 9..3").contains("120..180"));
+        assert!(fix("trace --ticks 3..9 { step }").contains("no use for"));
+        assert!(fix("trace --ticks 3..9 --last 5s").contains("do not go together"));
+        assert!(fix("trace { repeat 2 { trace { step } } }").contains("in another one"));
+        assert!(one("trace { film { press jump; step 9 } }").is_ok());
     }
 
     #[test]

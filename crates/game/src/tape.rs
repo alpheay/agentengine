@@ -36,6 +36,21 @@ struct Run<G: Game> {
     hands: Vec<Hands<G>>,
 }
 
+/// Ticks that follow each other, and nobody has changed the state between them.
+#[cfg(not(feature = "packaged"))]
+pub struct Stretch<'a, G: Game> {
+    pub start: &'a Session<G>,
+    pub hands: Vec<&'a Hands<G>>,
+}
+#[cfg(not(feature = "packaged"))]
+impl<G: Game> Stretch<'_, G> {
+    /// The first and the last. `None` before the first.
+    pub fn ticks(&self) -> Option<[u64; 2]> {
+        let start = self.start.tick.0;
+        (!self.hands.is_empty()).then(|| [start + 1, start + self.hands.len() as u64])
+    }
+}
+
 pub struct Tape<G: Game> {
     runs: VecDeque<Run<G>>,
     /// How often the state had been changed by somebody else when the last run began.
@@ -163,6 +178,19 @@ impl<G: Game> Tape<G> {
     /// The game before each of its runs.
     pub fn starts(&self) -> impl Iterator<Item = &Session<G>> {
         self.runs.iter().map(|run| &run.start)
+    }
+    /// Without the copies that are made now and then: each time from a state that somebody has changed, with all that the
+    /// hands did from there on.
+    #[cfg(not(feature = "packaged"))]
+    pub fn stretches(&self) -> Vec<Stretch<'_, G>> {
+        let mut all: Vec<Stretch<'_, G>> = Vec::new();
+        for run in &self.runs {
+            match all.last_mut().filter(|_| !run.changed) {
+                Some(last) => last.hands.extend(&run.hands),
+                None => all.push(Stretch { start: &run.start, hands: run.hands.iter().collect() }),
+            }
+        }
+        all
     }
     /// The hands of all ticks, for who wants to know what was pressed.
     pub fn hands(&self) -> impl Iterator<Item = &Hands<G>> {

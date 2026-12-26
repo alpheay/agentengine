@@ -81,7 +81,7 @@ pub fn ticks(steps: &[Step]) -> u64 {
         | Action::Press { count, .. }
         | Action::Send { count: Some(count), .. } => *count,
         Action::Repeat { count, steps } => count.saturating_mul(ticks(steps)),
-        Action::Motion { steps, .. } => ticks(steps),
+        Action::Motion { steps, .. } | Action::Trace { steps, .. } => ticks(steps),
         Action::If { then, other, .. } => ticks(then).min(ticks(other)),
         _ => 0,
     };
@@ -127,12 +127,37 @@ pub fn is_picture(word: &str) -> bool {
     !word.contains(',') && ([".png", ".jpg", ".jpeg"].iter().any(|ending| word.ends_with(ending)) || word.contains('*'))
 }
 
-/// Whether these steps take a film.
-pub fn is_in(steps: &[Step]) -> bool {
+/// Whether there is such a step among these.
+pub fn is_in(steps: &[Step], is_it: &dyn Fn(&Action) -> bool) -> bool {
     steps.iter().any(|step| match &step.action {
-        Action::Film { .. } => true,
-        Action::Repeat { steps, .. } | Action::While { steps, .. } | Action::Motion { steps, .. } => is_in(steps),
-        Action::If { then, other, .. } => is_in(then) || is_in(other),
+        action if is_it(action) => true,
+        Action::Repeat { steps, .. }
+        | Action::While { steps, .. }
+        | Action::Motion { steps, .. }
+        | Action::Trace { steps, .. }
+        | Action::Film { steps, .. } => is_in(steps, is_it),
+        Action::If { then, other, .. } => is_in(then, is_it) || is_in(other, is_it),
         _ => false,
     })
+}
+
+/// What has happened already: `--ticks 120..180` by the numbers of the ticks, or `--last 5s`.
+pub fn past(args: &mut Args) -> Result<Value> {
+    let (ticks, last) = (args.text("--ticks")?, args.text("--last")?);
+    if let Some(last) = last {
+        if ticks.is_some() {
+            return Err(args.wrong("`--ticks` and `--last` do not go together".into()));
+        }
+        return Ok(json!({"last": time(args, &last)?}));
+    }
+    let Some(ticks) = ticks else { return Ok(Value::Null) };
+    let number = |text: &str| text.trim().parse::<u64>().ok();
+    let ends = match ticks.split_once("..") {
+        Some((from, to)) => number(from).zip(number(to.trim_start_matches('='))),
+        None => number(&ticks).map(|tick| (tick, tick)),
+    };
+    match ends.filter(|(from, to)| from <= to) {
+        Some((from, to)) => Ok(json!({"ticks": [from, to]})),
+        None => Err(args.wrong(format!("`{ticks}` is not from one tick to another")).fix("such as `--ticks 120..180`")),
+    }
 }

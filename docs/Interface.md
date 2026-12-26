@@ -85,7 +85,8 @@ impl Game for State {
         // A figure strikes with `animator.play_once_on("arms", "strike", 0.1)` and hits while `animator.is_in("hit")`.
         // `step.movement(world, hero, "strike")` tells whether it can. `trail = {}` beside the blade shows the strike.
         // `step.freeze(world, 4)` and the component `Flash` make a hit felt. `describe Animator` has the rest.
-        // `step.fault(fault)` tells whoever makes the game that something is wrong, once.
+        // `step.fault(fault)` tells whoever makes the game that something is wrong, once. Where a rule says no,
+        // `step.refuse("dash", "cooldown")` tells `agentengine trace` why.
     }
     fn world(&self) -> Option<&World> {
         Some(&self.world)

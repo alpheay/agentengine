@@ -286,6 +286,14 @@ impl<G: Game> Play<G> {
         act(self);
         self.host.watched()
     }
+    /// Play on, and then tell what came of each input: whether the interface has taken it, which command came of it and
+    /// what that has changed. See [`Trace`](crate::trace::Trace).
+    #[cfg(not(feature = "packaged"))]
+    pub fn trace(&mut self, act: impl FnOnce(&mut Self)) -> Result<crate::trace::Trace> {
+        self.host.begin_trace();
+        act(self);
+        self.host.traced()
+    }
     /// Play on, and then judge all of it: art, texts, sounds, animations, cameras, menus and times. See
     /// [`Critique`](crate::critic::Critique).
     pub fn critic(&mut self, act: impl FnOnce(&mut Self)) -> Result<crate::critic::Critique> {

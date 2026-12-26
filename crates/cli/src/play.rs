@@ -253,6 +253,7 @@ impl<'a> Player<'a> {
                     })?;
                 }
             }
+            Action::Trace { steps, past } => self.trace(steps, past),
             Action::Motion { steps, plot, rate, check } => self.motion(steps, plot.as_deref(), *rate, *check),
             Action::Shot { file, size, view, overlays, part } => self.shot(file.as_deref(), size, view, overlays, part),
             Action::Film { steps, file, wish } => {
@@ -886,6 +887,32 @@ impl<'a> Player<'a> {
         Ok(done)
     }
 
+    /// Play steps while the game looks at something, which `verb` has begun and ends.
+    fn watched(&mut self, verb: &str, steps: &[Step]) -> Result<()> {
+        let Err(mut problem) = self.steps(steps, false) else { return Ok(()) };
+        // What was seen until then is still worth reading. It also ends the watch, which would cost time.
+        let seen = self.call(verb, json!({})).map(|answer| answer.value).unwrap_or_default();
+        if let (Kind::No, Some(text)) = (problem.kind, seen["text"].as_str()) {
+            problem.cause = format!("{}\nuntil then:\n{}", problem.cause.trim_end(), text.trim_end());
+        }
+        Err(problem)
+    }
+
+    /// Play steps, and let the game tell what came of each input. Or the same for what has happened already.
+    fn trace(&mut self, steps: &[Step], past: &Value) -> Result<Done> {
+        let mut ask = past.clone();
+        if past.is_null() {
+            ask = json!({});
+            self.call("trace", json!({"start": true})).map_err(untraced)?;
+            self.watched("trace", steps)?;
+        }
+        let answer = self.call("trace", ask).map_err(untraced)?;
+        let (tick, mut value) = (answer.tick, answer.value);
+        let text = value.as_object_mut().and_then(|all| all.shift_remove("text")).unwrap_or_default();
+        let text = text.as_str().unwrap_or_default().lines().map(str::to_owned).collect();
+        Ok(Done { tick, value, text, advice: "`--json`", ..Done::default() })
+    }
+
     /// Play steps, and let the game tell how it has moved meanwhile.
     fn motion(&mut self, steps: &[Step], plot: Option<&str>, rate: Option<u64>, check: bool) -> Result<Done> {
         let mut args = json!({"start": true});
@@ -893,14 +920,7 @@ impl<'a> Player<'a> {
             args["rate"] = rate.into();
         }
         self.call("motion", args)?;
-        if let Err(mut problem) = self.steps(steps, false) {
-            // What was measured until then is still worth reading. It also ends the watch, which would cost time.
-            let seen = self.call("motion", json!({})).map(|answer| answer.value).unwrap_or_default();
-            if let (Kind::No, Some(text)) = (problem.kind, seen["text"].as_str()) {
-                problem.cause = format!("{}\nuntil then:\n{}", problem.cause.trim_end(), text.trim_end());
-            }
-            return Err(problem);
-        }
+        self.watched("motion", steps)?;
         let mut args = json!({});
         let plot = plot.map(|file| self.picture(Some(file).filter(|file| !file.is_empty()), "motion")).transpose()?;
         if let Some(file) = &plot {
@@ -1457,4 +1477,13 @@ pub fn sheet(context: &mut Context, root: &Path, file: &str) -> Result<()> {
     context.pictures.push(file);
     context.answer(text, &value, "");
     Ok(())
+}
+
+/// One with a frame of its own around the engine may not know the word.
+fn untraced(problem: Problem) -> Problem {
+    if !problem.cause.contains("unknown verb `trace`") {
+        return problem;
+    }
+    Problem::no("this game cannot tell what came of an input, as games made with `agentengine new` do")
+        .fix("`try \"press KEY; step 30\"` tells what has changed, and `controls` lists the keys")
 }

@@ -155,6 +155,8 @@ fn a_game_that_takes_no_films_is_filmed_all_the_same() {
     let said = game.bad(1, &["film", "step 20; expect ball/height > 90"]);
     says(&said, &["ball/height", "until then:", "of 21 ticks"]);
     says(&game.bad(1, &["film", "--last", "5s"]), &["does not remember", "film { step 300 }"]);
+    let said = game.bad(1, &["trace", "send jump; step 9"]);
+    says(&said, &["this game cannot tell what came of an input", "`try \"press KEY; step 30\"`"]);
     let left = std::fs::read_dir(game.root.join(".x/film")).unwrap().count();
     assert_eq!(left, 0, "its pictures are only for the strip");
     if cfg!(target_os = "macos") {

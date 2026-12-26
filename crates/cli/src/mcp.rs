@@ -40,6 +40,7 @@ Builds, runs, inspects and tests a game made with Agent Engine. One round is one
 Pictures of a script come back with its answer. No single one shows a blow, a jump or an effect: \
 `film` in `play` gives the script as one strip of what moves, `last` what has just happened, also when a person \
 played it, and `around` in `picture` a sharp part. \
+`trace` in `play` tells why a key, a click or a command does nothing. \
 The game stands still between calls. `kits` has finished pieces of \
 many kinds: look there before you make a character, a camera, a movement, a level or a system yourself. `recipes` \
 tells how something is done, with the lines to copy, also by the words of Unity, Godot and Unreal. `check` with \
@@ -341,6 +342,9 @@ fn checked(name: &str, args: &Value) -> Result<()> {
     if args["motion"] == true {
         clash("motion", &["try", "record"])?;
     }
+    if args["trace"] == true {
+        clash("trace", &["motion", "film", "clip", "try", "record"])?;
+    }
     if args["film"] == true {
         clash("film", &["motion", "try", "record"])?;
     }
@@ -407,13 +411,15 @@ fn command(name: &str, args: &Value) -> Result<(String, Vec<Word>)> {
             words.extend((args["clip"] == true).then(|| "--clip".into()));
             if let Some(last) = text("last") {
                 option(&mut words, "--last", Some(last));
-                return Ok(("film".into(), words));
+                return Ok((if args["trace"] == true { "trace" } else { "film" }.into(), words));
             }
             let script = text("script").ok_or_else(|| Problem::usage("`play` needs a `script`, or `last`"))?;
             let command = if args["film"] == true {
                 "film"
             } else if args["motion"] == true {
                 "motion"
+            } else if args["trace"] == true {
+                "trace"
             } else if args["try"] == true {
                 "try"
             } else if let Some(file) = text("record") {
@@ -633,6 +639,7 @@ fn tools(commands: &str) -> Value {
             "last": text("Instead of a script: the same of what has happened already, such as 10s, also when a person has played it in the window"),
             "clip": flag("With `film` or `last`: also a video (mp4, without sound), as a path"),
             "motion": flag("Measure how it all moves meanwhile: trembling, sliding feet, jumps, late answers. No picture shows that"),
+            "trace": flag("Tell what came of each key, click and command of the script (or of `last`) and where its way ends: for one that does nothing"),
             "record": text("Keep it as a recording in this file, such as tests/jump.replay"),
             "replace": flag("With `record`, when there is already such a file"),
             "won": flag("With `record`: keep it only if the game is won at the end, as `Game::playtest` tells it"),
@@ -725,6 +732,7 @@ mod tests {
         bad("picture", json!({"eye": [1, "2", 3]}), ["`eye`", "each a number"]);
         bad("picture", json!({"crop": [1, 2, 3, 4], "around": "hero"}), ["`crop`", "`around`"]);
         bad("play", json!({"script": "step", "film": true, "motion": true}), ["`film`", "`motion`"]);
+        bad("play", json!({"script": "step", "film": true, "trace": true}), ["`trace`", "`film`"]);
         bad("play", json!({"script": "step", "last": "5s"}), ["`last`", "`script`"]);
         bad("play", json!({"script": "step", "clip": true}), ["`clip`", "`film`"]);
         bad("game", json!({"action": "restart", "seed": 5}), ["`seed` is only for `run`", "`restart`"]);
@@ -792,6 +800,8 @@ mod tests {
         );
         assert_eq!(line("play", json!({"script": "step", "try": true})), "try|step\n");
         assert_eq!(line("play", json!({"script": "step", "motion": true})), "motion|step\n");
+        assert_eq!(line("play", json!({"script": "press a", "trace": true})), "trace|press a\n");
+        assert_eq!(line("play", json!({"last": "5s", "trace": true})), "trace|--last|5s");
         assert_eq!(line("play", json!({"script": "step", "film": true})), "film|step\n");
         assert_eq!(line("play", json!({"script": "step", "film": true, "clip": true})), "film|--clip|step\n");
         assert_eq!(line("play", json!({"last": "5s", "clip": true, "script": ""})), "film|--clip|--last|5s");

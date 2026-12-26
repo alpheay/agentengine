@@ -317,7 +317,7 @@ impl Script<'_> {
                     self.play(steps)?;
                 }
             }
-            Action::Motion { steps, .. } => self.play(steps)?,
+            Action::Motion { steps, .. } | Action::Trace { steps, .. } => self.play(steps)?,
             Action::Press { name, count } => {
                 self.game.key(name, true)?;
                 self.ticks(*count)?;

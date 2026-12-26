@@ -80,7 +80,7 @@ assert!(ui.problems().is_empty());
 - A page or dialog with something to use always has a focus. A dialog gives it back. What opened last lies on top.
   `hud` and widgets with `no_focus()` never take keys. `autofocus()` says where a page starts. `ui.focus("shop/buy")`
   moves the focus from code: once, also when it is called in every frame, and it waits for a widget that is not there.
-- A release goes to whoever got the press, the interface or the game.
+- A release goes to whoever got the press, the interface or the game. `taker(&event)` names the widget, and why.
 - Lengths are logical pixels of a window of 1280x720 and grow with it. Events and `caret` are pixels of the window.
 - Time comes from `Screen::time` only. The same events at the same times give the same pictures.
 - After `frame` ask for `cursor`, `caret`, `take_clipboard` and `cues` (sounds). Answer Ctrl+V with `Event::Paste`.
