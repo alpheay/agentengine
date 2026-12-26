@@ -206,3 +206,4 @@ Apple M5 Pro, milliseconds of the graphics card for 1920 x 1080 and 2560 x 1440,
 | water over half of the picture; with `mirror` | 1.2; 2.1 | 1.6; 2.4 |
 | `tinted` instead of `glass` over a third of the picture; when it is rough | 0.1; 0.9 | 0.1; 3 |
 | `cut` over half of the picture | 0.8 | 1 |
+| `probes` in a field with walls; in a room, with two boxes of them | 0.1; 0.2 | 0.2; 0.3 |

@@ -13,8 +13,9 @@ agentengine sheet orbit --around chest --pass albedo,normal,roughness
 
 - **Flat**: look at `roughness` and `lighting`. One grey in `roughness` means that wood, metal and cloth shine alike.
   One grey in `lighting` means that the light comes from everywhere: less `ambient`, a lower sun, or a lamp from the side.
+  In rooms it needs `probes`: see `light-in-rooms`.
 - **Dark**: when `lighting` is bright and the picture is not, the colors are too dark. No real surface is darker than
-  `#202020`. When `lighting` is dark, it needs a lamp or more `ambient`.
+  `#202020`. When `lighting` is dark, it needs a lamp or more `ambient`, and with `probes` a point in this room.
 - **Lit from the wrong side**: in `normal` what faces up is green, to the right red, to the camera blue. A model that
   has the opposite color is inside out.
 - **It flickers**: two surfaces lie in one plane. `passes` names both. Move one by a centimetre.

@@ -77,6 +77,7 @@ pub fn export<G: Game>(folder: &Path, out: &Path) -> Result<String> {
     let files = out.to_owned();
 
     let pack = pack(folder, &files)?;
+    let bakes = probes(folder, &files)?;
     beside(folder, &files, "input.toml")?;
     let credits = beside(folder, &files, CREDITS)?;
     let program = build(folder, &plan)?;
@@ -97,6 +98,9 @@ pub fn export<G: Game>(folder: &Path, out: &Path) -> Result<String> {
     let mut line = format!("{}: the program has {:.1} MB", place.display(), size(&program));
     if let Some(pack) = pack {
         line += &format!(", its files {:.1} MB", size(&pack));
+    }
+    if bakes > 0 {
+        line += &format!(", with the light of {bakes} scenes with probes");
     }
     line += &format!(". NOTICES.txt names the {packages} packages of others in it, and what is built into the engine");
     if credits {
@@ -147,6 +151,21 @@ fn pack(folder: &Path, out: &Path) -> Result<Option<PathBuf>> {
     }
     write_pack(&cooked, &file)?;
     Ok(Some(file))
+}
+
+/// The light that is worked out already, so that no player waits for it.
+fn probes(folder: &Path, out: &Path) -> Result<usize> {
+    let to = out.join(crate::probes::FOLDER);
+    // Those of an earlier export.
+    let _ = std::fs::remove_dir_all(&to);
+    let all = crate::probes::files(&crate::probes::below(folder));
+    if !all.is_empty() {
+        std::fs::create_dir_all(&to)?;
+    }
+    for file in &all {
+        std::fs::copy(file, to.join(file.file_name().unwrap_or_default()))?;
+    }
+    Ok(all.len())
 }
 
 fn build(folder: &Path, plan: &Plan) -> Result<PathBuf> {

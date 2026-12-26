@@ -42,6 +42,7 @@ Material: color metallic roughness emission energy finish texture normal tile sh
 Memory: stops next goal planned version queued ticks pace nearest stalled slim squeezes cramped door hold seen velocity cross flat
 Motion: active kind target flat aim seen was feet zone place speed lead lead_speed arm arm_speed side side_speed pivot glide glide_speed turns turns_speed blocked past reach zoom zoom_speed kick kick_speed punch punch_speed steps pace pace_speed turn_speed alone fly shaken blend
 Motor: speed target strength
+Movable:
 Music: name heat volume change
 NavMesh: settings pieces grounds links version
 NavSettings: radius height slope step cell smallest areas
@@ -58,6 +59,7 @@ Planted: hash
 Played:
 Playing: state seconds fade time phase once then at weight
 Pose: pivot yaw pitch arm side lens shift tilt
+Probes: size spacing
 Rig: kind target also distance height side yaw pitch pitch_limits damping rise dead_zone ahead limits align spin speed bob mouse stick invert wheel solid layers radius out hide change zoom trauma shake_size shake_degrees shake_seconds shake_range now
 RigFrame: size thirds
 Room: size kind level decay edge

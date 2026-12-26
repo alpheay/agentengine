@@ -120,7 +120,10 @@ fn own_light() -> vec3f {
 fn soft_surface(glow: vec3f) -> SurfaceLight {
     // Light from the sky above, and less from the ground.
     let up = dot(normalize(NORMAL), frame.view[1].xyz);
-    AO *= 0.72 + 0.28 * up;
+    // Probes know what is above and below.
+    if PROBES == 0u {
+        AO *= 0.72 + 0.28 * up;
+    }
     let front = select(-normalize(NORMAL), normalize(NORMAL), FRONT_FACING);
     let albedo = srgb_to_linear(sound_color(ALBEDO));
     // Metal only mirrors, and in an empty scene there is little to mirror. Keep its own colour visible.
@@ -130,8 +133,12 @@ fn soft_surface(glow: vec3f) -> SurfaceLight {
     if AIR != 0u {
         clear -= COVERED;
     }
-    var calm = surface_seen(out) + albedo * (METALLIC * AO * (0.16 + 0.12 * up) * clear);
-    if SKY_SIDES {
+    var mirrored = vec3f(METALLIC * AO * (0.16 + 0.12 * up));
+    if PROBES != 0u {
+        mirrored = MIRRORED * (METALLIC * AO * 0.6 * (1.0 - mirrors_around() * frame.reflection));
+    }
+    var calm = surface_seen(out) + albedo * (mirrored * clear);
+    if SKY_SIDES && PROBES == 0u {
         let to = mat3_from4(frame.inv_view) * normalize(NORMAL);
         let more = (frame.ambient_along * to).rgb * AO * (1.0 - METALLIC);
         out.diffuse += more;
@@ -153,7 +160,7 @@ fn soft_surface(glow: vec3f) -> SurfaceLight {
     // What `calm` has too much of.
     var dark = vec3f(0.0);
     if OCCLUDED != 0u {
-        dark = albedo * (METALLIC * AO * (0.16 + 0.12 * up) * (1.0 - SEEN) * clear);
+        dark = albedo * (mirrored * (1.0 - SEEN) * clear);
     }
     var direct = sun.diffuse * albedo * (1.0 - METALLIC) + min(sun.specular, most_shine());
     var own = glow;

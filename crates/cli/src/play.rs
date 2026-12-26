@@ -405,6 +405,7 @@ impl<'a> Player<'a> {
                             drawn["card"].as_str().unwrap_or_default()
                         ));
                     }
+                    text.extend(drawn["probes"].as_str().map(str::to_owned));
                     value["drawn"] = drawn;
                 }
                 Ok(Done { tick: answer.tick, value, text, ..Done::default() })

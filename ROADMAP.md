@@ -30,7 +30,8 @@ Nothing here is promised or dated. What a crate leaves out is also in its own RE
 
 - Linux and Vulkan, then the web, then consoles and phones.
 - Networking: transport, replication, prediction. The deterministic simulation is a good base.
-- Global illumination, ray tracing, upscaling.
+- Light that goes from wall to wall while the walls move. `probes` works it out for what stands still, and the air and
+  particles still take the light from everywhere. Ray tracing, upscaling.
 - A visual editor.
 
 Left out on purpose: smoothing over time. [Edges](crates/render/Edges.md) says why, and what is there instead.

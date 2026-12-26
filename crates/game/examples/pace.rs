@@ -11,7 +11,7 @@
 //!
 //! Other programs use the computer too, so no time is compared with one of yesterday: both programs play in turns, a
 //! tenth of a second each, and what seems slower is played again, up to three times as many rounds.
-use agentengine_game::{Focus, SkyAir, Solid, Tone, Turns, Water, land::Scatter};
+use agentengine_game::{Focus, Probes, SkyAir, Solid, Tone, Turns, Water, land::Scatter};
 use agentengine_game::{math::real, prelude::*, reflect::closest};
 use agentengine_remote::{Client, entries};
 use std::path::{Path, PathBuf};
@@ -39,6 +39,10 @@ const WITH: &[(&str, fn(&mut World))] = &[
     }),
     ("lamps", |world| (3..27).for_each(|i| lamp(world, i))),
     ("occlusion", |world| sky(world).occlusion = 1.),
+    ("probes", |world| {
+        let grid = Probes { size: Vec3::new(20., 8., 24.), spacing: 2. };
+        _ = add(world, "probes", Vec3::new(0., 3.5, -5.), grid);
+    }),
     ("tone", |world| sky(world).tone = Some(Tone::Agx)),
     ("water", |world| _ = add(world, "pond", Vec3::new(3., 0.05, -4.), Water::default())),
 ];

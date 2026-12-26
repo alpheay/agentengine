@@ -1,6 +1,6 @@
 use crate::{Material, Pose, Texture};
 use agentengine_core::{Color, Fault, Result, Vec3};
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 /// The shadows of the sun, in two maps or in one.
 #[derive(Clone, Copy, Debug)]
@@ -226,6 +226,39 @@ impl Default for Cloud {
         Self { place: Pose::default(), size: Vec3::ONE, round: true, density: 0.5, color: Color::WHITE, edge: 0.5 }
     }
 }
+/// Points in space that keep the light which the solid scene throws from wall to wall. It takes the place of `ambient`
+/// for whatever is within them, and `Probes.md` beside the README tells how.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Probes {
+    pub grids: Vec<ProbeGrid>,
+    /// The meshes of these layers stop light and throw it back, and the lamps of these layers shine. Everything else
+    /// takes the light, and gives none. So whatever moves or comes and goes belongs into another layer.
+    pub layers: u32,
+    /// How bright the light of `ambient` is where one looks straight up and straight down, if nothing is there.
+    pub above: f32,
+    pub below: f32,
+}
+impl Default for Probes {
+    fn default() -> Self {
+        Self { grids: Vec::new(), layers: u32::MAX, above: 1., below: 1. }
+    }
+}
+/// A box full of probes, along the axes of the world. Where several overlap, the finest counts.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ProbeGrid {
+    pub center: Vec3,
+    pub size: Vec3,
+    /// About so many metres lie between two of them. It is changed a little so that they fill the box evenly.
+    pub spacing: f32,
+}
+impl ProbeGrid {
+    /// How many there are along each axis. None for a box that has no size.
+    pub fn count(&self) -> Option<[u32; 3]> {
+        let is_sound = self.center.is_finite() && self.size.is_finite() && self.spacing.is_finite();
+        let is_sound = is_sound && self.spacing > 0. && self.size.to_array().iter().all(|side| *side > 0.);
+        is_sound.then(|| self.size.to_array().map(|side| (side / self.spacing).round().clamp(1., 1023.) as u32))
+    }
+}
 #[derive(Clone, Debug)]
 pub struct Environment {
     pub background: Color,
@@ -254,6 +287,8 @@ pub struct Environment {
     pub occlusion: Option<Occlusion>,
     /// `None` costs nothing.
     pub air: Option<Air>,
+    /// Light that is thrown from wall to wall. `None` costs nothing.
+    pub probes: Option<Arc<Probes>>,
     /// What the scene is drawn as before the lens makes a picture of it.
     pub range: Range,
     /// Make a blurred picture of only what is as bright as can be, for a `lens` that uses it, as `Grade` does with its
@@ -284,6 +319,7 @@ impl Default for Environment {
             guest_shadows: false,
             occlusion: None,
             air: None,
+            probes: None,
             range: Range::Display,
             halo: false,
             bloom: None,
