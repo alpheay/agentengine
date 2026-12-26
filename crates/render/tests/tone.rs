@@ -7,7 +7,7 @@ use agentengine_render::{
 };
 use std::path::PathBuf;
 
-/// A solid surface of a game: what falls on it bends towards white, without a tone too.
+// A solid surface of a game: what falls on it bends towards white, without a tone too.
 params! {struct Paint("soft") {
     unshaded: bool = false, normal_scale: f32 = 1., alone: bool = true,
     tint: Vec4 = Vec4::new(1., 1., 1., 0.), surface: Vec4 = Vec4::new(0., 1., 0., 0.),
