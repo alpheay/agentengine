@@ -105,7 +105,8 @@ enum Look {
 /// The pipelines for this, compiled when they are needed. Keep it, or the next one compiles them again.
 #[derive(Default)]
 pub struct Passes {
-    made: HashMap<(ShaderModule, String, Look), RenderPipeline>,
+    /// By `Kind::number`, and what else a pipeline depends on.
+    made: HashMap<(u64, String, Look), RenderPipeline>,
     own: Option<ShaderModule>,
     triangles: Option<ShaderModule>,
 }
@@ -195,11 +196,11 @@ impl Passes {
         let numbered = looks
             .contains(&Look::Triangles)
             .then(|| self.triangles.get_or_insert_with(|| module("triangles", TRIANGLES)).clone());
-        let mut missing: Vec<((ShaderModule, String, Look), Recipe)> = Vec::new();
+        let mut missing: Vec<((u64, String, Look), Recipe)> = Vec::new();
         for look in looks {
             for call in plan.calls(*look != Look::Surface || through) {
                 let Some(kind) = pass.materials.kinds.get(call.kind) else { continue };
-                let key = (kind.shader.clone(), label(pass, kind), *look);
+                let key = (kind.number, label(pass, kind), *look);
                 if !is_drawn(kind, *look) || self.made.contains_key(&key) || missing.iter().any(|(k, _)| *k == key) {
                     continue;
                 }
@@ -260,7 +261,7 @@ pub(super) const DEPTHS: TextureFormat = TextureFormat::Rg16Float;
 /// All that a pipeline is made from, so that several can be made at once.
 pub(super) struct Recipe {
     pub layout: PipelineLayout,
-    pub shader: ShaderModule,
+    pub module: std::sync::Arc<naga::Module>,
     pub constants: Vec<(String, f64)>,
     /// In place of `fs` of the shader.
     pub pixel: Option<(ShaderModule, &'static str)>,
@@ -336,7 +337,7 @@ impl Recipe {
         };
         Self {
             layout,
-            shader: kind.shader.clone(),
+            module: kind.module.clone(),
             constants,
             pixel,
             cull: match state.cull {
@@ -351,10 +352,11 @@ impl Recipe {
 
     pub(super) fn build(&self, gpu: &Gpu) -> RenderPipeline {
         let constants: Vec<(&str, f64)> = self.constants.iter().map(|(name, value)| (name.as_str(), *value)).collect();
+        let shader = gpu.module("values", agentengine_gpu::settled(&self.module, &[&constants]));
         let own = PipelineCompilationOptions { constants: &constants, ..Default::default() };
         let (module, entry, pixel) = match &self.pixel {
             Some((module, entry)) => (module, *entry, Default::default()),
-            None => (&self.shader, "fs", own.clone()),
+            None => (&shader, "fs", own.clone()),
         };
         let buffer = |array_stride, attributes| {
             Some(VertexBufferLayout { array_stride, step_mode: VertexStepMode::Vertex, attributes })
@@ -363,7 +365,7 @@ impl Recipe {
             label: Some("values"),
             layout: Some(&self.layout),
             vertex: VertexState {
-                module: &self.shader,
+                module: &shader,
                 entry_point: Some("vs"),
                 compilation_options: own,
                 buffers: &[buffer(12, POSITION), buffer(28, REST)],
@@ -413,7 +415,7 @@ impl Drawn<'_> {
             pass.shared(&mut drawn);
             for call in self.plan.calls(look != Look::Surface || self.through) {
                 let Some(kind) = pass.materials.kinds.get(call.kind) else { continue };
-                let key = (kind.shader.clone(), label(pass, kind), look);
+                let key = (kind.number, label(pass, kind), look);
                 let Some(pipeline) = self.passes.made.get(&key) else { continue };
                 drawn.set_pipeline(pipeline);
                 if kind.state.early {

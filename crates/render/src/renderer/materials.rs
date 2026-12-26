@@ -6,7 +6,16 @@ use agentengine_core::{Fault, Result, jobs};
 use agentengine_gpu::{Entry, Gpu, Pipeline, Pipelines, Stage, wgpu::*};
 use bytemuck::{Pod, Zeroable};
 
-use std::{collections::HashMap, num::NonZeroU64, path::Path, sync::Arc};
+use naga::valid::ModuleInfo;
+use std::{
+    collections::HashMap,
+    num::NonZeroU64,
+    path::Path,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+};
 use util::DeviceExt;
 
 /// The screen holds encoded sRGB with ten bits, and blending happens there.
@@ -112,8 +121,9 @@ pub struct Kind {
     pub(super) constants: Vec<(String, f64)>,
     pub state: ShaderState,
     pub module: std::sync::Arc<naga::Module>,
-    info: std::sync::Arc<naga::valid::ModuleInfo>,
-    pub(super) shader: ShaderModule,
+    /// Each time that a shader is read it gets another one. wgpu gives an equal `layout` to all with equal bindings, also
+    /// to the next text of the same file.
+    pub(super) number: u64,
     /// The struct behind `materials`, if the shader has parameters.
     params: Option<(naga::Handle<naga::Type>, u32)>,
     slots: Vec<Slot>,
@@ -153,8 +163,6 @@ impl Kind {
         if state.depth == Depth::Prepass {
             return Err(fault("depth=prepass needs an alpha-tested depth stage, unsupported by this renderer"));
         }
-        let shader = gpu.module(name, naga::Module::clone(&module));
-        gpu.check().map_err(|e| e.at(path.display().to_string(), 0))?;
         let mut params = None;
         let mut binding = 0;
         let mut slots = Vec::new();
@@ -209,6 +217,7 @@ impl Kind {
             });
         }
         entries.sort_by_key(|e| e.binding);
+        static READ: AtomicU64 = AtomicU64::new(0);
         let layout =
             gpu.device.create_bind_group_layout(&BindGroupLayoutDescriptor { label: Some(name), entries: &entries });
         Ok(Self {
@@ -220,8 +229,7 @@ impl Kind {
             constants: Vec::new(),
             state,
             module,
-            info,
-            shader,
+            number: READ.fetch_add(1, Ordering::Relaxed),
             params,
             slots,
             binding,
@@ -632,12 +640,12 @@ impl Recipe {
     fn pixels(&self) -> bool {
         self.clips || !self.fragment.is_empty()
     }
-    fn stages<'a>(&'a self, kind: &'a Kind) -> impl Iterator<Item = Stage<'a>> {
+    fn stages<'a>(&'a self, module: &'a naga::Module, info: &'a ModuleInfo) -> impl Iterator<Item = Stage<'a>> {
         let vertex = (naga::ShaderStage::Vertex, self.vertex);
         let pixel = self.pixels().then_some((naga::ShaderStage::Fragment, self.pixel));
-        [vertex].into_iter().chain(pixel).map(|(stage, entry)| Stage {
-            module: &kind.module,
-            info: &kind.info,
+        [vertex].into_iter().chain(pixel).map(move |(stage, entry)| Stage {
+            module,
+            info,
             kind: stage,
             entry,
             constants: &self.constants,
@@ -1132,23 +1140,54 @@ impl Materials {
                 )?;
             }
         }
-        Ok(Draft { prefix, kinds, recipes })
+        // Variants of a shader are kinds with the same file.
+        let files: HashMap<_, _> = kinds.iter().map(|kind| (kind.name.as_str(), kind)).collect();
+        let parts = jobs::map(&Vec::from_iter(files), |(file, kind)| {
+            let own = recipes.iter().filter(|(_, of, _)| of == file).map(|(.., recipe)| recipe.constants.as_slice());
+            Part::new(gpu, shaders, kind, &Vec::from_iter(own))
+        });
+        let parts = parts.into_iter().collect::<Result<_>>()?;
+        Ok(Draft { prefix, kinds, parts, recipes })
+    }
+}
+/// A shader without what the pipelines of one target leave out.
+struct Part {
+    file: String,
+    module: naga::Module,
+    /// If it may be part of a bundle, see `Kind::declared`.
+    info: Option<ModuleInfo>,
+    shader: ShaderModule,
+}
+impl Part {
+    fn new(gpu: &Gpu, shaders: &Path, kind: &Kind, pipelines: &[&[(String, f64)]]) -> Result<Self> {
+        let path = || shaders.join(&kind.name).with_extension("wgsl").display().to_string();
+        let module = agentengine_gpu::settled(&kind.module, pipelines);
+        let check =
+            || naga::valid::Validator::new(Default::default(), naga::valid::Capabilities::all()).validate(&module);
+        let info = kind.declared.then(check).transpose().map_err(|e| Fault::new(e.emit_to_string("")).at(path(), 0))?;
+        let shader = gpu.module(&kind.name, module.clone());
+        gpu.check().map_err(|e| e.at(path(), 0))?;
+        Ok(Self { file: kind.name.clone(), module, info, shader })
     }
 }
 /// The pipelines of one target before they are compiled.
 struct Draft {
     prefix: String,
     kinds: Vec<Kind>,
+    parts: Vec<Part>,
     recipes: Vec<(String, String, Recipe)>,
 }
 impl Draft {
-    fn kind(&self, file: &str) -> Option<&Kind> {
-        self.kinds.iter().find(|k| k.name == file)
+    fn part(&self, file: &str) -> Option<&Part> {
+        self.parts.iter().find(|part| part.file == file)
     }
     /// Without those of shaders that must not be part of a bundle.
     fn stages(&self) -> impl Iterator<Item = Stage<'_>> {
-        let kind = |file| self.kind(file).filter(|k| k.declared);
-        self.recipes.iter().filter_map(move |(_, file, r)| Some(r.stages(kind(file)?))).flatten()
+        let stages = self.recipes.iter().filter_map(|(_, file, recipe)| {
+            let part = self.part(file)?;
+            Some(recipe.stages(&part.module, part.info.as_ref()?))
+        });
+        stages.flatten()
     }
     /// `ready` has the entries for the stages of all drafts, in order.
     fn declare(
@@ -1160,10 +1199,10 @@ impl Draft {
         for (name, file, recipe) in &self.recipes {
             let path = shaders.join(file).with_extension("wgsl");
             let recipe = recipe.clone();
-            if let Some(kind) = self.kind(file) {
-                let count = recipe.stages(kind).count();
-                let ready = ready.as_mut().filter(|_| kind.declared).map(|all| all.take(count).collect());
-                list.declare_bundled(name, path, &kind.shader, ready, move |d, m, ready, c| {
+            if let Some(part) = self.part(file) {
+                let count = 1 + usize::from(recipe.pixels());
+                let ready = ready.as_mut().filter(|_| part.info.is_some()).map(|all| all.take(count).collect());
+                list.declare_bundled(name, path, &part.shader, ready, move |d, m, ready, c| {
                     recipe.build(d, m, ready, c)
                 })?;
             } else {

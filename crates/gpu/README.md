@@ -22,6 +22,15 @@ load. `reload` reads from disk and replaces the pipelines as a unit. Keep
 explicit layouts stable across reloads. wgpu 31 exposes no application
 pipeline cache on Metal or Direct3D 12, so builders receive None.
 
+Pipelines of one file share its module. A shader of a scene holds all that a
+scene can ask for, behind `override` constants, and wgpu copies, checks and
+writes the whole module once for every stage. `settled` makes a smaller module
+for pipelines whose constants are known: without the branches that none of them
+takes, and without the functions and bindings that only those need. The renderer
+does this for its materials and for particles. So put a new part behind
+`if PART { }`. `!` and a comparison with a number work too. Code behind
+`PART && more` stays in the module, though it never runs.
+
 `Gpu::bundle` compiles the entry points of many pipelines into few Metal
 libraries that hold equal functions only once. Without it every stage of every
 pipeline is a library of its own, and a first start on a Mac takes twice the

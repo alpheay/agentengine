@@ -417,6 +417,8 @@ mod bundle;
 pub use bundle::*;
 mod pipelines;
 pub use pipelines::*;
+mod settled;
+pub use settled::settled;
 mod graph;
 pub use graph::*;
 
@@ -754,16 +756,19 @@ mod tests {
         let path = std::env::temp_dir().join(format!("agentengine-refused-{}.wgsl", std::process::id()));
         std::fs::write(&path, "var<immediate> given: f32;\n@compute @workgroup_size(1) fn main() { _ = given; }")?;
         let mut pipelines = Pipelines::default();
-        pipelines.declare("refused", &path, |device, module, cache| {
-            Pipeline::Compute(device.create_compute_pipeline(&ComputePipelineDescriptor {
-                label: None,
-                layout: None,
-                module,
-                entry_point: Some("main"),
-                compilation_options: Default::default(),
-                cache,
-            }))
-        })?;
+        // They share the module, and any of them can be the one that makes it.
+        for name in ["refused", "refused too"] {
+            pipelines.declare(name, &path, |device, module, cache| {
+                Pipeline::Compute(device.create_compute_pipeline(&ComputePipelineDescriptor {
+                    label: None,
+                    layout: None,
+                    module,
+                    entry_point: Some("main"),
+                    compilation_options: Default::default(),
+                    cache,
+                }))
+            })?;
+        }
         let error = pipelines.load(&gpu).unwrap_err();
         assert!(error.file == path.display().to_string() && error.cause.contains("IMMEDIATES"), "{error}");
         std::fs::remove_file(path)?;
