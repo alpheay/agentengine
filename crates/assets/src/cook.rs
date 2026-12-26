@@ -275,8 +275,11 @@ impl Rules {
         Ok(Self(gather(&[Root::new("", folder)], &mut Vec::new())?.1))
     }
 
-    /// What is wrong in those files. As long as something is, nothing in the folder is cooked.
+    /// What is wrong in those files. As long as something is, nothing in the folder is cooked. Without it nothing is wrong.
     pub fn mistakes(folder: &Path) -> Vec<Fault> {
+        if !folder.exists() {
+            return Vec::new();
+        }
         let mut faults = Vec::new();
         let first = gather(&[Root::new("", folder)], &mut faults).err();
         first.into_iter().chain(faults).collect()

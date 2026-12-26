@@ -171,7 +171,7 @@ fn where_no_light_helps_it_says_why() {
         let (_folder, mut play) = yard(scene, "key_to_fill = [1.5, 3]");
         let look = play.lookdev().unwrap();
         let ratio = find(&look, "key_to_fill");
-        assert!(ratio.fix.contains("even with 10 the light is") && ratio.what.contains("deep"), "{look}");
+        assert!(ratio.fix.contains("up to 10 does it") && ratio.what.contains("deep"), "{look}");
         assert!(ratio.fix.contains(fix), "{look}");
     }
     // The code has the last word, and the file none.

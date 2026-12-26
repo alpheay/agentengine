@@ -668,7 +668,8 @@ pub struct Sky {
     #[reflect(added)]
     pub tint_bright: Option<Color>,
     /// How much less of the light from everywhere gets into corners and under things: 1 is usual, more is darker. The sun
-    /// and the lamps keep their light. With 0 there is a simpler dark around things instead, over all light.
+    /// and the lamps keep their light. With 0 there is a simpler dark around things instead, over all light. Both darken
+    /// open ground at the edge of the picture, but not with a `tone`.
     #[reflect(added, min = 0, max = 4)]
     pub occlusion: f32,
     /// From how far away a thing takes that light, in metres. `null` fits it to the size of the scene.
