@@ -137,6 +137,7 @@ pub struct Renderer {
     /// How many views were drawn.
     drawn: u64,
     rebuilds: u64,
+    baker: super::probes::Baker,
     pub width: u32,
     pub height: u32,
     /// Omit one pass or shader when profiling.
@@ -176,6 +177,7 @@ impl Renderer {
             allocations: 0,
             drawn: 0,
             rebuilds: 0,
+            baker: Default::default(),
             width: quality.size[0],
             height: quality.size[1],
             skip: None,
@@ -520,6 +522,7 @@ impl Renderer {
         for s in &mut self.slots {
             s.reload = true;
         }
+        self.baker.forget();
         if let Err(error) = self.load(gpu, scene, view) {
             self.resources.programs = old;
             return Err(error);
@@ -581,6 +584,12 @@ impl Renderer {
         }
         self.last = None;
         let index = self.prepare(gpu, scene, view)?;
+        let probes = view.environment.probes.as_ref();
+        if let Some(wanted) = probes {
+            let pass = &self.slots[index].pass;
+            self.baker.follow(gpu, scene, view, wanted, pass, &mut self.resources)?;
+        }
+        self.slots[index].pass.surround(gpu, probes.map(|_| &self.baker));
         let light = materials::holds_light(materials::screen(&view.environment));
         let merge = self.merge(gpu, self.slots[index].pass.quality.samples, light)?;
         let r = &mut self.resources;
@@ -619,6 +628,19 @@ impl Renderer {
     }
     pub(super) fn last(&self) -> Result<&ScenePass> {
         self.last.and_then(|i| self.slots.get(i)).map(|s| &s.pass).ok_or_else(|| Fault::new("No recorded view"))
+    }
+    /// The probes of the last picture that had some, see [`Probes`](crate::Probes).
+    pub fn probes(&self) -> Option<super::ProbeReport> {
+        self.baker.report()
+    }
+    /// Where the light of probes is kept between two starts.
+    pub fn keep_probes(&mut self, store: Option<Box<dyn super::ProbeStore>>) {
+        self.baker.store = store;
+    }
+    /// Work the light of probes out in small steps, one for each picture. Until it is ready, pictures have the light of
+    /// before. Without this a picture waits for it, and so it is what follows from the scene alone.
+    pub fn wait_for_probes(&mut self, waits: bool) {
+        self.baker.is_patient = !waits;
     }
     /// The actual number of samples per pixel in the last recorded scene.
     pub fn recorded_samples(&self) -> Result<u32> {

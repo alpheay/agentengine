@@ -259,14 +259,14 @@ pub(super) const DEPTHS: TextureFormat = TextureFormat::Rg16Float;
 
 /// All that a pipeline is made from, so that several can be made at once.
 pub(super) struct Recipe {
-    layout: PipelineLayout,
-    shader: ShaderModule,
-    constants: Vec<(String, f64)>,
+    pub layout: PipelineLayout,
+    pub shader: ShaderModule,
+    pub constants: Vec<(String, f64)>,
     /// In place of `fs` of the shader.
-    pixel: Option<(ShaderModule, &'static str)>,
-    cull: Option<Face>,
-    depth: DepthStencilState,
-    target: ColorTargetState,
+    pub pixel: Option<(ShaderModule, &'static str)>,
+    pub cull: Option<Face>,
+    pub depth: DepthStencilState,
+    pub target: ColorTargetState,
 }
 impl Recipe {
     fn new(
@@ -300,6 +300,7 @@ impl Recipe {
             (holds_light(format), "SCENE_LIGHT", 1.),
             (extra.sides, "SKY_SIDES", 1.),
             (extra.smoke, "SMOKE", 1.),
+            (extra.probes > 0, "PROBES", f64::from(extra.probes)),
             (extra.occlusion, "OCCLUDED", if is_solid { 1. } else { 2. }),
             (true, "SURFACE_PASS", f64::from(bits)),
         ] {
@@ -431,7 +432,7 @@ impl Drawn<'_> {
 
 /// Whether `fs` gives back the color of `surface_exit` as it is. Who counts with it makes something else of a normal. The
 /// alpha may be another one, unless it has to be the same too.
-fn exits(kind: &Kind, with_alpha: bool) -> bool {
+pub(super) fn exits(kind: &Kind, with_alpha: bool) -> bool {
     let entry = kind.module.entry_points.iter().find(|entry| entry.name == "fs");
     entry.is_some_and(|entry| hands_on(&kind.module, &entry.function, with_alpha))
 }

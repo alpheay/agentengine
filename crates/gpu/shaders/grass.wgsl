@@ -249,7 +249,11 @@ fn grass_surface() -> SurfaceLight {
     add_light(&sun, s, frame.fill, frame.fill_color * sun_here(), 0.0);
     // The sky is above, and a little of it is mirrored by everything.
     let up = dot(NORMAL, frame.view[1].xyz);
-    let sky = frame.ambient * AO * (0.72 + 0.28 * up) * (albedo + 0.012);
+    var around = frame.ambient * AO * (0.72 + 0.28 * up);
+    if PROBES != 0u {
+        around = ambient_around(VERTEX, normalize(NORMAL), VIEW) * AO;
+    }
+    let sky = around * (albedo + 0.012);
     var color = lamps.diffuse * albedo + sky;
     var direct = sun.diffuse * albedo;
     if frame.fog > 0.0 {
@@ -264,7 +268,7 @@ fn grass_surface() -> SurfaceLight {
     out.normal = NORMAL;
     out.roughness = 1.0;
     out.occlusion = AO;
-    out.diffuse = lamps.diffuse + sun.diffuse + frame.ambient * AO * (0.72 + 0.28 * up);
+    out.diffuse = lamps.diffuse + sun.diffuse + around;
     return out;
 }
 

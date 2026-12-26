@@ -87,11 +87,12 @@ pub struct Scenery {
     pub eye: Vec3,
 }
 
-/// Whether an entity is a figure, moves by itself, or is attached to something that does.
+/// Whether an entity is a figure, moves by itself or says so, or is attached to something that does.
 pub fn is_mover(world: &World, entity: Entity) -> bool {
     let mut next = Some(entity);
     while let Some(one) = next {
-        if world.has::<agentengine_animation::Animator>(one) || crate::ground::moves(world, one) {
+        let says = world.has::<agentengine_animation::Animator>(one) || world.has::<crate::Movable>(one);
+        if says || crate::ground::moves(world, one) {
             return true;
         }
         next = world.parent(one);
@@ -175,9 +176,9 @@ impl Scenery {
                 continue;
             }
             let look = now.look(ground.entity);
-            let mut land = match old.iter().position(|land| land.fits(ground, &look, now.library)) {
+            let mut land = match old.iter().position(|land| land.fits(ground, &look, now)) {
                 Some(known) => old.remove(known),
-                None => Land::new(ground, look, maps, &mut self.grains, now.library),
+                None => Land::new(ground, look, maps, &mut self.grains, now),
             };
             land.sync(now, &ground.field, scene, items);
             self.lands.push(land);

@@ -10,6 +10,7 @@ use crate::look::{Camera, Light, Sky, Smoothing};
 use crate::menu::{Menu, append};
 use crate::plane;
 use crate::portrait::{self, Second};
+use crate::probes;
 use crate::rig;
 use crate::saves;
 use crate::session::{Live, Session};
@@ -108,7 +109,7 @@ impl Shot {
 }
 
 /// The overlays of this crate. A game can have more, see [`Frame::overlay`].
-pub const OVERLAYS: [&str; 8] = ["names", "bounds", "axes", "physics", "nav", "bones", "lights", "grid"];
+pub const OVERLAYS: [&str; 9] = ["names", "bounds", "axes", "physics", "nav", "bones", "lights", "probes", "grid"];
 /// What a person sees with F3, one after the other.
 pub const STAGES: [&[&str]; 2] = [&["names", "bounds"], &["physics", "nav", "bones", "lights"]];
 
@@ -165,6 +166,8 @@ pub struct Composed {
     /// From where the sprites are seen. `None` without any.
     pub look: Option<View2>,
     pub overlay: sprite::Overlay,
+    /// Whether the probes are drawn over it. Only the renderer knows their light.
+    pub shows_probes: bool,
     pub weight: f64,
     /// How many commands of the canvas belong to a flat world, which particles are in front of.
     pub split: usize,
@@ -548,6 +551,9 @@ impl Composer {
         }
         let (fine, grain) = (session.settings.fine, shot.grain.then_some(session.tick));
         let mut lit = eye.as_ref().map(|eye| self.weather.light(&sky, eye, bounds, fine, grain, &self.library));
+        if let (Some(lit), Some(world)) = (&mut lit, scene) {
+            lit.environment.probes = probes::wanted(world, &session.places, shot.weight, &mut faults);
+        }
         if let Some(lit) = &lit {
             let [radius, strength] = lit.contact;
             self.stage.contact(radius, strength);
@@ -633,6 +639,7 @@ impl Composer {
             flat,
             look,
             overlay: plane::overlay(&shot.overlays),
+            shows_probes: shot.overlays.iter().any(|own| own == "probes"),
             weight: shot.weight,
             split,
             images,
@@ -857,7 +864,7 @@ impl Painter {
             self.sprites = Some(SpriteRenderer::new(&self.gpu, OUTPUT)?);
         } else {
             let quality = self.quality([1280, 720], None);
-            self.renderer = Some(Renderer::new(&self.gpu, &self.shaders, quality)?);
+            self.renderer = Some(renderer(&self.gpu, &self.shaders, quality)?);
         }
         Ok(())
     }
@@ -904,10 +911,12 @@ impl Painter {
                 let quality = self.quality(size, picture.smoothing);
                 let renderer = match &mut self.renderer {
                     Some(renderer) => renderer,
-                    None => self.renderer.insert(Renderer::new(&self.gpu, &self.shaders, quality)?),
+                    None => self.renderer.insert(renderer(&self.gpu, &self.shaders, quality)?),
                 };
                 renderer.set_smoothing(quality.samples, quality.smoothing);
                 renderer.set_lamp_quality(LampQuality { lamps: picture.lamps, ..LampQuality::default() });
+                // A person rather sees the scene without this light for a moment than nothing. A picture on its own waits.
+                renderer.wait_for_probes(!window);
                 if window {
                     renderer.resize(size[0], size[1]);
                 }
@@ -921,6 +930,10 @@ impl Painter {
                         Some(particles) => renderer.record_with(&self.gpu, &mut self.graph, scene, &view, particles)?,
                         None => renderer.record(&self.gpu, &mut self.graph, scene, &view)?,
                     });
+                if let Some(report) = renderer.probes().filter(|_| picture.shows_probes) {
+                    let whole = picture.whole.map_or(size, |(whole, _)| whole);
+                    probes::show(&report, eye, whole, &mut picture.canvas);
+                }
                 (Painted::Scene, renderer.output()?)
             }
             _ => {
@@ -1153,6 +1166,10 @@ impl Painter {
         }
     }
 
+    /// How the light of the probes was made, if the last scene has any.
+    pub fn probes(&self) -> Option<agentengine_render::ProbeReport> {
+        self.renderer.as_ref()?.probes()
+    }
     /// Take the times of a finished picture without waiting for one.
     fn look_at_times(&mut self) -> Result<()> {
         while self.pending.len() > 4 {
@@ -1188,6 +1205,9 @@ impl Painter {
             value["triangles"] = stats.visible.into();
             value["shadow_triangles"] = stats.shadow.into();
             value["draws"] = stats.draws.into();
+            if let Some(report) = self.probes() {
+                value["probes"] = probes::told(&report).into();
+            }
         }
         value
     }
@@ -1219,6 +1239,15 @@ fn size_of(target: &Texture) -> Option<[u32; 2]> {
     if let Texture::Target(size) = target { Some(**size) } else { None }
 }
 
+/// One that keeps the light of its probes beside the folder of the shaders.
+fn renderer(gpu: &Gpu, shaders: &std::path::Path, quality: Quality) -> Result<Renderer> {
+    let mut made = Renderer::new(gpu, shaders, quality)?;
+    if let Some(root) = shaders.parent() {
+        made.keep_probes(Some(Box::new(probes::Kept::new(root))));
+    }
+    Ok(made)
+}
+
 fn seen(eye: &Eye, lit: &Lit, time: f64, target: Target) -> View {
     let near = f64::from(eye.lens.near).max(1e-4);
     View {
@@ -1229,6 +1258,7 @@ fn seen(eye: &Eye, lit: &Lit, time: f64, target: Target) -> View {
         environment: lit.environment.clone(),
         target,
         time: time as f32,
+        layers: !probes::LAYER,
         ..View::default()
     }
 }

@@ -2,6 +2,7 @@
 // shader's DIFFUSE, SPECULAR_LIGHT, SHADOWS and FOG constants pick the variant.
 #include "seen.wgsl"
 #include "smoke.wgsl"
+#include "around.wgsl"
 #include "exit.wgsl"
 
 const DIFFUSE_BURLEY = 0;
@@ -221,6 +222,8 @@ fn add_lamps(lit: ptr<function, Lit>, s: Surface, front_normal: vec3f) {
 // All that `lit()` finds out about this pixel.
 fn lit_surface() -> SurfaceLight {
     let geometry_normal = normalize(NORMAL);
+    // First of all, as asking the probes needs many registers.
+    let around = ambient_around(VERTEX, geometry_normal, VIEW);
     // A shadow is looked up away from the front, also where the back is seen and lit.
     let front_normal = select(-geometry_normal, geometry_normal, FRONT_FACING);
     let albedo = srgb_to_linear(sound_color(ALBEDO));
@@ -235,7 +238,8 @@ fn lit_surface() -> SurfaceLight {
     s.n_dot_v = max(facing, 1e-4);
 
     var base: Lit;
-    if frame.reflection > 0.0 {
+    let own_mirror = mirrors_around();
+    if frame.reflection > 0.0 && (PROBES == 0u || own_mirror < 1.0) {
         let mirrored = mix(reflect(-s.view, s.normal), s.normal, s.roughness * s.roughness);
         let horizon = min(1.0 + dot(mirrored, s.normal), 1.0);
         let direction = mat3_from4(frame.inv_view) * mirrored;
@@ -245,10 +249,13 @@ fn lit_surface() -> SurfaceLight {
         let sky = textureSampleLevel(radiance, linear_mipmap_clamp, direction, level).rgb;
         base.specular = srgb_to_linear(sky) * horizon * horizon * frame.reflection;
     }
-    var ambient = frame.ambient * AO;
+    var ambient = around * AO;
     // Dark ambient light hides reflections, except on polished metal.
     let open = min(dot(ambient, vec3f(0.3, 0.59, 0.11)) * 2.0 * 4.0, 1.0);
     base.specular *= max(min((1.0 - s.roughness) * METALLIC * open * 10.0, 1.0), open);
+    if PROBES != 0u {
+        base.specular = mix(base.specular, MIRRORED * frame.reflection, own_mirror);
+    }
     ambient *= albedo;
 
     // An approximation of how much of the surroundings the surface reflects.
@@ -331,7 +338,7 @@ fn lit_surface() -> SurfaceLight {
     out.roughness = s.roughness;
     out.metallic = METALLIC;
     out.occlusion = AO * SEEN;
-    out.diffuse = base.diffuse + sun.diffuse + frame.ambient * AO * SEEN;
+    out.diffuse = base.diffuse + sun.diffuse + around * AO * SEEN;
     out.specular = base.specular + sun.specular;
     out.emission = emission;
     return out;

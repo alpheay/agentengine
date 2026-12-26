@@ -76,7 +76,7 @@ All verbs of `agentengine-remote`, `ui` and `act`, `inspect` (what is seen and h
 (why no key works), `film` (or the `last` ticks), `back`, `critic` (`look`: limits of `lookdev.toml`), `drawn`
 (triangles, draw calls), `pace` (times of ticks and pictures), `passes` (what a picture is made of; `Play::measure` is
 for tests). Views of `shot` and `sheet`: `game`, `game+30`, `all`, `top`, `front`, `orbit`, …, `eye` and `target` or
-`frame`, and `effect:fire`, `prefab:coin` alone. Overlays: `names bounds axes physics nav bones lights grid`, flat
+`frame`, and `effect:fire`, `prefab:coin` alone. Overlays: `names bounds axes physics nav bones lights probes grid`, flat
 `cells collision`. In a window F3 shows them, F8 is slow, F9 stands still, F10 is a tick, F11 full size, F12 a picture.
 
 ## Invariants

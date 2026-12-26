@@ -17,7 +17,9 @@ mod materials;
 mod occlusion;
 mod packing;
 mod passes;
+mod probes;
 pub use passes::{Asked, Passes, Values, look};
+pub use probes::{ProbeReport, ProbeSeen, ProbeStore};
 mod range;
 mod skin;
 mod smoke;
@@ -274,6 +276,9 @@ struct ScenePass {
     air: Option<air::Room>,
     /// For `Room::seen` without a room.
     no_air: TextureView,
+    probes: Option<probes::Shown>,
+    /// In place of them.
+    nothing: probes::Shown,
     smooth: Option<smooth::Smooth>,
     output: Texture,
 }
@@ -354,6 +359,7 @@ impl ScenePass {
         layout: &BindGroupLayout,
         compare: &Sampler,
         [shadow, cube, lamp, seen, air, sun_smoke, lamp_smoke]: [&TextureView; 7],
+        around: &probes::Shown,
     ) -> BindGroup {
         device.create_bind_group(&BindGroupDescriptor {
             label: Some("light"),
@@ -367,6 +373,11 @@ impl ScenePass {
                 at(5, air),
                 at(6, sun_smoke),
                 at(7, lamp_smoke),
+                BindGroupEntry { binding: 8, resource: around.head.as_entire_binding() },
+                at(9, &around.depths),
+                at(10, &around.lights),
+                BindGroupEntry { binding: 11, resource: around.homes.as_entire_binding() },
+                at(12, &around.parts),
             ],
         })
     }
@@ -383,7 +394,7 @@ impl ScenePass {
         let [seen, air] = self.seen();
         let [sun_smoke, lamp_smoke] = self.smoke.or(&self.white);
         let views = [&self.shadow, &self.cube, lamp, seen, air, sun_smoke, lamp_smoke];
-        self.light_group = Self::light_group(&self.device, &self.layouts[1], &self.compare, views);
+        self.light_group = Self::light_group(&self.device, &self.layouts[1], &self.compare, views, self.around());
         self.stale_air();
     }
     /// Replace scene tables while keeping the view targets and samplers,
@@ -562,8 +573,9 @@ impl ScenePass {
         let no_air = air::nothing(device);
         let air_tools = cache.programs.air[usize::from(batch.environment.guest_shadows)].clone();
         let lamp = spot.as_ref().unwrap_or(&shadow);
+        let nothing = probes::Shown::new(gpu, None, &white);
         let views = [&shadow, &reflection_cube, lamp, &white, &no_air, &white, &white];
-        let light_group = Self::light_group(device, &layouts.light, &compare, views);
+        let light_group = Self::light_group(device, &layouts.light, &compare, views, &nothing);
         let smooth = smooth::Smooth::new(gpu, &mut cache.programs, shaders, quality)?;
         let behind_group = bind("behind", &layouts.scene, &[View(&behind), View(&behind_depth)]);
         // The first lens pass needs only the pyramid. Bind its base level
@@ -690,6 +702,8 @@ impl ScenePass {
             air_tools,
             air: None,
             no_air,
+            probes: None,
+            nothing,
             smooth,
             output,
         })

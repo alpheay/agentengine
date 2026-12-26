@@ -4,6 +4,7 @@ use crate::figures;
 use crate::library::Library;
 use crate::look::{Finish, Flash, Hidden, Light, Look, Material, Mesh};
 use crate::places::Places;
+use crate::probes::{self, Probes, Still};
 use crate::scenery::{self, Scenery};
 use crate::shapes;
 use crate::surface::{self, Left, Rich, Sway};
@@ -281,7 +282,9 @@ pub struct Stage {
     shared: BTreeMap<String, (BTreeSet<String>, BTreeMap<String, Fault>)>,
     outfits: HashMap<String, Vec<render::Material>>,
     figures: BTreeMap<Entity, Dressed>,
-    lights: Vec<(Entity, NodeId, Option<Light>)>,
+    /// The last is whether it stands still.
+    lights: Vec<(Entity, NodeId, Option<(Light, bool)>)>,
+    still: Still,
     contact: Option<(NodeId, render::Material, [f32; 2])>,
     waters: Waters,
     trails: Trails,
@@ -330,6 +333,7 @@ impl Default for Stage {
             outfits: HashMap::new(),
             figures: BTreeMap::new(),
             lights: Vec::new(),
+            still: Still::default(),
             contact: None,
             waters: Waters::default(),
             trails: Trails::default(),
@@ -391,6 +395,7 @@ impl Stage {
         let hides = world.first::<Hidden>().is_some();
         let flashes = world.first::<Flash>().is_some();
         let painted = world.first::<agentengine_land::Decal>().is_some();
+        let probed = world.first::<Probes>().is_some();
         let roofs = self.roofs(world, places, weight, library);
         self.gone.clear();
         if !self.over.is_empty() {
@@ -451,11 +456,17 @@ impl Stage {
             let owner = self.items.len();
             self.items.push(Item { entity, place, bounds: seen.bounds, flat: matches!(mesh, Mesh::Plane { .. }) });
             let flash = if flashes { flash(world, entity) } else { None };
+            // The mesh around a lamp stands for its light, which goes on and off.
+            let stands = probed && !world.has::<Light>(entity) && !scenery::is_mover(world, entity);
             for (nth, part) in seen.parts.iter().enumerate() {
                 let group = &mut self.groups[part.group];
                 let (color, custom) = flash.map_or((part.color, part.custom), |flash| lit(part, group.flash, flash));
                 if group.next.is_empty() {
                     group.first = (index, nth);
+                }
+                if stands && !group.glass {
+                    let copy = Instance { transform: place * part.place, color: part.color, custom: part.custom };
+                    self.still.add(entity, (part.group, &group.mesh, &group.material, group.shadow), copy);
                 }
                 group.owners.push(owner);
                 group.next.push(Instance { transform: place * part.place, color, custom });
@@ -473,10 +484,17 @@ impl Stage {
             }
         }
         self.commit(exact, library);
+        let mut changed = None;
+        if probed {
+            changed = self.still.commit(&mut self.scene);
+        } else {
+            self.still.clear(&mut self.scene);
+        }
         self.veil(faded, exact, library);
         self.waters.sync(world, places, weight, hides, &mut self.scene, &mut self.items);
         self.trails.sync(world, places, weight, self.unseen, &mut self.scene);
-        self.shine(world, places, weight, hides);
+        let lamp = self.shine(world, places, weight, hides);
+        self.faults.extend(self.still.watch(world, changed.or(lamp)));
         let now = scenery::Now { world, places, weight, library, hides };
         let others = if painted { self.movers() } else { Vec::new() };
         self.scenery.sync(&now, &mut self.scene, &mut self.items, &mut self.faults, &others, exact);
@@ -815,6 +833,7 @@ impl Stage {
                 self.waters.forget();
                 self.trails.forget();
                 self.scenery.forget_nodes();
+                self.still.forget_nodes();
                 self.groups.iter_mut().for_each(|group| group.node = None);
                 self.figures.values_mut().for_each(|one| one.node = None);
             }
@@ -852,7 +871,8 @@ impl Stage {
         }
     }
 
-    fn shine(&mut self, world: &World, places: &Places, weight: f64, hides: bool) {
+    /// Gives back a lamp that has gone elsewhere, although the probes take it for one that stands still.
+    fn shine(&mut self, world: &World, places: &Places, weight: f64, hides: bool) -> Option<Entity> {
         let lamps: Vec<_> = world.all::<Light>().filter(|(entity, _)| !(hides && hidden(world, *entity))).collect();
         if !self.lights.iter().map(|(entity, ..)| *entity).eq(lamps.iter().map(|(entity, _)| *entity)) {
             for (_, node, _) in self.lights.drain(..) {
@@ -862,17 +882,29 @@ impl Stage {
                 self.lights.push((*entity, self.scene.add(render::Light::default()), None));
             }
         }
+        let way = |light: &Light, place: &Transform3D| {
+            (place.origin, light.range, light.spot.map(|angle| (angle, place.basis)))
+        };
+        let mut gone = None;
         for ((entity, light), (_, node, known)) in lamps.iter().zip(&mut self.lights) {
             let place = places.global(world, *entity, weight).orthonormalized();
             let left = self.over.iter().filter(|(whole, _)| whole.has_point(place.origin)).map(|(_, left)| *left);
             let light = Light { energy: light.energy * left.fold(1., f32::min), ..**light };
-            let now = Some(light);
+            let stands = world.first::<Probes>().is_some() && !scenery::is_mover(world, *entity);
+            let now = Some((light, stands));
             if *known == now && self.scene[*node].transform == place {
                 continue;
             }
-            *known = now;
             let node = &mut self.scene[*node];
+            if let Some((old, true)) = known
+                && stands
+                && way(old, &node.transform) != way(&light, &place)
+            {
+                gone = Some(*entity);
+            }
+            *known = now;
             node.transform = place;
+            node.layers = if stands { 1 | probes::LAYER } else { 1 };
             node.casts = light.shadow.then(LampShadow::default);
             node.content = Content::Light(render::Light {
                 color: light.color,
@@ -882,11 +914,12 @@ impl Stage {
                 ..Default::default()
             });
         }
+        gone
     }
 
     /// The lamps of the last picture, each as strong as it was there. One that is hidden is none.
     pub fn lamps(&self) -> impl Iterator<Item = (Entity, &Light)> {
-        self.lights.iter().filter_map(|(entity, _, light)| Some((*entity, light.as_ref()?)))
+        self.lights.iter().filter_map(|(entity, _, light)| Some((*entity, &light.as_ref()?.0)))
     }
 
     /// Everybody of these gets a layer of its own, from the second one on, for a picture without the rest.

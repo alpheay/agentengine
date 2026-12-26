@@ -1,6 +1,6 @@
 //! The ground of a terrain in the scene of the renderer: pieces of one flat grid that the shader gives their heights.
 use super::{Now, Sight, patterns};
-use crate::library::Library;
+use crate::probes::{LAYER, Probes};
 use crate::stage::{Item, Shell};
 use agentengine_core::{Aabb, Color, Transform3D, Vec2, Vec3, Vec4, jobs};
 use agentengine_land::{Field, Grain, Ground, PIECE, TerrainLook};
@@ -242,6 +242,8 @@ pub struct Land {
     look: TerrainLook,
     library: u32,
     material: render::Material,
+    /// The same as it is seen from nowhere, for the probes.
+    still: Option<render::Material>,
     maps: Arc<Maps>,
     pub nodes: Vec<NodeId>,
     place: Transform3D,
@@ -254,7 +256,8 @@ fn foot(field: &Field) -> f32 {
 }
 
 impl Land {
-    pub fn new(ground: &Ground, look: TerrainLook, maps: Arc<Maps>, grains: &mut Grains, library: &Library) -> Self {
+    pub fn new(ground: &Ground, look: TerrainLook, maps: Arc<Maps>, grains: &mut Grains, now: &Now) -> Self {
+        let (library, probed) = (now.library, now.world.first::<Probes>().is_some());
         let layers = look.layers();
         let field = &ground.field;
         let steep = look.steep.map(|angle| angle.to_radians().cos());
@@ -275,7 +278,7 @@ impl Land {
         let mut next = || textures.next().unwrap_or([Texture::White, Texture::White]);
         let [ground_of, path, shore, cliff, peak] = [next(), next(), next(), next(), next()];
         drop(textures);
-        let material = render::Material::new(Earth {
+        let earth = Earth {
             size: field.size,
             cells: Vec2::new(field.columns as f32, field.rows as f32),
             foot: foot(field),
@@ -302,24 +305,29 @@ impl Land {
             cliff_bumps: cliff[1].clone(),
             peak_bumps: peak[1].clone(),
             ..Earth::default()
-        });
+        };
+        // Every corner of the land counts, wherever the camera is.
+        let finest = Vec2::new(0., (field.cell()[0].min(field.cell()[1]) / GROUND_PIXELS) as f32);
+        let still = Earth { detail: finest, ..earth.clone() };
         Self {
             entity: ground.entity,
             hash: ground.hash,
             look,
             library: library.version(),
-            material,
+            material: render::Material::new(earth),
+            still: probed.then(|| render::Material::new(still)),
             maps,
             nodes: Vec::new(),
             place: ground.place,
             owner: 0,
         }
     }
-    pub fn fits(&self, ground: &Ground, look: &TerrainLook, library: &Library) -> bool {
+    pub fn fits(&self, ground: &Ground, look: &TerrainLook, now: &Now) -> bool {
         self.entity == ground.entity
+            && self.still.is_some() == now.world.first::<Probes>().is_some()
             && self.hash == ground.hash
             && self.look == *look
-            && self.library == library.version()
+            && self.library == now.library.version()
     }
 
     pub fn sync(&mut self, now: &Now, field: &Field, scene: &mut Scene, items: &mut Vec<Item>) {
@@ -352,11 +360,15 @@ impl Land {
                 let size = Vec3::new((along * f64::from(PIECE)) as f32, high - low, (down * f64::from(PIECE)) as f32);
                 let custom = [i as f32, j as f32, 0., 0.];
                 let copy = Instance { transform: Transform3D::IDENTITY, color: Color::WHITE, custom };
-                self.nodes.push(scene.add(Node {
-                    transform: place,
-                    bounds: Some(Aabb::new(from, size)),
-                    ..Node::from(MultiMesh::new(self.maps.grid.clone(), vec![copy])).material(self.material.clone())
-                }));
+                let still = self.still.iter().map(|still| (still, LAYER));
+                for (material, layers) in [(&self.material, 1)].into_iter().chain(still) {
+                    self.nodes.push(scene.add(Node {
+                        transform: place,
+                        bounds: Some(Aabb::new(from, size)),
+                        layers,
+                        ..Node::from(MultiMesh::new(self.maps.grid.clone(), vec![copy])).material(material.clone())
+                    }));
+                }
             }
         }
     }

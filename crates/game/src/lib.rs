@@ -58,6 +58,7 @@ mod player;
 #[cfg(not(feature = "packaged"))]
 mod playtest;
 mod portrait;
+mod probes;
 mod proof;
 mod recording;
 mod review;
@@ -111,6 +112,7 @@ pub use pages::{Pages, Preference};
 pub use picture::{Asked, Measured, Values};
 pub use play::Play;
 pub use player::Preferences;
+pub use probes::{Movable, Probes};
 pub use rig::{Gaze, Limits, Rig, RigHold, RigKind};
 pub use rumble::{Rumble, RumbleCurve};
 pub use run::{run, run_in};

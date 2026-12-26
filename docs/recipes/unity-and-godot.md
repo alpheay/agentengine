@@ -56,6 +56,7 @@ in Unity, apart from what stands below the table. `agentengine recipes thinking`
 | Depth in the background | Several cameras, or a script | `Parallax2D`, `ParallaxBackground` | `parallax.factor = [0.3, 0.3]` | `parallax` |
 | Lamps in two dimensions | `Light2D`, URP | `PointLight2D`, `CanvasModulate` | `light2` and `ambient2` | `dark-cave` |
 | Light and sky | Directional Light, Skybox | `DirectionalLight3D`, `WorldEnvironment` | `sky = { mood, sun, fog }`, or the pieces `light/..` | `day-and-night` |
+| Light from wall to wall, dark rooms | Light Probes, Adaptive Probe Volumes, lightmaps | `LightmapGI`, `VoxelGI`, `SDFGI` | `probes = { size, spacing }` around a house, worked out by itself | `light-in-rooms` |
 | Bloom, grading, grain | Post-processing Volume | `WorldEnvironment`: glow, adjustments | `sky = { tone, bloom, lut, grain }` | `film-look` |
 | Blur before and behind | Depth of Field | `CameraAttributes`: DOF | `camera = { lens = 85, focus = "player", aperture = 1.4 }` | `blurred-background` |
 | Mist and beams of light | Local Volumetric Fog | Volumetric fog, `FogVolume` | `sky.air = {}`, and `air = {}` for one place | `beams-of-light` |

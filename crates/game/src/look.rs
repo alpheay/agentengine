@@ -876,4 +876,5 @@ pub fn types(types: &mut Types) {
     types.add::<Mesh>().add::<Material>().add::<Light>().add::<Camera>().add::<Sky>().add::<Hidden>();
     // Games may have had their own before.
     types.offer::<crate::Sway>().offer::<crate::Water>().offer::<crate::Fades>().offer::<crate::Trail>().offer::<Air>();
+    types.offer::<crate::Probes>().offer::<crate::Movable>();
 }

@@ -51,6 +51,8 @@ pub struct Extra {
     pub air: bool,
     /// See `include/smoke.wgsl`.
     pub smoke: bool,
+    /// `PROBES` in `include/around.wgsl`.
+    pub probes: u8,
 }
 /// What the pipelines of a picture depend on. Another one needs another [`ScenePass`](super::ScenePass).
 pub fn target(quality: &super::Quality, env: &crate::Environment) -> TargetKey {
@@ -58,7 +60,8 @@ pub fn target(quality: &super::Quality, env: &crate::Environment) -> TargetKey {
     let zero = |axes: &[agentengine_core::Vec3]| axes.iter().all(|axis| *axis == agentengine_core::Vec3::ZERO);
     let sides = !zero(&env.ambient_along) || env.fog.is_some_and(|fog| !zero(&fog.around));
     let occlusion = env.occlusion.is_some_and(|o| o.is_on());
-    let extra = Extra { occlusion, holes, sides, air: env.air.is_some(), smoke: env.guest_shadows };
+    let probes = env.probes.as_ref().map_or(0, |probes| if probes.grids.len() == 1 { 1 } else { 2 });
+    let extra = Extra { occlusion, holes, sides, air: env.air.is_some(), smoke: env.guest_shadows, probes };
     (quality.samples, screen(env), extra)
 }
 
@@ -105,6 +108,9 @@ pub struct Kind {
     declared: bool,
     /// Its shadow changes with `frame.time`.
     pub waves: bool,
+    /// Its text with all that it includes, and a number for that as soon as somebody asks.
+    text: std::sync::Arc<String>,
+    hash: std::sync::OnceLock<u64>,
 }
 
 impl Kind {
@@ -112,8 +118,8 @@ impl Kind {
         let path = folder.join(name).with_extension("wgsl");
         let fault = |cause: &str| Fault::new(cause).at(path.display().to_string(), 0);
         let registered = registered.filter(|s| s.path.as_ref() == Some(&path));
-        let (state, module, info) = if let Some(shader) = registered {
-            (shader.state.clone(), shader.module.clone(), shader.info.clone())
+        let (text, state, module, info) = if let Some(shader) = registered {
+            (shader.source.clone().into(), shader.state.clone(), shader.module.clone(), shader.info.clone())
         } else {
             let loaded = agentengine_gpu::reflect(&path)?;
             let state = ShaderState::parse(&loaded.source).map_err(|e| {
@@ -124,7 +130,7 @@ impl Kind {
                 let line = e.line;
                 e.at(path.display().to_string(), line)
             })?;
-            (state, std::sync::Arc::new(loaded.module), std::sync::Arc::new(loaded.info))
+            (loaded.source.into(), state, std::sync::Arc::new(loaded.module), std::sync::Arc::new(loaded.info))
         };
         if state.depth == Depth::Prepass {
             return Err(fault("depth=prepass needs an alpha-tested depth stage, unsupported by this renderer"));
@@ -188,6 +194,8 @@ impl Kind {
         let layout =
             gpu.device.create_bind_group_layout(&BindGroupLayoutDescriptor { label: Some(name), entries: &entries });
         Ok(Self {
+            text,
+            hash: Default::default(),
             waves: state.own_shadow && super::lamps::reads_time(&module),
             name: name.into(),
             label: name.into(),
@@ -430,6 +438,8 @@ impl Layouts {
             made
         };
         let storage = BufferBindingType::Storage { read_only: true };
+        let of_pixel =
+            |binding, ty| BindGroupLayoutEntry { visibility: ShaderStages::FRAGMENT, ..buffer_entry(binding, ty) };
         let mut frame = vec![
             buffer_entry(0, BufferBindingType::Uniform),
             buffer_entry(1, storage),
@@ -532,6 +542,12 @@ impl Layouts {
                     // Smoke before the sun and before the lamps, or white.
                     texture_entry(6, smooth, TextureViewDimension::D2),
                     texture_entry(7, smooth, TextureViewDimension::D2),
+                    // The probes: how far they see, their light, where they are and who sees what. Or nothing.
+                    of_pixel(8, BufferBindingType::Uniform),
+                    texture_entry(9, smooth, TextureViewDimension::D2),
+                    texture_entry(10, smooth, TextureViewDimension::D3),
+                    of_pixel(11, storage),
+                    texture_entry(12, smooth, TextureViewDimension::D3),
                 ],
             ),
             early: make(
@@ -908,6 +924,7 @@ impl Materials {
             tell(light, "SCENE_LIGHT", 1.);
             tell(extra.sides, "SKY_SIDES", 1.);
             tell(extra.smoke, "SMOKE", 1.);
+            tell(extra.probes > 0, "PROBES", f64::from(extra.probes));
             tell(extra.occlusion, "OCCLUDED", if s.pass == crate::Pass::Opaque { 1. } else { 2. });
             tell(extra.air, "AIR", if s.blend == Blend::Add { 2. } else { 1. });
             let has = |entry: &str| kind.module.entry_points.iter().any(|e| e.name == entry);
@@ -1537,6 +1554,12 @@ impl Programs {
                 + 2 * m.early.iter().flatten().count()
         });
         tools + targets.sum::<usize>()
+    }
+    /// A number for the text of a shader.
+    pub fn hash(&mut self, gpu: &Gpu, shaders: &Path, shader: &str) -> Result<u64> {
+        self.sources(gpu, shaders, &[shader], None)?;
+        let kind = &self.sources[shader];
+        Ok(*kind.hash.get_or_init(|| super::probes::hash(kind.text.as_bytes())))
     }
     fn sources(&mut self, gpu: &Gpu, shaders: &Path, names: &[&str], registry: Option<&crate::Shaders>) -> Result<()> {
         let missing: Vec<_> = names.iter().copied().filter(|name| !self.sources.contains_key(*name)).collect();

@@ -26,7 +26,8 @@ struct SurfaceLight {
 }
 
 // Not 0 in the pipelines of `passes.rs`, which ask for what is known of a surface and not for its color. They add 2 for
-// one that is seen from both sides, 4 for one that lets something through, and 8 for one that only adds light.
+// one that is seen from both sides, 4 for one that lets something through, and 8 for one that only adds light. With 16
+// they are those of `probes.rs`.
 override SURFACE_PASS: u32 = 0u;
 
 // The value that `frame.shown` names. Its alpha has the bits of `look` in `passes.rs`, or how much is not let through.
@@ -53,6 +54,26 @@ fn surface_value(s: SurfaceLight) -> vec4f {
     return vec4f(value, f32(is));
 }
 
+// All that a probe has to know of a surface, in four numbers of 24 bits, which is what a float keeps: its color as roots,
+// where it faces in the world, its own light, and how far away it is, below zero for the back of something solid.
+fn surface_packed(s: SurfaceLight) -> vec4f {
+    let normal = mat3_from4(frame.inv_view) * normalize(s.normal);
+    let e = normal.xy / (abs(normal.x) + abs(normal.y) + abs(normal.z));
+    let folded = (1.0 - abs(e.yx)) * select(vec2f(-1.0), vec2f(1.0), e >= vec2f(0.0));
+    let facing = vec2u(saturate(select(folded, e, normal.z >= 0.0) * 0.5 + 0.5) * 4095.0 + 0.5);
+    // Whoever takes no light throws none back.
+    let takes_light = any(s.emission != s.albedo);
+    let color = vec3u(sqrt(saturate(select(vec3f(0.0), s.albedo, takes_light))) * 255.0 + 0.5);
+    let glow = max(s.emission, vec3f(0.0));
+    let most = max(max(glow.r, glow.g), max(glow.b, 1e-6));
+    let power = clamp(floor(log2(most)) + 27.0, 0.0, 62.0);
+    let light = vec3u(min(glow * exp2(32.0 - power), vec3f(63.0)));
+    let is_back = !FRONT_FACING && (SURFACE_PASS & 2u) == 0u;
+    return vec4f(f32(color.r | (color.g << 8u) | (color.b << 16u)), f32(facing.x | (facing.y << 12u)),
+                 f32(light.r | (light.g << 6u) | (light.b << 12u) | (u32(power) << 18u)),
+                 select(-VERTEX.z, VERTEX.z, is_back));
+}
+
 // What the target of the scene holds. In the range of the display that is the color, and like Godot's compatibility
 // renderer it adds a sun with shadows after encoding to sRGB. Glass that hides more where it shines asks here, and so it
 // hides as much of a normal as of the picture.
@@ -65,6 +86,9 @@ fn surface_held(s: SurfaceLight) -> vec4f {
 }
 // The end of `fs`.
 fn surface_exit(s: SurfaceLight) -> vec4f {
+    if SURFACE_PASS >= 16u {
+        return surface_packed(s);
+    }
     if SURFACE_PASS != 0u {
         return surface_value(s);
     }

@@ -47,6 +47,7 @@ macro_rules! library {
 }
 library![
     "include/air.wgsl",
+    "include/around.wgsl",
     "include/bloom.wgsl",
     "include/canvas.wgsl",
     "include/early.wgsl",
@@ -58,6 +59,7 @@ library![
     "include/lighting.wgsl",
     "include/model.wgsl",
     "include/noise.wgsl",
+    "include/probes.wgsl",
     "include/range.wgsl",
     "include/reach.wgsl",
     "include/rich.wgsl",
@@ -91,6 +93,7 @@ library![
     "model_double.wgsl",
     "occlusion.wgsl",
     "picture_sky.wgsl",
+    "probes.wgsl",
     "reflection.wgsl",
     "rich.wgsl",
     "rich_cut.wgsl",

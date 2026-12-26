@@ -130,6 +130,34 @@ so that a test finds the same each time; `--player FILE` takes one.
 it. A recording and a file of `save` have what was kept, and never write into the file of a player.
 ";
 
+const PROBES: &str = "\
+Light that goes from wall to wall: rooms without a lamp are dark, a red wall colors the white one beside it, and what
+lies in the shade of a yard takes its light from the walls around. It is worked out once, when the scene is first drawn.
+
+    [entities.light]                                    # The middle of a box that ends in the outer walls.
+    at = [0, 1.5, 0]
+    probes = { size = [12, 3.4, 8], spacing = 1 }       # A point in every room at least, better three.
+    [entities.mill]
+    movable = {}                                        # The code turns it, so the walls do not know it.
+
+What stands still throws light and stops it: meshes, terrain, lamps, the sun and the sky. Everything takes it.
+- A lamp that goes on, off or flickers, or has another color: at once, and it costs nothing. One that comes to a place
+  where none was takes about a tenth of a second there, once.
+- A lamp that moves, on a figure or with `movable`, shines on what it reaches, and nothing throws that on. One that the
+  code moves without `movable` is worked out in every picture, and a warning names it.
+- A wall that comes, goes or gets another color: all is worked out again, in half a second for 500 points. The same
+  for a door that the code turns, in every tick, and then a warning names it. Give it `movable = {}`: the light goes
+  through it as if it were open. Or change it in one step, `open` or `closed`: both are kept.
+- Glass, water, plants of `scatter`, grass, figures and moving bodies stop none of it.
+- What is rough also takes its sheen from there, and not from the sky above the roof. What is polished mirrors the sky.
+- The mesh of an entity with a `light` of its own is left out. Its lamp stands for it.
+
+Too dark: a room in which no point lies gets nothing, so make the `spacing` smaller, or move the box by half of it.
+`shot --overlay probes` shows every point in its light, and red those within something solid. `stats` tells how many
+there are and what they cost. The brightness of the lamps is what counts: with bounces a room needs less of `sky.ambient`,
+which only comes in through windows and doors now, and more of its lamps.
+What was worked out lies in `.x/probes` for the next start, and `--export` gives it to the players.
+";
 const DECALS: &str = "\
 Signs and marks on whatever is there: `assets/decals/paint.toml` is the decal `paint` of `step.decal`.
 
@@ -238,6 +266,11 @@ pub fn describe<G: Game>(base: &Base, about: &str) -> Result<String> {
             crate::Rumble::describe(&mut shapes);
             return Ok(format!("{PROFILE}\n{}", plain(&shapes.text())));
         }
+        "probes" => {
+            let mut shapes = Shapes::default();
+            crate::Probes::describe(&mut shapes);
+            return Ok(format!("{PROBES}\n{}", plain(&shapes.text())));
+        }
         "decals" => return Ok(file::<agentengine_land::Decal>(DECALS)),
         "materials" => return Ok(file::<crate::Material>(MATERIALS)),
         #[cfg(not(feature = "packaged"))]
@@ -329,8 +362,9 @@ pub fn describe<G: Game>(base: &Base, about: &str) -> Result<String> {
              skies, materials, wind and water. `describe land`: hills, forests and meadows. `describe decals`: marks on\n\
              the ground and on walls. `describe materials`: surfaces with a name. `describe keys`: the names of keys.\n\
              `describe profile`: settings and progress of the player, a page for the keys, and rumble. `describe dials`:\n\
-             sliders for a person who tries out values. `describe playtest`: what a game tells the bots that play it.\n\
-             `describe lookdev`: limits for how the game looks.\n",
+             sliders for a person who tries out values. `describe probes`: light that goes from wall to wall.\n\
+             `describe playtest`: what a game tells the bots that play it. `describe lookdev`: limits for how the\n\
+             game looks.\n",
         );
         let _ = writeln!(
             out,
