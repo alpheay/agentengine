@@ -72,8 +72,8 @@ pub struct Tools {
     nearer: Sampler,
     linear: Sampler,
     nearest: Sampler,
-    /// What draws the surfaces of each shader, by its layout, which no other one has, and what its pipelines depend on.
-    made: HashMap<(BindGroupLayout, String), RenderPipeline>,
+    /// What draws the surfaces of each shader, by `Kind::number` and what its pipelines depend on.
+    made: HashMap<(u64, String), RenderPipeline>,
     silent: ShaderModule,
     /// A number for the text of `probes.wgsl`.
     pub text: u64,
@@ -185,10 +185,10 @@ impl Tools {
         layouts: &super::super::Layouts,
         kinds: impl IntoIterator<Item = &'a Kind>,
     ) -> Result<()> {
-        let mut missing: Vec<((BindGroupLayout, String), Recipe)> = Vec::new();
+        let mut missing: Vec<((u64, String), Recipe)> = Vec::new();
         // The others are not drawn here.
         for kind in kinds.into_iter().filter(|kind| kind.state.pass == Pass::Opaque) {
-            let key = (kind.layout.clone(), kind.label.clone());
+            let key = (kind.number, kind.label.clone());
             if self.made.contains_key(&key) || missing.iter().any(|(known, _)| *known == key) {
                 continue;
             }
@@ -419,7 +419,7 @@ impl Set {
                 pass.set_bind_group(0, group, &[]);
                 self.draw(&mut pass, calls, |call| {
                     let kind = self.materials.kinds.get(call.kind)?;
-                    tools.made.get(&(kind.layout.clone(), kind.label.clone()))
+                    tools.made.get(&(kind.number, kind.label.clone()))
                 });
             }
         }

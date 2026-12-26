@@ -7,7 +7,15 @@ use agentengine_gpu::{Entry, Gpu, Pipeline, Pipelines, Stage, wgpu::*};
 use bytemuck::{Pod, Zeroable};
 
 use naga::valid::ModuleInfo;
-use std::{collections::HashMap, num::NonZeroU64, path::Path, sync::Arc};
+use std::{
+    collections::HashMap,
+    num::NonZeroU64,
+    path::Path,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+};
 use util::DeviceExt;
 
 /// The screen holds encoded sRGB with ten bits, and blending happens there.
@@ -113,6 +121,9 @@ pub struct Kind {
     pub(super) constants: Vec<(String, f64)>,
     pub state: ShaderState,
     pub module: std::sync::Arc<naga::Module>,
+    /// Each time that a shader is read it gets another one. wgpu gives an equal `layout` to all with equal bindings, also
+    /// to the next text of the same file.
+    pub(super) number: u64,
     /// The struct behind `materials`, if the shader has parameters.
     params: Option<(naga::Handle<naga::Type>, u32)>,
     slots: Vec<Slot>,
@@ -206,6 +217,7 @@ impl Kind {
             });
         }
         entries.sort_by_key(|e| e.binding);
+        static READ: AtomicU64 = AtomicU64::new(0);
         let layout =
             gpu.device.create_bind_group_layout(&BindGroupLayoutDescriptor { label: Some(name), entries: &entries });
         Ok(Self {
@@ -217,6 +229,7 @@ impl Kind {
             constants: Vec::new(),
             state,
             module,
+            number: READ.fetch_add(1, Ordering::Relaxed),
             params,
             slots,
             binding,

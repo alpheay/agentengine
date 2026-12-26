@@ -269,3 +269,18 @@ fn nothing_is_compiled_before_somebody_asks() -> Result<()> {
     assert_eq!(studio.draw(&scene)?, first);
     Ok(())
 }
+
+/// `Passes` lives longer than a text of a shader, and the bindings of the next one are the same.
+#[test]
+fn an_edited_shader_shows_in_the_passes() -> Result<()> {
+    let mut studio = Studio::new(1)?;
+    let mut scene = Scene::new();
+    scene.add(wall(Material::new(Holes { albedo: Color::rgb(1., 0., 0.) }), 4.)?);
+    let right = CENTER + 8;
+    assert_eq!(studio.values(&scene, false)?.albedo[right], [1., 0., 0.]);
+    let file = studio.folder.join("holes.wgsl");
+    std::fs::write(&file, HOLES.replacen("albedo.rgb", "albedo.bgr", 1))?;
+    studio.renderer.reload(&studio.gpu, &scene, &studio.view)?;
+    assert_eq!(studio.values(&scene, false)?.albedo[right], [0., 0., 1.]);
+    Ok(())
+}

@@ -105,7 +105,8 @@ enum Look {
 /// The pipelines for this, compiled when they are needed. Keep it, or the next one compiles them again.
 #[derive(Default)]
 pub struct Passes {
-    made: HashMap<(BindGroupLayout, String, Look), RenderPipeline>,
+    /// By `Kind::number`, and what else a pipeline depends on.
+    made: HashMap<(u64, String, Look), RenderPipeline>,
     own: Option<ShaderModule>,
     triangles: Option<ShaderModule>,
 }
@@ -195,11 +196,11 @@ impl Passes {
         let numbered = looks
             .contains(&Look::Triangles)
             .then(|| self.triangles.get_or_insert_with(|| module("triangles", TRIANGLES)).clone());
-        let mut missing: Vec<((BindGroupLayout, String, Look), Recipe)> = Vec::new();
+        let mut missing: Vec<((u64, String, Look), Recipe)> = Vec::new();
         for look in looks {
             for call in plan.calls(*look != Look::Surface || through) {
                 let Some(kind) = pass.materials.kinds.get(call.kind) else { continue };
-                let key = (kind.layout.clone(), label(pass, kind), *look);
+                let key = (kind.number, label(pass, kind), *look);
                 if !is_drawn(kind, *look) || self.made.contains_key(&key) || missing.iter().any(|(k, _)| *k == key) {
                     continue;
                 }
@@ -414,7 +415,7 @@ impl Drawn<'_> {
             pass.shared(&mut drawn);
             for call in self.plan.calls(look != Look::Surface || self.through) {
                 let Some(kind) = pass.materials.kinds.get(call.kind) else { continue };
-                let key = (kind.layout.clone(), label(pass, kind), look);
+                let key = (kind.number, label(pass, kind), look);
                 let Some(pipeline) = self.passes.made.get(&key) else { continue };
                 drawn.set_pipeline(pipeline);
                 if kind.state.early {
