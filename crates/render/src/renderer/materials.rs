@@ -110,6 +110,21 @@ struct Slot {
     view: TextureViewDimension,
 }
 
+/// The constants that the renderer gives to pipelines. In a material a field with such a name is something else.
+const OWN: [&str; 12] = [
+    "AFTER_CURVE",
+    "AIR",
+    "AT_CUBEMAP_PASS",
+    "EARLY",
+    "EVERY_LIGHT",
+    "OCCLUDED",
+    "PRESERVE_ALPHA",
+    "PROBES",
+    "SCENE_LIGHT",
+    "SKY_SIDES",
+    "SMOKE",
+    "SURFACE_PASS",
+];
 /// One shader of the game.
 #[derive(Clone)]
 pub struct Kind {
@@ -245,7 +260,7 @@ impl Kind {
         let overrides = self.module.overrides.iter();
         overrides
             .filter_map(|(_, o)| {
-                let name = o.name.as_ref()?;
+                let name = o.name.as_ref().filter(|name| !OWN.contains(&name.as_str()))?;
                 let (_, values) = parameter(material, &name.to_lowercase())?;
                 Some((name.clone(), *values.first()?))
             })
@@ -1873,6 +1888,17 @@ mod tests {
             assert_eq!(programs.count() - before, 9 + made);
         }
         assert!(programs.occlusion.is_none() && programs.smooth.is_none() && programs.bloom.is_none());
+        Ok(())
+    }
+    #[test]
+    fn a_field_of_a_material_sets_no_constant_of_the_engine() -> Result<()> {
+        let mut programs = Programs::default();
+        programs.sources(&Gpu::headless()?, Path::new(""), &["standard", "gradient_sky"], None)?;
+        for (shader, kind) in &programs.sources {
+            let names = kind.module.overrides.iter().filter_map(|(_, constant)| constant.name.clone());
+            let wind = |name: String| (name.to_lowercase(), Uniform::Vec3([5., 0., 2.]));
+            assert_eq!(kind.constants(&names.map(wind).collect()), [], "{shader}: OWN has to have these");
+        }
         Ok(())
     }
     #[test]
