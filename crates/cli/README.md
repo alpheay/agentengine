@@ -77,24 +77,23 @@ Apple M5 Pro, release, against `tests/ball`, whole processes from outside; start
 
 | | Median |
 | --- | --- |
-| `--version`, `help` | 3.6 ms |
-| `hash`, `state ball`, `step 60`, each with its connection | 3.6 ms |
-| one more question in a script | 0.05 ms |
-| `restart` without a change, most of it cargo | 280 ms |
-| `kits` and `add` in a game, most of it cargo | 200 ms |
-| build of this program from nothing | 7.7 s |
-| first game on a computer, from `new` to a picture | 51 to 99 s |
+| `help`, or `hash`, `state ball`, `step 60` with a connection; one more question in a script | 3.6 ms, 0.05 ms |
+| `restart` without a change, and `kits` or `add` in a game, most of it cargo | 280 ms, 200 ms |
+| build of this program from nothing; first game on a computer, from `new` to a picture | 7.7 s, 51 to 99 s |
 | the next ones, with the engine in a folder, from Git or as a submodule | 3.1 to 8.8 s |
 
-The last two are ranges, with 8 jobs beside other builds (load 8 to 38 on 18 cores). `src/kept.rs` copies what
-the first game has compiled to `~/Library/Caches/agentengine` (`%LOCALAPPDATA%`, `~/.cache`), and the next one begins
-with it, also when somebody types `cargo run`. `doctor` tells its size and place, `AGENTENGINE_CACHE` changes that.
-Every new game has the physics of both kinds, so that one build fits all of them. After the first `run` of a new game
-`src/ahead.rs` builds what the first `check` and `test` need, with what no other build wants. Every later one ends it.
+The last two are ranges, with 8 jobs beside other builds (load 8 to 38 on 18 cores). `src/kept.rs` copies what the first
+game has compiled to `~/Library/Caches/agentengine` (`%LOCALAPPDATA%`, `~/.cache`), and the next one begins with it,
+also when somebody types `cargo run`. `doctor` tells its size and place, `AGENTENGINE_CACHE` changes that. Every new
+game has the physics of both kinds, so one build fits all. After the first `run` of a new game `src/ahead.rs` builds
+what the first `check` and `test` need, with what no other build wants. Every later one ends it. `worktree` copies all
+of `target`, 16 GB in 3 s for this repository, so far as cargo judges it there as it would here: `src/worktree.rs`.
 
 ## Limits and tests
 
 - As a submodule the engine has to say the same in both games, to the last letter.
+- `worktree` copies on APFS, and on Linux with `cp --reflink`, which nobody has tried. It does not see a macro that asks
+  for the place without `env!`, and small changes begin without their cache: that holds the place too.
 - A cargo typed by hand waits for the build that runs ahead, unless it is typed after `agentengine turn --`.
 - On Windows it is only type checked: [docs/Windows.md](../../docs/Windows.md) has the way to prove it.
 - Where a stuck game is busy is only told on macOS with the developer mode (`DevToolsSecurity -status`).

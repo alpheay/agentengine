@@ -42,6 +42,9 @@ Others may build on this computer too. In a [turn](crates/turns) all share its p
 minutes, and `turn -- cargo test -p NAME` for the rest, which never waits. Do not write loops that wait: run it in the
 background.
 
+For work beside other work, `agentengine worktree NAME` makes a git worktree with all that is built here: cargo compiles
+there only what is different.
+
 While you work on `crates/game`, name the module: `cargo test -p agentengine-game --lib sky::`. Without a name the bots of
 `playtest` and the pictures of `critic` take longer than the build.
 

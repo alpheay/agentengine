@@ -9,3 +9,5 @@ mod play;
 mod processes;
 #[cfg(unix)]
 mod turns;
+#[cfg(target_os = "macos")]
+mod worktree;
