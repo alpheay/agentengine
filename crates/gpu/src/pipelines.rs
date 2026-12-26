@@ -2,6 +2,7 @@ use super::*;
 use std::{
     fs,
     path::{Path, PathBuf},
+    sync::OnceLock,
 };
 
 #[derive(Default)]
@@ -147,7 +148,7 @@ fn open(path: &Path) -> std::io::Result<(PathBuf, String)> {
     };
     let Some((name, source)) = LIBRARY.iter().find(|(name, _)| path.ends_with(name)) else { return Err(missing) };
     // Next to its sources the engine reads the file, so that an edit shows on a reload.
-    static FOLDER: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+    static FOLDER: OnceLock<Option<PathBuf>> = OnceLock::new();
     let own = FOLDER.get_or_init(|| crate_folder(file!())).as_ref().map(|folder| folder.join("shaders").join(name));
     if let Some(own) = own
         && let Ok(text) = fs::read_to_string(&own)
@@ -238,22 +239,32 @@ struct Recipe {
     build: Box<Build>,
 }
 impl Recipe {
+    fn reads_like(&self, other: &Self) -> bool {
+        self.path == other.path && self.embedded == other.embedded && self.prepared == other.prepared
+    }
     /// The initial load uses the source or the module that was declared, a later one the file.
-    fn make(&self, gpu: &Gpu, first: bool, entries: Option<&[Entry]>) -> Result<Pipeline> {
+    fn module(&self, gpu: &Gpu, first: bool) -> Result<ShaderModule> {
+        let read = match (first, &self.prepared, self.embedded) {
+            (true, Some(shader), _) => return Ok(shader.clone()),
+            (true, None, Some(text)) => {
+                let lines = text.lines().enumerate().map(|(i, _)| (self.path.clone(), i as u32 + 1)).collect();
+                validate(Shader { text: text.into(), lines, ..Default::default() }, &self.path)?
+            }
+            _ => reflect(&self.path)?,
+        };
+        Ok(gpu.module(&self.name, read.module))
+    }
+    /// `module` is the place for that of all recipes with this shader. The first one fills it.
+    fn make(
+        &self,
+        gpu: &Gpu,
+        first: bool,
+        module: &OnceLock<Result<ShaderModule>>,
+        entries: Option<&[Entry]>,
+    ) -> Result<Pipeline> {
         let internal = gpu.device.push_error_scope(ErrorFilter::Internal);
         let scope = gpu.device.push_error_scope(ErrorFilter::Validation);
-        let shader = if let (true, Some(shader)) = (first, &self.prepared) {
-            shader.clone()
-        } else {
-            let read = match (first, self.embedded) {
-                (true, Some(text)) => {
-                    let lines = text.lines().enumerate().map(|(i, _)| (self.path.clone(), i as u32 + 1)).collect();
-                    validate(Shader { text: text.into(), lines, ..Default::default() }, &self.path)?
-                }
-                _ => reflect(&self.path)?,
-            };
-            gpu.module(&self.name, read.module)
-        };
+        let shader = module.get_or_init(|| self.module(gpu, first)).clone()?;
         gpu.count_pipeline();
         let pipeline = (self.build)(&gpu.device, &shader, entries, None);
         match block_on(scope.pop()).or(block_on(internal.pop())) {
@@ -341,13 +352,15 @@ impl Pipelines {
     pub fn reload(&mut self, gpu: &Gpu) -> Result<()> {
         gpu.poll()?;
         let first = self.loaded.is_none();
+        let modules: Vec<_> = self.recipes.iter().map(|_| OnceLock::new()).collect();
         let ready = agentengine_core::jobs::map(&self.recipes, |recipe| {
+            let module = &modules[self.recipes.iter().position(|r| r.reads_like(recipe)).expect("it is one of them")];
             let entries = recipe.ready.as_deref().filter(|_| first);
-            match (recipe.make(gpu, first, entries), entries) {
+            match (recipe.make(gpu, first, module, entries), entries) {
                 (Err(e), Some(entries)) if !gpu.failed() => {
                     eprintln!("{} is compiled alone: {e}", recipe.name);
                     gpu.forget(entries);
-                    recipe.make(gpu, first, None)
+                    recipe.make(gpu, first, module, None)
                 }
                 (made, _) => made,
             }

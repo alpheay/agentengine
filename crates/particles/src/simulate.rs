@@ -26,15 +26,23 @@ pub(crate) fn uniform<T>(dynamic: bool) -> BindingType {
 pub(crate) fn part<T>(buffer: &Buffer) -> BindingResource<'_> {
     BindingResource::Buffer(BufferBinding { buffer, offset: 0, size: BufferSize::new(size_of::<T>() as u64) })
 }
-/// Compile a shader, and report what is wrong with it instead of a panic later.
+const FIX: &str = "Correct the shader in crates/particles/shaders";
+/// The shader that these files make together.
+pub(crate) fn read(label: &str, names: &[&'static str]) -> Result<naga::Module> {
+    let text = shader(names);
+    naga::front::wgsl::parse_str(&text).map_err(|e| Fault::new(e.emit_to_string(&text)).at(label, 0).fix(FIX))
+}
 pub(crate) fn module(gpu: &Gpu, label: &str, names: &[&'static str]) -> Result<ShaderModule> {
+    compile(gpu, label, read(label, names)?)
+}
+/// Compile a shader, and report what is wrong with it instead of a panic later.
+pub(crate) fn compile(gpu: &Gpu, label: &str, read: naga::Module) -> Result<ShaderModule> {
     let scope = gpu.device.push_error_scope(ErrorFilter::Validation);
-    let source = ShaderSource::Wgsl(shader(names).into());
-    let module = gpu.device.create_shader_module(ShaderModuleDescriptor { label: Some(label), source });
+    let module = gpu.module(label, read);
     let Some(error) = pollster::block_on(scope.pop()) else { return Ok(module) };
     let messages = pollster::block_on(module.get_compilation_info()).messages;
     let cause = messages.into_iter().next().map_or_else(|| error.to_string(), |message| message.message);
-    Err(Fault::new(cause).at(label, 0).fix("Correct the shader in crates/particles/shaders"))
+    Err(Fault::new(cause).at(label, 0).fix(FIX))
 }
 pub(crate) fn compute(gpu: &Gpu, module: &ShaderModule, layout: &BindGroupLayout, name: &str) -> ComputePipeline {
     gpu.count_pipeline();

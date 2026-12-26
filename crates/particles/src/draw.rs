@@ -1,11 +1,11 @@
 //! The pipelines that draw particles, inside a scene and in a flat game.
 use crate::meshes::Corner;
-use crate::simulate::module;
+use crate::simulate::{compile, module, read};
 use crate::stage::Shape;
 use agentengine_core::{Fault, Result, jobs};
 use agentengine_gpu::{Gpu, wgpu::*};
 use agentengine_render::{GuestLayouts, Renderer};
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::OnceLock};
 
 /// What a pipeline is made for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -60,7 +60,8 @@ pub struct FlatTarget {
 type Key = (Look, String, u32);
 
 pub(crate) struct Pipelines {
-    scene: Option<(GuestLayouts, ShaderModule, ShaderModule)>,
+    /// With [`SHADERS`], read when the first pipeline needs one.
+    scene: Option<(GuestLayouts, [OnceLock<Result<naga::Module>>; 2])>,
     flat: Option<ShaderModule>,
     cast: Option<ShaderModule>,
     layout: BindGroupLayout,
@@ -84,6 +85,12 @@ const LOOKS: [Look; 8] = {
     ]
 };
 
+/// Of hard and of soft particles in a scene.
+const SHADERS: [(&str, &[&str]); 2] = [
+    ("particles in a scene", &["draw.wgsl", "eye.wgsl", "scene.wgsl", "hard.wgsl"]),
+    ("soft particles in a scene", &["draw.wgsl", "eye.wgsl", "scene.wgsl", "near.wgsl", "soft.wgsl"]),
+];
+
 impl Pipelines {
     pub fn new(layout: &BindGroupLayout) -> Self {
         Self { scene: None, flat: None, cast: None, layout: layout.clone(), made: BTreeMap::new(), sealed: false }
@@ -91,13 +98,10 @@ impl Pipelines {
     /// Everything that a scene can need with this number of samples, of this kind.
     pub fn for_scene(&mut self, gpu: &Gpu, layouts: GuestLayouts, samples: u32, holds: Holds) -> Result<()> {
         if self.scene.as_ref().is_none_or(|(old, ..)| old.frame != layouts.frame) {
-            let hard = module(gpu, "particles in a scene", &["draw.wgsl", "eye.wgsl", "scene.wgsl", "hard.wgsl"])?;
-            let files = ["draw.wgsl", "eye.wgsl", "scene.wgsl", "near.wgsl", "soft.wgsl"];
-            let soft = module(gpu, "soft particles in a scene", &files)?;
-            self.scene = Some((layouts, hard, soft));
+            self.scene = Some((layouts, Default::default()));
             self.made.retain(|key, _| key.1.starts_with("flat") || key.1 == SHADOW);
         }
-        let Some((layouts, hard, soft)) = &self.scene else { return Ok(()) };
+        let Some((layouts, shaders)) = &self.scene else { return Ok(()) };
         let mut wanted = Vec::new();
         for format in Renderer::guest_formats(holds.light) {
             for look in LOOKS {
@@ -107,13 +111,21 @@ impl Pipelines {
                 }
             }
         }
+        // The first pipeline that needs a shader makes it, and the others wait for that.
+        let modules: [OnceLock<Result<ShaderModule>>; 2] = Default::default();
+        let module = |i: usize| {
+            let (label, files) = SHADERS[i];
+            let whole = shaders[i].get_or_init(|| read(label, files)).as_ref().map_err(Clone::clone)?;
+            compile(gpu, label, agentengine_gpu::settled(whole, &[&holds.constants()]))
+        };
         let made = jobs::map(&wanted, |((look, _, samples), format)| {
             let mut groups = vec![Some(&layouts.frame), Some(&self.layout), Some(&layouts.light)];
             if look.soft {
                 groups.push(Some(&layouts.scene));
             }
-            let module = if look.soft { soft } else { hard };
-            pipeline(gpu, module, &groups, *look, *format, *samples, Some(tested(look.solid)), holds)
+            let i = usize::from(look.soft);
+            let module = modules[i].get_or_init(|| module(i)).clone()?;
+            pipeline(gpu, &module, &groups, *look, *format, *samples, Some(tested(look.solid)), holds)
         });
         for ((key, _), pipeline) in wanted.into_iter().zip(made) {
             self.made.insert(key, pipeline?);
