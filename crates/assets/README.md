@@ -19,8 +19,8 @@ binary does the same: `cargo run -p agentengine-assets --bin cook -- --out FOLDE
 | `.toml` `.json` `.tmj` `.tsj` | `Text`: scenes, sheets, maps and other data, so that they are in the pack |
 
 An asset has the path of its source, extension included. `assets.toml` holds the exceptions: files to ignore,
-mipmaps, alpha border, compression, loops, models, texture arrays and atlases. One in a folder further down counts for that
-folder and wins there, so that a folder can be copied with it.
+mipmaps, alpha border, compression, loops, models, texture arrays and atlases. One in a folder further down counts for
+that folder and wins there, so that a folder can be copied with it.
 
 ```toml
 texture = [
