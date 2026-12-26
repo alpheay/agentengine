@@ -92,6 +92,7 @@ submission. Use `reload` to replace a shader set after editing WGSL.
 Use `preload(&gpu, &shaders)` for a registry without a scene. Each shader
 and sample count can be reused across scenes. An uppercase WGSL override
 matching a parameter specializes a pipeline per value tuple at load.
+The constants of the engine's own includes, such as `AIR`, match none.
 The default must read the material row for unseen values in play. Use
 ordinary row reads for animated parameters. `pipeline_count()` counts
 loaded render and compute stages, including general fallbacks.
