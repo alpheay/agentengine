@@ -81,6 +81,7 @@ in Unity, apart from what stands below the table. `agentengine recipes thinking`
 | Print something | `Debug.Log` | `print` | `step.log(json!({"hits": 3}))`, read by `agentengine log` | `see-what-the-code-thinks` |
 | Find out why a key does nothing | Input Debugger, breakpoints | `print` in `_input` | `agentengine trace "press space; step 30"` | `key-does-nothing` |
 | Draw to find a mistake | `Gizmos`, `Debug.DrawLine` | Visible Collision Shapes | `step.line`, `shot --overlay physics` | `see-what-the-code-thinks` |
+| See normals, light and overdraw alone | Rendering Debugger, Scene view modes | Debug Draw modes, `Viewport.debug_draw` | `agentengine run "step 60; passes"`, `sheet orbit` | `why-it-looks-wrong` |
 | Look into a running game | Inspector, Play Mode | Remote scene tree | `agentengine state world/player`, `set`, `try` | `thinking` |
 | Why is it slow | Profiler | Monitors, Profiler | `agentengine stats 30`, `motion` | `slow-frame` |
 | Try out values while it runs | Inspector in Play Mode | Remote inspector | F1 in the window, `agentengine tune` | `tune` |

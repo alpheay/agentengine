@@ -25,4 +25,5 @@ mod renderer;
 #[doc(hidden)]
 pub use renderer::reference;
 pub use renderer::{Area, Guest, GuestLayouts, Offer, Offers, Sight};
+pub use renderer::{Asked, Passes, Values, look};
 pub use renderer::{Preload, Quality, Renderer, Smoothing, Stats, Warmup};

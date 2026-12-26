@@ -118,6 +118,8 @@ impl Gpu {
             | Features::TEXTURE_COMPRESSION_BC
             | Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES
             | Features::RG11B10UFLOAT_RENDERABLE
+            // For pictures of the triangles.
+            | Features::PRIMITIVE_INDEX
             | if cfg!(target_os = "macos") { Features::PASSTHROUGH_SHADERS } else { Features::empty() };
         let features = adapter.features() & wanted;
         let limits = adapter.limits();

@@ -59,7 +59,8 @@ pub struct Frame {
     pub shadow_bias: f32,
     pub spot_clip: [[f32; 4]; 4],
     pub origin: [f32; 3],
-    pub pad: f32,
+    /// Only for `passes.rs`.
+    pub shown: u32,
     /// Columns, rows and slices of the grid of lamps, all 0 without one.
     pub lamp_grid: [u32; 4],
     /// `Grid::depth`, then one over the width of the atlas.

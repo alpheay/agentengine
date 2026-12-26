@@ -100,6 +100,8 @@ pub use grip::{Gamepad, Grip};
 pub use look::{Camera, Detail, Finish, Flash, Hidden, Layer, LayerBy, Light, Look, Mapping, Material, Mesh, Mood};
 pub use look::{Sky, Smoothing, Tone, Vary, types};
 pub use pages::{Pages, Preference};
+#[cfg(not(feature = "packaged"))]
+pub use picture::{Asked, Measured, Values};
 pub use play::Play;
 pub use player::Preferences;
 pub use rig::{Gaze, Limits, Rig, RigHold, RigKind};

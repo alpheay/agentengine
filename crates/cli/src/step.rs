@@ -29,6 +29,7 @@ pub const NAMES: &[&str] = &[
     "if",
     "while",
     "shot",
+    "passes",
     "sheet",
     "film",
     "back",
@@ -141,6 +142,8 @@ pub enum Action {
         overlays: Vec<String>,
         /// Which part of it, and how large: `around`, `crop` and `zoom`.
         part: Map<String, Value>,
+        /// What it is made of, instead of the picture itself.
+        passes: Vec<String>,
     },
     /// Bring the game back to where it was so many ticks ago.
     Back {
@@ -162,6 +165,9 @@ pub enum Action {
     Sheet {
         file: Option<String>,
         views: Vec<String>,
+        overlays: Vec<String>,
+        part: Map<String, Value>,
+        passes: Vec<String>,
     },
     /// Watch how everything moves while these steps run.
     Motion {
@@ -432,7 +438,8 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
             }
             Action::Trace { steps, past }
         }
-        "shot" => {
+        "shot" | "passes" => {
+            let passes = if name == "passes" { vec!["all".to_owned()] } else { passes(args)? };
             let (overlays, size, view) = (overlays(args)?, args.text("--size")?, view(args)?);
             let part = crate::wish::part(args)?;
             Action::Shot {
@@ -441,6 +448,7 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
                 view,
                 overlays,
                 part,
+                passes,
             }
         }
         "film" => {
@@ -468,6 +476,7 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
             Action::Bot { count: crate::wish::time(args, &time)?, skill, seed }
         }
         "sheet" => {
+            let (overlays, part, passes) = (overlays(args)?, crate::wish::part(args)?, passes(args)?);
             let views = args.need("names of views, such as `front,top`")?.text;
             if crate::wish::is_picture(&views) {
                 let problem =
@@ -477,7 +486,7 @@ pub fn action(name: &str, words: Vec<Word>, line: usize) -> Result<Action> {
                 );
             }
             let views = views.split(',').map(|view| view.trim().to_owned()).collect();
-            Action::Sheet { views, file: args.maybe()?.map(|word| word.text) }
+            Action::Sheet { views, overlays, part, passes, file: args.maybe()?.map(|word| word.text) }
         }
         "press" => {
             let count = args.number("--for")?.unwrap_or(1);
@@ -644,6 +653,10 @@ fn view(args: &mut Args) -> Result<Value> {
 }
 fn overlays(args: &mut Args) -> Result<Vec<String>> {
     Ok([args.list("--overlay")?, args.list("--overlays")?].concat())
+}
+
+fn passes(args: &mut Args) -> Result<Vec<String>> {
+    Ok([args.list("--pass")?, args.list("--passes")?].concat())
 }
 
 /// What stands in `{ }`.
@@ -1070,7 +1083,16 @@ mod tests {
         let view = json!({"eye": [0.0, 2.0, 5.0], "target": [0.0, 0.0, 0.0]});
         let overlays = vec!["physics".to_owned(), "names".to_owned()];
         let (file, size) = (Some("a.png".into()), json!([640, 360]));
-        assert_eq!(shot, Action::Shot { file, size, view, overlays, part: Map::new() });
+        assert_eq!(shot, Action::Shot { file, size, view, overlays, part: Map::new(), passes: vec![] });
+        let passes = |text: &str| match one(text) {
+            Ok(Action::Shot { passes, part, .. } | Action::Sheet { passes, part, .. }) => {
+                format!("{} {}", passes.join(","), Value::from(part))
+            }
+            other => format!("{other:?}"),
+        };
+        assert_eq!(passes("shot --pass normal,depth"), "normal,depth {}");
+        assert_eq!(passes("passes a.png --around hero"), "all {\"around\":\"hero\"}");
+        assert_eq!(passes("sheet orbit --pass albedo --around hero"), "albedo {\"around\":\"hero\"}");
         assert!(one("shot --size big").is_err() && one("shot --eye 1,2").is_err());
         let part =
             |text: &str| if let Ok(Action::Shot { part, .. }) = one(text) { Value::from(part) } else { json!(null) };

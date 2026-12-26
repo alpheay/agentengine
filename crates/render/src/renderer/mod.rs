@@ -12,6 +12,8 @@ mod lamps;
 mod materials;
 mod occlusion;
 mod packing;
+mod passes;
+pub use passes::{Asked, Passes, Values, look};
 mod range;
 mod skin;
 mod smooth;

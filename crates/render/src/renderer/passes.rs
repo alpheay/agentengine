@@ -1,0 +1,456 @@
+//! What a picture is made of: the surfaces, their light, the depth, and how often each pixel was drawn.
+//!
+//! [`Passes::take`] draws the last picture of a renderer once more, with the shadows, the lamps, the figures and the
+//! copies that it had. Every surface shader ends in `surface_exit` of `include/exit.wgsl`, and with `SURFACE_PASS` that
+//! hands out what it knows instead of a color. So the shaders of a game are seen too. The pipelines for it are compiled
+//! when somebody asks for the first time, and a picture never waits for them.
+use super::{
+    Call, Frame, Gpu, Plan, Renderer, ScenePass, View, depth,
+    materials::{DEPTH, HALF, Kind, POSITION, REST, depth_state, holds_light, target as key_of},
+    target,
+};
+use crate::{Blend, Cull, Depth};
+use agentengine_core::{Result, jobs};
+use agentengine_gpu::wgpu::*;
+use std::collections::HashMap;
+
+/// Of every triangle its number, and of a shader without `surface_exit` that it was there.
+const OWN: &str = "
+@fragment fn fs_one() -> @location(0) vec4f { return vec4f(1.0); }
+";
+const TRIANGLES: &str = "enable primitive_index;
+@fragment fn fs(@builtin(primitive_index) triangle: u32) -> @location(0) vec4u { return vec4u(triangle + 1u); }
+";
+const NUMBER: TextureFormat = TextureFormat::R32Uint;
+
+/// What to draw. Depth is always there.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Asked {
+    /// Albedo, normals, roughness with metal and occlusion.
+    pub surface: bool,
+    pub light: bool,
+    pub layers: bool,
+    pub triangles: bool,
+    /// Also what lets something through and what reads the scene behind it, mixed in as in the picture. Without it only
+    /// the solid scene counts, and each pixel has one surface.
+    pub through: bool,
+}
+
+/// What a pixel shows, for [`Values::is`].
+pub mod look {
+    /// Its shader told what it knows. Without this bit there is nothing, or a shader without `surface_exit`.
+    pub const KNOWN: u8 = 1;
+    /// It takes no light.
+    pub const UNLIT: u8 = 2;
+    /// It is seen from both sides.
+    pub const BOTH: u8 = 4;
+    /// It shines by itself.
+    pub const GLOWS: u8 = 8;
+}
+
+/// The numbers behind a picture, row by row from the top. What was not asked for is empty.
+#[derive(Clone, Debug, Default)]
+pub struct Values {
+    pub size: [u32; 2],
+    /// Metres along the view. Infinite where nothing is.
+    pub distance: Vec<f32>,
+    /// Bits of [`look`].
+    pub is: Vec<u8>,
+    /// Linear light, from 0 to 1.
+    pub albedo: Vec<[f32; 3]>,
+    /// In the world, with bumps.
+    pub normal: Vec<[f32; 3]>,
+    /// Roughness, metal, and how much of the light from everywhere arrives.
+    pub surface: Vec<[f32; 3]>,
+    /// All light that arrives, as a white surface throws it back. Linear, and more than 1 in bright light.
+    pub light: Vec<[f32; 3]>,
+    /// How often each pixel was drawn, without the sky and the particles.
+    pub layers: Vec<u16>,
+    /// A number for each triangle of a mesh. 0 where nothing is.
+    pub triangles: Vec<u32>,
+    /// Shaders of the game that do not end in `surface_exit`. They are only in the depth, the layers and the triangles.
+    pub silent: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Look {
+    Surface,
+    Layers,
+    Triangles,
+}
+
+/// The pipelines for this, compiled when they are needed. Keep it, or the next one compiles them again.
+#[derive(Default)]
+pub struct Passes {
+    made: HashMap<(ShaderModule, String, Look), RenderPipeline>,
+    own: Option<ShaderModule>,
+    triangles: Option<ShaderModule>,
+}
+
+impl Passes {
+    /// Whether this graphics card can number the triangles.
+    pub fn has_triangles(gpu: &Gpu) -> bool {
+        gpu.features.contains(Features::PRIMITIVE_INDEX)
+    }
+
+    /// The numbers of the last picture that `renderer` has recorded and somebody has submitted. `view` is the one that
+    /// it was recorded with.
+    pub fn take(&mut self, gpu: &Gpu, renderer: &Renderer, view: &crate::View, asked: Asked) -> Result<Values> {
+        let pass = renderer.last()?;
+        let camera = crate::View { camera: view.camera.relative(pass.batch.origin), ..view.clone() };
+        let camera = View::new(&camera, pass.quality.size);
+        let plan = pass.world.plan(&pass.materials, &camera, &[vec![], vec![], vec![]], pass.width);
+        let mut looks = vec![Look::Surface];
+        looks.extend(asked.layers.then_some(Look::Layers));
+        looks.extend((asked.triangles && Self::has_triangles(gpu)).then_some(Look::Triangles));
+        self.compile(gpu, renderer, pass, &plan, &looks, asked.through)?;
+
+        let target = |label, format| {
+            let extent = Extent3d { width: pass.width, height: pass.height, depth_or_array_layers: 1 };
+            let usage = TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC;
+            agentengine_gpu::texture(&gpu.device, label, extent, format, 1, usage)
+        };
+        let (values, solid) = (target("values", HALF), target("depth of values", DEPTH));
+        let mut out = Values { size: [pass.width, pass.height], ..Values::default() };
+        let scene = Drawn { passes: self, pass, plan: &plan, through: asked.through };
+        let half = |texture: &Texture| -> Result<Vec<[f32; 4]>> {
+            let bytes = bring(gpu, texture, 8)?;
+            Ok(bytes.as_chunks::<8>().0.iter().map(|p| [0, 2, 4, 6].map(|i| small([p[i], p[i + 1]]))).collect())
+        };
+        let three = |all: Vec<[f32; 4]>| all.into_iter().map(|[x, y, z, _]| [x, y, z]).collect();
+        scene.draw(gpu, Look::Surface, 0, &values, &solid)?;
+        let far = bring(gpu, &solid, 4)?;
+        out.distance = far.as_chunks::<4>().0.iter().map(|b| distance(&camera, f32::from_le_bytes(*b))).collect();
+        if asked.surface {
+            let albedo = half(&values)?;
+            out.is = albedo.iter().map(|p| p[3] as u8).collect();
+            out.albedo = three(albedo);
+            scene.draw(gpu, Look::Surface, 1, &values, &solid)?;
+            out.normal = three(half(&values)?);
+            scene.draw(gpu, Look::Surface, 2, &values, &solid)?;
+            out.surface = three(half(&values)?);
+        }
+        if asked.light {
+            scene.draw(gpu, Look::Surface, 3, &values, &solid)?;
+            out.light = three(half(&values)?);
+        }
+        if asked.layers {
+            scene.draw(gpu, Look::Layers, 4, &values, &solid)?;
+            out.layers = half(&values)?.iter().map(|p| p[0] as u16).collect();
+        }
+        if looks.contains(&Look::Triangles) {
+            let numbers = target("triangles", NUMBER);
+            scene.draw(gpu, Look::Triangles, 0, &numbers, &solid)?;
+            let bytes = bring(gpu, &numbers, 4)?;
+            out.triangles = bytes.as_chunks::<4>().0.iter().map(|b| u32::from_le_bytes(*b)).collect();
+        }
+        let kinds = plan.opaque.iter().chain(&plan.transparent).filter_map(|call| pass.materials.kinds.get(call.kind));
+        for kind in kinds.filter(|kind| kind.state.blend != Blend::Add && !is_effect(kind) && !exits(kind)) {
+            if !out.silent.contains(&kind.name) {
+                out.silent.push(kind.name.clone());
+            }
+        }
+        out.silent.sort();
+        Ok(out)
+    }
+
+    /// Make what is missing, on all cores.
+    fn compile(
+        &mut self,
+        gpu: &Gpu,
+        renderer: &Renderer,
+        pass: &ScenePass,
+        plan: &Plan,
+        looks: &[Look],
+        through: bool,
+    ) -> Result<()> {
+        let module = |label, source: &'static str| {
+            let source = ShaderSource::Wgsl(source.into());
+            gpu.device.create_shader_module(ShaderModuleDescriptor { label: Some(label), source })
+        };
+        let own = self.own.get_or_insert_with(|| module("one", OWN)).clone();
+        let numbered = looks
+            .contains(&Look::Triangles)
+            .then(|| self.triangles.get_or_insert_with(|| module("triangles", TRIANGLES)).clone());
+        let mut missing: Vec<((ShaderModule, String, Look), Recipe)> = Vec::new();
+        for look in looks {
+            for call in plan.calls(*look != Look::Surface || through) {
+                let Some(kind) = pass.materials.kinds.get(call.kind) else { continue };
+                let key = (kind.shader.clone(), label(pass, kind), *look);
+                if !is_drawn(kind, *look) || self.made.contains_key(&key) || missing.iter().any(|(k, _)| *k == key) {
+                    continue;
+                }
+                let pixel = match look {
+                    Look::Triangles => Some((numbered.clone().unwrap_or_else(|| own.clone()), "fs")),
+                    Look::Layers if !exits(kind) => Some((own.clone(), "fs_one")),
+                    _ => None,
+                };
+                missing.push((key, Recipe::new(gpu, renderer, pass, kind, *look, pixel)));
+            }
+        }
+        let made = jobs::map(&missing, |(_, recipe)| {
+            gpu.count_pipeline();
+            recipe.build(gpu)
+        });
+        gpu.check()?;
+        self.made.extend(missing.into_iter().map(|(key, _)| key).zip(made));
+        Ok(())
+    }
+}
+
+/// What a pipeline depends on besides its shader.
+fn label(pass: &ScenePass, kind: &Kind) -> String {
+    let (_, format, extra) = key_of(&pass.quality, &pass.batch.environment);
+    format!("{} {} {extra:?}", kind.label, holds_light(format))
+}
+
+/// Something of the engine over the whole picture, such as `contact.wgsl`.
+fn is_effect(kind: &Kind) -> bool {
+    let is_solid = kind.state.pass == crate::Pass::Opaque;
+    !is_solid && !exits(kind) && agentengine_gpu::library(&format!("{}.wgsl", kind.name)).is_some()
+}
+
+/// Additions of light are no surface. What does not tell anything is one, if it is solid.
+fn is_drawn(kind: &Kind, look: Look) -> bool {
+    match look {
+        _ if is_effect(kind) => false,
+        Look::Surface => kind.state.blend == Blend::None || kind.state.blend == Blend::Mix && exits(kind),
+        Look::Layers | Look::Triangles => true,
+    }
+}
+
+/// All that a pipeline is made from, so that several can be made at once.
+struct Recipe {
+    layout: PipelineLayout,
+    shader: ShaderModule,
+    constants: Vec<(String, f64)>,
+    /// In place of `fs` of the shader.
+    pixel: Option<(ShaderModule, &'static str)>,
+    cull: Option<Face>,
+    depth: DepthStencilState,
+    target: ColorTargetState,
+}
+impl Recipe {
+    fn new(
+        gpu: &Gpu,
+        renderer: &Renderer,
+        pass: &ScenePass,
+        kind: &Kind,
+        look: Look,
+        pixel: Option<(ShaderModule, &'static str)>,
+    ) -> Self {
+        let (state, layouts) = (&kind.state, renderer.layouts());
+        let mut groups = vec![Some(&layouts.frame), Some(&kind.layout), Some(&layouts.light)];
+        if state.early {
+            groups.push(Some(&layouts.early));
+        } else if state.reads_scene {
+            groups.push(Some(&layouts.scene));
+        }
+        let layout = gpu.device.create_pipeline_layout(&PipelineLayoutDescriptor {
+            label: Some("values"),
+            bind_group_layouts: &groups,
+            immediate_size: 0,
+        });
+        let (_, format, extra) = key_of(&pass.quality, &pass.batch.environment);
+        let is_solid = state.pass == crate::Pass::Opaque;
+        let mut constants = kind.constants.clone();
+        let bits = 1 + 2 * u32::from(state.cull == Cull::None) + 4 * u32::from(state.blend != Blend::None);
+        for (is_wanted, name, value) in [
+            (holds_light(format), "SCENE_LIGHT", 1.),
+            (extra.sides, "SKY_SIDES", 1.),
+            (extra.occlusion, "OCCLUDED", if is_solid { 1. } else { 2. }),
+            (true, "SURFACE_PASS", f64::from(bits)),
+        ] {
+            if is_wanted && kind.module.overrides.iter().any(|(_, o)| o.name.as_deref() == Some(name)) {
+                constants.push((name.to_owned(), value));
+            }
+        }
+        let part = |src_factor, dst_factor| BlendComponent { src_factor, dst_factor, operation: BlendOperation::Add };
+        let most = BlendComponent { operation: BlendOperation::Max, ..part(BlendFactor::One, BlendFactor::One) };
+        let blend = match look {
+            Look::Triangles => None,
+            Look::Layers => Some(BlendState { color: part(BlendFactor::One, BlendFactor::One), alpha: most }),
+            // Nothing of it but that it is there, without `look::KNOWN`.
+            Look::Surface if !exits(kind) => Some(BlendState {
+                color: part(BlendFactor::Zero, BlendFactor::Zero),
+                alpha: part(BlendFactor::Constant, BlendFactor::Zero),
+            }),
+            Look::Surface if state.blend == Blend::Mix => {
+                Some(BlendState { color: part(BlendFactor::SrcAlpha, BlendFactor::OneMinusSrcAlpha), alpha: most })
+            }
+            Look::Surface => None,
+        };
+        let format = if look == Look::Triangles { NUMBER } else { HALF };
+        Self {
+            layout,
+            shader: kind.shader.clone(),
+            constants,
+            pixel,
+            cull: match state.cull {
+                Cull::Front => Some(Face::Front),
+                Cull::Back => Some(Face::Back),
+                Cull::None => None,
+            },
+            depth: depth_state(DEPTH, state.depth == Depth::Write, state.depth != Depth::None),
+            target: ColorTargetState { format, blend, write_mask: ColorWrites::ALL },
+        }
+    }
+
+    fn build(&self, gpu: &Gpu) -> RenderPipeline {
+        let constants: Vec<(&str, f64)> = self.constants.iter().map(|(name, value)| (name.as_str(), *value)).collect();
+        let own = PipelineCompilationOptions { constants: &constants, ..Default::default() };
+        let (module, entry, pixel) = match &self.pixel {
+            Some((module, entry)) => (module, *entry, Default::default()),
+            None => (&self.shader, "fs", own.clone()),
+        };
+        let buffer = |array_stride, attributes| {
+            Some(VertexBufferLayout { array_stride, step_mode: VertexStepMode::Vertex, attributes })
+        };
+        gpu.device.create_render_pipeline(&RenderPipelineDescriptor {
+            label: Some("values"),
+            layout: Some(&self.layout),
+            vertex: VertexState {
+                module: &self.shader,
+                entry_point: Some("vs"),
+                compilation_options: own,
+                buffers: &[buffer(12, POSITION), buffer(28, REST)],
+            },
+            primitive: PrimitiveState { front_face: FrontFace::Cw, cull_mode: self.cull, ..Default::default() },
+            depth_stencil: Some(self.depth.clone()),
+            multisample: Default::default(),
+            fragment: Some(FragmentState {
+                module,
+                entry_point: Some(entry),
+                compilation_options: pixel,
+                targets: &[Some(self.target.clone())],
+            }),
+            multiview_mask: None,
+            cache: None,
+        })
+    }
+}
+
+impl Plan {
+    fn calls(&self, through: bool) -> impl Iterator<Item = &Call> {
+        self.opaque.iter().chain(self.transparent.iter().filter(move |_| through))
+    }
+}
+
+struct Drawn<'a> {
+    passes: &'a Passes,
+    pass: &'a ScenePass,
+    plan: &'a Plan,
+    through: bool,
+}
+impl Drawn<'_> {
+    /// Once more, with the value that `surface_exit` knows as `shown`.
+    fn draw(&self, gpu: &Gpu, look: Look, shown: u32, to: &Texture, solid: &Texture) -> Result<()> {
+        let pass = self.pass;
+        gpu.queue.write_buffer(&pass.frames, std::mem::offset_of!(Frame, shown) as u64, &shown.to_le_bytes());
+        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        {
+            let [to, solid] = [to, solid].map(|texture| texture.create_view(&Default::default()));
+            let mut drawn = encoder.begin_render_pass(&RenderPassDescriptor {
+                label: Some("values"),
+                color_attachments: &[Some(target(&to, LoadOp::Clear(Color::TRANSPARENT)))],
+                depth_stencil_attachment: Some(depth(&solid, LoadOp::Clear(0.), StoreOp::Store)),
+                ..Default::default()
+            });
+            drawn.set_blend_constant(Color { a: 0.5, ..Color::TRANSPARENT });
+            pass.shared(&mut drawn);
+            for call in self.plan.calls(look != Look::Surface || self.through) {
+                let Some(kind) = pass.materials.kinds.get(call.kind) else { continue };
+                let key = (kind.shader.clone(), label(pass, kind), look);
+                let Some(pipeline) = self.passes.made.get(&key) else { continue };
+                drawn.set_pipeline(pipeline);
+                if kind.state.early {
+                    drawn.set_bind_group(3, &pass.early_group, &[]);
+                } else if kind.state.reads_scene {
+                    drawn.set_bind_group(3, &pass.behind_group, &[]);
+                }
+                pass.material(&mut drawn, call);
+                pass.world.bind(&mut drawn, call.page);
+                pass.issue(&mut drawn, call);
+            }
+        }
+        gpu.submit(encoder).map(|_| ())
+    }
+}
+
+/// Whether the pixels of a shader go through `surface_exit`.
+fn exits(kind: &Kind) -> bool {
+    fn calls(block: &naga::Block, module: &naga::Module, seen: &mut Vec<naga::Handle<naga::Function>>) -> bool {
+        use naga::Statement as S;
+        block.iter().any(|statement| match statement {
+            S::Call { function, .. } => {
+                let one = &module.functions[*function];
+                if one.name.as_deref() == Some("surface_exit") {
+                    return true;
+                }
+                let is_new = !seen.contains(function);
+                if is_new {
+                    seen.push(*function);
+                }
+                is_new && calls(&one.body, module, seen)
+            }
+            S::Block(inner) => calls(inner, module, seen),
+            S::If { accept, reject, .. } => calls(accept, module, seen) || calls(reject, module, seen),
+            S::Switch { cases, .. } => cases.iter().any(|case| calls(&case.body, module, seen)),
+            S::Loop { body, continuing, .. } => calls(body, module, seen) || calls(continuing, module, seen),
+            _ => false,
+        })
+    }
+    let entry = kind.module.entry_points.iter().find(|entry| entry.name == "fs");
+    entry.is_some_and(|entry| calls(&entry.function.body, &kind.module, &mut Vec::new()))
+}
+
+/// A texture in main memory, without gaps between its rows.
+fn bring(gpu: &Gpu, texture: &Texture, bytes: u32) -> Result<Vec<u8>> {
+    let row = bytes * texture.width();
+    let pitch = row.next_multiple_of(COPY_BYTES_PER_ROW_ALIGNMENT);
+    let buffer = gpu.device.create_buffer(&BufferDescriptor {
+        label: Some("values"),
+        size: u64::from(pitch) * u64::from(texture.height()),
+        usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let mut encoder = gpu.device.create_command_encoder(&Default::default());
+    let layout = TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(pitch), rows_per_image: None };
+    encoder.copy_texture_to_buffer(
+        texture.as_image_copy(),
+        TexelCopyBufferInfo { buffer: &buffer, layout },
+        texture.size(),
+    );
+    let data = gpu.map_read(&buffer, gpu.submit(encoder)?)?;
+    Ok(data.chunks_exact(pitch as usize).flat_map(|one| &one[..row as usize]).copied().collect())
+}
+
+/// Metres along the view, from the depth on the graphics card: 1 is near, and 0 is far or nothing.
+fn distance(view: &View, depth: f32) -> f32 {
+    if depth <= 0. {
+        return f32::INFINITY;
+    }
+    let (near, far, depth) = (view.near, view.far, f64::from(depth));
+    let metres = if view.parallel { far - depth * (far - near) } else { near * far / (depth * (far - near) + near) };
+    metres as f32
+}
+
+/// A number with 16 bits.
+fn small(bytes: [u8; 2]) -> f32 {
+    let bits = u16::from_le_bytes(bytes);
+    let (exponent, rest) = (i32::from(bits >> 10 & 31), f32::from(bits & 1023));
+    let size = match exponent {
+        0 => rest * 2f32.powi(-24),
+        31 if rest > 0. => f32::NAN,
+        31 => f32::INFINITY,
+        _ => (1024. + rest) * 2f32.powi(exponent - 25),
+    };
+    if bits >> 15 == 1 { -size } else { size }
+}
+
+#[test]
+fn numbers_with_16_bits() {
+    let all = [0x3c00u16, 0xc000, 0x3555, 0x0001, 0x7bff, 0x0000].map(|bits| small(bits.to_le_bytes()));
+    assert_eq!(all, [1., -2., 0.333_251_95, 5.960_464_5e-8, 65504., 0.]);
+    assert!(small(0x7e00u16.to_le_bytes()).is_nan() && small(0xfc00u16.to_le_bytes()) == f32::NEG_INFINITY);
+}

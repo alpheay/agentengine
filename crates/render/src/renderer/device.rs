@@ -608,7 +608,7 @@ impl Renderer {
         let stats = self.record(gpu, graph, scene, view).inspect_err(|_| graph.begin(gpu))?;
         Ok((graph.submit(gpu)?, stats))
     }
-    fn last(&self) -> Result<&ScenePass> {
+    pub(super) fn last(&self) -> Result<&ScenePass> {
         self.last.and_then(|i| self.slots.get(i)).map(|s| &s.pass).ok_or_else(|| Fault::new("No recorded view"))
     }
     /// The actual number of samples per pixel in the last recorded scene.

@@ -80,19 +80,19 @@ struct Slot {
 pub struct Kind {
     pub name: String,
     /// Differs from the name for further variants of the same shader.
-    label: String,
+    pub(super) label: String,
     /// The shader's `override` constants with the name of a parameter, and
     /// the value that all members have in common.
-    constants: Vec<(String, f64)>,
+    pub(super) constants: Vec<(String, f64)>,
     pub state: ShaderState,
     pub module: std::sync::Arc<naga::Module>,
     info: std::sync::Arc<naga::valid::ModuleInfo>,
-    shader: ShaderModule,
+    pub(super) shader: ShaderModule,
     /// The struct behind `materials`, if the shader has parameters.
     params: Option<(naga::Handle<naga::Type>, u32)>,
     slots: Vec<Slot>,
     binding: u32,
-    layout: BindGroupLayout,
+    pub(super) layout: BindGroupLayout,
     entries: Vec<BindGroupLayoutEntry>,
     base: bool,
     /// From a registry of the program at its start. Only such a shader may be part of a bundle,
@@ -548,8 +548,8 @@ impl Layouts {
     }
 }
 
-const POSITION: &[VertexAttribute] = &vertex_attr_array![0 => Float32x3];
-const REST: &[VertexAttribute] =
+pub(super) const POSITION: &[VertexAttribute] = &vertex_attr_array![0 => Float32x3];
+pub(super) const REST: &[VertexAttribute] =
     &vertex_attr_array![1 => Unorm16x2, 2 => Unorm16x2, 3 => Unorm8x4, 4 => Float32x2, 5 => Float32x2];
 
 /// Tells a shader that its early parts are ready.

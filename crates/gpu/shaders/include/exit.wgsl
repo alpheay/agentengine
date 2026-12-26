@@ -25,9 +25,34 @@ struct SurfaceLight {
     emission: vec3f,
 }
 
+// Not 0 in the pipelines of `passes.rs`, which ask for what is known of a surface and not for its color. They add 2 for
+// one that is seen from both sides, and 4 for one that lets something through.
+override SURFACE_PASS: u32 = 0u;
+
+// The value that `frame.shown` names. Its alpha has the bits of `look` in `passes.rs`, or how much is not let through.
+fn surface_value(s: SurfaceLight) -> vec4f {
+    var value = s.albedo;
+    switch frame.shown {
+        case 1u: { value = mat3_from4(frame.inv_view) * s.normal; }
+        case 2u: { value = vec3f(s.roughness, s.metallic, s.occlusion); }
+        case 3u: { value = s.diffuse; }
+        case 4u: { value = vec3f(1.0); }
+        default: {}
+    }
+    if (SURFACE_PASS & 4u) != 0u {
+        return vec4f(value, s.alpha);
+    }
+    let takes_light = any(s.diffuse != vec3f(0.0)) || any(s.specular != vec3f(0.0)) || any(s.emission != s.albedo);
+    let is = 1u + select(2u, 0u, takes_light) + (SURFACE_PASS & 2u) * 2u + select(0u, 8u, any(s.emission > vec3f(0.0)));
+    return vec4f(value, f32(is));
+}
+
 // What the target of the scene holds. In the range of the display that is the color, and like Godot's compatibility
 // renderer it adds a sun with shadows after encoding to sRGB.
 fn surface_exit(s: SurfaceLight) -> vec4f {
+    if SURFACE_PASS != 0u {
+        return surface_value(s);
+    }
     if SCENE_LIGHT {
         let held = light_to_scene(s.color + s.sun);
         return vec4f(held, scene_alpha(s.alpha, held));
