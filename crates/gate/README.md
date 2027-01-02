@@ -31,7 +31,8 @@ target/debug/agentengine-gate jobs HEAD^1    # what GitHub has to run for the la
   A full check takes a long turn. `agentengine turn --json` lists gate locks, holders and waiters.
 - **Format, build with tests, and each other system run at the same time.** Each goes on until its first failure. The logs
   are in `target/check` of your worktree.
-- **A full check** needs 50 GB free, starts from nothing and deletes what it has built. `refs/agentengine/full` keeps the last
+- **A full check** needs 50 GB free, starts from nothing and deletes what it has built. It also draws what mods bring to
+  the picture, which GitHub cannot. `refs/agentengine/full` keeps the last
   commit that has passed. After a failure it lists what was merged since then.
 
 ## The tests of the workspace
