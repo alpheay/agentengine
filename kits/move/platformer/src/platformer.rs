@@ -324,17 +324,18 @@ impl Told {
     }
 }
 
-/// An area in which a [`Platformer`] climbs: a ladder, a vine, a net. Several above each other are one.
+/// An area in which a [`Platformer`] climbs: a ladder, a vine, a net. Several above each other are one. The `ladder` of the
+/// engine is for characters in space.
 #[derive(Clone, Debug, PartialEq, Reflect, Component)]
 #[reflect(default)]
-pub struct Ladder {
+pub struct Rungs {
     #[reflect(min = 0)]
     pub size: Vec2,
     pub offset: Vec2,
     /// Its upper end can be stood on, and jumped up through.
     pub top: bool,
 }
-impl Default for Ladder {
+impl Default for Rungs {
     fn default() -> Self {
         Self { size: Vec2::ONE, offset: Vec2::ZERO, top: true }
     }
@@ -543,7 +544,7 @@ impl Wish {
 }
 
 pub fn types(types: &mut Types) {
-    types.add::<Platformer>().add::<Looks>().add::<Ladder>().add::<Pool>();
+    types.add::<Platformer>().add::<Looks>().add::<Rungs>().add::<Pool>();
     types.add::<Spring>().add::<Spikes>().add::<Respawn>().add::<Lift>().add::<Watch>();
 }
 
@@ -718,7 +719,7 @@ impl Areas {
     fn new(world: &World) -> Self {
         let area = |entity, size, offset| Area::new(world, entity, size, offset);
         Self {
-            ladders: world.all::<Ladder>().map(|(entity, one)| area(entity, one.size, one.offset)).collect(),
+            ladders: world.all::<Rungs>().map(|(entity, one)| area(entity, one.size, one.offset)).collect(),
             pools: world.all::<Pool>().map(|(entity, one)| area(entity, one.size, one.offset)).collect(),
             springs: world.all::<Spring>().map(|(entity, one)| area(entity, one.size, one.offset)).collect(),
             spikes: world.all::<Spikes>().map(|(entity, one)| area(entity, one.size, one.offset)).collect(),
@@ -881,7 +882,7 @@ fn ladder_ends(world: &mut World, ladders: &[Area]) {
     const THICK: f32 = 0.1;
     for area in ladders {
         let above = area.middle + Vec2::new(0., area.half.y + 0.02);
-        let Some(ladder) = world.get::<Ladder>(area.entity) else { continue };
+        let Some(ladder) = world.get::<Rungs>(area.entity) else { continue };
         if !ladder.top || world.has::<Collider2>(area.entity) || at(ladders, above).is_some() {
             continue;
         }
@@ -1204,7 +1205,7 @@ impl<'a> Turn<'a> {
             let side = if free > 0. { self.wish.walk.x * self.me.climb * 0.8 } else { 0. };
             let mut rise = up * self.me.climb;
             // Its upper end is where the feet are, or the hands if nobody can stand there.
-            let ends = world.get::<Ladder>(ladder.entity).is_none_or(|ladder| ladder.top);
+            let ends = world.get::<Rungs>(ladder.entity).is_none_or(|ladder| ladder.top);
             let room = top - if ends { feet.y - 0.03 } else { self.at.y };
             let arrives = rise * DT >= room;
             if arrives {

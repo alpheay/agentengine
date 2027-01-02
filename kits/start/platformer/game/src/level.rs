@@ -322,7 +322,7 @@ impl Plan<'_> {
             json!([f64::from(x) + f64::from(wide) / 2., f64::from(y) + f64::from(high) / 2.])
         };
         for (i, run) in self.runs(&self.cells, "H", true).into_iter().enumerate() {
-            let ladder = json!({"at": middle(run), "ladder": {"size": run.1}});
+            let ladder = json!({"at": middle(run), "rungs": {"size": run.1}});
             parts.add(format!("ladder-{}", i + 1), ladder, self.spot(run.0));
         }
         let mut pools = 0;

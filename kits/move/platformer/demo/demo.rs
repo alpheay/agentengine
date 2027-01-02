@@ -186,7 +186,7 @@ impl Game for Demo {
 mod tests {
     use super::*;
     use crate::kit::platformer::pilot::Pilot;
-    use crate::kit::platformer::{Ladder, Lift, Looks, Pool, Spikes, Spring, Watch};
+    use crate::kit::platformer::{Lift, Looks, Pool, Rungs, Spikes, Spring, Watch};
     use agentengine_game::physics::{Body2, Shape2 as Solid};
 
     const LOW: f32 = 0.7;
@@ -464,7 +464,7 @@ mod tests {
             block(world, "ledge", [2., 0., 6., 4.]);
             for y in 0..4 {
                 let ladder = world.spawn("ladder");
-                world.with(ladder, Transform2::at(Vec2::new(1.5, y as f32 + 0.5))).with(ladder, Ladder::default());
+                world.with(ladder, Transform2::at(Vec2::new(1.5, y as f32 + 0.5))).with(ladder, Rungs::default());
             }
         })?;
         go(&mut play, 0., 1., false, 20);
@@ -509,7 +509,7 @@ mod tests {
                 block(world, "bottom", [-9., -5., 9., -4.]);
                 for y in -4..1 {
                     let ladder = world.spawn("ladder");
-                    world.with(ladder, Transform2::at(Vec2::new(1.5, y as f32 + 0.5))).with(ladder, Ladder::default());
+                    world.with(ladder, Transform2::at(Vec2::new(1.5, y as f32 + 0.5))).with(ladder, Rungs::default());
                 }
             })?;
             go(&mut play, 0., -1., false, 100);
