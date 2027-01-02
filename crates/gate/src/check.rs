@@ -287,11 +287,17 @@ fn threads() -> Step {
     cargo("threads", "test -p agentengine-physics --no-default-features --features space,flat")
 }
 
+/// The tests of mods, which the others leave out. Some load thousands of pipelines, for which GitHub's computers have too
+/// little memory, so nothing else draws them.
+fn mods() -> Step {
+    cargo("mods", "test -p agentengine-game --lib --features mods,voice,p2p -- mods::")
+}
+
 /// Each lane stops at its first failure. They run at the same time, and share the processors.
 fn everything(gate: &Path, tree: &Path) -> Vec<Vec<Step>> {
     let tests = Step { name: "tests", words: vec![gate.to_string_lossy().into_owned()] };
     let starts = cargo("starts", "test -p agentengine-cli --test all -- --ignored");
-    let mut lanes = vec![format(tree), vec![clippy(), tests, threads(), starts]];
+    let mut lanes = vec![format(tree), vec![clippy(), tests, threads(), mods(), starts]];
     lanes.extend(systems());
     lanes
 }

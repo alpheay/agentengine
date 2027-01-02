@@ -2,6 +2,10 @@
 //! smallest and largest numbers, long and empty texts and lists, and some by chance, and in the end it is taken away. The
 //! game goes on, draws, saves and loads, and compiles nothing. The values follow from the shapes of the types, so a new
 //! field is among them by itself.
+//!
+//! On a software card each pipeline takes about 7 MB. Only the smallest game here, with 331 of them, draws there. The
+//! others have 1471 to 4267, for which GitHub's computers have too little memory, so they do all but the pictures.
+//! `agentengine-gate check --full` draws them on a real card.
 use super::in_play::Script;
 use super::*;
 use crate::mods::table;
@@ -103,6 +107,16 @@ impl With {
             _ => MORE.len(),
         };
         TARGETS.into_iter().chain(MORE.into_iter().take(more))
+    }
+    /// Whether all its pipelines have room on this card. If not, the log says so, also if the test passes.
+    fn draws(self, is_software: bool) -> bool {
+        let fits = !is_software || !self.names && !self.full;
+        if !fits {
+            use std::io::Write as _;
+            let test = std::thread::current().name().unwrap_or_default().to_owned();
+            let _ = writeln!(std::io::stderr(), "NOT DRAWN on a software card: {test} with {self:?}");
+        }
+        fits
     }
     fn has(self, name: &str, is_named: bool) -> bool {
         !is_named || self.names && (self.sky || name != "sky")
@@ -522,13 +536,14 @@ struct Rounds {
     play: Play<Stage>,
     /// Before anybody has written anything.
     start: Vec<u8>,
-    ready: usize,
+    /// How many pipelines there are after the first picture. None if this card has no room for them.
+    ready: Option<usize>,
     slow: Vec<(Duration, String)>,
     _root: TempDir,
 }
 
 impl Rounds {
-    fn new(seed: u64, now: Now, with: With) -> Self {
+    fn new(seed: u64, now: Now, with: With, draws: bool) -> Self {
         WITH.set(with);
         let root = folder();
         let base = format!("{BASE}{}", if with.full { FULL } else { "" });
@@ -552,9 +567,11 @@ impl Rounds {
         let values = Values::new(seed, play.host.session.base(), &play.game().map.world, with);
         let start = play.save_bytes();
         let slow = Vec::new();
-        let mut own = Self { values, now, play, start, ready: 0, slow, _root: root };
-        own.play.host.take(&Self::shot()).unwrap();
-        own.ready = own.play.host.painter().unwrap().gpu.pipelines_made();
+        let mut own = Self { values, now, play, start, ready: None, slow, _root: root };
+        if draws {
+            own.play.host.take(&Self::shot()).unwrap();
+            own.ready = Some(own.play.host.painter().unwrap().gpu.pipelines_made());
+        }
         own
     }
     fn shot() -> Shot {
@@ -601,11 +618,11 @@ impl Rounds {
 
     /// The game can show it, and somebody who comes back finds the same.
     fn look(&mut self, what: &str, draws: bool) {
-        if draws {
+        if let Some(ready) = self.ready.filter(|_| draws) {
             self.try_out(&format!("a picture after {what}"), |own| own.play.host.take(&Self::shot()).unwrap());
             let made = self.play.host.painter().unwrap().gpu.pipelines_made();
             // Nobody can make ready all that a sky can be.
-            assert!(made == self.ready || self.values.with.sky, "it compiles in play");
+            assert!(made == ready || self.values.with.sky, "it compiles in play");
         }
         self.try_out(&format!("a save and a load after {what}"), |own| {
             let save = own.play.save_bytes();
@@ -617,11 +634,12 @@ impl Rounds {
 }
 
 fn all(seed: u64, with: With, rounds: impl FnOnce(usize) -> Vec<usize> + Send + 'static, draws: usize) {
-    let _alone = software_world();
+    let software = software_world();
+    let fits = with.draws(software.is_some());
     let now: Now = Arc::new(Mutex::new((Instant::now(), LOADS, "the first picture".into())));
     let own = now.clone();
     watched(&now, move || {
-        let mut all = Rounds::new(seed, own, with);
+        let mut all = Rounds::new(seed, own, with, fits);
         let rounds = rounds(all.values.names.len());
         for (at, round) in rounds.iter().enumerate() {
             all.round(*round, at % draws == 0);
@@ -702,7 +720,7 @@ fn whatever_fits_a_component_the_game_goes_on_for_long() {
 /// and for a game without what it can take away.
 #[test]
 fn what_a_mod_brings_to_the_light_or_takes_away_is_ready() {
-    let _alone = software_world();
+    let software = software_world();
     let write = |path: &str, value: Value| json!(["write", format!("map/world/{path}"), value]);
     let stars = [
         write("thing/blocks_light", json!({"size": [1, 1, 1]})),
@@ -718,7 +736,8 @@ fn what_a_mod_brings_to_the_light_or_takes_away_is_ready() {
         write("hall/air", json!(null)),
     ];
     for (with, acts) in [(With::ALL[1], &stars[..]), (With::ALL[3], &named)] {
-        let mut own = Rounds::new(1, Arc::new(Mutex::new((Instant::now(), LOADS, String::new()))), with);
+        let fits = with.draws(software.is_some());
+        let mut own = Rounds::new(1, Arc::new(Mutex::new((Instant::now(), LOADS, String::new()))), with, fits);
         let before = own.play.step(1).host.session.hash();
         for act in acts {
             own.play.load_bytes(&own.start).unwrap();
