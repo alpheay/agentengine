@@ -31,7 +31,7 @@ watch = {}                                   # It looks ahead, and does not go u
 # counted as one reads: row by row from the top, and in a row from the left.
 [entities.ladder]
 at = [[9.5, 2.5], [9.5, 3.5]]
-ladder = {}
+rungs = {}
 [entities.pool]
 at = [18, 1]
 pool = { size = [6, 2] }

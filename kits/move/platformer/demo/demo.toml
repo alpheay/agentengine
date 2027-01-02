@@ -89,7 +89,7 @@ shape2 = { form.rect.size = [5.94, 2.84], fill = "#7ccbff58", layer = 8 }
 [entities.ladder]
 at = { letter = "H", rows = "$plan" }
 transform2 = {}
-ladder = {}
+rungs = {}
 [entities.spikes]
 at = { letter = "^", rows = "$plan" }
 transform2 = {}

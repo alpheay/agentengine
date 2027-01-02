@@ -54,11 +54,11 @@ prefab = "platformer/coin"
 at = { letter = "o", rows = "$plan" }
 [entities.ladder]
 at = { letter = "H", rows = "$plan" }
-ladder = {}
+rungs = {}
 transform2 = {}
 [entities.ladder-top]
 at = { letter = "T", rows = "$plan" }
-ladder = {}
+rungs = {}
 transform2 = {}
 [entities.friend]
 prefab = "hero"
